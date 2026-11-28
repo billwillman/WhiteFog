@@ -250,7 +250,7 @@ const firstChapter=(()=>{
   async function openBattle(encounter='skills',onReady,baseline=false,ferry=false,trialPath){
     if(enteringBattle)return;
     const id=preview==='skills' ? new URLSearchParams(location.search).get('skill') : null;
-    const key=id&&Object.keys(sourceMoves).find(k=>String(sourceMoves[k].id)===id);
+    const key=id&&window.localBattleSkillIds?.includes(Number(id))&&battle.keyForMove(Number(id));
     if(id && !key){caption('功法试放','当前战场版本尚未收录这门功法。','回到舆图',map);return;}
     const request={};
     const story=$('story'),court=$('court'),region=$('region');

@@ -49,10 +49,39 @@ try {
   }
   const training=Object.assign(trainingRules.snapshot(trainingRules.initial()),formal&&embedded?JSON.parse(params.get('training')||'null'):null);
   const art=window.localBattleArt,gl=canvas.getContext('webgl',{alpha:false,antialias:true});if(!gl)throw Error('设备无法建立 H5 图形上下文');
+  const effects=new Map(),requests=new Map();
+  const keyFor=(key,reversed)=>key+(reversed?'-back':'-front');
+  function loadFx(key,reverse){
+    if(!key)return;
+    const k=keyFor(key,reverse);
+    if(requests.has(k))return;
+    const task=loadScript('battle-art/effects/'+encodeURIComponent(k)+'.js').then(async()=>{
+      const info=window.localBattleSheets[k];
+      if(!info.light)throw Error('粒子图集需要重新烘焙 '+k);
+      const [coverage,radiance]=await Promise.all([info.image,info.light].map(url=>texture(gl,url,false,false)));
+      effects.set(k,{...info,coverage,radiance});
+    }).catch(error=>{
+      effects.set(k,null);
+      send({kind:'visualWarning',effect:k,text:error.message});
+    });
+    requests.set(k,task);
+  }
+  for(const p of packages)for(const n of p.graphs.find(g=>g.key===p.entry).nodes){
+    if(n.op==='Projectile'){
+      loadFx(n.fx,p.opponent);loadFx(n.trail,p.opponent);loadFx(n.impact,false);
+    }
+  }
   const bytes=s=>Uint8Array.from(atob(s),v=>v.charCodeAt(0));
+  async function unpack(encoded){
+    return new Response(new Blob([bytes(encoded)]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  }
+  function decodeClip(clip){
+    return {...clip,vertices:clip.vertices.map((v,i)=>clip.floatVertices?.[i]
+      ?new Float32Array(bytes(v).buffer):new Int16Array(bytes(v).buffer))};
+  }
   async function loadRig(encoded){
-    const data=await new Response(new Blob([bytes(encoded)]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
-    const clips=new Map(data.clips.map(c=>[c.name,{...c,vertices:c.vertices.map(v=>new Int16Array(bytes(v).buffer))}]));
+    const data=await unpack(encoded);
+    const clips=new Map(data.clips.map(c=>[c.name,decodeClip(c)]));
     const parts=await Promise.all(data.parts.map(async p=>{
       const uv=new Int16Array(bytes(p.uv).buffer),idx=new Uint16Array(bytes(p.indices).buffer);
       return {p,uv:buffer(gl,gl.ARRAY_BUFFER,uv),index:buffer(gl,gl.ELEMENT_ARRAY_BUFFER,idx),count:idx.length,
@@ -63,7 +92,8 @@ try {
     parts.forEach((part,i)=>{
       if(part.p.attachment)return;
       const vertices=rest.vertices[i];
-      for(let y=1;y<part.frameSize;y+=3)height=Math.max(height,vertices[y]/2048);
+      const units=vertices instanceof Float32Array?1:1/2048;
+      for(let y=1;y<part.frameSize;y+=3)height=Math.max(height,vertices[y]*units);
     });
     return {parts,clips,idle,height};
   }
@@ -78,37 +108,45 @@ try {
     await loadScript('battle-art/pet-'+training.ally+'.js');
     companionRig=await loadRig(window.localCompanionSkin);
   }
+  // Two Unity clips can have the same name. External clips are bound by the exported asset GUID.
+  const motionLoads=new Map();
+  async function loadMotion(rig,node){
+    if(!node.motionAsset){
+      if(!rig?.clips.has(node.motion))throw Error('缺少本地动作 '+node.motion);
+      return;
+    }
+    const id=node.motionAsset;
+    if(!motionLoads.has(id)){
+      motionLoads.set(id,loadScript('battle-art/motions/'+id+'.js')
+        .then(()=>unpack(window.localBattleMotions[id])).then(decodeClip));
+    }
+    rig.clips.set(id,await motionLoads.get(id));
+  }
   const program=makeProgram(gl,`
-    attribute vec3 pos;attribute vec2 coords;uniform float facing,size;uniform vec3 origin;uniform mat4 clipFromWorld;varying vec2 uv;
-    void main(){vec3 p=pos*size/2048.;p.xz*=facing;
+    attribute vec3 pos,nextPos;attribute vec2 coords;uniform float facing,size,poseMix;uniform vec3 origin;uniform mat4 clipFromWorld;varying vec2 uv;
+    void main(){vec3 p=mix(pos,nextPos,poseMix)*size/2048.;p.xz*=facing;
       gl_Position=clipFromWorld*vec4(p+origin,1.);
       uv=coords/4096.;}`,`uniform sampler2D tex;uniform float cutoff;varying vec2 uv;
-      void main(){vec4 c=texture2D(tex,uv);if(c.a<cutoff)discard;gl_FragColor=vec4(c.rgb,1.);}`,['pos','coords']);
-  const uniform=Object.fromEntries(['origin','facing','size','cutoff','clipFromWorld'].map(k=>[k,gl.getUniformLocation(program,k)]));
-  const clouds=await makeBattleClouds(gl,art),bird=await makeFlyingEnemy(gl,art.enemy);
+      void main(){vec4 c=texture2D(tex,uv);if(c.a<cutoff)discard;gl_FragColor=vec4(c.rgb,1.);}`,['pos','coords','nextPos']);
+  const uniform=Object.fromEntries(['origin','facing','size','poseMix','cutoff','clipFromWorld'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  const clouds=await makeBattleClouds(gl,art);
+  const needsFlyingTarget=formal
+    ?party.waves.some(w=>!w.model&&!w.slam)&&!party.practice
+    :packages.some(p=>!p.enemyModel);
+  let flyingRig;
+  if(needsFlyingTarget){
+    await loadScript('battle-art/local-flying-target.js');
+    flyingRig=await loadRig(window.localFlyingTarget);
+  }
   const presentation=makeBattlePresentation(gl),drawParticle=makeParticleRenderer(gl,presentation);
   const drawWard=training.ally||training.bead||party?.escort?makeWardRenderer(gl):null;
   const drawStone=party?.practice||party?.waves.some(w=>w.slam)?makeStoneGuardian(gl,party.practice):null;
-  const effects=new Map(), requests=new Map();
-  const keyFor=(key,reversed)=>key+(reversed?'-back':'-front');
-  async function loadFx(key,reverse){
-    if(!key)return;
-    const k=keyFor(key,reverse);if(requests.has(k))return requests.get(k);
-    const task=(async()=>{
-      await loadScript('battle-art/effects/'+encodeURIComponent(k)+'.js');
-      const info=window.localBattleSheets[k];
-      if(!info.light)throw Error('粒子图集需要重新烘焙 '+k);
-      const [coverage,radiance]=await Promise.all([info.image,info.light].map(url=>texture(gl,url,false,false)));
-      effects.set(k,{...info,coverage,radiance});
-    })();requests.set(k,task);return task;
-  }
   await Promise.all(packages.flatMap(p=>{
     const rig=rigs.get(p.opponent?p.enemyModel:'player'),nodes=p.graphs.find(g=>g.key===p.entry).nodes;
     return nodes.flatMap(n=>{
-      if(n.op==='Animation'&&!rig?.clips.has(n.motion))throw Error('缺少本地动作 '+n.motion);
+      if(n.op==='Animation')return [loadMotion(rig,n)];
       if(n.op==='Effect'&&!rig?.parts.some(part=>part.p.attachment===n.fx&&part.p.bone===n.bone))
-        return [loadFx(n.fx,p.opponent!==n.onTarget)];
-      if(n.op==='Projectile')return [loadFx(n.fx,p.opponent),loadFx(n.trail,p.opponent),loadFx(n.impact,false)];
+        loadFx(n.fx,p.opponent!==n.onTarget);
       return [];
     });
   }));
@@ -157,15 +195,26 @@ try {
     headLayer.hidden=false;document.body.classList.add('world-duel');
   }
   let begun=false,ended=false,current,span,time=0,last=null,frame=0,particles=[],numbers=[],attachments=[],runtimes,casts=new Map(),buffs=new Set();
+  const nextDamageLabel=new Map();
+  function samplePose(clip,age){
+    const frame=Math.max(0,Math.min(clip.frames-1,age/clip.duration*(clip.frames-1)));
+    return {clip,index:Math.floor(frame),fraction:frame-Math.floor(frame)};
+  }
   function pose(actor,t){
     const rig=actor.rig,motion=actor.motion;
     let clip=rig.clips.get(motion?.name),age=t-(motion?.start||0);
     if(!clip||age>=clip.duration){clip=rig.clips.get(rig.idle);age=t%clip.duration;}
-    return {clip,index:Math.max(0,Math.min(clip.frames-1,Math.floor(age/clip.duration*(clip.frames-1))))};
+    return samplePose(clip,age);
   }
   for(const actor of actors)actor.anchor=(bone,t)=>{
     let sample;
-    if(actor.rig){const {clip,index}=pose(actor,t);sample=clip.anchors?.find(b=>b.name===bone)?.positions[index];}
+    if(actor.rig){
+      const {clip,index,fraction}=pose(actor,t),track=clip.anchors?.find(b=>b.name===bone)?.positions;
+      if(track){
+        const a=track[index],b=track[index+1]??a;
+        sample={x:a.x+(b.x-a.x)*fraction,y:a.y+(b.y-a.y)*fraction,z:a.z+(b.z-a.z)*fraction};
+      }
+    }
     const [x,y,z]=actor.position,f=actor.forward[2];return sample?[x+f*sample.x,y+sample.y,z+f*sample.z]:[x,y+(bone==='vfx_p_hit'?1.1:0),z];
   };
   const point=(actor,y)=>[actor.position[0],actor.position[1]+y,actor.position[2]];
@@ -214,18 +263,39 @@ try {
       element.style.setProperty('--missing',(100-100*Math.max(0,Math.min(1,hp/actor.maxHp)))+'%');
     }
   }
-  function stamp(key,age,p,scale=1,loop=false){
+  // The two atlases were baked facing world +Z and -Z. Rotate each projected
+  // projectile around its own anchor, in screen pixels so portrait aspect is preserved.
+  function shotHeading(shot,at,reverse){
+    const a=project(at),b=project(shot.end);
+    const sign=reverse?-1:1,dx=(b[0]-a[0])*sign,dy=(a[1]-b[1])*sign;
+    const length=Math.hypot(dx,dy);
+    return length>.001?[dx/length,dy/length]:shot.lastHeading;
+  }
+  function stamp(key,age,p,scale=1,loop=false,heading,shot){
     const fx=effects.get(key);if(!fx||age<0)return;
     let i=Math.floor(age*fx.rate+1e-6);if(loop)i%=fx.count;else if(i>=fx.count)return;
     const [x,y]=project(p),side=overlay.height*fx.metres/(2*span)*scale;
     const clipDepth=camera.depth(p);
-    drawParticle(fx,i,2*x/overlay.width-1,1-2*y/overlay.height,2*side/overlay.width,2*side/overlay.height,clipDepth,camera.depthScale*fx.metres*scale);
+    let bendAt;
+    if(heading&&fx.bakedFlightSpeed>0&&shot&&!shot.contact&&(shot.n.trajectory===1||shot.n.trajectory===2)){
+      const sign=shot.caster===hero?1:-1,origin=camera.project(p);
+      const projectedSpeed=sign*fx.bakedFlightSpeed*camera.matrix[9];
+      // In the moving Unity bake, each row behind the bolt represents an earlier
+      // point on a straight flight. Place it back on this shot's authored path.
+      bendAt=row=>{
+        const seconds=Math.min(time-shot.legStart,-(row-.5)*fx.metres/(span*projectedSpeed));
+        if(seconds<=0)return [0,0];
+        const previous=camera.project(shot.position(time-seconds)),dy=-seconds*projectedSpeed;
+        return [previous[0]-origin[0]-dy*heading[0]*overlay.height/overlay.width,previous[1]-origin[1]-dy*heading[1]];
+      };
+    }
+    drawParticle(fx,i,2*x/overlay.width-1,1-2*y/overlay.height,2*side/overlay.width,2*side/overlay.height,clipDepth,camera.depthScale*fx.metres*scale,heading,bendAt);
   }
   function record(pkg,e,source=pkg.opponent?enemy:hero){
     const t=e.time,name=e.kind,recipient=actors.find(a=>a.id===e.target)||(pkg.opponent?hero:enemy);
     if(name==='animation'){
-      e.actor.motion={name:e.motion,start:t};
-      const clip=e.actor.rig?.clips.get(e.motion);
+      e.actor.motion={name:e.motionAsset||e.motion,start:t};
+      const clip=e.actor.rig?.clips.get(e.actor.motion.name);
       if(formal&&clip&&e.actor===source&&source.tipUntil>t)source.tipUntil=t+clip.duration;
     }
     if(name==='effect'){
@@ -240,10 +310,15 @@ try {
     }
     if(name==='projectileEnd'&&e.shot){
       const n=e.shot.n,reverse=e.shot.caster!==hero;
-      if(n.trail&&n.trailSeconds>0)particles.push({key:keyFor(n.trail,reverse),start:e.shot.born,p:e.point,scale:1,end:t+n.trailSeconds});
+      if(n.trail&&n.trailSeconds>0)particles.push({key:keyFor(n.trail,reverse),start:e.shot.born,p:e.point,scale:1,end:t+n.trailSeconds,heading:shotHeading(e.shot,e.point,reverse)});
     }
     if(name==='statusStart')buffs.add(e.status);if(name==='statusEnd')buffs.delete(e.status);
-    if((name==='hit'||name==='statusTick')&&e.loss>0)numbers.push({value:e.loss,start:t,p:point(recipient,recipient.hurtCenter[1]+.28),status:name==='statusTick'});
+    if((name==='hit'||(name==='statusTick'&&e.attribute==='chp'))&&e.loss>0){
+      const slot=nextDamageLabel.get(recipient)??0;
+      nextDamageLabel.set(recipient,(slot+1)%8);
+      numbers=numbers.filter(n=>n.actor!==recipient||n.slot!==slot);
+      numbers.push({actor:recipient,slot,start:t,text:'-'+Number(e.loss<.01?e.loss.toPrecision(2):e.loss.toFixed(2))});
+    }
     const data={kind:name,skillId:pkg.id,node:e.node,sourceNode:e.sourceNode,projectileNode:e.projectileNode,cast:e.cast,time:t,elapsed:e.elapsed,
       frameSeconds:time-(t-e.elapsed),text:name==='cast'?pkg.name:(e.target||''),motion:e.motion,effect:e.effect||e.shot?.n.fx,bone:e.bone,
       impact:e.shot?.n.impact,target:e.target,attribute:e.attribute,actor:e.actor?.id||source.id,enemyModel:enemy.name,
@@ -272,15 +347,20 @@ try {
       ended=true;send({kind:'battleEnd',winner:hero.stats.chp>0?'player':'enemy'});
     }
   }
-  function drawRig(actor){
-    gl.uniform3fv(uniform.origin,actor.position);gl.uniform1f(uniform.size,actor.size??1);
-    gl.uniform1f(uniform.facing,actor.forward[2]);
-    const {clip,index}=pose(actor,time);
-    for(const [i,part] of actor.rig.parts.entries()){
+  function drawRig(actor,rig=actor.rig,sample=pose(actor,time),facing=actor.forward[2]){
+    gl.uniform3fv(uniform.origin,actor.position);
+    gl.uniform1f(uniform.facing,facing);
+    const {clip,index,fraction}=sample;
+    gl.uniform1f(uniform.poseMix,fraction);
+    for(const [i,part] of rig.parts.entries()){
       if(part.p.attachment&&!attachments.some(a=>a.actor===actor&&a.key===part.p.attachment&&a.bone===part.p.bone))continue;
       const vertices=clip.vertices[i],off=vertices.length===part.frameSize?0:index*part.frameSize;
-      gl.bindBuffer(gl.ARRAY_BUFFER,part.vertex);gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(off,off+part.frameSize),gl.DYNAMIC_DRAW);
-      gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.SHORT,false,0,0);
+      const worldUnits=vertices instanceof Float32Array;
+      const next=off+part.frameSize<vertices.length?part.frameSize:0;
+      gl.uniform1f(uniform.size,(actor.size??1)*(worldUnits?2048:1));
+      gl.bindBuffer(gl.ARRAY_BUFFER,part.vertex);gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(off,off+part.frameSize+next),gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,worldUnits?gl.FLOAT:gl.SHORT,false,0,0);
+      gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,3,worldUnits?gl.FLOAT:gl.SHORT,false,0,next*vertices.BYTES_PER_ELEMENT);
       gl.bindBuffer(gl.ARRAY_BUFFER,part.uv);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.SHORT,false,0,0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,part.index);bindTexture(gl,0,part.tex);gl.uniform1f(uniform.cutoff,Math.max(.01,part.p.cutoff));
       gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0);
@@ -290,23 +370,34 @@ try {
     const w=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))),h=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)));
     if(canvas.width!==w||canvas.height!==h){canvas.width=overlay.width=w;canvas.height=overlay.height=h;}
     camera.resize(w/h,span);presentation.begin(w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);clouds(time,w/h);
-    for(const [i,actor] of enemies.entries()){
-      if(actor.rig||actor.slam||party?.practice||(formal&&actor.stats.chp<=0))continue;
-      bird(camera.matrix,time+(flock?i*.43:0),point(actor,1),flock && enemies.length>1 ? .82 : 1.22);
-    }
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.useProgram(program);gl.uniformMatrix4fv(uniform.clipFromWorld,false,camera.matrix);
     for(let i=2;i<4;i++)gl.disableVertexAttribArray(i);
+    if(flyingRig){
+      const clip=flyingRig.clips.get(flyingRig.idle);
+      for(const [i,actor] of enemies.entries()){
+        if(actor.rig||actor.slam||party?.practice||(formal&&actor.stats.chp<=0))continue;
+        const age=time+(flock?i*.43:0);
+        drawRig(actor,flyingRig,samplePose(clip,age%clip.duration),1);
+      }
+    }
     attachments=attachments.filter(a=>a.end>time);drawRig(hero);if(ally&&ally.stats.chp>0)drawRig(ally);if(enemy.rig)drawRig(enemy);
+    gl.disableVertexAttribArray(2);
     if(party?.practice)drawStone(camera.matrix,enemy.position,0,1,1);
     if(enemy.slam&&enemy.stats.chp>0)drawStone(camera.matrix,enemy.position,time,enemy.strikeAt,enemy.slam.windup);
     presentation.particles();ctx.clearRect(0,0,w,h);
-    particles=particles.filter(f=>time<(f.end??f.start+effects.get(f.key).count/effects.get(f.key).rate));
-    const transparent=particles.map(f=>({key:f.key,age:time-f.start,at:f.owner?f.owner.anchor(f.bone,time):f.p,scale:f.scale}));
+    particles=particles.filter(f=>{
+      const fx=effects.get(f.key);
+      // Late sheets start at the current age. Their export is capped at six seconds.
+      return fx!==null&&time<(f.end??f.start+(fx?fx.count/fx.rate:6));
+    });
+    const transparent=particles.map(f=>({key:f.key,age:time-f.start,at:f.owner?f.owner.anchor(f.bone,time):f.p,scale:f.scale,heading:f.heading}));
     for(const rt of runtimes.values())for(const shot of rt.shots){
       const age=time-shot.born,rev=shot.caster!==hero;
       const at=shot.position(time);
-      if(shot.n.trail)transparent.push({key:keyFor(shot.n.trail,rev),age,at,loop:true});
-      transparent.push({key:keyFor(shot.n.fx,rev),age,at,loop:true});
+      const heading=shotHeading(shot,at,rev);
+      shot.lastHeading=heading;
+      if(shot.n.trail)transparent.push({key:keyFor(shot.n.trail,rev),age,at,loop:true,heading,shot});
+      transparent.push({key:keyFor(shot.n.fx,rev),age,at,loop:true,heading,shot});
     }
     for(const [actor,until] of wards){
       if(until<=time){wards.delete(actor);continue;}
@@ -317,7 +408,7 @@ try {
     for(const item of transparent){
       presentation.transparentTarget(item.ward);
       if(item.ward)drawWard(camera,item.at,item.ward);
-      else stamp(item.key,item.age,item.at,item.scale,item.loop);
+      else stamp(item.key,item.age,item.at,item.scale,item.loop,item.heading,item.shot);
     }
     presentation.present();
     if(formal){
@@ -330,14 +421,17 @@ try {
       visible.sort((a,b)=>camera.depth(a.position)-camera.depth(b.position));
       const occupied=[];for(const actor of visible)updateHead(actor,occupied);
     }
-    numbers=numbers.filter(n=>time-n.start<.78);
+    // Match the world-space canvas, lanes and fade in Unity's SkillDamageNumbers.
+    numbers=numbers.filter(n=>time-n.start<.85);
+    const unit=.012*h/(2*span);
     for(const n of numbers){
-      const a=time-n.start,[x,y]=project(n.p),font=Math.round(Math.min(h*.033,w*.055));
-      ctx.font='bold '+font+'px serif';ctx.textAlign='center';ctx.lineWidth=Math.max(2,font*.1);ctx.strokeStyle='#42352b';
-      const text='−'+n.value,half=ctx.measureText(text).width/2+ctx.lineWidth;
-      const screenX=Math.min(w-half,Math.max(half,x+font*1.5)),screenY=y-a*h*.05;
-      ctx.fillStyle=n.status?'#ffcfa4':'#ffe682';ctx.globalAlpha=Math.min(1,(.78-a)*4);
-      ctx.strokeText(text,screenX,screenY);ctx.fillText(text,screenX,screenY);
+      const age=(time-n.start)/.85,[x,y]=project(point(n.actor,1.9));
+      const lane=[0,-64,64][n.slot%3],screenX=x+lane*unit,screenY=y-age*58*unit;
+      ctx.font='bold '+36*unit+'px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.lineWidth=3.6*unit;ctx.strokeStyle='#2e1a0a';ctx.fillStyle='#ffde7d';
+      const fade=Math.min(1,Math.max(0,(age-.48)/.52));
+      ctx.globalAlpha=1-fade*fade*(3-2*fade);
+      ctx.strokeText(n.text,screenX,screenY);ctx.fillText(n.text,screenX,screenY);
     }
     ctx.globalAlpha=1;
     if(time>=cueUntil)trainingCue.hidden=true;
@@ -510,7 +604,7 @@ try {
       enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp})),playerHp:hero.stats.chp});
   }
   function reset(){
-    ended=false;nextReady.clear();time=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
+    ended=false;nextReady.clear();nextDamageLabel.clear();time=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
     hero.stats={atk:training.attack,def:5,chp:training.hp};
     hero.guardDamage=guardDamage;
     if(ally){ally.motion=null;ally.stats={atk:0,def:4,chp:65};}
@@ -604,6 +698,12 @@ try {
   $('status').textContent='';$('replay').hidden=standby;
   if(standby){reset();select(packages.find(p=>p.id===Number(single)));draw();}
   else await preview(single,true);
-  send({kind:'ready'});
+  const moves=packages.map(p=>{
+    const rig=rigs.get(p.opponent?p.enemyModel:'player');
+    const animations=p.graphs.find(g=>g.key===p.entry).nodes.filter(n=>n.op==='Animation');
+    const previewSeconds=Math.max(0,...animations.map(n=>n.at+(rig.clips.get(n.motionAsset||n.motion)?.duration??0)));
+    return {id:p.id,name:p.name,opponent:p.opponent,enemyModel:p.enemyModel,previewSeconds};
+  });
+  send({kind:'ready',moves});
 }catch(err){failed(err);}
 })();

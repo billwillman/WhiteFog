@@ -232,8 +232,13 @@ namespace SoftKitty
             }
             bool opponent = SkillFieldHelp.Popup("默认施放方",
                 graph.previewAsOpponent ? 1 : 0, new[] { "主角", "怪物" }, "决定快速试放时由主角还是怪物出招。动作中的「施法者」和「本次目标」会按这次施放方向解析。") == 1;
-            var limit = Mathf.Max(1, EditorGUILayout.IntField("本次施法目标上限", Mathf.Max(1, graph.castTargetLimit)));
-            if (limit != Mathf.Max(1, graph.castTargetLimit)) Change(() => graph.castTargetLimit = limit);
+            const string targetLimitLabel = "每次施法最多选几个目标";
+            using (new SkillFieldHelp.Row(targetLimitLabel, "填 2 时，主目标算第一个，还可以选一个不同的目标。只选主目标也可以施放。发几支投射物、每个目标会被打几次，由技能节点决定。"))
+            {
+                int currentLimit = Mathf.Max(1, graph.castTargetLimit);
+                int limit = Mathf.Max(1, EditorGUILayout.IntField(targetLimitLabel, currentLimit));
+                if (limit != currentLimit) Change(() => graph.castTargetLimit = limit);
+            }
             if (opponent != graph.previewAsOpponent) Change(() => graph.previewAsOpponent = opponent);
             var entries = root.Triggers.Where(t => root.inputPort[0].uid.Contains(t.Uid + "#0")).ToList();
             showConditions = EditorGUILayout.Foldout(showConditions, "技能入口条件   " + entries.Sum(t => t.inputPort[0].uid.Count) + " 项", true);

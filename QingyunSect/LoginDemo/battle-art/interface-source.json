@@ -95,6 +95,166 @@
         128,
         128
       ]
+    },
+    "21010": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-2318048606462548615",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "21030": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-4918512362841955035",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "22010": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-3226837906153851634",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "22040": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "9090072232773576734",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "22050": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-1658481604649872292",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "22060": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-5658758477467756708",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "23010": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-3184027995260641824",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "23020": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "8611982525344713605",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "23030": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "6792516309478247748",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "23040": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-4044265423354350143",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "23050": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-5593108059561290490",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "23060": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "4852119753238258317",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "24080": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-175187005082454975",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "24090": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-5725232821410975309",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "24100": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-623777473809640841",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "25100": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "3486470675019589045",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "102410": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "2281694362971134389",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "102411": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "7439903335814009285",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "102412": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-7132365710148553921",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "102413": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-7852250156190744266",
+      "size": [
+        128,
+        128
+      ]
     }
   },
   "prefab": "resourcesab/prefabs_ui/worldcombat.ab",

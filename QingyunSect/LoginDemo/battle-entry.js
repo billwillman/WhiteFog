@@ -25,7 +25,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     const found=Object.keys(sourceMoves).find(k=>sourceMoves[k].id===id);
     if(found)return found;
     const key=String(id);
-    sourceMoves[key]={id,name:skillRules.combat.get(id).name,seconds:0};
+    sourceMoves[key]={id,name:skillRules.combat.get(id)?.name||key,seconds:0};
     return key;
   }
   const trainingReport=byId('training-report'),trainingEvents=new Map();
@@ -122,7 +122,13 @@ function makeBattleEntry(art,onPracticeTrial) {
       function fail(error){dispose();stageComplete?.(error);reject(error);}
       function receive({source,data}){
         if(source!==trial.contentWindow||data?.type!=='qingyun-local-skill')return;
-        if(data.data.kind==='ready'){clearTimeout(timeout);resolve();}
+        if(data.data.kind==='ready'){
+          for(const move of data.data.moves??[]){
+            const key=keyForMove(move.id);
+            Object.assign(sourceMoves[key],move);
+          }
+          clearTimeout(timeout);resolve();
+        }
         if(data.data.kind==='staged')stageComplete?.();
         if(mode&&data.data.kind==='escort'){
           const {label,hp,maxHp,shield,path}=data.data;
@@ -171,11 +177,11 @@ function makeBattleEntry(art,onPracticeTrial) {
       return;
     }
     // Reset the workbench fixture between automatic trials and when swapping the enemy model.
-    const newOpponent=active&&(active.key==='boss')!==(key==='boss');
+    const newOpponent=active&&sourceMoves[active.key].enemyModel!==sourceMoves[key].enemyModel;
     const restart=mode==='skills'&&(previewAutomatic||newOpponent);
     if(restart)defeated=false;
     input(restart?'replay':'cast',key);active={time,key};
-    readyAt=time+sourceMoves[key].seconds;
+    readyAt=time+sourceMoves[key].previewSeconds;
   }
   function updateControls(){
     controls.hidden=mode!=='skills';
@@ -184,7 +190,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     bar.setAttribute('aria-label',party||previewAutomatic?'出战功法，自动施放':'出战功法，手动施放');
   }
   function castPreviewSlot(key){
-    if(mode!=='skills'||!key||age<readyAt||(defeated&&(active?.key==='boss')===(key==='boss')))return;
+    if(mode!=='skills'||!key||age<readyAt||(defeated&&sourceMoves[active?.key]?.enemyModel===sourceMoves[key].enemyModel))return;
     previewAutomatic=false;cast(key,age);updateControls();
   }
   auto.addEventListener('click',()=>{
@@ -212,13 +218,13 @@ function makeBattleEntry(art,onPracticeTrial) {
       cast(key,time);
     }
     if(age>=feedbackUntil)feedback.hidden=true;
-    const casting=active&&age<active.time+sourceMoves[active.key].seconds ? active.key:null;
+    const casting=active&&age<active.time+(party?sourceMoves[active.key].seconds:sourceMoves[active.key].previewSeconds) ? active.key:null;
     const text=casting?sourceMoves[casting].name:'';
     if(label.textContent!==text)label.textContent=text;label.hidden=!!party||!text;
     plan.slots.forEach((key,i)=>{
       if(!key)return;
       const {li,timer,button}=slots[i],wait=Math.max(0,Math.ceil((party?(cooldowns.get(key)||0):readyAt)-age));
-      button.disabled=!editable()&&(wait>0||victory||(defeated&&(active?.key==='boss')===(key==='boss')));
+      button.disabled=!editable()&&(wait>0||victory||(defeated&&sourceMoves[active?.key]?.enemyModel===sourceMoves[key].enemyModel));
       li.classList.toggle('casting',casting===key);li.classList.toggle('cooling',!!wait&&casting!==key);timer.textContent=wait?String(wait):'';
     });
     raf=requestAnimationFrame(tick);
@@ -238,7 +244,7 @@ function makeBattleEntry(art,onPracticeTrial) {
       const artId=editable()&&learnedArts.includes(battleBag.slots[i])?battleBag.slots[i]:null;
       const skill=sourceMoves[plan.slots[i]];frame.hidden=!skill;icon.hidden=!skill || !art.ui[skill.id];
       if(skill){if(!icon.hidden)icon.src=art.ui[skill.id];const quality=skillRules.books.get(skill.id)?.quality||5;frame.src=art.ui['quality_skill_new_0'+quality]||art.ui.quality_skill_new_05;}
-      const enemy=mode==='skills'&&plan.slots[i]==='boss';
+      const enemy=mode==='skills'&&skill?.opponent;
       name.textContent=skill?(enemy?'敌方 · ':'')+skill.name:'';
       button.textContent=artId?trainingRules.arts[artId]:skill&&icon.hidden?skill.name.slice(0,2):'';
       button.hidden=!editable()&&(mode!=='skills'||!skill);button.disabled=button.hidden;button.dataset.key=plan.slots[i]||'';
@@ -256,7 +262,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     if(party){
       const slots=[];party.player.forEach((m,i)=>{slots[m.slot??i]=keyForMove(m.id);});
       plan={slots,casts:[]};
-    }else plan=single?{slots:[skillKey],casts:[[.6,skillKey]],period:single.seconds+2}:sourceEncounters.skills;
+    }else plan=single?{slots:[skillKey],casts:[[.6,skillKey]],period:single.previewSeconds+2}:sourceEncounters.skills;
     age=0;castIndex=0;active=null;victory=false;cooldowns.clear();nextAutoPoll=.25;feedbackUntil=0;feedback.hidden=true;defeated=false;previewAutomatic=true;readyAt=0;
     trainingEvents.clear();trainingReport.hidden=true;escortStatus.hidden=true;
     damageBySkill.clear();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
@@ -283,5 +289,5 @@ function makeBattleEntry(art,onPracticeTrial) {
     if(!frame?.isConnected)throw Error('云端战场已断开，请重试。');
     input('begin');raf=requestAnimationFrame(tick);
   }
-  return {prepare,show,stage,start,stop};
+  return {prepare,show,stage,start,stop,keyForMove};
 }

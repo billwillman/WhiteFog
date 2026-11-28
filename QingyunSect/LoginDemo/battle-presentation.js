@@ -114,8 +114,12 @@ function makeBattlePresentation(gl){
 function makeParticleRenderer(gl,presentation){
   const fragmentDepth=gl.getExtension('EXT_frag_depth');
   const canReadDepth=!fragmentDepth&&presentation&&gl.getExtension('WEBGL_depth_texture');
-  const program=makeProgram(gl,`attribute vec2 point;uniform vec4 rect;uniform vec3 depth;varying vec2 uv;
-    void main(){gl_Position=vec4(rect.xy+(point-.5)*rect.zw,2.*depth.x-1.,1.);uv=vec2(point.x,1.-point.y);}`,
+  const program=makeProgram(gl,`attribute vec2 point,bend;uniform vec4 rect;uniform vec2 heading;uniform vec3 depth;varying vec2 uv;
+    void main(){
+      vec2 p=point-.5;
+      vec2 rotated=vec2(heading.y*p.x+heading.x*p.y,-heading.x*p.x+heading.y*p.y);
+      gl_Position=vec4(rect.xy+rotated*rect.zw+bend,2.*depth.x-1.,1.);uv=vec2(point.x,1.-point.y);
+    }`,
     `uniform sampler2D coverage,radiance;uniform vec3 depth;uniform vec4 tile;uniform float inner,coveragePass;varying vec2 uv;
     ${canReadDepth?'uniform sampler2D opaqueDepth;uniform vec2 pixelSize;':''}
     void main(){
@@ -128,18 +132,31 @@ function makeParticleRenderer(gl,presentation){
       ${fragmentDepth?'gl_FragDepthEXT=z;':''}
       ${canReadDepth?'if(coveragePass==2. && z>texture2D(opaqueDepth,gl_FragCoord.xy*pixelSize).r)discard;':''}
       ${fragmentDepth?'':'if((coveragePass==1. && mask.b<=.5)||(coveragePass==-1. && mask.b>.5))discard;'}
-      gl_FragColor=vec4(c/max(vec3(.0001),1.-c),mix(mask.a,mask.r,depth.z));}`,['point'],
+      gl_FragColor=vec4(c/max(vec3(.0001),1.-c),mix(mask.a,mask.r,depth.z));}`,['point','bend'],
     fragmentDepth?'#extension GL_EXT_frag_depth : require\n':'');
-  const loc=Object.fromEntries(['rect','tile','depth','inner','coveragePass','opaqueDepth','pixelSize'].map(n=>[n,gl.getUniformLocation(program,n)]));
+  const loc=Object.fromEntries(['rect','tile','heading','depth','inner','coveragePass','opaqueDepth','pixelSize'].map(n=>[n,gl.getUniformLocation(program,n)]));
   gl.useProgram(program);gl.uniform1i(gl.getUniformLocation(program,'radiance'),1);
   if(canReadDepth)gl.uniform1i(loc.opaqueDepth,2);
   const quad=buffer(gl,gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,0,1,1,1]));
-  return (fx,i,x,y,w,h,clipDepth,clipRange)=>{
-    gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,quad);attribute(gl,0,2);
+  const stripRows=32, stripPoints=[];
+  for(let row=0;row<=stripRows;row++)stripPoints.push(0,row/stripRows,1,row/stripRows);
+  const strip=buffer(gl,gl.ARRAY_BUFFER,new Float32Array(stripPoints)),bendBuffer=gl.createBuffer();
+  const bends=new Float32Array(stripPoints.length);
+  return (fx,i,x,y,w,h,clipDepth,clipRange,heading,bendAt)=>{
+    gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,bendAt?strip:quad);attribute(gl,0,2);
+    const count=bendAt?stripPoints.length/2:4;
+    if(bendAt){
+      for(let row=0;row<=stripRows;row++){
+        const [dx,dy]=bendAt(row/stripRows);
+        bends.set([dx,dy,dx,dy],4*row);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,bendBuffer);gl.bufferData(gl.ARRAY_BUFFER,bends,gl.DYNAMIC_DRAW);attribute(gl,1,2);
+    }else{gl.disableVertexAttribArray(1);gl.vertexAttrib2f(1,0,0);}
     bindTexture(gl,0,fx.coverage);bindTexture(gl,1,fx.radiance);
     const rows=Math.ceil(fx.count/fx.cols),inset=.5/fx.cell;
     gl.uniform4f(loc.tile,(i%fx.cols+inset)/fx.cols,(Math.floor(i/fx.cols)+inset)/rows,(1-2*inset)/fx.cols,(1-2*inset)/rows);
     gl.uniform4f(loc.rect,x,y,w,h);
+    gl.uniform2f(loc.heading,heading?.[0]??0,heading?.[1]??1);
     gl.uniform1f(loc.inner,fx.innerFraction||.75);
     // Same orthographic depth transform as the actor vertices. The scene and particle FBOs share the actor depth buffer.
     gl.uniform3f(loc.depth,.5+.5*clipDepth,.5*clipRange,fx.depthCoverage?1:0);
@@ -154,9 +171,9 @@ function makeParticleRenderer(gl,presentation){
     // Without per-pixel depth, depth-tested materials use the effect's anchor plane.
     // A mixed atlas also contains authored Always pixels, which keep their own pass.
     if(!fragmentDepth)gl.uniform1f(loc.coveragePass,fx.depthCoverage?(readDepth?2:1):0);
-    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,count);
     if(!fragmentDepth&&!readDepth&&fx.depthCoverage){
-      gl.disable(gl.DEPTH_TEST);gl.uniform1f(loc.coveragePass,-1);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      gl.disable(gl.DEPTH_TEST);gl.uniform1f(loc.coveragePass,-1);gl.drawArrays(gl.TRIANGLE_STRIP,0,count);
     }
   };
 }

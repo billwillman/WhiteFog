@@ -10,8 +10,9 @@ output{display:block;white-space:pre-line;margin-top:.65rem}small{color:#685f53}
 #owned{display:grid;margin-bottom:.75rem}#owned>div{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.5rem 0;border-bottom:1px solid #d7ceb6}
 button{font:inherit;color:#fff;background:#355d50;border:0;padding:.38rem .85rem;border-radius:3px;cursor:pointer}button:disabled{background:#d8d1c2;color:#57584e;cursor:default}#craft-cost{color:#5e5143}
 </style></head><body><main>
-<nav><a href="index.html?preview=map">舆图</a><a href="index.html?preview=skills">技能试放</a><a href="local-battle.html">云端历练</a></nav>
+<nav><a href="index.html?preview=map">舆图</a><a href="local-battle.html">云端历练</a></nav>
 <h1>功法图谱</h1>
+<div class="fields"><label>试放技能<select id="preview-skill"><option value="">四招轮播</option></select></label><a id="preview-link" href="index.html?preview=skills">进入试放</a></div>
 <section id="bag"><h2>功法背包</h2><p id="training-stock"></p><a href="index.html?preview=map&amp;training=practice">使用修行材料</a><div id="owned"></div><p>进入章节战斗后，把武学从下排拖到上排即可出招。</p>
 <output id="inventory-notice" role="status" aria-live="polite"></output></section>
 <section><h2>功法进阶</h2><div class="fields"><label>功法<select id="book"></select></label><label>阶<select id="advance"></select></label><label>级<select id="level"></select></label></div><output id="growth"></output></section>
@@ -24,6 +25,11 @@ button{font:inherit;color:#fff;background:#355d50;border:0;padding:.38rem .85rem
 'use strict';
 const el=id=>document.getElementById(id), books=[...skillRules.books.values()];
 const option=(label,value)=>new Option(label,String(value));
+for(const id of window.localBattleSkillIds)el('preview-skill').add(option(skillRules.combat.get(id)?.name??id,id));
+el('preview-skill').onchange=event=>{
+  const id=event.target.value;
+  el('preview-link').href='index.html?preview=skills'+(id?'&skill='+encodeURIComponent(id):'');
+};
 function bookList(id,selected,optional=false){
   const select=el(id);
   if(optional)select.add(option('空',0));
@@ -41,7 +47,7 @@ function showGrowth(change){
   const row=skillRules.resolve(book.id,+el('advance').value,+el('level').value);
   const name=skillRules.combat.get(row.skill)?.name||'';
   const cost=(row.resource||[]).map(([type,id,n])=>type+'/'+id+' × '+n).join('、')||'无';
-  el('growth').textContent='战斗技能 '+row.skill+' '+name+'　'+(window.localBattleSkillIds.includes(row.skill)?'已导出技能包':'技能包待导出')+
+  el('growth').textContent='战斗技能 '+row.skill+' '+name+'　'+(window.localBattleSkillIds.includes(row.skill)?'可在 H5 试放':'暂未开放 H5 试放')+
     '\n等级表 '+row.id+'　伤害参数 '+JSON.stringify(row.damage)+'\n本行资源（类型 / ID）　'+cost;
 }
 function showRecipes(){

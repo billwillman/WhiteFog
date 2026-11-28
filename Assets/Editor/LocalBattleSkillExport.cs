@@ -37,12 +37,13 @@ public static class LocalBattleSkillExport
     [Serializable] private class Stage { public string kind, formula; }
     [Serializable] private class Node
     {
-        public string id, op, key, motion, fx, trail, impact, bone, targetBone;
+        public string id, op, key, motion, motionAsset, fx, trail, impact, bone, targetBone;
         public Port[] inputs, outputs;
         public int type, count, segment, mask, recipients;
         public float at, interval, duration, value, share, speed, acceleration, open, window, trailSeconds, impactScale;
         public bool follow, followRotation, onTarget, triggerHit;
-        public float hitDelay, flightSeconds;
+        public float hitDelay, flightSeconds, trackingTimeout;
+        public bool followTarget;
         public int trajectory, progressMode, halfWaves, castTargetIndex;
         public Vector3 amplitude;
         public List<ProjectilePathPoint> pathPoints;
@@ -55,7 +56,9 @@ public static class LocalBattleSkillExport
     }
     [Serializable] private class Status
     {
-        public int id; public string key, graph; public float duration, interval;
+        public int id, maxLayer; public string key, graph; public float duration, interval;
+        public bool movementSpeed, layered, extendDuration, disableRefresh, dispellable;
+        public float speedPerLayer;
         public List<DynamicFloat> variables;
     }
 
@@ -154,6 +157,7 @@ public static class LocalBattleSkillExport
             switch (n.op) {
                 case "Animation":
                     var m = SkillMotion.For(x, asset as OriginalSkillGraph);
+                    if (m.clip) n.motionAsset = LocalBattleActorExport.MotionAsset(m.clip, (asset as OriginalSkillGraph)?.previewAsOpponent == true);
                     n.motion = m.source == SkillMotion.Source.AnimationClip ? m.clip.name : m.state;
                     break;
                 case "OriginalSkillVisual":
@@ -168,8 +172,10 @@ public static class LocalBattleSkillExport
                     if (!x.projectileSnap || x.projectileSnap.settings == null)
                         throw new InvalidDataException(x.Uid + " 缺少投射物配置。");
                     var shot = x.projectileSnap.settings.WithOverrides(x);
-                    if (shot.EffectiveAim != SkillProjectile.FlightPath.LaunchPositionToTargetPosition)
-                        throw new InvalidDataException("当前 H5 本地战场只支持出手时锁点。");
+                    n.followTarget = shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
+                    n.trackingTimeout = shot.trackingTimeout;
+                    if (n.followTarget && ((shot.trajectory != SkillProjectile.TrajectoryType.Straight && !shot.UsesLaunchDisplacement) || shot.progressMode != SkillProjectile.ProgressMode.Speed || shot.speed <= 0))
+                        throw new InvalidDataException(x.Uid + " 的 H5 追踪投射物尚未支持该轨迹或推进方式。");
                     n.trajectory = (int)shot.trajectory; n.progressMode = (int)shot.progressMode;
                     n.flightSeconds = shot.flightSeconds; n.castTargetIndex = shot.castTargetIndex;
                     n.amplitude = shot.sineAmplitude; n.halfWaves = shot.sineHalfWaves; n.pathPoints = shot.pathPoints;
@@ -183,7 +189,7 @@ public static class LocalBattleSkillExport
                 case "FormulaImpact":
                     var calc = x.calculation;
                     calc.ValidateFlow();
-                    if (calc.EffectiveMode != SkillCalculation.Mode.SharedFlow || x.IntValues[0] != 0 || x.outputPort.Any(port => port.uid.Count > 0) ||
+                    if (calc.EffectiveMode != SkillCalculation.Mode.SharedFlow || x.IntValues[0] != 0 ||
                         x.Type != ActionType.Only_Once || x.FloatValues.Any(f => f != 0) || x.BoolValues.Any(b => b))
                         throw new InvalidDataException("该命中结算含未支持的选项 " + x.Uid);
                     calc.ValidateShares(1);
@@ -198,14 +204,27 @@ public static class LocalBattleSkillExport
                 case "OverTimeEffect":
                     var variable = root.Variables.Single(v => v.Uid == n.inputs[2].links.Single() && v.Type == VariableType.Constant);
                     int id = Mathf.FloorToInt(variable.Constant);
-                    if (pkg.statuses.Any(s => s.id == id)) break;
                     var db = GameManager.OverTimeEffectData;
                     string uid = db.IdManager.idToKey.Single(k => k.id == id).key;
                     var effect = db.overTimeEffects.Single(e => e.uid == uid);
-                    if (effect.layered || effect.permanent || !effect.canBeRefreshed || effect.interruptCastOnEnter || n.ints[0] != 0)
+                    var statusGraph = (GraphObject)effect.DesignGraph;
+                    var factor = statusGraph.RootSet.Variables.FirstOrDefault(v =>
+                        v.Type == VariableType.DynamicVariable && v.VariableUid == "每层移速倍率");
+                    if (effect.permanent || effect.interruptCastOnEnter ||
+                        (factor == null && (effect.layered || !effect.canBeRefreshed || effect.canBeExtended || n.ints[0] != 0)))
                         throw new InvalidDataException("未支持的状态配置 " + uid);
+                    if (pkg.statuses.Any(s => s.id == id)) break;
                     pkg.statuses.Add(new Status { id = id, key = uid, duration = effect.duration, interval = db.OverTimeEffectInterval,
-                        graph = Compile(pkg, (GraphObject)effect.DesignGraph), variables = effect.DynamicVariables });
+                        movementSpeed = factor != null,
+                        speedPerLayer = factor == null ? 0 : effect.DynamicVariables.Find(v => v.uid == factor.VariableUid)?.value ?? factor.Constant,
+                        layered = effect.layered, maxLayer = effect.maxLayer, extendDuration = effect.canBeExtended,
+                        disableRefresh = !effect.canBeRefreshed, dispellable = effect.canBeDispelled,
+                        graph = Compile(pkg, statusGraph), variables = effect.DynamicVariables });
+                    break;
+                case "TempAttributeChange":
+                    if (n.ints[0] != (int)BasicMathFunction.Multiply)
+                        throw new InvalidDataException(asset.name + " 尚未支持该临时属性动作 " + x.Uid);
+                    n.value = x.FloatValues[0];
                     break;
                 case "SelectTarget":
                     var rules = x.selectionRules ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");

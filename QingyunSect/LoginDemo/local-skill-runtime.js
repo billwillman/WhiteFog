@@ -43,6 +43,14 @@ const math = {
   Floor:Math.floor,Ceil:Math.ceil,Round:a=>Math.abs(a%1)===.5?2*Math.round(a/2):Math.round(a),
   Abs:Math.abs,Clamp:(a,b,c)=>Math.max(b,Math.min(c,a)),Lerp:(a,b,c)=>a+(b-a)*Math.max(0,Math.min(1,c))
 };
+// Modifiers belong to the receiver across skill packages. A replay replaces its stats object.
+const movementByStats=new WeakMap();
+function speed(actor){
+  let result=actor.stats.speed??100;
+  const active=movementByStats.get(actor.stats);
+  if(active)for(const effect of active.values())result=Math.fround(result*effect.factor);
+  return result;
+}
 function create(pkg, actors, notify=()=>{}) {
   if(pkg.version!==1) throw Error('不支持的技能包版本 '+pkg.version);
   const graphs=new Map(pkg.graphs.map(g=>[g.key,{...g,nodes:new Map(g.nodes.map(n=>[n.id,n]))}]));
@@ -116,7 +124,7 @@ function create(pkg, actors, notify=()=>{}) {
     if(n.type===0)return n.value;
     if(n.type===2)return c.vars[n.key]??n.value;
     const owner=entity(g,links(n,0)[0],c);
-    const result=(owner===c.caster?c.snap:owner.stats)[n.key];
+    const result=owner===c.caster?c.snap[n.key]:n.key==="speed"?speed(owner):owner.stats[n.key];
     if(!Number.isFinite(result)) throw Error('缺少属性 '+n.key);
     return result;
   }
@@ -188,9 +196,55 @@ function create(pkg, actors, notify=()=>{}) {
       }
     }
   }
+  function changeMovementStatus(child,def,n,c,target){
+    let states=movementByStats.get(target.stats);
+    if(!states){states=new Map();movementByStats.set(target.stats,states);}
+    const existing=states.get(def.key),op=n.ints[0];
+    if(op===2){existing?.remove();return;}
+    if(op===1){
+      if(!existing||!def.dispellable)return;
+      if(existing.vars.Layer===1)existing.remove();
+      else{existing.vars.Layer--;existing.update();}
+      return;
+    }
+    if(existing){
+      if(def.layered)existing.vars.Layer=Math.min(existing.vars.Layer+1,def.maxLayer);
+      if(def.extendDuration)existing.expires+=def.duration;
+      if(!def.disableRefresh)existing.expires=Math.max(existing.expires,now+def.duration);
+      existing.update();return;
+    }
+    const vars=Object.fromEntries(def.variables.map(v=>[v.uid,v.value]));
+    vars.Layer=1;
+    const state={vars,factor:def.speedPerLayer,expires:now+def.duration,update,remove};
+    const context={...c,target,vars,status:def.key,movement:state};
+    function notifyChange(kind,layer){
+      emit(kind,c,n,{target:target.id,status:def.key,layer,expires:state.expires});
+    }
+    function update(){
+      state.factor=Math.fround(Math.pow(def.speedPerLayer,vars.Layer));
+      notifyChange('statusUpdate',vars.Layer);
+    }
+    function remove(){
+      if(states.get(def.key)!==state)return;
+      states.delete(def.key);notifyChange('statusEnd',0);
+    }
+    function tick(){
+      if(states.get(def.key)!==state||now>state.expires||!live(target))return;
+      schedule(child,find(child,child.root).outputs[0].links,context,true);
+      later(now+def.interval,tick);
+    }
+    function expire(){
+      if(states.get(def.key)!==state)return;
+      if(now<state.expires)later(state.expires,expire);else remove();
+    }
+    states.set(def.key,state);
+    notifyChange('statusStart',1);
+    later(now+def.interval,tick);later(state.expires,expire);
+  }
   function addStatus(g,n,c) {
     const target=entity(g,links(n,1)[0],c), def=pkg.statuses.find(s=>s.id===Math.floor(value(g,links(n,2)[0],c)));
     if(!def||!live(target))return;
+    if(def.movementSpeed){changeMovementStatus(graphs.get(def.graph),def,n,c,target);return;}
     const key=target.id+'/'+def.key, expires=now+def.duration;
     const old=statuses.get(key);
     if(old){old.expires=expires;return;}
@@ -217,16 +271,22 @@ function create(pkg, actors, notify=()=>{}) {
     startLeg(flight,start,aimed);
     shots.push(flight);emit('launch',c,n,{target:aimed.id,shot:flight});
   }
-  function startLeg(f,start,aimed){
+  function startLeg(f,start,aimed,trackingUpdate=false){
+    if(!trackingUpdate)f.legBorn=now;
     const n=f.n,end=add(anchor(aimed,n.targetBone,now),rotate(xyz(n.to),basis(aimed.forward)));
     const line=sub(end,start),dir=length(line)?unit(line):f.caster.forward;
-    const distance=length(line),speed=n.speed,accel=n.acceleration;
+    const distance=length(line),accel=n.acceleration;
+    const speed=trackingUpdate?Math.max(0,n.speed+accel*(now-f.legBorn)):n.speed;
     const timed=n.progressMode===1, duration=Math.max(.001,n.flightSeconds||0);
-    if(!timed&&speed<=0)throw Error('按速度推进的投射物需要正初速');
+    if(!timed&&speed<=0&&!n.followTarget)throw Error('按速度推进的投射物需要正初速');
     const reach=!timed&&accel<0?Math.min(distance,-speed*speed/(2*accel)):distance;
     const timeAt=d=>timed?(distance?duration*d/distance:0):d===0?0:2*d/(speed+Math.sqrt(Math.max(0,speed*speed+2*accel*d)));
     const at=t=>timed?distance*Math.min(1,t/duration):Math.min(reach,Math.max(0,(speed+.5*accel*t)*t));
     Object.assign(f,{aimed,start,end,dir,basis:basis(dir),legStart:now,reach,timeAt,at,endTime:now+(timed?duration:timeAt(reach)),contact:null});
+    if(n.followTarget){
+      if(speed<=0){f.endTime=now;f.position=()=>f.contact?.point??start;return;}
+      f.endTime=Math.min(f.endTime,f.legBorn+n.trackingTimeout);
+    }
     f.position=t=>{
       if(f.contact)return f.contact.point;
       const elapsed=Math.max(0,Math.min(t,f.endTime)-f.legStart);
@@ -284,7 +344,11 @@ function create(pkg, actors, notify=()=>{}) {
     const n=f.n;
     if(f.contact)return null;
     if(n.recipients===0&&!live(f.aimed))return {time:now};
-    const lo=Math.max(now,f.legStart+n.open), hi=Math.min(until,f.endTime,n.window>0?f.legStart+n.open+n.window:Infinity);
+    if(n.followTarget&&live(f.aimed)&&now<f.legBorn+n.trackingTimeout){
+      const aim=add(anchor(f.aimed,n.targetBone,now),rotate(xyz(n.to),basis(f.aimed.forward)));
+      if(length(sub(aim,f.end))>1e-7)startLeg(f,f.position(now),f.aimed,true);
+    }
+    const lo=Math.max(now,f.legBorn+n.open), hi=Math.min(until,f.endTime,n.window>0?f.legBorn+n.open+n.window:Infinity);
     let best=null;
     if(hi>=lo && xyz(n.size).every(v=>v>0)){
       const eligible=actors.filter(actor=>!f.visited.has(actor)&&live(actor)&&(n.mask&(1<<actor.layer))&&
@@ -342,7 +406,7 @@ function create(pkg, actors, notify=()=>{}) {
   function execute(g,n,c){
     switch(n.op){
       case 'Reference': return;
-      case 'Animation':emit('animation',c,n,{motion:n.motion,actor:entity(g,links(n,1)[0],c)});return;
+      case 'Animation':emit('animation',c,n,{motion:n.motion,motionAsset:n.motionAsset,actor:entity(g,links(n,1)[0],c)});return;
       case 'Effect':playEffect(g,n,c);return;
       case 'SelectTarget':{
         const links=n.outputs.flatMap(port=>port.links);
@@ -357,6 +421,13 @@ function create(pkg, actors, notify=()=>{}) {
       case 'Projectile':launch(g,n,c);return;
       case 'FormulaImpact':settle(g,n,c);return;
       case 'OverTimeEffect':addStatus(g,n,c);return;
+      case 'TempAttributeChange':{
+        const target=entity(g,links(n,1)[0],c);
+        if(!c.movement||n.strings[0]!=='speed'||n.ints[0]!==1)throw Error('未支持的临时属性动作 '+n.id);
+        if(target&&movementByStats.get(target.stats)?.get(c.status)===c.movement)
+          c.movement.factor=value(g,links(n,2)[0],c);
+        return;
+      }
       case 'Event':emit('signal',c,n,{name:n.strings[0]});return;
       case 'AttributeChange':{
         const target=entity(g,links(n,1)[0],c),amount=value(g,links(n,2)[0],c),key=n.strings[0],before=target.stats[key];
@@ -402,7 +473,7 @@ function create(pkg, actors, notify=()=>{}) {
       if(candidate&&actors.includes(candidate)&&!targets.includes(candidate))targets.push(candidate);
     }
     const c={targets,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},
-      snap:Object.freeze({...caster.stats}),vars:{'skill.level':level}};
+      snap:Object.freeze({...caster.stats,speed:speed(caster)}),vars:{'skill.level':level}};
     const root=find(main,main.root);
     if(!links(root,0).every(k=>condition(main,k,c)))return null;
     emit('cast',c,root,{target:target.id});schedule(main,root.outputs.flatMap(p=>p.links),c);advance(now);return c;
@@ -411,5 +482,5 @@ function create(pkg, actors, notify=()=>{}) {
     if(c){c.token.interrupted=true;emit('interrupt',c,null);}
   }};
 }
-scope.LocalSkillRuntime={create};
+scope.LocalSkillRuntime={create,speed};
 })(globalThis);

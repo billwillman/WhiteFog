@@ -15,6 +15,7 @@ public static class LocalBattleEffectExport
         public string image, light;
         public int rate = 30, cell = 320, cols = 8, count;
         public float metres;
+        public float bakedFlightSpeed;
         public bool depthCoverage;
         public float innerFraction;
     }
@@ -63,7 +64,10 @@ public static class LocalBattleEffectExport
     }
 
     [MenuItem("Tools/技能工作台/烘焙 H5 战斗粒子")]
-    public static void Export()
+    public static void Export() => Export(AssetDatabase.FindAssets("t:OriginalSkillGraph", new[]{"Assets/WhiteFog/Skills/宗师之上"})
+        .Select(guid => AssetDatabase.LoadAssetAtPath<SoftKitty.OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid))));
+
+    public static void Export(IEnumerable<SoftKitty.OriginalSkillGraph> skills)
     {
         var scene = EditorSceneManager.NewPreviewScene();
         var cameraObject = new GameObject("H5 粒子相机");
@@ -80,25 +84,23 @@ public static class LocalBattleEffectExport
         Directory.CreateDirectory(folder);
         var captured = new HashSet<string>();
         try {
-            foreach (var guid in AssetDatabase.FindAssets("t:OriginalSkillGraph", new[]{"Assets/WhiteFog/Skills/宗师之上"})) {
-                var graph = AssetDatabase.LoadAssetAtPath<SoftKitty.OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid));
+            foreach (var graph in skills) {
                 foreach (var action in graph.RootSet.Actions) {
                     if (action.ClassName == "OriginalSkillVisual" && !SoftKitty.SkillWorkbench.IsSourceTime(action)) {
                         var cue = SoftKitty.OriginalSkillVisualAction.EffectFor(action,graph);
                         if (cue?.prefab) Capture(cue.prefab, graph.previewAsOpponent != cue.onTarget);
                     } else if (action.ClassName == "Projectile" && action.projectileSnap && action.projectileSnap.settings != null) {
                         var shot = action.projectileSnap.settings.WithOverrides(action);
-                        Capture(shot.prefab,graph.previewAsOpponent);
-                        Capture(shot.trail,graph.previewAsOpponent);
+                        Capture(shot.prefab,graph.previewAsOpponent,shot.speed);
+                        Capture(shot.trail,graph.previewAsOpponent,shot.speed);
                         Capture(shot.impact,false);
                     }
                 }
-                void Capture(GameObject prefab,bool reversed) {
-                    if (!prefab ||
-                        !prefab.GetComponentInChildren<ParticleSystem>(true)) return;
+                void Capture(GameObject prefab,bool reversed,float speed=0) {
+                    if (!prefab) return;
                     var key = prefab.name + (reversed ? "-back" : "-front");
                     if (!captured.Add(key)) return;
-                    var sheet = Render(prefab,reversed,scene,camera);
+                    var sheet = Render(prefab,reversed,scene,camera,speed);
                     File.WriteAllText(Path.Combine(folder,key+".js"),"window.localBattleSheets ??= {};\nwindow.localBattleSheets[\"" + key +
                         "\"] = " + JsonUtility.ToJson(sheet) + ";\n",new System.Text.UTF8Encoding(false));
                     Debug.Log("LOCAL_FX " + key + " frames=" + sheet.count);
@@ -107,23 +109,30 @@ public static class LocalBattleEffectExport
         } finally { EditorSceneManager.ClosePreviewScene(scene); }
     }
 
-    private static Sheet Render(GameObject prefab, bool reversed, Scene scene, Camera camera, int extentPass = 0)
+    private static Sheet Render(GameObject prefab, bool reversed, Scene scene, Camera camera, float speed)
     {
-        for (; extentPass <= 6; extentPass++)
+        for (int extentPass=0; extentPass <= 6; extentPass++)
         {
-            var sheet = RenderAtExtent(prefab, reversed, scene, camera, extentPass);
+            var sheet = RenderAtExtent(prefab, reversed, scene, camera, extentPass, speed);
             if (sheet != null) return sheet;
         }
         throw new InvalidDataException("特效图集超出取景范围 " + prefab.name);
     }
 
-    private static Sheet RenderAtExtent(GameObject prefab, bool reversed, Scene scene, Camera camera, int extentPass)
+    private static Sheet RenderAtExtent(GameObject prefab, bool reversed, Scene scene, Camera camera, int extentPass, float speed)
     {
         var sheet = new Sheet();
         var go = UnityEngine.Object.Instantiate(prefab);
         SceneManager.MoveGameObjectToScene(go,scene);
         go.transform.SetPositionAndRotation(Vector3.zero,Quaternion.Euler(0,reversed?180:0,0));
         var systems = go.GetComponentsInChildren<ParticleSystem>(true);
+        var animations = go.GetComponentsInChildren<Animation>(true).Where(a=>a.clip).ToArray();
+        var trails = go.GetComponentsInChildren<TrailRenderer>(true);
+        bool moving = speed>0 && (trails.Length>0 || systems.Any(p=>
+            p.emission.rateOverDistance.constantMax>0 || (p.trails.enabled && p.trails.worldSpace)));
+        if (moving) sheet.bakedFlightSpeed = speed;
+        var cameraStart = camera.transform.position;
+        bool empty = go.GetComponentsInChildren<Renderer>(true).Length==0;
         var roots = systems.Where(p => !p.transform.parent || !p.transform.parent.GetComponentInParent<ParticleSystem>()).ToArray();
         for (int i=0; i<systems.Length; i++)
         {
@@ -155,12 +164,20 @@ public static class LocalBattleEffectExport
             // Capture a black and a white plate so both additive light and dark alpha-blended ink survive.
             const float simulationStep = 1f / 60f;
             int simulatedSteps = 0;
-            for (int i=0;i<sheet.rate*6;i++) {
+            int framesToBake = systems.Length==0 && animations.Length==0 && !moving ? 1 : sheet.rate*6;
+            for (int i=0;i<framesToBake;i++) {
                 float age=(i+.5f)/sheet.rate;
                 // A live system receives its first particle update on the frame it spawns.
                 int targetSteps = 1 + Mathf.RoundToInt(age / simulationStep);
                 while (simulatedSteps < targetSteps)
                 {
+                    if(moving){
+                        go.transform.position=go.transform.forward*(speed*simulationStep*simulatedSteps);
+                        camera.transform.position=cameraStart+go.transform.position;
+                        foreach(var trail in trails)if(trail.emitting)trail.AddPosition(trail.transform.position);
+                    }
+                    foreach(var animation in animations)
+                        animation.clip.SampleAnimation(animation.gameObject, Mathf.Min(animation.clip.length,simulationStep*simulatedSteps));
                     foreach (var p in roots) p.Simulate(simulationStep, true, simulatedSteps == 0, false);
                     simulatedSteps++;
                 }
@@ -193,7 +210,7 @@ public static class LocalBattleEffectExport
                     if((peak>.01f || alpha>8) && (j<n || j>=black.Length-n || j%n==0 || j%n==n-1)) touchesEdge=true;
                 }
                 frames.Add(black);lightFrames.Add(light);
-                if(visible)sheet.count=i+1;
+                if(visible || empty)sheet.count=i+1;
                 if(touchesEdge && extentPass<6)break;
                 if(i>=sheet.rate && i-sheet.count>sheet.rate/2 && systems.All(p=>p.particleCount==0))break;
             }
@@ -211,7 +228,7 @@ public static class LocalBattleEffectExport
                 atlas.Apply();sheet.light="data:image/png;base64,"+Convert.ToBase64String(atlas.EncodeToPNG());
             } finally {UnityEngine.Object.DestroyImmediate(atlas);}
             return sheet;
-        } finally {depth.Use(false);camera.targetTexture=null;RenderTexture.active=saved;RenderTexture.ReleaseTemporary(rt);
+        } finally {camera.transform.position=cameraStart;depth.Use(false);camera.targetTexture=null;RenderTexture.active=saved;RenderTexture.ReleaseTemporary(rt);
             RenderTexture.ReleaseTemporary(cell);UnityEngine.Object.DestroyImmediate(sampling);
             UnityEngine.Object.DestroyImmediate(buffer);UnityEngine.Object.DestroyImmediate(go);}
     }
