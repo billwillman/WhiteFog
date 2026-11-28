@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -103,70 +102,6 @@ namespace SoftKitty
             }
             using (new EditorGUI.DisabledScope(values.Count == 0))
                 if (GUILayout.Button("恢复 Controller 默认参数")) { values.Clear(); RefreshMotionTimings(); }
-        }
-
-        private static readonly Color ContactColor = new Color(.36f, .82f, .96f);
-        private static readonly Color LossColor = new Color(1f, .62f, .34f);
-
-        private static void DrawTrialLegend(int count)
-        {
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                GUILayout.Label(count == 0 ? "本次试放尚无接触或扣血记录" : "本次试放实测", EditorStyles.miniBoldLabel, GUILayout.ExpandWidth(false));
-                if (count == 0) return;
-                foreach (var kind in new[] { SkillCastTrace.Event.Contact, SkillCastTrace.Event.HealthLoss })
-                {
-                    bool contact = kind == SkillCastTrace.Event.Contact;
-                    var swatch = GUILayoutUtility.GetRect(8, EditorGUIUtility.singleLineHeight, GUILayout.Width(8));
-                    EditorGUI.DrawRect(new Rect(swatch.x, swatch.center.y - 3, 7, 7), contact ? ContactColor : LossColor);
-                    GUILayout.Label(contact ? "接触受击体" : "实际扣血", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
-                }
-                GUILayout.FlexibleSpace();
-            }
-        }
-
-        private static string DescribeTrialMark(SkillCastTrace.Mark mark)
-        {
-            string origin = mark.flight > 0 ? $" · 第 {mark.flight} 发（{mark.emitter}）" : "";
-            if (!string.IsNullOrEmpty(mark.via)) origin += " · 转向 " + mark.via;
-            string segment = mark.segment > 0 ? $" · 第 {mark.segment} 段" : "";
-            string result = mark.kind == SkillCastTrace.Event.Contact ? "接触" : $"扣血 {mark.loss:0.###}";
-            return $"{mark.seconds:0.000} s · {mark.node}{origin}{segment} · {mark.target} · {result}";
-        }
-
-        private void DrawTrialMarks(Rect band, float horizon, float step, IEnumerable<SkillCastTrace.Mark> marks, string uid)
-        {
-            DrawTimelineGrid(band, horizon, step);
-            float nextLabel = band.x;
-            foreach (var mark in marks)
-            {
-                float x = band.x + band.width * mark.seconds / horizon;
-                bool contact = mark.kind == SkillCastTrace.Event.Contact;
-                float y = contact ? band.y + 1 : band.yMax - 8;
-                EditorGUI.DrawRect(new Rect(x - 2, y, 4, 7), contact ? ContactColor : LossColor);
-                if (x < nextLabel) continue;
-                var label = new GUIContent(contact ? $"{mark.seconds:0.000}s" : $"{mark.seconds:0.000}s  −{mark.loss:0.##}");
-                float width = EditorStyles.miniLabel.CalcSize(label).x;
-                if (x + width + 4 <= band.xMax)
-                {
-                    GUI.Label(new Rect(x + 4, band.y, width, band.height), label, EditorStyles.miniLabel);
-                    nextLabel = x + width + 7;
-                }
-            }
-            var mouse = Event.current.mousePosition;
-            if (!band.Contains(mouse)) return;
-            float t = (mouse.x - band.x) * horizon / band.width;
-            var near = marks.Where(m => Mathf.Abs(m.seconds - t) * band.width / horizon <= 6)
-                .OrderBy(m => Mathf.Abs(m.seconds - t)).ToList();
-            if (near.Count == 0) return;
-            string details = string.Join("\n", near.Select(DescribeTrialMark));
-            GUI.Label(band, new GUIContent("", details), GUIStyle.none);
-            if (Event.current.type != EventType.MouseDown || Event.current.button != 0) return;
-            selection = uid;
-            cursor = near[0].seconds;
-            selectedTrialMark = details;
-            Event.current.Use();
-            Repaint();
         }
 
         private static Rect TimelineLabel(Rect row) =>

@@ -77,7 +77,8 @@ namespace SoftKitty
                 previewDamageReport = null;
                 measuredHits = null;
                 measuredCaster = null;
-                selectedTrialMark = null;
+                timelineTrialSkill = null;
+                timelineTrial = null;
             }
             formulaGraph = asset;
             formulaUid = null;
@@ -532,15 +533,6 @@ namespace SoftKitty
             var timed = rows.Where(row => row.start == root).Select(row => row.action).Distinct().ToArray();
             var motions = timed.ToDictionary(a => a, MotionTimeline);
             float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds ?? 0)).DefaultIfEmpty(0).Max();
-            var trial = timelineTrialSkill == graph ? timelineTrial : null;
-            var marks = trial?.Marks.ToLookup(m => (m.node, m.trigger));
-            var redirectedHits = trial?.Marks.Where(m => !string.IsNullOrEmpty(m.via)).ToLookup(m => (m.via, m.viaTrigger));
-            if (trial != null)
-            {
-                if (trial.Marks.Count > 0) end = Mathf.Max(end, trial.Marks.Max(m => m.seconds));
-                DrawTrialLegend(trial.Marks.Count);
-                if (!string.IsNullOrEmpty(selectedTrialMark)) EditorGUILayout.LabelField(selectedTrialMark, EditorStyles.wordWrappedMiniLabel);
-            }
             float horizon = Mathf.Max(2, end + .4f);
             cursor = SkillFieldHelp.Slider("时间游标（秒）", cursor, 0, horizon, "所有轨道共用施法时间刻度。拖动标尺移动游标，点击轨道选择动作并定位时间。");
             var ruler = TimelineLane(EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight));
@@ -549,15 +541,9 @@ namespace SoftKitty
 
             foreach (var (action, start, branch, depth) in rows)
             {
-                var key = (action.Uid, (start as Action)?.Uid);
-                var rowMarks = marks?[key];
-                if (action.ClassName == "RedirectProjectile" && rowMarks != null) rowMarks = rowMarks.Concat(redirectedHits[key]);
-                bool observed = rowMarks != null && rowMarks.Any();
-                var row = EditorGUILayout.GetControlRect(false, observed ? 43 : 24);
+                var row = EditorGUILayout.GetControlRect(false, 24);
                 var name = TimelineLabel(row);
-                var fullLane = TimelineLane(row);
-                var lane = fullLane;
-                if (observed) lane.height = 20;
+                var lane = TimelineLane(row);
                 float indent = Mathf.Min(depth, 4) * 12;
                 name.xMin += indent;
                 bool absolute = start == root;
@@ -566,8 +552,8 @@ namespace SoftKitty
                 string origin = parent == null ? (absolute ? "施法开始" : "未连接到施法入口") :
                     parent.Uid + " · " + (IsHitSource(parent, graph) ? HitEventName(parent) : "动作输出");
                 if (!string.IsNullOrEmpty(branch)) origin += " · " + branch;
-                string delay = action.WaitTime > 0 ? $"+{action.WaitTime:0.###} s" : "立即";
-                string detail = absolute ? origin : origin + "　" + delay;
+                string delay = action.WaitTime > 0 ? $"延迟 {action.WaitTime:0.###} 秒执行" : "立即执行";
+                string detail = absolute ? origin : origin + " → " + delay;
                 string label = absolute ? $"{action.WaitTime:0.###} s　{ActionName(action)} · {action.Uid}" :
                     (parent == null ? "" : "↳ ") + HitActionLabel(action);
                 var timing = absolute ? motions[action] : null;
@@ -601,13 +587,8 @@ namespace SoftKitty
                     }
                 }
                 else GUI.Label(new Rect(lane.x + 4, lane.y, lane.width - 4, lane.height), new GUIContent(detail, detail), EditorStyles.miniLabel);
-                if (observed)
-                {
-                    var band = Rect.MinMaxRect(fullLane.x, lane.yMax, fullLane.xMax, fullLane.yMax);
-                    DrawTrialMarks(band, horizon, step, rowMarks, action.Uid);
-                }
-                DrawTimelineCursor(fullLane, horizon);
-                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && fullLane.Contains(Event.current.mousePosition))
+                DrawTimelineCursor(lane, horizon);
+                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && lane.Contains(Event.current.mousePosition))
                 {
                     if (!reference) selection = action.Uid;
                     cursor = Mathf.Clamp01((Event.current.mousePosition.x - lane.x) / lane.width) * horizon;
@@ -877,15 +858,6 @@ namespace SoftKitty
             EditorGUILayout.Space();
             EditorGUILayout.LabelField(ActionName(action) + " · " + action.Uid, EditorStyles.boldLabel);
             DrawEntityInputs(action, 1, action, executionSources);
-            if (timelineTrialSkill == graph && timelineTrial != null)
-            {
-                var observed = timelineTrial.Marks.Where(m => m.node == action.Uid || m.via == action.Uid);
-                foreach (var group in observed.GroupBy(m => m.kind))
-                {
-                    string verb = group.Key == SkillCastTrace.Event.Contact ? "实际碰到" : "实际扣血";
-                    EditorGUILayout.LabelField("上次试放 · " + verb, string.Join("、", group.Select(m => m.target).Distinct()), EditorStyles.wordWrappedLabel);
-                }
-            }
             var sources = executionSources[action.Uid + "#0"];
             bool launch = SkillProjectile.IsLaunch(action);
             bool afterHit = false;

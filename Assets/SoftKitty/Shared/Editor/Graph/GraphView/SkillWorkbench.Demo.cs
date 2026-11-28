@@ -175,8 +175,7 @@ namespace SoftKitty
         private string measuredCaster;
         [SerializeField] private GraphObject timelineTrialSkill;
         [SerializeField] private SkillCastTrace timelineTrial;
-        private string selectedTrialMark;
-        private int paintedTrialMarks;
+        [SerializeField] private string trialContext;
         [SerializeField] private bool previewEmpty;
         [SerializeField] private bool previewTargetPair = true;
         private EntityComponent quickSecondTarget, quickOpponent;
@@ -273,6 +272,31 @@ namespace SoftKitty
                     if (previewMode == 0) DrawQuickPreview();
                     else DrawPlayTest();
                 }
+                DrawPreviewContactLog();
+            }
+        }
+
+        private void DrawPreviewContactLog()
+        {
+            if (timelineTrialSkill != graph || timelineTrial == null) return;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("上次试放的接触与扣血", EditorStyles.boldLabel);
+            if (!string.IsNullOrEmpty(trialContext))
+                EditorGUILayout.LabelField(trialContext, EditorStyles.wordWrappedMiniLabel);
+            if (timelineTrial.Marks.Count == 0)
+            {
+                EditorGUILayout.LabelField("本次试放尚无接触或扣血记录。");
+                return;
+            }
+            EditorGUILayout.LabelField("从本次出招开始计时，时间随场景和角色位置变化。", EditorStyles.wordWrappedMiniLabel);
+            foreach (var mark in timelineTrial.Marks)
+            {
+                string flight = mark.flight > 0 ? $" · 第 {mark.flight} 发（{mark.emitter}）" : "";
+                string via = string.IsNullOrEmpty(mark.via) ? "" : " · 转向 " + mark.via;
+                string segment = mark.segment > 0 ? $" · 第 {mark.segment} 段" : "";
+                string result = mark.kind == SkillCastTrace.Event.Contact ? "接触受击体" : $"扣血 {mark.loss:0.###}";
+                EditorGUILayout.LabelField($"约 {mark.seconds:0.00} 秒 · {mark.node}{flight}{via}{segment} · {mark.target} · {result}",
+                    EditorStyles.wordWrappedLabel);
             }
         }
 
@@ -364,7 +388,6 @@ namespace SoftKitty
             trialOpening = null;
             measuredHits = null;
             timelineTrialSkill = null;
-            selectedTrialMark = null;
             lastCaster = lastReceiver = null;
             demoResult = "正在准备本次试放";
             if (!Application.isPlaying) EditorApplication.isPlaying = true;
@@ -472,11 +495,6 @@ namespace SoftKitty
                 }
                 Repaint();
             }
-            if (page == 0 && timelineTrialSkill == graph && timelineTrial != null && paintedTrialMarks != timelineTrial.Marks.Count)
-            {
-                paintedTrialMarks = timelineTrial.Marks.Count;
-                Repaint();
-            }
             if (page == PreviewPage && EditorApplication.timeSinceStartup >= nextReadout)
             { nextReadout = EditorApplication.timeSinceStartup + .05; Repaint(); }
         }
@@ -496,13 +514,14 @@ namespace SoftKitty
             healthBefore = observed ? observed.GetAttributeFloat("chp") : 0;
             trialOpening = lastReceiver ? "施放者 " + OpeningStats(caster) + "\n主目标 " + OpeningStats(lastReceiver) : null;
             var trace = new SkillCastTrace();
-            selectedTrialMark = null;
             timelineTrialSkill = null;
             if (CastActors(graph, caster, lastReceiver, targets, demoSkillLevel, out result, damage, previewHitDamage,
                 (index, target, loss, shield) => hits.Add((index, target.CombatRandomId, loss, shield)), trace))
             {
                 timelineTrial = trace;
                 timelineTrialSkill = graph;
+                string primary = lastReceiver ? PreviewActorName(lastReceiver) + " · " + lastReceiver.mData.CombatRandomId : "无";
+                trialContext = $"{PreviewModes[previewMode]} · {caster.gameObject.scene.name}　主目标：{primary}";
             }
         }
 

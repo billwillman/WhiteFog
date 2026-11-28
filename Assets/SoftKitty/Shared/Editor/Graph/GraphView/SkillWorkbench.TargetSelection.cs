@@ -122,8 +122,6 @@ namespace SoftKitty
             if (entry && ruleAsset && ruleAsset.settings != null)
             {
                 EditorGUILayout.LabelField($"本次施法最多选 {graph.CastTargetLimit} 人，排序后的第 1 人是主目标。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
-                if (timelineTrialSkill == graph && lastReceiver)
-                    EditorGUILayout.LabelField("上次试放的主目标", PreviewActorName(lastReceiver) + " · " + lastReceiver.mData?.CombatRandomId);
             }
             using (new EditorGUILayout.HorizontalScope())
             {

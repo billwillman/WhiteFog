@@ -17,20 +17,8 @@ namespace SoftKitty
             return skill.RootSet.Entities.Find(e => e.Uid == uid)?.Type;
         }
 
-        private RuntimeAnimatorController MotionController(GraphObject skill, Action action)
-        {
-            if (motionBrowserController) return motionBrowserController;
-            var entity = MotionEntity(skill, action);
-            GameObject actor = null;
-            if (previewMode == 1 || (Application.isPlaying && InPreviewStage && lastCaster))
-            {
-                var from = previewMode == 1 ? dealer : lastCaster;
-                var to = previewMode == 1 ? target : lastReceiver;
-                if (entity == EntityType.Dealer && from) actor = from.gameObject;
-                if (entity == EntityType.Target && to) actor = to.gameObject;
-            }
-            return actor ? actor.GetComponentInChildren<Animator>()?.runtimeAnimatorController : DefaultMotionController(skill, action);
-        }
+        private RuntimeAnimatorController MotionController(GraphObject skill, Action action) =>
+            motionBrowserController ? motionBrowserController : DefaultMotionController(skill, action);
 
         internal static RuntimeAnimatorController DefaultMotionController(GraphObject skill, Action action)
         {
