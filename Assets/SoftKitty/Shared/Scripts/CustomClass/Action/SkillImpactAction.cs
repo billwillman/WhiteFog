@@ -15,7 +15,7 @@ namespace SoftKitty
             // Resolve per-cast inputs before yielding. One emitter may be used again next frame.
             var source = SkillPlayback.ReadEntity(this, 1, runtime);
             var recipient = SkillPlayback.ReadEntity(this, 2, runtime);
-            if (source == null || (recipient == null && !(SkillProjectile.IsImpactLaunch(this) && SkillProjectile.AimRuleFor(this))) || inputPort[3].connectedNodes.Count == 0) return;
+            if (source == null || (recipient == null && !(SkillProjectile.IsImpactLaunch(this) && SkillProjectile.CanFindOwnTarget(this))) || inputPort[3].connectedNodes.Count == 0) return;
             runtime.NodeStates[NodeIndex].lastBool = true;
             var host = SkillPlayback.On(instance);
             var skill = instance.mGraph;

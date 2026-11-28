@@ -9,6 +9,10 @@ namespace SoftKitty
     [Serializable]
     public sealed class SkillProjectile
     {
+        public enum LaunchDirection { AimAtActor, CasterForward, MuzzleForward }
+        public LaunchDirection launchDirection;
+        public float maxDistance = 10f;
+        public bool IsDirectional => launchDirection != LaunchDirection.AimAtActor;
         public enum FlightPath { LaunchPositionToTargetPosition, FollowTarget }
         public enum TrajectoryType { Straight = 0, Sine = 1, Waypoints = 2, FromLaunchToTarget = 3 }
         public enum ProgressMode { Speed, Duration }
@@ -92,15 +96,19 @@ namespace SoftKitty
             private readonly List<string> allowedTags;
             private readonly HashSet<Entity> visited;
             internal readonly bool designated;
+            private readonly bool enemiesOnly;
+            private readonly string enemyTag;
 
-            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<Entity> visited = null)
+            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<Entity> visited = null, bool enemiesOnly = false)
             {
                 this.physics = physics;
                 this.visited = visited;
                 caster = source;
                 this.aimActor = aimActor;
                 aimed = aimActor ? aimActor.mData : null;
-                designated = shot == null || shot.hitRecipients == HitRecipients.DesignatedTarget;
+                this.enemiesOnly = enemiesOnly || (shot != null && shot.IsDirectional && shot.hitRecipients == HitRecipients.DesignatedTarget);
+                enemyTag = this.enemiesOnly ? SkillTargetSelection.EnemyTag(source) : null;
+                designated = !this.enemiesOnly && (shot == null || shot.hitRecipients == HitRecipients.DesignatedTarget);
                 allowedTags = shot?.hitTags;
             }
 
@@ -114,7 +122,8 @@ namespace SoftKitty
                 if (!actor || (designated && (actor != aimActor || actor.mData != aimed))) return null;
                 var entity = actor.mData;
                 if (entity == null || (visited != null && visited.Contains(entity))) return null;
-                if (!designated && (entity == caster || allowedTags == null || !entity.hasMatchingTag(allowedTags))) return null;
+                if (!designated && (entity == caster || (enemiesOnly ? enemyTag == null || !entity.hasMatchingTag(enemyTag)
+                    : allowedTags == null || !entity.hasMatchingTag(allowedTags)))) return null;
                 return IsLive(actor) ? actor : null;
             }
         }
@@ -133,12 +142,12 @@ namespace SoftKitty
             return Sweep(query, center, center, facing, size, layers, out _);
         }
 
-        private static EntityComponent Sweep(HitQuery query, Vector3 from, Vector3 to, Quaternion facing, Vector3 size,
-            int layers, out float fraction)
+        internal static EntityComponent Sweep(HitQuery query, Vector3 from, Vector3 to, Quaternion facing, Vector3 size,
+            int layers, out float fraction, bool syncTransforms = true)
         {
             fraction = 0;
             if (!query.physics.IsValid() || size.x <= 0 || size.y <= 0 || size.z <= 0) return null;
-            Physics.SyncTransforms();
+            if (syncTransforms) Physics.SyncTransforms();
             Vector3 half = size * .5f;
             int count;
             while ((count = query.physics.OverlapBox(from, half, overlaps, facing, layers, QueryTriggerInteraction.Collide)) == overlaps.Length)
@@ -222,6 +231,8 @@ namespace SoftKitty
             CastTargetIndex = 1 << 26,
             AimRule = 1 << 27,
             AimConditions = 1 << 28,
+            LaunchDirection = 1 << 29,
+            MaxDistance = 1 << 30,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -235,6 +246,8 @@ namespace SoftKitty
 
         internal void CopyFieldsFrom(SkillProjectile source, Field fields)
         {
+            if ((fields & Field.LaunchDirection) != 0) launchDirection = source.launchDirection;
+            if ((fields & Field.MaxDistance) != 0) maxDistance = source.maxDistance;
             if ((fields & Field.Trajectory) != 0) trajectory = source.trajectory;
             if ((fields & Field.ProgressMode) != 0) progressMode = source.progressMode;
             if ((fields & Field.FlightSeconds) != 0) flightSeconds = source.flightSeconds;
@@ -290,6 +303,11 @@ namespace SoftKitty
         public static bool IsImpactLaunch(Action node) =>
             (node.ClassName == "SkillImpact" || node.ClassName == "FormulaImpact") &&
             node.IntValues.Count > 0 && node.IntValues[0] == (int)SkillPlayback.Style.Projectile;
+
+        public static bool DirectionalFor(Action node) =>
+            (node.OverridesProjectileField(Field.LaunchDirection) ? node.projectileOverrides : node.projectileSnap ? node.projectileSnap.settings : null)?.IsDirectional == true;
+
+        internal static bool CanFindOwnTarget(Action node) => DirectionalFor(node) || AimRuleFor(node);
 
         public static SkillTargetRule AimRuleFor(Action node) =>
             node.OverridesProjectileField(Field.AimRule) ? node.projectileOverrides?.aimRule : node.projectileSnap ? node.projectileSnap.settings?.aimRule : null;

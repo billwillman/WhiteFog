@@ -40,6 +40,7 @@ namespace SoftKitty
         public static SkillCastTargets Resolve(GraphObject skill, Entity dealer, Entity supplied, IReadOnlyList<Entity> additional = null)
         {
             if (!skill || dealer == null) return default;
+            if (skill.castWithoutTarget) return new SkillCastTargets(skill, dealer, null, new List<Entity>());
             var rule = skill.EffectiveTargetRule;
             if (!rule || rule.settings == null) return default;
             var roster = new List<Entity>();

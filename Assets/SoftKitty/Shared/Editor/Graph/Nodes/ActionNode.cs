@@ -16,7 +16,7 @@ namespace SoftKitty
         public ActionNode(Action _action)
         {
             m_data = _action;
-            if (_action.ClassName == "RedirectProjectile" || SkillProjectile.IsLaunch(_action) || SkillProjectile.IsImpactLaunch(_action)) _action.EnsureArrivalPort();
+            if (_action.ClassName == "BoneHitbox" || _action.ClassName == "RedirectProjectile" || SkillProjectile.IsLaunch(_action) || SkillProjectile.IsImpactLaunch(_action)) _action.EnsureArrivalPort();
         }
        
 
@@ -207,7 +207,7 @@ namespace SoftKitty
                 extensionContainer.Add(help);
                 return;
             }
-            if (m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || m_data.ClassName == "Animation")
+            if (m_data.ClassName == "BoneHitbox" || m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || m_data.ClassName == "Animation")
             {
                 var edit = new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))
                     { name = "formulaLinks", text = "编辑动作属性" };

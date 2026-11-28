@@ -18,6 +18,7 @@ namespace SoftKitty
         public SkillTargetRule selectionRuleAsset;
         public SkillTargetSelection EffectiveSelection => selectionRuleAsset ? selectionRuleAsset.settings : selectionRules;
         [SerializeReference] public SkillProjectile projectile;
+        [SerializeReference] public SkillBoneHitbox boneHitbox;
         public SkillProjectileSnap projectileSnap;
         public bool requiresProjectileSnap;
         public float projectileSpeedOverride; // Speed overrides saved before per-field overrides were introduced.
@@ -76,6 +77,7 @@ namespace SoftKitty
             selectionRules = _source.selectionRules;
             selectionRuleAsset = _source.selectionRuleAsset;
             projectile = _source.projectile?.Copy();
+            boneHitbox = _source.boneHitbox?.Copy();
             projectileSnap = _source.projectileSnap;
             projectileSpeedOverride = _source.projectileSpeedOverride;
             projectileOverrideFields = _source.projectileOverrideFields;
@@ -123,6 +125,11 @@ namespace SoftKitty
                 selectionRules ??= new SkillTargetSelection();
                 EnsureArrivalPort();
                 outputPort[0].Name = "找到目标时";
+            }
+            if (ClassName == "BoneHitbox")
+            {
+                boneHitbox ??= new SkillBoneHitbox();
+                EnsureArrivalPort();
             }
             if (ClassName == "RedirectProjectile" || SkillProjectile.IsLaunch(this) || SkillProjectile.IsImpactLaunch(this)) EnsureArrivalPort();
         }

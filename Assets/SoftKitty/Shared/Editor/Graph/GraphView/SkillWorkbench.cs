@@ -231,8 +231,11 @@ namespace SoftKitty
                 page = 5;
             }
             bool opponent = SkillFieldHelp.Popup("默认施放方",
-                graph.previewAsOpponent ? 1 : 0, new[] { "主角", "怪物" }, "决定快速试放时由主角还是怪物出招。绑定主目标规则后，在出招前按规则挑选目标。") == 1;
-            DrawRuleReference();
+                graph.previewAsOpponent ? 1 : 0, new[] { "主角", "怪物" }, "决定快速试放时由主角还是怪物出招。是否需要先选人由「施法方式」决定。") == 1;
+            bool free = SkillFieldHelp.Popup("施法方式", graph.castWithoutTarget ? 1 : 0, new[] { "先选目标再出招", "无需目标，直接出招" }, "直接出招时名单为空。投射物或武器碰到谁，命中分支就收到谁。") == 1;
+            if (free != graph.castWithoutTarget) Change(() => graph.castWithoutTarget = free);
+            if (free) EditorGUILayout.LabelField("本次施法名单为空，没有主目标。空场也能出招。", EditorStyles.wordWrappedLabel);
+            else DrawRuleReference();
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Button("设置试放双方", GUILayout.ExpandWidth(false)))
@@ -434,6 +437,8 @@ namespace SoftKitty
 
         private static float Span(Action a)
         {
+            if (a.ClassName == "BoneHitbox" && a.boneHitbox != null)
+                return a.boneHitbox.seconds + (FormulaImpactAction.SegmentCount(a) - 1) * Mathf.Max(.01f, a.Interval);
             if (a.Type == ActionType.For_X_Seconds) return a.KeepTime;
             if (a.Type == ActionType.Multiple_Time) return Mathf.Max(0, a.Count - 1) * Mathf.Max(.01f, a.Interval);
             return 0;
@@ -463,16 +468,17 @@ namespace SoftKitty
         }
 
         internal static bool IsHitSource(NodeBase source, GraphObject skill) => source is Action action &&
-            (action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
+            (action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
              OriginalSkillVisualAction.EffectFor(action, skill as OriginalSkillGraph)?.triggerHit == true);
 
         internal static string HitSourceLabel(Action action) =>
-            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
+            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
                 SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) ? "投射物" : "轨道特效") + " " + action.Uid;
 
         internal static string HitEventName(Action source)
         {
             if (source.ClassName == "SelectTarget") return source.EffectiveSelection?.Limit > 1 ? "每个选中目标" : "找到目标时";
+            if (source.ClassName == "BoneHitbox") return "骨骼命中盒碰到受击体时";
             if (source.EmitsSettledHit) return "每段伤害判定命中时";
             if (source.ClassName == "RedirectProjectile" || SkillProjectile.IsLaunch(source) || SkillProjectile.IsImpactLaunch(source)) return "命中";
             return "轨道特效判定接触时";
@@ -898,6 +904,7 @@ namespace SoftKitty
                 Open(action.calculation.nativeGraph);
                 GUIUtility.ExitGUI();
             }
+            if (action.ClassName == "BoneHitbox") DrawBoneHitbox(action);
             if (launch) DrawProjectile(action);
             DrawActionConditions(action);
             Edit(afterSelection ? "选定后延迟（秒）" : afterHit ? "命中后延迟（秒）" : "开始时间（秒）", action.WaitTime, x => action.WaitTime = x,
@@ -956,6 +963,7 @@ namespace SoftKitty
             foreach (var field in node.CustomInterface.Elements)
             {
                 if (field.Type != NodeInterfaceElementType.Input_Entity || !Visible(node, field.VisibleBind)) continue;
+                if (field.Uid == "target" && node is Action shot && (SkillProjectile.IsLaunch(shot) || SkillProjectile.IsImpactLaunch(shot)) && SkillProjectile.DirectionalFor(shot)) continue;
                 string help = GraphEditorText.Localize(field.ToolTips);
                 if (node.ClassName == "OriginalSkillVisual" && field.Uid == "target")
                     help = "决定去哪个角色身上找挂点，或用哪个角色作表现目标。";
@@ -1178,7 +1186,7 @@ namespace SoftKitty
             bool usesRoster = rule && rule.settings != null && (!rule.settings.sceneEnemies || rule.settings.priorities.Any(p => p is TargetListOrder));
             if (usesRoster)
                 target = (EntityComponent)SkillFieldHelp.ObjectField("候选名单第 1 人", target, typeof(EntityComponent), true,
-                    "从 Hierarchy 拖入候选角色。技能会按主目标规则筛选和排序。");
+                    "从 Hierarchy 拖入候选角色。技能会按「施法选目标规则」筛选和排序。");
             else if (rule) EditorGUILayout.LabelField("自动选目标", rule.name);
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
             if (usesRoster && GUILayout.Button("添加候选人")) sceneExtraTargets.Add(null);
@@ -1190,8 +1198,8 @@ namespace SoftKitty
                     if (GUILayout.Button("移除", GUILayout.ExpandWidth(false))) { sceneExtraTargets.RemoveAt(i); GUIUtility.ExitGUI(); }
                 }
             }
-            bool ready = Application.isPlaying && !EditorApplication.isPaused && dealer && rule && (!executor || (executor.inited && executor.mGraph == graph));
-            if (!ready) EditorGUILayout.HelpBox("进入 Play 并指定施法者。试放时按技能的主目标规则选人。", MessageType.None);
+            bool ready = Application.isPlaying && !EditorApplication.isPaused && dealer && (graph.castWithoutTarget || rule) && (!executor || (executor.inited && executor.mGraph == graph));
+            if (!ready) EditorGUILayout.HelpBox(graph.castWithoutTarget ? "进入 Play 并指定施法者即可空放。" : "进入 Play 并指定施法者。试放时按「施法选目标规则」选择本次施法名单。", MessageType.None);
             using (new EditorGUI.DisabledScope(!ready))
                 if (GUILayout.Button("试放当前技能"))
                 {

@@ -19,7 +19,7 @@ namespace SoftKitty
         {
             var source = SkillPlayback.ReadEntity(node, 1, state);
             var target = SkillPlayback.ReadEntity(node, 2, state);
-            if (source == null || (target == null && !SkillProjectile.AimRuleFor(node))) return;
+            if (source == null || (target == null && !SkillProjectile.CanFindOwnTarget(node))) return;
             var host = SkillPlayback.On(instance);
             var fallback = host.OriginalProjectileImpact;
             state.NodeStates[node.NodeIndex].lastBool = true;
@@ -45,7 +45,7 @@ namespace SoftKitty
         {
             var caster = SkillPlayback.FindActor(source);
             var victim = ResolveAim(node, state, source, target, out var flightTargets);
-            if (!caster || !SkillProjectile.IsLive(victim)) return;
+            if (!caster || (!SkillProjectile.DirectionalFor(node) && !SkillProjectile.IsLive(victim))) return;
             var host = SkillPlayback.On(instance).ProjectileHost();
             var skill = instance.mGraph;
             state.BeginTracedFlight(node.Uid);
@@ -58,9 +58,9 @@ namespace SoftKitty
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             var caster = SkillPlayback.FindActor(source);
             var victim = ResolveAim(node, state, source, target, out var flightTargets);
-            if (!caster || !SkillProjectile.IsLive(victim)) return;
+            if (!caster || (!SkillProjectile.DirectionalFor(node) && !SkillProjectile.IsLive(victim))) return;
             var origin = SkillPlayback.Position(source, caster);
-            if (node.FloatValues[0] > 0 && Vector3.Distance(origin, SkillPlayback.Position(victim.mData, victim)) > node.FloatValues[0])
+            if (victim && node.FloatValues[0] > 0 && Vector3.Distance(origin, SkillPlayback.Position(victim.mData, victim)) > node.FloatValues[0])
             {
                 if (node.BoolValues[0]) host.Signal(caster, origin, "超出射程", .35f, Color.gray);
                 return;
@@ -70,6 +70,11 @@ namespace SoftKitty
 
         private static EntityComponent ResolveAim(Action node, GraphRuntimeState state, Entity source, Entity target, out IReadOnlyList<Entity> flightTargets)
         {
+            if (SkillProjectile.DirectionalFor(node))
+            {
+                flightTargets = null;
+                return null;
+            }
             var config = node.OverridesProjectileField(SkillProjectile.Field.CastTargetIndex)
                 ? node.projectileOverrides : node.projectileSnap ? node.projectileSnap.settings : null;
             int index = config?.castTargetIndex ?? 0;
@@ -139,6 +144,8 @@ namespace SoftKitty
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             var actions = BuildContactHandler(node, skill, host, state, caster.mData, fallback);
             var shot = node.projectileSnap.settings.WithOverrides(node);
+            if (shot.IsDirectional && SkillProjectile.IsImpactLaunch(node) && node.FloatValues[0] > 0)
+                shot.maxDistance = Mathf.Min(shot.maxDistance, node.FloatValues[0]);
             host.Schedule(Fly(shot, caster, victim, flightTargets, state.castProjectileHits, (hit, point, contact) =>
             {
                 state.trace?.Add(SkillCastTrace.Event.Contact, node.Uid, hit, state, via: contact.ArrivedVia, viaTrigger: contact.ArrivedViaTrigger);
@@ -217,20 +224,22 @@ namespace SoftKitty
             ProjectileContact previousLeg = null;
             var muzzle = string.IsNullOrEmpty(shot.launchBone) ? OriginalSkillVisualAction.ActorRoot(caster.transform)
                 : OriginalSkillVisualAction.Anchor(caster, shot.launchBone);
-            var hit = string.IsNullOrEmpty(shot.targetBone) ? OriginalSkillVisualAction.ActorRoot(victim.transform)
+            var hit = shot.IsDirectional ? null : string.IsNullOrEmpty(shot.targetBone) ? OriginalSkillVisualAction.ActorRoot(victim.transform)
                 : OriginalSkillVisualAction.Anchor(victim, shot.targetBone);
             Vector3 point = muzzle.position + caster.transform.rotation * shot.launchOffset;
-            Vector3 end = hit.position + victim.transform.rotation * shot.impactOffset;
+            Vector3 forward = shot.launchDirection == SkillProjectile.LaunchDirection.MuzzleForward ? muzzle.forward : caster.transform.forward;
+            if (shot.IsDirectional && shot.maxDistance <= 0) yield break;
+            Vector3 end = shot.IsDirectional ? point + forward * shot.maxDistance : hit.position + victim.transform.rotation * shot.impactOffset;
             var delta = end - point;
             var facing = delta.sqrMagnitude > .000001f ? Quaternion.LookRotation(delta) : caster.transform.rotation;
             var bolt = OriginalSkillVisualAction.Spawn(shot.prefab, point, facing, null, false);
             var trail = OriginalSkillVisualAction.Spawn(shot.trail, point, facing, null, false);
-            bool tracking = shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
-            var trajectory = shot.CreateTrajectory();
+            bool tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
+            var trajectory = shot.IsDirectional ? StraightProjectileTrajectory.Instance : shot.CreateTrajectory();
             var launchFacing = caster.transform.rotation;
-            bool fromLaunch = shot.UsesLaunchDisplacement;
+            bool fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
             bool timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
-            bool straight = shot.IsStraight;
+            bool straight = shot.IsDirectional || shot.IsStraight;
             float duration = Mathf.Max(.001f, shot.flightSeconds);
             // A negative coefficient ends this forward leg at its maximum displacement.
             float stopTime = fromLaunch && shot.acceleration < 0 ? -shot.speed / (2 * shot.acceleration) : float.PositiveInfinity;
@@ -262,7 +271,7 @@ namespace SoftKitty
                         }
                         while (remaining > 0 && progress < 1 && !contact && (timed || speed > 0 || canStartFromRest))
                         {
-                            float sampleEnd = shot.NextSampleProgress(progress);
+                            float sampleEnd = straight ? 1 : shot.NextSampleProgress(progress);
                             float dt = straight ? remaining : Mathf.Min(remaining, 1f / 120f);
                             float nextProgress;
                             if (fromLaunch)
@@ -317,6 +326,7 @@ namespace SoftKitty
                     var arrival = completedLeg?.OnNextHit;
                     var nested = arrival == null ? null : new ProjectileContact(nextTarget, visited, targets);
                     impact?.Invoke(contact.mData, point, hitContext);
+                    if (shot.IsDirectional) break;
                     arrival?.Invoke(contact.mData, point, nested);
                     // A redirect authored on this leg takes precedence over the common on-hit redirect.
                     while (nested != null && nested.Waiting) yield return null;

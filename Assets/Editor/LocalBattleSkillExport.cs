@@ -128,6 +128,9 @@ public static class LocalBattleSkillExport
 
     private static string Compile(Package pkg, GraphObject asset)
     {
+        if (asset && (asset.castWithoutTarget || asset.RootSet.Actions.Any(a => a.ClassName == "BoneHitbox" ||
+            ((SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a)) && SkillProjectile.DirectionalFor(a)))))
+            throw new InvalidDataException(asset.name + " 使用了 H5 战斗包尚未支持的无目标施法、定向投射物或骨骼命中盒。");
         string key = Key(asset);
         if (pkg.graphs.Any(item => item.key == key)) return key;
         var root = asset.RootSet;

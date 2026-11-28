@@ -177,8 +177,9 @@ namespace SoftKitty
         [SerializeField] private SkillCastTrace timelineTrial;
         private string selectedTrialMark;
         private int paintedTrialMarks;
+        [SerializeField] private bool previewEmpty;
         [SerializeField] private bool previewTargetPair = true;
-        private EntityComponent quickSecondTarget;
+        private EntityComponent quickSecondTarget, quickOpponent;
         [SerializeField] private List<EntityComponent> sceneExtraTargets = new List<EntityComponent>();
 
         private static bool HasUnwiredHit(GraphObject skill) => skill.RootSet.Actions.Any(a =>
@@ -288,8 +289,10 @@ namespace SoftKitty
             bool reverse = PreviewAsOpponent;
             DrawTrialRole(false);
             DrawTrialRole(true);
-            EditorGUILayout.LabelField("施放者 → 目标", reverse ? "敌方 → 友方" : "友方 → 敌方");
-            if (!reverse)
+            if (graph.castWithoutTarget) EditorGUILayout.LabelField("施放者", reverse ? "敌方（直接出招）" : "友方（直接出招）");
+            else EditorGUILayout.LabelField("施放者 → 目标", reverse ? "敌方 → 友方" : "友方 → 敌方");
+            if (graph.castWithoutTarget) previewEmpty = EditorGUILayout.Toggle("空场试放（没有对手）", previewEmpty);
+            if (!reverse && !(graph.castWithoutTarget && previewEmpty))
                 previewTargetPair = EditorGUILayout.Toggle("试放目标 A、B", previewTargetPair);
             demoRange = SkillFieldHelp.Slider("双方距离（米）", demoRange, 2, 20, "开始这次快速试放时，施法者与目标之间的间距。改变间距会影响飞行时间和接触结果。");
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
@@ -313,13 +316,14 @@ namespace SoftKitty
                 DrawStageCamera();
                 if (graph is OriginalSkillGraph)
                     EditorGUILayout.LabelField("表现回放", "原作动作、施放与命中特效");
-                if (lastCaster && lastReceiver)
+                var observed = graph.castWithoutTarget ? quickOpponent : lastReceiver;
+                if (lastCaster)
                 {
                     EditorGUILayout.LabelField("施放者生命", PreviewActorName(lastCaster) + "  " + lastCaster.GetAttributeFloat("chp").ToString("0.##"));
-                    EditorGUILayout.LabelField("目标生命", PreviewActorName(lastReceiver) + "  " + healthBefore.ToString("0.##") + " → " + lastReceiver.GetAttributeFloat("chp").ToString("0.##"));
+                    if (observed) EditorGUILayout.LabelField("对手生命", PreviewActorName(observed) + "  " + healthBefore.ToString("0.##") + " → " + observed.GetAttributeFloat("chp").ToString("0.##"));
                     EditorGUILayout.LabelField("施放者状态", BuffReadout(lastCaster), EditorStyles.wordWrappedLabel);
                     if (quickSecondTarget) EditorGUILayout.LabelField("目标 B 生命", quickSecondTarget.GetAttributeFloat("chp").ToString("0.##"));
-                    EditorGUILayout.LabelField("目标状态", BuffReadout(lastReceiver), EditorStyles.wordWrappedLabel);
+                    if (observed) EditorGUILayout.LabelField("对手状态", BuffReadout(observed), EditorStyles.wordWrappedLabel);
                 }
                 DrawInterruptButton(lastCaster, ref demoResult);
                 if (GUILayout.Button("退出角色预览")) EditorApplication.isPlaying = false;
@@ -393,6 +397,8 @@ namespace SoftKitty
                     demoResult = "预览场缺少有效的男角色 001（player）或小雕（EnemyBot01）实体。";
                 else
                 {
+                    hero.gameObject.SetActive(true);
+                    monster.gameObject.SetActive(true);
                     quickSecondTarget = null;
                     var friendly = TrialTemplate(false);
                     var hostile = TrialTemplate(true);
@@ -435,7 +441,7 @@ namespace SoftKitty
                     if (!showGamePreview) Focus();
                     lastCaster = PreviewAsOpponent ? monster : hero;
                     lastReceiver = PreviewAsOpponent ? hero : monster;
-                    if (previewTargetPair && !PreviewAsOpponent)
+                    if (previewTargetPair && !PreviewAsOpponent && !(graph.castWithoutTarget && previewEmpty))
                     {
                         // BeginQuickPreview has just created the runtime entity copy for this trial.
                         GameManager.GetEntity(monster.uid).MultipleInstances = true;
@@ -456,6 +462,12 @@ namespace SoftKitty
                         enemyTrial.Apply(quickSecondTarget.mData);
                         GameManager.SetPreviewPlayer(hero);
                     }
+                    if (graph.castWithoutTarget && previewEmpty)
+                    {
+                        lastReceiver.gameObject.SetActive(false);
+                        lastReceiver = null;
+                    }
+                    quickOpponent = lastReceiver;
                     CastPreviewActors(lastCaster, lastReceiver, out demoResult);
                 }
                 Repaint();
@@ -480,7 +492,8 @@ namespace SoftKitty
             var targets = SkillCastTargets.Resolve(graph, caster.mData, receiver ? receiver.mData : null, extraTargets.Select(actor => actor.mData).ToArray());
             lastCaster = caster;
             lastReceiver = SkillPlayback.FindActor(targets.Primary);
-            healthBefore = lastReceiver ? lastReceiver.GetAttributeFloat("chp") : 0;
+            var observed = graph.castWithoutTarget && previewMode == 0 ? quickOpponent : lastReceiver;
+            healthBefore = observed ? observed.GetAttributeFloat("chp") : 0;
             trialOpening = lastReceiver ? "施放者 " + OpeningStats(caster) + "\n主目标 " + OpeningStats(lastReceiver) : null;
             var trace = new SkillCastTrace();
             selectedTrialMark = null;
@@ -516,8 +529,8 @@ namespace SoftKitty
             var enemy = GameManager.GetEntityInstanceList().Where(e => e && e != player && e.isActiveAndEnabled &&
                 e.gameObject.scene == player.gameObject.scene && e.AvailableForInteraction && e.GetComponent("EnemyControl"))
                 .OrderBy(e => (e.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
-            if (!enemy) return false;
-            if (arrange)
+            if (!enemy && (!skill.castWithoutTarget || (asOpponent ?? skill.previewAsOpponent))) return false;
+            if (arrange && enemy)
             {
                 var dir = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
                 enemy.SetPosition(player.transform.position + (dir == Vector3.zero ? Vector3.forward : dir) * distance, false);
@@ -526,21 +539,21 @@ namespace SoftKitty
             bool opponent = asOpponent ?? skill.previewAsOpponent;
             caster = opponent ? enemy : player;
             receiver = opponent ? player : enemy;
-            var targets = SkillCastTargets.Resolve(skill, caster.mData, receiver.mData);
+            var targets = SkillCastTargets.Resolve(skill, caster.mData, receiver ? receiver.mData : null);
             receiver = SkillPlayback.FindActor(targets.Primary);
             return CastActors(skill, caster, receiver, targets, skillLevel, out info);
         }
 
         private static bool CastActors(GraphObject skill, EntityComponent caster, EntityComponent receiver, SkillCastTargets targets, int skillLevel, out string info, CombatDamage damage = null, float previewHitDamage = 10f, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
         {
-            if (!skill.EffectiveTargetRule)
+            if (!skill.castWithoutTarget && !skill.EffectiveTargetRule)
             { info = "技能缺少可用的选目标规则。"; return false; }
-            if (targets.Primary == null)
+            if (!skill.castWithoutTarget && targets.Primary == null)
             { info = "「" + skill.EffectiveTargetRule.name + "」没有选到符合条件的角色，本次未施放。"; return false; }
-            if (!caster || !receiver || !caster.isActiveAndEnabled || !receiver.isActiveAndEnabled ||
-                !caster.AvailableForInteraction || !receiver.AvailableForInteraction)
+            if (!caster || !caster.isActiveAndEnabled || !caster.AvailableForInteraction ||
+                (!skill.castWithoutTarget && (!receiver || !receiver.isActiveAndEnabled || !receiver.AvailableForInteraction)))
             { info = "施放者或目标不可交互，请检查实体数据和存活状态。"; return false; }
-            if (SkillPlayback.FindActor(caster.mData) != caster || SkillPlayback.FindActor(receiver.mData) != receiver)
+            if (SkillPlayback.FindActor(caster.mData) != caster || (receiver && SkillPlayback.FindActor(receiver.mData) != receiver))
             { info = "场景中有多个角色共用同一份实体数据。请为所选角色使用独立实体或启用多实例。"; return false; }
             var original = skill as OriginalSkillGraph;
             foreach (var node in skill.RootSet.Actions.Where(SkillMotion.UsesBinding))
@@ -568,7 +581,7 @@ namespace SoftKitty
             }
             if (UsesSkillLevel(skill)) damage.SetDynamicValue("skill.level", Mathf.Max(1, skillLevel));
             SkillDamageNumbers.Observe(caster);
-            SkillDamageNumbers.Observe(receiver);
+            if (receiver) SkillDamageNumbers.Observe(receiver);
             if (targets.Ordered != null)
                 foreach (var other in targets.Ordered)
                     if (other != targets.Primary && SkillPlayback.FindActor(other) is EntityComponent actor && actor) SkillDamageNumbers.Observe(actor);
@@ -589,6 +602,11 @@ namespace SoftKitty
             }
             var description = original ? "原作表现 " + original.sourceId
                 : UsesSkillLevel(skill) ? skillLevel + " 级" : "自定义技能图";
+            if (!receiver)
+            {
+                info = skill.name + " · " + PreviewActorName(caster) + " 已出招，本次没有预选目标。";
+                return true;
+            }
             info = skill.name + "  ·  " + description + "  ·  " + PreviewActorName(caster) + "（" + caster.uid + "） → " + PreviewActorName(receiver) + "（" + receiver.uid + "）  ·  起始距离 "
                 + Vector3.Distance(caster.transform.position, receiver.transform.position).ToString("0.0") + " m";
             return true;

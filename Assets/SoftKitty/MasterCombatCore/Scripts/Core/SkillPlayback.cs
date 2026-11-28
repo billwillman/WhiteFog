@@ -32,7 +32,13 @@ namespace SoftKitty
         private int running;
         private float retireAt = float.PositiveInfinity;
         private static Material traceMaterial;
-        public bool Busy => running > 0;
+        private List<IEnumerator> afterAnimation;
+        public bool Busy => running > 0 || afterAnimation?.Count > 0;
+
+        internal void SampleAfterAnimation(IEnumerator window)
+        {
+            (afterAnimation ??= new List<IEnumerator>()).Add(window);
+        }
 
         public static SkillPlayback On(GraphInstance instance)
         {
@@ -115,6 +121,16 @@ namespace SoftKitty
         }
         private void LateUpdate()
         {
+            // Animator has written this frame's bone transforms. Keep simultaneous swings in release order.
+            int count = afterAnimation?.Count ?? 0;
+            for (int i = 0; i < count; i++)
+            {
+                try { if (afterAnimation[i].MoveNext()) continue; }
+                catch (System.Exception error) { Debug.LogException(error, this); }
+                (afterAnimation[i] as System.IDisposable)?.Dispose();
+                afterAnimation.RemoveAt(i--);
+                count--;
+            }
             if (!Busy && Time.time >= retireAt) Destroy(gameObject);
         }
 

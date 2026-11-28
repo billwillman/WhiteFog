@@ -21,12 +21,12 @@ namespace SoftKitty
             var caster = SkillPlayback.ReadEntity(this, 1, state);
             var target = SkillPlayback.ReadEntity(this, 2, state);
             var graph = instance.mGraph as OriginalSkillGraph;
-            if (caster == null || target == null) return;
+            if (caster == null) return;
             var host = SkillPlayback.On(instance);
             state.NodeStates[NodeIndex].lastBool = true;
             var fallback = host.OriginalProjectileImpact;
             var cue = EffectFor(this, graph);
-            if (cue == null) return;
+            if (cue == null || (cue.onTarget && target == null)) return;
             uint ordinal = 0;
             host.ScheduleReleases(state, caster, WaitTime, FormulaImpactAction.SegmentCount(this), Interval,
                 () =>
@@ -77,7 +77,7 @@ namespace SoftKitty
             if (fx && cue.duration > 0) Object.Destroy(fx, cue.duration);
             if (fx && cue.followBone && !cue.followRotation)
                 host.ProjectileHost().Schedule(FollowPosition(fx.transform, anchor));
-            if (cue.triggerHit && impact != null)
+            if (cue.triggerHit && recipient != null && impact != null)
             {
                 var facing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
                 void TestHit()
@@ -118,7 +118,7 @@ namespace SoftKitty
                 return;
             }
             var target = SkillPlayback.FindActor(SkillPlayback.ReadEntity(this, 2, state));
-            if (!target && (IntValues[0] == 6 || (IntValues[0] == 3 && !SkillProjectile.AimRuleFor(this)))) return;
+            if (!target && IntValues[0] == 3 && !SkillProjectile.CanFindOwnTarget(this)) return;
             if ((IntValues[0] == 1 || IntValues[0] == 2) && (visualEffect != null || !graph))
             {
                 var effect = EffectFor(this, graph);
@@ -152,7 +152,7 @@ namespace SoftKitty
                     {
                         var host = SkillPlayback.On(instance);
                         var onHit = cue.triggerHit ? ProjectileAction.ContactHandler(this, instance.mGraph, host.ProjectileHost(), state, caster.mData, host.OriginalProjectileImpact, effectContact: true) : null;
-                        PlayCue(host, cue, caster.mData, target.mData, onHit);
+                        PlayCue(host, cue, caster.mData, target ? target.mData : null, onHit);
                     }
                     break;
             }

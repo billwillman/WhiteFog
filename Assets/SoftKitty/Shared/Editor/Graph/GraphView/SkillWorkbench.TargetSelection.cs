@@ -31,13 +31,13 @@ namespace SoftKitty
                 var parent = pending.Dequeue();
                 if (!visited.Add(parent)) continue;
                 if (parent is Root)
-                    descriptions.Add(selected ? "这条施法入口没有执行「选择目标」动作" : skill.primaryTargetRule ? "「" + skill.primaryTargetRule.name + "」选出的第一人" : BattleTargetDefault);
+                    descriptions.Add(selected ? "这条施法入口没有执行「选择目标」动作" : skill.castWithoutTarget ? "直接出招，本次没有主目标" : skill.primaryTargetRule ? "「" + skill.primaryTargetRule.name + "」选出的第一人" : BattleTargetDefault);
                 else if (parent is Action action && action.ClassName == "SelectTarget" && selected)
                     descriptions.Add(SelectionDescription(action));
                 else if (parent is Action hit && hit.ClassName != "SelectTarget" && IsHitSource(hit, skill))
                     descriptions.Add(selected ? hit.Uid + " 命中后尚未重新选目标" :
                         hit.EmitsSettledHit ? hit.Uid + " 刚判定命中的角色" :
-                        (hit.ClassName == "OriginalSkillVisual" && !SkillProjectile.IsLaunch(hit) ? "轨道特效 " : "投射物 ") +
+                        (hit.ClassName == "BoneHitbox" ? "骨骼命中盒 " : hit.ClassName == "OriginalSkillVisual" && !SkillProjectile.IsLaunch(hit) ? "轨道特效 " : "投射物 ") +
                         hit.Uid + " 刚碰到的角色");
                 else TraceInputs(parent);
             }
@@ -61,10 +61,10 @@ namespace SoftKitty
             _ => filter?.Label ?? "缺失筛选条件"
         };
 
-        private void DrawMainTargetRulePicker(SkillTargetRule current, System.Action<SkillTargetRule> select)
+        private void DrawCastTargetRulePicker(SkillTargetRule current, System.Action<SkillTargetRule> select)
         {
-            const string label = "主目标规则";
-            using (new SkillFieldHelp.Row(label, "每次施法前按所选规则筛选并排序。通用默认按距离由近到远选存活敌人，人数上限由技能决定。也可选择或拖入其他共用规则。"))
+            const string label = "施法选目标规则";
+            using (new SkillFieldHelp.Row(label, "施法前按此规则筛选目标并排序。通用默认从近到远选存活敌人，人数上限在本技能填写。选用其他共用规则时，人数上限取自规则资产。"))
             {
                 var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
                 var evt = Event.current;
@@ -111,7 +111,7 @@ namespace SoftKitty
                 else node.selectionRuleAsset = value;
             });
             if (entry)
-                DrawMainTargetRulePicker(current, BindRule);
+                DrawCastTargetRulePicker(current, BindRule);
             else
             {
                 var picked = (SkillTargetRule)SkillFieldHelp.ObjectField("共用选目标规则", current, typeof(SkillTargetRule), false,
@@ -119,6 +119,12 @@ namespace SoftKitty
                 if (picked != current) { BindRule(picked); current = picked; }
             }
             var ruleAsset = entry ? graph.EffectiveTargetRule : current;
+            if (entry && ruleAsset && ruleAsset.settings != null)
+            {
+                EditorGUILayout.LabelField($"本次施法最多选 {graph.CastTargetLimit} 人，排序后的第 1 人是主目标。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
+                if (timelineTrialSkill == graph && lastReceiver)
+                    EditorGUILayout.LabelField("上次试放的主目标", PreviewActorName(lastReceiver) + " · " + lastReceiver.mData?.CombatRandomId);
+            }
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (!current && GUILayout.Button(entry || node.selectionRules == null ? "新建选目标规则" : "将节点规则另存为共用规则"))
@@ -150,13 +156,7 @@ namespace SoftKitty
                     "通用规则先将合格目标排序，再取前几人。填 1 只取最近的一人，填 2 取最近的两人。"));
                 if (limit != graph.CastTargetLimit) Change(() => graph.castTargetLimit = limit);
             }
-            else EditorGUILayout.LabelField("最多选几个", rule.Limit.ToString());
-            if (entry)
-            {
-                EditorGUILayout.LabelField("谁是主目标", "筛选并排序后的第一人。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
-                if (timelineTrialSkill == graph && lastReceiver)
-                    EditorGUILayout.LabelField("上次试放选中", PreviewActorName(lastReceiver) + " · " + lastReceiver.mData?.CombatRandomId);
-            }
+            else if (!entry) EditorGUILayout.LabelField("最多选几个", rule.Limit.ToString());
         }
 
         private void DrawTargetSelection(Action action)

@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"caster","Label":"施放者","ToolTips":"在这个角色或其装备上查找命中盒","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]}]}

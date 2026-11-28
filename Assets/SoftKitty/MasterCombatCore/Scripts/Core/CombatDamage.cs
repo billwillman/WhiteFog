@@ -732,10 +732,16 @@ namespace SoftKitty
 
         public bool TryCastSkill(SkillCastTargets targets, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
         {
-            if (targets.Skill != mGraph || targets.Dealer == null || targets.Primary == null) return false;
+            if (!mGraph || targets.Skill != mGraph || targets.Dealer == null || !targets.Dealer.AvailableForInteraction ||
+                (!mGraph.castWithoutTarget && targets.Primary == null)) return false;
             SetDealerEntity(targets.Dealer);
             SetTargetEntity(targets.Primary);
             UpdateInstanceEntity();
+            if (mGraph.castWithoutTarget)
+            {
+                foreach (var value in DynamicFloatList) SetDynamicValue(value.uid, value.value);
+                return IfTriggerThenPerformAction(null, onSettled, targets: targets.Ordered, trace: trace);
+            }
             return DealDamageEvent(null, onSettled, startSkill: true, targets: targets.Ordered, trace: trace);
         }
 

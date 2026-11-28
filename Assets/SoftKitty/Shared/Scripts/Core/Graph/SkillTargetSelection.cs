@@ -90,6 +90,9 @@ namespace SoftKitty
     [Serializable]
     public sealed class SkillTargetSelection
     {
+        internal static string EnemyTag(Entity source) => source == null ? null : source.hasMatchingTag("friendly") ? "hostile" :
+            source.hasMatchingTag("hostile") ? "friendly" : null;
+
         public bool sceneEnemies;
         [Min(1)] public int maxTargets = 1;
         public int Limit => Mathf.Max(1, maxTargets);
@@ -153,8 +156,7 @@ namespace SoftKitty
             }
             if (sceneEnemies)
             {
-                string enemyTag = caster.mData.hasMatchingTag("friendly") ? "hostile" :
-                    caster.mData.hasMatchingTag("hostile") ? "friendly" : null;
+                string enemyTag = EnemyTag(caster.mData);
                 if (enemyTag == null) return null;
                 foreach (var actor in GameManager.GetEntityInstanceList())
                 {

@@ -252,7 +252,13 @@ namespace SoftKitty
                     contact = tags.Length == 0 ? "还没有填写可命中标签，这一发没有可命中的角色。" :
                         "沿途最先碰到且带有这些标签之一的角色会被击中：" + tags + "。";
                 }
-                EditorGUILayout.LabelField(from + (effective.aimConditions.Count > 0 ? $"还须同时满足 {effective.aimConditions.Count} 条附加条件。" : "") + aim + contact, EditorStyles.wordWrappedLabel);
+                if (effective.IsDirectional)
+                {
+                    from = effective.launchDirection == SkillProjectile.LaunchDirection.CasterForward ? "朝出手时角色的正前方" : "朝出手时挂点的正前方";
+                    aim = $"直线飞行，最远 {effective.maxDistance:0.##} 米。";
+                    if (effective.hitRecipients == SkillProjectile.HitRecipients.DesignatedTarget) contact = "碰到的第一个敌人受击。";
+                }
+                EditorGUILayout.LabelField(from + (!effective.IsDirectional && effective.aimConditions.Count > 0 ? $"还须同时满足 {effective.aimConditions.Count} 条附加条件。" : "") + aim + contact, EditorStyles.wordWrappedLabel);
             }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
@@ -330,30 +336,36 @@ namespace SoftKitty
                 else drawField(field, draw);
             }
 
-            Row(ProjectileField.AimRule, shot => shot.aimRule = (SkillTargetRule)SkillFieldHelp.ObjectField("飞行物选目标规则", shot.aimRule, typeof(SkillTargetRule), false,
+            Row(ProjectileField.LaunchDirection, shot => shot.launchDirection = (SkillProjectile.LaunchDirection)SkillFieldHelp.Popup("发射方向", (int)shot.launchDirection,
+                new[] { "瞄准角色", "施法者出手时的正前方", "发射挂点出手时的正前方" }, "按正前方发射时，无需瞄准角色。出手瞬间确定直线飞行方向，接触后将实际受击者传给命中分支。"));
+            bool directional = (effective ?? settings).IsDirectional;
+            if (directional)
+                Row(ProjectileField.MaxDistance, shot => shot.maxDistance = Mathf.Max(.01f, SkillFieldHelp.FloatField("最远飞行距离（米）", shot.maxDistance, "从发射点起算。到达此距离仍未碰到合格角色，本发结束。")));
+            if (!directional) Row(ProjectileField.AimRule, shot => shot.aimRule = (SkillTargetRule)SkillFieldHelp.ObjectField("飞行物选目标规则", shot.aimRule, typeof(SkillTargetRule), false,
                 "可拖入共用规则，发射时选一次。填了规则一般瞄准排序后的第一人，续飞可取名单中的下一人。留空沿用节点瞄准目标和原有名单。"));
-            Row(ProjectileField.AimConditions, DrawAimConditions);
+            if (!directional) Row(ProjectileField.AimConditions, DrawAimConditions);
 
             Row(ProjectileField.Prefab, shot => shot.prefab = PrefabField("飞行特效 Prefab", shot.prefab, "飞行中的投射物外观。拖入飞剑、法球等预制体；飞行速度和命中范围分别由下方设置控制。"));
             Row(ProjectileField.Trail, shot => shot.trail = PrefabField("拖尾特效 Prefab", shot.trail, "投射物飞行时跟随的尾迹预制体。留空会省略尾迹。"));
             Row(ProjectileField.TrailSeconds, shot => shot.trailSeconds = Mathf.Max(0, SkillFieldHelp.FloatField("拖尾消散（秒）", shot.trailSeconds, "飞行结束后停止发射尾迹粒子，并在这里指定的秒数后移除拖尾对象。")));
             Row(ProjectileField.LaunchBone, shot => shot.launchBone = SkillFieldHelp.TextField("发射挂点", shot.launchBone ?? "", "在施法者模型中查找这个名字的骨骼或子物体，将其作为投射物起点。留空时使用角色根部。"));
             Row(ProjectileField.LaunchOffset, shot => shot.launchOffset = SkillFieldHelp.Vector3Field("发射偏移（角色局部）", shot.launchOffset, "在发射挂点上，按施法者自身朝向移动起点。X、Y、Z 分别对应角色的右方、上方、前方，单位为米。"));
-            Row(ProjectileField.TargetBone, shot => shot.targetBone = SkillFieldHelp.TextField("目标挂点", shot.targetBone ?? "", "在被瞄准角色的模型中查找这个名字的骨骼或子物体，将其作为飞行终点的参考位置。"));
-            Row(ProjectileField.ImpactOffset, shot => shot.impactOffset = SkillFieldHelp.Vector3Field("目标偏移（角色局部）", shot.impactOffset, "从目标挂点出发，按目标自身朝向偏移飞行终点。X、Y、Z 分别对应右、上、前，单位为米。"));
-            Row(ProjectileField.CastTargetIndex, shot => shot.castTargetIndex = Mathf.Max(0, SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex, "有飞行物规则时，0 或 1 取规则名单第一人，2 取第二人。沿用原方式时，0 取接入的目标，正数取原施法名单的对应角色。没有合格目标时跳过这一发。")));
-            Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup("位移轨迹", (int)shot.trajectory, new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }, "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
-            bool launchToTarget = (effective ?? settings).UsesLaunchDisplacement;
-            if (launchToTarget)
+            if (!directional) Row(ProjectileField.TargetBone, shot => shot.targetBone = SkillFieldHelp.TextField("目标挂点", shot.targetBone ?? "", "在被瞄准角色的模型中查找这个名字的骨骼或子物体，将其作为飞行终点的参考位置。"));
+            if (!directional) Row(ProjectileField.ImpactOffset, shot => shot.impactOffset = SkillFieldHelp.Vector3Field("目标偏移（角色局部）", shot.impactOffset, "从目标挂点出发，按目标自身朝向偏移飞行终点。X、Y、Z 分别对应右、上、前，单位为米。"));
+            if (!directional) Row(ProjectileField.CastTargetIndex, shot => shot.castTargetIndex = Mathf.Max(0, SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex, "有飞行物规则时，0 或 1 取规则名单第一人，2 取第二人。沿用原方式时，0 取接入的目标，正数取原施法名单的对应角色。没有合格目标时跳过这一发。")));
+            if (!directional) Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup("位移轨迹", (int)shot.trajectory, new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }, "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
+            bool launchToTarget = !directional && (effective ?? settings).UsesLaunchDisplacement;
+            if (directional) DrawTrajectoryValue("飞行路线", "沿出手方向直线飞行", "出手后转身不会改变已经发出的投射物。");
+            else if (launchToTarget)
                 DrawTrajectoryValue("瞄准方式", "持续瞄准目标", "此轨迹每帧使用目标挂点的当前位置。");
             else
                 Row(ProjectileField.Path, shot => shot.path = (SkillProjectile.FlightPath)SkillFieldHelp.Popup("瞄准方式", (int)shot.path, new[] { "出手时锁点", "持续瞄准目标" }, "锁点会记录出手时的位置。持续瞄准会在飞行中读取目标挂点的位置，两种方式都能搭配任意轨迹。"));
-            if (settings.trajectory == SkillProjectile.TrajectoryType.Sine || effective?.trajectory == SkillProjectile.TrajectoryType.Sine)
+            if (!directional && (settings.trajectory == SkillProjectile.TrajectoryType.Sine || effective?.trajectory == SkillProjectile.TrajectoryType.Sine))
             {
                 Row(ProjectileField.SineAmplitude, shot => shot.sineAmplitude = SkillFieldHelp.Vector3Field("公式振幅（米）", shot.sineAmplitude, "沿右、上、前三个方向偏移的最大幅度。只想向上拱起时填 (0, 1, 0)。"));
                 Row(ProjectileField.SineHalfWaves, shot => shot.sineHalfWaves = Mathf.Clamp(SkillFieldHelp.DelayedIntField("半波数", shot.sineHalfWaves, "1 表示单侧拱起，2 表示先向一侧、再向另一侧。范围 1 至 16。"), 1, 16));
             }
-            if (settings.trajectory == SkillProjectile.TrajectoryType.Waypoints || effective?.trajectory == SkillProjectile.TrajectoryType.Waypoints)
+            if (!directional && (settings.trajectory == SkillProjectile.TrajectoryType.Waypoints || effective?.trajectory == SkillProjectile.TrajectoryType.Waypoints))
             {
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
@@ -376,9 +388,9 @@ namespace SoftKitty
                 Row(ProjectileField.Speed, shot => shot.speed = Mathf.Max(.01f, SkillFieldHelp.FloatField("初速度（米/秒）", shot.speed, "设置投射物刚发射时每秒飞行的距离。例如填 10，且加速度为 0 时，每秒飞行 10 米。")));
                 Row(ProjectileField.Acceleration, shot => shot.acceleration = SkillFieldHelp.FloatField("加速度（米/秒²）", shot.acceleration, "逐步推进时，每秒按此值改变速度。从发射点按位移取点时，此值是位移公式中时间平方项的系数。填 0 时匀速飞行。"));
             }
-            Row(ProjectileField.TrackingTimeout, shot => shot.trackingTimeout = Mathf.Max(.01f, SkillFieldHelp.FloatField("最长追踪（秒）", shot.trackingTimeout, "追踪移动目标时最多飞行多久。超过这段时间便结束追踪。")));
+            if (!directional) Row(ProjectileField.TrackingTimeout, shot => shot.trackingTimeout = Mathf.Max(.01f, SkillFieldHelp.FloatField("最长追踪（秒）", shot.trackingTimeout, "追踪移动目标时最多飞行多久。超过这段时间便结束追踪。")));
             Row(ProjectileField.HitRecipients, shot => shot.hitRecipients = (SkillProjectile.HitRecipients)SkillFieldHelp.Popup("可命中对象", (int)shot.hitRecipients,
-                new[] { "只可打中瞄准的角色", "打中沿途第一个符合标签的角色" }, "在命中盒开启期间检测实际接触。角色离开飞行路线时，这一发可能落空。"));
+                new[] { directional ? "沿途第一个敌人" : "只可打中瞄准的角色", "打中沿途第一个符合标签的角色" }, "在命中盒开启期间检测实际接触。角色离开飞行路线时，这一发可能落空。"));
             Row(ProjectileField.HitTags, DrawProjectileHitTags);
             Row(ProjectileField.HitBoxSize, shot => shot.hitBoxSize = Vector3.Max(Vector3.one * .01f, SkillFieldHelp.Vector3Field("命中盒尺寸（米）", shot.hitBoxSize, "投射物检测受击体所用盒子的完整宽、高、深，对应 X、Y、Z。增大数值会扩大飞行路径上的接触范围。")));
             Row(ProjectileField.HitBoxStart, shot => shot.hitBoxStart = Mathf.Max(0, SkillFieldHelp.FloatField("命中盒开启（发射后秒数）", shot.hitBoxStart, "从投射物发射开始，延迟多久才允许检测接触。填 0 会从发射位置开始检测。")));
@@ -512,6 +524,32 @@ namespace SoftKitty
             }
         }
 
+        private void DrawBoneHitbox(Action node)
+        {
+            var settings = node.boneHitbox;
+            if (settings == null) return;
+            EditorGUILayout.LabelField("角色或武器上的命中盒", EditorStyles.boldLabel);
+            var prefab = (GameObject)SkillFieldHelp.ObjectField("角色或武器 Prefab", settings.prefab, typeof(GameObject), false,
+                "拖入带有命中盒的角色或装备 Prefab。剑刃等挂点下的 BoxCollider 请取消勾选组件，让技能在挥击期间读取它的形状。");
+            if (prefab != settings.prefab) Change(() => { settings.prefab = prefab; settings.box = null; });
+            if (prefab)
+            {
+                var boxes = prefab.GetComponentsInChildren<BoxCollider>(true).Where(box => !box.enabled).ToArray();
+                var labels = new[] { "请选择命中盒" }.Concat(boxes.Select(box =>
+                    box.transform == prefab.transform ? prefab.name : SkillBoneHitbox.RelativePath(prefab.transform, box.transform))).ToArray();
+                int index = System.Array.IndexOf(boxes, settings.box) + 1;
+                int chosen = SkillFieldHelp.Popup("命中盒挂点", index, labels, "选择运行时随骨骼移动的盒子。挂点路径须能在施法者身上唯一匹配。");
+                if (chosen != index) Change(() => settings.box = chosen > 0 ? boxes[chosen - 1] : null);
+                if (settings.box) EditorGUILayout.LabelField("盒子尺寸（局部）", settings.box.size.ToString("0.###"));
+                if (boxes.Length == 0) EditorGUILayout.HelpBox("请先在武器或角色 Prefab 的挂点下添加 BoxCollider，设置尺寸和中心，并取消勾选这个组件。", MessageType.Info);
+                if (GUILayout.Button("打开角色或武器 Prefab")) AssetDatabase.OpenAsset(prefab);
+            }
+            Edit("开启时长（秒）", settings.seconds, x => settings.seconds = Mathf.Max(.001f, x), "从动作开始执行起，持续检查武器扫过的区域。施法被打断时立即关闭。");
+            int limit = Mathf.Max(0, SkillFieldHelp.DelayedIntField("最多命中几人（0 为不限）", settings.limit, "每次挥击单独计数。同一敌人有多个受击盒或一直与剑刃重叠，本次也只触发一次。"));
+            if (limit != settings.limit) Change(() => settings.limit = limit);
+            EditorGUILayout.LabelField("可命中对象", "实际接触的敌方受击体");
+        }
+
         private void DrawHitActions(Action node)
         {
             EditorGUILayout.LabelField("事件动作   " + HitEventSource(node), EditorStyles.boldLabel);
@@ -560,7 +598,8 @@ namespace SoftKitty
             {
                 var node = pending.Pop();
                 if (!seen.Add(node)) continue;
-                if (node is Action action && (action.ClassName == "RedirectProjectile" || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action))) return true;
+                if (node is Action action && (action.ClassName == "RedirectProjectile" ||
+                    ((SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) && !SkillProjectile.DirectionalFor(action)))) return true;
                 if (!(node is Action { ClassName: "SelectTarget" } || node is Branch { Type: BranchType.Action })) continue;
                 for (int port = 0; port < node.inputPort.Count; port++)
                     foreach (var owner in sources[node.Uid + "#" + port]) pending.Push(owner);

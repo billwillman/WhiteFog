@@ -27,6 +27,7 @@ namespace SoftKitty
             { "每段伤害", "伤害输入（点）" }, // Existing graphs may retain the original port caption.
             { "SkillSignal", "施法提示" },
             { "Projectile", "产生投射物" },
+            { "BoneHitbox", "开启骨骼命中盒" },
             { "RedirectProjectile", "改变当前投射物目标" },
             { "SelectTarget", "选择目标" },
             { "SelectedTarget", "上游选出的目标" },
