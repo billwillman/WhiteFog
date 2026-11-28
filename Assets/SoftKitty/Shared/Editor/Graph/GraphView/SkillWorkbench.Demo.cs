@@ -289,7 +289,7 @@ namespace SoftKitty
             DrawTrialRole(false);
             DrawTrialRole(true);
             EditorGUILayout.LabelField("施放者 → 目标", reverse ? "敌方 → 友方" : "友方 → 敌方");
-            if (!reverse && graph.castTargetLimit > 1)
+            if (!reverse)
                 previewTargetPair = EditorGUILayout.Toggle("试放目标 A、B", previewTargetPair);
             demoRange = SkillFieldHelp.Slider("双方距离（米）", demoRange, 2, 20, "开始这次快速试放时，施法者与目标之间的间距。改变间距会影响飞行时间和接触结果。");
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
@@ -381,7 +381,8 @@ namespace SoftKitty
                 RestoreStageOutput();
             if (stageCamera && !showGamePreview)
                 stageCamera.enabled = page == PreviewPage;
-            if (monitorCamera && (page != PreviewPage || (previewMode == 1 && (!dealer || !target)))) monitorCamera.enabled = false;
+            var sceneTarget = timelineTrialSkill == graph && lastCaster == dealer ? lastReceiver : null;
+            if (monitorCamera && (page != PreviewPage || (previewMode == 1 && (!dealer || !sceneTarget)))) monitorCamera.enabled = false;
             if (demoQueued && InPreviewStage && !EditorApplication.isPaused && Time.timeSinceLevelLoad > 0)
             {
                 demoQueued = false;
@@ -434,7 +435,7 @@ namespace SoftKitty
                     if (!showGamePreview) Focus();
                     lastCaster = PreviewAsOpponent ? monster : hero;
                     lastReceiver = PreviewAsOpponent ? hero : monster;
-                    if (previewTargetPair && !PreviewAsOpponent && graph.castTargetLimit > 1)
+                    if (previewTargetPair && !PreviewAsOpponent)
                     {
                         // BeginQuickPreview has just created the runtime entity copy for this trial.
                         GameManager.GetEntity(monster.uid).MultipleInstances = true;
@@ -455,8 +456,6 @@ namespace SoftKitty
                         enemyTrial.Apply(quickSecondTarget.mData);
                         GameManager.SetPreviewPlayer(hero);
                     }
-                    trialOpening = "施放者 " + OpeningStats(lastCaster) + "\n目标 " + OpeningStats(lastReceiver);
-                    healthBefore = lastReceiver.GetAttributeFloat("chp");
                     CastPreviewActors(lastCaster, lastReceiver, out demoResult);
                 }
                 Repaint();
@@ -477,13 +476,17 @@ namespace SoftKitty
             measuredCaster = caster ? caster.mData?.CombatRandomId : null;
             var extraTargets = previewMode == 0
                 ? (quickSecondTarget ? new[] { quickSecondTarget } : System.Array.Empty<EntityComponent>())
-                : sceneExtraTargets.Take(Mathf.Max(0, graph.castTargetLimit - 1)).Where(actor => actor && actor.gameObject.scene == caster.gameObject.scene).ToArray();
-            foreach (var actor in extraTargets) SkillDamageNumbers.Observe(actor);
+                : sceneExtraTargets.Where(actor => actor && actor.gameObject.scene == caster.gameObject.scene).ToArray();
+            var targets = SkillCastTargets.Resolve(graph, caster.mData, receiver ? receiver.mData : null, extraTargets.Select(actor => actor.mData).ToArray());
+            lastCaster = caster;
+            lastReceiver = SkillPlayback.FindActor(targets.Primary);
+            healthBefore = lastReceiver ? lastReceiver.GetAttributeFloat("chp") : 0;
+            trialOpening = lastReceiver ? "施放者 " + OpeningStats(caster) + "\n主目标 " + OpeningStats(lastReceiver) : null;
             var trace = new SkillCastTrace();
             selectedTrialMark = null;
             timelineTrialSkill = null;
-            if (CastActors(graph, caster, receiver, demoSkillLevel, out result, damage, previewHitDamage,
-                (index, target, loss, shield) => hits.Add((index, target.CombatRandomId, loss, shield)), extraTargets.Select(actor => actor.mData).ToArray(), trace))
+            if (CastActors(graph, caster, lastReceiver, targets, demoSkillLevel, out result, damage, previewHitDamage,
+                (index, target, loss, shield) => hits.Add((index, target.CombatRandomId, loss, shield)), trace))
             {
                 timelineTrial = trace;
                 timelineTrialSkill = graph;
@@ -523,11 +526,17 @@ namespace SoftKitty
             bool opponent = asOpponent ?? skill.previewAsOpponent;
             caster = opponent ? enemy : player;
             receiver = opponent ? player : enemy;
-            return CastActors(skill, caster, receiver, skillLevel, out info);
+            var targets = SkillCastTargets.Resolve(skill, caster.mData, receiver.mData);
+            receiver = SkillPlayback.FindActor(targets.Primary);
+            return CastActors(skill, caster, receiver, targets, skillLevel, out info);
         }
 
-        private static bool CastActors(GraphObject skill, EntityComponent caster, EntityComponent receiver, int skillLevel, out string info, CombatDamage damage = null, float previewHitDamage = 10f, System.Action<int, Entity, float, float> onSettled = null, IReadOnlyList<Entity> extraTargets = null, SkillCastTrace trace = null)
+        private static bool CastActors(GraphObject skill, EntityComponent caster, EntityComponent receiver, SkillCastTargets targets, int skillLevel, out string info, CombatDamage damage = null, float previewHitDamage = 10f, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
         {
+            if (!skill.EffectiveTargetRule)
+            { info = "技能缺少可用的选目标规则。"; return false; }
+            if (targets.Primary == null)
+            { info = "「" + skill.EffectiveTargetRule.name + "」没有选到符合条件的角色，本次未施放。"; return false; }
             if (!caster || !receiver || !caster.isActiveAndEnabled || !receiver.isActiveAndEnabled ||
                 !caster.AvailableForInteraction || !receiver.AvailableForInteraction)
             { info = "施放者或目标不可交互，请检查实体数据和存活状态。"; return false; }
@@ -560,16 +569,19 @@ namespace SoftKitty
             if (UsesSkillLevel(skill)) damage.SetDynamicValue("skill.level", Mathf.Max(1, skillLevel));
             SkillDamageNumbers.Observe(caster);
             SkillDamageNumbers.Observe(receiver);
+            if (targets.Ordered != null)
+                foreach (var other in targets.Ordered)
+                    if (other != targets.Primary && SkillPlayback.FindActor(other) is EntityComponent actor && actor) SkillDamageNumbers.Observe(actor);
             bool started;
             if (HasUnwiredHit(skill))
             {
                 var playback = SkillPlayback.On(damage);
                 var previousImpact = playback.OriginalProjectileImpact;
                 playback.OriginalProjectileImpact = (source, victim) => SkillPlayback.ApplyIncomingDamage(source, victim, previewHitDamage);
-                try { started = damage.TryCastSkill(caster.mData, receiver.mData, onSettled, extraTargets, trace); }
+                try { started = damage.TryCastSkill(targets, onSettled, trace); }
                 finally { playback.OriginalProjectileImpact = previousImpact; }
             }
-            else started = damage.TryCastSkill(caster.mData, receiver.mData, onSettled, extraTargets, trace);
+            else started = damage.TryCastSkill(targets, onSettled, trace);
             if (!started)
             {
                 info = "本次试放未满足施法条件。";

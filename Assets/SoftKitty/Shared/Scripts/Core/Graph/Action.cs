@@ -15,6 +15,8 @@ namespace SoftKitty
         [SerializeReference] public SkillCalculation calculation;
         [SerializeReference] public SkillMotion motion;
         [SerializeReference] public SkillTargetSelection selectionRules;
+        public SkillTargetRule selectionRuleAsset;
+        public SkillTargetSelection EffectiveSelection => selectionRuleAsset ? selectionRuleAsset.settings : selectionRules;
         [SerializeReference] public SkillProjectile projectile;
         public SkillProjectileSnap projectileSnap;
         public bool requiresProjectileSnap;
@@ -72,6 +74,7 @@ namespace SoftKitty
             calculation = _source.calculation;
             motion = _source.motion?.Copy();
             selectionRules = _source.selectionRules;
+            selectionRuleAsset = _source.selectionRuleAsset;
             projectile = _source.projectile?.Copy();
             projectileSnap = _source.projectileSnap;
             projectileSpeedOverride = _source.projectileSpeedOverride;

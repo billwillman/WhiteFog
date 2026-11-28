@@ -728,22 +728,15 @@ namespace SoftKitty
             => TryCastSkill(dealer, target, onSettled, additionalTargets, null);
 
         public bool TryCastSkill(Entity dealer, Entity target, System.Action<int, Entity, float, float> onSettled, IReadOnlyList<Entity> additionalTargets, SkillCastTrace trace)
+            => TryCastSkill(SkillCastTargets.Resolve(mGraph, dealer, target, additionalTargets), onSettled, trace);
+
+        public bool TryCastSkill(SkillCastTargets targets, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
         {
-            if (dealer == null || target == null) return false;
-            SetDealerEntity(dealer);
-            SetTargetEntity(target);
+            if (targets.Skill != mGraph || targets.Dealer == null || targets.Primary == null) return false;
+            SetDealerEntity(targets.Dealer);
+            SetTargetEntity(targets.Primary);
             UpdateInstanceEntity();
-            List<Entity> targets = null;
-            if (additionalTargets != null && mGraph.castTargetLimit > 1)
-            {
-                targets = new List<Entity> { target };
-                foreach (var candidate in additionalTargets)
-                {
-                    if (targets.Count >= mGraph.castTargetLimit) break;
-                    if (candidate != null && !targets.Contains(candidate)) targets.Add(candidate);
-                }
-            }
-            return DealDamageEvent(null, onSettled, startSkill: true, targets: targets, trace: trace);
+            return DealDamageEvent(null, onSettled, startSkill: true, targets: targets.Ordered, trace: trace);
         }
 
         /// <summary>Replay/network entry point. Supply the same command ID for every target of a cast.</summary>
@@ -844,7 +837,9 @@ namespace SoftKitty
             cast.trace = trace;
             trace?.Begin();
             cast.orderedTargets = targets;
-            if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget"))
+            if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget" ||
+                ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
+                 (SkillProjectile.AimRuleFor(node) || SkillProjectile.AimConditionsFor(node)?.Count > 0))))
                 cast.castProjectileHits = new HashSet<Entity>();
             cast.onDamageSettled = onSettled;
             cast.replay = replay;

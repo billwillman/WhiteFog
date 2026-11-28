@@ -21,7 +21,7 @@ namespace SoftKitty
         private string characterFilter = "";
         private GraphObject[] projectSkills;
         private bool showConditions;
-        private static readonly string[] EntityRoleLabels = { "施法者（自己）", "本次目标", "按 UID 指定实体", "高级：全局玩家", "高级：技能执行实例", "投射物名单中的下一目标", "上游选出的目标" };
+        private static readonly string[] EntityRoleLabels = { "施法者（自己）", "触发这个动作时传入的目标", "按 UID 指定实体", "高级：全局玩家", "高级：技能执行实例", "投射物名单中的下一目标", "上游选出的目标" };
         private static readonly int[] EntityRoleValues = { (int)EntityType.Dealer, (int)EntityType.Target, (int)EntityType.Specified, (int)EntityType.Player, (int)EntityType.Instance, (int)EntityType.NextCastTarget, (int)EntityType.SelectedTarget };
         [SerializeField] private CombatDamage executor;
         private Editor componentEditor;
@@ -231,13 +231,17 @@ namespace SoftKitty
                 page = 5;
             }
             bool opponent = SkillFieldHelp.Popup("默认施放方",
-                graph.previewAsOpponent ? 1 : 0, new[] { "主角", "怪物" }, "决定快速试放时由主角还是怪物出招。动作中的「施法者」和「本次目标」会按这次施放方向解析。") == 1;
-            const string targetLimitLabel = "每次施法最多选几个目标";
-            using (new SkillFieldHelp.Row(targetLimitLabel, "填 2 时，主目标算第一个，还可以选一个不同的目标。只选主目标也可以施放。发几支投射物、每个目标会被打几次，由技能节点决定。"))
+                graph.previewAsOpponent ? 1 : 0, new[] { "主角", "怪物" }, "决定快速试放时由主角还是怪物出招。绑定主目标规则后，在出招前按规则挑选目标。") == 1;
+            DrawRuleReference();
+            using (new EditorGUILayout.HorizontalScope())
             {
-                int currentLimit = Mathf.Max(1, graph.castTargetLimit);
-                int limit = Mathf.Max(1, EditorGUILayout.IntField(targetLimitLabel, currentLimit));
-                if (limit != currentLimit) Change(() => graph.castTargetLimit = limit);
+                if (GUILayout.Button("设置试放双方", GUILayout.ExpandWidth(false)))
+                {
+                    page = PreviewPage;
+                    previewMode = 1;
+                    previewScroll = Vector2.zero;
+                    GUIUtility.ExitGUI();
+                }
             }
             if (opponent != graph.previewAsOpponent) Change(() => graph.previewAsOpponent = opponent);
             var entries = root.Triggers.Where(t => root.inputPort[0].uid.Contains(t.Uid + "#0")).ToList();
@@ -272,7 +276,7 @@ namespace SoftKitty
                 return;
             }
             EditorGUILayout.LabelField("节点检查器", EditorStyles.boldLabel);
-            using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawAction(selected, sources[selected.Uid + "#0"]);
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawAction(selected, sources);
         }
 
         private void DrawSkillPicker()
@@ -468,7 +472,7 @@ namespace SoftKitty
 
         internal static string HitEventName(Action source)
         {
-            if (source.ClassName == "SelectTarget") return source.selectionRules?.Limit > 1 ? "每个选中目标" : "找到目标时";
+            if (source.ClassName == "SelectTarget") return source.EffectiveSelection?.Limit > 1 ? "每个选中目标" : "找到目标时";
             if (source.EmitsSettledHit) return "每段伤害判定命中时";
             if (source.ClassName == "RedirectProjectile" || SkillProjectile.IsLaunch(source) || SkillProjectile.IsImpactLaunch(source)) return "命中";
             return "轨道特效判定接触时";
@@ -611,9 +615,9 @@ namespace SoftKitty
         private static string TimelineEventDetail(Root root, Action action)
         {
             if (action.ClassName == "FormulaImpact") return "　·　" + CalculationSource(action);
-            if (action.ClassName == "SelectTarget" && action.selectionRules != null)
+            if (action.ClassName == "SelectTarget" && action.EffectiveSelection != null)
             {
-                var rules = action.selectionRules;
+                var rules = action.EffectiveSelection;
                 return "　·　最多 " + rules.Limit + " 个目标　·　AND 条件 " + rules.filters.Count + " 项　" + string.Join(" → ", rules.priorities.Select(p => p?.Label));
             }
             if (action.ClassName == "RedirectProjectile")
@@ -778,6 +782,7 @@ namespace SoftKitty
                     {
                         if (handler.ClassName == "TagCompare")
                             EditorGUILayout.HelpBox("两名实体须在相同标签序号填写阵营值。同值表示同阵营，异值表示不同阵营。", MessageType.None);
+                        DrawEntityInputs(handler, 0, owner);
                         DrawFields(handler, 0);
                     }
                     else if (condition != null && GUILayout.Button("打开节点图编辑条件组")) MasterGraphWindow.OpenWindow(graph, condition.Uid);
@@ -861,10 +866,21 @@ namespace SoftKitty
             action.ClassName == "Event" && action.StringValues.Count > 0 && action.StringValues[0] == Entity.InterruptCastEvent
                 ? "打断施法" : GraphEditorText.Localize(action.ClassName);
 
-        private void DrawAction(Action action, IEnumerable<NodeBase> sources)
+        private void DrawAction(Action action, ILookup<string, NodeBase> executionSources)
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField(ActionName(action) + " · " + action.Uid, EditorStyles.boldLabel);
+            DrawEntityInputs(action, 1, action, executionSources);
+            if (timelineTrialSkill == graph && timelineTrial != null)
+            {
+                var observed = timelineTrial.Marks.Where(m => m.node == action.Uid || m.via == action.Uid);
+                foreach (var group in observed.GroupBy(m => m.kind))
+                {
+                    string verb = group.Key == SkillCastTrace.Event.Contact ? "实际碰到" : "实际扣血";
+                    EditorGUILayout.LabelField("上次试放 · " + verb, string.Join("、", group.Select(m => m.target).Distinct()), EditorStyles.wordWrappedLabel);
+                }
+            }
+            var sources = executionSources[action.Uid + "#0"];
             bool launch = SkillProjectile.IsLaunch(action);
             bool afterHit = false;
             foreach (var source in sources.Where(p => IsHitSource(p, graph)).Cast<Action>())
@@ -874,8 +890,6 @@ namespace SoftKitty
                 { selection = source.Uid; Repaint(); }
             }
             bool afterSelection = sources.OfType<Action>().Any(p => p.ClassName == "SelectTarget");
-            if (afterSelection) EditorGUILayout.HelpBox("上游已经选出实体。「上游选出的目标」读取本次选择结果。「本次目标」仍指向触发上游的目标。", MessageType.Info);
-            else if (afterHit) EditorGUILayout.HelpBox("此动作由上方列出的事件触发。「本次目标」取这次事件的实际受击者；延迟从事件发生时开始计时。", MessageType.Info);
             if (action.ClassName == "SelectTarget") DrawTargetSelection(action);
             if (IsHitSource(action, graph)) DrawHitActions(action);
             else if (action.ClassName == "FormulaImpact" && action.calculation?.EffectiveMode == SkillCalculation.Mode.NativeGraph &&
@@ -937,6 +951,19 @@ namespace SoftKitty
             foreach (var group in root.Groups) group.Children.RemoveAll(id => id == removed.Uid);
         }
 
+        private void DrawEntityInputs(CustomNode node, int offset, NodeBase owner, ILookup<string, NodeBase> sources = null)
+        {
+            foreach (var field in node.CustomInterface.Elements)
+            {
+                if (field.Type != NodeInterfaceElementType.Input_Entity || !Visible(node, field.VisibleBind)) continue;
+                string help = GraphEditorText.Localize(field.ToolTips);
+                if (node.ClassName == "OriginalSkillVisual" && field.Uid == "target")
+                    help = "决定去哪个角色身上找挂点，或用哪个角色作表现目标。";
+                DrawBinding(node, field.Index + offset, GraphEditorText.Localize(field.Label), help, owner,
+                    sources ??= ExecutionSources(graph.RootSet));
+            }
+        }
+
         private void DrawFields(CustomNode action, int offset)
         {
             foreach (var field in action.CustomInterface.Elements)
@@ -947,8 +974,6 @@ namespace SoftKitty
                 int i = field.Index;
                 string label = GraphEditorText.Localize(field.Label);
                 string help = GraphEditorText.Localize(field.ToolTips);
-                if (action.ClassName == "OriginalSkillVisual" && field.Uid == "target")
-                    help = "选择这次表现瞄准的实体。轨道特效挂在目标上或启用目标命中时，都会使用这里选择的角色。";
                 if (action.ClassName == "Transform" && field.Uid == "worldSpace")
                     help = "开启后沿场景的固定方向移动。关闭后沿被移动角色自己的方向移动，例如 Z = -2、位移倍率为 1 时，角色会向自己身后退 2 米。";
                 switch (field.Type)
@@ -956,9 +981,6 @@ namespace SoftKitty
                     case NodeInterfaceElementType.Input_Float:
                         if (action is Action stateAction && stateAction.ClassName == "OverTimeEffect" &&
                             i + offset == 2 && DrawBuffChoice(stateAction)) break;
-                        DrawBinding(action, i + offset, label, help);
-                        break;
-                    case NodeInterfaceElementType.Input_Entity:
                         DrawBinding(action, i + offset, label, help);
                         break;
                     case NodeInterfaceElementType.String_Variable:
@@ -1046,7 +1068,7 @@ namespace SoftKitty
             if (old != next) Change(() => set(next));
         }
 
-        private void DrawBinding(CustomNode a, int index, string label, string help)
+        private void DrawBinding(CustomNode a, int index, string label, string help, NodeBase owner = null, ILookup<string, NodeBase> sources = null)
         {
             string uid = a.inputPort.ElementAtOrDefault(index)?.uid.FirstOrDefault()?.Split('#')[0];
             var entity = graph.RootSet.Entities.Find(e => e.Uid == uid);
@@ -1059,8 +1081,22 @@ namespace SoftKitty
             }
             if (entity != null)
             {
-                var type = (EntityType)SkillFieldHelp.IntPopup(label, (int)entity.Type, EntityRoleLabels, EntityRoleValues, help);
+                string[] roles = EntityRoleLabels;
+                string targetSource = null;
+                if (owner != null)
+                {
+                    targetSource = TargetSourceText(graph, owner, sources, false);
+                    roles = (string[])EntityRoleLabels.Clone();
+                    roles[Array.IndexOf(EntityRoleValues, (int)EntityType.Target)] = targetSource.Contains(" / ") ? "由本次触发的分支决定" : targetSource;
+                    if (graph.EffectiveTargetRule)
+                        help += " 施法前按「" + graph.EffectiveTargetRule.name + "」选出名单，第一人是主目标。";
+                }
+                var type = (EntityType)SkillFieldHelp.IntPopup(label, (int)entity.Type, roles, EntityRoleValues, help);
                 if (type != entity.Type) Change(() => entity.Type = type);
+                if (type == EntityType.SelectedTarget && owner != null)
+                    EditorGUILayout.LabelField(TargetSourceText(graph, owner, sources, true), EditorStyles.wordWrappedLabel);
+                if (type == EntityType.Target && targetSource != null && targetSource.Contains(" / "))
+                    EditorGUILayout.LabelField(targetSource, EditorStyles.wordWrappedLabel);
                 if (type == EntityType.Specified)
                 {
                     string id = SkillFieldHelp.DelayedTextField("实体 UID", entity.EntityUid, "填写 MCC 实体库中的唯一标识。选择「指定」实体时，运行时按这个标识查找对象。");
@@ -1087,7 +1123,16 @@ namespace SoftKitty
                     }
                 }
             }
-            else using (new SkillFieldHelp.Row(label, help)) EditorGUILayout.LabelField(label, uid == null ? "未连接 · 可在节点图接线" : "来自节点 " + uid + " · 在节点图查看公式");
+            else using (new SkillFieldHelp.Row(label, help)) EditorGUILayout.LabelField(label, uid == null ? "未连接 · 可在节点图接线" : "来自节点 " + uid + " · 在节点图查看连线");
+            if (index == 2 && a is Action shot && (SkillProjectile.IsLaunch(shot) || SkillProjectile.IsImpactLaunch(shot)))
+            {
+                var config = shot.OverridesProjectileField(SkillProjectile.Field.CastTargetIndex) ? shot.projectileOverrides : shot.projectileSnap?.settings;
+                int slot = config?.castTargetIndex ?? 0;
+                var aimRule = SkillProjectile.AimRuleFor(shot);
+                if (aimRule) EditorGUILayout.HelpBox($"这发从「{aimRule.name}」选出的合格名单中瞄准第 {Mathf.Max(1, slot)} 人。", MessageType.None);
+                else if (slot > 0) EditorGUILayout.HelpBox($"这发优先瞄准施法名单中的第 {slot} 个角色。" +
+                    (slot == 1 ? "没有传入名单时，使用上面的目标。" : "名单中没有这个角色时，这一发会跳过。"), MessageType.Info);
+            }
         }
 
         private void DrawPlayTest()
@@ -1128,31 +1173,38 @@ namespace SoftKitty
                 }
             }
             EditorGUILayout.LabelField("试放对象", EditorStyles.boldLabel);
-            dealer = (EntityComponent)SkillFieldHelp.ObjectField("施加者", dealer, typeof(EntityComponent), true, "把场景中实际出招的角色拖到这里。技能图中的施法者输入会引用这个实体。");
-            target = (EntityComponent)SkillFieldHelp.ObjectField("目标", target, typeof(EntityComponent), true, "把场景中本次被瞄准的角色拖到这里。技能可根据自己的命中规则决定实际受击者。");
+            dealer = (EntityComponent)SkillFieldHelp.ObjectField("施法者（谁出招）", dealer, typeof(EntityComponent), true, "从 Hierarchy 把出招角色拖到这里。该角色须有 MCC 的 EntityComponent。");
+            var rule = graph.EffectiveTargetRule;
+            bool usesRoster = rule && rule.settings != null && (!rule.settings.sceneEnemies || rule.settings.priorities.Any(p => p is TargetListOrder));
+            if (usesRoster)
+                target = (EntityComponent)SkillFieldHelp.ObjectField("候选名单第 1 人", target, typeof(EntityComponent), true,
+                    "从 Hierarchy 拖入候选角色。技能会按主目标规则筛选和排序。");
+            else if (rule) EditorGUILayout.LabelField("自动选目标", rule.name);
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
-            for (int i = 0; i < Mathf.Max(1, graph.castTargetLimit) - 1; i++)
+            if (usesRoster && GUILayout.Button("添加候选人")) sceneExtraTargets.Add(null);
+            for (int i = 0; usesRoster && i < sceneExtraTargets.Count; i++)
             {
-                if (sceneExtraTargets.Count <= i) sceneExtraTargets.Add(null);
-                sceneExtraTargets[i] = (EntityComponent)EditorGUILayout.ObjectField("后续目标 " + (i + 2), sceneExtraTargets[i], typeof(EntityComponent), true);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    sceneExtraTargets[i] = (EntityComponent)EditorGUILayout.ObjectField("候选人 " + (i + 2), sceneExtraTargets[i], typeof(EntityComponent), true);
+                    if (GUILayout.Button("移除", GUILayout.ExpandWidth(false))) { sceneExtraTargets.RemoveAt(i); GUIUtility.ExitGUI(); }
+                }
             }
-            bool ready = Application.isPlaying && !EditorApplication.isPaused && dealer && target && (!executor || (executor.inited && executor.mGraph == graph));
-            if (!ready) EditorGUILayout.HelpBox("进入 Play，把场景中具体的施放者和目标拖到对应槽。伤害执行组件可留空。", MessageType.None);
+            bool ready = Application.isPlaying && !EditorApplication.isPaused && dealer && rule && (!executor || (executor.inited && executor.mGraph == graph));
+            if (!ready) EditorGUILayout.HelpBox("进入 Play 并指定施法者。试放时按技能的主目标规则选人。", MessageType.None);
             using (new EditorGUI.DisabledScope(!ready))
                 if (GUILayout.Button("试放当前技能"))
                 {
-                    lastCaster = dealer;
-                    lastReceiver = target;
-                    healthBefore = target.mData != null ? target.GetAttributeFloat("chp") : 0;
                     CastPreviewActors(dealer, target, out message, executor);
                 }
             DrawInterruptButton(dealer, ref message);
             if (!string.IsNullOrEmpty(message)) EditorGUILayout.LabelField(message, EditorStyles.wordWrappedLabel);
-            if (Application.isPlaying && dealer && target && dealer.mData != null && target.mData != null)
+            var observedTarget = timelineTrialSkill == graph && lastCaster == dealer ? lastReceiver : null;
+            if (Application.isPlaying && dealer && observedTarget && dealer.mData != null && observedTarget.mData != null)
             {
-                if (lastCaster == dealer && lastReceiver == target)
-                    EditorGUILayout.LabelField("目标生命", target.name + "  " + healthBefore.ToString("0.##") + " → " + target.GetAttributeFloat("chp").ToString("0.##"));
-                DrawStageCamera(dealer, target);
+                if (lastCaster == dealer && lastReceiver == observedTarget)
+                    EditorGUILayout.LabelField("主目标生命", observedTarget.name + "  " + healthBefore.ToString("0.##") + " → " + observedTarget.GetAttributeFloat("chp").ToString("0.##"));
+                DrawStageCamera(dealer, observedTarget);
             }
         }
 

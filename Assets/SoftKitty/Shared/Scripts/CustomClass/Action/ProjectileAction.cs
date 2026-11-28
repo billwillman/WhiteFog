@@ -19,7 +19,7 @@ namespace SoftKitty
         {
             var source = SkillPlayback.ReadEntity(node, 1, state);
             var target = SkillPlayback.ReadEntity(node, 2, state);
-            if (source == null || target == null) return;
+            if (source == null || (target == null && !SkillProjectile.AimRuleFor(node))) return;
             var host = SkillPlayback.On(instance);
             var fallback = host.OriginalProjectileImpact;
             state.NodeStates[node.NodeIndex].lastBool = true;
@@ -44,12 +44,12 @@ namespace SoftKitty
             System.Action<Entity, Entity> fallback)
         {
             var caster = SkillPlayback.FindActor(source);
-            var victim = ResolveAim(node, state, target);
+            var victim = ResolveAim(node, state, source, target, out var flightTargets);
             if (!caster || !SkillProjectile.IsLive(victim)) return;
             var host = SkillPlayback.On(instance).ProjectileHost();
             var skill = instance.mGraph;
             state.BeginTracedFlight(node.Uid);
-            StartFlight(node, skill, host, state, caster, victim, fallback, null);
+            StartFlight(node, skill, host, state, caster, victim, flightTargets, fallback, null);
         }
 
         internal static void LaunchImpact(Action node, GraphObject skill, SkillPlayback host, GraphRuntimeState state,
@@ -57,7 +57,7 @@ namespace SoftKitty
         {
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             var caster = SkillPlayback.FindActor(source);
-            var victim = ResolveAim(node, state, target);
+            var victim = ResolveAim(node, state, source, target, out var flightTargets);
             if (!caster || !SkillProjectile.IsLive(victim)) return;
             var origin = SkillPlayback.Position(source, caster);
             if (node.FloatValues[0] > 0 && Vector3.Distance(origin, SkillPlayback.Position(victim.mData, victim)) > node.FloatValues[0])
@@ -65,27 +65,81 @@ namespace SoftKitty
                 if (node.BoolValues[0]) host.Signal(caster, origin, "超出射程", .35f, Color.gray);
                 return;
             }
-            StartFlight(node, skill, host, state, caster, victim, null, settle);
+            StartFlight(node, skill, host, state, caster, victim, flightTargets, null, settle);
         }
 
-        private static EntityComponent ResolveAim(Action node, GraphRuntimeState state, Entity target)
+        private static EntityComponent ResolveAim(Action node, GraphRuntimeState state, Entity source, Entity target, out IReadOnlyList<Entity> flightTargets)
         {
             var config = node.OverridesProjectileField(SkillProjectile.Field.CastTargetIndex)
                 ? node.projectileOverrides : node.projectileSnap ? node.projectileSnap.settings : null;
             int index = config?.castTargetIndex ?? 0;
-            if (index <= 0) return SkillPlayback.FindActor(target);
-            if (state.orderedTargets == null)
-                return index == 1 ? SkillPlayback.FindActor(target) : null;
-            return index <= state.orderedTargets.Count ? SkillPlayback.FindActor(state.orderedTargets[index - 1]) : null;
+            flightTargets = state.orderedTargets;
+            var conditions = SkillProjectile.AimConditionsFor(node);
+            var matches = CompileAimConditions(conditions, source, state);
+            var asset = SkillProjectile.AimRuleFor(node);
+            if (asset)
+            {
+                flightTargets = asset.settings?.PickForProjectile(source, state, matches);
+                int slot = Mathf.Max(1, index) - 1;
+                return flightTargets != null && slot < flightTargets.Count ? SkillPlayback.FindActor(flightTargets[slot]) : null;
+            }
+            if (index > 0 && flightTargets != null)
+                target = index <= flightTargets.Count ? flightTargets[index - 1] : null;
+            else if (index > 1)
+                target = null;
+            if (target == null || matches == null) return SkillPlayback.FindActor(target);
+
+            // A wired aim can sit outside the cast roster. Check it as well, while preserving the original continuation order.
+            var candidates = flightTargets == null ? new List<Entity>() : new List<Entity>(flightTargets);
+            if (!candidates.Contains(target)) candidates.Add(target);
+            state.orderedTargets = candidates;
+            var sameOrder = new SkillTargetSelection { maxTargets = int.MaxValue, filters = new List<TargetFilter>() };
+            var eligible = sameOrder.PickForProjectile(source, state, matches);
+            if (!eligible.Contains(target)) return null;
+            if (flightTargets != null)
+            {
+                var remaining = new List<Entity>(flightTargets);
+                remaining.RemoveAll(candidate => !eligible.Contains(candidate));
+                flightTargets = remaining;
+            }
+            return SkillPlayback.FindActor(target);
+        }
+
+        private static System.Predicate<TargetCandidate> CompileAimConditions(List<SkillProjectile.AimCondition> conditions,
+            Entity source, GraphRuntimeState state)
+        {
+            if (conditions == null || conditions.Count == 0) return null;
+            var filters = new List<TargetFilter>();
+            HashSet<Entity> allowed = null;
+            foreach (var condition in conditions)
+            {
+                if (!condition.useAsset)
+                {
+                    filters.Add(condition.Filter());
+                    continue;
+                }
+                if (!condition.asset || condition.asset.settings == null) return _ => false;
+                var chosen = condition.asset.settings.PickForProjectile(source, state);
+                if (allowed == null) allowed = new HashSet<Entity>(chosen);
+                else allowed.IntersectWith(chosen);
+                if (allowed.Count == 0) return _ => false;
+            }
+            return candidate =>
+            {
+                if (allowed != null && !allowed.Contains(candidate.Actor.mData)) return false;
+                foreach (var filter in filters)
+                    if (filter == null || !filter.Matches(candidate)) return false;
+                return true;
+            };
         }
 
         private static void StartFlight(Action node, GraphObject skill, SkillPlayback host, GraphRuntimeState state,
-            EntityComponent caster, EntityComponent victim, System.Action<Entity, Entity> fallback, System.Action<Entity, Vector3> settle)
+            EntityComponent caster, EntityComponent victim, IReadOnlyList<Entity> flightTargets, System.Action<Entity, Entity> fallback, System.Action<Entity, Vector3> settle)
         {
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             var actions = BuildContactHandler(node, skill, host, state, caster.mData, fallback);
             var shot = node.projectileSnap.settings.WithOverrides(node);
-            host.Schedule(Fly(shot, caster, victim, state.orderedTargets, state.castProjectileHits, (hit, point, contact) =>
+            host.Schedule(Fly(shot, caster, victim, flightTargets, state.castProjectileHits, (hit, point, contact) =>
             {
                 state.trace?.Add(SkillCastTrace.Event.Contact, node.Uid, hit, state, via: contact.ArrivedVia, viaTrigger: contact.ArrivedViaTrigger);
                 settle?.Invoke(hit, point);

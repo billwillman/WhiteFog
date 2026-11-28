@@ -28,7 +28,7 @@ namespace SoftKitty
         {
             Entity caster = SkillPlayback.ReadEntity(this, 1, runtime);
             Entity target = SkillPlayback.ReadEntity(this, 2, runtime);
-            if (caster == null || target == null) return;
+            if (caster == null || (target == null && !(SkillProjectile.IsImpactLaunch(this) && SkillProjectile.AimRuleFor(this)))) return;
             try
             {
                 if (calculation == null || inputPort[3].connectedNodes.Count != 1)

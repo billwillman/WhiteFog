@@ -118,7 +118,7 @@ namespace SoftKitty
                 return;
             }
             var target = SkillPlayback.FindActor(SkillPlayback.ReadEntity(this, 2, state));
-            if (!target && (IntValues[0] == 3 || IntValues[0] == 6)) return;
+            if (!target && (IntValues[0] == 6 || (IntValues[0] == 3 && !SkillProjectile.AimRuleFor(this)))) return;
             if ((IntValues[0] == 1 || IntValues[0] == 2) && (visualEffect != null || !graph))
             {
                 var effect = EffectFor(this, graph);

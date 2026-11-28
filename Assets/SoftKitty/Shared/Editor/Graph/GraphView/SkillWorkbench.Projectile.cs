@@ -240,6 +240,20 @@ namespace SoftKitty
             }
             var defaults = SkillProjectile.For(node, graph);
             var effective = defaults.WithOverrides(node);
+            if (bound)
+            {
+                string from = effective.aimRule ? "发射时按「" + effective.aimRule.name + "」选人。" : "发射时沿用节点瞄准目标或指定的名单序号。";
+                string aim = effective.EffectiveAim == SkillProjectile.FlightPath.FollowTarget
+                    ? "飞行时跟随目标的位置。" : "朝出手时目标所在的位置飞。";
+                string contact = "只有碰到瞄准的角色才算命中，其他角色在路上也不会挡下这一发。";
+                if (effective.hitRecipients == SkillProjectile.HitRecipients.FirstMatchingEntity)
+                {
+                    string tags = string.Join("、", effective.hitTags.Where(t => !string.IsNullOrWhiteSpace(t)));
+                    contact = tags.Length == 0 ? "还没有填写可命中标签，这一发没有可命中的角色。" :
+                        "沿途最先碰到且带有这些标签之一的角色会被击中：" + tags + "。";
+                }
+                EditorGUILayout.LabelField(from + (effective.aimConditions.Count > 0 ? $"还须同时满足 {effective.aimConditions.Count} 条附加条件。" : "") + aim + contact, EditorStyles.wordWrappedLabel);
+            }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 using (new EditorGUILayout.HorizontalScope())
@@ -316,6 +330,10 @@ namespace SoftKitty
                 else drawField(field, draw);
             }
 
+            Row(ProjectileField.AimRule, shot => shot.aimRule = (SkillTargetRule)SkillFieldHelp.ObjectField("飞行物选目标规则", shot.aimRule, typeof(SkillTargetRule), false,
+                "可拖入共用规则，发射时选一次。填了规则一般瞄准排序后的第一人，续飞可取名单中的下一人。留空沿用节点瞄准目标和原有名单。"));
+            Row(ProjectileField.AimConditions, DrawAimConditions);
+
             Row(ProjectileField.Prefab, shot => shot.prefab = PrefabField("飞行特效 Prefab", shot.prefab, "飞行中的投射物外观。拖入飞剑、法球等预制体；飞行速度和命中范围分别由下方设置控制。"));
             Row(ProjectileField.Trail, shot => shot.trail = PrefabField("拖尾特效 Prefab", shot.trail, "投射物飞行时跟随的尾迹预制体。留空会省略尾迹。"));
             Row(ProjectileField.TrailSeconds, shot => shot.trailSeconds = Mathf.Max(0, SkillFieldHelp.FloatField("拖尾消散（秒）", shot.trailSeconds, "飞行结束后停止发射尾迹粒子，并在这里指定的秒数后移除拖尾对象。")));
@@ -323,7 +341,7 @@ namespace SoftKitty
             Row(ProjectileField.LaunchOffset, shot => shot.launchOffset = SkillFieldHelp.Vector3Field("发射偏移（角色局部）", shot.launchOffset, "在发射挂点上，按施法者自身朝向移动起点。X、Y、Z 分别对应角色的右方、上方、前方，单位为米。"));
             Row(ProjectileField.TargetBone, shot => shot.targetBone = SkillFieldHelp.TextField("目标挂点", shot.targetBone ?? "", "在被瞄准角色的模型中查找这个名字的骨骼或子物体，将其作为飞行终点的参考位置。"));
             Row(ProjectileField.ImpactOffset, shot => shot.impactOffset = SkillFieldHelp.Vector3Field("目标偏移（角色局部）", shot.impactOffset, "从目标挂点出发，按目标自身朝向偏移飞行终点。X、Y、Z 分别对应右、上、前，单位为米。"));
-            Row(ProjectileField.CastTargetIndex, shot => shot.castTargetIndex = Mathf.Max(0, SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex, "填 0 使用节点接入的目标。填 1、2 等会瞄准本次施法名单中对应的角色，缺少该角色时跳过这一发。")));
+            Row(ProjectileField.CastTargetIndex, shot => shot.castTargetIndex = Mathf.Max(0, SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex, "有飞行物规则时，0 或 1 取规则名单第一人，2 取第二人。沿用原方式时，0 取接入的目标，正数取原施法名单的对应角色。没有合格目标时跳过这一发。")));
             Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup("位移轨迹", (int)shot.trajectory, new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }, "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
             bool launchToTarget = (effective ?? settings).UsesLaunchDisplacement;
             if (launchToTarget)
@@ -360,7 +378,7 @@ namespace SoftKitty
             }
             Row(ProjectileField.TrackingTimeout, shot => shot.trackingTimeout = Mathf.Max(.01f, SkillFieldHelp.FloatField("最长追踪（秒）", shot.trackingTimeout, "追踪移动目标时最多飞行多久。超过这段时间便结束追踪。")));
             Row(ProjectileField.HitRecipients, shot => shot.hitRecipients = (SkillProjectile.HitRecipients)SkillFieldHelp.Popup("可命中对象", (int)shot.hitRecipients,
-                new[] { "确定目标 · 仅瞄准实体", "非确定目标 · 首个符合标签的受击体" }, "「仅瞄准实体」只检测本次目标。「首个符合标签的受击体」会在飞行路径上查找匹配任一指定标签的实体。"));
+                new[] { "只可打中瞄准的角色", "打中沿途第一个符合标签的角色" }, "在命中盒开启期间检测实际接触。角色离开飞行路线时，这一发可能落空。"));
             Row(ProjectileField.HitTags, DrawProjectileHitTags);
             Row(ProjectileField.HitBoxSize, shot => shot.hitBoxSize = Vector3.Max(Vector3.one * .01f, SkillFieldHelp.Vector3Field("命中盒尺寸（米）", shot.hitBoxSize, "投射物检测受击体所用盒子的完整宽、高、深，对应 X、Y、Z。增大数值会扩大飞行路径上的接触范围。")));
             Row(ProjectileField.HitBoxStart, shot => shot.hitBoxStart = Mathf.Max(0, SkillFieldHelp.FloatField("命中盒开启（发射后秒数）", shot.hitBoxStart, "从投射物发射开始，延迟多久才允许检测接触。填 0 会从发射位置开始检测。")));
@@ -443,6 +461,45 @@ namespace SoftKitty
                 EditorGUILayout.HelpBox("请填写受击方的 MCC 实体标签。预览场中，敌方为 hostile，主角为 friendly。", MessageType.Info);
         }
 
+        private static void DrawAimConditions(SkillProjectile shot)
+        {
+            var conditions = shot.aimConditions;
+            using (new SkillFieldHelp.Row("发射选目标条件", "每行可填原有条件或拖入规则 Asset，同一个角色要通过所有行。每份 Asset 按自己的范围、排序和人数选人。上方填了飞行物选目标规则时，从通过这些条件的人中按该规则挑选。沿用原有瞄准目标时，目标通过所有条件才发射。"))
+                EditorGUILayout.LabelField("发射选目标条件（全部满足 AND）", conditions.Count + " 项");
+            for (int i = 0; i < conditions.Count; i++)
+            {
+                var row = conditions[i];
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    row.useAsset = EditorGUILayout.Popup("条件 " + (i + 1), row.useAsset ? 1 : 0, new[] { "原有条件", "规则 Asset" }) == 1;
+                    if (GUILayout.Button("移除", GUILayout.Width(45)))
+                    {
+                        conditions.RemoveAt(i--);
+                        GUI.changed = true;
+                        continue;
+                    }
+                }
+                if (row.useAsset)
+                {
+                    row.asset = (SkillTargetRule)EditorGUILayout.ObjectField("必须被这份规则选中", row.asset, typeof(SkillTargetRule), false);
+                    if (!row.asset) EditorGUILayout.LabelField("请拖入规则。此行留空时没有合格目标。", EditorStyles.wordWrappedMiniLabel);
+                }
+                else
+                {
+                    row.local = (SkillProjectile.AimCondition.Local)EditorGUILayout.Popup("筛选条件", (int)row.local, new[] {
+                        "目标存活", "在指定半径内", "生命比例不超过", "本枚投射物尚未接触", "本次施法的投射物均未接触" });
+                    if (row.local == SkillProjectile.AimCondition.Local.Radius) row.radius = Mathf.Max(0, EditorGUILayout.FloatField("半径（米）", row.radius));
+                    if (row.local == SkillProjectile.AimCondition.Local.HealthPercent) row.healthPercent = EditorGUILayout.Slider("生命比例上限（%）", row.healthPercent, 0, 100);
+                }
+                conditions[i] = row;
+            }
+            if (GUILayout.Button("添加 AND 条件"))
+            {
+                conditions.Add(new SkillProjectile.AimCondition { radius = 8, healthPercent = 50 });
+                GUI.changed = true;
+            }
+        }
+
         private static void SetProjectileSnap(Action node, SkillProjectileSnap snap, bool impactNode)
         {
             node.projectileSnap = snap;
@@ -459,7 +516,7 @@ namespace SoftKitty
         {
             EditorGUILayout.LabelField("事件动作   " + HitEventSource(node), EditorStyles.boldLabel);
             if (node.ClassName == "RedirectProjectile")
-                EditorGUILayout.LabelField("当前投射物实际命中此次转向选定的目标时，执行以下动作。「本次目标」就是该受击者。", EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField("转向后再次命中时执行以下动作，传给动作的是刚被碰到的角色。", EditorStyles.wordWrappedMiniLabel);
             if (node.outputPort.Count == 0 || node.outputPort[0].uid.Count == 0)
                 EditorGUILayout.LabelField("此事件尚未添加后续动作。");
             else

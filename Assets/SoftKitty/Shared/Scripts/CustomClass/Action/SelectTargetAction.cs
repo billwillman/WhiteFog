@@ -32,9 +32,10 @@ namespace SoftKitty
 
         public override void Execute(GraphRuntimeState state)
         {
-            if (selectionRules != null && selectionRules.Limit > 1)
+            var rule = EffectiveSelection;
+            if (rule != null && rule.Limit > 1)
             {
-                var targets = selectionRules.PickMany(state);
+                var targets = rule.PickMany(state);
                 foreach (var candidate in targets)
                 {
                     if (!candidate.Actor || !candidate.Actor.isActiveAndEnabled) continue;
@@ -42,7 +43,7 @@ namespace SoftKitty
                 }
                 return;
             }
-            state.selectedTarget = selectionRules?.Pick(state);
+            state.selectedTarget = rule?.Pick(state);
             if (state.selectedTarget == null) return;
             RunSelected(state);
         }

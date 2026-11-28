@@ -55,6 +55,9 @@ namespace SoftKitty
         public SkillLibraryCharacter libraryCharacter;
         [HideInInspector] public bool previewAsOpponent;
         [Min(1)] public int castTargetLimit = 1;
+        public SkillTargetRule primaryTargetRule;
+        public SkillTargetRule EffectiveTargetRule => primaryTargetRule ? primaryTargetRule : SkillTargetRule.DistanceDefault;
+        public int CastTargetLimit => primaryTargetRule ? primaryTargetRule.settings?.Limit ?? 1 : Mathf.Max(1, castTargetLimit);
         public bool autoSave = false;
         [HideInInspector]
         public List<Sprite> NodeIconSprites = new List<Sprite>();//0-Root 1-Node 2-Logic 3-Math 4-Variable 5-Entity

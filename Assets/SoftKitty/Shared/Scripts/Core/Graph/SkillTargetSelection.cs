@@ -96,24 +96,39 @@ namespace SoftKitty
         [SerializeReference] public List<TargetFilter> filters = new List<TargetFilter> { new TargetAlive(), new TargetUnhit() };
         [SerializeReference] public List<TargetPriority> priorities = new List<TargetPriority> { new TargetListOrder() };
 
-        internal Entity Pick(GraphRuntimeState state) => Collect(state, null, null);
+        internal Entity Pick(GraphRuntimeState state) => Collect(state, null);
 
-        internal List<TargetCandidate> PickMany(GraphRuntimeState state)
+        internal List<TargetCandidate> PickMany(GraphRuntimeState state) =>
+            PickMany(state.RootState.GetInvolvedEntity("Dealer"), state.orderedTargets, state.RootState.GetInvolvedEntity("Target"), state, Limit);
+
+        internal List<Entity> PickForCast(Entity dealer, IReadOnlyList<Entity> roster, int limit)
+        {
+            return PickMany(dealer, roster, null, default, limit).ConvertAll(candidate => candidate.Actor.mData);
+        }
+
+        internal List<Entity> PickForProjectile(Entity dealer, GraphRuntimeState state, Predicate<TargetCandidate> extra = null) =>
+            PickMany(dealer, state.orderedTargets, state.RootState.GetInvolvedEntity("Target"), state, Limit, extra)
+                .ConvertAll(candidate => candidate.Actor.mData);
+
+        private List<TargetCandidate> PickMany(Entity dealer, IReadOnlyList<Entity> roster, Entity single, GraphRuntimeState state, int limit, Predicate<TargetCandidate> extra = null)
         {
             var matches = new List<TargetCandidate>();
-            Collect(state, matches, new HashSet<Entity>());
+            Collect(dealer, roster, single, state, matches, extra);
             matches.Sort(Compare);
-            if (matches.Count > Limit) matches.RemoveRange(Limit, matches.Count - Limit);
+            if (matches.Count > limit) matches.RemoveRange(limit, matches.Count - limit);
             return matches;
         }
 
-        private Entity Collect(GraphRuntimeState state, List<TargetCandidate> matches, HashSet<Entity> seen)
+        private Entity Collect(GraphRuntimeState state, List<TargetCandidate> matches) =>
+            Collect(state.RootState.GetInvolvedEntity("Dealer"), state.orderedTargets, state.RootState.GetInvolvedEntity("Target"), state, matches);
+
+        private Entity Collect(Entity dealer, IReadOnlyList<Entity> roster, Entity single, GraphRuntimeState state, List<TargetCandidate> matches, Predicate<TargetCandidate> extra = null)
         {
-            var caster = SkillPlayback.FindActor(state.RootState.GetInvolvedEntity("Dealer"));
+            var caster = SkillPlayback.FindActor(dealer);
             if (!caster) return null;
             var origin = state.projectileContact && state.RootState.RootInstance
                 ? state.RootState.RootInstance.transform.position : caster.transform.position;
-            var roster = state.orderedTargets;
+            var seen = matches == null ? null : new HashSet<Entity>();
             TargetCandidate best = default;
             void Consider(EntityComponent actor, int index)
             {
@@ -125,6 +140,7 @@ namespace SoftKitty
                 };
                 foreach (var filter in filters)
                     if (filter == null || !filter.Matches(candidate)) return;
+                if (extra != null && !extra(candidate)) return;
                 if (matches == null)
                 {
                     if (!best.Actor || Compare(candidate, best) < 0) best = candidate;
@@ -154,7 +170,7 @@ namespace SoftKitty
             {
                 for (int i = 0; i < roster.Count; i++) Consider(SkillPlayback.FindActor(roster[i]), i);
             }
-            else Consider(SkillPlayback.FindActor(state.RootState.GetInvolvedEntity("Target")), 0);
+            else Consider(SkillPlayback.FindActor(single), 0);
             return best.Actor ? best.Actor.mData : null;
         }
 
