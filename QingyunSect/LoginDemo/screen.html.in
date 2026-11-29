@@ -78,8 +78,8 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
       <i id="home-seal" aria-hidden="true" hidden>宗</i>
       <i id="route-seal" aria-hidden="true" hidden>任</i>
     </div></div>
-    <nav class="map-foot" aria-label="修行手札">
-      <button data-note="修行">修行</button><button data-note="功法">功法</button><button data-note="背包">背包</button><button data-note="伙伴">伙伴</button>
+    <nav class="map-foot" id="map-menu" aria-label="修行手札" hidden>
+      <button data-note="修行" hidden>修行</button><button data-note="功法" hidden>功法</button><button data-note="背包" hidden>背包</button><button data-note="伙伴" hidden>伙伴</button>
     </nav>
   </section>
   <section id="court" aria-label="青云宗外院" hidden>

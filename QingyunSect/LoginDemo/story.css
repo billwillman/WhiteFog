@@ -18,6 +18,7 @@ main{container-type:inline-size}
 #story button:focus-visible{outline:2px solid #993f2e;outline-offset:-2px}
 #region,#court{position:absolute;inset:0}
 #region{display:grid;grid-template-rows:8% 1fr 6.8%;background:#eee3cc}
+#region:has(#map-menu[hidden]){grid-template-rows:8% 1fr}
 .map-head,.map-foot{display:flex;align-items:center;position:relative;z-index:1;background:linear-gradient(115deg,#e7dac1,#f8efdc 55%,#e6d5b9)}
 .map-head{border-bottom:1px solid #998c74;padding:0 2.8% 0 max(52px,calc(env(safe-area-inset-left) + 50px));gap:2%}
 #avatar{width:auto;height:82%;aspect-ratio:1;object-fit:cover;border:1px solid #87785e;border-radius:50%}

@@ -41,6 +41,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 #story button:focus-visible{outline:2px solid #993f2e;outline-offset:-2px}
 #region,#court{position:absolute;inset:0}
 #region{display:grid;grid-template-rows:8% 1fr 6.8%;background:#eee3cc}
+#region:has(#map-menu[hidden]){grid-template-rows:8% 1fr}
 .map-head,.map-foot{display:flex;align-items:center;position:relative;z-index:1;background:linear-gradient(115deg,#e7dac1,#f8efdc 55%,#e6d5b9)}
 .map-head{border-bottom:1px solid #998c74;padding:0 2.8% 0 max(52px,calc(env(safe-area-inset-left) + 50px));gap:2%}
 #avatar{width:auto;height:82%;aspect-ratio:1;object-fit:cover;border:1px solid #87785e;border-radius:50%}
@@ -173,8 +174,8 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
       <i id="home-seal" aria-hidden="true" hidden>宗</i>
       <i id="route-seal" aria-hidden="true" hidden>任</i>
     </div></div>
-    <nav class="map-foot" aria-label="修行手札">
-      <button data-note="修行">修行</button><button data-note="功法">功法</button><button data-note="背包">背包</button><button data-note="伙伴">伙伴</button>
+    <nav class="map-foot" id="map-menu" aria-label="修行手札" hidden>
+      <button data-note="修行" hidden>修行</button><button data-note="功法" hidden>功法</button><button data-note="背包" hidden>背包</button><button data-note="伙伴" hidden>伙伴</button>
     </nav>
   </section>
   <section id="court" aria-label="青云宗外院" hidden>
@@ -847,7 +848,7 @@ const firstChapter=(()=>{
   function save(){if(!isolated)try{localStorage.setItem(storeKey,JSON.stringify({progress,line,ferryLine,sceneLine,firstClears}));}catch(_){}}
   const dialogue=createDialogue($('dialogue'),$('dialogue-template'),art.portraits);
   const battle=makeBattleEntry(assets.battle,(snapshot,trial)=>training.recordTrial({
-    label:snapshot.baseline?'未参悟、未温养':'当前修行',attack:snapshot.attack,...trial
+    label:snapshot.baseline?'初始对照':'当前修行',attack:snapshot.attack,...trial
   }));
   const previewTraining=trainingRules.initial();
   async function trainingAccess(action,pick){
@@ -857,8 +858,15 @@ const firstChapter=(()=>{
     if(action)trainingRules.change(previewTraining,action,pick,now);
     return previewTraining;
   }
-  function updateIdentity(s){document.querySelector('.identity b').textContent=s.realm===2?'炼气二层':'炼气一层';}
-  const training=makeTrainingPanel(trainingAccess,baseline=>openBattle('yard',null,baseline),updateIdentity,startPathTrial,key=>{
+  const mapMenu=$('map-menu');
+  const mapItems={修行:'practice',功法:'books',背包:'books',伙伴:'partners'};
+  function updateMap(s){
+    document.querySelector('.identity b').textContent=s.realm===2?'炼气二层':'炼气一层';
+    const unlocked=trainingRules.unlocks(s);
+    for(const button of mapMenu.querySelectorAll('[data-note]'))button.hidden=!unlocked[mapItems[button.dataset.note]];
+    mapMenu.hidden=!mapMenu.querySelector('button:not([hidden])');
+  }
+  const training=makeTrainingPanel(trainingAccess,baseline=>openBattle('yard',null,baseline),updateMap,startPathTrial,key=>{
     const step=tasks[progress].pathStep;
     if((key==='borrowPath'&&step==='trial')||(key==='choosePath'&&step==='confirm'))advanceTask();
     map();
@@ -876,6 +884,7 @@ const firstChapter=(()=>{
     if(request&&request!==pendingBattle)throw Error('已取消进场');
     const snapshot=state?trainingRules.snapshot(state):null;
     if(encounter==='yard'){
+      if(!trainingRules.unlocks(state).practice)throw Error('完成「舟头定息」后可到剑坪试招');
       snapshot.baseline=baseline||(!state.breath&&!state.swordRank);
       if(baseline){snapshot.breath=0;snapshot.attack-=2*state.swordRank;}
     }
@@ -933,7 +942,7 @@ const firstChapter=(()=>{
     if(enteringBattle)return;
     pendingBattle=null;battle.stop();dialogue.hide();$('court').hidden=true;$('region').hidden=false;
     $('task').textContent=tasks[progress].text;
-    trainingAccess().then(updateIdentity,()=>{});
+    trainingAccess().then(updateMap,()=>{});
     $('home-seal').hidden=!progress;
     const places={home:['36%','68%'],pass:['74%','22%'],ferry:['79%','54%'],road:['21%','34%']};
     const position=places[tasks[progress].place];
@@ -1105,7 +1114,8 @@ const firstChapter=(()=>{
       caption(title,error.message||'云端战场载入失败。','重试',()=>openBattle(encounter,onReady,baseline,ferry,trialPath));
     }
   }
-  document.querySelectorAll('[data-note]').forEach(el=>el.addEventListener('click',()=>{
+  mapMenu.querySelectorAll('[data-note]').forEach(el=>el.addEventListener('click',()=>{
+    if(el.hidden)return;
     if(el.dataset.note==='功法')openBattle();else if(el.dataset.note==='背包')location.href='skill-records.html#bag';else training.open(el.dataset.note==='伙伴'?'partners':'practice');
   }));
   function prepare(onReady){

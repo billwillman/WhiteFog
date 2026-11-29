@@ -26,6 +26,14 @@ const trainingRules=(()=>{
       if(reward.key==='outerCourt')state.meditatingSince=now;
     });
   }
+  function unlocks(state){
+    const has=key=>state.claimed.includes(key);
+    const partners=has('invite');
+    const companionSetup=partners&&!!state.recruit;
+    return {books:has('ferry'),practice:has('ferry')&&has('firstPractice'),partners,
+      companionSetup,companionTraining:companionSetup&&has('firstLamp'),
+      gear:has('stoneRoad'),paths:has('pathReady')};
+  }
   const meditation=(s,now)=>s.meditatingSince?Math.max(0,Math.min(60,Math.floor((now-s.meditatingSince)/minute))):0;
   function requireState(value,message){if(!value)throw Error(message);}
   function pay(s,key,n){requireState(s[key]>=n,'材料不足');s[key]-=n;}
@@ -33,7 +41,7 @@ const trainingRules=(()=>{
     const has=k=>s.claimed.includes(k);
     switch(action){
       case 'breath':
-        requireState(has('ferry')&&!s.breath,'行气诀第一重已参悟或尚未开放');
+        requireState(unlocks(s).practice&&!s.breath,'行气诀第一重已参悟或尚未开放');
         pay(s,'pages',1);s.breath=1;break;
       case 'meditate':{
         const n=meditation(s,now);requireState(n>0,'静修每满一分钟积累一点修为');
@@ -43,14 +51,14 @@ const trainingRules=(()=>{
         requireState(has('lampsDone')&&s.realm===1,'巡灯交差后可突破炼气二层');
         pay(s,'cultivation',breakthroughCost);s.realm=2;break;
       case 'recruit':
-        requireState(!s.recruit,'已经用帖招募过同门');pay(s,'tickets',1);
+        requireState(unlocks(s).partners&&!s.recruit,'领取招募帖后可首次招募同门');pay(s,'tickets',1);
         s.recruit=crypto.getRandomValues(new Uint8Array(1))[0]%2?'blade':'ward';
         s.ally=s.recruit;break;
       case 'ally':
-        requireState(pick===''||(pick==='adept'&&has('ferry'))||(pick&&pick===s.recruit),'尚未结识这位伙伴');
+        requireState(unlocks(s).companionSetup&&(pick===''||(pick==='adept'&&has('ferry'))||pick===s.recruit),'请先完成首次招募，再设置同行伙伴');
         s.ally=pick;break;
       case 'teach':
-        requireState(s.recruit&&!s.allyRank,'伙伴已经受过指点或尚未招募');
+        requireState(unlocks(s).companionTraining&&!s.allyRank,'完成第一座灯桩的巡灯后可指点新伙伴');
         pay(s,'pages',1);s.allyRank=1;break;
       case 'bead':
         requireState(has('stoneRoad'),'船工尚未交付定风珠');s.bead=pick===true;break;
@@ -72,7 +80,7 @@ const trainingRules=(()=>{
       learnedArts:[...(s.claimed.includes('stoneRoad')?['guard']:[]),...(s.claimed.includes('rearRoad')?['seal']:[]),
         ...(Object.hasOwn(paths,s.mainPath)?[s.mainPath]:[])],
       mainPath:s.mainPath,
-      bead:s.bead?1+s.beadRank:0,ally:s.ally,allyRank:s.ally===s.recruit?s.allyRank:0};
+      bead:s.bead?1+s.beadRank:0,ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
   }
-  return {storeKey,initial,award,change,snapshot,companions,arts,paths,meditation,breakthroughCost};
+  return {storeKey,initial,award,change,snapshot,unlocks,companions,arts,paths,meditation,breakthroughCost};
 })();

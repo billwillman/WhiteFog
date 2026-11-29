@@ -39,7 +39,7 @@ const firstChapter=(()=>{
   function save(){if(!isolated)try{localStorage.setItem(storeKey,JSON.stringify({progress,line,ferryLine,sceneLine,firstClears}));}catch(_){}}
   const dialogue=createDialogue($('dialogue'),$('dialogue-template'),art.portraits);
   const battle=makeBattleEntry(assets.battle,(snapshot,trial)=>training.recordTrial({
-    label:snapshot.baseline?'未参悟、未温养':'当前修行',attack:snapshot.attack,...trial
+    label:snapshot.baseline?'初始对照':'当前修行',attack:snapshot.attack,...trial
   }));
   const previewTraining=trainingRules.initial();
   async function trainingAccess(action,pick){
@@ -49,8 +49,15 @@ const firstChapter=(()=>{
     if(action)trainingRules.change(previewTraining,action,pick,now);
     return previewTraining;
   }
-  function updateIdentity(s){document.querySelector('.identity b').textContent=s.realm===2?'炼气二层':'炼气一层';}
-  const training=makeTrainingPanel(trainingAccess,baseline=>openBattle('yard',null,baseline),updateIdentity,startPathTrial,key=>{
+  const mapMenu=$('map-menu');
+  const mapItems={修行:'practice',功法:'books',背包:'books',伙伴:'partners'};
+  function updateMap(s){
+    document.querySelector('.identity b').textContent=s.realm===2?'炼气二层':'炼气一层';
+    const unlocked=trainingRules.unlocks(s);
+    for(const button of mapMenu.querySelectorAll('[data-note]'))button.hidden=!unlocked[mapItems[button.dataset.note]];
+    mapMenu.hidden=!mapMenu.querySelector('button:not([hidden])');
+  }
+  const training=makeTrainingPanel(trainingAccess,baseline=>openBattle('yard',null,baseline),updateMap,startPathTrial,key=>{
     const step=tasks[progress].pathStep;
     if((key==='borrowPath'&&step==='trial')||(key==='choosePath'&&step==='confirm'))advanceTask();
     map();
@@ -68,6 +75,7 @@ const firstChapter=(()=>{
     if(request&&request!==pendingBattle)throw Error('已取消进场');
     const snapshot=state?trainingRules.snapshot(state):null;
     if(encounter==='yard'){
+      if(!trainingRules.unlocks(state).practice)throw Error('完成「舟头定息」后可到剑坪试招');
       snapshot.baseline=baseline||(!state.breath&&!state.swordRank);
       if(baseline){snapshot.breath=0;snapshot.attack-=2*state.swordRank;}
     }
@@ -125,7 +133,7 @@ const firstChapter=(()=>{
     if(enteringBattle)return;
     pendingBattle=null;battle.stop();dialogue.hide();$('court').hidden=true;$('region').hidden=false;
     $('task').textContent=tasks[progress].text;
-    trainingAccess().then(updateIdentity,()=>{});
+    trainingAccess().then(updateMap,()=>{});
     $('home-seal').hidden=!progress;
     const places={home:['36%','68%'],pass:['74%','22%'],ferry:['79%','54%'],road:['21%','34%']};
     const position=places[tasks[progress].place];
@@ -297,7 +305,8 @@ const firstChapter=(()=>{
       caption(title,error.message||'云端战场载入失败。','重试',()=>openBattle(encounter,onReady,baseline,ferry,trialPath));
     }
   }
-  document.querySelectorAll('[data-note]').forEach(el=>el.addEventListener('click',()=>{
+  mapMenu.querySelectorAll('[data-note]').forEach(el=>el.addEventListener('click',()=>{
+    if(el.hidden)return;
     if(el.dataset.note==='功法')openBattle();else if(el.dataset.note==='背包')location.href='skill-records.html#bag';else training.open(el.dataset.note==='伙伴'?'partners':'practice');
   }));
   function prepare(onReady){

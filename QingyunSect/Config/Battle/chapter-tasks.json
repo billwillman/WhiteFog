@@ -50,6 +50,9 @@
         "action": "靠岸"
       }
     ],
+    "trainingReward": {
+      "key": "firstPractice"
+    },
     "trainingStop": "practice"
   },
   {
