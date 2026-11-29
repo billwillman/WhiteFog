@@ -45,6 +45,37 @@ const math = {
 };
 // Modifiers belong to the receiver across skill packages. A replay replaces its stats object.
 const movementByStats=new WeakMap();
+const tagsByUnit=new WeakMap();
+let tagDefinitions, tagsById=new Map();
+function tagDefinition(id){
+  const definitions=scope.localBattleTagLibrary?.definitions;
+  if(definitions!==tagDefinitions){
+    tagDefinitions=definitions;
+    tagsById=new Map((definitions||[]).map(tag=>[tag.Guid,tag]));
+  }
+  return tagsById.get(id);
+}
+function unitTags(actor,create=false){
+  let state=tagsByUnit.get(actor);
+  if(state && state.stats===actor.stats)return state.tags;
+  if(!create)return null;
+  state={stats:actor.stats,tags:new Set()};
+  tagsByUnit.set(actor,state);
+  return state.tags;
+}
+function tagMatches(actor,query){
+  if(!actor || !query?.guid)return false;
+  const wanted=tagDefinition(query.guid);
+  if(!wanted)return false;
+  const held=unitTags(actor);
+  let found=held?.has(wanted.Guid)??false;
+  if(held && !found && query.includeChildren){
+    for(const id of held){
+      if(tagDefinition(id)?.Name.startsWith(wanted.Name+'.')){found=true;break;}
+    }
+  }
+  return query.exclude ? !found : found;
+}
 function speed(actor){
   let result=actor.stats.speed??100;
   const active=movementByStats.get(actor.stats);
@@ -57,7 +88,7 @@ function create(pkg, actors, notify=()=>{}) {
   for(const g of graphs.values()) {
     for(const selection of g.selections||[]) g.nodes.get(selection.node).selection=selection;
   }
-  const trackCastHits=[...graphs.values()].some(g=>g.selections?.length);
+  const trackCastHits=[...graphs.values()].some(g=>g.selections?.length || [...g.nodes.values()].some(n=>n.aimRule?.maxTargets>0 || n.aimGates?.length));
   const main=graphs.get(pkg.entry), queue=[], shots=[], statuses=new Map();
   let now=0, castNo=0, order=0;
   const emit=(kind,c,n,detail={})=>notify({kind,cast:c.id,node:n?.id,elapsed:now-c.start,time:now,...detail});
@@ -67,8 +98,25 @@ function create(pkg, actors, notify=()=>{}) {
     const candidate=contact?.next;
     return live(candidate)&&!contact.flight.visited.has(candidate)?candidate:null;
   }
-  const entity=(g,id,c)=>[actors[0],c.caster,c.target,null,c.instance,nextTarget(c.contact),c.selectedTarget][find(g,id).type];
-  function selectTargets(rule,c) {
+  function entity(g,id,c){
+    if(!id)return null;
+    const n=find(g,id);
+    if(n.op==='Branch')return entity(g,links(n,branchPort(g,n,c)+1)[0],c);
+    if(n.type===3)return actors.find(actor=>actor.id===n.key)||null;
+    return [actors[0],c.caster,c.target,null,c.instance,nextTarget(c.contact),c.selectedTarget][n.type];
+  }
+  function matchesFilter(filter,c,actor,distance,percent){
+    switch(filter.kind){
+      case 'TargetUnitTag':return tagMatches(actor,filter.tag);
+      case 'TargetAlive':return live(actor);
+      case 'TargetUnhit':return !c.contact?.flight.visited.has(actor);
+      case 'TargetUnhitDuringCast':return !c.castHits?.has(actor);
+      case 'TargetInRadius':return distance<=filter.threshold*filter.threshold;
+      case 'TargetLowHealth':return percent<=filter.threshold;
+      default:throw Error('未知选目标筛选条件 '+filter.kind);
+    }
+  }
+  function selectTargets(rule,c,extra) {
     const side=actor=>actor.tags?.some(t=>t==='friendly'||t==='Player')?1:
       actor.tags?.some(t=>t==='hostile'||t==='Enemy')?-1:0;
     const list=rule.sceneEnemies?actors.filter(actor=>side(c.caster)*side(actor)===-1):c.targets;
@@ -79,17 +127,7 @@ function create(pkg, actors, notify=()=>{}) {
       const delta=sub(actor.position,c.eventPoint||c.caster.position), distance=dot(delta,delta);
       const health=actor.stats.chp, maxHealth=actor.stats.hp??actor.maxHp;
       const percent=maxHealth>0?100*health/maxHealth:Infinity;
-      const eligible=rule.filters.every(filter=>{
-        switch(filter.kind){
-          case 'TargetAlive':return live(actor);
-          case 'TargetUnhit':return !c.contact?.flight.visited.has(actor);
-          case 'TargetUnhitDuringCast':return !c.castHits.has(actor);
-          case 'TargetInRadius':return distance<=filter.threshold*filter.threshold;
-          case 'TargetLowHealth':return percent<=filter.threshold;
-          default:throw Error('未知选目标筛选条件 '+filter.kind);
-        }
-      });
-      if(!eligible)continue;
+      if(!rule.filters.every(filter=>matchesFilter(filter,c,actor,distance,percent)) || (extra && !extra(actor)))continue;
       const keys=rule.priorities.map(kind=>{
         switch(kind){
           case 'TargetListOrder':{const i=c.targets.indexOf(actor);return i<0?Infinity:i;}
@@ -111,12 +149,13 @@ function create(pkg, actors, notify=()=>{}) {
   }
   function canSteer(g,n,seen=new Set()){
     if(n.op==='RedirectProjectile')return true;
-    if(n.op!=='SelectTarget'||seen.has(n.id))return false;
+    if((n.op!=='SelectTarget' && n.op!=='Branch')||seen.has(n.id))return false;
     seen.add(n.id);
     return n.outputs.some(p=>p.links.some(link=>canSteer(g,find(g,link),seen)));
   }
   function value(g,id,c) {
     const n=find(g,id);
+    if(n.op==='Branch')return value(g,links(n,branchPort(g,n,c)+1)[0],c);
     if(n.op==='Math'){
       const fn=math[n.key];if(!fn)throw Error('不支持数学节点 '+n.key);
       return Math.fround(fn(...n.inputs.filter(p=>p.links.length).map(p=>value(g,p.links[0],c))));
@@ -128,9 +167,21 @@ function create(pkg, actors, notify=()=>{}) {
     if(!Number.isFinite(result)) throw Error('缺少属性 '+n.key);
     return result;
   }
+  function branchPort(g,n,c){return links(n,0).every(k=>condition(g,k,c))?0:1;}
   function condition(g,id,c) {
     const n=find(g,id);
     if(n.op==='Trigger')return links(n,0).every(k=>condition(g,k,c));
+    if(n.op==='CheckUnitTag')return tagMatches(entity(g,links(n,0)[0],c),
+      {guid:n.strings[0],exclude:n.ints[0]===1,includeChildren:n.ints[1]===1});
+    if(n.op==='ConditionGroup'){
+      const values=links(n,0).map(k=>condition(g,k,c));
+      switch(n.key){
+        case 'And':return values.every(Boolean);
+        case 'Or':return values.some(Boolean);
+        case 'Nor':return !values.some(Boolean);
+        case 'Xor':return values.some(Boolean)&&!values.every(Boolean);
+      }
+    }
     if(n.op==='EntityExist'){
       const actor=entity(g,links(n,0)[0],c);
       return n.ints[0]===2?!!actor&&actor.active!==false:n.ints[0]===1?!actor:!!actor;
@@ -148,7 +199,9 @@ function create(pkg, actors, notify=()=>{}) {
   function later(time,run) {queue.push({time,run,order:order++});queue.sort((a,b)=>a.time-b.time||a.order-b.order);}
   function schedule(g,ids,c,detached=false) {
     for(const id of ids) {
-      const n=find(g,id), step=Math.max(.01,n.interval);
+      const n=find(g,id);
+      if(n.op==='Branch'){schedule(g,n.outputs[branchPort(g,n,c)].links,c,detached);continue;}
+      const step=Math.max(.01,n.interval);
       const count=n.type===0?1:n.type===1?n.count:1+Math.floor(n.duration/step);
       const decision=c.contact&&canSteer(g,n)?c.contact:null;
       if(decision){
@@ -264,7 +317,25 @@ function create(pkg, actors, notify=()=>{}) {
     later(now+def.interval,tick);later(expires,expire);
   }
   function launch(g,n,c){
-    const caster=entity(g,links(n,1)[0],c), aimed=n.castTargetIndex>0?c.targets[n.castTargetIndex-1]:entity(g,links(n,2)[0],c);
+    const caster=entity(g,links(n,1)[0],c);
+    let aimed=n.castTargetIndex>0?c.targets[n.castTargetIndex-1]:entity(g,links(n,2)[0],c);
+    if(!live(caster))return;
+    if(n.aimRule?.maxTargets>0 || n.aimGates?.length){
+      const allowed=(n.aimGates||[]).map(gate=>gate.rule?.maxTargets>0 ? new Set(selectTargets(gate.rule,c)) : gate.filter);
+      const eligible=actor=>allowed.every(gate=>{
+        if(gate instanceof Set)return gate.has(actor);
+        if(!gate?.kind)return false;
+        const delta=sub(actor.position,c.eventPoint||caster.position), hp=actor.stats.hp??actor.maxHp;
+        return matchesFilter(gate,c,actor,dot(delta,delta),hp>0?100*actor.stats.chp/hp:Infinity);
+      });
+      if(n.aimRule?.maxTargets>0){
+        const targets=selectTargets(n.aimRule,c,eligible);
+        aimed=targets[Math.max(1,n.castTargetIndex)-1];c={...c,targets};
+      }else{
+        if(!aimed || !eligible(aimed))return;
+        c={...c,targets:c.targets.filter(eligible)};
+      }
+    }
     if(!live(caster)||!live(aimed))return;
     const start=add(anchor(caster,n.bone,now),rotate(xyz(n.from),basis(caster.forward)));
     const flight={g,n,c,caster,born:now,visited:new Set(),cursor:c.targets.indexOf(aimed),contact:null};
@@ -407,6 +478,12 @@ function create(pkg, actors, notify=()=>{}) {
     switch(n.op){
       case 'Reference': return;
       case 'Animation':emit('animation',c,n,{motion:n.motion,motionAsset:n.motionAsset,actor:entity(g,links(n,1)[0],c)});return;
+      case 'SetUnitTag':{
+        const actor=entity(g,links(n,1)[0],c), id=n.strings[0];
+        if(!actor||!tagDefinition(id))return;
+        if(n.ints[0]===1)unitTags(actor)?.delete(id);else unitTags(actor,true).add(id);
+        return;
+      }
       case 'Effect':playEffect(g,n,c);return;
       case 'SelectTarget':{
         const links=n.outputs.flatMap(port=>port.links);
@@ -465,7 +542,7 @@ function create(pkg, actors, notify=()=>{}) {
     }while(true);
   }
   function cast(caster,target,level=1,additionalTargets=[]){
-    if(!live(caster)||!live(target))return null;
+    if(!live(caster)||(!live(target)&&!(pkg.castRule?.maxTargets>0)))return null;
     const targets=[target];
     const limit=Math.max(1,pkg.targetLimit||1);
     for(const candidate of additionalTargets){
@@ -474,6 +551,12 @@ function create(pkg, actors, notify=()=>{}) {
     }
     const c={targets,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},
       snap:Object.freeze({...caster.stats,speed:speed(caster)}),vars:{'skill.level':level}};
+    if(pkg.castRule?.maxTargets>0){
+      const roster=[...new Set([target,...additionalTargets].filter(Boolean))];
+      c.targets=selectTargets(pkg.castRule,{...c,targets:roster});c.target=c.targets[0];
+      if(!c.target)return null;
+      target=c.target;
+    }
     const root=find(main,main.root);
     if(!links(root,0).every(k=>condition(main,k,c)))return null;
     emit('cast',c,root,{target:target.id});schedule(main,root.outputs.flatMap(p=>p.links),c);advance(now);return c;

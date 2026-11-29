@@ -15,6 +15,7 @@ public static class LocalBattleSkillExport
         public int version = 1, id, targetLimit;
         public string name, entry, enemyModel;
         public bool opponent;
+        public TargetQuery castRule;
         public List<Graph> graphs = new List<Graph>();
         public List<Status> statuses = new List<Status>();
     }
@@ -33,12 +34,16 @@ public static class LocalBattleSkillExport
         public Criterion[] filters;
         public string[] priorities;
     }
-    [Serializable] private class Criterion { public string kind; public float threshold; }
+    [Serializable] private class Criterion { public string kind; public float threshold; public UnitTagQuery tag; }
+    [Serializable] private class AimGate { public TargetQuery rule; public Criterion filter; }
+    [Serializable] private class SharedTags { public List<Taco.Gameplay.GameplayTagInfo> definitions; }
     [Serializable] private class Stage { public string kind, formula; }
     [Serializable] private class Node
     {
         public string id, op, key, motion, motionAsset, fx, trail, impact, bone, targetBone;
         public Port[] inputs, outputs;
+        public TargetQuery aimRule;
+        public AimGate[] aimGates;
         public int type, count, segment, mask, recipients;
         public float at, interval, duration, value, share, speed, acceleration, open, window, trailSeconds, impactScale;
         public bool follow, followRotation, onTarget, triggerHit;
@@ -93,6 +98,8 @@ public static class LocalBattleSkillExport
         if (!source || source.sourceId <= 0) throw new InvalidDataException("请选择有原作 ID 的技能图。");
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
             enemyModel = source.previewEnemy ? source.previewEnemy.name : "" };
+        if (source.EffectiveTargetRule && source.EffectiveTargetRule.settings.filters.Any(f => f is TargetUnitTag))
+            pkg.castRule = ExportQuery(source.EffectiveTargetRule.settings, source.CastTargetLimit);
         Compile(pkg, source);
         var folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), "QingyunSect/LoginDemo/battle-art/skills");
         Directory.CreateDirectory(folder);
@@ -102,7 +109,10 @@ public static class LocalBattleSkillExport
         WritePackage(path, data);
         var ids = Directory.GetFiles(folder, "*.js").Select(Path.GetFileNameWithoutExtension)
             .Select(name => int.TryParse(name, out var id) ? id : 0).Where(id => id > 0).OrderBy(id => id);
-        WritePackage(Path.Combine(folder, "index.js"), "window.localBattleSkillIds = [" + string.Join(",", ids) + "];\n");
+        var catalog = Taco.Gameplay.GameplayTagData.Shared;
+        var tags = new SharedTags { definitions = catalog ? catalog.Definitions.ToList() : new List<Taco.Gameplay.GameplayTagInfo>() };
+        WritePackage(Path.Combine(folder, "index.js"), "window.localBattleSkillIds = [" + string.Join(",", ids) +
+            "];\nwindow.localBattleTagLibrary = " + JsonUtility.ToJson(tags) + ";\n");
         OriginalSkillEditorExport.Export();
         Debug.Log("已导出 H5 本地战斗包 " + path);
     }
@@ -120,11 +130,21 @@ public static class LocalBattleSkillExport
 
     private static string ExportRule(TargetRule rule)
     {
-        if (rule is TargetAlive || rule is TargetUnhit || rule is TargetUnhitDuringCast || rule is TargetInRadius ||
+        if (rule is TargetUnitTag || rule is TargetAlive || rule is TargetUnhit || rule is TargetUnhitDuringCast || rule is TargetInRadius ||
             rule is TargetLowHealth || rule is TargetListOrder || rule is TargetNearest || rule is TargetLeastHealth ||
             rule is TargetLeastHealthPercent) return rule.GetType().Name;
         throw new InvalidDataException("H5 尚未实现选目标规则：" + (rule?.Label ?? "缺失规则"));
     }
+
+    private static Criterion ExportFilter(TargetFilter rule) => new Criterion {
+        kind = ExportRule(rule), tag = rule is TargetUnitTag tag ? tag.query : default,
+        threshold = rule is TargetInRadius radius ? radius.radius : rule is TargetLowHealth hp ? hp.percent : 0
+    };
+
+    private static TargetQuery ExportQuery(SkillTargetSelection rules, int limit) => new TargetQuery {
+        sceneEnemies = rules.sceneEnemies, maxTargets = limit, filters = rules.filters.Select(ExportFilter).ToArray(),
+        priorities = rules.priorities.Select(ExportRule).ToArray()
+    };
 
     private static string Compile(Package pkg, GraphObject asset)
     {
@@ -137,7 +157,12 @@ public static class LocalBattleSkillExport
         var graph = new Graph { key = key, root = root.Uid, output = (asset as SkillFormula)?.outputUid };
         pkg.graphs.Add(graph);
         Add(graph, root, "Root");
-        foreach (var x in root.Entities) Add(graph, x, "Entity").type = (int)x.Type;
+        foreach (var x in root.Entities)
+        {
+            var node = Add(graph, x, "Entity");
+            node.type = (int)x.Type;
+            if (x.Type == EntityType.Specified) node.key = x.EntityUid;
+        }
         foreach (var x in root.Variables) {
             if (x.Type == VariableType.Attribute) AttributeObject.RequireDefinition(x.AttributeKey, asset.name + " · " + x.Uid);
             var n = Add(graph, x, "Variable"); n.type = (int)x.Type; n.value = x.Constant;
@@ -147,10 +172,11 @@ public static class LocalBattleSkillExport
         foreach (var x in root.Maths) Add(graph, x, "Math").key = x.Type.ToString();
         foreach (var x in root.Triggers) Add(graph, x, "Trigger");
         foreach (var x in root.Handlers) {
-            if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist") throw new InvalidDataException("未支持条件 " + x.ClassName);
-            var n = Add(graph, x, x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray();
+            if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist" && x.ClassName != "CheckUnitTag") throw new InvalidDataException("未支持条件 " + x.ClassName);
+            var n = Add(graph, x, x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
         }
-        if (root.ConditionGroups.Count + root.Branchs.Count > 0) throw new InvalidDataException("本地运行时尚未支持该图的条件组或分支。");
+        foreach (var group in root.ConditionGroups) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
+        foreach (var branch in root.Branchs) Add(graph, branch, "Branch").key = branch.Type.ToString();
         foreach (var x in root.Actions) {
             if (SkillAttributeEdits.UsesAttributeField(x))
                 AttributeObject.RequireDefinition(x.StringValues.FirstOrDefault(), asset.name + " · " + x.Uid);
@@ -179,6 +205,11 @@ public static class LocalBattleSkillExport
                     if (!x.projectileSnap || x.projectileSnap.settings == null)
                         throw new InvalidDataException(x.Uid + " 缺少投射物配置。");
                     var shot = x.projectileSnap.settings.WithOverrides(x);
+                    if (shot.aimRule) n.aimRule = ExportQuery(shot.aimRule.settings, shot.aimRule.settings.Limit);
+                    if (shot.aimConditions?.Count > 0)
+                        n.aimGates = shot.aimConditions.Select(gate => gate.useAsset
+                            ? new AimGate { rule = gate.asset ? ExportQuery(gate.asset.settings, gate.asset.settings.Limit) : null }
+                            : new AimGate { filter = ExportFilter(gate.Filter()) }).ToArray();
                     n.followTarget = shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
                     n.trackingTimeout = shot.trackingTimeout;
                     if (n.followTarget && ((shot.trajectory != SkillProjectile.TrajectoryType.Straight && !shot.UsesLaunchDisplacement) || shot.progressMode != SkillProjectile.ProgressMode.Speed || shot.speed <= 0))
@@ -234,13 +265,12 @@ public static class LocalBattleSkillExport
                     n.value = x.FloatValues[0];
                     break;
                 case "SelectTarget":
-                    var rules = x.selectionRules ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");
-                    graph.selections.Add(new TargetQuery { node = x.Uid, sceneEnemies = rules.sceneEnemies, maxTargets = rules.Limit,
-                        filters = rules.filters.Select(rule => new Criterion { kind = ExportRule(rule),
-                            threshold = rule is TargetInRadius radius ? radius.radius : rule is TargetLowHealth hp ? hp.percent : 0 }).ToArray(),
-                        priorities = rules.priorities.Select(ExportRule).ToArray() });
+                    var rules = x.EffectiveSelection ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");
+                    var query = ExportQuery(rules, rules.Limit);
+                    query.node = x.Uid;
+                    graph.selections.Add(query);
                     break;
-                case "RedirectProjectile": case "AttributeChange": case "Event": break;
+                case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": case "Event": break;
                 default: throw new InvalidDataException(asset.name + " 包含未实现的节点 " + n.op + " " + x.Uid);
             }
         }

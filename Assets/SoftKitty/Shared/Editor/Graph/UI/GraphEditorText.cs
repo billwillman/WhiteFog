@@ -30,6 +30,8 @@ namespace SoftKitty
             { "BoneHitbox", "开启骨骼命中盒" },
             { "RedirectProjectile", "改变当前投射物目标" },
             { "SelectTarget", "选择目标" },
+            { "SetUnitTag", "设置 Unit 标签" },
+            { "CheckUnitTag", "判断 Unit 标签" },
             { "SelectedTarget", "上游选出的目标" },
             { "NextCastTarget", "投射物名单中的下一目标" },
             { "发射飞剑", "产生投射物" },

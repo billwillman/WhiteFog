@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Taco.Gameplay;
+using UnityEditor;
+using UnityEngine;
+
+namespace SoftKitty
+{
+    public partial class SkillWorkbench
+    {
+        private string selectedTag, tagSearch = "", tagPath = "", tagDescription = "", tagError;
+        private readonly HashSet<string> foldedTags = new HashSet<string>();
+        private string[] tagReferences;
+        private GUIStyle tagRowStyle;
+
+        private void SelectTag(GameplayTagInfo tag)
+        {
+            selectedTag = tag?.Guid;
+            tagPath = tag?.Name ?? "";
+            tagDescription = tag?.Description ?? "";
+            tagError = null;
+            tagReferences = null;
+        }
+
+        internal static void OpenTagLibrary()
+        {
+            Open(null);
+            var window = GetWindow<SkillWorkbench>();
+            window.page = 6;
+            window.Repaint();
+        }
+
+        private void DrawTagPage()
+        {
+            var library = GameplayTagData.Shared;
+            if (!library)
+            {
+                EditorGUILayout.HelpBox("所有技能共用一份 Tag Asset，保存标签的定义和父子关系。", MessageType.Info);
+                if (GUILayout.Button("创建共享 Tag Asset"))
+                    try { GameplayTagEditor.CreateLibrary(); tagError = null; } catch (Exception ex) { tagError = ex.Message; }
+                if (!string.IsNullOrEmpty(tagError)) EditorGUILayout.HelpBox(tagError, MessageType.Warning);
+                return;
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField("共享标签库", AssetDatabase.GetAssetPath(library));
+                if (GUILayout.Button("定位 Asset", GUILayout.Width(80))) EditorGUIUtility.PingObject(library);
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(Mathf.Clamp(position.width * .38f, 220, 420))))
+                {
+                    tagSearch = EditorGUILayout.TextField("搜索标签", tagSearch);
+                    if (GUILayout.Button("新建根标签")) SelectTag(null);
+                    if (tagRowStyle == null)
+                        tagRowStyle = new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft };
+                    foreach (var tag in library.Definitions.OrderBy(t => t.Name, StringComparer.Ordinal))
+                    {
+                        string[] parts = tag.Name.Split('.');
+                        bool searching = tagSearch.Length > 0;
+                        if (searching && GameplayTagEditor.Label(tag.Guid).IndexOf(tagSearch, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        if (!searching && foldedTags.Any(parent => tag.Name.StartsWith(parent + ".", StringComparison.Ordinal))) continue;
+                        using (new EditorGUILayout.HorizontalScope())
+                        {
+                            if (!searching) GUILayout.Space((parts.Length - 1) * 16);
+                            if (!searching && library.Definitions.Any(t => t.Name.StartsWith(tag.Name + ".", StringComparison.Ordinal)))
+                            {
+                                bool open = !foldedTags.Contains(tag.Name);
+                                if (EditorGUI.Foldout(GUILayoutUtility.GetRect(14, 18, GUILayout.Width(14)), open, GUIContent.none, true) != open)
+                                {
+                                    if (open) foldedTags.Add(tag.Name); else foldedTags.Remove(tag.Name);
+                                }
+                            }
+                            else if (!searching) GUILayout.Space(18);
+                            string label = searching ? tag.Name : parts[parts.Length - 1];
+                            if (GUILayout.Toggle(selectedTag == tag.Guid, new GUIContent(label, tag.Description), tagRowStyle) && selectedTag != tag.Guid)
+                                SelectTag(tag);
+                        }
+                    }
+                }
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    var current = library.Find(selectedTag);
+                    EditorGUILayout.LabelField(current == null ? "新建 Tag" : "标签定义", EditorStyles.boldLabel);
+                    tagPath = EditorGUILayout.TextField(new GUIContent("完整路径", "用点分隔父子层级。修改前缀会连同子树一起移动，原有引用保留。"), tagPath);
+                    tagDescription = EditorGUILayout.TextField("中文说明", tagDescription);
+                    if (current != null) EditorGUILayout.SelectableLabel("ID  " + current.Guid, EditorStyles.miniLabel, GUILayout.Height(18));
+                    if (GUILayout.Button(current == null ? "创建 Tag" : "保存定义"))
+                    {
+                        try
+                        {
+                            string path = tagPath.Trim();
+                            if (current == null && library.Definitions.Any(t => t.Name == path)) throw new ArgumentException("这个路径已有标签。");
+                            GameplayTagEditor.Edit(library, "编辑 Tag 定义", () =>
+                            {
+                                var item = current ?? library.AddPath(path);
+                                library.Edit(item.Guid, path, tagDescription);
+                                SelectTag(item);
+                            });
+                        }
+                        catch (ArgumentException ex) { tagError = ex.Message; }
+                    }
+                    if (!string.IsNullOrEmpty(tagError)) EditorGUILayout.HelpBox(tagError, MessageType.Warning);
+                    if (current == null) return;
+                    if (GUILayout.Button("新建子标签")) { SelectTag(null); tagPath = current.Name + "."; }
+                    if (GUILayout.Button("查看引用")) tagReferences = FindTagReferences(library, current.Name);
+                    if (tagReferences != null)
+                    {
+                        EditorGUILayout.LabelField("引用此标签或子标签的资源 · " + tagReferences.Length, EditorStyles.boldLabel);
+                        foreach (string asset in tagReferences)
+                            if (GUILayout.Button(asset, EditorStyles.miniButton)) EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(asset));
+                    }
+                    if (GUILayout.Button("删除标签及子标签"))
+                    {
+                        tagReferences = FindTagReferences(library, current.Name);
+                        if (tagReferences.Length > 0) tagError = "下列资源仍在使用这些标签，请先更换引用。";
+                        else if (EditorUtility.DisplayDialog("删除 Tag", "删除 " + current.Name + " 及其子标签？", "删除", "取消"))
+                        {
+                            GameplayTagEditor.Edit(library, "删除 Tag", () => library.RemoveTree(current.Name));
+                            SelectTag(null);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static string[] FindTagReferences(GameplayTagData library, string path)
+        {
+            var ids = new HashSet<string>(library.Definitions.Where(t => GameplayTagData.IsAtOrBelow(t.Name, path)).Select(t => t.Guid));
+            var paths = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (string type in new[] { "t:GraphObject", "t:SkillTargetRule", "t:SkillProjectileSnap" })
+                foreach (string guid in AssetDatabase.FindAssets(type))
+                {
+                    string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+                    if (paths.Contains(assetPath)) continue;
+                    foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(assetPath))
+                    {
+                        if (!(obj is GraphObject || obj is SkillTargetRule || obj is SkillProjectileSnap)) continue;
+                        using (var serialized = new SerializedObject(obj))
+                        {
+                            var iterator = serialized.GetIterator();
+                            // Iterate serialized managed references once, even for graphs with back references.
+                            var visited = new HashSet<long>();
+                            bool enter = true;
+                            while (iterator.Next(enter))
+                            {
+                                enter = iterator.propertyType != SerializedPropertyType.String &&
+                                    (iterator.propertyType != SerializedPropertyType.ManagedReference || visited.Add(iterator.managedReferenceId));
+                                if (iterator.propertyType != SerializedPropertyType.String || !ids.Contains(iterator.stringValue)) continue;
+                                paths.Add(assetPath);
+                                break;
+                            }
+                        }
+                    }
+                }
+            return paths.ToArray();
+        }
+    }
+}

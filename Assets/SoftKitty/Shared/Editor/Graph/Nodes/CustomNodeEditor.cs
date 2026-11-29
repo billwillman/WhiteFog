@@ -181,6 +181,12 @@ namespace SoftKitty
                                 {
                                     for (int u = _data.StringValues.Count; u <= _index; u++) _data.StringValues.Add("");
                                 }
+                                if (_uid == "gameplayTagGuid")
+                                {
+                                    newElement.Q<TextField>("Item").style.display = DisplayStyle.None;
+                                    newElement.Add(new IMGUIContainer(() => _data.StringValues[_index] = GameplayTagEditor.Field(_data.StringValues[_index])));
+                                    break;
+                                }
                                 newElement.Q<TextField>("Item").value = _data.StringValues[_index];
                                 newElement.Q<TextField>("Item").RegisterValueChangedCallback(x =>
                                 {

@@ -528,7 +528,13 @@ namespace SoftKitty
                 else
                 {
                     row.local = (SkillProjectile.AimCondition.Local)EditorGUILayout.Popup("筛选条件", (int)row.local, new[] {
-                        "目标存活", "在指定半径内", "生命比例不超过", "本枚投射物尚未接触", "本次施法的投射物均未接触" });
+                        "目标存活", "在指定半径内", "生命比例不超过", "本枚投射物尚未接触", "本次施法的投射物均未接触", "候选 Unit 标签判断" });
+                    if (row.local == SkillProjectile.AimCondition.Local.UnitTag)
+                    {
+                        row.unitTag.guid = GameplayTagEditor.Field(row.unitTag.guid);
+                        row.unitTag.exclude = EditorGUILayout.Popup("判断", row.unitTag.exclude ? 1 : 0, new[] { "包含", "不包含" }) == 1;
+                        row.unitTag.includeChildren = EditorGUILayout.Toggle("包含子标签", row.unitTag.includeChildren);
+                    }
                     if (row.local == SkillProjectile.AimCondition.Local.Radius) row.radius = Mathf.Max(0, EditorGUILayout.FloatField("半径（米）", row.radius));
                     if (row.local == SkillProjectile.AimCondition.Local.HealthPercent) row.healthPercent = EditorGUILayout.Slider("生命比例上限（%）", row.healthPercent, 0, 100);
                 }

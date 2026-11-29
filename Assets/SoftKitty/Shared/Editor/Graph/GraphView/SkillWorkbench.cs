@@ -32,7 +32,7 @@ namespace SoftKitty
         private string message = "";
         private static readonly string[] Modes = { "单次", "执行多次", "持续执行" };
         private const int PreviewPage = 3;
-        private static readonly string[] Pages = { "技能编辑", "Buff 状态", "公式与数值", "Preview", "属性定义", "角色属性" };
+        private static readonly string[] Pages = { "技能编辑", "Buff 状态", "公式与数值", "Preview", "属性定义", "角色属性", "标签 Tag" };
 
         [MenuItem("Window/Soft Kitty/技能工作台")]
         private static void FromMenu() => Open(Selection.activeObject as GraphObject);
@@ -140,7 +140,8 @@ namespace SoftKitty
             if (page != 0)
             {
                 pageScroll = EditorGUILayout.BeginScrollView(pageScroll);
-                if (page == 5) DrawRolePage();
+                if (page == 6) DrawTagPage();
+                else if (page == 5) DrawRolePage();
                 else if (page == 4) DrawAttributePage();
                 else if (page == 1) DrawBuffPage();
                 else DrawFormulaPage();
@@ -970,6 +971,11 @@ namespace SoftKitty
                         DrawBinding(action, i + offset, label, help);
                         break;
                     case NodeInterfaceElementType.String_Variable:
+                        if (field.Uid == "gameplayTagGuid")
+                        {
+                            EditValue(action.StringValues, i, "", GameplayTagEditor.Field);
+                            break;
+                        }
                         EditValue(action.StringValues, i, "", v => SkillFieldHelp.DelayedTextField(label, v, help));
                         if (i == 0 && SkillAttributeEdits.UsesAttributeField(action) && GameManager.AttributeData &&
                             GameManager.AttributeData.IndexOfAttributes(action.StringValues.ElementAtOrDefault(i)) < 0)

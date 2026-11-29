@@ -31,13 +31,15 @@ namespace SoftKitty
         [Serializable]
         public struct AimCondition
         {
-            public enum Local { Alive, Radius, HealthPercent, UnhitProjectile, UnhitCast }
+            public enum Local { Alive, Radius, HealthPercent, UnhitProjectile, UnhitCast, UnitTag }
             public bool useAsset;
             public SkillTargetRule asset;
             public Local local;
+            public UnitTagQuery unitTag;
             public float radius, healthPercent;
-            internal TargetFilter Filter() => local switch {
+            public TargetFilter Filter() => local switch {
                 Local.Alive => new TargetAlive(),
+                Local.UnitTag => new TargetUnitTag { query = unitTag },
                 Local.Radius => new TargetInRadius { radius = radius },
                 Local.HealthPercent => new TargetLowHealth { percent = healthPercent },
                 Local.UnhitProjectile => new TargetUnhit(),
