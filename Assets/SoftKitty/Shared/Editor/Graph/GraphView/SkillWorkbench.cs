@@ -543,11 +543,11 @@ namespace SoftKitty
                 menu.ShowAsContext();
             }
             EditorGUILayout.EndHorizontal();
-            var rows = TimelineRows(root).ToList();
+            var rows = BuildTimelineDisplay(root);
             var branches = root.Branchs.Where(b => b.Type == BranchType.Action).ToList();
-            if (selection != root.Uid && !branches.Any(b => b.Uid == selection) && !rows.Any(row => row.action.Uid == selection))
-                selection = rows.FirstOrDefault(row => !IsSourceTime(row.action)).action?.Uid ?? root.Uid;
-            var timed = rows.Where(row => row.start == root).Select(row => row.action).Distinct().ToArray();
+            if (selection != root.Uid && !branches.Any(b => b.Uid == selection) && !rows.Any(row => row.data.action.Uid == selection))
+                selection = rows.FirstOrDefault(row => !IsSourceTime(row.data.action))?.data.action.Uid ?? root.Uid;
+            var timed = rows.Where(row => row.data.start == root).Select(row => row.data.action).Distinct().ToArray();
             var motions = timed.ToDictionary(a => a, MotionTimeline);
             float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds ?? 0)).DefaultIfEmpty(0).Max();
             float horizon = Mathf.Max(2, end + .4f);
@@ -559,8 +559,9 @@ namespace SoftKitty
                 if (GUILayout.Toggle(selection == branch.Uid, BranchTimelineLabel(branch, sources), EditorStyles.miniButton))
                     selection = branch.Uid;
 
-            foreach (var (action, start, branch, depth) in rows)
+            foreach (var displayRow in rows)
             {
+                var (action, start, branch, depth) = displayRow.data;
                 var row = EditorGUILayout.GetControlRect(false, 24);
                 var name = TimelineLabel(row);
                 var lane = TimelineLane(row);
@@ -590,6 +591,7 @@ namespace SoftKitty
                 {
                     if (!absolute) detail += TimelineEventDetail(root, action);
                     var selected = selection == action.Uid;
+                    if (selected) DrawTimelineMoveButtons(displayRow, ref name);
                     if (GUI.Toggle(name, selected, new GUIContent(label, detail), EditorStyles.miniButton) != selected)
                     {
                         selection = action.Uid;

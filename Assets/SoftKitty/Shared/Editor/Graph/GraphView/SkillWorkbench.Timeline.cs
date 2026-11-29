@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -7,6 +8,102 @@ namespace SoftKitty
 {
     public partial class SkillWorkbench
     {
+        private sealed class TimelineDisplayRow
+        {
+            public (Action action, NodeBase start, string branch, int depth) data;
+            public string Key => data.action.Uid + "|" + data.branch;
+            public List<TimelineDisplayRow> siblings;
+            public readonly List<TimelineDisplayRow> children = new List<TimelineDisplayRow>();
+        }
+
+        private GraphObject timelineOrderGraph;
+        private string timelineOrderPrefix;
+        private readonly Dictionary<string, List<string>> timelineOrders = new Dictionary<string, List<string>>();
+
+        private List<TimelineDisplayRow> BuildTimelineDisplay(Root root)
+        {
+            if (timelineOrderGraph != graph || timelineOrderPrefix == null)
+            {
+                timelineOrderGraph = graph;
+                timelineOrders.Clear();
+                timelineOrderPrefix = AssetDatabase.TryGetGUIDAndLocalFileIdentifier(graph, out string guid, out long fileId)
+                    ? "WhiteFog.TimelineRows/" + Application.dataPath + "/" + guid + "/" + fileId + "/" : "";
+            }
+            var top = new List<TimelineDisplayRow>();
+            var levels = new List<List<TimelineDisplayRow>> { top };
+            foreach (var data in TimelineRows(root))
+            {
+                var siblings = levels[data.depth];
+                var row = new TimelineDisplayRow { data = data, siblings = siblings };
+                siblings.Add(row);
+                if (levels.Count == data.depth + 1) levels.Add(row.children);
+                else levels[data.depth + 1] = row.children;
+            }
+
+            var display = new List<TimelineDisplayRow>();
+            void QueueSiblings(List<TimelineDisplayRow> siblings, Stack<TimelineDisplayRow> pending)
+            {
+                if (siblings.Count > 1)
+                {
+                    string group = TimelineGroup(siblings[0]);
+                    if (!timelineOrders.TryGetValue(group, out var order))
+                    {
+                        string saved = timelineOrderPrefix.Length == 0 ? "" : EditorPrefs.GetString(timelineOrderPrefix + group, "");
+                        timelineOrders[group] = order = saved.Split(new[] { '\n' }, System.StringSplitOptions.RemoveEmptyEntries).ToList();
+                    }
+                    // New actions and source markers keep their default slots. Only reorder known rows.
+                    if (order.Count > 0)
+                    {
+                        var slots = Enumerable.Range(0, siblings.Count)
+                            .Where(i => !IsSourceTime(siblings[i].data.action) && order.Contains(siblings[i].Key)).ToArray();
+                        var sorted = slots.Select(i => siblings[i]).OrderBy(r => order.IndexOf(r.Key)).ToArray();
+                        for (int i = 0; i < slots.Length; i++) siblings[slots[i]] = sorted[i];
+                    }
+                }
+                for (int i = siblings.Count - 1; i >= 0; i--) pending.Push(siblings[i]);
+            }
+            var pendingRows = new Stack<TimelineDisplayRow>();
+            QueueSiblings(top, pendingRows);
+            while (pendingRows.Count > 0)
+            {
+                var row = pendingRows.Pop();
+                display.Add(row);
+                QueueSiblings(row.children, pendingRows);
+            }
+            return display;
+        }
+
+        private static string TimelineGroup(TimelineDisplayRow row) =>
+            row.data.depth == 0 ? "cast" : "event/" + row.data.start.Uid;
+
+        private void MoveTimelineRow(TimelineDisplayRow row, List<TimelineDisplayRow> movable, int from, int to)
+        {
+            movable.RemoveAt(from);
+            movable.Insert(to, row);
+            string group = TimelineGroup(row);
+            var order = movable.Select(r => r.Key).ToList();
+            timelineOrders[group] = order;
+            if (timelineOrderPrefix.Length > 0) EditorPrefs.SetString(timelineOrderPrefix + group, string.Join("\n", order));
+            Repaint();
+        }
+
+        private void DrawTimelineMoveButtons(TimelineDisplayRow row, ref Rect label)
+        {
+            var movable = row.siblings.Where(r => !IsSourceTime(r.data.action)).ToList();
+            if (movable.Count < 2) return;
+            int index = movable.IndexOf(row);
+            const float width = 22;
+            var button = new Rect(label.xMax - 2 * width, label.y + 2, width, label.height - 4);
+            label.xMax = button.x - 2;
+            using (new EditorGUI.DisabledScope(index == 0))
+                if (GUI.Button(button, new GUIContent("↑", "上移显示行，保留出招时间和执行顺序。"), EditorStyles.miniButtonLeft))
+                    MoveTimelineRow(row, movable, index, index - 1);
+            button.x += width;
+            using (new EditorGUI.DisabledScope(index == movable.Count - 1))
+                if (GUI.Button(button, new GUIContent("↓", "下移显示行，保留出招时间和执行顺序。"), EditorStyles.miniButtonRight))
+                    MoveTimelineRow(row, movable, index, index + 1);
+        }
+
         private readonly Dictionary<(RuntimeAnimatorController, string, float), SkillMotionTimeline> motionTimings =
             new Dictionary<(RuntimeAnimatorController, string, float), SkillMotionTimeline>();
         private readonly Dictionary<RuntimeAnimatorController, Dictionary<string, object>> motionParameters =

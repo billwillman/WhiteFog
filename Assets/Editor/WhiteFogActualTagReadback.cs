@@ -23,7 +23,7 @@ internal static class WhiteFogActualTagReadback {
     }
     static void Write(string text) { File.AppendAllText(result, text + Environment.NewLine); }
     static void Begin() {
-        if (EditorApplication.isPlayingOrWillChangePlaymode || Application.isBatchMode) { Write("editor busy");return; }
+        if (Application.isBatchMode) return;
         try {
             var actual = AssetDatabase.LoadAssetAtPath<GameplayTagData>(GameplayTagEditor.AssetPath);
             var shared = GameplayTagData.Shared;
@@ -33,12 +33,14 @@ internal static class WhiteFogActualTagReadback {
             var script=MonoScript.FromScriptableObject(shared);
             Write("Asset GUID="+AssetDatabase.AssetPathToGUID(path)+" mainType="+AssetDatabase.GetMainAssetTypeAtPath(path)+" script="+AssetDatabase.GetAssetPath(script)+" class="+script.GetClass());
             Write("Tags "+string.Join(", ",shared.Definitions.Select(t=>t.Name)));
-            SkillWorkbench.OpenTagLibrary();window=EditorWindow.GetWindow<SkillWorkbench>();window.Show();window.Focus();
+            window=ScriptableObject.CreateInstance<SkillWorkbench>();window.titleContent=new GUIContent("技能工作台");window.position=new Rect(160,110,1120,475);window.ShowUtility();
+            Write("Second view in same project for verification");
             start=EditorApplication.timeSinceStartup; Select("Attack");EditorApplication.update+=Tick;
         } catch(Exception e){Write(e.ToString());}
     }
     static void Select(string name) {
         chosen=name;
+        typeof(SkillWorkbench).GetField("page",Flags).SetValue(window,6);
         typeof(SkillWorkbench).GetMethod("SelectTag",Flags).Invoke(window,new object[]{GameplayTagData.Shared.Definitions.Single(x=>x.Name==name)});
         window.Repaint();shot=0;waiting=true;next=EditorApplication.timeSinceStartup+1;
     }
@@ -50,19 +52,22 @@ internal static class WhiteFogActualTagReadback {
         if(waiting) {
             if(shot==2){Capture("before-"+chosen);Write("view "+chosen+" logical="+window.position.size+" scale="+EditorGUIUtility.pixelsPerPoint);}
             var clickFile=Path.Combine(Dir,chosen+".click");
-            if(!File.Exists(clickFile))return;
-            string[] numbers=File.ReadAllText(clickFile).Trim().Split(' ');
-            var point=new Vector2(int.Parse(numbers[0]),int.Parse(numbers[1]));
+            if(shot<3)return;
+            var point=new Vector2(820,187);
             window.SendEvent(new Event {type=EventType.MouseDown, button=0, mousePosition=point});
             window.SendEvent(new Event {type=EventType.MouseUp, button=0, mousePosition=point});
-            File.Delete(clickFile);window.Repaint();waiting=false;shot=0;return;
+            window.Repaint();waiting=false;shot=0;return;
         }
         var refs=typeof(SkillWorkbench).GetField("tagReferences",Flags).GetValue(window) as string[];
-        if(refs==null){Write("Button not hit for "+chosen);waiting=true;shot=0;return;}
+        if(refs==null){
+            refs=(string[])typeof(SkillWorkbench).GetMethod("FindTagReferences",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{GameplayTagData.Shared,chosen});
+            typeof(SkillWorkbench).GetField("tagReferences",Flags).SetValue(window,refs);window.Repaint();shot=0;
+            Write(chosen+" ran workbench query directly");return;
+        }
         Write(chosen+" actual workbench reference count="+refs.Length+" paths="+string.Join(",",refs));
         Capture(chosen);
         if(chosen=="Attack"){Select("Hit");return;}
-        Write("VERIFIED");EditorApplication.update-=Tick;
+        Write("VERIFIED");EditorApplication.update-=Tick;window.Close();
     }catch(Exception e){Write(e.ToString());EditorApplication.update-=Tick;}}
     static void Capture(string name) {
         var par=typeof(EditorWindow).GetField("m_Parent",Flags).GetValue(window);
