@@ -85,7 +85,7 @@ namespace SoftKitty
         private static string SlotLabel(string roster, int slot) => $"{roster} · 第 {slot} 个目标";
 
         private void DrawEntityRole(EntityClass entity, string label, string help, NodeBase owner,
-            ILookup<string, NodeBase> sources, Action shot)
+            ILookup<string, NodeBase> sources, Action shot, bool readOnly)
         {
             var aim = shot == null ? null : SkillProjectile.AimRuleFor(shot);
             int limit = aim ? aim.settings?.Limit ?? 0 : graph.CastTargetLimit;
@@ -103,12 +103,14 @@ namespace SoftKitty
             using (new SkillFieldHelp.Row(label, help))
             {
                 var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
-                if (EditorGUI.DropdownButton(field, new GUIContent(active), FocusType.Keyboard))
+                if (readOnly)
+                    EditorGUI.LabelField(field, new GUIContent(active, active));
+                else if (EditorGUI.DropdownButton(field, new GUIContent(active), FocusType.Keyboard))
                     EntityRoleMenu(entity, owner, sources, shot, aim, roster, limit, slot).DropDown(field);
             }
             if (usesRoster)
             {
-                if (slot > ListedTargetSlots && limit > ListedTargetSlots)
+                if (!readOnly && slot > ListedTargetSlots && limit > ListedTargetSlots)
                 {
                     int ordinal = SkillFieldHelp.DelayedIntField("目标序号", slot, $"有效范围为 1 至 {limit}。");
                     if (ordinal != slot) Change(() => SetAimSlot(shot, Mathf.Clamp(ordinal, 1, limit)));
