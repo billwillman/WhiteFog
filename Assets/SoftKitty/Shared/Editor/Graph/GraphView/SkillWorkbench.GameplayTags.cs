@@ -17,7 +17,13 @@ namespace SoftKitty
         private static void DrawRoleTags(EntityManagerObject db, Entity entity)
         {
             var library = GameplayTagData.Shared;
-            if (!library) return;
+            if (!library)
+            {
+                var saved = entity.Tags.Where(key => !UnitGameplayTags.IsVacant(key)).ToArray();
+                EditorGUILayout.LabelField("初始单位标签", saved.Length > 0 ? string.Join("、", saved) : "无");
+                EditorGUILayout.HelpBox("在「标签」页创建共享标签库后可编辑单位标签。", MessageType.Info);
+                return;
+            }
             EditorGUILayout.LabelField("初始单位标签", EditorStyles.boldLabel);
             for (int i = 0; i < entity.Tags.Count; i++)
             {
@@ -118,12 +124,16 @@ namespace SoftKitty
                     if (current == null)
                         tagMccKey = EditorGUILayout.TextField(new GUIContent("已有 MCC 标签（选填）", "要让已有单位的字符串参与这条标签的父子匹配，可填写原标签，例如 elite。新标签留空。"), tagMccKey);
                     if (current != null) EditorGUILayout.SelectableLabel("ID  " + current.Guid, EditorStyles.miniLabel, GUILayout.Height(18));
-                    if (GUILayout.Button(current == null ? "创建 Tag" : "保存定义"))
+                    string path = tagPath.Trim();
+                    string issue = !GameplayTagData.ValidPath(path) ? "请填写完整路径，每段使用文字、数字、下划线或连字符，以点分隔。"
+                        : library.Definitions.Any(t => t != current && t.Name == path) ? "该路径已被其他标签使用。"
+                        : current != null && current.Name != path && GameplayTagData.IsAtOrBelow(path, current.Name) ? "标签不能移到自己的子级。"
+                        : current == null && library.FromStorage(tagMccKey.Trim()) != null ? "此 MCC 键已有绑定。" : null;
+                    if (issue != null) EditorGUILayout.HelpBox(issue, MessageType.Info);
+                    else if (GUILayout.Button(current == null ? "创建 Tag" : "保存定义"))
                     {
                         try
                         {
-                            string path = tagPath.Trim();
-                            if (current == null && library.Definitions.Any(t => t.Name == path)) throw new ArgumentException("这个路径已有标签。");
                             GameplayTagEditor.Edit(library, "编辑 Tag 定义", () =>
                             {
                                 var item = current ?? library.AddPath(path, tagMccKey.Trim());
@@ -137,20 +147,21 @@ namespace SoftKitty
                     if (current == null) return;
                     if (!string.IsNullOrEmpty(current.MccKey)) EditorGUILayout.LabelField("旧配置使用的 MCC 键", current.MccKey);
                     if (GUILayout.Button("新建子标签")) { SelectTag(null); tagPath = current.Name + "."; }
-                    if (GUILayout.Button("查看引用")) tagReferences = FindTagReferences(library, current.Name);
+                    if (GUILayout.Button(tagReferences == null ? "查看引用" : "刷新引用")) { tagReferences = FindTagReferences(library, current.Name); tagError = null; }
                     if (tagReferences != null)
                     {
                         EditorGUILayout.LabelField("引用此标签或子标签的资源 · " + tagReferences.Length, EditorStyles.boldLabel);
                         foreach (string asset in tagReferences)
                             if (GUILayout.Button(asset, EditorStyles.miniButton)) EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(asset));
                     }
-                    if (GUILayout.Button("删除标签及子标签"))
+                    bool usesMccKey = library.Definitions.Any(t => !string.IsNullOrEmpty(t.MccKey) && GameplayTagData.IsAtOrBelow(t.Name, current.Name));
+                    if (usesMccKey) EditorGUILayout.HelpBox("此标签或其子标签绑定了旧 MCC 键，需保留该定义。", MessageType.Info);
+                    else if (tagReferences != null && tagReferences.Length > 0)
+                        EditorGUILayout.HelpBox("请先更换上列资源的标签，再刷新引用即可删除。", MessageType.Info);
+                    else if (GUILayout.Button("删除标签及子标签"))
                     {
-                        if (library.Definitions.Any(t => !string.IsNullOrEmpty(t.MccKey) && GameplayTagData.IsAtOrBelow(t.Name, current.Name)))
-                        { tagError = "此项包含旧 MCC 配置仍使用的标签。"; return; }
                         tagReferences = FindTagReferences(library, current.Name);
-                        if (tagReferences.Length > 0) tagError = "下列资源仍在使用这些标签，请先更换引用。";
-                        else if (EditorUtility.DisplayDialog("删除 Tag", "删除 " + current.Name + " 及其子标签？", "删除", "取消"))
+                        if (tagReferences.Length == 0 && EditorUtility.DisplayDialog("删除 Tag", "删除 " + current.Name + " 及其子标签？", "删除", "取消"))
                         {
                             GameplayTagEditor.Edit(library, "删除 Tag", () => library.RemoveTree(current.Name));
                             SelectTag(null);

@@ -7,7 +7,7 @@ namespace SoftKitty
 {
     public partial class SkillWorkbench
     {
-        private string newEntityUid = "", roleError;
+        private string newEntityUid = "";
 
         private static Entity Template(string uid)
         {
@@ -34,14 +34,19 @@ namespace SoftKitty
             var previous = selectedLibraryCharacter;
             if (!DrawRoleSelector(false)) return;
             var role = selectedLibraryCharacter;
-            if (previous != role) { roleError = null; newEntityUid = ""; }
+            if (previous != role) newEntityUid = "";
             var db = GameManager.EntityManagerData;
             var defs = GameManager.AttributeData;
-            if (!db || !defs)
+            if (!db)
             {
-                EditorGUILayout.HelpBox("请在 MCC 数据设置中绑定实体库和属性库。", MessageType.Warning);
+                EditorGUILayout.LabelField("角色实体 UID", string.IsNullOrEmpty(role.entityUid) ? "未绑定" : role.entityUid);
+                if (role.enemyPreviewModel) EditorGUILayout.LabelField("已存敌位模型", role.enemyPreviewModel.name);
+                EditorGUILayout.HelpBox("请在 MCC 数据设置中绑定实体库后查看角色的初始属性。", MessageType.Warning);
+                if (GUILayout.Button("打开数据设置")) SettingsService.OpenProjectSettings("Project/SoftKitty/Data Settings");
                 return;
             }
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                EditorGUILayout.HelpBox("Play 中显示实体模板的初始值。退出 Play 后可以修改绑定和初始属性。", MessageType.Info);
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 EditorGUILayout.LabelField(role.name, EditorStyles.boldLabel);
@@ -59,25 +64,33 @@ namespace SoftKitty
                     var model = (GameObject)EditorGUILayout.ObjectField("敌位预览模型", role.enemyPreviewModel, typeof(GameObject), false);
                     if (model != role.enemyPreviewModel) EditRoleData(role, "修改试放模型", () => role.enemyPreviewModel = model);
                 }
+                else if (role.enemyPreviewModel)
+                    EditorGUILayout.LabelField("已存敌位模型", role.enemyPreviewModel.name + "（角色位于敌方时使用）");
                 var entity = Template(role.entityUid);
+                if (!defs)
+                {
+                    EditorGUILayout.HelpBox("请绑定属性库后编辑初值或创建实体。已有的 UID 和初值保留在实体上。", MessageType.Warning);
+                    if (GUILayout.Button("打开数据设置")) SettingsService.OpenProjectSettings("Project/SoftKitty/Data Settings");
+                    if (entity != null)
+                    {
+                        DrawRoleTags(db, entity);
+                        foreach (var entry in entity.Attributes) DrawMissingAttribute(entry);
+                    }
+                    return;
+                }
                 if (entity == null)
                 {
                     EditorGUILayout.HelpBox(missing ? "绑定的实体已移除，请重新选择或创建。" : "选择实体后可编辑初始属性，也可以创建一条实体记录。", MessageType.Info);
+                    if (EditorApplication.isPlayingOrWillChangePlaymode) return;
                     newEntityUid = EditorGUILayout.TextField("新实体 UID", newEntityUid);
-                    using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(newEntityUid)))
-                        if (GUILayout.Button("创建实体并绑定"))
-                        {
-                            string uid = newEntityUid.Trim();
-                            if (Template(uid) != null || db.IdManager.idToKey.Any(pair => pair.key == uid))
-                                roleError = "该 UID 已存在，请从列表选择。";
-                            else
-                            {
-                                CreateRoleEntity(role, db, defs, uid);
-                                roleError = null;
-                                newEntityUid = "";
-                            }
-                        }
-                    if (!string.IsNullOrEmpty(roleError)) EditorGUILayout.HelpBox(roleError, MessageType.Warning);
+                    string uid = newEntityUid.Trim();
+                    if (uid.Length > 0 && (Template(uid) != null || db.IdManager.idToKey.Any(pair => pair.key == uid)))
+                        EditorGUILayout.HelpBox("该 UID 已占用。可从实体列表选择现有记录，或填写新 UID。", MessageType.Warning);
+                    else if (uid.Length > 0 && GUILayout.Button("创建实体并绑定"))
+                    {
+                        CreateRoleEntity(role, db, defs, uid);
+                        newEntityUid = "";
+                    }
                     return;
                 }
                 var shared = LibraryRoles.Where(r => r != role && r.entityUid == entity.uid).Select(r => r.name).ToArray();
@@ -92,7 +105,7 @@ namespace SoftKitty
                     var def = defs.AttributeList.Find(d => d.uid == entry.uid);
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        if (def == null) EditorGUILayout.LabelField("缺少属性 " + entry.uid);
+                        if (def == null) DrawMissingAttribute(entry);
                         else DrawEntityValue(db, entry, def);
                         if (GUILayout.Button("移除", GUILayout.Width(48)))
                         {
@@ -122,6 +135,13 @@ namespace SoftKitty
             SaveRoleData(role);
         }
 
+        private static void DrawMissingAttribute(AttributeData entry)
+        {
+            EditorGUILayout.LabelField("缺少属性定义 · " + entry.uid,
+                "已存数值 " + (entry.isFixed ? entry.floatValue.ToString() : entry.minValue + " 至 " + entry.maxValue)
+                + (string.IsNullOrEmpty(entry.stringValue) ? "" : "，文本 " + entry.stringValue), EditorStyles.wordWrappedLabel);
+        }
+
         private static void DrawEntityValue(EntityManagerObject db, AttributeData entry, Attribute def)
         {
             string label = def.name + " · " + def.uid;
@@ -134,16 +154,14 @@ namespace SoftKitty
             EditorGUILayout.LabelField(label, GUILayout.Width(EditorGUIUtility.labelWidth));
             bool fixedValue = EditorGUILayout.Popup(entry.isFixed ? 0 : 1, ValueModes, GUILayout.Width(55)) == 0;
             if (fixedValue != entry.isFixed)
-                EditRoleData(db, "切换初始值类型", () => {
-                    if (!fixedValue) entry.minValue = entry.maxValue = entry.floatValue;
-                    else entry.floatValue = entry.minValue;
-                    entry.isFixed = fixedValue;
-                });
+                EditRoleData(db, "切换初始值类型", () => entry.isFixed = fixedValue);
             if (fixedValue)
             {
                 float value = EditorGUILayout.DelayedFloatField(entry.floatValue);
                 if (Finite(value) && value != entry.floatValue)
                     EditRoleData(db, "修改初始数值", () => entry.floatValue = value);
+                if (entry.minValue != 0 || entry.maxValue != 0)
+                    GUILayout.Label("已存范围 " + entry.minValue + " 至 " + entry.maxValue + "（范围模式生效）", EditorStyles.miniLabel);
             }
             else
             {
@@ -152,6 +170,7 @@ namespace SoftKitty
                 float max = EditorGUILayout.DelayedFloatField(entry.maxValue);
                 if (Finite(min) && Finite(max) && min <= max && (min != entry.minValue || max != entry.maxValue))
                     EditRoleData(db, "修改初始数值范围", () => { entry.minValue = min; entry.maxValue = max; });
+                GUILayout.Label("已存固定值 " + entry.floatValue + "（固定模式生效）", EditorStyles.miniLabel);
             }
         }
 

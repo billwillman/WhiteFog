@@ -93,12 +93,17 @@ namespace SoftKitty
                         GUIUtility.ExitGUI();
                     }
                 }
-                using (new EditorGUI.DisabledScope(!config.nativeGraph))
-                    if (GUILayout.Button("打开节点图", GUILayout.Width(85)))
-                        MasterGraphWindow.OpenWindow(config.nativeGraph);
+                if (config.nativeGraph && GUILayout.Button("打开节点图", GUILayout.Width(85)))
+                    MasterGraphWindow.OpenWindow(config.nativeGraph);
             }
             var root = config.nativeGraph ? config.nativeGraph.RootSet : null;
-            if (root == null) return;
+            if (root == null)
+            {
+                EditorGUILayout.HelpBox("绑定包含根节点的原生伤害图后，可配置该图的结算输入。", MessageType.Info);
+                if (config.nativeParameters != null)
+                    foreach (var field in config.nativeParameters.Where(f => f != null)) EditorGUILayout.LabelField("已存覆盖 · " + field.key, field.value.ToString("G6"));
+                return;
+            }
             var inputs = root.GetDynamicFloatList();
             EditorGUILayout.LabelField(inputs.Count == 0 ? "此图未声明动态数值参数。" :
                 "参数取自施放上下文或图中默认值。勾选后，本招传入指定数值。", EditorStyles.wordWrappedMiniLabel);
@@ -154,12 +159,11 @@ namespace SoftKitty
                 var selected = (SkillDamageFlow)SkillFieldHelp.ObjectField("流程资产", config.ActiveFlow, typeof(SkillDamageFlow), false, "选择此动作使用的伤害流程。流程决定命中、基础伤害、分段及扣血等环节的执行次序。");
                 if (selected != config.ActiveFlow)
                     Change(() => { config.SetActiveFlow(selected); config.ActiveDisabledStageIds.Clear(); });
-                using (new EditorGUI.DisabledScope(!config.ActiveFlow))
-                    if (GUILayout.Button("定位资源", GUILayout.Width(76)))
-                    {
-                        Selection.activeObject = config.ActiveFlow;
-                        EditorGUIUtility.PingObject(config.ActiveFlow);
-                    }
+                if (config.ActiveFlow && GUILayout.Button("定位资源", GUILayout.Width(76)))
+                {
+                    Selection.activeObject = config.ActiveFlow;
+                    EditorGUIUtility.PingObject(config.ActiveFlow);
+                }
                 if (GUILayout.Button("新建公共流程", GUILayout.Width(98)))
                 {
                     string path = EditorUtility.SaveFilePanelInProject("新建共享伤害流程", graph.name + "_伤害流程", "asset", "选择保存位置");
@@ -169,21 +173,20 @@ namespace SoftKitty
                         Change(() => { config.SetActiveFlow(created); config.ActiveDisabledStageIds.Clear(); });
                     }
                 }
-                using (new EditorGUI.DisabledScope(!config.ActiveFlow && !config.UsesLinkedAssets))
-                    if (GUILayout.Button("制作本招专用流程", GUILayout.Width(124)))
+                if ((config.ActiveFlow || config.UsesLinkedAssets) && GUILayout.Button("制作本招专用流程", GUILayout.Width(124)))
+                {
+                    string path = EditorUtility.SaveFilePanelInProject("保存本招专用流程及公式",
+                        graph.name + "_专用流程", "asset", "选择保存位置");
+                    if (!string.IsNullOrEmpty(path))
                     {
-                        string path = EditorUtility.SaveFilePanelInProject("保存本招专用流程及公式",
-                            graph.name + "_专用流程", "asset", "选择保存位置");
-                        if (!string.IsNullOrEmpty(path))
+                        var copy = CreatePrivateDamageFlowAsset(config, path);
+                        if (copy)
                         {
-                            var copy = CreatePrivateDamageFlowAsset(config, path);
-                            if (copy)
-                            {
-                                Change(() => config.SetActiveFlow(copy));
-                                editingDamageFlow = copy;
-                            }
+                            Change(() => config.SetActiveFlow(copy));
+                            editingDamageFlow = copy;
                         }
                     }
+                }
             }
             var flow = config.ActiveFlow;
             if (!flow && !config.UsesLinkedAssets)
@@ -245,6 +248,7 @@ namespace SoftKitty
             if (expanded) editingDamageFlow = flow;
             else if (editingDamageFlow == flow) editingDamageFlow = null;
             if (!expanded) return;
+            EditorGUILayout.LabelField("首尾环节固定。命中判定须位于易伤和护盾结算之前。", EditorStyles.wordWrappedMiniLabel);
             for (int index = 0; index < flow.stages.Count; index++)
             {
                 var stage = flow.stages[index];
@@ -256,16 +260,13 @@ namespace SoftKitty
                         string label = SkillFieldHelp.DelayedTextField((index + 1) + ". " + StageLabel(stage.kind), stage.label, "修改流程中这个环节的显示名，便于区分各个步骤。环节的计算类型由创建时的选择决定。");
                         if (!string.IsNullOrWhiteSpace(label) && label != stage.label)
                             EditDamageFlow(flow, () => stage.label = label);
-                        using (new EditorGUI.DisabledScope(!CanMoveStage(flow.stages, index, -1)))
-                            if (GUILayout.Button("上移", GUILayout.Width(42))) MoveStage(flow, index, -1);
-                        using (new EditorGUI.DisabledScope(!CanMoveStage(flow.stages, index, 1)))
-                            if (GUILayout.Button("下移", GUILayout.Width(42))) MoveStage(flow, index, 1);
-                        using (new EditorGUI.DisabledScope(index == 0 || index == flow.stages.Count - 1))
-                            if (GUILayout.Button("移除", GUILayout.Width(42)))
-                            {
-                                EditDamageFlow(flow, () => flow.stages.RemoveAt(index));
-                                GUIUtility.ExitGUI();
-                            }
+                        if (CanMoveStage(flow.stages, index, -1) && GUILayout.Button("上移", GUILayout.Width(42))) MoveStage(flow, index, -1);
+                        if (CanMoveStage(flow.stages, index, 1) && GUILayout.Button("下移", GUILayout.Width(42))) MoveStage(flow, index, 1);
+                        if (index > 0 && index < flow.stages.Count - 1 && GUILayout.Button("移除", GUILayout.Width(42)))
+                        {
+                            EditDamageFlow(flow, () => flow.stages.RemoveAt(index));
+                            GUIUtility.ExitGUI();
+                        }
                     }
                     if (UsesStageFormula(stage.kind))
                         DrawFormulaSlot("公式", stage.formula, config.levels, f => stage.formula = f, flow, SkillDamageHelp.Formula(stage.kind));

@@ -121,6 +121,7 @@ namespace SoftKitty
                 return;
             }
             var root = source.RootSet;
+            if (EditorApplication.isPlaying) EditorGUILayout.HelpBox("Play 中可以更改试算输入。退出 Play 后可修改公式资产和连线。", MessageType.Info);
             if (source is OriginalSkillGraph original) DrawOriginalDamageReference(original);
             bool showsDamage = DrawDamageSources(source);
             var nodes = root.Maths.Cast<NodeBase>().Concat(root.Variables).ToList();
@@ -138,14 +139,13 @@ namespace SoftKitty
                 {
                     using (new SkillFieldHelp.Row("运行时公式输出", SkillDamageHelp.Output))
                         EditorGUILayout.LabelField("运行时公式输出", formula.outputUid);
-                    using (new EditorGUI.DisabledScope(EditorApplication.isPlaying || formula.outputUid == result.Uid))
-                        if (GUILayout.Button("把当前节点设为运行时输出"))
-                        {
-                            Undo.RecordObject(formula, "选择公式输出");
-                            formula.outputUid = result.Uid;
-                            formula.Invalidate();
-                            EditorUtility.SetDirty(formula);
-                        }
+                    if (!EditorApplication.isPlaying && formula.outputUid != result.Uid && GUILayout.Button("把当前节点设为运行时输出"))
+                    {
+                        Undo.RecordObject(formula, "选择公式输出");
+                        formula.outputUid = result.Uid;
+                        formula.Invalidate();
+                        EditorUtility.SetDirty(formula);
+                    }
                 }
                 EditorGUILayout.LabelField("输入树", EditorStyles.boldLabel);
                 var inputs = new Dictionary<string, float>();
@@ -163,10 +163,9 @@ namespace SoftKitty
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("重置试算输入")) sampleNumbers.Clear();
-                using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
-                    if (GUILayout.Button("用原生节点树编辑连线")) MasterGraphWindow.OpenWindow(source, formulaUid);
-                if (GUILayout.Button("保存图资产")) SaveSkillAndLevels(source);
+                if (sampleNumbers.Count > 0 && GUILayout.Button("重置试算输入")) sampleNumbers.Clear();
+                if (!EditorApplication.isPlaying && GUILayout.Button("用原生节点树编辑连线")) MasterGraphWindow.OpenWindow(source, formulaUid);
+                if (!EditorApplication.isPlaying && GUILayout.Button("保存图资产")) SaveSkillAndLevels(source);
             }
         }
 
@@ -198,9 +197,10 @@ namespace SoftKitty
                         }));
                     else
                     {
-                        origin = "命中口未接线" + (hasCallback ? "，试放时使用每段预览来伤" : "");
-                        usesPreviewDamage |= hasCallback;
-                        canConnect = true;
+                        string requirement = HitActionPrerequisite(action, source);
+                        origin = requirement ?? ("事件尚未连接动作" + (hasCallback ? "，试放时使用每段预览来伤" : ""));
+                        canConnect = requirement == null;
+                        usesPreviewDamage |= canConnect && hasCallback;
                     }
                 }
                 else if (action.ClassName == "FormulaImpact")

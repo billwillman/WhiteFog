@@ -60,6 +60,8 @@ namespace SoftKitty
             }
             else if (mode == HandlerStateType.Switch)
                 EditorGUILayout.LabelField("读取条件最近写入的开关值。再次检查时条件可以写入新的结果。", EditorStyles.wordWrappedMiniLabel);
+            if (mode != HandlerStateType.Every_X_Time && handler.xTimeCount > 1)
+                EditorGUILayout.LabelField("已存累计门槛", handler.xTimeCount + " 次（累计条件模式生效）");
         }
 
         private void DrawTriggerReset(Root root, Trigger trigger)
@@ -75,6 +77,9 @@ namespace SoftKitty
                 if (trigger.inputPort[1].uid.Count == 0)
                     EditorGUILayout.HelpBox("复位条件为空时，每次检查后都会复位。", MessageType.Info);
             }
+            else if (trigger.inputPort.Count > 1 && trigger.inputPort[1].uid.Count > 0)
+                EditorGUILayout.LabelField("已连接的复位条件", string.Join("、", trigger.inputPort[1].uid.Select(link => link.Split('#')[0]))
+                    + "（按条件复位时生效）", EditorStyles.wordWrappedLabel);
         }
 
         private void AddBranchChoice(GenericMenu menu, NodeBase parent, int output)
@@ -132,6 +137,8 @@ namespace SoftKitty
             for (int i = 0; i < 2; i++)
             {
                 int output = i;
+                bool reachable = output == 0 || branch.inputPort[0].uid.Count != 0;
+                if (!reachable && branch.outputPort[output].uid.Count == 0) continue;
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     EditorGUILayout.LabelField(output == 0 ? "成立时" : "否则", EditorStyles.boldLabel);
@@ -141,7 +148,9 @@ namespace SoftKitty
                         var child = root.Actions.Find(a => a.Uid == uid);
                         if (GUILayout.Button(child == null ? "条件分支 · " + uid : HitActionLabel(child))) selection = uid;
                     }
-                    if (GUILayout.Button("添加动作"))
+                    if (!reachable)
+                        EditorGUILayout.HelpBox("已连接的动作保留在「否则」。添加判断条件后，此路线才可能执行。", MessageType.Info);
+                    else if (GUILayout.Button("添加动作"))
                     {
                         var menu = new GenericMenu();
                         AddBranchChoice(menu, branch, output);
@@ -151,16 +160,15 @@ namespace SoftKitty
                     }
                 }
             }
-            using (new EditorGUI.DisabledScope(branch.outputPort.Any(p => p.uid.Count > 0)))
-                if (GUILayout.Button(new GUIContent("移除空分支", "先移除两条路线上的动作或分支。")))
-                    Change(() =>
-                    {
-                        var parent = sources[branch.Uid + "#1"].FirstOrDefault();
-                        foreach (var link in branch.inputPort[0].uid.ToArray()) RemoveConditionLink(root, branch, 0, link);
-                        DisconnectNode(root, branch);
-                        root.Branchs.Remove(branch);
-                        selection = parent?.Uid ?? root.Uid;
-                    });
+            if (branch.outputPort.All(p => p.uid.Count == 0) && GUILayout.Button("移除空分支"))
+                Change(() =>
+                {
+                    var parent = sources[branch.Uid + "#1"].FirstOrDefault();
+                    foreach (var link in branch.inputPort[0].uid.ToArray()) RemoveConditionLink(root, branch, 0, link);
+                    DisconnectNode(root, branch);
+                    root.Branchs.Remove(branch);
+                    selection = parent?.Uid ?? root.Uid;
+                });
         }
     }
 }

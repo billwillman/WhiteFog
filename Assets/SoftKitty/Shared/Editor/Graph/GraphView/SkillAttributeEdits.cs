@@ -19,13 +19,20 @@ namespace SoftKitty
             internal System.Action<string> change;
         }
 
+        internal static string DefinitionIssue(AttributeObject db, string uid, string name, string value, bool text)
+        {
+            if (string.IsNullOrWhiteSpace(uid) || uid != uid.Trim()) return "请填写有效 UID。";
+            if (string.IsNullOrWhiteSpace(name)) return "请填写显示名。";
+            if (!text && (!float.TryParse(value, out float number) || float.IsNaN(number) || float.IsInfinity(number)))
+                return "数值属性需要有限的数值默认值。";
+            return db ? null : "缺少 MCC 属性库。";
+        }
+
         internal static void CheckDefinition(AttributeObject db, string uid, string name, string value, bool text)
         {
-            if (string.IsNullOrWhiteSpace(uid) || uid != uid.Trim()) throw new ArgumentException("UID 不能为空或带首尾空格。");
-            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("请填写显示名。");
-            if (!text && (!float.TryParse(value, out float number) || float.IsNaN(number) || float.IsInfinity(number)))
-                throw new ArgumentException("数值属性需要有限的数值默认值。");
             if (!db) throw new InvalidOperationException("缺少 MCC 属性库。");
+            string issue = DefinitionIssue(db, uid, name, value, text);
+            if (issue != null) throw new ArgumentException(issue);
         }
 
         internal static Attribute Create(AttributeObject db, string uid, string name, string value, bool text)
@@ -128,20 +135,28 @@ namespace SoftKitty
         internal static bool UsesAttributeField(CustomNode node) =>
             node.ClassName == "AttributeValue" || node.ClassName == "AttributeChange" || node.ClassName == "TempAttributeChange";
 
+        internal static Operation? UidOperation(AttributeObject db, Attribute original, string next, out string issue)
+        {
+            issue = null;
+            if (string.IsNullOrWhiteSpace(next) || next != next.Trim() || original.uid == next) issue = "填写不同的 UID，可修改 UID 或迁移到已有属性。";
+            else
+            {
+                var replacement = db.AttributeList.Find(a => a.uid == next);
+                if (replacement != null && replacement.stringValue == original.stringValue) return Operation.Replace;
+                if (replacement != null) issue = "替代属性的类型与当前属性不同。";
+                else if (db.IdManager.idToKey.Any(k => k.key == next)) issue = "新 UID 已被占用。";
+                else return Operation.Rename;
+            }
+            return null;
+        }
+
         internal static void Apply(AttributeObject db, string uid, string next, Operation op, List<Reference> reviewed)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("请在编辑模式修改属性定义。");
             var original = db.AttributeList.Single(a => a.uid == uid);
             if (op == Operation.Delete) next = null;
-            else
-            {
-                if (string.IsNullOrWhiteSpace(next) || next != next.Trim() || uid == next) throw new ArgumentException("请填写不同的有效 UID。");
-                var replacement = db.AttributeList.Find(a => a.uid == next);
-                if (op == Operation.Rename && (replacement != null || db.IdManager.idToKey.Any(k => k.key == next)))
-                    throw new ArgumentException("新 UID 已被占用。");
-                if (op == Operation.Replace && (replacement == null || replacement.stringValue != original.stringValue))
-                    throw new ArgumentException("请填写已存在、类型相同的替代属性 UID。");
-            }
+            else if (UidOperation(db, original, next, out var issue) != op)
+                throw new ArgumentException(issue ?? "目标 UID 的占用情况已变化，请重新检查。");
 
             var refs = Scan(uid);
             string Identity(Reference r) => (r.asset ? AssetDatabase.GetAssetPath(r.asset) : "") + "|" + r.location;

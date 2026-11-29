@@ -129,9 +129,8 @@ namespace SoftKitty
                 output.Add(port);
                 outputContainer.Add(port);
             }
-            // A different effect index can temporarily disable contact on the same track.
-            else if (m_data.outputPort.Count > 0 && !(m_data.ClassName == "OriginalSkillVisual" && m_data.IntValues.FirstOrDefault() == 6) &&
-                !((m_data.ClassName == "SkillImpact" || m_data.ClassName == "FormulaImpact") && m_data.outputPort[0].uid.Count > 0))
+            // A mode or effect change can temporarily disable the event. Keep authored wires.
+            else if (m_data.outputPort.Count > 0 && m_data.outputPort[0].uid.Count == 0)
             {
                 if (output.Count > 0)
                 {
@@ -158,7 +157,12 @@ namespace SoftKitty
             }
             if (output.Count > 0)
             {
-                output[0].portName = emits ? SkillWorkbench.HitEventName(m_data) : "命中未启用";
+                string requirement = SkillWorkbench.HitActionPrerequisite(m_data, mainDataObject);
+                output[0].style.display = requirement != null && m_data.outputPort[0].uid.Count == 0
+                    ? DisplayStyle.None : DisplayStyle.Flex;
+                output[0].SetEnabled(requirement == null);
+                output[0].tooltip = requirement ?? SkillWorkbench.HitEventName(m_data);
+                output[0].portName = requirement == null ? SkillWorkbench.HitEventName(m_data) : "事件未启用";
                 output[0].portColor = emits ? color : portColors[m_data.outputPort[0].Type];
             }
             if (parents.Length == 0 && (!emits || m_data.EmitsSettledHit && m_data.outputPort.FirstOrDefault()?.uid.Count == 0)) return;

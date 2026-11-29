@@ -16,18 +16,30 @@ namespace SoftKitty
         }
 
         [Serializable]
+        private sealed class TrialTemplateValues
+        {
+            public string uid;
+            public List<TrialValue> values;
+        }
+
+        [Serializable]
         private sealed class TrialRole
         {
             public SkillLibraryCharacter selected;
             public string templateUid;
             public bool expanded;
             public List<TrialValue> values = new List<TrialValue>();
+            [SerializeField] private List<TrialTemplateValues> otherTemplates = new List<TrialTemplateValues>();
 
             public void UseTemplate(Entity template)
             {
-                if (templateUid == template?.uid) return;
-                values.Clear();
-                templateUid = template?.uid;
+                if (template == null || templateUid == template.uid) return;
+                if (!string.IsNullOrEmpty(templateUid) && values.Count > 0)
+                    otherTemplates.Add(new TrialTemplateValues { uid = templateUid, values = values });
+                var saved = otherTemplates.Find(t => t.uid == template.uid);
+                values = saved?.values ?? new List<TrialValue>();
+                if (saved != null) otherTemplates.Remove(saved);
+                templateUid = template.uid;
             }
 
             public void Apply(Entity entity)
@@ -36,7 +48,8 @@ namespace SoftKitty
                 foreach (var field in values)
                 {
                     var entry = entity.Attributes.Find(a => a.uid == field.uid);
-                    if (entry != null && !entry.setting.stringValue) entry.SetValue(field.value);
+                    if (entry != null && GameManager.AttributeData && GameManager.AttributeData.AttributeList.Exists(d => d.uid == field.uid && !d.stringValue))
+                        entry.SetValue(field.value);
                 }
             }
         }
@@ -68,7 +81,7 @@ namespace SoftKitty
             return useSkillModel ? (graph as OriginalSkillGraph)?.previewEnemy : null;
         }
 
-        private void DrawTrialRole(bool enemy)
+        private void DrawTrialRole(bool enemy, bool hiddenOpponent = false)
         {
             var config = enemy ? enemyTrial : friendlyTrial;
             var camp = enemy ? SkillLibraryCharacter.Camp.Enemy : SkillLibraryCharacter.Camp.Friendly;
@@ -85,23 +98,42 @@ namespace SoftKitty
             if (template == null)
             {
                 EditorGUILayout.HelpBox(side + "角色 " + (role ? role.name : "") + " 缺少有效的 MCC 实体绑定。", MessageType.Warning);
+                foreach (var field in config.values)
+                    EditorGUILayout.LabelField(config.templateUid + " · " + field.uid, field.value + "（恢复该实体绑定后生效）");
                 return;
             }
             string name = role ? role.name : enemy ? "小雕" : "主角";
+            if (hiddenOpponent)
+            {
+                EditorGUILayout.LabelField("空场的" + side + "角色", name + " · " + template.uid + "（初始化站位后隐藏）");
+                foreach (var field in config.values) EditorGUILayout.LabelField("已存覆盖 · " + field.uid, field.value.ToString());
+                return;
+            }
             config.expanded = EditorGUILayout.Foldout(config.expanded, name + "（" + template.uid + "） · 临时基础值", true);
             if (!config.expanded) return;
             using (new EditorGUI.IndentLevelScope())
             {
                 var defs = GameManager.AttributeData;
                 EditorGUILayout.LabelField("模板初值", TrialStatLine(template, false), EditorStyles.wordWrappedMiniLabel);
+                if (!defs)
+                {
+                    EditorGUILayout.HelpBox("绑定 MCC 属性库后可编辑临时覆盖。", MessageType.Warning);
+                    foreach (var field in config.values) EditorGUILayout.LabelField(field.uid, field.value.ToString());
+                    return;
+                }
                 var numbers = template.Attributes.Where(a => defs.AttributeList.Any(d => d.uid == a.uid && !d.stringValue)).ToArray();
                 foreach (var field in config.values.ToArray())
                 {
                     using (new EditorGUILayout.HorizontalScope())
                     {
                         var definition = defs.AttributeList.Find(a => a.uid == field.uid);
-                        float next = EditorGUILayout.DelayedFloatField(definition?.name + " · " + field.uid, field.value);
-                        if (Finite(next)) field.value = next;
+                        if (!numbers.Any(a => a.uid == field.uid))
+                            EditorGUILayout.LabelField(field.uid, field.value + "（当前模板缺少对应数值属性）");
+                        else
+                        {
+                            float next = EditorGUILayout.DelayedFloatField(definition.name + " · " + field.uid, field.value);
+                            if (Finite(next)) field.value = next;
+                        }
                         if (GUILayout.Button("恢复", GUILayout.Width(48))) config.values.Remove(field);
                     }
                 }

@@ -613,16 +613,51 @@ namespace SoftKitty
             EditorGUILayout.LabelField("可命中对象", "实际接触的敌方受击体");
         }
 
+        internal static string HitActionPrerequisite(Action node, GraphObject skill)
+        {
+            if (!IsHitSource(node, skill))
+                return node.calculation?.EffectiveMode == SkillCalculation.Mode.NativeGraph
+                    ? "当前使用 MCC 原生伤害图。结算成功后的动作在图内的成功分支配置。"
+                    : "当前动作配置未启用此事件。";
+            if (node.ClassName == "FormulaImpact")
+            {
+                if (node.calculation == null) return "请先配置伤害结算。";
+                try { node.calculation.ValidateFlow(); }
+                catch (InvalidOperationException error) { return error.Message; }
+            }
+            if ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
+                (!node.projectileSnap || node.projectileSnap.settings == null))
+                return "请先绑定投射物配置。";
+            if (node.ClassName == "SelectTarget" && node.EffectiveSelection == null)
+                return "请先配置选目标规则。";
+            if (node.ClassName == "BoneHitbox")
+            {
+                var box = node.boneHitbox;
+                if (box == null || !box.prefab || !box.box || box.box.enabled || box.seconds <= 0 ||
+                    SkillBoneHitbox.RelativePath(box.prefab.transform, box.box.transform) == null)
+                    return "请先选择角色或武器上的已禁用 BoxCollider，并设置正的开启时长。";
+            }
+            if (node.ClassName == "RedirectProjectile" && !CanContinueProjectile(skill.RootSet, node))
+                return "请先把转向动作接到可续飞投射物的接触分支。";
+            return null;
+        }
+
         private void DrawHitActions(Action node)
         {
+            bool connected = node.outputPort.Count > 0 && node.outputPort[0].uid.Count > 0;
+            string requirement = HitActionPrerequisite(node, graph);
+            if (requirement != null && !connected)
+            {
+                if (node.ClassName == "RedirectProjectile") EditorGUILayout.HelpBox(requirement, MessageType.Info);
+                return;
+            }
             bool projectile = CountsProjectileHits(node);
-            EditorGUILayout.LabelField("事件动作   " + HitEventSource(node), EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(requirement == null ? "事件动作   " + HitEventSource(node) : "已连接的后续动作 · 当前未启用", EditorStyles.boldLabel);
+            if (requirement != null) EditorGUILayout.HelpBox(requirement, MessageType.Info);
             if (projectile) EditorGUILayout.LabelField("每一发从第 1 次命中开始计数。每次命中的动作和指定次数的额外动作分别执行。", EditorStyles.wordWrappedMiniLabel);
             if (node.ClassName == "RedirectProjectile")
                 EditorGUILayout.LabelField("转向后再次命中时执行以下动作，传给动作的是刚被碰到的角色。", EditorStyles.wordWrappedMiniLabel);
-            if (node.outputPort.Count == 0 || node.outputPort[0].uid.Count == 0)
-                EditorGUILayout.LabelField("此事件尚未添加后续动作。");
-            else
+            if (connected)
                 foreach (var link in node.outputPort[0].uid)
                 {
                     string uid = link.Split('#')[0];
@@ -645,25 +680,19 @@ namespace SoftKitty
                     {
                         if (projectile)
                         {
-                            bool only = child.projectileHitNumber > 0;
-                            bool chooseNumber = EditorGUILayout.Popup(only ? 1 : 0, new[] { "每次命中", "仅第 N 次命中" }, GUILayout.Width(108)) == 1;
-                            int number = chooseNumber ? Mathf.Max(1, child.projectileHitNumber) : 0;
-                            if (chooseNumber) number = Mathf.Max(1, EditorGUILayout.DelayedIntField(number, GUILayout.Width(48)));
-                            if (number != child.projectileHitNumber) Change(() => child.projectileHitNumber = number);
+                            using (new EditorGUI.DisabledScope(requirement != null))
+                            {
+                                bool only = child.projectileHitNumber > 0;
+                                bool chooseNumber = EditorGUILayout.Popup(only ? 1 : 0, new[] { "每次命中", "仅第 N 次命中" }, GUILayout.Width(108)) == 1;
+                                int number = chooseNumber ? Mathf.Max(1, child.projectileHitNumber) : 0;
+                                if (chooseNumber) number = Mathf.Max(1, EditorGUILayout.DelayedIntField(number, GUILayout.Width(48)));
+                                if (number != child.projectileHitNumber) Change(() => child.projectileHitNumber = number);
+                            }
                         }
                         if (GUILayout.Button("编辑 " + label)) { selection = uid; Repaint(); }
                     }
                 }
-            if (node.ClassName == "SelectTarget")
-            {
-                if (GUILayout.Button("添加找到目标后执行的动作")) ShowHitActionMenu(node);
-                return;
-            }
-            if (GUILayout.Button("添加命中后执行的动作")) ShowHitActionMenu(node);
-            string buffHelp = node.EmitsSettledHit ? "每段成功结算后对实际受击者施加状态，未通过命中判定的段会跳过。" :
-                "有效接触后，对实际碰到的实体执行状态动作。若 Buff 依赖伤害图的命中率判定，请将状态动作放在该图的判定成功分支。";
-            if (GUILayout.Button(new GUIContent("添加命中后施加 Buff", buffHelp)))
-                Change(() => selection = AddConfiguredAction(graph.RootSet, "OverTimeEffect", 0, 0, node).Uid);
+            if (requirement == null && GUILayout.Button("添加动作 · " + HitEventName(node))) ShowHitActionMenu(node);
         }
 
         private void ShowHitActionMenu(Action source)
@@ -676,7 +705,7 @@ namespace SoftKitty
             menu.ShowAsContext();
         }
 
-        private static bool CanContinueProjectile(Root root, NodeBase source)
+        internal static bool CanContinueProjectile(Root root, NodeBase source)
         {
             var sources = ExecutionSources(root);
             var pending = new Stack<NodeBase>();
@@ -686,9 +715,11 @@ namespace SoftKitty
             {
                 var node = pending.Pop();
                 if (!seen.Add(node)) continue;
-                if (node is Action action && (action.ClassName == "RedirectProjectile" ||
-                    ((SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) && !SkillProjectile.DirectionalFor(action) && !SkillProjectile.PiercesFor(action)))) return true;
-                if (!(node is Action { ClassName: "SelectTarget" } || node is Branch { Type: BranchType.Action })) continue;
+                if (node is Action action && (SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) &&
+                    action.projectileSnap && action.projectileSnap.settings != null &&
+                    !SkillProjectile.DirectionalFor(action) && !SkillProjectile.PiercesFor(action)) return true;
+                if (!(node is Action { ClassName: "RedirectProjectile" } || node is Action { ClassName: "SelectTarget" } selector && selector.EffectiveSelection != null ||
+                    node is Branch { Type: BranchType.Action })) continue;
                 for (int port = 0; port < node.inputPort.Count; port++)
                     foreach (var owner in sources[node.Uid + "#" + port]) pending.Push(owner);
             }

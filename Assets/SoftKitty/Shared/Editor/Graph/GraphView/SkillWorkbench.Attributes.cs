@@ -34,66 +34,75 @@ namespace SoftKitty
                 if (GUILayout.Button("打开数据设置")) SettingsService.OpenProjectSettings("Project/SoftKitty/Data Settings");
                 return;
             }
-            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+            bool readOnly = EditorApplication.isPlayingOrWillChangePlaymode;
+            if (readOnly) EditorGUILayout.HelpBox("运行期间可查看属性和引用。退出 Play 后可修改定义。", MessageType.Info);
+            using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUILayout.HorizontalScope())
+                attributeSearch = EditorGUILayout.TextField("搜索名称或 UID", attributeSearch);
+                if (!readOnly && GUILayout.Button("新建属性", GUILayout.Width(90)))
                 {
-                    attributeSearch = EditorGUILayout.TextField("搜索名称或 UID", attributeSearch);
-                    if (GUILayout.Button("新建属性", GUILayout.Width(90)))
-                    {
-                        addingAttribute = true;
-                        ResetAttributeReview();
-                        proposedName = ""; proposedValue = "0"; newAttributeIsText = false;
-                    }
+                    addingAttribute = true;
+                    ResetAttributeReview();
+                    proposedName = ""; proposedValue = "0"; newAttributeIsText = false;
                 }
-                attributeListScroll = EditorGUILayout.BeginScrollView(attributeListScroll, GUILayout.Height(150));
-                foreach (var entry in db.AttributeList)
+            }
+            attributeListScroll = EditorGUILayout.BeginScrollView(attributeListScroll, GUILayout.Height(150));
+            foreach (var entry in db.AttributeList)
+            {
+                if ((entry.name ?? "").IndexOf(attributeSearch, StringComparison.OrdinalIgnoreCase) < 0 &&
+                    (entry.uid ?? "").IndexOf(attributeSearch, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                bool selected = !addingAttribute && attributeUid == entry.uid;
+                if (GUILayout.Toggle(selected, entry.name + "    " + entry.uid, "Button") && !selected)
                 {
-                    if ((entry.name ?? "").IndexOf(attributeSearch, StringComparison.OrdinalIgnoreCase) < 0 &&
-                        (entry.uid ?? "").IndexOf(attributeSearch, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    bool selected = !addingAttribute && attributeUid == entry.uid;
-                    if (GUILayout.Toggle(selected, entry.name + "    " + entry.uid, "Button") && !selected)
-                    {
-                        ResetAttributeReview();
-                        attributeUid = entry.uid;
-                        addingAttribute = false;
-                        GUI.FocusControl(null);
-                    }
+                    ResetAttributeReview();
+                    attributeUid = entry.uid;
+                    addingAttribute = false;
+                    GUI.FocusControl(null);
                 }
-                EditorGUILayout.EndScrollView();
-                var current = db.AttributeList.Find(a => a.uid == attributeUid);
-                if (addingAttribute)
+            }
+            EditorGUILayout.EndScrollView();
+            var current = db.AttributeList.Find(a => a.uid == attributeUid);
+            if (addingAttribute)
+            {
+                using (new EditorGUI.DisabledScope(readOnly))
                 {
                     EditorGUILayout.LabelField("新建属性", EditorStyles.boldLabel);
                     proposedUid = EditorGUILayout.TextField("UID", proposedUid);
                     proposedName = EditorGUILayout.TextField("显示名", proposedName);
                     newAttributeIsText = EditorGUILayout.Popup("类型", newAttributeIsText ? 1 : 0, AttributeTypes) == 1;
                     proposedValue = EditorGUILayout.TextField("默认值", proposedValue);
-                    if (GUILayout.Button("保存新属性"))
+                    string uid = proposedUid.Trim();
+                    string issue = SkillAttributeEdits.DefinitionIssue(db, uid, proposedName, proposedValue, newAttributeIsText);
+                    if (issue == null && db.IndexOfAttributes(uid) >= 0) issue = "该 UID 已有定义。";
+                    if (issue != null) EditorGUILayout.HelpBox(issue, MessageType.Info);
+                    else if (!readOnly && GUILayout.Button("保存新属性"))
                         AttributeCommand(() => {
                             attributeUid = SkillAttributeEdits.Create(db, proposedUid.Trim(), proposedName.Trim(), proposedValue, newAttributeIsText).uid;
                             addingAttribute = false; attributeSearch = ""; ResetAttributeReview();
                         });
                 }
-                else if (current != null)
+            }
+            else if (current != null)
+            {
+                EditorGUILayout.LabelField(current.name, EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("UID", current.uid);
+                EditorGUILayout.LabelField("类型", current.stringValue ? "字符串" : "数值");
+                using (new EditorGUI.DisabledScope(readOnly))
                 {
-                    EditorGUILayout.LabelField(current.name, EditorStyles.boldLabel);
-                    EditorGUILayout.LabelField("UID", current.uid);
-                    EditorGUILayout.LabelField("类型", current.stringValue ? "字符串" : "数值");
                     string label = EditorGUILayout.DelayedTextField("显示名", current.name);
                     string value = EditorGUILayout.DelayedTextField("默认值", current.defaultValue);
                     if (label != current.name || value != current.defaultValue)
                         AttributeCommand(() => SkillAttributeEdits.Edit(db, current, label, value));
-                    if (GUILayout.Button("检查引用 / 修改 UID / 删除"))
-                        AttributeCommand(() => {
-                            attributeReferences = SkillAttributeEdits.Scan(current.uid);
-                            reviewedUid = current.uid;
-                        });
-                    if (attributeReferences != null && reviewedUid == current.uid) DrawAttributeReview(db, current);
                 }
-                else EditorGUILayout.HelpBox("选择要编辑的属性，或新建一条属性定义。", MessageType.Info);
-                if (!string.IsNullOrEmpty(attributeError)) EditorGUILayout.HelpBox(attributeError, MessageType.Error);
+                if (GUILayout.Button(readOnly ? "检查引用" : "检查引用 / 修改 UID / 删除"))
+                    AttributeCommand(() => {
+                        attributeReferences = SkillAttributeEdits.Scan(current.uid);
+                        reviewedUid = current.uid;
+                    });
+                if (attributeReferences != null && reviewedUid == current.uid) DrawAttributeReview(db, current);
             }
+            else EditorGUILayout.HelpBox("选择要编辑的属性，或新建一条属性定义。", MessageType.Info);
+            if (!string.IsNullOrEmpty(attributeError)) EditorGUILayout.HelpBox(attributeError, MessageType.Error);
         }
 
         private void AttributeCommand(System.Action action)
@@ -118,15 +127,15 @@ namespace SoftKitty
                 }
                 EditorGUILayout.EndScrollView();
             }
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             proposedUid = EditorGUILayout.TextField("新 UID 或替代属性 UID", proposedUid);
             EditorGUILayout.HelpBox("重命名会保留 MCC 数字 ID。替换时，角色若已有替代属性，保留其原值。直接删除会移除角色上的该项数值，图中保留缺失 UID 供定位。脚本中的文字引用需手动处理。", MessageType.Info);
+            var operation = SkillAttributeEdits.UidOperation(db, current, proposedUid.Trim(), out string issue);
+            if (issue != null) EditorGUILayout.HelpBox(issue, MessageType.Info);
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(proposedUid)))
-                {
-                    DrawAttributeOperation(db, current, SkillAttributeEdits.Operation.Rename, "修改 UID");
-                    DrawAttributeOperation(db, current, SkillAttributeEdits.Operation.Replace, "替换引用后删除");
-                }
+                if (operation.HasValue) DrawAttributeOperation(db, current, operation.Value,
+                    operation == SkillAttributeEdits.Operation.Rename ? "修改 UID" : "替换引用后删除");
                 DrawAttributeOperation(db, current, SkillAttributeEdits.Operation.Delete, "直接删除");
             }
         }

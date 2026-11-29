@@ -55,12 +55,12 @@ namespace SoftKitty
 
             if (binding.source == SkillMotion.Source.AnimationClip)
             {
+                if (!string.IsNullOrEmpty(binding.state)) EditorGUILayout.LabelField("已存 Animator State", binding.StatePath + "（状态模式生效）");
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     var clip = (AnimationClip)SkillFieldHelp.ObjectField("Animation Clip", binding.clip, typeof(AnimationClip), false, "直接播放的动画片段。请选择可供 Animator 使用的非 Legacy 片段。");
                     if (clip != binding.clip) Change(() => { binding.clip = clip; action.motion = binding; });
-                    using (new EditorGUI.DisabledScope(!clip))
-                        if (GUILayout.Button("定位动画", GUILayout.Width(80))) LocateMotion(clip);
+                    if (clip && GUILayout.Button("定位动画", GUILayout.Width(80))) LocateMotion(clip);
                 }
                 DrawMotionResult(MotionTimeline(action));
                 if (binding.clip && binding.clip.legacy) EditorGUILayout.HelpBox("请选择供 Animator 播放的非 Legacy 动画。", MessageType.Warning);
@@ -68,6 +68,7 @@ namespace SoftKitty
             }
 
             var runtime = MotionController(skill, action);
+            if (binding.clip) EditorGUILayout.LabelField("已存 Animation Clip", binding.clip.name + "（片段模式生效）");
             var picked = (RuntimeAnimatorController)SkillFieldHelp.ObjectField(
                 "参考 Controller", runtime, typeof(RuntimeAnimatorController), false, "用于列出状态。播放时使用所连角色自己的 Animator。");
             if (picked != runtime) motionBrowserController = picked;
@@ -88,11 +89,12 @@ namespace SoftKitty
             int nextLayer = SkillFieldHelp.Popup("Layer", layer, layerNames, "在参考 Animator Controller 中选择动画层。状态列表会显示这一层的状态。");
             if (nextLayer != layer && nextLayer >= 0)
             {
-                Change(() => { binding.layer = layerNames[nextLayer]; binding.state = ""; action.motion = binding; });
+                Change(() => { binding.layer = layerNames[nextLayer]; action.motion = binding; });
                 layer = nextLayer;
             }
             if (layer < 0)
             {
+                if (!string.IsNullOrEmpty(binding.state)) EditorGUILayout.LabelField("已存 Animator State", binding.StatePath);
                 EditorGUILayout.HelpBox("参考控制器缺少图中配置的层 " + binding.layer + "。请选择 Layer。", MessageType.Warning);
                 return;
             }
@@ -100,6 +102,12 @@ namespace SoftKitty
             var layerData = layers[layer];
             var machine = layerData.syncedLayerIndex >= 0 ? layers[layerData.syncedLayerIndex].stateMachine : layerData.stateMachine;
             var states = MotionStates(machine, "").ToArray();
+            if (states.Length == 0)
+            {
+                if (!string.IsNullOrEmpty(binding.state)) EditorGUILayout.LabelField("已存 Animator State", binding.StatePath);
+                EditorGUILayout.HelpBox("此层没有状态。选择包含状态的 Layer 后可配置 Animator State。", MessageType.Info);
+                return;
+            }
             int index = System.Array.FindIndex(states, item => item.path == binding.state);
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -113,16 +121,14 @@ namespace SoftKitty
                         menu.AddItem(new GUIContent(entryPath.Replace('.', '/')), entryPath == binding.state,
                             () => Change(() => { binding.state = entryPath; action.motion = binding; }));
                     }
-                    if (states.Length == 0) menu.AddDisabledItem(new GUIContent("此层没有状态"));
                     menu.ShowAsContext();
                 }
                 SkillFieldHelp.Button("Animator State", "选择角色要进入的动画状态。运行时会在角色自己的 Animator 的对应层里查找这个状态。");
-                using (new EditorGUI.DisabledScope(index < 0))
-                    if (GUILayout.Button("定位状态", GUILayout.Width(80)))
-                    {
-                        AssetDatabase.OpenAsset(controller);
-                        Selection.activeObject = states[index].state;
-                    }
+                if (index >= 0 && GUILayout.Button("定位状态", GUILayout.Width(80)))
+                {
+                    AssetDatabase.OpenAsset(controller);
+                    Selection.activeObject = states[index].state;
+                }
             }
             if (index < 0)
             {
@@ -134,8 +140,7 @@ namespace SoftKitty
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField("State Motion", motion ? motion.name : "（空）");
-                using (new EditorGUI.DisabledScope(!motion))
-                    if (GUILayout.Button("定位资源", GUILayout.Width(80))) LocateMotion(motion);
+                if (motion && GUILayout.Button("定位资源", GUILayout.Width(80))) LocateMotion(motion);
             }
             DrawMotionParameters(runtime, controller);
             DrawMotionResult(MotionTimeline(action));

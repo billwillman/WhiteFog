@@ -100,8 +100,7 @@ namespace SoftKitty
                     RefreshMotionTimings();
                 }
             }
-            using (new EditorGUI.DisabledScope(values.Count == 0))
-                if (GUILayout.Button("恢复 Controller 默认参数")) { values.Clear(); RefreshMotionTimings(); }
+            if (values.Count > 0 && GUILayout.Button("恢复 Controller 默认参数")) { values.Clear(); RefreshMotionTimings(); }
         }
 
         private static Rect TimelineLabel(Rect row) =>

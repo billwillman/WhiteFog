@@ -9,6 +9,25 @@ using System.Linq;
 
 namespace SoftKitty
 {
+    internal sealed class SkillWorkbenchGraphView : MasterGraphView
+    {
+        public override List<Port> GetCompatiblePorts(Port startPort, NodeAdapter nodeAdapter)
+        {
+            if (!startPort.enabledInHierarchy) return new List<Port>();
+            var candidates = base.GetCompatiblePorts(startPort, nodeAdapter);
+            candidates.RemoveAll(port =>
+            {
+                if (!port.enabledInHierarchy) return true;
+                var output = startPort.direction == Direction.Output ? startPort : port;
+                var input = startPort.direction == Direction.Input ? startPort : port;
+                return input.node is ActionNode receiver && receiver.data.ClassName == "RedirectProjectile" &&
+                    receiver.input[0] == input && output.direction == Direction.Output &&
+                    output.node is NodeBaseEditor source && !SkillWorkbench.CanContinueProjectile(graph.RootSet, source.baseData);
+            });
+            return candidates;
+        }
+    }
+
     public class MasterGraphView : GraphView
     {
 

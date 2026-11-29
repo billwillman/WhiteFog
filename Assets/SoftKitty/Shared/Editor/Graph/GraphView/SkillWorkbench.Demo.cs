@@ -311,14 +311,19 @@ namespace SoftKitty
             if (!(graph is OriginalSkillGraph)) previewDirection = SkillFieldHelp.Popup("本次施放方向", previewDirection,
                 new[] { graph.previewAsOpponent ? "按技能默认（怪物 → 主角）" : "按技能默认（主角 → 怪物）", "主角 → 怪物", "怪物 → 主角" }, "在快速试放中指定谁出招、谁受击。也可以让试放沿用技能的默认施放方。");
             bool reverse = PreviewAsOpponent;
-            DrawTrialRole(false);
-            DrawTrialRole(true);
             if (graph.castWithoutTarget) EditorGUILayout.LabelField("施放者", reverse ? "敌方（直接出招）" : "友方（直接出招）");
             else EditorGUILayout.LabelField("施放者 → 目标", reverse ? "敌方 → 友方" : "友方 → 敌方");
             if (graph.castWithoutTarget) previewEmpty = EditorGUILayout.Toggle("空场试放（没有对手）", previewEmpty);
-            if (!reverse && !(graph.castWithoutTarget && previewEmpty))
+            bool empty = graph.castWithoutTarget && previewEmpty;
+            if (!graph.castWithoutTarget && previewEmpty) EditorGUILayout.LabelField("已存空场试放", "开启（无需目标出招时可用）");
+            DrawTrialRole(false, empty && reverse);
+            DrawTrialRole(true, empty && !reverse);
+            if (!reverse && !empty)
                 previewTargetPair = EditorGUILayout.Toggle("试放目标 A、B", previewTargetPair);
-            demoRange = SkillFieldHelp.Slider("双方距离（米）", demoRange, 2, 20, "开始这次快速试放时，施法者与目标之间的间距。改变间距会影响飞行时间和接触结果。");
+            else if (previewTargetPair) EditorGUILayout.LabelField("已存双目标试放", "开启（友方出招且场上有对手时生效）");
+            if (empty)
+                EditorGUILayout.LabelField("预览站位间距", demoRange + " 米（沿用双人站位，开场隐藏对手）");
+            else demoRange = SkillFieldHelp.Slider("双方距离（米）", demoRange, 2, 20, "开始这次快速试放时，施法者与目标之间的间距。改变间距会影响飞行时间和接触结果。");
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
             DrawPreviewHitDamage();
             showGamePreview = SkillFieldHelp.ToggleLeft("同时在 Game 视图预览", showGamePreview, "快速试放只运行独立角色预览场景。勾选后同步显示竖屏战斗画面。");
@@ -329,9 +334,10 @@ namespace SoftKitty
                 if (GUILayout.Button("退出当前 Play")) EditorApplication.isPlaying = false;
                 return;
             }
-            using (new EditorGUI.DisabledScope(demoQueued || EditorApplication.isPaused || TrialTemplate(false) == null || TrialTemplate(true) == null))
-                if (GUILayout.Button(inStage && Application.isPlaying ? "再次试放所选技能" : "打开角色预览并试放"))
-                    QueueDemoPreview();
+            if (demoQueued) EditorGUILayout.LabelField("正在准备试放角色…");
+            else if (!EditorApplication.isPaused && TrialTemplate(false) != null && TrialTemplate(true) != null
+                && GUILayout.Button(inStage && Application.isPlaying ? "再次试放所选技能" : "打开角色预览并试放"))
+                QueueDemoPreview();
             if (Application.isPlaying && EditorApplication.isPaused) EditorGUILayout.HelpBox("Play 已暂停，继续播放后可以试放。", MessageType.Info);
             if (!string.IsNullOrEmpty(demoResult)) EditorGUILayout.HelpBox(demoResult, MessageType.Info);
             if (inStage && !string.IsNullOrEmpty(trialOpening)) EditorGUILayout.LabelField("本次开场实值", trialOpening, EditorStyles.wordWrappedLabel);
@@ -356,12 +362,11 @@ namespace SoftKitty
 
         private static void DrawInterruptButton(EntityComponent caster, ref string status)
         {
-            using (new EditorGUI.DisabledScope(!Application.isPlaying || EditorApplication.isPaused || !caster))
-                if (GUILayout.Button("打断施放者"))
-                {
-                    caster.InterruptCast();
-                    status = "已打断 " + caster.name + " 的施法。已离手的投射物继续飞行。";
-                }
+            if (Application.isPlaying && !EditorApplication.isPaused && caster && GUILayout.Button("打断施放者"))
+            {
+                caster.InterruptCast();
+                status = "已打断 " + caster.name + " 的施法。已离手的投射物继续飞行。";
+            }
         }
 
         private static string BuffReadout(EntityComponent actor)

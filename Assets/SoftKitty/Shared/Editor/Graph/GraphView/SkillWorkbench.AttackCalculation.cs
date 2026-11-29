@@ -154,6 +154,8 @@ namespace SoftKitty
             bool native = SkillFieldHelp.Popup("计算方式", wasNative ? 1 : 0, new[] { "技能伤害流程", "MCC 原生伤害图" }, "决定命中后使用配置的技能伤害流程，还是运行一张 MCC 原生伤害图。") == 1;
             if (native != wasNative)
                 Change(() => config.SetMode(native ? SkillCalculation.Mode.NativeGraph : SkillCalculation.Mode.SharedFlow));
+            if (!native && config.nativeGraph) EditorGUILayout.LabelField("已存 MCC 伤害图", config.nativeGraph.name + "（原生图模式生效）");
+            if (native && config.ActiveFlow) EditorGUILayout.LabelField("已存伤害流程", config.ActiveFlow.name + "（技能伤害流程模式生效）");
             var table = (SkillLevelTable)SkillFieldHelp.ObjectField("技能等级表", config.levels, typeof(SkillLevelTable), false, "提供不同等级的攻击倍率、固定加值等参数。本动作按施放等级读取相应行。");
             if (table != config.levels) Change(() => config.levels = table);
             if (!config.levels && GUILayout.Button("新建本技能等级表"))
@@ -177,7 +179,14 @@ namespace SoftKitty
             }
             if (native) DrawNativeDamageGraph(config);
             else DrawDamageFlow(config);
-            if (!native && config.GetStageEntries()?.Any(s => s != null && s.kind == SkillDamageFlow.Kind.SegmentShare && config.IsStageEnabled(s.id)) != true) return;
+            if (native ? !config.nativeGraph || config.nativeGraph.RootSet == null :
+                config.GetStageEntries()?.Any(s => s != null && s.kind == SkillDamageFlow.Kind.SegmentShare && config.IsStageEnabled(s.id)) != true)
+            {
+                if (config.segmentPercent != null && config.segmentPercent.Count > 0)
+                    EditorGUILayout.LabelField("已存分段配置", "起始段 " + config.logicIndex + " · " + string.Join("、", config.segmentPercent.Select(v => v + "%"))
+                        + (native ? "（绑定有效的原生伤害图后可编辑）" : "（启用分段环节后可编辑）"), EditorStyles.wordWrappedLabel);
+                return;
+            }
             int count = FormulaImpactAction.SegmentCount(action);
             if (native)
                 EditorGUILayout.LabelField("每段执行一次原生图。本段序号与占比分别通过 hit.index、hit.share 传给图内节点。", EditorStyles.wordWrappedMiniLabel);
@@ -259,7 +268,7 @@ namespace SoftKitty
                         GUIUtility.ExitGUI();
                     }
                 }
-                using (new EditorGUI.DisabledScope(!current))
+                if (current)
                 {
                     if (GUILayout.Button("看公式", GUILayout.Width(56)))
                     {

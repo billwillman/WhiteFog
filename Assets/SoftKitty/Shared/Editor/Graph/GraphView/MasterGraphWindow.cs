@@ -224,7 +224,7 @@ namespace SoftKitty
                 graphObject.RootSet = new Root(true);
             }
 
-            if(graphView==null) graphView = new MasterGraphView() { name = "Combat Graph", graph = graphObject};
+            if(graphView==null) graphView = new SkillWorkbenchGraphView() { name = "Combat Graph", graph = graphObject};
             graphView.saving = 0F;
             graphView.SetupZoom(0.1f, ContentZoomer.DefaultMaxScale, ContentZoomer.DefaultScaleStep, 1F);
 
