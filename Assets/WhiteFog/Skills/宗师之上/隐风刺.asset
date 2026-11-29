@@ -919,7 +919,7 @@ MonoBehaviour:
       projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideMask: 67108864
+      projectileOverrideMask: 412383969280
       projectileHitNumber: 0
       projectileOverrides:
         rid: 1003
@@ -1572,7 +1572,7 @@ MonoBehaviour:
       InstanceCache: 0
       mRoot:
         rid: 1000
-      Type: 4
+      Type: 0
       EntityUid: 
     - mType: 0
       Name: Entity (Player)
@@ -4807,8 +4807,9 @@ MonoBehaviour:
         sineHalfWaves: 1
         pathPoints: []
         castTargetIndex: 2
+        rosterShortfall: 1
         aimRule: {fileID: 0}
-        aimSource: 0
+        aimSource: 1
         aimConditions: []
         hitRecipients: 0
         hitTags: []
@@ -5992,6 +5993,7 @@ MonoBehaviour:
         sineHalfWaves: 1
         pathPoints: []
         castTargetIndex: 1
+        rosterShortfall: 0
         aimRule: {fileID: 0}
         aimSource: 1
         aimConditions: []
