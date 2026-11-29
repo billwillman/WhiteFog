@@ -227,7 +227,7 @@ public static class LocalBattleSkillExport
                     if (shot.UsesAimRule)
                     {
                         if (!shot.aimRule || shot.aimRule.settings == null)
-                            throw new InvalidDataException(x.Uid + " 已选择技能树，请先绑定瞄准规则。");
+                            throw new InvalidDataException(x.Uid + " 已设为按规则选目标，请先绑定选目标规则 Asset。");
                         n.aimRule = ExportQuery(shot.aimRule.settings, shot.aimRule.settings.Limit);
                     }
                     if (shot.aimConditions?.Count > 0)

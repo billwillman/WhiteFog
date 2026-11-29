@@ -991,7 +991,7 @@ namespace SoftKitty
                 {
                     var input = node.inputPort.ElementAtOrDefault(index)?.uid.FirstOrDefault();
                     if (readOnly || !graph.RootSet.Entities.Any(e => input == e.Uid + "#0"))
-                        DrawProjectileAimSource(projectile, Change);
+                        DrawProjectileAimSource(projectile, Change, root: graph.RootSet);
                 }
             }
         }
@@ -1128,9 +1128,11 @@ namespace SoftKitty
             }
             if (entity != null)
             {
-                var projectile = !readOnly && index == 2 && a is Action candidate && (SkillProjectile.IsLaunch(candidate) || SkillProjectile.IsImpactLaunch(candidate))
-                    && candidate.projectileSnap && candidate.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(candidate) ? candidate : null;
-                DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet), projectile, readOnly);
+                var projectile = index == 2 && a is Action candidate && (SkillProjectile.IsLaunch(candidate) || SkillProjectile.IsImpactLaunch(candidate))
+                    && !SkillProjectile.DirectionalFor(candidate) ? candidate : null;
+                // For a locked impact input the separate projectile selector draws the effective aim.
+                if (readOnly && projectile != null && entity.Type == EntityType.Instance) return;
+                DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet), readOnly ? null : projectile, readOnly);
                 if (entity.Type == EntityType.Specified)
                 {
                     bool usesRoster = projectile != null && (SkillProjectile.CastTargetIndexFor(projectile) > 0 || SkillProjectile.UsesAimRuleFor(projectile));

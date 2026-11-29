@@ -216,7 +216,7 @@ namespace SoftKitty
                             mainDataObject.InvalidateCompiledGraph();
                             EditorUtility.SetDirty(mainDataObject);
                             if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
-                        }, true);
+                        }, true, mainDataObject.RootSet);
                 }) { name = "projectileAimRule" };
                 aim.style.width = 250;
                 extensionContainer.Add(aim);

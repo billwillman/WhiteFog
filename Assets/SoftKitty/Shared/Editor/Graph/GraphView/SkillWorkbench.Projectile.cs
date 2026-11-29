@@ -177,8 +177,11 @@ namespace SoftKitty
         private static GameObject PrefabField(string label, GameObject prefab, string help) =>
             (GameObject)SkillFieldHelp.ObjectField(label, prefab, typeof(GameObject), false, help);
 
-        private const string AimSourceHelp = "沿用接入的目标或本次施法名单，或选择「技能树」让这一发按规则重新选人。";
-        private static readonly string[] AimSources = { "目标输入或施法名单", "技能树" };
+        private const string RuleAimSourceLabel = "高级：按规则选目标";
+        private const string RuleAimLabel = "选目标规则 Asset";
+        private const string AimSourceHelp = "目标可以来自接入的实体、本次施法名单，也可以在发射时由选目标规则决定。";
+        private const string RuleAimHelp = "从 Project 拖入共用的选目标规则 Asset。发射时按规则筛选、排序，再取指定序号的角色。缺少规则时跳过这一发。";
+        private static readonly string[] AimSources = { "目标输入或施法名单", RuleAimSourceLabel };
         private static readonly string[] RosterShortfallOptions = { "人数不足时跳过", "从第 1 人循环", "选最后一人", "随机选一人" };
 
         private static SkillProjectile.RosterShortfall RosterShortfallField(SkillProjectile.RosterShortfall current) =>
@@ -186,7 +189,7 @@ namespace SoftKitty
                 "指定序号有人时直接瞄准那个人。例如实际只有 A、B，第 3 枚可跳过、循环打 A、打最后的 B，或在 A、B 中随机选一人。名单为空时跳过。");
 
         internal static void SetRosterShortfall(Action shot, SkillProjectile.RosterShortfall policy) =>
-            shot.SetProjectileOverride(ProjectileField.RosterShortfall, policy == shot.projectileSnap.settings.rosterShortfall
+            shot.SetProjectileOverride(ProjectileField.RosterShortfall, policy == (shot.projectileSnap?.settings?.rosterShortfall ?? SkillProjectile.RosterShortfall.Skip)
                 ? null : new SkillProjectile { rosterShortfall = policy });
 
         private static void DrawRosterShortfall(Action shot, System.Action<System.Action> change)
@@ -203,15 +206,23 @@ namespace SoftKitty
             shot.SetProjectileOverride(ProjectileField.AimSource, new SkillProjectile { aimSource = source });
         }
 
-        internal static void DrawProjectileAimSource(Action shot, System.Action<System.Action> change, bool compact = false)
+        internal static void DrawProjectileAimSource(Action shot, System.Action<System.Action> change, bool compact = false, Root root = null)
         {
-            if (!shot.projectileSnap || shot.projectileSnap.settings == null || SkillProjectile.DirectionalFor(shot)) return;
-            bool tree = SkillProjectile.UsesAimRuleFor(shot);
+            if (SkillProjectile.DirectionalFor(shot)) return;
+            var input = shot.inputPort.ElementAtOrDefault(2)?.uid.FirstOrDefault();
+            bool instanceInput = SkillProjectile.CastTargetIndexFor(shot) <= 0 && root != null &&
+                root.Entities.Any(e => e.Type == EntityType.Instance && input == e.Uid + "#0");
             if (compact) GUILayout.Label("瞄准目标");
-            int source = compact ? EditorGUILayout.Popup(tree ? 1 : 0, AimSources)
-                : SkillFieldHelp.Popup("投射物瞄准目标", tree ? 1 : 0, AimSources, AimSourceHelp);
-            if (source != (tree ? 1 : 0)) change(() => SetProjectileAimSource(shot, source == 1));
-            if (SkillProjectile.UsesAimRuleFor(shot)) DrawProjectileAimRule(shot, change, compact);
+            if (instanceInput)
+                EditorGUILayout.LabelField(RuleAimSourceLabel);
+            else
+            {
+                int current = SkillProjectile.UsesAimRuleFor(shot) ? 1 : 0;
+                int source = compact ? EditorGUILayout.Popup(current, AimSources)
+                    : SkillFieldHelp.Popup("投射物瞄准目标", current, AimSources, AimSourceHelp);
+                if (source != current) change(() => SetProjectileAimSource(shot, source == 1));
+            }
+            if (instanceInput || SkillProjectile.UsesAimRuleFor(shot)) DrawProjectileAimRule(shot, change, compact);
             else if (SkillProjectile.CastTargetIndexFor(shot) > 0)
             {
                 EditorGUILayout.LabelField($"本次施法名单 · 第 {SkillProjectile.CastTargetIndexFor(shot)} 人");
@@ -221,10 +232,8 @@ namespace SoftKitty
 
         internal static void DrawProjectileAimRule(Action shot, System.Action<System.Action> change, bool compact = false)
         {
-            if (!SkillProjectile.UsesAimRuleFor(shot) || SkillProjectile.DirectionalFor(shot)) return;
-
-            const string label = "瞄准规则 Asset";
-            const string help = "从 Project 拖入选目标规则。发射时按规则筛选、排序，再取指定序号的角色。未填规则时跳过这一发。";
+            const string label = RuleAimLabel;
+            const string help = RuleAimHelp;
             var current = SkillProjectile.AimRuleFor(shot);
             bool overridden = shot.OverridesProjectileField(ProjectileField.AimRule);
             if (compact) GUILayout.Label(label);
@@ -243,8 +252,10 @@ namespace SoftKitty
             {
                 EditorGUILayout.LabelField(current ? source : "拖入选目标规则后，这枚投射物才会发射。", EditorStyles.wordWrappedMiniLabel);
                 if (overridden && GUILayout.Button("取消复写", GUILayout.ExpandWidth(false)))
-                    change(() => BindProjectileAimRule(shot, shot.projectileSnap.settings.aimRule));
+                    change(() => BindProjectileAimRule(shot, shot.projectileSnap?.settings?.aimRule));
             }
+            if (!shot.projectileSnap || shot.projectileSnap.settings == null)
+                EditorGUILayout.HelpBox("发射前还需绑定投射物配置。", MessageType.Info);
             if (!current) return;
             int position = Mathf.Max(1, ordinal);
             int limit = current.settings?.Limit ?? 0;
@@ -261,7 +272,7 @@ namespace SoftKitty
         internal static void BindProjectileAimRule(Action shot, SkillTargetRule rule)
         {
             SetProjectileAimSource(shot, true);
-            shot.SetProjectileOverride(ProjectileField.AimRule, rule == shot.projectileSnap.settings.aimRule
+            shot.SetProjectileOverride(ProjectileField.AimRule, rule == shot.projectileSnap?.settings?.aimRule
                 ? null : new SkillProjectile { aimRule = rule });
         }
 
@@ -333,7 +344,7 @@ namespace SoftKitty
             if (bound)
             {
                 string from = effective.UsesAimRule
-                    ? effective.aimRule ? "发射时按「" + effective.aimRule.name + "」选人。" : "技能树缺少瞄准规则，这一发会跳过。"
+                    ? effective.aimRule ? "发射时按「" + effective.aimRule.name + "」选人。" : "请拖入选目标规则，否则这一发会跳过。"
                     : "发射时沿用节点瞄准目标或指定的名单序号。";
                 string aim = effective.EffectiveAim == SkillProjectile.FlightPath.FollowTarget
                     ? "飞行时跟随目标的位置。" : "朝出手时目标所在的位置飞。";
@@ -496,8 +507,7 @@ namespace SoftKitty
             });
             if (!directional && (effective ?? settings).UsesAimRule) Row(ProjectileField.AimRule, shot =>
             {
-                var rule = (SkillTargetRule)SkillFieldHelp.ObjectField("瞄准规则 Asset", shot.aimRule, typeof(SkillTargetRule), false,
-                    "发射时按规则筛选和排序，留空时跳过这一发。");
+                var rule = (SkillTargetRule)SkillFieldHelp.ObjectField(RuleAimLabel, shot.aimRule, typeof(SkillTargetRule), false, RuleAimHelp);
                 if (rule == shot.aimRule) return;
                 shot.aimRule = rule;
                 if (drawField == null) shot.aimSource = SkillProjectile.AimSource.SkillTree;
