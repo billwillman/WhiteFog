@@ -984,8 +984,15 @@ namespace SoftKitty
                     help = "决定去哪个角色身上找挂点，或用哪个角色作表现目标。";
                 bool readOnly = (node.ClassName == "FormulaImpact" || node.ClassName == "SkillImpact") &&
                     (field.Uid == "caster" || field.Uid == "target");
-                DrawBinding(node, field.Index + offset, GraphEditorText.Localize(field.Label), help, owner,
+                int index = field.Index + offset;
+                DrawBinding(node, index, GraphEditorText.Localize(field.Label), help, owner,
                     sources ??= ExecutionSources(graph.RootSet), readOnly);
+                if (field.Uid == "target" && node is Action projectile && (SkillProjectile.IsLaunch(projectile) || SkillProjectile.IsImpactLaunch(projectile)))
+                {
+                    var input = node.inputPort.ElementAtOrDefault(index)?.uid.FirstOrDefault();
+                    if (readOnly || !graph.RootSet.Entities.Any(e => input == e.Uid + "#0"))
+                        DrawProjectileAimSource(projectile, Change);
+                }
             }
         }
 
@@ -1121,12 +1128,12 @@ namespace SoftKitty
             }
             if (entity != null)
             {
-                var projectile = index == 2 && a is Action candidate && (SkillProjectile.IsLaunch(candidate) || SkillProjectile.IsImpactLaunch(candidate))
+                var projectile = !readOnly && index == 2 && a is Action candidate && (SkillProjectile.IsLaunch(candidate) || SkillProjectile.IsImpactLaunch(candidate))
                     && candidate.projectileSnap && candidate.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(candidate) ? candidate : null;
                 DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet), projectile, readOnly);
                 if (entity.Type == EntityType.Specified)
                 {
-                    bool usesRoster = projectile != null && (SkillProjectile.CastTargetIndexFor(projectile) > 0 || SkillProjectile.AimRuleFor(projectile));
+                    bool usesRoster = projectile != null && (SkillProjectile.CastTargetIndexFor(projectile) > 0 || SkillProjectile.UsesAimRuleFor(projectile));
                     string uidLabel = usesRoster ? "已存实体 UID（当前按名单瞄准）" : "实体 UID";
                     if (readOnly)
                     {

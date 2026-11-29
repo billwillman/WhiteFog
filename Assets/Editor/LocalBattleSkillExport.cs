@@ -223,7 +223,12 @@ public static class LocalBattleSkillExport
                     if (!x.projectileSnap || x.projectileSnap.settings == null)
                         throw new InvalidDataException(x.Uid + " 缺少投射物配置。");
                     var shot = x.projectileSnap.settings.WithOverrides(x);
-                    if (shot.aimRule) n.aimRule = ExportQuery(shot.aimRule.settings, shot.aimRule.settings.Limit);
+                    if (shot.UsesAimRule)
+                    {
+                        if (!shot.aimRule || shot.aimRule.settings == null)
+                            throw new InvalidDataException(x.Uid + " 已选择技能树，请先绑定瞄准规则。");
+                        n.aimRule = ExportQuery(shot.aimRule.settings, shot.aimRule.settings.Limit);
+                    }
                     if (shot.aimConditions?.Count > 0)
                         n.aimGates = shot.aimConditions.Select(gate => gate.useAsset
                             ? new AimGate { rule = gate.asset ? ExportQuery(gate.asset.settings, gate.asset.settings.Limit) : null }

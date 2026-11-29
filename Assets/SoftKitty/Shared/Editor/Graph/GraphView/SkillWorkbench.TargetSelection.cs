@@ -52,7 +52,7 @@ namespace SoftKitty
                 {
                     if (next)
                     {
-                        int limit = SkillProjectile.AimRuleFor(hit) is SkillTargetRule aim ? aim.settings?.Limit ?? 0 : skill.CastTargetLimit;
+                        int limit = SkillProjectile.UsesAimRuleFor(hit) ? SkillProjectile.AimRuleFor(hit)?.settings?.Limit ?? 0 : skill.CastTargetLimit;
                         bool hasList = (SkillProjectile.IsLaunch(hit) || SkillProjectile.IsImpactLaunch(hit)) &&
                             hit.projectileSnap && hit.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(hit) &&
                             !SkillProjectile.PiercesFor(hit);
@@ -87,26 +87,31 @@ namespace SoftKitty
         private void DrawEntityRole(EntityClass entity, string label, string help, NodeBase owner,
             ILookup<string, NodeBase> sources, Action shot, bool readOnly)
         {
-            var aim = shot == null ? null : SkillProjectile.AimRuleFor(shot);
-            int limit = aim ? aim.settings?.Limit ?? 0 : graph.CastTargetLimit;
+            bool skillTree = shot != null && SkillProjectile.UsesAimRuleFor(shot);
+            int limit = graph.CastTargetLimit;
             int slot = shot == null ? 0 : SkillProjectile.CastTargetIndexFor(shot);
-            string roster = aim ? "投射物规则名单" : "本次施法名单";
-            bool usesRoster = aim || slot > 0;
+            const string roster = "本次施法名单";
+            bool usesRoster = slot > 0;
             var role = entity.Type;
             bool contextRole = role == EntityType.Target || role == EntityType.NextCastTarget || role == EntityType.SelectedTarget;
             bool available = true;
             string source = contextRole ? TargetSourceText(graph, owner, sources, role, out available) : "";
             int roleIndex = Array.IndexOf(EntityRoleValues, (int)role);
             string savedRole = roleIndex >= 0 ? EntityRoleLabels[roleIndex] : role.ToString();
-            string active = usesRoster ? SlotLabel(roster, Mathf.Max(1, slot)) : role == EntityType.Target && available ? source : savedRole;
-            if (!usesRoster && !available) active += "（当前不可用）";
+            string active = skillTree ? "技能树" : usesRoster ? SlotLabel(roster, slot) : role == EntityType.Target && available ? source : savedRole;
+            if (!skillTree && !usesRoster && !available) active += "（当前不可用）";
             using (new SkillFieldHelp.Row(label, help))
             {
                 var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
                 if (readOnly)
                     EditorGUI.LabelField(field, new GUIContent(active, active));
                 else if (EditorGUI.DropdownButton(field, new GUIContent(active), FocusType.Keyboard))
-                    EntityRoleMenu(entity, owner, sources, shot, aim, roster, limit, slot).DropDown(field);
+                    EntityRoleMenu(entity, owner, sources, shot, skillTree, roster, limit, slot).DropDown(field);
+            }
+            if (skillTree)
+            {
+                DrawProjectileAimRule(shot, Change);
+                return;
             }
             if (usesRoster)
             {
@@ -129,43 +134,49 @@ namespace SoftKitty
         }
 
         private GenericMenu EntityRoleMenu(EntityClass entity, NodeBase owner, ILookup<string, NodeBase> sources,
-            Action shot, SkillTargetRule aim, string roster, int limit, int slot)
+            Action shot, bool skillTree, string roster, int limit, int slot)
         {
-            bool usesRoster = aim || slot > 0;
+            bool usesRoster = skillTree || slot > 0;
             var menu = new GenericMenu();
-            if (!aim)
+            for (int i = 0; i < EntityRoleValues.Length; i++)
             {
-                for (int i = 0; i < EntityRoleValues.Length; i++)
+                var choice = (EntityType)EntityRoleValues[i];
+                var text = EntityRoleLabels[i];
+                if (choice == EntityType.Target || choice == EntityType.SelectedTarget || choice == EntityType.NextCastTarget)
                 {
-                    var choice = (EntityType)EntityRoleValues[i];
-                    var text = EntityRoleLabels[i];
-                    if (choice == EntityType.Target || choice == EntityType.SelectedTarget || choice == EntityType.NextCastTarget)
-                    {
-                        var description = TargetSourceText(graph, owner, sources, choice, out bool valid);
-                        if (!valid) continue;
-                        if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
-                    }
-                    menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && entity.Type == choice, () => Change(() =>
-                    {
-                        if (shot != null) SetAimSlot(shot, 0);
-                        entity.Type = choice;
-                    }));
+                    var description = TargetSourceText(graph, owner, sources, choice, out bool valid);
+                    if (!valid) continue;
+                    if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
                 }
+                menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && entity.Type == choice, () => Change(() =>
+                {
+                    if (shot != null) SelectCastAim(shot, 0);
+                    entity.Type = choice;
+                }));
             }
-            if (shot != null && limit > 0)
+            if (shot == null) return menu;
+            menu.AddSeparator("");
+            menu.AddItem(new GUIContent("技能树"), skillTree, () => Change(() => SetProjectileAimSource(shot, true)));
+            if (limit > 0)
             {
-                if (!aim) menu.AddSeparator("");
+                menu.AddSeparator("");
                 for (int i = 1; i <= Mathf.Min(limit, ListedTargetSlots); i++)
                 {
                     int ordinal = i;
-                    menu.AddItem(new GUIContent(SlotLabel(roster, i)), usesRoster && Mathf.Max(1, slot) == i,
-                        () => Change(() => SetAimSlot(shot, ordinal)));
+                    menu.AddItem(new GUIContent(SlotLabel(roster, i)), !skillTree && slot == i,
+                        () => Change(() => SelectCastAim(shot, ordinal)));
                 }
                 if (limit > ListedTargetSlots)
-                    menu.AddItem(new GUIContent(roster + " · 其他序号"), slot > ListedTargetSlots,
-                        () => Change(() => SetAimSlot(shot, Mathf.Max(ListedTargetSlots + 1, Mathf.Min(slot, limit)))));
+                    menu.AddItem(new GUIContent(roster + " · 其他序号"), !skillTree && slot > ListedTargetSlots,
+                        () => Change(() => SelectCastAim(shot, Mathf.Max(ListedTargetSlots + 1, Mathf.Min(slot, limit)))));
             }
             return menu;
+        }
+
+        internal static void SelectCastAim(Action shot, int slot)
+        {
+            SetProjectileAimSource(shot, false);
+            SetAimSlot(shot, slot);
         }
 
         private static string SelectionDescription(Action action)

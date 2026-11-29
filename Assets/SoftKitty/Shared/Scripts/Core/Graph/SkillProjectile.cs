@@ -28,6 +28,12 @@ namespace SoftKitty
         // Zero uses the entity connected to the action's target input.
         public int castTargetIndex;
         public SkillTargetRule aimRule;
+        // Older assets inferred the source from the presence of aimRule.
+        public enum AimSource { FromSavedRule, TargetInputOrCastList, SkillTree }
+        public AimSource aimSource;
+        private static bool UsesRule(AimSource source, SkillTargetRule rule) =>
+            source == AimSource.SkillTree || (source == AimSource.FromSavedRule && rule);
+        public bool UsesAimRule => UsesRule(aimSource, aimRule);
         [Serializable]
         public struct AimCondition
         {
@@ -280,6 +286,7 @@ namespace SoftKitty
             RepeatHits = 1L << 34,
             RepeatInterval = 1L << 35,
             HitsPerActor = 1L << 36,
+            AimSource = 1L << 37,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -307,6 +314,7 @@ namespace SoftKitty
             if ((fields & Field.SineHalfWaves) != 0) sineHalfWaves = source.sineHalfWaves;
             if ((fields & Field.CastTargetIndex) != 0) castTargetIndex = source.castTargetIndex;
             if ((fields & Field.AimRule) != 0) aimRule = source.aimRule;
+            if ((fields & Field.AimSource) != 0) aimSource = source.aimSource;
             if ((fields & Field.AimConditions) != 0) aimConditions = source.CopyAimConditions();
             if ((fields & Field.PathPoints) != 0) pathPoints = source.CopyPathPoints();
             if ((fields & Field.Prefab) != 0) prefab = source.prefab;
@@ -376,8 +384,16 @@ namespace SoftKitty
         internal static bool CanFindOwnTarget(Action node) =>
             DirectionalFor(node) || AimRuleFor(node) || CastTargetIndexFor(node) > 0;
 
-        public static SkillTargetRule AimRuleFor(Action node) =>
+        private static SkillTargetRule SavedAimRule(Action node) =>
             node.OverridesProjectileField(Field.AimRule) ? node.projectileOverrides?.aimRule : node.projectileSnap ? node.projectileSnap.settings?.aimRule : null;
+
+        public static bool UsesAimRuleFor(Action node)
+        {
+            var settings = node.OverridesProjectileField(Field.AimSource) ? node.projectileOverrides : node.projectileSnap?.settings;
+            return UsesRule(settings?.aimSource ?? AimSource.FromSavedRule, SavedAimRule(node));
+        }
+
+        public static SkillTargetRule AimRuleFor(Action node) => UsesAimRuleFor(node) ? SavedAimRule(node) : null;
 
         internal static List<AimCondition> AimConditionsFor(Action node) =>
             node.OverridesProjectileField(Field.AimConditions) ? node.projectileOverrides?.aimConditions : node.projectileSnap ? node.projectileSnap.settings?.aimConditions : null;

@@ -203,6 +203,24 @@ namespace SoftKitty
 
         private void DrawFormulaLinks()
         {
+            extensionContainer.Q<IMGUIContainer>("projectileAimRule")?.RemoveFromHierarchy();
+            if (SkillProjectile.IsLaunch(m_data) || SkillProjectile.IsImpactLaunch(m_data))
+            {
+                var aim = new IMGUIContainer(() =>
+                {
+                    using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
+                        SkillWorkbench.DrawProjectileAimSource(m_data, write =>
+                        {
+                            Undo.RegisterCompleteObjectUndo(mainDataObject, "修改投射物瞄准规则");
+                            write();
+                            mainDataObject.InvalidateCompiledGraph();
+                            EditorUtility.SetDirty(mainDataObject);
+                            if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
+                        }, true);
+                }) { name = "projectileAimRule" };
+                aim.style.width = 250;
+                extensionContainer.Add(aim);
+            }
             extensionContainer.Q<VisualElement>("formulaLinks")?.RemoveFromHierarchy();
             if (SkillWorkbench.IsSourceTime(m_data))
             {

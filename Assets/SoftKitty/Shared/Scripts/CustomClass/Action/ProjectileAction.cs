@@ -79,10 +79,10 @@ namespace SoftKitty
             flightTargets = state.orderedTargets;
             var conditions = SkillProjectile.AimConditionsFor(node);
             var matches = CompileAimConditions(conditions, source, state);
-            var asset = SkillProjectile.AimRuleFor(node);
-            if (asset)
+            if (SkillProjectile.UsesAimRuleFor(node))
             {
-                flightTargets = asset.settings?.PickForProjectile(source, state, matches);
+                var asset = SkillProjectile.AimRuleFor(node);
+                flightTargets = asset ? asset.settings?.PickForProjectile(source, state, matches) : null;
                 int slot = Mathf.Max(1, index) - 1;
                 return flightTargets != null && slot < flightTargets.Count ? SkillPlayback.FindActor(flightTargets[slot]) : null;
             }
