@@ -20,9 +20,13 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
     [System.Serializable]
     public sealed class PreviewMovement
     {
-        public string encounter;
-        public float approachStart, approachSeconds, retreatStart, retreatSeconds;
-        public Vector3 approachOffset, retreatOffset;
+        [InspectorName("遭遇标识"), Tooltip("填写网页传入的遭遇标识。匹配时启用这段敌方移动，留空会关闭。")] public string encounter;
+        [InspectorName("开始靠近时间（秒）"), Tooltip("从本场网页试放开始计时，经过多少秒后敌人开始靠近。")] public float approachStart;
+        [InspectorName("靠近用时（秒）"), Tooltip("敌人从起点移动到靠近位置所用的时间。")] public float approachSeconds;
+        [InspectorName("开始退开时间（秒）"), Tooltip("从本场网页试放开始计时，经过多少秒后敌人开始退开。")] public float retreatStart;
+        [InspectorName("退开用时（秒）"), Tooltip("敌人移动到退开位置所用的时间。")] public float retreatSeconds;
+        [InspectorName("靠近位置偏移（米）"), Tooltip("填写靠近终点相对敌人起始位置的世界坐标偏移。")] public Vector3 approachOffset;
+        [InspectorName("退开位置偏移（米）"), Tooltip("填写退开终点相对敌人起始位置的世界坐标偏移。三个分量都填零会回到起点。")] public Vector3 retreatOffset;
     }
     public PreviewMovement movement;
     private bool playMovement;

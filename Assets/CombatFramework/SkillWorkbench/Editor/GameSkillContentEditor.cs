@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -100,6 +102,20 @@ namespace SoftKitty
     [CustomEditor(typeof(GameSkillPaths))]
     internal sealed class GameSkillPathsInspector : Editor
     {
+        private static readonly Dictionary<Type, (FieldInfo field, GUIContent label)[]> Fields = new();
+
+        private static (FieldInfo field, GUIContent label)[] Labels(Type type)
+        {
+            if (!Fields.TryGetValue(type, out var labels))
+            {
+                labels = type.GetFields(BindingFlags.Instance | BindingFlags.Public)
+                    .Select(field => (field, new GUIContent(field.GetCustomAttribute<InspectorNameAttribute>()?.displayName ?? field.Name,
+                        field.GetCustomAttribute<TooltipAttribute>()?.tooltip))).ToArray();
+                Fields.Add(type, labels);
+            }
+            return labels;
+        }
+
         public override void OnInspectorGUI()
         {
             var profile = (GameSkillPaths)target;
@@ -107,22 +123,101 @@ namespace SoftKitty
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 serializedObject.Update();
-                var tagLibrary = serializedObject.FindProperty(nameof(GameSkillPaths.tags));
-                using (new EditorGUILayout.HorizontalScope())
+                var fields = Labels(typeof(GameSkillPaths));
+                var tag = fields.First(entry => entry.field.Name == nameof(GameSkillPaths.tags));
+                DrawField(serializedObject.FindProperty(tag.field.Name), tag.field.FieldType, tag.label);
+                if (!profile.tags && GUILayout.Button("新建标签库"))
                 {
-                    EditorGUILayout.PropertyField(tagLibrary, new GUIContent("Unit Tag 标签库", "拖入已有 Tag Asset，角色、选目标和碰撞筛选共用这份库。"));
-                    if (!tagLibrary.objectReferenceValue && GUILayout.Button("新建标签库", GUILayout.ExpandWidth(false)))
-                    {
-                        serializedObject.ApplyModifiedProperties();
-                        GameplayTagEditor.CreateLibrary(profile);
-                        serializedObject.Update();
-                    }
+                    serializedObject.ApplyModifiedProperties();
+                    GameplayTagEditor.CreateLibrary(profile);
+                    serializedObject.Update();
                 }
-                DrawPropertiesExcluding(serializedObject, "m_Script", nameof(GameSkillPaths.tags));
+                foreach (var entry in fields)
+                    if (entry.field != tag.field)
+                        DrawField(serializedObject.FindProperty(entry.field.Name), entry.field.FieldType, entry.label);
                 if (serializedObject.ApplyModifiedProperties()) AssetDatabase.SaveAssetIfDirty(profile);
                 if (profile == GameSkillPaths.Current && previous != profile.mccSettings)
                     GameSkillContentEditor.Activate(profile);
             }
+        }
+
+        private static void DrawField(SerializedProperty property, Type type, GUIContent label, SerializedProperty list = null, int index = -1)
+        {
+            if (property.propertyType != SerializedPropertyType.Generic)
+            {
+                float height = EditorGUI.GetPropertyHeight(property, label, false);
+                var line = EditorGUILayout.GetControlRect(true, height);
+                var button = new Rect(line.xMax - 22, line.yMax - EditorGUIUtility.singleLineHeight, 22, EditorGUIUtility.singleLineHeight);
+                line.xMax = button.xMin - 3;
+                if (list != null)
+                {
+                    var menu = new Rect(line.xMax - 42, button.y, 42, button.height);
+                    line.xMax = menu.xMin - 3;
+                    DrawItemMenu(menu, list, index);
+                }
+                EditorGUI.PropertyField(line, property, label, false);
+                SkillFieldHelp.Button(button, label.text, label.tooltip);
+                return;
+            }
+            using (new SkillFieldHelp.Row(label.text, label.tooltip))
+            {
+                property.isExpanded = EditorGUILayout.Foldout(property.isExpanded, label, true);
+                if (list != null) DrawItemMenu(GUILayoutUtility.GetRect(42, EditorGUIUtility.singleLineHeight, GUILayout.Width(42)), list, index);
+            }
+            if (!property.isExpanded) return;
+            using (new EditorGUI.IndentLevelScope())
+            {
+                if (type.IsArray) DrawList(property, type.GetElementType(), label);
+                else foreach (var entry in Labels(type))
+                    DrawField(property.FindPropertyRelative(entry.field.Name), entry.field.FieldType, entry.label);
+            }
+        }
+
+        private static void DrawList(SerializedProperty list, Type elementType, GUIContent label)
+        {
+            using (new SkillFieldHelp.Row(label.text + "数量", "填写列表项数。增加数量可继续填写，减少数量会移除末尾的项。"))
+            {
+                int count = Mathf.Max(0, EditorGUILayout.DelayedIntField("数量", list.arraySize));
+                if (count != list.arraySize) list.arraySize = count;
+            }
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                var element = list.GetArrayElementAtIndex(i);
+                var item = new GUIContent(label.text + " " + (i + 1), label.tooltip);
+                DrawField(element, elementType, item, list, i);
+            }
+        }
+
+        private static void DrawItemMenu(Rect rect, SerializedProperty list, int index)
+        {
+            if (!EditorGUI.DropdownButton(rect, new GUIContent("操作"), FocusType.Passive, EditorStyles.miniPullDown)) return;
+            var owner = list.serializedObject.targetObject;
+            string path = list.propertyPath;
+            var menu = new GenericMenu();
+            void Add(string title, bool enabled, System.Action<SerializedProperty> apply)
+            {
+                var name = new GUIContent(title);
+                if (!enabled) { menu.AddDisabledItem(name); return; }
+                menu.AddItem(name, false, () =>
+                {
+                    if (!owner) return;
+                    using var data = new SerializedObject(owner);
+                    var array = data.FindProperty(path);
+                    if (array == null || index >= array.arraySize) return;
+                    apply(array);
+                    if (data.ApplyModifiedProperties()) AssetDatabase.SaveAssetIfDirty(owner);
+                });
+            }
+            Add("上移", index > 0, a => a.MoveArrayElement(index, index - 1));
+            Add("下移", index + 1 < list.arraySize, a => a.MoveArrayElement(index, index + 1));
+            Add("复制此项", true, a => a.GetArrayElementAtIndex(index).DuplicateCommand());
+            Add("移除此项", true, a =>
+            {
+                var element = a.GetArrayElementAtIndex(index);
+                if (element.propertyType == SerializedPropertyType.ObjectReference) element.objectReferenceValue = null;
+                a.DeleteArrayElementAtIndex(index);
+            });
+            menu.DropDown(rect);
         }
     }
 
