@@ -52,12 +52,12 @@ section{background:#fff;border:1px solid var(--line);border-radius:14px;margin-b
       <h2>01　样例和入口</h2>
       <p>工程根目录为 <code>E:\Tuanjie19_WhiteFog</code>。团结 Project 面板中，双击技能图 <code>.asset</code>，或选中后点 Inspector 中的<strong>打开技能图编辑器</strong>。新建资产用<strong>创建 → Soft Kitty → 技能图</strong>。<code>CombatDamage</code> 组件的 <strong>Graph → Design</strong> 也能打开挂载的图。</p>
       <h3>战斗 Demo 场景</h3>
-      <p>在 Project 面板打开 <code>Assets/SoftKitty/MasterCombatCore/Demo/Scenes/DemoScene.unity</code> 并点击 Play。首次打开可能需要等待模型、贴图和 Shader 导入完成。Hierarchy 中带 <code>Demo Introduction</code> 的说明对象，在 Inspector 里列出管理脚本、技能图和演示资源入口。<a href="https://www.soft-kitty.com/docs/master-combat-core/getting-started/installation/">厂商安装说明</a></p>
+      <p>在 Project 面板打开 <code>Assets/CombatFramework/MCC/MasterCombatCore/Demo/Scenes/DemoScene.unity</code> 并点击 Play。首次打开可能需要等待模型、贴图和 Shader 导入完成。Hierarchy 中带 <code>Demo Introduction</code> 的说明对象，在 Inspector 里列出管理脚本、技能图和演示资源入口。<a href="https://www.soft-kitty.com/docs/master-combat-core/getting-started/installation/">厂商安装说明</a></p>
       <p>原包还提供内置管线和 HDRP 版本，三个版本使用相同的场景路径。当前工程使用 URP。原版演示通过 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，<kbd>Shift</kbd> 冲刺，<kbd>Space</kbd> 跳跃，鼠标左键挥击、右键格挡。角色获得对应的特殊能力后，攻击还可发射投射物。</p>
-      <p>Demo 的属性、实体和持续效果数据已在 <strong>Data Settings</strong> 注册。如果项目后续切换成正式数据，打开 Demo 前可重新分配 <code>Assets/SoftKitty/MasterCombatCore/Demo/Data/</code> 中的三张演示表。随场景使用的技能图位于 <code>Demo/CombatGraph/</code>。</p>
+      <p>Demo 的属性、实体和持续效果数据已在 <strong>Data Settings</strong> 注册。如果项目后续切换成正式数据，打开 Demo 前可重新分配 <code>Assets/CombatFramework/MCC/MasterCombatCore/Demo/Data/</code> 中的三张演示表。随场景使用的技能图位于 <code>Demo/CombatGraph/</code>。</p>
       <p class="caption">在团结 1.9.3 的 PC 编辑器测试中，自动加载场景并调用原版剑击后，测试敌人的当前生命从 100 降到 85，期间未捕获运行错误。</p>
       <h3>随核心插件安装的五张图</h3>
-      <p>目录为 <code>Assets/SoftKitty/MasterCombatCore/Presets/</code>。先在 Project 面板复制一张到自己的技能目录，再改副本。图内的属性 UID、事件接收器和效果数据需要与运行场景匹配。</p>
+      <p>目录为 <code>Assets/CombatFramework/MCC/MasterCombatCore/Presets/</code>。先在 Project 面板复制一张到自己的技能目录，再改副本。图内的属性 UID、事件接收器和效果数据需要与运行场景匹配。</p>
       <div class="table"><table><thead><tr><th>文件</th><th>适合查看</th><th>阅读路径</th></tr></thead><tbody>
         <tr><td>GeneralDamageSimple.asset</td><td>直接伤害</td><td>从修改生命值的动作反查目标、伤害表达式和触发条件。</td></tr>
         <tr><td>GeneralDamageAdvanced.asset</td><td>多条件、多分支结算</td><td>先找根节点，再查看普通命中、格挡、暴击与附带效果在图里的入口。</td></tr>
@@ -92,7 +92,7 @@ section{background:#fff;border:1px solid var(--line);border-radius:14px;margin-b
     </section>
     <section id="data">
       <h2>03　属性与实体</h2>
-      <p>先打开 <strong>Edit → Project Settings → SoftKitty → Data Settings → Data</strong>。工程已有通用设置 <code>Assets/SoftKitty/Data/SGD_Settings.asset</code>。查看 <strong>Data Object List</strong> 中实际启用的资产。正式技能尽量复用项目定义的 UID。练习使用 Demo 数据时，可直接用其 <code>chp</code> 表示当前生命值。</p>
+      <p>先打开 <strong>Edit → Project Settings → SoftKitty → Data Settings → Data</strong>。工程已有通用设置 <code>Assets/CombatFramework/MCC/Data/SGD_Settings.asset</code>。查看 <strong>Data Object List</strong> 中实际启用的资产。正式技能尽量复用项目定义的 UID。练习使用 Demo 数据时，可直接用其 <code>chp</code> 表示当前生命值。</p>
       <h3>从空表建立一套独立的练习数据</h3>
       <ol>
         <li>在 Project 面板创建 <strong>Soft Kitty → Data Objects → Attribute Data</strong> 和 <strong>Entity Manager Data</strong>。进阶练习再创建 <strong>Over Time Effect Data</strong>。</li>

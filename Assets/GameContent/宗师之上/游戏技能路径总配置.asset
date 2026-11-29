@@ -1,0 +1,92 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfde78c6f9ae4d3682de8d859812254a, type: 3}
+  m_Name: "\u6E38\u620F\u6280\u80FD\u8DEF\u5F84\u603B\u914D\u7F6E"
+  m_EditorClassIdentifier: 
+  gameName: "\u5B97\u5E08\u4E4B\u4E0A"
+  mccSettings: {fileID: 11400000, guid: 167271498f7b6ec469c40c692f3aff46, type: 2}
+  tags: {fileID: 11400000, guid: 18e91cbf78f7bea43bb8b1178cda71d6, type: 2}
+  defaultTargetRule: {fileID: 11400000, guid: f57748da71d467943b9203668d4a5249, type: 2}
+  contentFolder: {fileID: 102900000, guid: 9ac3c3400ffa4787acfb50b128802789, type: 3}
+  skillFolder: {fileID: 102900000, guid: 53e1aa21d2855304fbe4129815e0cc8b, type: 3}
+  roleFolder: {fileID: 102900000, guid: cdc8f613a1c6413385265ea46d098e3d, type: 3}
+  formulaFolder: {fileID: 102900000, guid: dd36dfe4b5dca6d4e91d1faeee9d0442, type: 3}
+  artFolder: {fileID: 102900000, guid: aaa4a4dfba22e4f4ca7b7949088469ac, type: 3}
+  previewScene: {fileID: 102900000, guid: 58c90d35f31e9cf419835099c9671577, type: 3}
+  previewCenter: {x: 0, y: 10, z: 20}
+  previewHero: {fileID: 3127084151216800906, guid: cedb182c6311104498f6fae012f6e710, type: 3}
+  friendlyUid: player
+  enemyUid: EnemyBot01
+  enemyVisual: "\u5C0F\u96D5 \xB7 \u98DE\u884C"
+  reverseEnemyVisual: 1
+  healTemplate: {fileID: 11400000, guid: 880c6afe6f1f2a9428e30b4c944a6c02, type: 2}
+  defaultDamageFlow: {fileID: 11400000, guid: a8a11169e2515f14c81ad8e27798b36b, type: 2}
+  damageFormula: {fileID: 11400000, guid: 94eaa40406d50b5489ba205f84c10a8b, type: 2}
+  accuracyFormula: {fileID: 11400000, guid: e9a7c00e6b7daf844b8b209b15cc9056, type: 2}
+  defenceFormula: {fileID: 11400000, guid: 6aa8cc93a02c7bc4d941c37de20c4f12, type: 2}
+  damageReference: {fileID: 4900000, guid: 973240797e2548eeb9aeece5683d9558, type: 3}
+  referenceFlow: {fileID: 11400000, guid: 0b35d6e1e4a999e4f851cff3e32aa6af, type: 2}
+  exportSkill: {fileID: 11400000, guid: a1fdb644ee5d2ef4992df903e33f7341, type: 2}
+  catalogOutput: docs
+  battleOutput: QingyunSect/LoginDemo/battle-art
+  webReceiver: QingyunBattle
+  webOutputVariable: QINGYUN_WEB_OUTPUT
+  webMovement:
+    encounter: ferry
+    approachStart: 0.7
+    approachSeconds: 2.05
+    retreatStart: 3.5
+    retreatSeconds: 1.9
+    approachOffset: {x: 0.44, y: -0.54, z: -0.6}
+    retreatOffset: {x: 4, y: 4, z: 1}
+  actorBakes:
+  - model: {fileID: 3127084151216800906, guid: cedb182c6311104498f6fae012f6e710, type: 3}
+    mount: {fileID: 1079064278513617335, guid: 8db99cb3d9d257548bd5867ea515c012, type: 3}
+    weapon: {fileID: 5015328632820845001, guid: b199c541fea4db940a2e2c6edc0f4cdc, type: 3}
+    weaponBones:
+    - Bip01 R Hand
+    - weapon_r
+    anchors:
+    - root
+    - weapon_r
+    - vfx_p_hit
+    - Bip01 R Hand
+    animations:
+    - {fileID: 7400000, guid: 044f9f9f84df62740a5f68cd4345ad92, type: 2}
+    - {fileID: 7400000, guid: 69a44bd5c081a2c4a9c5271360b535d0, type: 2}
+    - {fileID: 7400000, guid: 21644ad213eaf8b478c839072e7c14d2, type: 2}
+    - {fileID: 7400000, guid: 66cdc5814f2613340a367fc3ebfa814b, type: 2}
+    - {fileID: 7400000, guid: 9a31b2c4785f60c4e8e65a9adac26e0a, type: 2}
+    - {fileID: 7400000, guid: 404b7e335cc2f2b46a53d703dfe0faf9, type: 2}
+    - {fileID: 7400000, guid: 30a5d17712a50ae45a6e205865190afd, type: 2}
+    opponent: 0
+    file: local-swordsman.js
+    binding: localSwordsman
+  - model: {fileID: 7655099464299141099, guid: 3b2dc3c0d5072b24eaff891765bbafe4, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - weapon_r
+    - vfx_p_hit
+    - Bip01 R Hand
+    animations:
+    - {fileID: 7400000, guid: 57a906c4f8fcf6145ba8364f836398cd, type: 2}
+    - {fileID: 7400000, guid: 03dde26fe5d54d44d8e83cb7d961f2c8, type: 2}
+    opponent: 1
+    file: local-wooden-swordsman.js
+    binding: localWoodenSwordsman
+  sceneActorFile: local-flying-target.js
+  sceneActorBinding: localFlyingTarget
+  bakeDiffuseShader: {fileID: 4800000, guid: 562f687e4a376ca41b5b9125b686bc86, type: 3}
+  particleShader: {fileID: 4800000, guid: 2140a2e8b7ee4de4f85e721b8cd36782, type: 3}

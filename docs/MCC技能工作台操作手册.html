@@ -10,6 +10,7 @@ body{margin:0;color:var(--ink);background:#f4f6f1;font:16px/1.75 "Microsoft YaHe
 <header><div><small>WhiteFog · 团结 1.9.3 · Master Combat Core 1.03</small><h1>技能工作台操作手册</h1><p>从原作技能库选择《破空剑法》，在工作台查看出手、飞剑抵达和试放扣血。</p><a href="#first">跟做一次飞剑试放</a><button onclick="window.print()">打印 / 另存 PDF</button></div></header>
 <main><nav aria-label="目录"><a href="#first">首次打开和试放</a><a href="#platform">Buff、公式与条件技能</a><a href="#workspace">窗口里的配置</a><a href="#timing">时间轴和节点</a><a href="#damage-flow">制作伤害流程</a><a href="#build">从空白制作飞剑</a><a href="#catalog">原作技能验证</a><a href="#edit">复制、修改、复测</a><a href="#preview">两种试放方式</a><a href="#status">护盾和易伤</a><a href="#trouble">常见问题</a><a href="#files">目录与交付</a></nav><article>
 <section id="first"><h2>首次打开和试放</h2>
+<p>一个工程使用一份<strong>游戏技能路径总配置</strong>。工作台顶部显示工程已绑定的配置文件路径。点路径可在 Project 中定位 Asset，点「查看配置」可编辑技能目录、角色目录、MCC 数据设置、Tag 库和预览场景。首次打开时，工程里已有唯一一份总配置就会自动绑定，也可通过工作台绑定已有配置或新建。新建时会在同一目录创建并绑定独立的标签库，包含 MCC 随包实体使用的友方（friendly）、敌方（hostile）和角色（character）三个标签。友方和敌方都在「阵营」下面。</p>
 <ol><li>打开 <code>E:\Tuanjie19_WhiteFog</code>，等待团结完成脚本编译和资源导入。从菜单打开 <strong>Window → Soft Kitty → 技能工作台</strong>。已经在 Project 中选中技能图时，也可以点 Inspector 里的<strong>打开技能工作台</strong>。</li>
 <li>点<strong>技能库 → 友方 → 主角</strong>，按名字或编号搜索 <strong>25090 破空剑法</strong>。</li>
 <li>在动作时间轴检查 0 秒的动作和武器，以及 1.120、1.251、1.443 秒的三次飞剑发射。</li>
@@ -32,7 +33,7 @@ body{margin:0;color:var(--ink);background:#f4f6f1;font:16px/1.75 "Microsoft YaHe
 <p>标为「原作参考」的位移和收招记录供核对技能时序。例如破空剑法在 1.501 秒记录收招。此记录不切换动画、不限制下一次施法，也不触发命中。手动创建技能无需填写。</p>
 <figure class="window-map" aria-label="技能工作台页签"><div><strong>技能编辑　｜　Buff 状态　｜　公式与数值　｜　Preview</strong></div><div><strong>技能编辑</strong>　选择技能 → 编辑等级表、触发条件与动作时间轴 → 保存</div><div><strong>Preview → 快速试放</strong>　选择本次的方向、距离和等级，进入预览场景观察结果</div><div><strong>Preview → 当前场景试放</strong>　指定当前场景的执行组件、施加者和目标</div><figcaption>编辑和预览共用当前选中的技能。可以直接切换页签，也可以在 Preview 的技能库里换招。</figcaption></figure>
 <div class="table"><table><thead><tr><th>位置</th><th>在这里做什么</th><th>何时使用</th></tr></thead><tbody>
-<tr><td>技能库 / 资产槽</td><td>先选阵营与角色，再按名字或原作 ID 找技能。「未归属」收录尚未指定角色的技能。也可从 Project 拖入技能图。</td><td>开始制作或在 Play 中切换试放技能。</td></tr>
+<tr><td>技能库</td><td>从工程总配置指定的技能目录读取列表。先选阵营与角色，再按名字或原作 ID 找技能。「未归属」收录尚未指定角色的技能。</td><td>开始制作或在 Play 中切换试放技能。</td></tr>
 <tr><td>新建 / 复制</td><td>新建可选空白、单次伤害、三段伤害或单体治疗。复制可保留现有节点、参数和连线。</td><td>想沿用现有飞剑、易伤或护盾配置时，用复制最快。</td></tr>
 <tr><td>技能入口条件</td><td>展开后可添加、修改或删除每项条件，支持撤销。删除最后一项后，整招可以通过空的入口条件。</td><td>用于施放整招前的检查，例如施法者是否沉默。其他动作上单独配置的条件仍各自生效。</td></tr>
 <tr><td>动作前置条件</td><td>在时间轴点一个动作，点「添加此动作的前置条件」。多项须全部满足；「删除此条件」只断开本处引用。</td><td>等待动作开始时间后检查。重复或持续执行的动作每到一次执行时刻都重新检查，失败只跳过本次。原生分支仍在进入分支时选择路径。</td></tr>
@@ -110,7 +111,7 @@ body{margin:0;color:var(--ink);background:#f4f6f1;font:16px/1.75 "Microsoft YaHe
 </tbody></table><figure><video controls playsinline preload="metadata" width="270" height="480" style="max-width:100%;height:auto" src="previews/宗师之上-四招工作台试放.mp4"></video><figcaption>四招连续切换的工作台竖屏实录。每段预览来伤设为 1，可在受击者头顶看到飘字。<a href="previews/宗师之上-四招工作台试放.mp4">打开 MP4</a></figcaption></figure>
 <p><a href="../QingyunSect/LoginDemo/index.html?preview=skills">在 H5 中试放这四招</a>。舆图里的「功法」也可进入轮播。基础剑法同时用于旧渡首战。H5 在进入战场时加载团结 WebGL 播放器，使用与工作台相同的技能图、角色、粒子预制体和伤害回调。</p><details><summary>重新发布 H5 技能播放器</summary><p>用独立工程副本执行构建，给环境变量 <code>QINGYUN_WEB_OUTPUT</code> 设置输出目录。团结编辑器以 <code>-batchmode -buildTarget WebGL -executeMethod OriginalSkillWebBuild.Build</code> 运行。构建器临时复制试放场景并加入四张技能图。完成后，运行 <code>python QingyunSect/LoginDemo/pack_unity_player.py &lt;输出目录&gt;/Build</code>；改过页面或技能栏时，再运行 <code>python QingyunSect/LoginDemo/build.py</code>。发布时一并保留 <code>index.html</code> 和 <code>battle-art/unity-player.js</code>。</p></details><p>新增三招共引用八个新粒子预制体，逐个与原包对象层级核对了 29 个粒子系统及对应渲染器；基础剑法两次挂剑复用工程已有的原包武器预制体。独臂木侠的身体网格为 3,340 个顶点、58 根蒙皮骨骼，剑与鞘各自独立。</p><p>破空剑法的源事件取自还原目录的 <code>SkillReleaseStudy/Evidence/Tables/config/skill/25090.json</code>。起手、飞剑、拖尾、抵达四个预制体分别含 8、5、2、4 个粒子系统。逐层核对了渲染器、17 个材质及 75 处纹理绑定；42 张纹理与还原目录的 PNG 字节一致。桌面使用兼容着色器，原包保存的备用纹理槽一起保留。工作台技能库只列已接入的原作图。原包索引、网页原型和 Buff 模板不计作可试放的技能。</p>
 <p>本地预览将来伤送入角色生命和护盾结算。原作按战报确定各段伤害与目标；四招试放中的飘字用于核对触发和目标，原服伤害数值及多人分摊仍需战报核实。</p></section>
-<section id="edit"><h2>复制、修改和复测</h2><ol><li>选中原作图，点「复制技能」，将试验副本保存到自己的工作目录。</li><li>选中一次发射并修改开始时间，按回车、保存。在 Preview 里保持双方距离相同，比较出手间隔。</li><li>在 Project 或工作台的资产槽中选择副本。正式原作清单与练习草稿分开管理。</li></ol></section>
+<section id="edit"><h2>复制、修改和复测</h2><ol><li>选中原作图，点「复制技能」，将试验副本保存到自己的工作目录。</li><li>选中一次发射并修改开始时间，按回车、保存。在 Preview 里保持双方距离相同，比较出手间隔。</li><li>再次打开副本时，在 Project 选中它，点 Inspector 里的「打开技能工作台」。</li></ol></section>
 <section id="preview"><h2>Preview 页签</h2><h3>试放《宗师之上》破空剑法</h3>
 <ol><li>在工作台点 <strong>Preview → 快速试放</strong>。如果当前选中自定义图，点<strong>选择原作技能 · 破空剑法（25090）</strong>。也可以从技能库的「宗师之上 · 原作表现」分组选择。</li>
 <li>核对来源为 <strong>1.3.0 · 25090</strong>，施放者为男角色 001，目标为小雕。双方距离建议先用 8 米。点<strong>打开角色预览并试放</strong>。</li>
@@ -133,16 +134,16 @@ body{margin:0;color:var(--ink);background:#f4f6f1;font:16px/1.75 "Microsoft YaHe
 </ol><p class="note">MCC 原版多个延迟动作复用同一个执行器时可能串目标。快速试放为每次施放分配独立实例。接入正式角色时，并行施放也应保留独立的执行上下文和足够的存活时间。</p></section>
 <section id="status"><h2>核对护盾和生命</h2><p>在「当前场景试放」选择带护盾的受术者，按受击前后的盾量和生命核对。来伤超过剩余护盾时，头顶数字等于实际生命损失。生命不足一段伤害时，扣血以当前剩余生命为限。</p></section>
 <section id="trouble"><h2>常见问题</h2>
-<details open><summary>技能库找不到某张图</summary><p>点顶部「技能库」，清空「查找技能」。原作列表按技能 ID 排序。要编辑个人草稿，请从 Project 拖入资产槽。</p></details>
+<details open><summary>技能库找不到某张图</summary><p>点顶部「查看配置」确认技能目录，再到「技能库」选择对应角色并清空「查找技能」。目录外的草稿可以在 Project 里选中，再点 Inspector 里的「打开技能工作台」。</p></details>
 <details open><summary>当前画面还是 DemoScene 或其他游戏场景</summary><p>要试放男角色 001 和小雕，先退出当前 Play，再点「打开角色预览并试放」。要使用正在运行的场景实例，直接选「当前场景试放」并指定双方。如果 Play 已暂停，先恢复播放。</p></details>
 <details open><summary>能看到特效，但伤害看起来偏少或偏多</summary><p>先查射程、技能等级表、各段占比、命中率、目标防御与当前生命，再查护盾或易伤，再确认次数、间隔与在途时间。血量不足时结算会受剩余生命限制。快速试放保留本轮双方生命、护盾和状态。要恢复初始条件，退出角色预览再进入。</p></details>
 <details><summary>编辑框变灰，或节点图和工作台显示不同</summary><p>先退出 Play。若节点图正在编辑同一资产，点「切回工作台编辑」。确认正在编辑原图还是副本，用路径核对同名技能。输入框按回车后再保存。</p></details>
-<details><summary>Console 出现找不到 SkillPlayback 或自定义动作</summary><p>检查 <code>Assets/SoftKitty/MasterCombatCore/Scripts/Core/SkillPlayback.cs</code>、动作脚本及其 <code>_interface.txt</code> 是否已导入。等待脚本编译结束，从 Console 第一条红色错误开始排查。运行时反射类型同时在插件 <code>link.xml</code> 中登记。</p></details>
+<details><summary>Console 出现找不到 SkillPlayback 或自定义动作</summary><p>检查 <code>Assets/CombatFramework/MCC/MasterCombatCore/Scripts/Core/SkillPlayback.cs</code>、动作脚本及其 <code>_interface.txt</code> 是否已导入。等待脚本编译结束，从 Console 第一条红色错误开始排查。运行时反射类型同时在插件 <code>link.xml</code> 中登记。</p></details>
 <details><summary>如何查看更复杂的条件和公式</summary><p>选中图后点「打开节点图」，从根节点的触发输入和动作输出追查连线。工作台中显示「来自节点」的端口说明它连接了公式或分支。原图使用方法见<a href="Tuanjie技能编辑器使用手册.html">团结技能节点编辑器手册</a>。</p></details>
 </section><section id="files"><h2>文件目录与交付</h2><p>工程根目录为 <code>E:\Tuanjie19_WhiteFog</code>。</p>
-<div class="table"><table><tbody><tr><td>原作技能图</td><td><code>Assets/WhiteFog/Skills/宗师之上/</code></td></tr>
-<tr><td>工作台角色预览场景</td><td><code>Assets/WhiteFog/SkillPreview/角色预览.unity</code></td></tr>
-<tr><td>共用表现材质</td><td><code>Assets/WhiteFog/Skills/Resources/MccSkillTrace.mat</code></td></tr>
+<div class="table"><table><tbody><tr><td>原作技能图</td><td><code>Assets/GameContent/宗师之上/Skills/宗师之上/</code></td></tr>
+<tr><td>工作台角色预览场景</td><td><code>Assets/GameContent/宗师之上/Preview/角色预览.unity</code></td></tr>
+<tr><td>共用表现材质</td><td><code>Assets/GameContent/宗师之上/Skills/Resources/MccSkillTrace.mat</code></td></tr>
 <tr><td>本手册</td><td><code>docs/MCC技能工作台操作手册.html</code>，可直接双击离线阅读，也可在工作台顶部点「使用手册」。</td></tr></tbody></table></div>
 <p>分享给同项目同事时，交付技能图和对应 <code>.meta</code>。跨项目移植还需要本版 MCC 自定义动作、接口描述、表现材质、运行脚本与反射保留配置。H5 工具单独保存网页 JSON，团结工作台直接修改项目中的原生 <code>.asset</code>。</p></section>
 </article><section><h2>产生投射物与命中盒</h2>

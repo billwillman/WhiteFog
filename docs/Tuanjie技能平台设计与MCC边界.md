@@ -21,7 +21,7 @@
 | 受击、取消与死亡 | Demo 角色生命耗尽时关闭 `AvailableForInteraction`。本项目的 `Entity.InterruptCast` 和 `GraphRuntimeState.ForCast` 记录施法版本。 | 等待发射的动作随施法打断取消；已生成的投射物由场景中的独立宿主更新。接触时检查受击者是否启用、可交互，有生命属性的角色还要有剩余生命。 |
 | 动画、伤害和状态 | MCC 有 Legacy Animation / Animator 动作、属性／数学节点、属性变更动作和周期效果数据库。`CombatManager` 把周期回调交给效果实例。 | 工作台在动画上补充资源选择和 State 路径验证；等级表与公式继续读取图中的实体。防御结算和伤害飘字沿用项目扩展，飘字订阅实际生命变化。持续效果由实体上的效果定义处理叠层、延长、刷新或驱散。 |
 
-可从这些入口核对调用关系：[原生发射器与接触处理](../Assets/SoftKitty/MasterCombatCore/Scripts/Core/CombatDamage.cs)、[Demo 玩家预制体](../Assets/SoftKitty/MasterCombatCore/Demo/DemoAssets/Prefabs/Player.prefab)、[Demo 受击体](../Assets/SoftKitty/MasterCombatCore/Demo/Scripts/DamageReciever.cs)、[条件分支](../Assets/SoftKitty/Shared/Scripts/Core/Graph/BranchClass.cs)、[实体与状态](../Assets/SoftKitty/Shared/Scripts/Core/DataObject/Entity.cs)、[周期效果调度](../Assets/SoftKitty/MasterCombatCore/Scripts/Core/CombatManager.cs)。
+可从这些入口核对调用关系：[原生发射器与接触处理](../Assets/CombatFramework/MCC/MasterCombatCore/Scripts/Core/CombatDamage.cs)、[Demo 玩家预制体](../Assets/CombatFramework/MCC/MasterCombatCore/Demo/DemoAssets/Prefabs/Player.prefab)、[Demo 受击体](../Assets/CombatFramework/MCC/MasterCombatCore/Demo/Scripts/DamageReciever.cs)、[条件分支](../Assets/CombatFramework/MCC/Shared/Scripts/Core/Graph/BranchClass.cs)、[实体与状态](../Assets/CombatFramework/MCC/Shared/Scripts/Core/DataObject/Entity.cs)、[周期效果调度](../Assets/CombatFramework/MCC/MasterCombatCore/Scripts/Core/CombatManager.cs)。
 
 有两处需要特别按执行代码理解。第一，MCC 的 `TagFilter` 匹配实体的字符串标签，并非 Unity 的 GameObject Tag；配置 `character` 会同时放行 Demo 的主角和怪物。第二，Demo 的 `DamageReciever.DamageMultiplier` 在当前工程的 C# 中只有字段声明，没有结算端读取。若要做头部或弱点倍率，需要把该次接触的部位信息交给公式；在 Inspector 填倍率本身不会改变扣血。
 
@@ -241,7 +241,7 @@
 
 这套样例用身法差修正命中，用段占比分摊防御。默认一级倍率依据八个练习技能原有的相对强弱设置，按最终攻击 100 作为标尺。二、三级倍率分别为一级的 1.2 与 1.4 倍。它们是项目内可替换的数值配置。真实装备只需把攻击加成纳入角色最终属性；公式通过 MCC 的 Entity.GetAttributeFloat 取得面板汇总值。传入等级表示这名角色掌握该技能的等级，正式玩法可以在施放前调用 CombatDamage.SetDynamicValue("skill.level", 等级)。
 
-共用公式位于 [攻击公式目录](../Assets/WhiteFog/Skills/攻击公式/)，各招的表在其「等级表」子目录。选中技能后，摘要下方按等级逐行显示攻击倍率、固定加值、基础命中率和身法修正，可直接改值并用顶部「保存」写回。工作台用 95 表示 95% 基础命中率，用 0.5 表示每点身法差修正 0.5 个百分点。「看公式」打开引用资产；「专用副本」复制一份并只重绑选中的公式槽。段占比以百分数填写，合计 100%。工作台的「技能编辑」与「Preview」是独立页签。Preview 共用当前技能，提供「快速试放」和「当前场景试放」。快速试放在专用场景中绑定男角色 001 和小雕，工作台以 9∶16 镜头显示实况。技能库另设「宗师之上 · 原作表现」，其中「破空剑法」（1.3.0，ID 25090）回放原角色动作、右手武器、三次飞剑和抵达特效。脚下云海使用本工程战斗材质。当前场景试放按指定的两个实体实例执行。本次试放方向、距离和等级是预览设置。八张公式攻击样例即使指定了目标，也仍会逐段判命中。飞行表现、是否命中及生命损失分别产生于不同阶段。
+共用公式位于 [攻击公式目录](../Assets/GameContent/宗师之上/Skills/攻击公式/)，各招的表在其「等级表」子目录。选中技能后，摘要下方按等级逐行显示攻击倍率、固定加值、基础命中率和身法修正，可直接改值并用顶部「保存」写回。工作台用 95 表示 95% 基础命中率，用 0.5 表示每点身法差修正 0.5 个百分点。「看公式」打开引用资产；「专用副本」复制一份并只重绑选中的公式槽。段占比以百分数填写，合计 100%。工作台的「技能编辑」与「Preview」是独立页签。Preview 共用当前技能，提供「快速试放」和「当前场景试放」。快速试放在专用场景中绑定男角色 001 和小雕，工作台以 9∶16 镜头显示实况。技能库另设「宗师之上 · 原作表现」，其中「破空剑法」（1.3.0，ID 25090）回放原角色动作、右手武器、三次飞剑和抵达特效。脚下云海使用本工程战斗材质。当前场景试放按指定的两个实体实例执行。本次试放方向、距离和等级是预览设置。八张公式攻击样例即使指定了目标，也仍会逐段判命中。飞行表现、是否命中及生命损失分别产生于不同阶段。
 
 **团结 1.9.3 隔离 Demo 验收**：8 张图逐招试放，加上 7 个对照用例全部通过。御剑穿云在目标最终防御 12、无盾且命中时，攻击 100、技能 1 级扣 43；只升至 3 级扣 65；回到 1 级并从属性模块增加 40 攻击，同样扣 65。星弧连闪一次飞行后分三段；在第一段后提升目标防御，实测依次扣 10.8、4.2、7。命中率为零、超距和护盾完全吸收三个用例均为零生命损失。另核对了公式专用副本、缺少等级行、无效段占比及节点画布保存后引用仍有效。
 
@@ -255,7 +255,7 @@
 | 「编辑共享流程」里的顺序、环节和公式绑定 | 影响引用同一流程的动作。需要独立调整结构时先复制流程 |
 | 某一步的 MCC 数值图与等级表 | 影响引用该图或表的技能。需要独立修改表达式时复制公式 |
 
-通用流程提供基础伤害、命中概率、分段占比、目标防御、易伤、护盾吸收与生命写回。一个数值修正可以读 `hit.value`，把结果递给下一步；条件概率可以控制此修正是否执行，例如会心。关闭护盾吸收时本次来伤直接传给下游，盾量保留。生命写回按剩余生命截断并派发实际损失。原生 MCC 的另一种制作方式可以直接参阅 [GeneralDamageAdvanced 战斗图](../Assets/SoftKitty/MasterCombatCore/Demo/CombatGraph/GeneralDamageAdvanced.asset)，其中用原生变量、条件、数学、属性修改和事件组合出暴击、方向格挡、反伤等效果。其示例攻防曲线由该图定义。
+通用流程提供基础伤害、命中概率、分段占比、目标防御、易伤、护盾吸收与生命写回。一个数值修正可以读 `hit.value`，把结果递给下一步；条件概率可以控制此修正是否执行，例如会心。关闭护盾吸收时本次来伤直接传给下游，盾量保留。生命写回按剩余生命截断并派发实际损失。原生 MCC 的另一种制作方式可以直接参阅 [GeneralDamageAdvanced 战斗图](../Assets/CombatFramework/MCC/MasterCombatCore/Demo/CombatGraph/GeneralDamageAdvanced.asset)，其中用原生变量、条件、数学、属性修改和事件组合出暴击、方向格挡、反伤等效果。其示例攻防曲线由该图定义。
 
 同一结算动作也可选择「MCC 原生完整伤害图」，把实际施加者、实际受击者与这招参数传入指定 Combat 图，由原图执行触发条件、分支、属性写回和事件。WhiteFog 早期三槽按原顺序映射为同一套流程环节，原有公式引用保留。流程可以项目共用，也可另存为本招专用。
 
