@@ -110,9 +110,10 @@ namespace SoftKitty
             return branch;
         }
 
-        internal void SetContactKey(string targetId)
+        internal void SetContactKey(string targetId, int ordinal = 0)
         {
-            RootState.RandomKey = EventKey.With("contact").With(targetId);
+            var key = EventKey.With("contact").With(targetId);
+            RootState.RandomKey = ordinal > 0 ? key.With((uint)ordinal) : key;
             releaseKey = null;
         }
 

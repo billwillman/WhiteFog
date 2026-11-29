@@ -104,10 +104,15 @@ namespace SoftKitty
             state.RootState.RootInstance = go;
             state.RootState.SetInvolvedEntity("Dealer", source);
             state.RootState.SetInvolvedEntity("Target", target);
-            state.SetContactKey(target.CombatRandomId);
+            state.SetContactKey(target.CombatRandomId, state.projectileHit?.RollNumber ?? 0);
             instance.mRuntime = state;
             instance.inited = true;
-            foreach (var next in output.connectedNodes) next.Run(instance, state);
+            foreach (var next in output.connectedNodes)
+            {
+                if (state.projectileHit != null && next is Action action && action.projectileHitNumber > 0 &&
+                    action.projectileHitNumber != state.projectileHit.Number) continue;
+                next.Run(instance, state);
+            }
         }
 
         private void GetRootInstance()

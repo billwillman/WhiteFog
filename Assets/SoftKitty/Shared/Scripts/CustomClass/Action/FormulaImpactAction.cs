@@ -73,10 +73,11 @@ namespace SoftKitty
                     {
                         var flight = runtime;
                         flight.RootState = context;
-                        ProjectileAction.LaunchImpact(this, skill, host, runtime, caster, target, (hit, point) =>
+                        ProjectileAction.LaunchImpact(this, skill, host, runtime, caster, target, (hit, point, ordinal) =>
                         {
                             var arrival = flight.ForCast(null);
                             arrival.RootState.SetInvolvedEntity("Target", hit);
+                            if (ordinal > 0) arrival.SetContactKey(hit.CombatRandomId, ordinal);
                             host.Schedule(Strike(host, caster, hit, arrival.RootState, stages, count, weights, arrival, nativeGraph, point));
                         });
                         return;

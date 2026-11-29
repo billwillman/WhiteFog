@@ -12,6 +12,9 @@ namespace SoftKitty
         public enum LaunchDirection { AimAtActor, CasterForward, MuzzleForward }
         public LaunchDirection launchDirection;
         public float maxDistance = 10f;
+        public bool pierce, repeatHits;
+        public int maxHitActors = 3, hitsPerActor = 2;
+        public float repeatInterval = .5f;
         public bool IsDirectional => launchDirection != LaunchDirection.AimAtActor;
         public enum FlightPath { LaunchPositionToTargetPosition, FollowTarget }
         public enum TrajectoryType { Straight = 0, Sine = 1, Waypoints = 2, FromLaunchToTarget = 3 }
@@ -97,16 +100,18 @@ namespace SoftKitty
             private readonly HashSet<Entity> visited;
             internal readonly bool designated;
             private readonly bool enemiesOnly;
+            private readonly Predicate<Entity> accepts;
             private readonly string enemyTag;
 
-            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<Entity> visited = null, bool enemiesOnly = false)
+            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<Entity> visited = null, bool enemiesOnly = false, Predicate<Entity> accepts = null)
             {
                 this.physics = physics;
                 this.visited = visited;
+                this.accepts = accepts;
                 caster = source;
                 this.aimActor = aimActor;
                 aimed = aimActor ? aimActor.mData : null;
-                this.enemiesOnly = enemiesOnly || (shot != null && shot.IsDirectional && shot.hitRecipients == HitRecipients.DesignatedTarget);
+                this.enemiesOnly = enemiesOnly || (shot != null && (shot.IsDirectional || shot.pierce) && shot.hitRecipients == HitRecipients.DesignatedTarget);
                 enemyTag = this.enemiesOnly ? SkillTargetSelection.EnemyTag(source) : null;
                 designated = !this.enemiesOnly && (shot == null || shot.hitRecipients == HitRecipients.DesignatedTarget);
                 allowedTags = shot?.hitTags;
@@ -121,7 +126,7 @@ namespace SoftKitty
                 var actor = receiver.Entity;
                 if (!actor || (designated && (actor != aimActor || actor.mData != aimed))) return null;
                 var entity = actor.mData;
-                if (entity == null || (visited != null && visited.Contains(entity))) return null;
+                if (entity == null || (visited != null && visited.Contains(entity)) || (accepts != null && !accepts(entity))) return null;
                 if (!designated && (entity == caster || (enemiesOnly ? enemyTag == null || !entity.hasMatchingTag(enemyTag)
                     : allowedTags == null || !entity.hasMatchingTag(allowedTags)))) return null;
                 return IsLive(actor) ? actor : null;
@@ -182,9 +187,13 @@ namespace SoftKitty
         }
 
         internal EntityComponent Contact(HitQuery query, Vector3 from, Vector3 to, Quaternion facing, float start, float end,
-            out Vector3 point)
+            out Vector3 point) => Contact(query, from, to, facing, start, end, out point, out _);
+
+        internal EntityComponent Contact(HitQuery query, Vector3 from, Vector3 to, Quaternion facing, float start, float end,
+            out Vector3 point, out float time)
         {
             point = to;
+            time = end;
             float opens = Mathf.Max(start, hitBoxStart);
             float closes = hitBoxSeconds > 0 ? Mathf.Min(end, hitBoxStart + hitBoxSeconds) : end;
             if (closes < opens) return null;
@@ -195,11 +204,12 @@ namespace SoftKitty
             var actor = Sweep(query, a + offset, b + offset, facing, hitBoxSize, hitLayers, out var fraction);
             if (!actor) return null;
             point = Vector3.Lerp(a, b, fraction);
+            time = Mathf.Lerp(opens, closes, fraction);
             return actor;
         }
 
         [Flags]
-        public enum Field
+        public enum Field : long
         {
             None = 0,
             Prefab = 1 << 0,
@@ -233,6 +243,11 @@ namespace SoftKitty
             AimConditions = 1 << 28,
             LaunchDirection = 1 << 29,
             MaxDistance = 1 << 30,
+            Pierce = 1L << 32,
+            MaxHitActors = 1L << 33,
+            RepeatHits = 1L << 34,
+            RepeatInterval = 1L << 35,
+            HitsPerActor = 1L << 36,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -247,6 +262,11 @@ namespace SoftKitty
         internal void CopyFieldsFrom(SkillProjectile source, Field fields)
         {
             if ((fields & Field.LaunchDirection) != 0) launchDirection = source.launchDirection;
+            if ((fields & Field.Pierce) != 0) pierce = source.pierce;
+            if ((fields & Field.MaxHitActors) != 0) maxHitActors = source.maxHitActors;
+            if ((fields & Field.RepeatHits) != 0) repeatHits = source.repeatHits;
+            if ((fields & Field.RepeatInterval) != 0) repeatInterval = source.repeatInterval;
+            if ((fields & Field.HitsPerActor) != 0) hitsPerActor = source.hitsPerActor;
             if ((fields & Field.MaxDistance) != 0) maxDistance = source.maxDistance;
             if ((fields & Field.Trajectory) != 0) trajectory = source.trajectory;
             if ((fields & Field.ProgressMode) != 0) progressMode = source.progressMode;
@@ -306,6 +326,9 @@ namespace SoftKitty
 
         public static bool DirectionalFor(Action node) =>
             (node.OverridesProjectileField(Field.LaunchDirection) ? node.projectileOverrides : node.projectileSnap ? node.projectileSnap.settings : null)?.IsDirectional == true;
+
+        public static bool PiercesFor(Action node) =>
+            (node.OverridesProjectileField(Field.Pierce) ? node.projectileOverrides : node.projectileSnap?.settings)?.pierce == true;
 
         internal static bool CanFindOwnTarget(Action node) => DirectionalFor(node) || AimRuleFor(node);
 

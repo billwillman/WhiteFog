@@ -174,7 +174,7 @@ namespace SoftKitty
                 panel.Add(button);
             }
             foreach (var parent in parents)
-                Link(parent.Uid, "触发事件  " + SkillWorkbench.HitEventSource(parent));
+                Link(parent.Uid, "触发事件  " + SkillWorkbench.HitEventSource(parent) + SkillWorkbench.HitTiming(parent, m_data));
             if (m_data.ClassName == "FormulaImpact") panel.Add(new Label(SkillWorkbench.CalculationSource(m_data)));
             if (emits)
             {
@@ -190,7 +190,8 @@ namespace SoftKitty
                     string target = child is ActionNode a ? SkillWorkbench.HitActionLabel(a.data) : child.title + " " + uid;
                     if (child is ActionNode impact && impact.data.ClassName == "FormulaImpact")
                         target += "\n" + SkillWorkbench.CalculationSource(impact.data);
-                    Link(uid, SkillWorkbench.HitEventName(m_data) + " → " + target);
+                    string when = child is ActionNode childAction ? SkillWorkbench.HitTiming(m_data, childAction.data) : "";
+                    Link(uid, SkillWorkbench.HitEventName(m_data) + when + " → " + target);
                 }
             }
             extensionContainer.Insert(0, panel);

@@ -178,7 +178,7 @@ namespace SoftKitty
         private static SkillProjectileSnap ProjectileConfigField(SkillProjectileSnap config)
         {
             const string title = "投射物配置";
-            const string help = "选择这次发射使用的配置文件。每项默认跟随配置。点「复写」为当前节点单独设置，点「恢复」重新跟随配置。要修改共用的 Prefab 或命中盒，点「打开投射物 Asset」，在 Inspector 里编辑。";
+            const string help = "选择这次发射使用的配置文件。点「复写」可以单独设置当前节点的这一项。点编辑行右侧的「取消复写」，这一项就恢复使用投射物配置的值。要修改共用的 Prefab 或命中盒，点「打开投射物 Asset」，在 Inspector 里编辑。";
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUILayout.HorizontalScope(GUILayout.Width(EditorGUIUtility.labelWidth)))
@@ -258,6 +258,12 @@ namespace SoftKitty
                     aim = $"直线飞行，最远 {effective.maxDistance:0.##} 米。";
                     if (effective.hitRecipients == SkillProjectile.HitRecipients.DesignatedTarget) contact = "碰到的第一个敌人受击。";
                 }
+                if (effective.pierce)
+                {
+                    string recipients = effective.hitRecipients == SkillProjectile.HitRecipients.DesignatedTarget ? "敌人" : "符合所选标签的角色";
+                    contact = $"沿途最多打 {Mathf.Max(1, effective.maxHitActors)} 个不同的{recipients}。";
+                    contact += effective.repeatHits ? $"同一角色至少间隔 {Mathf.Max(.01f, effective.repeatInterval):0.##} 秒，每人最多 {Mathf.Max(2, effective.hitsPerActor)} 次。" : "每个角色只打一次。";
+                }
                 EditorGUILayout.LabelField(from + (!effective.IsDirectional && effective.aimConditions.Count > 0 ? $"还须同时满足 {effective.aimConditions.Count} 条附加条件。" : "") + aim + contact, EditorStyles.wordWrappedLabel);
             }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -277,9 +283,12 @@ namespace SoftKitty
                     {
                         using (new EditorGUILayout.VerticalScope())
                         using (new EditorGUI.DisabledScope(true)) draw(preview);
-                        using (new EditorGUI.DisabledScope(!bound && !overridden))
-                            if (GUILayout.Button(overridden ? "恢复" : "复写", GUILayout.Width(52)))
-                                Change(() => node.SetProjectileOverride(field, overridden ? null : defaults));
+                        if (overridden)
+                            GUILayout.Label("配置原值", EditorStyles.centeredGreyMiniLabel, GUILayout.Width(70));
+                        else
+                            using (new EditorGUI.DisabledScope(!bound))
+                                if (GUILayout.Button("复写", GUILayout.Width(70)))
+                                    Change(() => node.SetProjectileOverride(field, defaults));
                     }
                     if (!overridden) return;
                     using (new EditorGUILayout.HorizontalScope())
@@ -290,6 +299,11 @@ namespace SoftKitty
                         {
                             draw(effective);
                             if (change.changed) Change(() => node.SetProjectileOverride(field, effective));
+                        }
+                        if (GUILayout.Button("取消复写", GUILayout.Width(70)))
+                        {
+                            GUI.FocusControl(null);
+                            Change(() => node.SetProjectileOverride(field, null));
                         }
                     }
                 }, effective);
@@ -337,7 +351,7 @@ namespace SoftKitty
             }
 
             Row(ProjectileField.LaunchDirection, shot => shot.launchDirection = (SkillProjectile.LaunchDirection)SkillFieldHelp.Popup("发射方向", (int)shot.launchDirection,
-                new[] { "瞄准角色", "施法者出手时的正前方", "发射挂点出手时的正前方" }, "按正前方发射时，无需瞄准角色。出手瞬间确定直线飞行方向，接触后将实际受击者传给命中分支。"));
+                new[] { "瞄准角色", "施法者出手时的正前方", "发射挂点出手时的正前方" }, "按正前方发射时，无需瞄准角色。出手瞬间确定直线飞行方向。要斜射，选挂点正前方，并把挂点的本地 Z 轴转向需要的方向。接触后将实际受击者传给命中分支。"));
             bool directional = (effective ?? settings).IsDirectional;
             if (directional)
                 Row(ProjectileField.MaxDistance, shot => shot.maxDistance = Mathf.Max(.01f, SkillFieldHelp.FloatField("最远飞行距离（米）", shot.maxDistance, "从发射点起算。到达此距离仍未碰到合格角色，本发结束。")));
@@ -389,8 +403,23 @@ namespace SoftKitty
                 Row(ProjectileField.Acceleration, shot => shot.acceleration = SkillFieldHelp.FloatField("加速度（米/秒²）", shot.acceleration, "逐步推进时，每秒按此值改变速度。从发射点按位移取点时，此值是位移公式中时间平方项的系数。填 0 时匀速飞行。"));
             }
             if (!directional) Row(ProjectileField.TrackingTimeout, shot => shot.trackingTimeout = Mathf.Max(.01f, SkillFieldHelp.FloatField("最长追踪（秒）", shot.trackingTimeout, "追踪移动目标时最多飞行多久。超过这段时间便结束追踪。")));
+            EditorGUILayout.LabelField("碰到角色时", EditorStyles.boldLabel);
+            Row(ProjectileField.Pierce, shot => shot.pierce = SkillFieldHelp.Popup("命中后", shot.pierce ? 1 : 0,
+                new[] { "打中第一个就停", "穿过去，继续飞" }, "穿透会沿原路线继续飞，到达终点或用完命中次数后结束。首碰模式保留已有的命中转向连线。") == 1);
+            bool piercing = (effective ?? settings).pierce;
+            if (piercing)
+            {
+                Row(ProjectileField.MaxHitActors, shot => shot.maxHitActors = Mathf.Max(1, SkillFieldHelp.DelayedIntField("最多打几个不同角色", shot.maxHitActors, "每一发单独计数。已打过的角色再次受击不占新人名额。")));
+                Row(ProjectileField.RepeatHits, shot => shot.repeatHits = SkillFieldHelp.Popup("同一角色", shot.repeatHits ? 1 : 0,
+                    new[] { "只打一次", "允许再次命中" }, "同一个角色的多个受击盒只算一个人。允许重复时，仍须在命中窗口内实际接触。") == 1);
+                if ((effective ?? settings).repeatHits)
+                {
+                    Row(ProjectileField.RepeatInterval, shot => shot.repeatInterval = Mathf.Max(.01f, SkillFieldHelp.FloatField("同一角色命中间隔（秒）", shot.repeatInterval, "从这一发上次碰到这个角色起算。仍在盒内或再次接触，且间隔已到，才会再命中。")));
+                    Row(ProjectileField.HitsPerActor, shot => shot.hitsPerActor = Mathf.Max(2, SkillFieldHelp.DelayedIntField("每个角色最多受击次数", shot.hitsPerActor, "包含第一次。例如填 2，每个角色最多触发两次命中。")));
+                }
+            }
             Row(ProjectileField.HitRecipients, shot => shot.hitRecipients = (SkillProjectile.HitRecipients)SkillFieldHelp.Popup("可命中对象", (int)shot.hitRecipients,
-                new[] { directional ? "沿途第一个敌人" : "只可打中瞄准的角色", "打中沿途第一个符合标签的角色" }, "在命中盒开启期间检测实际接触。角色离开飞行路线时，这一发可能落空。"));
+                new[] { piercing ? "沿途的敌人" : directional ? "沿途第一个敌人" : "只可打中瞄准的角色", piercing ? "沿途符合标签的角色" : "打中沿途第一个符合标签的角色" }, "在命中盒开启期间检测实际接触。角色离开飞行路线时，这一发可能落空。"));
             Row(ProjectileField.HitTags, DrawProjectileHitTags);
             Row(ProjectileField.HitBoxSize, shot => shot.hitBoxSize = Vector3.Max(Vector3.one * .01f, SkillFieldHelp.Vector3Field("命中盒尺寸（米）", shot.hitBoxSize, "投射物检测受击体所用盒子的完整宽、高、深，对应 X、Y、Z。增大数值会扩大飞行路径上的接触范围。")));
             Row(ProjectileField.HitBoxStart, shot => shot.hitBoxStart = Mathf.Max(0, SkillFieldHelp.FloatField("命中盒开启（发射后秒数）", shot.hitBoxStart, "从投射物发射开始，延迟多久才允许检测接触。填 0 会从发射位置开始检测。")));
@@ -552,7 +581,9 @@ namespace SoftKitty
 
         private void DrawHitActions(Action node)
         {
+            bool projectile = CountsProjectileHits(node);
             EditorGUILayout.LabelField("事件动作   " + HitEventSource(node), EditorStyles.boldLabel);
+            if (projectile) EditorGUILayout.LabelField("每一发从第 1 次命中开始计数。每次命中的动作和指定次数的额外动作分别执行。", EditorStyles.wordWrappedMiniLabel);
             if (node.ClassName == "RedirectProjectile")
                 EditorGUILayout.LabelField("转向后再次命中时执行以下动作，传给动作的是刚被碰到的角色。", EditorStyles.wordWrappedMiniLabel);
             if (node.outputPort.Count == 0 || node.outputPort[0].uid.Count == 0)
@@ -564,8 +595,26 @@ namespace SoftKitty
                     var child = graph.RootSet.Actions.Find(a => a.Uid == uid);
                     if (child == null) { EditorGUILayout.LabelField("执行分支 " + uid); continue; }
                     string label = HitActionLabel(child);
-                    if (child.ClassName == "FormulaImpact") label += "  ·  " + CalculationSource(child);
-                    if (GUILayout.Button("编辑 " + label)) { selection = uid; Repaint(); }
+                    if (child.ClassName == "FormulaImpact")
+                    {
+                        label += "  ·  " + CalculationSource(child);
+                        var calc = child.calculation;
+                        if (projectile && calc?.EffectiveMode == SkillCalculation.Mode.SharedFlow && calc.segmentPercent?.Count == 1 &&
+                            calc.GetStageEntries()?.Any(s => s?.kind == SkillDamageFlow.Kind.SegmentShare && calc.IsStageEnabled(s.id)) == true)
+                            label += $" · 伤害倍率 {calc.segmentPercent[0]:0.##}%";
+                    }
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (projectile)
+                        {
+                            bool only = child.projectileHitNumber > 0;
+                            bool chooseNumber = EditorGUILayout.Popup(only ? 1 : 0, new[] { "每次命中", "仅第 N 次命中" }, GUILayout.Width(108)) == 1;
+                            int number = chooseNumber ? Mathf.Max(1, child.projectileHitNumber) : 0;
+                            if (chooseNumber) number = Mathf.Max(1, EditorGUILayout.DelayedIntField(number, GUILayout.Width(48)));
+                            if (number != child.projectileHitNumber) Change(() => child.projectileHitNumber = number);
+                        }
+                        if (GUILayout.Button("编辑 " + label)) { selection = uid; Repaint(); }
+                    }
                 }
             if (node.ClassName == "SelectTarget")
             {
@@ -599,7 +648,7 @@ namespace SoftKitty
                 var node = pending.Pop();
                 if (!seen.Add(node)) continue;
                 if (node is Action action && (action.ClassName == "RedirectProjectile" ||
-                    ((SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) && !SkillProjectile.DirectionalFor(action)))) return true;
+                    ((SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) && !SkillProjectile.DirectionalFor(action) && !SkillProjectile.PiercesFor(action)))) return true;
                 if (!(node is Action { ClassName: "SelectTarget" } || node is Branch { Type: BranchType.Action })) continue;
                 for (int port = 0; port < node.inputPort.Count; port++)
                     foreach (var owner in sources[node.Uid + "#" + port]) pending.Push(owner);

@@ -22,7 +22,15 @@ namespace SoftKitty
         public SkillProjectileSnap projectileSnap;
         public bool requiresProjectileSnap;
         public float projectileSpeedOverride; // Speed overrides saved before per-field overrides were introduced.
-        public SkillProjectile.Field projectileOverrideFields;
+        // Serialize as an integer: Unity's enum serializer only supports 32 bits.
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("projectileOverrideFields")]
+        private long projectileOverrideMask;
+        public SkillProjectile.Field projectileOverrideFields
+        {
+            get => (SkillProjectile.Field)projectileOverrideMask;
+            set => projectileOverrideMask = (long)value;
+        }
+        public int projectileHitNumber; // 0 runs on every contact from a projectile.
         [SerializeReference] public SkillProjectile projectileOverrides;
 
         [SerializeReference] public OriginalSkillGraph.EffectCue visualEffect;
@@ -81,6 +89,7 @@ namespace SoftKitty
             projectileSnap = _source.projectileSnap;
             projectileSpeedOverride = _source.projectileSpeedOverride;
             projectileOverrideFields = _source.projectileOverrideFields;
+            projectileHitNumber = _source.projectileHitNumber;
             projectileOverrides = _source.projectileOverrides?.Copy();
             requiresProjectileSnap = _source.requiresProjectileSnap;
             visualEffect = _source.visualEffect?.Copy();

@@ -154,6 +154,10 @@ public static class LocalBattleSkillExport
         foreach (var x in root.Actions) {
             if (SkillAttributeEdits.UsesAttributeField(x))
                 AttributeObject.RequireDefinition(x.StringValues.FirstOrDefault(), asset.name + " · " + x.Uid);
+            if ((SkillProjectile.IsLaunch(x) || SkillProjectile.IsImpactLaunch(x)) && SkillProjectile.PiercesFor(x))
+                throw new InvalidDataException(x.Uid + " 配置了投射物穿透，当前 H5 战斗包尚未支持。");
+            if (x.projectileHitNumber > 0)
+                throw new InvalidDataException(x.Uid + " 配置了按投射物命中次数执行，当前 H5 战斗包尚未支持。");
             var n = Add(graph, x, x.ClassName);
             n.at = x.WaitTime; n.type = (int)x.Type; n.count = x.Count; n.interval = x.Interval; n.duration = x.KeepTime;
             n.ints = x.IntValues.ToArray(); n.strings = x.StringValues.ToArray();

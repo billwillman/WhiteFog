@@ -65,6 +65,7 @@ public static class OriginalSkillEditorExport
                 value is bool yes ? (yes ? "是" : "否") : Convert.ToString(value, CultureInfo.InvariantCulture);
             info.fields.Add(new Field(label, string.IsNullOrEmpty(text) ? "—" : text));
         }
+        if (node.projectileHitNumber > 0) Add("仅在本发第几次命中时执行", node.projectileHitNumber);
         var original = graph as OriginalSkillGraph;
         if (node.ClassName == "SelectTarget" && node.selectionRules is SkillTargetSelection rules)
         {
@@ -152,6 +153,13 @@ public static class OriginalSkillEditorExport
                     Add("初速（米/秒）", shot.speed);
                     Add("加速度", shot.acceleration); Add("拖尾时长（秒）", shot.trailSeconds); Add("命中特效缩放", shot.impactScale);
                     if (shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget) Add("追踪超时（秒）", shot.trackingTimeout);
+                }
+                Add("命中后", shot.pierce ? "穿过去，继续飞" : "打中第一个就停");
+                if (shot.pierce)
+                {
+                    Add("最多打几个不同角色", shot.maxHitActors);
+                    Add("同一角色可再次命中", shot.repeatHits);
+                    if (shot.repeatHits) { Add("同一角色命中间隔（秒）", shot.repeatInterval); Add("每个角色最多受击次数", shot.hitsPerActor); }
                 }
                 Add("可命中对象", shot.hitRecipients.ToString()); Add("命中标签", string.Join("、", shot.hitTags));
                 Add("命中盒尺寸（米）", shot.hitBoxSize); Add("命中盒偏移", shot.hitBoxOffset); Add("受击层掩码", shot.hitLayers.value);

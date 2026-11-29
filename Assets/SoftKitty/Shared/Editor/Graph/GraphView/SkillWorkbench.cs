@@ -485,6 +485,12 @@ namespace SoftKitty
             return "轨道特效判定接触时";
         }
 
+        internal static bool CountsProjectileHits(Action source) =>
+            SkillProjectile.IsLaunch(source) || SkillProjectile.IsImpactLaunch(source) || source.ClassName == "RedirectProjectile";
+
+        internal static string HitTiming(Action source, Action child) => CountsProjectileHits(source)
+            ? (child.projectileHitNumber > 0 ? $" · 仅第 {child.projectileHitNumber} 次命中" : " · 每次命中") : "";
+
         internal static string HitEventSource(Action source) => source.Uid + " · " + HitEventName(source);
 
         internal static string HitActionLabel(Action action)
@@ -864,7 +870,7 @@ namespace SoftKitty
             foreach (var source in sources.Where(p => IsHitSource(p, graph)).Cast<Action>())
             {
                 afterHit = true;
-                if (GUILayout.Button("触发事件   " + HitEventSource(source) + "   ·   查看来源"))
+                if (GUILayout.Button("触发事件   " + HitEventSource(source) + HitTiming(source, action) + "   ·   查看来源"))
                 { selection = source.Uid; Repaint(); }
             }
             bool afterSelection = sources.OfType<Action>().Any(p => p.ClassName == "SelectTarget");

@@ -53,7 +53,7 @@ namespace SoftKitty
         }
 
         internal static void LaunchImpact(Action node, GraphObject skill, SkillPlayback host, GraphRuntimeState state,
-            Entity source, Entity target, System.Action<Entity, Vector3> settle)
+            Entity source, Entity target, System.Action<Entity, Vector3, int> settle)
         {
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             var caster = SkillPlayback.FindActor(source);
@@ -139,7 +139,7 @@ namespace SoftKitty
         }
 
         private static void StartFlight(Action node, GraphObject skill, SkillPlayback host, GraphRuntimeState state,
-            EntityComponent caster, EntityComponent victim, IReadOnlyList<Entity> flightTargets, System.Action<Entity, Entity> fallback, System.Action<Entity, Vector3> settle)
+            EntityComponent caster, EntityComponent victim, IReadOnlyList<Entity> flightTargets, System.Action<Entity, Entity> fallback, System.Action<Entity, Vector3, int> settle)
         {
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             var actions = BuildContactHandler(node, skill, host, state, caster.mData, fallback);
@@ -149,7 +149,7 @@ namespace SoftKitty
             host.Schedule(Fly(shot, caster, victim, flightTargets, state.castProjectileHits, (hit, point, contact) =>
             {
                 state.trace?.Add(SkillCastTrace.Event.Contact, node.Uid, hit, state, via: contact.ArrivedVia, viaTrigger: contact.ArrivedViaTrigger);
-                settle?.Invoke(hit, point);
+                settle?.Invoke(hit, point, contact.RollNumber);
                 actions?.Invoke(hit, point, contact);
             }));
         }
@@ -213,6 +213,71 @@ namespace SoftKitty
             return 1;
         }
 
+        // One ledger per released projectile, keyed by entity so compound colliders share a cooldown.
+        private sealed class PierceContacts
+        {
+            private readonly SkillProjectile shot;
+            private readonly Dictionary<Entity, (int count, float ready)> records = new Dictionary<Entity, (int, float)>();
+            private readonly int actorLimit, perActor;
+            private int total;
+            private float cursorTime;
+            internal readonly System.Predicate<Entity> Accepts;
+            private readonly System.Action<EntityComponent, Vector3, int> notify;
+
+            internal PierceContacts(SkillProjectile shot, System.Action<EntityComponent, Vector3, int> notify)
+            {
+                this.shot = shot;
+                this.notify = notify;
+                actorLimit = Mathf.Max(1, shot.maxHitActors);
+                perActor = shot.repeatHits ? Mathf.Max(2, shot.hitsPerActor) : 1;
+                Accepts = CanHit;
+            }
+
+            private bool CanHit(Entity entity) => records.TryGetValue(entity, out var record)
+                ? record.count < perActor && record.ready <= cursorTime
+                : records.Count < actorLimit;
+
+            // Sweep the remaining part of this very step after each contact. Split again when
+            // a cooldown expires so a large frame cannot skip a hit or hit a departed actor.
+            internal EntityComponent Scan(SkillProjectile.HitQuery query, Vector3 from, Vector3 to, Quaternion facing,
+                float start, float end, out Vector3 stop)
+            {
+                stop = to;
+                cursorTime = start;
+                while (true)
+                {
+                    float nextReady = float.PositiveInfinity;
+                    if (perActor > 1)
+                        foreach (var record in records.Values)
+                            if (record.count < perActor && record.ready > cursorTime)
+                                nextReady = Mathf.Min(nextReady, record.ready);
+                    float until = Mathf.Min(end, nextReady);
+                    var next = until < end ? Vector3.Lerp(from, to, (until - cursorTime) / (end - cursorTime)) : to;
+                    var actor = shot.Contact(query, from, next, facing, cursorTime, until, out var point, out float time);
+                    if (actor)
+                    {
+                        var entity = actor.mData;
+                        records.TryGetValue(entity, out var record);
+                        records[entity] = (record.count + 1, time + Mathf.Max(.01f, shot.repeatInterval));
+                        notify(actor, point, ++total);
+                        if (total >= (long)actorLimit * perActor)
+                        {
+                            stop = point;
+                            return actor;
+                        }
+                        from = point;
+                        cursorTime = time;
+                    }
+                    else
+                    {
+                        if (nextReady > end) return null;
+                        from = next;
+                        cursorTime = until;
+                    }
+                }
+            }
+        }
+
         private static IEnumerator Fly(SkillProjectile shot, EntityComponent caster, EntityComponent victim,
             IReadOnlyList<Entity> targets, HashSet<Entity> castHits, System.Action<Entity, Vector3, ProjectileContact> impact)
         {
@@ -222,6 +287,19 @@ namespace SoftKitty
             while (targets != null && cursor < targets.Count && targets[cursor] != victim.mData) cursor++;
             var visited = new HashSet<Entity>();
             ProjectileContact previousLeg = null;
+            int hitNumber = 0;
+            void RecordContact(EntityComponent actor, Vector3 at)
+            {
+                visited.Add(actor.mData);
+                castHits?.Add(actor.mData);
+                var effect = OriginalSkillVisualAction.Spawn(shot.impact, at, Quaternion.identity);
+                if (effect) effect.transform.localScale *= shot.impactScale;
+            }
+            var piercing = shot.pierce ? new PierceContacts(shot, (actor, at, number) =>
+            {
+                RecordContact(actor, at);
+                impact?.Invoke(actor.mData, at, new ProjectileContact(null, visited, null, number) { RollNumber = number });
+            }) : null;
             var muzzle = string.IsNullOrEmpty(shot.launchBone) ? OriginalSkillVisualAction.ActorRoot(caster.transform)
                 : OriginalSkillVisualAction.Anchor(caster, shot.launchBone);
             var hit = shot.IsDirectional ? null : string.IsNullOrEmpty(shot.targetBone) ? OriginalSkillVisualAction.ActorRoot(victim.transform)
@@ -249,12 +327,16 @@ namespace SoftKitty
             {
                 while (true)
                 {
-                    var query = new SkillProjectile.HitQuery(shot, source, victim, physics, visited);
+                    var query = new SkillProjectile.HitQuery(shot, source, victim, physics,
+                        piercing == null ? visited : null, accepts: piercing?.Accepts);
+                    EntityComponent Scan(Vector3 a, Vector3 b, float start, float finish, out Vector3 stop) =>
+                        piercing == null ? shot.Contact(query, a, b, facing, start, finish, out stop)
+                            : piercing.Scan(query, a, b, facing, start, finish, out stop);
                     var origin = point;
                     float referenceDistance = Vector3.Distance(origin, end);
                     float progress = 0, elapsed = 0, speed = shot.speed;
                     bool instant = !timed && !fromLaunch && speed <= 0;
-                    var contact = shot.Contact(query, point, instant ? end : point, facing, 0, 0, out var contactPoint);
+                    var contact = Scan(point, instant ? end : point, 0, 0, out var contactPoint);
                     while (!contact && !instant && progress < 1 && elapsed < stopTime && (timed || speed > 0 || canStartFromRest))
                     {
                         yield return null;
@@ -299,7 +381,7 @@ namespace SoftKitty
                             var next = trajectory.EvaluatePosition(segment, nextProgress);
                             var direction = fromLaunch ? next - point : end - point;
                             if (direction.sqrMagnitude > .000001f) facing = Quaternion.LookRotation(direction);
-                            contact = shot.Contact(query, point, next, facing, elapsed, elapsed + dt, out contactPoint);
+                            contact = Scan(point, next, elapsed, elapsed + dt, out contactPoint);
                             point = contact ? contactPoint : next;
                             elapsed += dt;
                             remaining -= dt;
@@ -310,21 +392,19 @@ namespace SoftKitty
                         if (trail) trail.transform.SetPositionAndRotation(point, facing);
                         if (tracking && elapsed >= shot.trackingTimeout - .000001f) break;
                     }
-                    if (!contact) break;
+                    if (!contact || piercing != null) break;
                     point = contactPoint;
                     if (bolt) bolt.transform.SetPositionAndRotation(point, facing);
                     if (trail) trail.transform.SetPositionAndRotation(point, facing);
-                    var effect = OriginalSkillVisualAction.Spawn(shot.impact, point, Quaternion.identity);
-                    if (effect) effect.transform.localScale *= shot.impactScale;
-                    visited.Add(contact.mData);
-                    castHits?.Add(contact.mData);
+                    RecordContact(contact, point);
+                    hitNumber++;
                     Entity nextTarget = targets != null && ++cursor < targets.Count ? targets[cursor] : null;
-                    var hitContext = new ProjectileContact(nextTarget, visited, targets);
+                    var hitContext = new ProjectileContact(nextTarget, visited, targets, hitNumber);
                     var completedLeg = contact == victim ? previousLeg : null;
                     hitContext.ArrivedVia = completedLeg?.RedirectNode;
                     hitContext.ArrivedViaTrigger = completedLeg?.RedirectTrigger;
                     var arrival = completedLeg?.OnNextHit;
-                    var nested = arrival == null ? null : new ProjectileContact(nextTarget, visited, targets);
+                    var nested = arrival == null ? null : new ProjectileContact(nextTarget, visited, targets, hitNumber);
                     impact?.Invoke(contact.mData, point, hitContext);
                     if (shot.IsDirectional) break;
                     arrival?.Invoke(contact.mData, point, nested);

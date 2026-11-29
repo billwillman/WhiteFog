@@ -26,10 +26,11 @@ namespace SoftKitty
                 if ((SkillPlayback.Style)IntValues[0] != SkillPlayback.Style.Direct) runtime.BeginTracedFlight(Uid);
                 if (SkillProjectile.IsImpactLaunch(this))
                 {
-                    ProjectileAction.LaunchImpact(this, skill, playback, runtime, source, recipient, (hit, point) =>
+                    ProjectileAction.LaunchImpact(this, skill, playback, runtime, source, recipient, (hit, point, ordinal) =>
                     {
                         var arrival = runtime.ForCast(null);
                         arrival.RootState.SetInvolvedEntity("Target", hit);
+                        if (ordinal > 0) arrival.SetContactKey(hit.CombatRandomId, ordinal);
                         playback.Schedule(Strike(playback, source, hit, arrival, true));
                     });
                     return;

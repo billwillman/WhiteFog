@@ -13,9 +13,12 @@ namespace SoftKitty
         internal string RedirectNode { get; private set; }
         internal string RedirectTrigger { get; private set; }
         internal string ArrivedVia, ArrivedViaTrigger;
+        internal readonly int Number;
+        internal int RollNumber;
         private readonly IReadOnlyList<Entity> targets;
-        internal ProjectileContact(Entity candidate, HashSet<Entity> visited, IReadOnlyList<Entity> targets)
+        internal ProjectileContact(Entity candidate, HashSet<Entity> visited, IReadOnlyList<Entity> targets, int number)
         {
+            Number = number;
             this.candidate = candidate;
             this.visited = visited;
             this.targets = targets;
