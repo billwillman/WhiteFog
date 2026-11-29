@@ -83,13 +83,19 @@ namespace SoftKitty
             {
                 var asset = SkillProjectile.AimRuleFor(node);
                 flightTargets = asset ? asset.settings?.PickForProjectile(source, state, matches) : null;
-                int slot = Mathf.Max(1, index) - 1;
-                return flightTargets != null && slot < flightTargets.Count ? SkillPlayback.FindActor(flightTargets[slot]) : null;
+                return SkillPlayback.FindActor(RosterTarget(flightTargets, Mathf.Max(1, index), node, state));
             }
             if (index > 0 && flightTargets != null)
-                target = index <= flightTargets.Count ? flightTargets[index - 1] : null;
+                target = RosterTarget(flightTargets, index, node, state);
             else if (index > 1)
                 target = null;
+            else if (index <= 0 && target != null)
+            {
+                // MCC can resolve an unknown UID to entity ID zero. An explicit aim must match its binding.
+                var input = node.inputPort[2].connectedNodes;
+                if (input.Count == 1 && input[0] is EntityClass binding && binding.Type == EntityType.Specified && binding.EntityUid != target.uid)
+                    return null;
+            }
             if (target == null || matches == null) return SkillPlayback.FindActor(target);
 
             // A wired aim can sit outside the cast roster. Check it as well, while preserving the original continuation order.
@@ -106,6 +112,20 @@ namespace SoftKitty
                 flightTargets = remaining;
             }
             return SkillPlayback.FindActor(target);
+        }
+
+        private static Entity RosterTarget(IReadOnlyList<Entity> targets, int ordinal, Action node, GraphRuntimeState state)
+        {
+            if (targets == null || targets.Count == 0) return null;
+            int index = ordinal - 1;
+            if (index < targets.Count) return targets[index];
+            return SkillProjectile.ShortfallFor(node) switch
+            {
+                SkillProjectile.RosterShortfall.Cycle => targets[index % targets.Count],
+                SkillProjectile.RosterShortfall.Last => targets[targets.Count - 1],
+                SkillProjectile.RosterShortfall.Random => targets[state.EventKey.With("projectileAimOverflow").With(node.Uid).Index(targets.Count)],
+                _ => null
+            };
         }
 
         private static System.Predicate<TargetCandidate> CompileAimConditions(List<SkillProjectile.AimCondition> conditions,

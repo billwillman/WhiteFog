@@ -102,6 +102,21 @@ function create(pkg, actors, notify=()=>{}) {
   const trackCastHits=[...graphs.values()].some(g=>g.selections?.length || [...g.nodes.values()].some(n=>n.aimRule?.maxTargets>0 || n.aimGates?.length));
   const main=graphs.get(pkg.entry), queue=[], shots=[], statuses=new Map();
   let now=0, castNo=0, order=0;
+  // Replay resets this skill instance. Only an actual random overflow advances its stream.
+  let aimRandomState=pkg.id>>>0;
+  function rosterTarget(targets, ordinal, shortfall){
+    if(!targets.length)return null;
+    const index=ordinal-1;
+    if(index<targets.length)return targets[index];
+    switch(shortfall){
+      case 1:return targets[index%targets.length];
+      case 2:return targets[targets.length-1];
+      case 3:
+        aimRandomState=(Math.imul(1664525,aimRandomState)+1013904223)>>>0;
+        return targets[Math.floor(aimRandomState/4294967296*targets.length)];
+      default:return null;
+    }
+  }
   const emit=(kind,c,n,detail={})=>notify({kind,cast:c.id,node:n?.id,elapsed:now-c.start,time:now,...detail});
   const find=(g,id)=>{const n=g.nodes.get(id);if(!n)throw Error('缺少节点 '+id);return n;};
   const links=(n,i)=>n.inputs[i]?.links||[];
@@ -339,9 +354,11 @@ function create(pkg, actors, notify=()=>{}) {
   }
   function launch(g,n,c){
     const caster=entity(g,links(n,1)[0],c);
-    let aimed=n.castTargetIndex>0?c.targets[n.castTargetIndex-1]:entity(g,links(n,2)[0],c);
     if(!live(caster))return;
-    if(n.aimRule?.maxTargets>0 || n.aimGates?.length){
+    const ruleAim=n.aimRule?.maxTargets>0;
+    let aimed;
+    if(!ruleAim)aimed=n.castTargetIndex>0?rosterTarget(c.targets,n.castTargetIndex,n.rosterShortfall):entity(g,links(n,2)[0],c);
+    if(ruleAim || n.aimGates?.length){
       const allowed=(n.aimGates||[]).map(gate=>gate.rule?.maxTargets>0 ? new Set(selectTargets(gate.rule,c)) : gate.filter);
       const eligible=actor=>allowed.every(gate=>{
         if(gate instanceof Set)return gate.has(actor);
@@ -349,9 +366,9 @@ function create(pkg, actors, notify=()=>{}) {
         const delta=sub(actor.position,c.eventPoint||caster.position), hp=actor.stats.hp??actor.maxHp;
         return matchesFilter(gate,c,actor,dot(delta,delta),hp>0?100*actor.stats.chp/hp:Infinity);
       });
-      if(n.aimRule?.maxTargets>0){
+      if(ruleAim){
         const targets=selectTargets(n.aimRule,c,eligible);
-        aimed=targets[Math.max(1,n.castTargetIndex)-1];c={...c,targets};
+        aimed=rosterTarget(targets,Math.max(1,n.castTargetIndex),n.rosterShortfall);c={...c,targets};
       }else{
         if(!aimed || !eligible(aimed))return;
         c={...c,targets:c.targets.filter(eligible)};

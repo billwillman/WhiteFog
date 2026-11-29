@@ -27,6 +27,8 @@ namespace SoftKitty
         public List<ProjectilePathPoint> pathPoints = new List<ProjectilePathPoint>();
         // Zero uses the entity connected to the action's target input.
         public int castTargetIndex;
+        public enum RosterShortfall { Skip, Cycle, Last, Random }
+        public RosterShortfall rosterShortfall;
         public SkillTargetRule aimRule;
         // Older assets inferred the source from the presence of aimRule.
         public enum AimSource { FromSavedRule, TargetInputOrCastList, SkillTree }
@@ -287,6 +289,7 @@ namespace SoftKitty
             RepeatInterval = 1L << 35,
             HitsPerActor = 1L << 36,
             AimSource = 1L << 37,
+            RosterShortfall = 1L << 38,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -313,6 +316,7 @@ namespace SoftKitty
             if ((fields & Field.SineAmplitude) != 0) sineAmplitude = source.sineAmplitude;
             if ((fields & Field.SineHalfWaves) != 0) sineHalfWaves = source.sineHalfWaves;
             if ((fields & Field.CastTargetIndex) != 0) castTargetIndex = source.castTargetIndex;
+            if ((fields & Field.RosterShortfall) != 0) rosterShortfall = source.rosterShortfall;
             if ((fields & Field.AimRule) != 0) aimRule = source.aimRule;
             if ((fields & Field.AimSource) != 0) aimSource = source.aimSource;
             if ((fields & Field.AimConditions) != 0) aimConditions = source.CopyAimConditions();
@@ -380,6 +384,9 @@ namespace SoftKitty
 
         public static int CastTargetIndexFor(Action node) =>
             (node.OverridesProjectileField(Field.CastTargetIndex) ? node.projectileOverrides : node.projectileSnap?.settings)?.castTargetIndex ?? 0;
+
+        public static RosterShortfall ShortfallFor(Action node) =>
+            (node.OverridesProjectileField(Field.RosterShortfall) ? node.projectileOverrides : node.projectileSnap?.settings)?.rosterShortfall ?? RosterShortfall.Skip;
 
         internal static bool CanFindOwnTarget(Action node) =>
             DirectionalFor(node) || AimRuleFor(node) || CastTargetIndexFor(node) > 0;

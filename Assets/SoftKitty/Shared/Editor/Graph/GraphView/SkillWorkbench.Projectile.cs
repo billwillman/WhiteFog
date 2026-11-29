@@ -179,14 +179,28 @@ namespace SoftKitty
 
         private const string AimSourceHelp = "沿用接入的目标或本次施法名单，或选择「技能树」让这一发按规则重新选人。";
         private static readonly string[] AimSources = { "目标输入或施法名单", "技能树" };
+        private static readonly string[] RosterShortfallOptions = { "人数不足时跳过", "从第 1 人循环", "选最后一人", "随机选一人" };
+
+        private static SkillProjectile.RosterShortfall RosterShortfallField(SkillProjectile.RosterShortfall current) =>
+            (SkillProjectile.RosterShortfall)SkillFieldHelp.Popup("名单人数不足时", (int)current, RosterShortfallOptions,
+                "指定序号有人时直接瞄准那个人。例如实际只有 A、B，第 3 枚可跳过、循环打 A、打最后的 B，或在 A、B 中随机选一人。名单为空时跳过。");
+
+        internal static void SetRosterShortfall(Action shot, SkillProjectile.RosterShortfall policy) =>
+            shot.SetProjectileOverride(ProjectileField.RosterShortfall, policy == shot.projectileSnap.settings.rosterShortfall
+                ? null : new SkillProjectile { rosterShortfall = policy });
+
+        private static void DrawRosterShortfall(Action shot, System.Action<System.Action> change)
+        {
+            if (SkillProjectile.CastTargetIndexFor(shot) <= 1) return;
+            var current = SkillProjectile.ShortfallFor(shot);
+            var picked = RosterShortfallField(current);
+            if (picked != current) change(() => SetRosterShortfall(shot, picked));
+        }
 
         internal static void SetProjectileAimSource(Action shot, bool skillTree)
         {
-            bool enteringTree = skillTree && !SkillProjectile.UsesAimRuleFor(shot);
             var source = skillTree ? SkillProjectile.AimSource.SkillTree : SkillProjectile.AimSource.TargetInputOrCastList;
             shot.SetProjectileOverride(ProjectileField.AimSource, new SkillProjectile { aimSource = source });
-            if (enteringTree && SkillProjectile.CastTargetIndexFor(shot) > (SkillProjectile.AimRuleFor(shot)?.settings?.Limit ?? 0))
-                SetAimSlot(shot, 0);
         }
 
         internal static void DrawProjectileAimSource(Action shot, System.Action<System.Action> change, bool compact = false)
@@ -197,7 +211,12 @@ namespace SoftKitty
             int source = compact ? EditorGUILayout.Popup(tree ? 1 : 0, AimSources)
                 : SkillFieldHelp.Popup("投射物瞄准目标", tree ? 1 : 0, AimSources, AimSourceHelp);
             if (source != (tree ? 1 : 0)) change(() => SetProjectileAimSource(shot, source == 1));
-            DrawProjectileAimRule(shot, change, compact);
+            if (SkillProjectile.UsesAimRuleFor(shot)) DrawProjectileAimRule(shot, change, compact);
+            else if (SkillProjectile.CastTargetIndexFor(shot) > 0)
+            {
+                EditorGUILayout.LabelField($"本次施法名单 · 第 {SkillProjectile.CastTargetIndexFor(shot)} 人");
+                DrawRosterShortfall(shot, change);
+            }
         }
 
         internal static void DrawProjectileAimRule(Action shot, System.Action<System.Action> change, bool compact = false)
@@ -231,10 +250,11 @@ namespace SoftKitty
             int limit = current.settings?.Limit ?? 0;
             if (limit > 1 || position > 1)
             {
-                int pickedSlot = SkillFieldHelp.DelayedIntField("规则名单第几人", position, "按规则排序后的序号取人。实际人数不足时跳过这一发。");
+                int pickedSlot = SkillFieldHelp.DelayedIntField("规则名单第几人", position, "按规则筛选和排序后的序号取人。");
                 if (pickedSlot != position) change(() => SetAimSlot(shot, Mathf.Clamp(pickedSlot, 1, Mathf.Max(1, limit))));
             }
-            if (position > limit)
+            DrawRosterShortfall(shot, change);
+            if (position > limit && SkillProjectile.ShortfallFor(shot) == SkillProjectile.RosterShortfall.Skip)
                 EditorGUILayout.HelpBox($"规则最多选 {limit} 人，取不到第 {position} 人。", MessageType.Warning);
         }
 
@@ -496,9 +516,12 @@ namespace SoftKitty
                 var config = effective ?? settings;
                 int limit = config.UsesAimRule ? config.aimRule?.settings?.Limit ?? 0 : castTargetLimit ?? int.MaxValue;
                 int slot = SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex,
-                    "0 沿用节点绑定，有投射物规则时取规则名单第一人。正数按序号取人，实际名单不足时跳过这一发。");
+                    "0 沿用节点绑定，有投射物规则时取规则名单第一人。正数按序号取人。选择第 2 人及以后，可设置人数不足时的处理。");
                 if (slot != shot.castTargetIndex) shot.castTargetIndex = Mathf.Clamp(slot, 0, limit);
             });
+            var aimConfig = effective ?? settings;
+            if (!directional && aimConfig.castTargetIndex > 1 && (!aimConfig.UsesAimRule || aimConfig.aimRule))
+                Row(ProjectileField.RosterShortfall, shot => shot.rosterShortfall = RosterShortfallField(shot.rosterShortfall));
             if (!directional) Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup("位移轨迹", (int)shot.trajectory, new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }, "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
             bool launchToTarget = !directional && (effective ?? settings).UsesLaunchDisplacement;
             if (directional) DrawTrajectoryValue("飞行路线", "沿出手方向直线飞行", "出手后转身不会改变已经发出的投射物。");

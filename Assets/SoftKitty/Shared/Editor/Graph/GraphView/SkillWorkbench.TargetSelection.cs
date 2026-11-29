@@ -56,7 +56,7 @@ namespace SoftKitty
                         bool hasList = (SkillProjectile.IsLaunch(hit) || SkillProjectile.IsImpactLaunch(hit)) &&
                             hit.projectileSnap && hit.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(hit) &&
                             !SkillProjectile.PiercesFor(hit);
-                        bool hasNext = hasList && limit > Mathf.Max(1, SkillProjectile.CastTargetIndexFor(hit));
+                        bool hasNext = hasList && CanAimBeforeLast(hit, limit);
                         available |= hasNext;
                         descriptions.Add(hit.Uid + (hasNext ? " 命中时按这枚投射物的名单取下一人" :
                             hasList ? " 的起始序号已到名单末尾，无法再取下一人" : " 的命中事件没有下一目标名单"));
@@ -81,6 +81,21 @@ namespace SoftKitty
         }
 
         private const int ListedTargetSlots = 12;
+
+        private static bool CanAimBeforeLast(Action shot, int limit)
+        {
+            int slot = Mathf.Max(1, SkillProjectile.CastTargetIndexFor(shot));
+            if (limit > slot) return true;
+            var policy = SkillProjectile.ShortfallFor(shot);
+            if (policy == SkillProjectile.RosterShortfall.Random) return limit >= 2 && slot > 2;
+            if (policy == SkillProjectile.RosterShortfall.Cycle)
+            {
+                // A shorter roster may wrap this aim to someone before its end.
+                for (int count = 2; count < slot && count <= limit; count++)
+                    if (slot % count != 0) return true;
+            }
+            return false;
+        }
 
         private static string SlotLabel(string roster, int slot) => $"{roster} · 第 {slot} 个目标";
 
@@ -122,10 +137,9 @@ namespace SoftKitty
                 }
                 if (!available)
                     EditorGUILayout.LabelField($"已存实体绑定「{savedRole}」在此上游不可用。当前按名单序号瞄准。", EditorStyles.wordWrappedMiniLabel);
-                if (limit < Mathf.Max(1, slot))
+                DrawRosterShortfall(shot, Change);
+                if (limit < slot && SkillProjectile.ShortfallFor(shot) == SkillProjectile.RosterShortfall.Skip)
                     EditorGUILayout.HelpBox($"{roster}最多选 {limit} 人，已配置的第 {Mathf.Max(1, slot)} 个目标不可用。", MessageType.Warning);
-                else
-                    EditorGUILayout.LabelField($"发射时取{roster}的第 {Mathf.Max(1, slot)} 人，人数不足时跳过这枚投射物。", EditorStyles.wordWrappedMiniLabel);
             }
             else if (!available)
                 EditorGUILayout.HelpBox($"已配置「{savedRole}」当前不可用。{source}。", MessageType.Warning);

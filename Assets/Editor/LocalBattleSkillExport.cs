@@ -51,6 +51,7 @@ public static class LocalBattleSkillExport
         public float hitDelay, flightSeconds, trackingTimeout;
         public bool followTarget;
         public int trajectory, progressMode, halfWaves, castTargetIndex;
+        public SkillProjectile.RosterShortfall rosterShortfall;
         public Vector3 amplitude;
         public List<ProjectilePathPoint> pathPoints;
         public Vector3 from, to, size, offset;
@@ -239,6 +240,7 @@ public static class LocalBattleSkillExport
                         throw new InvalidDataException(x.Uid + " 的 H5 追踪投射物尚未支持该轨迹或推进方式。");
                     n.trajectory = (int)shot.trajectory; n.progressMode = (int)shot.progressMode;
                     n.flightSeconds = shot.flightSeconds; n.castTargetIndex = shot.castTargetIndex;
+                    if (shot.castTargetIndex > 1) n.rosterShortfall = shot.rosterShortfall;
                     n.amplitude = shot.sineAmplitude; n.halfWaves = shot.sineHalfWaves; n.pathPoints = shot.pathPoints;
                     n.bone = shot.launchBone; n.targetBone = shot.targetBone;
                     n.fx = shot.prefab ? shot.prefab.name : ""; n.trail = shot.trail ? shot.trail.name : "";
