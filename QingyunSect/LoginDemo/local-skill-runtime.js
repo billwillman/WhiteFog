@@ -45,36 +45,47 @@ const math = {
 };
 // Modifiers belong to the receiver across skill packages. A replay replaces its stats object.
 const movementByStats=new WeakMap();
-const tagsByUnit=new WeakMap();
-let tagDefinitions, tagsById=new Map();
+let tagDefinitions, tagsById=new Map(), tagsByStorage=new Map();
 function tagDefinition(id){
   const definitions=scope.localBattleTagLibrary?.definitions;
   if(definitions!==tagDefinitions){
     tagDefinitions=definitions;
     tagsById=new Map((definitions||[]).map(tag=>[tag.Guid,tag]));
+    tagsByStorage=new Map((definitions||[]).map(tag=>[tag.MccKey||tag.Guid,tag]));
   }
   return tagsById.get(id);
 }
-function unitTags(actor,create=false){
-  let state=tagsByUnit.get(actor);
-  if(state && state.stats===actor.stats)return state.tags;
-  if(!create)return null;
-  state={stats:actor.stats,tags:new Set()};
-  tagsByUnit.set(actor,state);
-  return state.tags;
+function side(actor){
+  if(actor.tags?.includes('friendly'))return 1;
+  if(actor.tags?.includes('hostile'))return -1;
+  if(scope.localBattleTagLibrary?.units)return 0;
+  return actor.tags?.includes('Player')?1:actor.tags?.includes('Enemy')?-1:0;
 }
 function tagMatches(actor,query){
-  if(!actor || !query?.guid)return false;
+  if(!actor || !query)return false;
+  if(!query.guid && query.legacyKey)return !!query.exclude !== !!actor.tags?.includes(query.legacyKey);
   const wanted=tagDefinition(query.guid);
   if(!wanted)return false;
-  const held=unitTags(actor);
-  let found=held?.has(wanted.Guid)??false;
+  const held=actor.tags;
+  let found=held?.includes(wanted.MccKey||wanted.Guid)??false;
   if(held && !found && query.includeChildren){
     for(const id of held){
-      if(tagDefinition(id)?.Name.startsWith(wanted.Name+'.')){found=true;break;}
+      if(tagsByStorage.get(id)?.Name.startsWith(wanted.Name+'.')){found=true;break;}
     }
   }
   return query.exclude ? !found : found;
+}
+function acceptsContact(n,caster,actor,aimed){
+  if(n.recipients===0 ? actor!==aimed : actor===caster)return false;
+  if(!n.hitTagMode)return n.recipients===0||(n.tags||[]).some(t=>actor.tags.includes(t)||
+    (t==='Player'&&side(actor)===1)||(t==='Enemy'&&side(actor)===-1));
+  if(n.hitRelation && side(caster)*side(actor)!==(n.hitRelation===1?-1:1))return false;
+  if(n.hitTagMode===3)return true;
+  const filters=n.hitTagConditions||[];
+  return filters.length>0 && (n.hitTagMode===2?filters.every(q=>tagMatches(actor,q)):filters.some(q=>tagMatches(actor,q)));
+}
+function vacantTagSlot(key){
+  return '@unit-tag-empty/'+(key==='friendly'||key==='hostile'?'faction':'tag/'+encodeURIComponent(key))+'/';
 }
 function speed(actor){
   let result=actor.stats.speed??100;
@@ -117,8 +128,6 @@ function create(pkg, actors, notify=()=>{}) {
     }
   }
   function selectTargets(rule,c,extra) {
-    const side=actor=>actor.tags?.some(t=>t==='friendly'||t==='Player')?1:
-      actor.tags?.some(t=>t==='hostile'||t==='Enemy')?-1:0;
     const list=rule.sceneEnemies?actors.filter(actor=>side(c.caster)*side(actor)===-1):c.targets;
     const matches=[], seen=new Set();
     for(const actor of list){
@@ -173,6 +182,18 @@ function create(pkg, actors, notify=()=>{}) {
     if(n.op==='Trigger')return links(n,0).every(k=>condition(g,k,c));
     if(n.op==='CheckUnitTag')return tagMatches(entity(g,links(n,0)[0],c),
       {guid:n.strings[0],exclude:n.ints[0]===1,includeChildren:n.ints[1]===1});
+    if(n.op==='Tag'){
+      const tags=entity(g,links(n,0)[0],c)?.tags;
+      if(!tags)return false;
+      if(n.ints[0]===0)return n.strings.every(key=>!key||tags.includes(key));
+      const any=n.strings.some(key=>tags.includes(key));
+      return n.ints[0]===1?any:!any;
+    }
+    if(n.op==='TagCompare'){
+      const a=entity(g,links(n,0)[0],c)?.tags, b=entity(g,links(n,1)[0],c)?.tags, i=n.ints[0];
+      if(!a||!b||i<0||i>=a.length||i>=b.length)return false;
+      return n.ints[1]===0?a[i]===b[i]:a[i]!==b[i];
+    }
     if(n.op==='ConditionGroup'){
       const values=links(n,0).map(k=>condition(g,k,c));
       switch(n.key){
@@ -423,7 +444,7 @@ function create(pkg, actors, notify=()=>{}) {
     let best=null;
     if(hi>=lo && xyz(n.size).every(v=>v>0)){
       const eligible=actors.filter(actor=>!f.visited.has(actor)&&live(actor)&&(n.mask&(1<<actor.layer))&&
-        (n.recipients===0?actor===f.aimed:actor!==f.caster&&n.tags.some(t=>actor.tags.includes(t))));
+        acceptsContact(n,f.caster,actor,f.aimed));
       let begin=lo;
       while(eligible.length){
         let end=hi;
@@ -480,8 +501,18 @@ function create(pkg, actors, notify=()=>{}) {
       case 'Animation':emit('animation',c,n,{motion:n.motion,motionAsset:n.motionAsset,actor:entity(g,links(n,1)[0],c)});return;
       case 'SetUnitTag':{
         const actor=entity(g,links(n,1)[0],c), id=n.strings[0];
-        if(!actor||!tagDefinition(id))return;
-        if(n.ints[0]===1)unitTags(actor)?.delete(id);else unitTags(actor,true).add(id);
+        const def=tagDefinition(id);
+        if(!actor||!def)return;
+        const key=def.MccKey||def.Guid;
+        const tags=(actor.tags ??= []);
+        if(n.ints[0]===1){
+          for(let i=tags.length-1;i>=0;i--)if(tags[i]===key)tags[i]=vacantTagSlot(key)+actor.id+'/'+i;
+          while(tags.length&&tags[tags.length-1]?.startsWith('@unit-tag-empty/'))tags.pop();
+        } else if(!tags.includes(key)){
+          const slot=vacantTagSlot(key);
+          const i=tags.findIndex(t=>t?.startsWith(slot));
+          if(i<0)tags.push(key);else tags[i]=key;
+        }
         return;
       }
       case 'Effect':playEffect(g,n,c);return;

@@ -33,9 +33,9 @@ namespace SoftKitty
                 : string.IsNullOrEmpty(item.Description) ? item.Name : item.Name + " · " + item.Description;
         }
 
-        internal static string Field(Rect rect, string id)
+        internal static string Field(Rect rect, string id, string unregistered = null)
         {
-            if (!EditorGUI.DropdownButton(rect, new GUIContent(Label(id), "从全工程共享标签库选择，可在选择器中新建标签。"), FocusType.Keyboard)) return id;
+            if (!EditorGUI.DropdownButton(rect, new GUIContent(unregistered ?? Label(id), "从全工程共享标签库选择，可在选择器中新建标签。"), FocusType.Keyboard)) return id;
             var picker = ScriptableObject.CreateInstance<UnitTagPicker>();
             picker.titleContent = new GUIContent("选择 Unit Tag");
             picker.minSize = new Vector2(350, 320);
@@ -50,6 +50,19 @@ namespace SoftKitty
         {
             using (new SkillFieldHelp.Row("Tag", "选择共享标签库中的定义。改名或移动后仍引用同一个 Tag。"))
                 return Field(EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent("Tag")), id);
+        }
+
+        internal static string NativeFilter(string label, string key)
+        {
+            var library = GameplayTagData.Shared;
+            var current = library ? library.FromStorage(key) : null;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var rect = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label, "MCC 精确匹配此标签。"));
+                string selected = Field(rect, current?.Guid, current == null && !string.IsNullOrEmpty(key) ? key : null);
+                if (GUILayout.Button("清空", GUILayout.Width(44))) return "";
+                return selected != current?.Guid && library && library.Find(selected) is GameplayTagInfo tag ? tag.StorageKey : key;
+            }
         }
 
         internal static void Edit(GameplayTagData library, string undo, System.Action edit)

@@ -36,7 +36,8 @@ public static class LocalBattleSkillExport
     }
     [Serializable] private class Criterion { public string kind; public float threshold; public UnitTagQuery tag; }
     [Serializable] private class AimGate { public TargetQuery rule; public Criterion filter; }
-    [Serializable] private class SharedTags { public List<Taco.Gameplay.GameplayTagInfo> definitions; }
+    [Serializable] private class TagTemplate { public string uid; public string[] tags, models; }
+    [Serializable] private class SharedTags { public List<Taco.Gameplay.GameplayTagInfo> definitions; public TagTemplate[] units; }
     [Serializable] private class Stage { public string kind, formula; }
     [Serializable] private class Node
     {
@@ -55,6 +56,8 @@ public static class LocalBattleSkillExport
         public Vector3 from, to, size, offset;
         public int[] ints;
         public string[] strings, tags;
+        public int hitTagMode, hitRelation;
+        public UnitTagQuery[] hitTagConditions;
         public bool[] flags;
         public Stage[] stages;
         public List<SkillLevelTable.Row> levels;
@@ -107,14 +110,28 @@ public static class LocalBattleSkillExport
         string data = "window.localBattlePackages ??= {};\nwindow.localBattlePackages[" + pkg.id +
             "] = " + JsonUtility.ToJson(pkg) + ";\n";
         WritePackage(path, data);
+        WriteSharedIndex(folder);
+        OriginalSkillEditorExport.Export();
+        Debug.Log("已导出 H5 本地战斗包 " + path);
+    }
+
+    internal static void WriteSharedIndex(string folder)
+    {
         var ids = Directory.GetFiles(folder, "*.js").Select(Path.GetFileNameWithoutExtension)
             .Select(name => int.TryParse(name, out var id) ? id : 0).Where(id => id > 0).OrderBy(id => id);
         var catalog = Taco.Gameplay.GameplayTagData.Shared;
-        var tags = new SharedTags { definitions = catalog ? catalog.Definitions.ToList() : new List<Taco.Gameplay.GameplayTagInfo>() };
+        var models = AssetDatabase.FindAssets("t:SkillLibraryCharacter")
+            .Select(guid => AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(AssetDatabase.GUIDToAssetPath(guid)))
+            .Where(role => role && role.enemyPreviewModel && !string.IsNullOrEmpty(role.entityUid))
+            .ToLookup(role => role.entityUid, role => role.enemyPreviewModel.name);
+        var tags = new SharedTags {
+            definitions = catalog ? catalog.Definitions.ToList() : new List<Taco.Gameplay.GameplayTagInfo>(),
+            units = GameManager.EntityManagerData.EntityData.EntityList.Select(e => new TagTemplate {
+                uid = e.uid, tags = e.Tags.ToArray(), models = models[e.uid].Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray()
+            }).ToArray()
+        };
         WritePackage(Path.Combine(folder, "index.js"), "window.localBattleSkillIds = [" + string.Join(",", ids) +
             "];\nwindow.localBattleTagLibrary = " + JsonUtility.ToJson(tags) + ";\n");
-        OriginalSkillEditorExport.Export();
-        Debug.Log("已导出 H5 本地战斗包 " + path);
     }
 
     private static void WritePackage(string path, string data)
@@ -172,7 +189,8 @@ public static class LocalBattleSkillExport
         foreach (var x in root.Maths) Add(graph, x, "Math").key = x.Type.ToString();
         foreach (var x in root.Triggers) Add(graph, x, "Trigger");
         foreach (var x in root.Handlers) {
-            if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist" && x.ClassName != "CheckUnitTag") throw new InvalidDataException("未支持条件 " + x.ClassName);
+            if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist" && x.ClassName != "CheckUnitTag" &&
+                x.ClassName != "Tag" && x.ClassName != "TagCompare") throw new InvalidDataException("未支持条件 " + x.ClassName);
             var n = Add(graph, x, x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
         }
         foreach (var group in root.ConditionGroups) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
@@ -223,6 +241,7 @@ public static class LocalBattleSkillExport
                     n.speed = shot.speed; n.acceleration = shot.acceleration; n.from = shot.launchOffset; n.to = shot.impactOffset;
                     n.size = shot.hitBoxSize; n.offset = shot.hitBoxOffset; n.open = shot.hitBoxStart; n.window = shot.hitBoxSeconds;
                     n.mask = shot.hitLayers.value; n.recipients = (int)shot.hitRecipients; n.tags = shot.hitTags.ToArray();
+                    n.hitTagMode = (int)shot.hitTagMode; n.hitRelation = (int)shot.hitRelation; n.hitTagConditions = shot.hitTagConditions?.ToArray();
                     break;
                 case "FormulaImpact":
                     var calc = x.calculation;

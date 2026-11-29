@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using Taco.Gameplay;
 using UnityEngine;
 
@@ -10,44 +8,66 @@ namespace SoftKitty
     public struct UnitTagQuery
     {
         public string guid;
+        // Retains an exact pre-library collision filter if there is no matching definition.
+        public string legacyKey;
         public bool exclude, includeChildren;
         public bool Matches(Entity unit) => UnitGameplayTags.Matches(unit, this);
     }
 
     public static class UnitGameplayTags
     {
-        // MCC supplies the runtime Entity (including the copy for each multi-instance Unit).
-        private static ConditionalWeakTable<Entity, HashSet<string>> held = new ConditionalWeakTable<Entity, HashSet<string>>();
+        // Native TagCompare reads by index. Removing an interior tag must not shift later slots.
+        private const string VacantPrefix = "@unit-tag-empty/";
+        public static bool IsVacant(string value) => value != null && value.StartsWith(VacantPrefix, StringComparison.Ordinal);
+        private static string VacantSlot(string key)
+        {
+            // Native faction comparisons read a fixed slot even if the unit switches sides.
+            string slot = key == "friendly" || key == "hostile" ? "faction" : "tag/" + Uri.EscapeDataString(key ?? "");
+            return VacantPrefix + slot + "/";
+        }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetRuntimeState() => held = new ConditionalWeakTable<Entity, HashSet<string>>();
+        public static void RemoveAt(Entity unit, int index)
+        {
+            if (index == unit.Tags.Count - 1) unit.Tags.RemoveAt(index);
+            else unit.Tags[index] = VacantSlot(unit.Tags[index]) + Guid.NewGuid().ToString("N");
+            while (unit.Tags.Count > 0 && IsVacant(unit.Tags[unit.Tags.Count - 1])) unit.Tags.RemoveAt(unit.Tags.Count - 1);
+        }
 
         public static void Set(Entity unit, string guid, bool remove)
         {
-            if (unit == null || GameplayTagData.Shared?.Find(guid) == null) return;
+            var definition = GameplayTagData.Shared?.Find(guid);
+            if (unit == null || definition == null) return;
+            var key = definition.StorageKey;
             if (remove)
             {
-                if (held.TryGetValue(unit, out var tags)) tags.Remove(guid);
+                for (int i = unit.Tags.LastIndexOf(key); i >= 0; i = unit.Tags.LastIndexOf(key)) RemoveAt(unit, i);
             }
-            else held.GetOrCreateValue(unit).Add(guid);
+            else if (!unit.Tags.Contains(key))
+            {
+                string prefix = VacantSlot(key);
+                int vacant = unit.Tags.FindIndex(tag => tag != null && tag.StartsWith(prefix, StringComparison.Ordinal));
+                if (vacant < 0) unit.Tags.Add(key);
+                else unit.Tags[vacant] = key;
+            }
         }
 
         public static bool Matches(Entity unit, UnitTagQuery query)
         {
+            if (unit == null) return false;
+            if (string.IsNullOrEmpty(query.guid) && !string.IsNullOrEmpty(query.legacyKey))
+                return query.exclude != unit.hasMatchingTag(query.legacyKey);
             var library = GameplayTagData.Shared;
             var wanted = library ? library.Find(query.guid) : null;
-            if (unit == null || wanted == null) return false;
-            bool found = false;
-            if (held.TryGetValue(unit, out var tags))
+            if (wanted == null) return false;
+            bool found = unit.hasMatchingTag(wanted.StorageKey);
+            if (!found && query.includeChildren)
             {
-                found = tags.Contains(query.guid);
-                if (!found && query.includeChildren)
-                    foreach (var id in tags)
-                        if (library.Find(id) is GameplayTagInfo t && GameplayTagData.IsAtOrBelow(t.Name, wanted.Name))
-                        {
-                            found = true;
-                            break;
-                        }
+                foreach (var key in unit.Tags)
+                    if (library.FromStorage(key) is GameplayTagInfo t && GameplayTagData.IsAtOrBelow(t.Name, wanted.Name))
+                    {
+                        found = true;
+                        break;
+                    }
             }
             return query.exclude ? !found : found;
         }

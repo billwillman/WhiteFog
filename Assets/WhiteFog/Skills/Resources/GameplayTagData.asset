@@ -13,6 +13,21 @@ MonoBehaviour:
   m_Name: GameplayTagData
   m_EditorClassIdentifier:
   m_GameplayTagInfos:
+  - Name: Faction
+    Guid: b993681d-e085-4f51-91ab-8f5fd09893b8
+    Description: 阵营
+  - Name: Faction.Friendly
+    Guid: 7e93d9ae-1f00-41fc-93d2-f49a3056a815
+    Description: 友方阵营
+    MccKey: friendly
+  - Name: Faction.Hostile
+    Guid: 1b000b29-6385-45ef-b8d9-6cd8b9c302aa
+    Description: 敌方阵营
+    MccKey: hostile
+  - Name: Character
+    Guid: 0320a2b6-e60d-401d-bdfa-876733b3e645
+    Description: 角色
+    MccKey: character
   - Name: Attack
     Guid: bc3f013c-4453-410a-8e0b-5c61b9dc3a52
     Description: "\u653B\u51FB"

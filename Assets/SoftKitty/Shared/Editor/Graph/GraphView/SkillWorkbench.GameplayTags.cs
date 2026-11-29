@@ -9,16 +9,46 @@ namespace SoftKitty
 {
     public partial class SkillWorkbench
     {
-        private string selectedTag, tagSearch = "", tagPath = "", tagDescription = "", tagError;
+        private string selectedTag, tagSearch = "", tagPath = "", tagDescription = "", tagMccKey = "", tagError;
         private readonly HashSet<string> foldedTags = new HashSet<string>();
         private string[] tagReferences;
         private GUIStyle tagRowStyle;
+
+        private static void DrawRoleTags(EntityManagerObject db, Entity entity)
+        {
+            var library = GameplayTagData.Shared;
+            if (!library) return;
+            EditorGUILayout.LabelField("初始单位标签", EditorStyles.boldLabel);
+            for (int i = 0; i < entity.Tags.Count; i++)
+            {
+                string key = entity.Tags[i];
+                if (UnitGameplayTags.IsVacant(key)) continue;
+                var tag = library.FromStorage(key);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField("MCC 槽位 " + (i + 1), GUILayout.Width(80));
+                    if (tag == null) EditorGUILayout.LabelField(key, GUILayout.MaxWidth(120));
+                    string next = GameplayTagEditor.Field(EditorGUILayout.GetControlRect(), tag?.Guid);
+                    if (next != tag?.Guid && library.Find(next) is GameplayTagInfo picked && !entity.Tags.Contains(picked.StorageKey))
+                        EditRoleData(db, "替换单位标签", () => entity.Tags[i] = picked.StorageKey);
+                    if (GUILayout.Button("移除", GUILayout.Width(48)))
+                    {
+                        EditRoleData(db, "移除单位标签", () => UnitGameplayTags.RemoveAt(entity, i));
+                        break;
+                    }
+                }
+            }
+            string add = GameplayTagEditor.Field(EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent("添加单位标签")), null);
+            if (library.Find(add) is GameplayTagInfo newTag && !entity.Tags.Contains(newTag.StorageKey))
+                EditRoleData(db, "添加单位标签", () => UnitGameplayTags.Set(entity, add, false));
+        }
 
         private void SelectTag(GameplayTagInfo tag)
         {
             selectedTag = tag?.Guid;
             tagPath = tag?.Name ?? "";
             tagDescription = tag?.Description ?? "";
+            tagMccKey = "";
             tagError = null;
             tagReferences = null;
         }
@@ -85,6 +115,8 @@ namespace SoftKitty
                     EditorGUILayout.LabelField(current == null ? "新建 Tag" : "标签定义", EditorStyles.boldLabel);
                     tagPath = EditorGUILayout.TextField(new GUIContent("完整路径", "用点分隔父子层级。修改前缀会连同子树一起移动，原有引用保留。"), tagPath);
                     tagDescription = EditorGUILayout.TextField("中文说明", tagDescription);
+                    if (current == null)
+                        tagMccKey = EditorGUILayout.TextField(new GUIContent("已有 MCC 标签（选填）", "要让已有单位的字符串参与这条标签的父子匹配，可填写原标签，例如 elite。新标签留空。"), tagMccKey);
                     if (current != null) EditorGUILayout.SelectableLabel("ID  " + current.Guid, EditorStyles.miniLabel, GUILayout.Height(18));
                     if (GUILayout.Button(current == null ? "创建 Tag" : "保存定义"))
                     {
@@ -94,7 +126,7 @@ namespace SoftKitty
                             if (current == null && library.Definitions.Any(t => t.Name == path)) throw new ArgumentException("这个路径已有标签。");
                             GameplayTagEditor.Edit(library, "编辑 Tag 定义", () =>
                             {
-                                var item = current ?? library.AddPath(path);
+                                var item = current ?? library.AddPath(path, tagMccKey.Trim());
                                 library.Edit(item.Guid, path, tagDescription);
                                 SelectTag(item);
                             });
@@ -103,6 +135,7 @@ namespace SoftKitty
                     }
                     if (!string.IsNullOrEmpty(tagError)) EditorGUILayout.HelpBox(tagError, MessageType.Warning);
                     if (current == null) return;
+                    if (!string.IsNullOrEmpty(current.MccKey)) EditorGUILayout.LabelField("旧配置使用的 MCC 键", current.MccKey);
                     if (GUILayout.Button("新建子标签")) { SelectTag(null); tagPath = current.Name + "."; }
                     if (GUILayout.Button("查看引用")) tagReferences = FindTagReferences(library, current.Name);
                     if (tagReferences != null)
@@ -113,6 +146,8 @@ namespace SoftKitty
                     }
                     if (GUILayout.Button("删除标签及子标签"))
                     {
+                        if (library.Definitions.Any(t => !string.IsNullOrEmpty(t.MccKey) && GameplayTagData.IsAtOrBelow(t.Name, current.Name)))
+                        { tagError = "此项包含旧 MCC 配置仍使用的标签。"; return; }
                         tagReferences = FindTagReferences(library, current.Name);
                         if (tagReferences.Length > 0) tagError = "下列资源仍在使用这些标签，请先更换引用。";
                         else if (EditorUtility.DisplayDialog("删除 Tag", "删除 " + current.Name + " 及其子标签？", "删除", "取消"))
@@ -129,14 +164,14 @@ namespace SoftKitty
         {
             var ids = new HashSet<string>(library.Definitions.Where(t => GameplayTagData.IsAtOrBelow(t.Name, path)).Select(t => t.Guid));
             var paths = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (string type in new[] { "t:GraphObject", "t:SkillTargetRule", "t:SkillProjectileSnap" })
+            foreach (string type in new[] { "t:GraphObject", "t:SkillTargetRule", "t:SkillProjectileSnap", "t:EntityManagerObject" })
                 foreach (string guid in AssetDatabase.FindAssets(type))
                 {
                     string assetPath = AssetDatabase.GUIDToAssetPath(guid);
                     if (paths.Contains(assetPath)) continue;
                     foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(assetPath))
                     {
-                        if (!(obj is GraphObject || obj is SkillTargetRule || obj is SkillProjectileSnap)) continue;
+                        if (!(obj is GraphObject || obj is SkillTargetRule || obj is SkillProjectileSnap || obj is EntityManagerObject)) continue;
                         using (var serialized = new SerializedObject(obj))
                         {
                             var iterator = serialized.GetIterator();

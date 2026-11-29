@@ -162,13 +162,16 @@ try {
     return formation.map((slot,index)=>{
       const home=[slot.x,0,distance/2+slot.z];
       return {id:'EnemyBot'+String(++enemyCount).padStart(2,'0'),name:wave.model||wave.flock?.name||(index?'小雕 B':'小雕'),
-        rig:rigs.get(wave.model),slam:wave.slam,firstDive:slot.firstDive,home,position:[...home],forward:[0,0,-1],
+        model:wave.model,rig:rigs.get(wave.model),slam:wave.slam,firstDive:slot.firstDive,home,position:[...home],forward:[0,0,-1],
         hurtCenter:[0,wave.slam?1.15:1,0],hurtSize:wave.slam?[1.9,2.3,1.25]:[1.15,1.4,1.25],layer:0,tags:['Enemy']};
     });
   });
   const ally=companionRig?{id:'companion',name:trainingRules.companions[training.ally],rig:companionRig,size:1,
     position:[-1.65,0,hero.position[2]-.65],forward:[0,0,1],hurtCenter:[0,.9,0],hurtSize:[.75,1.6,.7],layer:0,tags:['Player']}:null;
   const actors=[hero,...groups.flat(),...(ally?[ally]:[])];
+  const units=window.localBattleTagLibrary?.units||[];
+  const tagTemplates=new Map(units.map(u=>[u.uid,u.tags]));
+  const modelTags=new Map(units.flatMap(u=>(u.models||[]).map(model=>[model,u.tags])));
   let waveIndex=0,enemies=groups[0],enemy=enemies[0],flock=waves[0].flock;
   const heads=[];
   if(formal){
@@ -587,7 +590,7 @@ try {
   }
   function select(pkg){
     current=pkg;
-    if(!formal){enemy.rig=rigs.get(pkg.enemyModel);enemy.name=pkg.enemyModel||'小雕';}
+    if(!formal){enemy.model=pkg.enemyModel;enemy.rig=rigs.get(pkg.enemyModel);enemy.name=pkg.enemyModel||'小雕';}
     const unitySpan=Math.max(enemy.rig||enemy.slam||party?.practice||flock?5.9:3.75,distance*.32+2.3);
     span=unitySpan/sceneFraction;
     $('skill-name').textContent=document.title=pkg.name;
@@ -604,6 +607,11 @@ try {
       enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp})),playerHp:hero.stats.chp});
   }
   function reset(){
+    actors.forEach(actor=>{
+      const template=modelTags.get(actor.model)||tagTemplates.get(actor.id)||(actor.id.startsWith('EnemyBot')&&tagTemplates.get('EnemyBot01'))
+        ||[actor===hero||actor===ally?'friendly':'hostile','character'];
+      actor.tags=[...template];
+    });
     ended=false;nextReady.clear();nextDamageLabel.clear();time=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
     hero.stats={atk:training.attack,def:5,chp:training.hp};
     hero.guardDamage=guardDamage;

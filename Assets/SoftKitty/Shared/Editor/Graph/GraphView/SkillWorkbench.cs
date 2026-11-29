@@ -262,7 +262,7 @@ namespace SoftKitty
             {
                 using (new EditorGUILayout.VerticalScope())
                 {
-                    DrawTimeline(root);
+                    DrawTimeline(root, sources);
                     if (!wide) DrawWorkspaceInspector(root, sources);
                 }
                 if (wide)
@@ -273,6 +273,12 @@ namespace SoftKitty
 
         private void DrawWorkspaceInspector(Root root, ILookup<string, NodeBase> sources)
         {
+            var branch = root.Branchs.Find(b => b.Uid == selection && b.Type == BranchType.Action);
+            if (branch != null)
+            {
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawActionBranch(root, branch, sources);
+                return;
+            }
             var selected = root.Actions.Find(x => x.Uid == selection);
             if (selected == null || IsSourceTime(selected))
             {
@@ -433,6 +439,7 @@ namespace SoftKitty
         {
             Undo.RegisterCompleteObjectUndo(graph, "编辑技能");
             write();
+            graph.InvalidateCompiledGraph();
             EditorUtility.SetDirty(graph);
             Repaint();
         }
@@ -510,7 +517,7 @@ namespace SoftKitty
             return c.ActiveFlow ? c.ActiveFlow.name : c.UsesLinkedAssets ? "节点内的公式" : "未绑定伤害流程";
         }
 
-        private void DrawTimeline(Root root)
+        private void DrawTimeline(Root root, ILookup<string, NodeBase> sources)
         {
             EditorGUILayout.Space();
             EditorGUILayout.BeginHorizontal();
@@ -523,6 +530,7 @@ namespace SoftKitty
             if (add)
             {
                 var menu = new GenericMenu();
+                AddBranchChoice(menu, root, 0);
                 menu.AddItem(new GUIContent("打断施法"), false, () => Change(() =>
                 {
                     var interrupt = AddAction(root, "Event", cursor);
@@ -535,7 +543,8 @@ namespace SoftKitty
             }
             EditorGUILayout.EndHorizontal();
             var rows = TimelineRows(root).ToList();
-            if (selection != root.Uid && !rows.Any(row => row.action.Uid == selection))
+            var branches = root.Branchs.Where(b => b.Type == BranchType.Action).ToList();
+            if (selection != root.Uid && !branches.Any(b => b.Uid == selection) && !rows.Any(row => row.action.Uid == selection))
                 selection = rows.FirstOrDefault(row => !IsSourceTime(row.action)).action?.Uid ?? root.Uid;
             var timed = rows.Where(row => row.start == root).Select(row => row.action).Distinct().ToArray();
             var motions = timed.ToDictionary(a => a, MotionTimeline);
@@ -545,6 +554,9 @@ namespace SoftKitty
             var ruler = TimelineLane(EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight));
             float step = TimelineTickStep(horizon, ruler.width);
             DrawTimelineRuler(ruler, horizon, step);
+            foreach (var branch in branches)
+                if (GUILayout.Toggle(selection == branch.Uid, BranchTimelineLabel(branch, sources), EditorStyles.miniButton))
+                    selection = branch.Uid;
 
             foreach (var (action, start, branch, depth) in rows)
             {
@@ -563,6 +575,7 @@ namespace SoftKitty
                 string detail = absolute ? origin : origin + " → " + delay;
                 string label = absolute ? $"{action.WaitTime:0.###} s　{ActionName(action)} · {action.Uid}" :
                     (parent == null ? "" : "↳ ") + HitActionLabel(action);
+                if (!string.IsNullOrEmpty(branch)) label = branch + " → " + label;
                 var timing = absolute ? motions[action] : null;
                 if (timing != null) label += " · " + TimingLabel(timing);
                 if (reference)
@@ -603,7 +616,7 @@ namespace SoftKitty
                     Repaint();
                 }
             }
-            if (rows.Count == 0) EditorGUILayout.HelpBox("将游标移到起始时间，点击「添加动作」。", MessageType.Info);
+            if (rows.Count == 0 && branches.Count == 0) EditorGUILayout.HelpBox("将游标移到起始时间，点击「添加动作」。", MessageType.Info);
         }
 
         private static string TimelineEventDetail(Root root, Action action)
@@ -642,7 +655,7 @@ namespace SoftKitty
                     {
                         var port = node.outputPort[p];
                         if (port.Type != "RootOut" && port.Type != "BranchOutAction") continue;
-                        string via = node is Branch ? (path.Length > 0 ? path + " → " : "") + node.Uid + (p == 0 ? " 成功" : " 失败") : path;
+                        string via = node is Branch ? (path.Length > 0 ? path + " → " : "") + node.Uid + (p == 0 ? " 成立时" : " 否则") : path;
                         for (int i = port.uid.Count - 1; i >= 0; i--)
                             if (nodes.TryGetValue(port.uid[i].Split('#')[0], out var target))
                                 pending.Push((target, via));
@@ -690,10 +703,7 @@ namespace SoftKitty
 
         internal static Handler AddCondition(Root root, string key)
         {
-            var trigger = new Trigger(root) { Position = new Vector2(-400, root.Triggers.Count * 300) };
-            root.Triggers.Add(trigger);
-            Wire(trigger, root, 0);
-            return AddHandler(root, trigger, key);
+            return AddHandler(root, AddEntryTrigger(root), key);
         }
 
         private static Handler AddHandler(Root root, NodeBase owner, string key, int port = 0)
@@ -736,7 +746,15 @@ namespace SoftKitty
         private void DrawEntryConditions(Root root, List<Trigger> triggers)
         {
             if (GUILayout.Button("添加技能入口条件")) ShowConditionMenu(key => AddCondition(root, key));
-            foreach (var trigger in triggers) DrawConditionLinks(root, trigger, 0);
+            if (GUILayout.Button("添加入口条件组")) Change(() => AddGroup(root, AddEntryTrigger(root), 0));
+            if (triggers.Count > 0)
+                EditorGUILayout.LabelField("施法入口每次尝试前都会清除条件记录。跨施法累计可使用角色的 Buff 层数。", EditorStyles.wordWrappedMiniLabel);
+            foreach (var trigger in triggers)
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    DrawConditionLinks(root, trigger, 0);
+                    DrawTriggerReset(root, trigger);
+                }
         }
 
         private void DrawActionConditions(Action action)
@@ -747,10 +765,11 @@ namespace SoftKitty
             EditorGUILayout.LabelField("动作前置条件 · " + count + " 项", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("每次执行前检查；全部满足才执行这一次。", EditorStyles.wordWrappedMiniLabel);
             if (GUILayout.Button("添加此动作的前置条件")) ShowConditionMenu(key => AddActionCondition(root, action, key));
+            if (GUILayout.Button("添加动作条件组")) Change(() => AddGroup(root, action, action.EnsureExecutionConditionPort()));
             if (port >= 0) DrawConditionLinks(root, action, port);
         }
 
-        private void DrawConditionLinks(Root root, NodeBase owner, int port)
+        private void DrawConditionLinks(Root root, NodeBase owner, int port, HashSet<ConditionGroup> ancestors = null, NodeBase context = null)
         {
             foreach (var link in owner.inputPort[port].uid.ToArray())
             {
@@ -776,10 +795,20 @@ namespace SoftKitty
                     {
                         if (handler.ClassName == "TagCompare")
                             EditorGUILayout.HelpBox("两名实体须在相同标签序号填写阵营值。同值表示同阵营，异值表示不同阵营。", MessageType.None);
-                        DrawEntityInputs(handler, 0, owner);
+                        DrawEntityInputs(handler, 0, context ?? owner);
                         DrawFields(handler, 0);
+                        DrawHandlerOutput(handler);
                     }
-                    else if (condition != null && GUILayout.Button("打开节点图编辑条件组")) MasterGraphWindow.OpenWindow(graph, condition.Uid);
+                    else if (condition is ConditionGroup nested)
+                    {
+                        ancestors ??= new HashSet<ConditionGroup>();
+                        if (ancestors.Add(nested))
+                        {
+                            DrawGroup(root, nested, ancestors, context ?? owner);
+                            ancestors.Remove(nested);
+                        }
+                        else EditorGUILayout.HelpBox("此连线形成循环，请删除循环连线。", MessageType.Error);
+                    }
                 }
             }
         }
@@ -848,10 +877,10 @@ namespace SoftKitty
             while (list.Count <= index) list.Add(value);
         }
 
-        private static void Wire(NodeBase from, NodeBase to, int input)
+        private static void Wire(NodeBase from, NodeBase to, int input, int output = 0)
         {
-            from.outputPort[0].uid.Add(to.Uid + "#" + input);
-            to.inputPort[input].uid.Add(from.Uid + "#0");
+            from.outputPort[output].uid.Add(to.Uid + "#" + input);
+            to.inputPort[input].uid.Add(from.Uid + "#" + output);
         }
 
         internal static string ActionName(Action action) =>
@@ -866,6 +895,8 @@ namespace SoftKitty
             EditorGUILayout.LabelField(ActionName(action) + " · " + action.Uid, EditorStyles.boldLabel);
             DrawEntityInputs(action, 1, action, executionSources);
             var sources = executionSources[action.Uid + "#0"];
+            foreach (var branch in sources.OfType<Branch>().Distinct())
+                if (GUILayout.Button("查看条件分支 · " + branch.Uid)) selection = branch.Uid;
             bool launch = SkillProjectile.IsLaunch(action);
             bool afterHit = false;
             foreach (var source in sources.Where(p => IsHitSource(p, graph)).Cast<Action>())
@@ -971,6 +1002,11 @@ namespace SoftKitty
                         DrawBinding(action, i + offset, label, help);
                         break;
                     case NodeInterfaceElementType.String_Variable:
+                        if (action.ClassName == "Tag")
+                        {
+                            EditValue(action.StringValues, i, "", value => GameplayTagEditor.NativeFilter(label, value));
+                            break;
+                        }
                         if (field.Uid == "gameplayTagGuid")
                         {
                             EditValue(action.StringValues, i, "", GameplayTagEditor.Field);

@@ -187,6 +187,12 @@ namespace SoftKitty
                                     newElement.Add(new IMGUIContainer(() => _data.StringValues[_index] = GameplayTagEditor.Field(_data.StringValues[_index])));
                                     break;
                                 }
+                                if (_data.ClassName == "Tag")
+                                {
+                                    newElement.Q<TextField>("Item").style.display = DisplayStyle.None;
+                                    newElement.Add(new IMGUIContainer(() => _data.StringValues[_index] = GameplayTagEditor.NativeFilter(label, _data.StringValues[_index])));
+                                    break;
+                                }
                                 newElement.Q<TextField>("Item").value = _data.StringValues[_index];
                                 newElement.Q<TextField>("Item").RegisterValueChangedCallback(x =>
                                 {

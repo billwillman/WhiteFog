@@ -79,6 +79,34 @@ namespace SoftKitty
         public enum HitRecipients { DesignatedTarget, FirstMatchingEntity }
         public HitRecipients hitRecipients;
         public List<string> hitTags = new List<string>();
+        public enum TagMatch { Legacy, Any, All, Unrestricted }
+        public enum Relation { Any, Enemy, Ally }
+        public TagMatch hitTagMode;
+        public Relation hitRelation;
+        public List<UnitTagQuery> hitTagConditions = new List<UnitTagQuery>();
+
+        public bool MatchesHitFilter(Entity source, Entity candidate)
+        {
+            if (candidate == null) return false;
+            if (hitTagMode == TagMatch.Legacy) return hitTags != null && candidate.hasMatchingTag(hitTags);
+            if (hitRelation != Relation.Any)
+            {
+                string enemy = SkillTargetSelection.EnemyTag(source);
+                if (enemy == null) return false;
+                if (hitRelation == Relation.Enemy ? !candidate.hasMatchingTag(enemy) :
+                    SkillTargetSelection.EnemyTag(candidate) != enemy) return false;
+            }
+            if (hitTagMode == TagMatch.Unrestricted) return true;
+            if (hitTagConditions == null || hitTagConditions.Count == 0) return false;
+            bool all = hitTagMode == TagMatch.All;
+            foreach (var query in hitTagConditions)
+            {
+                bool matches = query.Matches(candidate);
+                if (all && !matches) return false;
+                if (!all && matches) return true;
+            }
+            return all;
+        }
         public GameObject prefab, trail, impact;
         public string launchBone, targetBone;
         public Vector3 launchOffset, impactOffset;
@@ -98,7 +126,7 @@ namespace SoftKitty
             internal readonly PhysicsScene physics;
             private readonly Entity caster, aimed;
             private readonly EntityComponent aimActor;
-            private readonly List<string> allowedTags;
+            private readonly SkillProjectile projectile;
             private readonly HashSet<Entity> visited;
             internal readonly bool designated;
             private readonly bool enemiesOnly;
@@ -116,7 +144,7 @@ namespace SoftKitty
                 this.enemiesOnly = enemiesOnly || (shot != null && (shot.IsDirectional || shot.pierce) && shot.hitRecipients == HitRecipients.DesignatedTarget);
                 enemyTag = this.enemiesOnly ? SkillTargetSelection.EnemyTag(source) : null;
                 designated = !this.enemiesOnly && (shot == null || shot.hitRecipients == HitRecipients.DesignatedTarget);
-                allowedTags = shot?.hitTags;
+                projectile = shot;
             }
 
             internal bool AimIsLive => aimActor && aimActor.mData == aimed && IsLive(aimActor);
@@ -129,8 +157,10 @@ namespace SoftKitty
                 if (!actor || (designated && (actor != aimActor || actor.mData != aimed))) return null;
                 var entity = actor.mData;
                 if (entity == null || (visited != null && visited.Contains(entity)) || (accepts != null && !accepts(entity))) return null;
-                if (!designated && (entity == caster || (enemiesOnly ? enemyTag == null || !entity.hasMatchingTag(enemyTag)
-                    : allowedTags == null || !entity.hasMatchingTag(allowedTags)))) return null;
+                if (!designated && (entity == caster || enemiesOnly && (enemyTag == null || !entity.hasMatchingTag(enemyTag)))) return null;
+                bool legacyFilteredContact = !designated && !enemiesOnly;
+                if (projectile != null && (legacyFilteredContact || projectile.hitTagMode != TagMatch.Legacy) &&
+                    !projectile.MatchesHitFilter(caster, entity)) return null;
                 return IsLive(actor) ? actor : null;
             }
         }
@@ -291,7 +321,7 @@ namespace SoftKitty
             if ((fields & Field.Acceleration) != 0) acceleration = source.acceleration;
             if ((fields & Field.TrackingTimeout) != 0) trackingTimeout = source.trackingTimeout;
             if ((fields & Field.HitRecipients) != 0) hitRecipients = source.hitRecipients;
-            if ((fields & Field.HitTags) != 0) hitTags = source.hitTags == null ? new List<string>() : new List<string>(source.hitTags);
+            if ((fields & Field.HitTags) != 0) CopyHitTags(source);
             if ((fields & Field.HitBoxSize) != 0) hitBoxSize = source.hitBoxSize;
             if ((fields & Field.HitBoxStart) != 0) hitBoxStart = source.hitBoxStart;
             if ((fields & Field.HitBoxSeconds) != 0) hitBoxSeconds = source.hitBoxSeconds;
@@ -315,8 +345,16 @@ namespace SoftKitty
             var copy = (SkillProjectile)MemberwiseClone();
             copy.pathPoints = CopyPathPoints();
             copy.aimConditions = CopyAimConditions();
-            copy.hitTags = hitTags == null ? new List<string>() : new List<string>(hitTags);
+            copy.CopyHitTags(this);
             return copy;
+        }
+
+        private void CopyHitTags(SkillProjectile source)
+        {
+            hitTagMode = source.hitTagMode;
+            hitRelation = source.hitRelation;
+            hitTags = source.hitTags == null ? new List<string>() : new List<string>(source.hitTags);
+            hitTagConditions = source.hitTagConditions == null ? new List<UnitTagQuery>() : new List<UnitTagQuery>(source.hitTagConditions);
         }
 
         public static bool IsLaunch(Action node) => node.ClassName == "Projectile" ||

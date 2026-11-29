@@ -84,6 +84,7 @@ namespace SoftKitty
                 if (shared.Length > 0) EditorGUILayout.HelpBox("共用此实体配置的角色还有 " + string.Join("、", shared), MessageType.Info);
                 int level = Mathf.Max(0, EditorGUILayout.DelayedIntField("属性升级等级", entity.AttributesUpgradeLevel));
                 if (level != entity.AttributesUpgradeLevel) EditRoleData(db, "修改属性升级等级", () => entity.AttributesUpgradeLevel = level);
+                DrawRoleTags(db, entity);
                 EditorGUILayout.LabelField("初始属性", EditorStyles.boldLabel);
                 for (int i = 0; i < entity.Attributes.Count; i++)
                 {

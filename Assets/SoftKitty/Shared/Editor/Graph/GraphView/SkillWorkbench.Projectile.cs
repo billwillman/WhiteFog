@@ -72,7 +72,7 @@ namespace SoftKitty
             LayoutNodes(root).Select(LayoutRect).Concat(root.Notes.Select(n => new Rect(n.Position, n.Size)))
                 .Concat(root.Groups.Select(g => g.Position));
 
-        internal static Action AddConfiguredAction(Root root, string key, int stage, float time, Action after = null)
+        internal static Action AddConfiguredAction(Root root, string key, int stage, float time, NodeBase after = null, int output = 0)
         {
             bool placeGroup = after != null || key == "CappedHeal";
             var existing = placeGroup ? new HashSet<NodeBase>(LayoutNodes(root)) : null;
@@ -112,7 +112,7 @@ namespace SoftKitty
             if (SkillProjectile.IsLaunch(node)) node.requiresProjectileSnap = true;
             if (after != null)
             {
-                if (after.ClassName == "SelectTarget")
+                if (ExecutionOrigins(root, after).Any(a => a is Action { ClassName: "SelectTarget" }))
                 {
                     foreach (var port in node.inputPort.Where(p => p.Type == "EntityIn"))
                     {
@@ -121,10 +121,10 @@ namespace SoftKitty
                             bound.Type = EntityType.SelectedTarget;
                     }
                 }
-                after.EnsureArrivalPort();
+                if (after is Action parent) parent.EnsureArrivalPort();
                 root.outputPort[0].uid.Remove(node.Uid + "#0");
                 node.inputPort[0].uid.Remove(root.Uid + "#0");
-                Wire(after, node, 0);
+                Wire(after, node, 0, output);
             }
             if (placeGroup)
             {
@@ -134,7 +134,7 @@ namespace SoftKitty
             return node;
         }
 
-        private static void PlaceActionGroup(Action action, Action source, List<NodeBase> added, List<Rect> occupied)
+        private static void PlaceActionGroup(Action action, NodeBase source, List<NodeBase> added, List<Rect> occupied)
         {
             Vector2 offset = source == null
                 ? Vector2.up * (occupied.Max(r => r.yMax) + LayoutRowGap - added.Min(n => n.Position.y))
@@ -246,12 +246,15 @@ namespace SoftKitty
                 string aim = effective.EffectiveAim == SkillProjectile.FlightPath.FollowTarget
                     ? "飞行时跟随目标的位置。" : "朝出手时目标所在的位置飞。";
                 string contact = "只有碰到瞄准的角色才算命中，其他角色在路上也不会挡下这一发。";
-                if (effective.hitRecipients == SkillProjectile.HitRecipients.FirstMatchingEntity)
+                if (effective.hitRecipients == SkillProjectile.HitRecipients.FirstMatchingEntity && effective.hitTagMode == SkillProjectile.TagMatch.Legacy)
                 {
-                    string tags = string.Join("、", effective.hitTags.Where(t => !string.IsNullOrWhiteSpace(t)));
+                    string tags = string.Join("、", effective.hitTags.Where(t => !string.IsNullOrWhiteSpace(t))
+                        .Select(key => Taco.Gameplay.GameplayTagData.Shared?.FromStorage(key)?.Name ?? key));
                     contact = tags.Length == 0 ? "还没有填写可命中标签，这一发没有可命中的角色。" :
                         "沿途最先碰到且带有这些标签之一的角色会被击中：" + tags + "。";
                 }
+                else if (effective.hitRecipients == SkillProjectile.HitRecipients.FirstMatchingEntity)
+                    contact = "沿途碰到并通过碰撞过滤的角色会被击中。";
                 if (effective.IsDirectional)
                 {
                     from = effective.launchDirection == SkillProjectile.LaunchDirection.CasterForward ? "朝出手时角色的正前方" : "朝出手时挂点的正前方";
@@ -264,6 +267,8 @@ namespace SoftKitty
                     contact = $"沿途最多打 {Mathf.Max(1, effective.maxHitActors)} 个不同的{recipients}。";
                     contact += effective.repeatHits ? $"同一角色至少间隔 {Mathf.Max(.01f, effective.repeatInterval):0.##} 秒，每人最多 {Mathf.Max(2, effective.hitsPerActor)} 次。" : "每个角色只打一次。";
                 }
+                if (effective.hitTagMode != SkillProjectile.TagMatch.Legacy)
+                    contact += "接触时还会检查下方配置的阵营和标签条件。";
                 EditorGUILayout.LabelField(from + (!effective.IsDirectional && effective.aimConditions.Count > 0 ? $"还须同时满足 {effective.aimConditions.Count} 条附加条件。" : "") + aim + contact, EditorStyles.wordWrappedLabel);
             }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -478,28 +483,51 @@ namespace SoftKitty
 
         private static void DrawProjectileHitTags(SkillProjectile shot)
         {
-            using (new SkillFieldHelp.Row("可命中 MCC 实体标签", "「首个符合标签的受击体」模式使用此列表，请至少填写一个受击方标签。飞行时选择路径上第一个匹配任一标签的受击体。"))
-                EditorGUILayout.LabelField("可命中 MCC 实体标签（匹配任一项）");
-            for (int i = 0; i < shot.hitTags.Count; i++)
+            var mode = (SkillProjectile.TagMatch)SkillFieldHelp.Popup("碰撞时检查标签", (int)shot.hitTagMode,
+                new[] { "沿用可命中对象与原配置", "匹配任一条件", "匹配全部条件", "标签不限" },
+                "从共享标签库选择。每次接触检查实际碰到的角色；发射选目标只决定瞄准谁。");
+            if (mode != shot.hitTagMode)
             {
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    shot.hitTags[i] = EditorGUILayout.TextField(shot.hitTags[i]).Trim();
-                    SkillFieldHelp.Button("可命中标签", "填写受击方的 MCC 实体标签。列表中任一项匹配即可，预览中的敌人使用 hostile，主角使用 friendly。");
-                    if (GUILayout.Button("移除", GUILayout.Width(48)))
+                if (shot.hitTagMode == SkillProjectile.TagMatch.Legacy && shot.hitTagConditions.Count == 0)
+                    foreach (string key in shot.hitTags)
                     {
-                        shot.hitTags.RemoveAt(i--);
-                        GUI.changed = true;
+                        var tag = Taco.Gameplay.GameplayTagData.Shared?.FromStorage(key);
+                        shot.hitTagConditions.Add(tag == null ? new UnitTagQuery { legacyKey = key } : new UnitTagQuery { guid = tag.Guid });
                     }
+                shot.hitTagMode = mode;
+            }
+            if (mode == SkillProjectile.TagMatch.Legacy)
+            {
+                if (shot.hitRecipients == SkillProjectile.HitRecipients.FirstMatchingEntity)
+                {
+                    string old = string.Join("、", shot.hitTags.Select(k => Taco.Gameplay.GameplayTagData.Shared?.FromStorage(k)?.Name ?? k));
+                    EditorGUILayout.LabelField("原有过滤（任一匹配）", old.Length == 0 ? "列表为空，无法命中" : old);
+                }
+                return;
+            }
+            shot.hitRelation = (SkillProjectile.Relation)EditorGUILayout.Popup("受击者相对施法者", (int)shot.hitRelation,
+                new[] { "阵营不限", "敌方", "友方" });
+            if (mode == SkillProjectile.TagMatch.Unrestricted) return;
+            for (int i = 0; i < shot.hitTagConditions.Count; i++)
+            {
+                var row = shot.hitTagConditions[i];
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    if (!string.IsNullOrEmpty(row.legacyKey))
+                        EditorGUILayout.LabelField("原 MCC 标签（精确匹配）", row.legacyKey);
+                    var next = GameplayTagEditor.Field(row.guid);
+                    if (next != row.guid) { row.guid = next; row.legacyKey = null; }
+                    if (string.IsNullOrEmpty(row.legacyKey))
+                    {
+                        row.exclude = EditorGUILayout.Popup("判断", row.exclude ? 1 : 0, new[] { "包含", "不包含" }) == 1;
+                        row.includeChildren = EditorGUILayout.Toggle("包含子标签", row.includeChildren);
+                    }
+                    shot.hitTagConditions[i] = row;
+                    if (GUILayout.Button("移除此条件")) { shot.hitTagConditions.RemoveAt(i--); GUI.changed = true; }
                 }
             }
-            if (GUILayout.Button("添加可命中标签"))
-            {
-                shot.hitTags.Add("");
-                GUI.changed = true;
-            }
-            if (shot.hitRecipients == SkillProjectile.HitRecipients.FirstMatchingEntity && !shot.hitTags.Any(tag => !string.IsNullOrWhiteSpace(tag)))
-                EditorGUILayout.HelpBox("请填写受击方的 MCC 实体标签。预览场中，敌方为 hostile，主角为 friendly。", MessageType.Info);
+            if (GUILayout.Button("添加可命中标签")) { shot.hitTagConditions.Add(default); GUI.changed = true; }
+            if (shot.hitTagConditions.Count == 0) EditorGUILayout.HelpBox("尚无可命中的标签。添加条件，或选择「标签不限」。", MessageType.Info);
         }
 
         private static void DrawAimConditions(SkillProjectile shot)
@@ -599,7 +627,11 @@ namespace SoftKitty
                 {
                     string uid = link.Split('#')[0];
                     var child = graph.RootSet.Actions.Find(a => a.Uid == uid);
-                    if (child == null) { EditorGUILayout.LabelField("执行分支 " + uid); continue; }
+                    if (child == null)
+                    {
+                        if (GUILayout.Button("编辑条件分支 · " + uid)) selection = uid;
+                        continue;
+                    }
                     string label = HitActionLabel(child);
                     if (child.ClassName == "FormulaImpact")
                     {
@@ -637,13 +669,14 @@ namespace SoftKitty
         private void ShowHitActionMenu(Action source)
         {
             var menu = new GenericMenu();
+            AddBranchChoice(menu, source, 0);
             AddActionChoices(menu, (key, stage) =>
                 Change(() => selection = AddConfiguredAction(graph.RootSet, key, stage, 0, source).Uid),
                 CanContinueProjectile(graph.RootSet, source));
             menu.ShowAsContext();
         }
 
-        private static bool CanContinueProjectile(Root root, Action source)
+        private static bool CanContinueProjectile(Root root, NodeBase source)
         {
             var sources = ExecutionSources(root);
             var pending = new Stack<NodeBase>();
