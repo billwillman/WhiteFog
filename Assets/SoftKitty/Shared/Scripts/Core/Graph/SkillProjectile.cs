@@ -370,7 +370,11 @@ namespace SoftKitty
         public static bool PiercesFor(Action node) =>
             (node.OverridesProjectileField(Field.Pierce) ? node.projectileOverrides : node.projectileSnap?.settings)?.pierce == true;
 
-        internal static bool CanFindOwnTarget(Action node) => DirectionalFor(node) || AimRuleFor(node);
+        public static int CastTargetIndexFor(Action node) =>
+            (node.OverridesProjectileField(Field.CastTargetIndex) ? node.projectileOverrides : node.projectileSnap?.settings)?.castTargetIndex ?? 0;
+
+        internal static bool CanFindOwnTarget(Action node) =>
+            DirectionalFor(node) || AimRuleFor(node) || CastTargetIndexFor(node) > 0;
 
         public static SkillTargetRule AimRuleFor(Action node) =>
             node.OverridesProjectileField(Field.AimRule) ? node.projectileOverrides?.aimRule : node.projectileSnap ? node.projectileSnap.settings?.aimRule : null;

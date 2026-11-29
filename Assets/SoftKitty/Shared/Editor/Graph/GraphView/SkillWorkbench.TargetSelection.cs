@@ -14,8 +14,12 @@ namespace SoftKitty
 
         // Branches forward the incoming entities. Selection only replaces SelectedTarget.
         // Contact and settlement events start a new context with the victim as Target.
-        internal static string TargetSourceText(GraphObject skill, NodeBase owner, ILookup<string, NodeBase> sources, bool selected)
+        internal static string TargetSourceText(GraphObject skill, NodeBase owner, ILookup<string, NodeBase> sources,
+            EntityType role, out bool available)
         {
+            bool selected = role == EntityType.SelectedTarget;
+            bool next = role == EntityType.NextCastTarget;
+            available = false;
             var descriptions = new List<string>();
             var visited = new HashSet<NodeBase>();
             var pending = new Queue<NodeBase>();
@@ -31,17 +35,135 @@ namespace SoftKitty
                 var parent = pending.Dequeue();
                 if (!visited.Add(parent)) continue;
                 if (parent is Root)
-                    descriptions.Add(selected ? "这条施法入口没有执行「选择目标」动作" : skill.castWithoutTarget ? "直接出招，本次没有主目标" : skill.primaryTargetRule ? "「" + skill.primaryTargetRule.name + "」选出的第一人" : BattleTargetDefault);
+                {
+                    available |= !selected && !next && !skill.castWithoutTarget && skill.EffectiveTargetRule;
+                    descriptions.Add(next ? "施法入口尚未发生投射物命中，无法取得命中名单的下一人" :
+                        selected ? "这条施法入口没有执行「选择目标」动作" : skill.castWithoutTarget ? "直接出招，本次没有主目标" :
+                        skill.primaryTargetRule ? "「" + skill.primaryTargetRule.name + "」选出的第一人" : BattleTargetDefault);
+                }
                 else if (parent is Action action && action.ClassName == "SelectTarget" && selected)
+                {
+                    available |= action.EffectiveSelection != null;
                     descriptions.Add(SelectionDescription(action));
+                }
+                else if (next && parent is Action { ClassName: "RedirectProjectile" })
+                    TraceInputs(parent); // The next leg still uses the original projectile's ordered list.
                 else if (parent is Action hit && hit.ClassName != "SelectTarget" && IsHitSource(hit, skill))
+                {
+                    if (next)
+                    {
+                        int limit = SkillProjectile.AimRuleFor(hit) is SkillTargetRule aim ? aim.settings?.Limit ?? 0 : skill.CastTargetLimit;
+                        bool hasList = (SkillProjectile.IsLaunch(hit) || SkillProjectile.IsImpactLaunch(hit)) &&
+                            hit.projectileSnap && hit.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(hit) &&
+                            !SkillProjectile.PiercesFor(hit);
+                        bool hasNext = hasList && limit > Mathf.Max(1, SkillProjectile.CastTargetIndexFor(hit));
+                        available |= hasNext;
+                        descriptions.Add(hit.Uid + (hasNext ? " 命中时按这枚投射物的名单取下一人" :
+                            hasList ? " 的起始序号已到名单末尾，无法再取下一人" : " 的命中事件没有下一目标名单"));
+                        continue;
+                    }
+                    available |= !selected;
                     descriptions.Add(selected ? hit.Uid + " 命中后尚未重新选目标" :
                         hit.EmitsSettledHit ? hit.Uid + " 刚判定命中的角色" :
                         (hit.ClassName == "BoneHitbox" ? "骨骼命中盒 " : hit.ClassName == "OriginalSkillVisual" && !SkillProjectile.IsLaunch(hit) ? "轨道特效 " : "投射物 ") +
                         hit.Uid + " 刚碰到的角色");
+                }
                 else TraceInputs(parent);
             }
             return descriptions.Count == 0 ? "未找到触发此动作的连线" : string.Join(" / ", descriptions.Distinct());
+        }
+
+        internal static void SetAimSlot(Action shot, int slot)
+        {
+            if (SkillProjectile.CastTargetIndexFor(shot) == slot) return;
+            shot.SetProjectileOverride(SkillProjectile.Field.CastTargetIndex, slot == shot.projectileSnap.settings.castTargetIndex
+                ? null : new SkillProjectile { castTargetIndex = slot });
+        }
+
+        private const int ListedTargetSlots = 12;
+
+        private static string SlotLabel(string roster, int slot) => $"{roster} · 第 {slot} 个目标";
+
+        private void DrawEntityRole(EntityClass entity, string label, string help, NodeBase owner,
+            ILookup<string, NodeBase> sources, Action shot)
+        {
+            var aim = shot == null ? null : SkillProjectile.AimRuleFor(shot);
+            int limit = aim ? aim.settings?.Limit ?? 0 : graph.CastTargetLimit;
+            int slot = shot == null ? 0 : SkillProjectile.CastTargetIndexFor(shot);
+            string roster = aim ? "投射物规则名单" : "本次施法名单";
+            bool usesRoster = aim || slot > 0;
+            var role = entity.Type;
+            bool contextRole = role == EntityType.Target || role == EntityType.NextCastTarget || role == EntityType.SelectedTarget;
+            bool available = true;
+            string source = contextRole ? TargetSourceText(graph, owner, sources, role, out available) : "";
+            int roleIndex = Array.IndexOf(EntityRoleValues, (int)role);
+            string savedRole = roleIndex >= 0 ? EntityRoleLabels[roleIndex] : role.ToString();
+            string active = usesRoster ? SlotLabel(roster, Mathf.Max(1, slot)) : role == EntityType.Target && available ? source : savedRole;
+            if (!usesRoster && !available) active += "（当前不可用）";
+            using (new SkillFieldHelp.Row(label, help))
+            {
+                var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
+                if (EditorGUI.DropdownButton(field, new GUIContent(active), FocusType.Keyboard))
+                    EntityRoleMenu(entity, owner, sources, shot, aim, roster, limit, slot).DropDown(field);
+            }
+            if (usesRoster)
+            {
+                if (slot > ListedTargetSlots && limit > ListedTargetSlots)
+                {
+                    int ordinal = SkillFieldHelp.DelayedIntField("目标序号", slot, $"有效范围为 1 至 {limit}。");
+                    if (ordinal != slot) Change(() => SetAimSlot(shot, Mathf.Clamp(ordinal, 1, limit)));
+                }
+                if (!available)
+                    EditorGUILayout.LabelField($"已存实体绑定「{savedRole}」在此上游不可用。当前按名单序号瞄准。", EditorStyles.wordWrappedMiniLabel);
+                if (limit < Mathf.Max(1, slot))
+                    EditorGUILayout.HelpBox($"{roster}最多选 {limit} 人，已配置的第 {Mathf.Max(1, slot)} 个目标不可用。", MessageType.Warning);
+                else
+                    EditorGUILayout.LabelField($"发射时取{roster}的第 {Mathf.Max(1, slot)} 人，人数不足时跳过这枚投射物。", EditorStyles.wordWrappedMiniLabel);
+            }
+            else if (!available)
+                EditorGUILayout.HelpBox($"已配置「{savedRole}」当前不可用。{source}。", MessageType.Warning);
+            else if (role == EntityType.SelectedTarget || source.Contains(" / "))
+                EditorGUILayout.LabelField(source, EditorStyles.wordWrappedLabel);
+        }
+
+        private GenericMenu EntityRoleMenu(EntityClass entity, NodeBase owner, ILookup<string, NodeBase> sources,
+            Action shot, SkillTargetRule aim, string roster, int limit, int slot)
+        {
+            bool usesRoster = aim || slot > 0;
+            var menu = new GenericMenu();
+            if (!aim)
+            {
+                for (int i = 0; i < EntityRoleValues.Length; i++)
+                {
+                    var choice = (EntityType)EntityRoleValues[i];
+                    var text = EntityRoleLabels[i];
+                    if (choice == EntityType.Target || choice == EntityType.SelectedTarget || choice == EntityType.NextCastTarget)
+                    {
+                        var description = TargetSourceText(graph, owner, sources, choice, out bool valid);
+                        if (!valid) continue;
+                        if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
+                    }
+                    menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && entity.Type == choice, () => Change(() =>
+                    {
+                        if (shot != null) SetAimSlot(shot, 0);
+                        entity.Type = choice;
+                    }));
+                }
+            }
+            if (shot != null && limit > 0)
+            {
+                if (!aim) menu.AddSeparator("");
+                for (int i = 1; i <= Mathf.Min(limit, ListedTargetSlots); i++)
+                {
+                    int ordinal = i;
+                    menu.AddItem(new GUIContent(SlotLabel(roster, i)), usesRoster && Mathf.Max(1, slot) == i,
+                        () => Change(() => SetAimSlot(shot, ordinal)));
+                }
+                if (limit > ListedTargetSlots)
+                    menu.AddItem(new GUIContent(roster + " · 其他序号"), slot > ListedTargetSlots,
+                        () => Change(() => SetAimSlot(shot, Mathf.Max(ListedTargetSlots + 1, Mathf.Min(slot, limit)))));
+            }
+            return menu;
         }
 
         private static string SelectionDescription(Action action)

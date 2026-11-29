@@ -1114,25 +1114,14 @@ namespace SoftKitty
             }
             if (entity != null)
             {
-                string[] roles = EntityRoleLabels;
-                string targetSource = null;
-                if (owner != null)
+                var projectile = index == 2 && a is Action candidate && (SkillProjectile.IsLaunch(candidate) || SkillProjectile.IsImpactLaunch(candidate))
+                    && candidate.projectileSnap && candidate.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(candidate) ? candidate : null;
+                DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet), projectile);
+                if (entity.Type == EntityType.Specified)
                 {
-                    targetSource = TargetSourceText(graph, owner, sources, false);
-                    roles = (string[])EntityRoleLabels.Clone();
-                    roles[Array.IndexOf(EntityRoleValues, (int)EntityType.Target)] = targetSource.Contains(" / ") ? "由本次触发的分支决定" : targetSource;
-                    if (graph.EffectiveTargetRule)
-                        help += " 施法前按「" + graph.EffectiveTargetRule.name + "」选出名单，第一人是主目标。";
-                }
-                var type = (EntityType)SkillFieldHelp.IntPopup(label, (int)entity.Type, roles, EntityRoleValues, help);
-                if (type != entity.Type) Change(() => entity.Type = type);
-                if (type == EntityType.SelectedTarget && owner != null)
-                    EditorGUILayout.LabelField(TargetSourceText(graph, owner, sources, true), EditorStyles.wordWrappedLabel);
-                if (type == EntityType.Target && targetSource != null && targetSource.Contains(" / "))
-                    EditorGUILayout.LabelField(targetSource, EditorStyles.wordWrappedLabel);
-                if (type == EntityType.Specified)
-                {
-                    string id = SkillFieldHelp.DelayedTextField("实体 UID", entity.EntityUid, "填写 MCC 实体库中的唯一标识。选择「指定」实体时，运行时按这个标识查找对象。");
+                    bool usesRoster = projectile != null && (SkillProjectile.CastTargetIndexFor(projectile) > 0 || SkillProjectile.AimRuleFor(projectile));
+                    using var disabled = new EditorGUI.DisabledScope(usesRoster);
+                    string id = SkillFieldHelp.DelayedTextField(usesRoster ? "已存实体 UID（当前按名单瞄准）" : "实体 UID", entity.EntityUid, "填写 MCC 实体库中的唯一标识。选择「指定」实体时，运行时按这个标识查找对象。");
                     if (id != entity.EntityUid) Change(() => entity.EntityUid = id);
                 }
             }
@@ -1157,15 +1146,6 @@ namespace SoftKitty
                 }
             }
             else using (new SkillFieldHelp.Row(label, help)) EditorGUILayout.LabelField(label, uid == null ? "未连接 · 可在节点图接线" : "来自节点 " + uid + " · 在节点图查看连线");
-            if (index == 2 && a is Action shot && (SkillProjectile.IsLaunch(shot) || SkillProjectile.IsImpactLaunch(shot)))
-            {
-                var config = shot.OverridesProjectileField(SkillProjectile.Field.CastTargetIndex) ? shot.projectileOverrides : shot.projectileSnap?.settings;
-                int slot = config?.castTargetIndex ?? 0;
-                var aimRule = SkillProjectile.AimRuleFor(shot);
-                if (aimRule) EditorGUILayout.HelpBox($"这发从「{aimRule.name}」选出的合格名单中瞄准第 {Mathf.Max(1, slot)} 人。", MessageType.None);
-                else if (slot > 0) EditorGUILayout.HelpBox($"这发优先瞄准施法名单中的第 {slot} 个角色。" +
-                    (slot == 1 ? "没有传入名单时，使用上面的目标。" : "名单中没有这个角色时，这一发会跳过。"), MessageType.Info);
-            }
         }
 
         private void DrawPlayTest()

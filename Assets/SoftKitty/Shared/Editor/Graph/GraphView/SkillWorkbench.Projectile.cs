@@ -318,7 +318,7 @@ namespace SoftKitty
                             Change(() => node.SetProjectileOverride(field, null));
                         }
                     }
-                }, effective);
+                }, effective, graph.CastTargetLimit);
             }
         }
 
@@ -379,7 +379,8 @@ namespace SoftKitty
         }
 
         internal static void DrawProjectileSettings(SkillProjectile settings,
-            System.Action<ProjectileField, System.Action<SkillProjectile>> drawField = null, SkillProjectile effective = null)
+            System.Action<ProjectileField, System.Action<SkillProjectile>> drawField = null, SkillProjectile effective = null,
+            int? castTargetLimit = null)
         {
             void Row(ProjectileField field, System.Action<SkillProjectile> draw)
             {
@@ -403,7 +404,14 @@ namespace SoftKitty
             Row(ProjectileField.LaunchOffset, shot => shot.launchOffset = SkillFieldHelp.Vector3Field("发射偏移（角色局部）", shot.launchOffset, "在发射挂点上，按施法者自身朝向移动起点。X、Y、Z 分别对应角色的右方、上方、前方，单位为米。"));
             if (!directional) Row(ProjectileField.TargetBone, shot => shot.targetBone = SkillFieldHelp.TextField("目标挂点", shot.targetBone ?? "", "在被瞄准角色的模型中查找这个名字的骨骼或子物体，将其作为飞行终点的参考位置。"));
             if (!directional) Row(ProjectileField.ImpactOffset, shot => shot.impactOffset = SkillFieldHelp.Vector3Field("目标偏移（角色局部）", shot.impactOffset, "从目标挂点出发，按目标自身朝向偏移飞行终点。X、Y、Z 分别对应右、上、前，单位为米。"));
-            if (!directional) Row(ProjectileField.CastTargetIndex, shot => shot.castTargetIndex = Mathf.Max(0, SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex, "有飞行物规则时，0 或 1 取规则名单第一人，2 取第二人。沿用原方式时，0 取接入的目标，正数取原施法名单的对应角色。没有合格目标时跳过这一发。")));
+            if (!directional) Row(ProjectileField.CastTargetIndex, shot =>
+            {
+                var rule = (effective ?? settings).aimRule;
+                int limit = rule ? rule.settings?.Limit ?? 0 : castTargetLimit ?? int.MaxValue;
+                int slot = SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex,
+                    "0 沿用节点绑定，有投射物规则时取规则名单第一人。正数按序号取人，实际名单不足时跳过这一发。");
+                if (slot != shot.castTargetIndex) shot.castTargetIndex = Mathf.Clamp(slot, 0, limit);
+            });
             if (!directional) Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup("位移轨迹", (int)shot.trajectory, new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }, "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
             bool launchToTarget = !directional && (effective ?? settings).UsesLaunchDisplacement;
             if (directional) DrawTrajectoryValue("飞行路线", "沿出手方向直线飞行", "出手后转身不会改变已经发出的投射物。");

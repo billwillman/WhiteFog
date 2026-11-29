@@ -75,9 +75,7 @@ namespace SoftKitty
                 flightTargets = null;
                 return null;
             }
-            var config = node.OverridesProjectileField(SkillProjectile.Field.CastTargetIndex)
-                ? node.projectileOverrides : node.projectileSnap ? node.projectileSnap.settings : null;
-            int index = config?.castTargetIndex ?? 0;
+            int index = SkillProjectile.CastTargetIndexFor(node);
             flightTargets = state.orderedTargets;
             var conditions = SkillProjectile.AimConditionsFor(node);
             var matches = CompileAimConditions(conditions, source, state);
