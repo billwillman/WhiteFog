@@ -101,12 +101,27 @@ namespace SoftKitty
             demoQueued = false;
             demoResult = null;
             lastCaster = lastReceiver = null;
-            GUI.FocusControl(null);
+            if (Event.current != null) GUI.FocusControl(null);
+        }
+
+        private void OnConfigurationChanged()
+        {
+            SelectGraph(null);
+            library = projectSkills = null;
+            libraryCharacters = null;
+            selectedLibraryCharacter = null;
+            selectedBuffUid = attributeUid = null;
+            filter = characterFilter = tagSearch = "";
+            SelectTag(null);
+            ResetAttributeReview();
+            page = 0;
+            Repaint();
         }
 
         private void OnProjectChange() { projectSkills = null; library = null; libraryCharacters = null; RefreshMotionTimings(); }
         private void OnEnable()
         {
+            GameSkillContentEditor.ConfigurationChanged += OnConfigurationChanged;
             Undo.undoRedoPerformed += RefreshMotionTimings;
             Undo.postprocessModifications += OnMotionAssetEdited;
             EditorApplication.update += UpdateDemoPreview;
@@ -114,6 +129,7 @@ namespace SoftKitty
         }
         private void OnDisable()
         {
+            GameSkillContentEditor.ConfigurationChanged -= OnConfigurationChanged;
             ReleasePreviewCamera();
             Undo.undoRedoPerformed -= RefreshMotionTimings;
             Undo.postprocessModifications -= OnMotionAssetEdited;
@@ -126,16 +142,24 @@ namespace SoftKitty
         {
             DrawContentPicker();
             if (!GameSkillPaths.Current)
-                EditorGUILayout.HelpBox("首次设置时，拖入本工程已有的游戏技能路径总配置，或点「新建配置」。新建时会同时创建标签库，内含 MCC 的友方、敌方和角色标签。", MessageType.Info);
+            {
+                EditorGUILayout.HelpBox("首次使用请点「新建配置」，保存到游戏内容目录。已有配置可直接拖入上方引用框，或点右侧小圆圈选取。", MessageType.Info);
+                return;
+            }
             using (new EditorGUILayout.HorizontalScope())
             {
                 page = GUILayout.Toolbar(page, Pages, GUILayout.Height(26));
                 if (GUILayout.Button("制作流程", GUILayout.Width(80), GUILayout.Height(26)))
                     SkillProductionGuideWindow.Open();
             }
-            if (GameSkillPaths.Current && !GameSkillPaths.Current.mccSettings && page != 6)
+            if (!GameSkillPaths.Current.mccSettings && page != 6)
             {
                 EditorGUILayout.HelpBox("当前配置还缺少 MCC 数据设置。点击「查看配置」绑定包含属性库、实体库和 Buff 库的设置资产。", MessageType.Info);
+                return;
+            }
+            if (page != 6 && GameSkillPaths.Current.mccSettings != SGD_Settings.Instance)
+            {
+                EditorGUILayout.HelpBox("总配置已绑定。MCC 当前仍在使用另一份数据设置。请重开工程使新设置生效，再编辑战斗数据或试放。", MessageType.Warning);
                 return;
             }
             if (page == PreviewPage)

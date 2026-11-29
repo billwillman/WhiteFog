@@ -12,6 +12,7 @@ namespace SoftKitty
         private string selectedTag, tagSearch = "", tagPath = "", tagDescription = "", tagMccKey = "", tagError;
         private readonly HashSet<string> foldedTags = new HashSet<string>();
         private string[] tagReferences;
+        private GameplayTagData displayedTagLibrary;
         private GUIStyle tagRowStyle;
         private bool tagRowsUseDarkSkin;
 
@@ -110,6 +111,11 @@ namespace SoftKitty
         private void DrawTagPage()
         {
             var library = GameplayTagData.Shared;
+            if (displayedTagLibrary != library)
+            {
+                displayedTagLibrary = library;
+                SelectTag(null);
+            }
             if (!library)
             {
                 EditorGUILayout.HelpBox("本工程的技能共用一份 Tag Asset。新建标签库时会带上 MCC 的友方、敌方和角色标签。", MessageType.Info);

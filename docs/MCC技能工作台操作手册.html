@@ -10,7 +10,10 @@ body{margin:0;color:var(--ink);background:#f4f6f1;font:16px/1.75 "Microsoft YaHe
 <header><div><small>WhiteFog · 团结 1.9.3 · Master Combat Core 1.03</small><h1>技能工作台操作手册</h1><p>从原作技能库选择《破空剑法》，在工作台查看出手、飞剑抵达和试放扣血。</p><a href="#first">跟做一次飞剑试放</a><button onclick="window.print()">打印 / 另存 PDF</button></div></header>
 <main><nav aria-label="目录"><a href="#first">首次打开和试放</a><a href="#platform">Buff、公式与条件技能</a><a href="#workspace">窗口里的配置</a><a href="#timing">时间轴和节点</a><a href="#damage-flow">制作伤害流程</a><a href="#build">从空白制作飞剑</a><a href="#catalog">原作技能验证</a><a href="#edit">复制、修改、复测</a><a href="#preview">两种试放方式</a><a href="#status">护盾和易伤</a><a href="#trouble">常见问题</a><a href="#files">目录与交付</a></nav><article>
 <section id="first"><h2>首次打开和试放</h2>
-<p>一个工程使用一份<strong>游戏技能路径总配置</strong>。工作台顶部显示工程已绑定的配置文件路径。点路径可在 Project 中定位 Asset，点「查看配置」可编辑技能目录、角色目录、MCC 数据设置、Tag 库和预览场景。首次打开时，工程里已有唯一一份总配置就会自动绑定，也可通过工作台绑定已有配置或新建。新建时会在同一目录创建并绑定独立的标签库，包含 MCC 随包实体使用的友方（friendly）、敌方（hostile）和角色（character）三个标签。友方和敌方都在「阵营」下面。</p>
+<p>工作台顶部的<strong>游戏技能路径总配置</strong>决定本工程读取哪份技能内容。首次使用可以点「新建配置」并保存到游戏内容目录。新配置立即生效，技能、角色、公式和素材的查找目录初始都指向所选目录，同目录会生成带有 MCC 友方、敌方和角色标签的 Tag Asset。点「查看配置」可以分别指定子目录、MCC 数据设置和预览场景。</p>
+<p>绑定或替换已有配置时，把 Project 中的总配置 Asset 拖到顶部引用框，也可以点框右侧的小圆圈选择。工作台会读取所选配置，重开工程后继续使用它。清空引用框即可回到首次设置。</p>
+<p>只换标签库时，点「查看配置」，把 Tag Asset 拖进第一行「Unit Tag 标签库」。空栏可以点「新建标签库」。已配技能按标签标识匹配，新库应保留这些标识才能继续命中相同的自定义标签。</p>
+<p>如果新配置还指定了另一份 MCC 数据设置，编辑器可能暂时保留旧数据库。遇到工作台的数据库提示，请重开工程，再编辑战斗数据或试放。</p>
 <ol><li>打开 <code>E:\Tuanjie19_WhiteFog</code>，等待团结完成脚本编译和资源导入。从菜单打开 <strong>Window → Soft Kitty → 技能工作台</strong>。已经在 Project 中选中技能图时，也可以点 Inspector 里的<strong>打开技能工作台</strong>。</li>
 <li>点<strong>技能库 → 友方 → 主角</strong>，按名字或编号搜索 <strong>25090 破空剑法</strong>。</li>
 <li>在动作时间轴检查 0 秒的动作和武器，以及 1.120、1.251、1.443 秒的三次飞剑发射。</li>

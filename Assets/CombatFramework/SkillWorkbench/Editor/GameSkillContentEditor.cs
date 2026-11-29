@@ -8,67 +8,69 @@ namespace SoftKitty
 {
     internal static class GameSkillContentEditor
     {
+        internal static event System.Action ConfigurationChanged;
+
         [InitializeOnLoadMethod]
         private static void Initialize()
         {
-            if (!AssetDatabase.IsAssetImportWorkerProcess()) EditorApplication.delayCall += SelectOnlyProfile;
+            if (!AssetDatabase.IsAssetImportWorkerProcess()) EditorApplication.delayCall += SyncRegisteredConfiguration;
         }
 
-        private static void SelectOnlyProfile()
+        private static void SyncRegisteredConfiguration()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            if (GameSkillPaths.Current)
-            {
-                EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings registered);
-                if (registered != GameSkillPaths.Current.mccSettings) Activate(GameSkillPaths.Current);
-                return;
-            }
-            var profiles = AssetDatabase.FindAssets("t:GameSkillPaths");
-            if (profiles.Length == 1) Activate(AssetDatabase.LoadAssetAtPath<GameSkillPaths>(AssetDatabase.GUIDToAssetPath(profiles[0])));
+            var current = GameSkillPaths.Current;
+            if (!current) return;
+            EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings registered);
+            if (registered != current.mccSettings) Activate(current);
         }
 
         internal static void Activate(GameSkillPaths profile)
         {
-            if (!profile || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var previous = GameSkillPaths.Current;
-            if (previous && previous != profile) return;
             EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings previousData);
-            EditorBuildSettings.AddConfigObject(GameSkillPaths.SettingsKey, profile, true);
-            var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => o && !(o is GameSkillPaths) && !(o is SGD_Settings)).ToList();
-            if (profile.mccSettings) preloaded.Add(profile.mccSettings);
-            preloaded.Add(profile);
+            if (previous == profile && (!profile || previousData == profile.mccSettings)) return;
+            var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => !(o is GameSkillPaths)).ToList();
+            if (profile)
+            {
+                EditorBuildSettings.AddConfigObject(GameSkillPaths.SettingsKey, profile, true);
+                preloaded.RemoveAll(o => o is SGD_Settings);
+                if (profile.mccSettings)
+                {
+                    EditorBuildSettings.AddConfigObject(SGD_Settings.CONFIG_NAME, profile.mccSettings, true);
+                    preloaded.Add(profile.mccSettings);
+                }
+                else EditorBuildSettings.RemoveConfigObject(SGD_Settings.CONFIG_NAME);
+                preloaded.Add(profile);
+            }
+            else EditorBuildSettings.RemoveConfigObject(GameSkillPaths.SettingsKey);
             PlayerSettings.SetPreloadedAssets(preloaded.ToArray());
-            if (profile.mccSettings)
-                EditorBuildSettings.AddConfigObject(SGD_Settings.CONFIG_NAME, profile.mccSettings, true);
-            else EditorBuildSettings.RemoveConfigObject(SGD_Settings.CONFIG_NAME);
-            if (previousData != profile.mccSettings) EditorUtility.RequestScriptReload();
+            ConfigurationChanged?.Invoke();
+            if (profile && previousData != profile.mccSettings) EditorUtility.RequestScriptReload();
         }
 
         [MenuItem("Assets/Create/Soft Kitty/游戏技能路径总配置")]
-        internal static void OpenOrCreateProjectConfiguration()
+        internal static void NewProjectConfiguration()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            var profile = GameSkillPaths.Current;
-            if (!profile)
-            {
-                string folder = AssetDatabase.GetAssetPath(Selection.activeObject);
-                if (!string.IsNullOrEmpty(folder) && !AssetDatabase.IsValidFolder(folder)) folder = Path.GetDirectoryName(folder);
-                if (string.IsNullOrEmpty(folder)) folder = "Assets";
-                string path = EditorUtility.SaveFilePanelInProject("新建本工程的游戏技能路径总配置", "游戏技能路径总配置", "asset", "选择游戏内容目录。标签库会保存在同一目录。", folder);
-                if (string.IsNullOrEmpty(path)) return;
-                profile = CreateProjectConfiguration(path);
-            }
+            string folder = AssetDatabase.GetAssetPath(Selection.activeObject);
+            if (!string.IsNullOrEmpty(folder) && !AssetDatabase.IsValidFolder(folder)) folder = Path.GetDirectoryName(folder);
+            if (string.IsNullOrEmpty(folder)) folder = "Assets";
+            string path = EditorUtility.SaveFilePanelInProject("新建并绑定游戏技能路径总配置", "游戏技能路径总配置", "asset", "选择游戏内容目录。保存后使用新配置。", folder);
+            if (string.IsNullOrEmpty(path)) return;
+            var profile = CreateProjectConfiguration(path);
             Selection.activeObject = profile;
             EditorUtility.OpenPropertyEditor(profile);
         }
 
         internal static GameSkillPaths CreateProjectConfiguration(string path)
         {
-            if (GameSkillPaths.Current) return GameSkillPaths.Current;
             string folder = Path.GetDirectoryName(path)?.Replace('\\', '/');
             if (!AssetDatabase.IsValidFolder(folder)) throw new ArgumentException("请选择已存在的游戏内容目录。", nameof(path));
             var profile = ScriptableObject.CreateInstance<GameSkillPaths>();
             profile.contentFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(folder);
+            profile.skillFolder = profile.roleFolder = profile.formulaFolder = profile.artFolder = profile.contentFolder;
             profile.gameName = Path.GetFileName(folder);
             EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out profile.mccSettings);
             path = AssetDatabase.GenerateUniqueAssetPath(path);
@@ -97,7 +99,20 @@ namespace SoftKitty
             var previous = profile.mccSettings;
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {
-                DrawDefaultInspector();
+                serializedObject.Update();
+                var tagLibrary = serializedObject.FindProperty(nameof(GameSkillPaths.tags));
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.PropertyField(tagLibrary, new GUIContent("Unit Tag 标签库", "拖入已有 Tag Asset，角色、选目标和碰撞筛选共用这份库。"));
+                    if (!tagLibrary.objectReferenceValue && GUILayout.Button("新建标签库", GUILayout.ExpandWidth(false)))
+                    {
+                        serializedObject.ApplyModifiedProperties();
+                        GameplayTagEditor.CreateLibrary(profile);
+                        serializedObject.Update();
+                    }
+                }
+                DrawPropertiesExcluding(serializedObject, "m_Script", nameof(GameSkillPaths.tags));
+                if (serializedObject.ApplyModifiedProperties()) AssetDatabase.SaveAssetIfDirty(profile);
                 if (profile == GameSkillPaths.Current && previous != profile.mccSettings)
                     GameSkillContentEditor.Activate(profile);
             }
@@ -112,23 +127,21 @@ namespace SoftKitty
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 var current = GameSkillPaths.Current;
+                string path = current ? AssetDatabase.GetAssetPath(current) : "拖入本工程的游戏技能路径总配置";
+                GUILayout.Label(new GUIContent("游戏技能路径总配置", path), EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+                var profile = (GameSkillPaths)EditorGUILayout.ObjectField(current, typeof(GameSkillPaths), false,
+                    GUILayout.Width(270), GUILayout.Height(EditorGUIUtility.singleLineHeight));
+                if (profile != current) GameSkillContentEditor.Activate(profile);
+                if (GUILayout.Button(new GUIContent("新建配置", "创建并绑定新的总配置和标签库"), EditorStyles.toolbarButton, GUILayout.Width(70)))
+                    GameSkillContentEditor.NewProjectConfiguration();
                 if (current)
                 {
-                    GUILayout.Label("游戏技能路径总配置", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
-                    string path = AssetDatabase.GetAssetPath(current);
-                    var link = new GUIContent(path, AssetDatabase.GetCachedIcon(path), path + "\n点击在 Project 中定位配置");
-                    if (GUILayout.Button(link, EditorStyles.linkLabel, GUILayout.MinWidth(0), GUILayout.ExpandWidth(true)))
-                    {
-                        EditorUtility.FocusProjectWindow();
-                        Selection.activeObject = current;
+                    if (GUILayout.Button(new GUIContent("查看配置", path), EditorStyles.toolbarButton, GUILayout.Width(70))) EditorUtility.OpenPropertyEditor(current);
+                    var link = new GUIContent(path, "在 Project 中定位 " + path);
+                    Rect remaining = EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight);
+                    if (remaining.width >= EditorStyles.linkLabel.CalcSize(link).x && GUI.Button(remaining, link, EditorStyles.linkLabel))
                         EditorGUIUtility.PingObject(current);
-                    }
-                    if (GUILayout.Button("查看配置", EditorStyles.toolbarButton, GUILayout.Width(70))) EditorUtility.OpenPropertyEditor(current);
-                    return;
                 }
-                var existing = (GameSkillPaths)EditorGUILayout.ObjectField("绑定本工程的总配置", null, typeof(GameSkillPaths), false);
-                if (existing) GameSkillContentEditor.Activate(existing);
-                if (GUILayout.Button("新建配置", EditorStyles.toolbarButton, GUILayout.Width(70))) GameSkillContentEditor.OpenOrCreateProjectConfiguration();
             }
         }
     }

@@ -9,9 +9,10 @@ namespace SoftKitty
     internal static class GameplayTagEditor
     {
         internal static string AssetPath => GameSkillPaths.PathOf(GameplayTagData.Shared);
-        internal static GameplayTagData CreateLibrary()
+        internal static GameplayTagData CreateLibrary() => CreateLibrary(GameSkillPaths.Current);
+
+        internal static GameplayTagData CreateLibrary(GameSkillPaths config)
         {
-            var config = GameSkillPaths.Current;
             if (!config) throw new InvalidOperationException("请先在技能工作台绑定本工程的游戏技能路径总配置。");
             if (config.tags) return config.tags;
             string path = EditorUtility.SaveFilePanelInProject("新建当前游戏的标签库", "GameplayTagData", "asset", "选择游戏内容目录",
