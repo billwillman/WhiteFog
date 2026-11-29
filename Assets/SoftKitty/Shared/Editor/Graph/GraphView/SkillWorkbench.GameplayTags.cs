@@ -13,6 +13,46 @@ namespace SoftKitty
         private readonly HashSet<string> foldedTags = new HashSet<string>();
         private string[] tagReferences;
         private GUIStyle tagRowStyle;
+        private bool tagRowsUseDarkSkin;
+
+        private static bool RequiresMccBinding(GameplayTagData library, GameplayTagInfo tag) =>
+            !string.IsNullOrEmpty(tag.MccKey) || library.Definitions.Any(child =>
+                !string.IsNullOrEmpty(child.MccKey) && GameplayTagData.IsAtOrBelow(child.Name, tag.Name));
+
+        private void DrawTagRow(GameplayTagData library, GameplayTagInfo tag, string label)
+        {
+            bool dark = EditorGUIUtility.isProSkin;
+            if (tagRowStyle == null || tagRowsUseDarkSkin != dark)
+            {
+                tagRowsUseDarkSkin = dark;
+                tagRowStyle = new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
+                tagRowStyle.normal.textColor = dark ? new Color(.94f, .94f, .94f) : new Color(.12f, .12f, .12f);
+                tagRowStyle.onNormal.textColor = Color.white;
+            }
+
+            bool selected = selectedTag == tag.Guid;
+            string status = "无引用可删";
+            if (RequiresMccBinding(library, tag)) status = "必须保留";
+            else if (selected && tagReferences != null) status = tagReferences.Length == 0 ? "可删除" : "已被引用";
+
+            Rect row = EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight + 2);
+            var content = new GUIContent(label, tag.Description);
+            if (Event.current.type == EventType.Repaint)
+            {
+                if (selected) EditorGUI.DrawRect(row, new Color(.19f, .36f, .53f));
+                else if (row.Contains(Event.current.mousePosition))
+                    EditorGUI.DrawRect(row, dark ? new Color(1, 1, 1, .08f) : new Color(0, 0, 0, .06f));
+
+                var statusContent = new GUIContent(status);
+                float width = tagRowStyle.CalcSize(new GUIContent("无引用可删")).x + 8;
+                var nameRect = new Rect(row.x + 4, row.y, Mathf.Max(0, row.width - width - 4), row.height);
+                var statusRect = new Rect(row.xMax - width, row.y, width, row.height);
+                tagRowStyle.Draw(nameRect, content, false, false, selected, false);
+                tagRowStyle.Draw(statusRect, statusContent, false, false, selected, false);
+            }
+            if (GUI.Button(row, new GUIContent("", tag.Description), GUIStyle.none) && !selected)
+                SelectTag(tag);
+        }
 
         private static void DrawRoleTags(EntityManagerObject db, Entity entity)
         {
@@ -89,8 +129,6 @@ namespace SoftKitty
                 {
                     tagSearch = EditorGUILayout.TextField("搜索标签", tagSearch);
                     if (GUILayout.Button("新建根标签")) SelectTag(null);
-                    if (tagRowStyle == null)
-                        tagRowStyle = new GUIStyle(EditorStyles.miniButton) { alignment = TextAnchor.MiddleLeft };
                     foreach (var tag in library.Definitions.OrderBy(t => t.Name, StringComparer.Ordinal))
                     {
                         string[] parts = tag.Name.Split('.');
@@ -110,8 +148,7 @@ namespace SoftKitty
                             }
                             else if (!searching) GUILayout.Space(18);
                             string label = searching ? tag.Name : parts[parts.Length - 1];
-                            if (GUILayout.Toggle(selectedTag == tag.Guid, new GUIContent(label, tag.Description), tagRowStyle) && selectedTag != tag.Guid)
-                                SelectTag(tag);
+                            DrawTagRow(library, tag, label);
                         }
                     }
                 }
@@ -150,12 +187,11 @@ namespace SoftKitty
                     if (GUILayout.Button(tagReferences == null ? "查看引用" : "刷新引用")) { tagReferences = FindTagReferences(library, current.Name); tagError = null; }
                     if (tagReferences != null)
                     {
-                        EditorGUILayout.LabelField("引用此标签或子标签的资源 · " + tagReferences.Length, EditorStyles.boldLabel);
+                        EditorGUILayout.LabelField("引用此标签或子标签 ID 的资源 · " + tagReferences.Length, EditorStyles.boldLabel);
                         foreach (string asset in tagReferences)
                             if (GUILayout.Button(asset, EditorStyles.miniButton)) EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(asset));
                     }
-                    bool usesMccKey = library.Definitions.Any(t => !string.IsNullOrEmpty(t.MccKey) && GameplayTagData.IsAtOrBelow(t.Name, current.Name));
-                    if (usesMccKey) EditorGUILayout.HelpBox("此标签或其子标签绑定了旧 MCC 键，需保留该定义。", MessageType.Info);
+                    if (RequiresMccBinding(library, current)) EditorGUILayout.HelpBox("此标签或其子标签绑定了旧 MCC 键，需保留该定义。", MessageType.Info);
                     else if (tagReferences != null && tagReferences.Length > 0)
                         EditorGUILayout.HelpBox("请先更换上列资源的标签，再刷新引用即可删除。", MessageType.Info);
                     else if (GUILayout.Button("删除标签及子标签"))

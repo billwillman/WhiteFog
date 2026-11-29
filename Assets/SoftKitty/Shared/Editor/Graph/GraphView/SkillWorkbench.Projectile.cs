@@ -10,6 +10,8 @@ namespace SoftKitty
 {
     public partial class SkillWorkbench
     {
+        private readonly HashSet<(int graphId, string nodeUid)> expandedProjectileSettings = new HashSet<(int, string)>();
+
         private static readonly string[] VisualLabels = { "播放角色动画", "播放施法特效", "挂接武器特效", "产生投射物", "收招标记", "位移标记", "播放轨道特效" };
         private static string VisualLabel(int stage) => stage >= 0 && stage < VisualLabels.Length ? VisualLabels[stage] : "未知表现";
 
@@ -234,7 +236,7 @@ namespace SoftKitty
             if (!bound)
             {
                 string hint = node.projectile != null
-                    ? "尚未绑定配置。下方显示旧节点保存的参数，点「新建投射物配置」可将它们保存成文件并绑定。"
+                    ? "尚未绑定配置。展开可查看旧节点保存的参数，点「新建投射物配置」可将它们保存成文件并绑定。"
                     : "请选择或新建投射物配置。绑定后才能发射。";
                 EditorGUILayout.HelpBox(hint, MessageType.Info);
             }
@@ -273,13 +275,18 @@ namespace SoftKitty
             }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
+                bool expanded;
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUILayout.LabelField(bound ? "投射物配置值（只读）" : "待绑定的投射参数（只读预览）", EditorStyles.boldLabel);
+                    string title = bound ? "投射物配置值（只读）" : "待绑定的投射参数（只读预览）";
+                    if (node.projectileOverrideFields != ProjectileField.None || node.OverridesProjectileField(ProjectileField.Speed))
+                        title += " · 已有节点复写";
+                    expanded = DrawProjectileFoldout(node, title);
                     using (new EditorGUI.DisabledScope(!snap))
                         if (GUILayout.Button("打开投射物 Asset", GUILayout.ExpandWidth(false)))
                             EditorUtility.OpenPropertyEditor(snap);
                 }
+                if (!expanded) return;
                 var preview = defaults.Copy();
                 DrawProjectileSettings(preview, (field, draw) =>
                 {
@@ -312,6 +319,31 @@ namespace SoftKitty
                         }
                     }
                 }, effective);
+            }
+        }
+
+        private bool DrawProjectileFoldout(Action node, string title)
+        {
+            var key = (graph.GetInstanceID(), node.Uid);
+            bool expanded = expandedProjectileSettings.Contains(key);
+            // The foldout is window state and stays interactive when the node is read-only.
+            bool enabled = GUI.enabled;
+            bool changed = GUI.changed;
+            try
+            {
+                GUI.enabled = true;
+                bool next = EditorGUILayout.Foldout(expanded, title, true);
+                if (next != expanded)
+                {
+                    if (next) expandedProjectileSettings.Add(key);
+                    else expandedProjectileSettings.Remove(key);
+                }
+                return next;
+            }
+            finally
+            {
+                GUI.enabled = enabled;
+                GUI.changed = changed;
             }
         }
 
