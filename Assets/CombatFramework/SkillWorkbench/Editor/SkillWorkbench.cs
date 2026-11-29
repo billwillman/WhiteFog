@@ -143,7 +143,9 @@ namespace SoftKitty
             DrawContentPicker();
             if (!GameSkillPaths.Current)
             {
-                EditorGUILayout.HelpBox("首次使用请点「新建配置」，保存到游戏内容目录。已有配置可直接拖入上方引用框，或点右侧小圆圈选取。", MessageType.Info);
+                EditorGUILayout.HelpBox("首次使用可一键创建游戏目录、战斗数据库和试放场景。已有配置可拖入上方引用框。", MessageType.Info);
+                using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
+                    if (GUILayout.Button("一键搭建技能环境")) SetUpSkillEnvironment();
                 return;
             }
             using (new EditorGUILayout.HorizontalScope())

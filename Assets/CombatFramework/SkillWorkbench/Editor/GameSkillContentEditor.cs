@@ -30,8 +30,11 @@ namespace SoftKitty
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var previous = GameSkillPaths.Current;
             EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings previousData);
-            if (previous == profile && (!profile || previousData == profile.mccSettings)) return;
-            var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => !(o is GameSkillPaths)).ToList();
+            var currentPreloads = PlayerSettings.GetPreloadedAssets();
+            if (previous == profile && (!profile || previousData == profile.mccSettings &&
+                currentPreloads.OfType<GameSkillPaths>().SequenceEqual(new[] { profile }) &&
+                currentPreloads.OfType<SGD_Settings>().SequenceEqual(profile.mccSettings ? new[] { profile.mccSettings } : Array.Empty<SGD_Settings>()))) return;
+            var preloaded = currentPreloads.Where(o => !(o is GameSkillPaths)).ToList();
             if (profile)
             {
                 EditorBuildSettings.AddConfigObject(GameSkillPaths.SettingsKey, profile, true);
@@ -64,18 +67,22 @@ namespace SoftKitty
             EditorUtility.OpenPropertyEditor(profile);
         }
 
-        internal static GameSkillPaths CreateProjectConfiguration(string path)
+        internal static GameSkillPaths CreateProjectConfiguration(string path, bool configureManually = true)
         {
             string folder = Path.GetDirectoryName(path)?.Replace('\\', '/');
             if (!AssetDatabase.IsValidFolder(folder)) throw new ArgumentException("请选择已存在的游戏内容目录。", nameof(path));
             var profile = ScriptableObject.CreateInstance<GameSkillPaths>();
             profile.contentFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(folder);
-            profile.skillFolder = profile.roleFolder = profile.formulaFolder = profile.artFolder = profile.contentFolder;
             profile.gameName = Path.GetFileName(folder);
-            EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out profile.mccSettings);
+            if (configureManually)
+            {
+                profile.skillFolder = profile.roleFolder = profile.formulaFolder = profile.artFolder = profile.contentFolder;
+                EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out profile.mccSettings);
+            }
             path = AssetDatabase.GenerateUniqueAssetPath(path);
             AssetDatabase.CreateAsset(profile, path);
             if (!AssetDatabase.Contains(profile)) throw new InvalidOperationException("总配置创建失败，请检查保存目录。");
+            if (!configureManually) return profile;
             try
             {
                 GameplayTagEditor.CreateLibrary(profile, folder + "/GameplayTagData.asset");
