@@ -37,7 +37,14 @@
 #battle-entry.formal-battle #battle-bar img{left:50%;top:50.4%;transform:translate(-50%,-50%);width:118.73%;height:101.97%;object-fit:fill;border-radius:10%}
 #battle-entry.formal-battle #battle-bar img:nth-child(2){left:50.63%;top:49.38%;width:126.65%;height:123.33%;border-radius:0}
 #battle-entry.formal-battle #battle-bar small{display:none}
-#battle-entry.formal-battle #battle-bar span{inset:0;font-size:2.45cqw}
+#battle-entry.formal-battle #battle-bar .skill-cooldown{inset:0;font-size:2.45cqw}
+:is(#battle-bar,#battle-books) .martial-book-grade{
+  position:absolute;inset:3% 3% 5%;z-index:1;display:flex;flex-direction:column;align-items:flex-start;
+  justify-content:space-between;pointer-events:none;color:#fff6d8;font:700 clamp(9px,2.35cqw,24px)/1 system-ui,sans-serif
+}
+:is(#battle-bar,#battle-books) .martial-book-grade i,
+:is(#battle-bar,#battle-books) .martial-book-grade strong{padding:.12em .2em;border-radius:.18em;background:#172527dc;font-style:normal}
+:is(#battle-bar,#battle-books) .martial-book-grade strong{color:#ffdc79;letter-spacing:-.04em}
 #story #battle-entry.formal-battle #battle-map{background:transparent url(battle-art/duel-ui/back.webp) center/contain no-repeat;border:0;color:transparent;width:9cqw;height:9cqw;padding:0}
 #battle-entry.formal-battle .court-chapter{display:none}
 .world-cast-tip{

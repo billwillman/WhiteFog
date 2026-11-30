@@ -18,28 +18,31 @@
 
 #training-content .partner-portrait{float:left;width:3rem;height:3rem;object-fit:contain;margin:0 .7rem .4rem 0}
 
-:is(#backpack-panel,#journey-panel){box-sizing:border-box;width:min(calc(100vw - 32px),395px);max-height:min(74dvh,560px);padding:0;overflow:hidden;
+:is(#backpack-panel,#journey-panel,#loadout-panel){box-sizing:border-box;width:min(calc(100vw - 32px),395px);max-height:min(74dvh,560px);padding:0;overflow:hidden;
   border:1px solid #9b8662;border-radius:12px;color:#342e23;background:#f7efdc;
   box-shadow:0 16px 50px #17140f66;font:14px/1.45 system-ui,"Microsoft YaHei",sans-serif}
-:is(#backpack-panel,#journey-panel)[open]{display:flex;flex-direction:column}
-:is(#backpack-panel,#journey-panel)::backdrop{background:#1d211f9c}
-:is(#backpack-panel,#journey-panel) header{display:flex;align-items:center;justify-content:space-between;padding:12px 15px;background:#e9ddc0}
+:is(#backpack-panel,#journey-panel,#loadout-panel)[open]{display:flex;flex-direction:column}
+:is(#backpack-panel,#journey-panel,#loadout-panel)::backdrop{background:#1d211f9c}
+:is(#backpack-panel,#journey-panel,#loadout-panel) header{display:flex;align-items:center;justify-content:space-between;padding:12px 15px;background:#e9ddc0}
 #backpack-title{margin:0;font:700 24px/1.2 KaiTi,STKaiti,serif}
-:is(#backpack-panel,#journey-panel) nav{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid #dacbad}
-:is(#backpack-panel,#journey-panel) button{position:static;inset:auto;transform:none;width:auto;aspect-ratio:auto;min-height:34px;padding:3px 9px;
+:is(#backpack-panel,#journey-panel,#loadout-panel) nav{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid #dacbad}
+:is(#backpack-panel,#journey-panel,#loadout-panel) button{position:static;inset:auto;transform:none;width:auto;aspect-ratio:auto;min-height:34px;padding:3px 9px;
   border:1px solid #bbab85;border-radius:5px;color:#393529;background:#fbf6e8;
   font:inherit;letter-spacing:normal;text-indent:0}
-:is(#backpack-panel,#journey-panel) button::before{display:none}
-:is(#backpack-panel,#journey-panel) button:focus-visible,:is(#backpack-panel,#journey-panel) select:focus-visible{outline:2px solid #547568;outline-offset:2px}
-:is(#backpack-panel,#journey-panel) button[aria-pressed=true]{border-color:#446458;color:#fff7e9;background:#446458}
-:is(#backpack-panel,#journey-panel) button:disabled{opacity:.48;cursor:default}
-:is(#backpack-panel,#journey-panel) .backpack-close{width:34px;padding:0;font-size:22px}
+:is(#backpack-panel,#journey-panel,#loadout-panel) button::before{display:none}
+:is(#backpack-panel,#journey-panel,#loadout-panel) button:focus-visible,:is(#backpack-panel,#journey-panel,#loadout-panel) select:focus-visible{outline:2px solid #547568;outline-offset:2px}
+:is(#backpack-panel,#journey-panel,#loadout-panel) button[aria-pressed=true]{border-color:#446458;color:#fff7e9;background:#446458}
+:is(#backpack-panel,#journey-panel,#loadout-panel) button:disabled{opacity:.48;cursor:default}
+:is(#backpack-panel,#journey-panel,#loadout-panel) .backpack-close{width:34px;padding:0;font-size:22px}
 .backpack-content{min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px 14px}
 .backpack-content p{margin:.45em 0}
 .backpack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
-:is(#backpack-panel,#journey-panel) .backpack-grid button{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;
+:is(#backpack-panel,#journey-panel,#loadout-panel) .backpack-grid button{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;
   min-width:0;min-height:70px;padding:6px 3px;font-size:12px;line-height:1.25}
-:is(#backpack-panel,#journey-panel) .backpack-grid button.equipped::after{content:"";position:absolute;left:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#c49335}
+:is(#backpack-panel,#journey-panel,#loadout-panel) .backpack-grid button.equipped::after{content:"";position:absolute;left:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#c49335}
+.backpack-grid .martial-book-grade{display:inline-flex;align-items:center;gap:.25em;font:600 11px/1.2 system-ui,sans-serif;color:#544426}
+.backpack-grid .martial-book-grade i{font-style:normal}
+.backpack-grid .martial-book-grade strong{color:#85580b}
 .backpack-grid img{width:32px;height:32px;object-fit:contain}
 .backpack-grid small{position:absolute;right:4px;top:3px;font-size:11px}
 .backpack-detail{margin-top:10px;padding:10px 12px;border:1px solid #dbccab;border-radius:7px;background:#fff9ea}
@@ -47,11 +50,11 @@
 .backpack-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
 .backpack-picks label{display:grid;gap:4px;min-width:0}
 .backpack-picks select{width:100%;padding:6px 4px;border:1px solid #bbab85;border-radius:4px;background:#fffaf0;color:inherit;font:inherit}
-:is(#backpack-panel,#journey-panel) output{display:block;padding:9px 14px;border-top:1px solid #dacbad;color:#465b3b}
-:is(#backpack-panel,#journey-panel) output:empty{display:none}
+:is(#backpack-panel,#journey-panel,#loadout-panel) output{display:block;padding:9px 14px;border-top:1px solid #dacbad;color:#465b3b}
+:is(#backpack-panel,#journey-panel,#loadout-panel) output:empty{display:none}
 
-#journey-title{margin:0;font:700 24px/1.2 KaiTi,STKaiti,serif}
-#journey-panel .journey-close{width:34px;padding:0;font-size:22px}
+:is(#journey-title,#loadout-title){margin:0;font:700 24px/1.2 KaiTi,STKaiti,serif}
+:is(#journey-panel,#loadout-panel) .journey-close{width:34px;padding:0;font-size:22px}
 .journey-content{min-height:0;overflow:auto;overscroll-behavior:contain;padding:4px 14px 10px}
 .journey-content section{padding:10px 0;border-bottom:1px solid #e0d2b6}
 .journey-content section:last-child{border-bottom:0}
@@ -61,3 +64,9 @@
 #backpack-panel .backpack-grid .martial-orb{background:#e6eee6}
 #backpack-panel .backpack-grid .martial-orb.picked{outline:2px solid #547568;background:#c6dccd}
 #backpack-panel .martial-orb-mark{width:31px}
+
+#loadout-panel .journey-content h3{margin:.8rem 0 .35rem}
+.loadout-slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+#loadout-panel .loadout-slots button{min-height:46px}
+.loadout-details:not(:empty){padding:1px 10px 10px;margin-top:10px;border:1px solid #dbccab;border-radius:7px;background:#fff9ea}
+.loadout-details>div{display:flex;gap:6px;flex-wrap:wrap}

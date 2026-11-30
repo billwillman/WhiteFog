@@ -81,8 +81,8 @@ const firstChapter=(()=>{
     openBattle('pathTrial',()=>battle.show('pathTrial',null,{onResult(won){
       if(!won)return;
       (firstClears['4-1']??={})[path]=true;
-      save();
-      return trainingRules.paths[path].name+'试修通过 · 药碗送达';
+      if(tasks[progress].pathStep==='trial')advanceTask();else save();
+      return trainingRules.paths[path].name+'试修通过 · 携'+trainingRules.paths[path].art+'出山';
     }}),false,false,path);
   }
   async function prepareBattle(encounter,key,baseline,request,trialPath){
@@ -95,7 +95,7 @@ const firstChapter=(()=>{
       if(baseline){snapshot.breath=0;snapshot.attack-=2*state.swordRank;}
     }
     if(encounter==='pathTrial'||encounter==='medicineRun'){
-      if(encounter==='pathTrial'&&state.triedPaths.includes(trialPath))throw Error('这门法门已经通过试修');
+      if(encounter==='pathTrial'&&!trainingRules.canStartPathTrial(state))throw Error('当前无法开始法门试修');
       const path=trialPath??state.borrowedPath;
       if(!Object.hasOwn(trainingRules.paths,path))throw Error('请先在剑坪通过试修并选择法门');
       snapshot.lessonPath=path;
@@ -123,7 +123,7 @@ const firstChapter=(()=>{
   }
   function replayStage(stage,panel){
     const encounter=replayEncounter(stage);
-    if(encounter)openBattle(encounter,()=>showFarmBattle(stage,panel),false,false,undefined,panel);
+    if(encounter)openBattle(encounter,()=>showFarmBattle(stage,panel),false,false,undefined,{panel});
   }
   function showFarmBattle(stage,panel){
     const next=battleStages[battleStages.indexOf(stage)+1];
@@ -141,7 +141,7 @@ const firstChapter=(()=>{
     return [current,...cleared];
   }
   function activityBattle(encounter){
-    openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回活动'}),false,false,undefined,'activities');
+    openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
   }
   function activityCards(state){
     const practice=trainingRules.unlocks(state).practice;
@@ -243,7 +243,8 @@ const firstChapter=(()=>{
       advanceTask();
       const next=tasks[progress];
       const fight=next.encounter&&next.place===task.place?()=>openBattle(next.encounter,()=>showChapterBattle(next)):null;
-      if(task.trainingStop){map();training.open(task.trainingStop,fight,task.trainingPrompt??{});}
+      if(task.trainingStop==='paths'&&next.pathStep){map();visit(next.place);}
+      else if(task.trainingStop){map();training.open(task.trainingStop,fight,task.trainingPrompt??{});}
       else if(fight)fight();else map();
     });
   }
@@ -288,12 +289,15 @@ const firstChapter=(()=>{
       return;
     }
     if(task.pathStep&&task.place===place){
-      if(task.pathStep==='confirm'){
+      if(task.pathStep==='confirm'||task.pathStep==='trial'){
         trainingAccess().then(state=>{
-          if(tasks[progress]!==task||enteringBattle)return;
-          if(state.mainPath){advanceTask();map();}
-          else if(!$('training-panel').open)training.open('paths',null,task.trainingPrompt??{});
-        }).catch(error=>caption('师堂',error.message));
+          if(tasks[progress]!==task||pendingBattle||enteringBattle)return;
+          const completed=task.pathStep==='trial'?state.borrowedPath:state.mainPath;
+          if(completed){
+            advanceTask();map();
+            if(task.pathStep==='trial')visit(tasks[progress].place);
+          }else if(!$('training-panel').open)training.open('paths',null,task.trainingPrompt??{});
+        }).catch(error=>caption(task.trainingPrompt.title,error.message));
       }else if(task.pathStep==='review'&&tasks[progress+1]){
         training.open('paths',()=>{if(tasks[progress]===task){advanceTask();map();}},task.trainingPrompt);
       }else training.open('paths',null,task.trainingPrompt??{});
@@ -326,15 +330,16 @@ const firstChapter=(()=>{
   document.querySelectorAll('[data-place]').forEach(el=>el.addEventListener('click',()=>visit(el.dataset.place,true)));
   $('task').addEventListener('click',()=>visit(tasks[progress].place));
   $('to-map').addEventListener('click',map);
-  function returnFromBattle(){
+  function returnFromBattle(event){
     if(enteringBattle)return;
     const encounter=$('battle-entry').dataset.encounter,previousPanel=returnPanel;
     map();
+    if(previousPanel==='loadout'){loadout.open();return;}
     if(previousPanel){journey.open(previousPanel);return;}
     if(encounter==='yard'){training.open('practice');return;}
     if(encounter==='pathTrial'){
       const task=tasks[progress];
-      training.open('paths',null,task.pathStep?task.trainingPrompt:{title:'剑坪试修',items:['pathTrial']});
+      if(event?.currentTarget===$('battle-return'))visit(task.place);
       return;
     }
     $('task').focus({preventScroll:true});
@@ -351,9 +356,9 @@ const firstChapter=(()=>{
   $('battle-map').addEventListener('click',returnFromBattle);
   $('battle-return').addEventListener('click',returnFromBattle);
   let pendingBattle=null,returnPanel=null;
-  async function openBattle(encounter='skills',onReady,baseline=false,ferry=false,trialPath,panel=null){
+  async function openBattle(encounter='skills',onReady,baseline=false,ferry=false,trialPath,{panel=null,skill=null}={}){
     if(enteringBattle)return;
-    const id=preview==='skills' ? new URLSearchParams(location.search).get('skill') : null;
+    const id=skill??(preview==='skills'?new URLSearchParams(location.search).get('skill'):null);
     const key=id&&window.localBattleSkillIds?.includes(Number(id))&&battle.keyForMove(Number(id));
     if(id && !key){caption('功法试放','当前战场版本尚未收录这门功法。','回到舆图',map);return;}
     const request={};
@@ -386,7 +391,7 @@ const firstChapter=(()=>{
       })]);
       if(pendingBattle!==request)return;
       dialogue.hide();region.hidden=true;court.hidden=true;motion.setVisible(false);
-      if(onReady)onReady();else battle.show(encounter,key);
+      if(onReady)onReady();else battle.show(encounter,key,{returnLabel:panel==='loadout'?'返回功法':undefined});
       await battle.stage();
       await entrance.reveal();
       battle.start();
@@ -399,17 +404,19 @@ const firstChapter=(()=>{
       if(court.hidden&&region.hidden){
         if(ferry)backdrop('ferry');else map();
       }
-      caption(title,error.message||'云端战场载入失败。','重试',()=>openBattle(encounter,onReady,baseline,ferry,trialPath,panel));
+      caption(title,error.message||'云端战场载入失败。','重试',()=>openBattle(encounter,onReady,baseline,ferry,trialPath,{panel,skill}));
     }
   }
   const backpack=makeBackpack(assets.battle.ui);
+  const loadout=makeLoadoutPanel(assets.battle.ui,trainingAccess,skill=>
+    openBattle('skills',undefined,false,false,undefined,{panel:'loadout',skill}));
   const journey=makeJourneyPanel(trainingAccess,{chapters:chapterCards,activities:activityCards});
   mapMenu.querySelectorAll('[data-note]').forEach(el=>el.addEventListener('click',()=>{
     if(el.hidden)return;
     switch(el.dataset.note){
       case '章节': journey.open('chapters');break;
       case '活动': journey.open('activities');break;
-      case '功法': openBattle();break;
+      case '功法': loadout.open();break;
       case '背包': backpack.open();break;
       case '伙伴': training.open('partners');break;
       default: training.open('practice');

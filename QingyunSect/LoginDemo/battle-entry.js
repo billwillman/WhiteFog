@@ -55,7 +55,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     details.querySelector('summary').setAttribute('aria-disabled',String(!hits.length));
     details.querySelector('summary').tabIndex=hits.length?0:-1;
     const reward=onResult?.(won);
-    if(mode==='pathTrial')byId('battle-return').textContent=won?'选择出山法门':'返回剑坪试修';
+    if(mode==='pathTrial')byId('battle-return').textContent=won?'出发送药':'返回剑坪试修';
     trainingReport.textContent=[reward,...trainingEvents.values()].filter(Boolean).join('\n');
     trainingReport.hidden=!trainingReport.textContent;
     report.hidden=false;
@@ -72,6 +72,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     const li=document.createElement('li'),icon=new Image(),frame=new Image(),timer=document.createElement('span');
     const button=document.createElement('button'),name=document.createElement('small');
     button.type='button';button.onclick=()=>castPreviewSlot(button.dataset.key);
+    timer.className='skill-cooldown';
     icon.alt=frame.alt='';li.append(icon,frame,timer,name,button);bar.append(li);return {li,icon,frame,timer,name,button};
   });
   const editable=()=>!!party&&!party.fixedSkills&&!!mode&&mode!=='skills'&&!victory;
@@ -246,13 +247,21 @@ function makeBattleEntry(art,onPracticeTrial) {
     slots.forEach(({li,icon,frame,timer,button,name},i)=>{
       const artId=editable()&&learnedArts.includes(battleBag.slots[i])?battleBag.slots[i]:null;
       const skill=sourceMoves[plan.slots[i]];frame.hidden=!skill;icon.hidden=!skill || !art.ui[skill.id];
-      if(skill){if(!icon.hidden)icon.src=art.ui[skill.id];const quality=skillRules.books.get(skill.id)?.quality||5;frame.src=art.ui['quality_skill_new_0'+quality]||art.ui.quality_skill_new_05;}
-      const enemy=mode==='skills'&&skill?.opponent,rank=party?.player.find(move=>move.slot===i)?.rank;
-      name.textContent=skill?(enemy?'敌方 · ':'')+skill.name+(rank?' · '+rank+' 重':''):'';
+      const move=party?.player.find((entry,index)=>(entry.slot??index)===i);
+      const book=move&&skillRules.books.get(move.book);
+      if(skill){
+        if(!icon.hidden)icon.src=art.ui[skill.id];
+        const quality=(book??skillRules.books.get(skill.id))?.quality||5;
+        frame.src=art.ui['quality_skill_new_0'+quality]||art.ui.quality_skill_new_05;
+      }
+      const enemy=mode==='skills'&&skill?.opponent;
+      name.textContent=skill?(enemy?'敌方 · ':'')+skill.name:'';
+      const grade=showMartialBookGrade(li,book,move?.rank);
+      const label=[skill?.name||trainingRules.arts[artId]||'空功法位',grade].filter(Boolean).join(' · ');
       button.textContent=artId?trainingRules.arts[artId]:skill&&icon.hidden?skill.name.slice(0,2):'';
       button.hidden=!editable()&&(mode!=='skills'||!skill);button.disabled=button.hidden;button.dataset.key=plan.slots[i]||'';
-      button.setAttribute('aria-label',editable()?'上排第 '+(i+1)+' 格 · '+(skill?.name||trainingRules.arts[artId]||'空'):skill?(enemy?'敌方试放':'施放')+skill.name:'空功法位');
-      li.setAttribute('aria-label',skill?.name||trainingRules.arts[artId]||'空功法位');li.className='';timer.textContent='';
+      button.setAttribute('aria-label',editable()?'上排第 '+(i+1)+' 格 · '+label:skill?(enemy?'敌方试放':'施放')+label:'空功法位');
+      li.setAttribute('aria-label',label);li.className='';timer.textContent='';
     });
   }
   function show(which,skillKey,{onResult:settle,farm,returnLabel}={}){

@@ -18,6 +18,26 @@ function makeMartialOrbCards(bag){
   return cards;
 }
 
+function showMartialBookGrade(card,book,rank=0){
+  card.querySelector('.martial-book-grade')?.remove();
+  if(!book)return '';
+
+  const badge=document.createElement('span'),quality=document.createElement('i');
+  badge.className='martial-book-grade';
+  quality.textContent=skillInventory.qualityName(book.quality);
+  badge.append(quality);
+  if(rank>0){
+    const stars=document.createElement('strong');
+    stars.textContent=rank<=3?'★'.repeat(rank):'★'+rank;
+    badge.append(stars);
+  }
+  const description=quality.textContent+' · '+(rank?rank+' 重':'未升重');
+  badge.setAttribute('aria-hidden','true');
+  badge.title=description;
+  card.append(badge);
+  return description;
+}
+
 function martialOrbGhost(card){
   const preview=document.createElement('span');
   preview.className=card.className;preview.dataset.orbQuality=card.dataset.orbQuality;

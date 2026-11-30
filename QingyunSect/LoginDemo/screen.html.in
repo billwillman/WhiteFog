@@ -71,6 +71,15 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
   <div class="journey-content"></div>
   <output role="status" aria-live="polite"></output>
 </dialog>
+<dialog id="loadout-panel" aria-labelledby="loadout-title">
+  <header><h2 id="loadout-title">功法</h2><button type="button" class="journey-close" aria-label="返回舆图">×</button></header>
+  <div class="journey-content">
+    <h3>已上阵</h3><div class="loadout-slots backpack-grid"></div>
+    <h3>可选功法</h3><p>先点功法，再点要放入的上阵位。</p><div class="loadout-choices backpack-grid"></div>
+    <div class="loadout-details"></div>
+  </div>
+  <output role="status" aria-live="polite"></output>
+</dialog>
 <p id="notice" role="status">入云中…</p>
 <div id="story" hidden>
   <section id="region" aria-label="区域舆图">
@@ -154,7 +163,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <script src="battle-art/skill-tables.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
-<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="journey-panel.js"></script>
+<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="journey-panel.js"></script>
 <script>
 'use strict';
 /* PACKED_ASSETS */

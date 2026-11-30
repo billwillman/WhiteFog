@@ -77,30 +77,30 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
       const results=[...samples.values()].map(s=>s.label+'（攻击 '+s.attack+'）受冲击后 '+s.secondsToCast.toFixed(2)+' 秒出招，首击扣血 '+Number(s.damage.toFixed(2)));
       row('剑坪试招',results.length?results.join('；'):'同一具木人、同一股云流，记录实际出招时间和首击扣血。',buttons);
     }else if(tab==='paths'){
-      const trialPrompt=prompt&&allowsItem('pathTrial')&&allowsItem('borrowPath');
-      const hasPassed=s.triedPaths?.length>0;
-      if(trialPrompt&&hasPassed){
-        title.textContent='选择出山法门';
+      const selected=s.mainPath||s.borrowedPath;
+      const canTrial=allowsItem('pathTrial')&&trainingRules.canStartPathTrial(s);
+      // Older saves can have two passed trials without a recorded delivery choice.
+      const canBorrow=allowsItem('borrowPath')&&!selected&&!s.deliveryCleared;
+      if(canTrial){
         const guidance=document.createElement('p');
-        guidance.textContent='借一门已通过的法门去送药。' +
-          (s.triedPaths.length===Object.keys(trainingRules.paths).length?'':'也可以先试另一门。')+
-          '送药后再到师堂选主修。';
+        guidance.textContent='试修通过后，你会带这门法门出山送药，回宗后拜入对应师门。';
         content.append(guidance);
       }
+      if(prompt&&canBorrow&&s.triedPaths.length>1)title.textContent='选择出山法门';
       for(const [id,path] of Object.entries(trainingRules.paths)){
-        const passed=s.triedPaths?.includes(id),chosen=s.mainPath===id;
+        if(selected&&selected!==id)continue;
+        const passed=s.triedPaths.includes(id),chosen=s.mainPath===id;
         const controls=[];
-        if(allowsItem('pathTrial')&&!passed&&!s.mainPath){
+        if(canTrial){
           const trial=button('试修'+path.name,()=>{dismiss(false);onTrial(id);});
           trial.dataset.pathTrial=id;
           controls.push(trial);
         }
-        if(!prompt||passed){
-          if(allowsItem('choosePath')&&has('pathMentor')&&!s.mainPath)controls.push(action('拜师，学'+path.art,'choosePath',id,!passed));
-          else if(allowsItem('borrowPath')&&!s.deliveryCleared)controls.push(action('借'+path.art+'出山','borrowPath',id,!passed));
-        }
-        if(controls.length||(chosen&&allowsItem('mainPath')))
-          row(path.name+' · '+path.art+(chosen?'（已习得）':passed?'（试修通过）':''),path.detail,controls);
+        if(passed&&allowsItem('choosePath')&&has('pathMentor')&&s.deliveryCleared&&!s.mainPath)
+          controls.push(action('拜师，学'+path.art,'choosePath',id));
+        else if(passed&&canBorrow)controls.push(action('借'+path.art+'出山','borrowPath',id));
+        if(controls.length||(id===selected&&allowsItem('mainPath')))
+          row(path.name+' · '+path.art+(chosen?'（已习得）':id===selected?'（出山法门）':passed?'（试修通过）':''),path.detail,controls);
       }
     }else if(tab==='partners'){
       if(!unlocked.companionSetup){

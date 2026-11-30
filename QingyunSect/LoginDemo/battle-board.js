@@ -58,8 +58,8 @@ function makeBattleBoard(bar,art,onChange){
     for(const [id,count] of items){
       if(count<=0)continue;
       const button=document.createElement('button');button.type='button';button.dataset.shelfBook=JSON.stringify(id);
-      const info=skillInventory.rankInfo(bag,id);
-      const title=name(id)+(info?' · '+quality(info.quality)+(info.rank?' · '+info.rank+' 重':''):'');
+      const grade=showMartialBookGrade(button,skillRules.books.get(id),bag.books[id]?.rank);
+      const title=grade?name(id)+' · '+grade:name(id);
       button.setAttribute('aria-label',title+' × '+count);button.title=title;
       const url=art.ui[id];
       if(url){const img=new Image();img.src=url;img.alt='';img.draggable=false;button.append(img);}

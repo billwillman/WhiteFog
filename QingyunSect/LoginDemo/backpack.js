@@ -33,7 +33,6 @@ function makeBackpack(art){
     for(const id of ids){
       const item=bag.books[id],card=control('',null);
       card.dataset.bagBook=id;
-      card.setAttribute('aria-label',book(id).name+'，'+item.count+' 本'+(bag.slots.includes(id)?'，已上阵':''));
       card.setAttribute('aria-pressed',String(id===selected));
       card.dataset.quality=book(id).quality;
       if(art[id]){
@@ -41,6 +40,8 @@ function makeBackpack(art){
       }
       const name=document.createElement('span'),count=document.createElement('small');
       name.textContent=book(id).name;count.textContent='×'+item.count;card.append(name,count);
+      const grade=showMartialBookGrade(card,book(id),item.rank);
+      card.setAttribute('aria-label',book(id).name+'，'+grade+'，'+item.count+' 本'+(bag.slots.includes(id)?'，已上阵':''));
       if(bag.slots.includes(id))card.classList.add('equipped');
       grid.append(card);
     }

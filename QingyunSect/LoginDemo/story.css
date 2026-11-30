@@ -78,7 +78,7 @@ main{container-type:inline-size}
 #battle-bar img[hidden],#battle-result[hidden]{display:none}
 #battle-bar .cooling img:first-child{filter:brightness(.55)}
 #battle-bar .casting img:first-child{filter:brightness(1.3)}
-#battle-bar span{position:absolute;inset:6% 0 10%;display:grid;place-content:center;color:white;font:bold clamp(13px,4.5cqw,38px)/1 Georgia,serif;text-shadow:0 1px 3px #17140c}
+#battle-bar .skill-cooldown{position:absolute;inset:6% 0 10%;display:grid;place-content:center;color:white;font:bold clamp(13px,4.5cqw,38px)/1 Georgia,serif;text-shadow:0 1px 3px #17140c}
 #story #battle-controls button{
   position:absolute;left:auto;top:auto;aspect-ratio:1;background-position:center;
   background-repeat:no-repeat;background-size:contain;border-radius:50%;line-height:1;

@@ -24,6 +24,9 @@ const trainingRules=(()=>{
   }
   function award(state,tasks,progress,clears,now){
     state.triedPaths=Object.keys(paths).filter(key=>clears['4-1']?.[key]===true);
+    // A single passed trial fixes the delivery route, including in older saves.
+    if(!state.borrowedPath&&(state.mainPath||state.triedPaths.length===1))
+      state.borrowedPath=state.mainPath||state.triedPaths[0];
     state.deliveryCleared=Object.hasOwn(clears,'4-2');
     tasks.forEach((task,i)=>{
       const reward=task.trainingReward;
@@ -37,6 +40,9 @@ const trainingRules=(()=>{
       state.pages+=task.encounter?(receipt.universalPages??0):(reward.pages??0);
       if(reward.key==='outerCourt')state.meditatingSince=now;
     });
+  }
+  function canStartPathTrial(s){
+    return s.claimed.includes('pathReady')&&!s.mainPath&&!s.borrowedPath&&!s.deliveryCleared&&!s.triedPaths.length;
   }
   function unlocks(state){
     const has=key=>state.claimed.includes(key);
@@ -86,10 +92,10 @@ const trainingRules=(()=>{
       case 'temper':
         requireState(has('delivery')&&!s.swordRank,'飞剑当前无法温养');pay(s,'marrow',1);s.swordRank=1;break;
       case 'borrowPath':
-        requireState(has('pathReady')&&!s.deliveryCleared&&s.triedPaths?.includes(pick),'先在剑坪通过这门法门的试修');
+        requireState(has('pathReady')&&!s.mainPath&&!s.borrowedPath&&!s.deliveryCleared&&s.triedPaths?.includes(pick),'只能从尚未选定的已通过法门中选择出山法门');
         s.borrowedPath=pick;break;
       case 'choosePath':
-        requireState(has('pathMentor')&&s.deliveryCleared&&!s.mainPath&&s.triedPaths?.includes(pick),'完成交药并通过这门法门的试修后方可拜师');
+        requireState(has('pathMentor')&&s.deliveryCleared&&!s.mainPath&&s.triedPaths?.includes(pick)&&(!s.borrowedPath||s.borrowedPath===pick),'交药后，请拜入所用法门的师门');
         s.mainPath=pick;s.pages++;break;
       default:throw Error('未知的修行动作');
     }
@@ -103,5 +109,5 @@ const trainingRules=(()=>{
       bead:s.bead?1+s.beadRank:0,mirror:s.mirrorEquipped&&s.claimed.includes('mirrorReceived')?mirrorCut:0,
       ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
   }
-  return {storeKey,initial,award,change,snapshot,unlocks,companions,arts,paths,gateRoutes,learnedGateArt,erosion,mirrorCut,meditation,breakthroughCost};
+  return {storeKey,initial,award,change,snapshot,unlocks,canStartPathTrial,companions,arts,paths,gateRoutes,learnedGateArt,erosion,mirrorCut,meditation,breakthroughCost};
 })();
