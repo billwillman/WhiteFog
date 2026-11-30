@@ -1,0 +1,51 @@
+using System.Collections.Generic;
+
+namespace SoftKitty
+{
+    public static class SkillPresentationTargets
+    {
+        // Boolean indices belong to each MCC action's interface. Reserve the first unused index.
+        private static int ModeSlot(Action action) => action?.ClassName switch
+        {
+            "Flash" or "Animation" or "OriginalSkillVisual" => 0,
+            "PlaySound" or "SkillSignal" => 1,
+            "Instantiate" => 6,
+            _ => -1
+        };
+
+        public static int Input(Action action)
+        {
+            if (ModeSlot(action) < 0) return -1;
+            if (action.ClassName == "OriginalSkillVisual")
+                return action.IntValues.Count > 0 && action.IntValues[0] is 0 or 1 or 2 or 6 ? 2 : -1;
+            if ((action.ClassName == "PlaySound" || action.ClassName == "Instantiate") &&
+                (action.BoolValues.Count == 0 || !action.BoolValues[0])) return -1;
+            if (SendsPrefabMessage(action)) return -1;
+            return 1;
+        }
+
+        public static bool SendsPrefabMessage(Action action) => action?.ClassName == "Instantiate" &&
+            action.BoolValues.Count > 5 && action.BoolValues[5];
+
+        public static bool UsesRule(Action action) => Input(action) >= 0 &&
+            action.BoolValues.Count > ModeSlot(action) && action.BoolValues[ModeSlot(action)];
+
+        public static void SetRuleMode(Action action, bool enabled)
+        {
+            if (Input(action) < 0 || UsesRule(action) == enabled) return;
+            int slot = ModeSlot(action);
+            while (action.BoolValues.Count <= slot) action.BoolValues.Add(false);
+            action.BoolValues[slot] = enabled;
+            if (enabled && !action.selectionRuleAsset && action.selectionRules == null)
+                action.selectionRules = new SkillTargetSelection { sceneEnemies = true };
+        }
+
+        public static IEnumerable<EntityComponent> Select(Action action, GraphRuntimeState state)
+        {
+            var rule = action.EffectiveSelection;
+            if (rule == null) yield break;
+            foreach (var candidate in rule.PickMany(state))
+                if (candidate.Actor && candidate.Actor.isActiveAndEnabled) yield return candidate.Actor;
+        }
+    }
+}

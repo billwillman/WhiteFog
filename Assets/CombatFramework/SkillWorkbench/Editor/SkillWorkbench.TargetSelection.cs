@@ -99,29 +99,147 @@ namespace SoftKitty
 
         private static string SlotLabel(string roster, int slot) => $"{roster} · 第 {slot} 个目标";
 
+        // Recipient rules use a normal MCC SelectTarget action. The node graph, preview and
+        // export therefore all traverse the same connections and the same per-target branches.
+        private static bool IsRuleRecipient(Action action, string field)
+        {
+            if (field == null || action.ClassName == "Flash" || SkillProjectile.IsLaunch(action) ||
+                SkillProjectile.IsImpactLaunch(action) || SkillPresentationTargets.SendsPrefabMessage(action)) return false;
+            if (field == "target" && action.ClassName == "OriginalSkillVisual")
+                return action.IntValues.ElementAtOrDefault(0) == 6;
+            return field == "target" || field == "entity" || field == "actor" || field == "redirectTarget";
+        }
+
+        private static Action RecipientSelector(Root root, Action recipient, int port)
+        {
+            if (recipient == null) return null;
+            var incoming = recipient.inputPort[0].uid;
+            if (incoming.Count != 1) return null;
+            string owner = recipient.Uid + "#" + port;
+            return root.Actions.Find(a => a.ClassName == "SelectTarget" &&
+                a.StringValues.FirstOrDefault() == owner && incoming[0] == a.Uid + "#0" &&
+                a.outputPort[0].uid.Count == 1 && a.outputPort[0].uid[0] == recipient.Uid + "#0" &&
+                a.Type == ActionType.Only_Once && !a.inputPort.Skip(1).Any(p => p.uid.Count > 0));
+        }
+
+        internal static EntityClass BindEntityRole(Root root, CustomNode node, int port, EntityType role, bool editUid = false)
+        {
+            var input = node.inputPort[port].uid;
+            var source = root.Entities.Find(e => input.Contains(e.Uid + "#0"));
+            if (source?.Type == role && !editUid) return source;
+            if (source != null && source.outputPort[0].uid.Count == 1)
+            {
+                source.Type = role;
+                return source;
+            }
+            // Rebinding one field must not change another consumer of a shared entity.
+            foreach (var n in LayoutNodes(root))
+                foreach (var output in n.outputPort) output.uid.Remove(node.Uid + "#" + port);
+            input.Clear();
+            var entity = new EntityClass(root) { Type = role, Position = node.Position + Vector2.left * LayoutColumnStep,
+                EntityUid = source?.EntityUid ?? "" };
+            PlaceBelowObstacles(new List<NodeBase> { entity }, OccupiedNodeRects(root).ToList());
+            root.Entities.Add(entity);
+            Wire(entity, node, port);
+            return entity;
+        }
+
+        private static void MoveExecutionInputs(Root root, Action from, Action to)
+        {
+            string oldLink = from.Uid + "#0";
+            foreach (var n in LayoutNodes(root))
+                foreach (var output in n.outputPort)
+                    for (int i = 0; i < output.uid.Count; i++)
+                        if (output.uid[i] == oldLink) output.uid[i] = to.Uid + "#0";
+            to.inputPort[0].uid.AddRange(from.inputPort[0].uid);
+            from.inputPort[0].uid.Clear();
+        }
+
+        internal static Action EnableRecipientRule(Root root, Action recipient, int port)
+        {
+            var existing = RecipientSelector(root, recipient, port);
+            if (existing != null) return existing;
+            var selector = new Action(root) { ClassName = "SelectTarget", WaitTime = recipient.WaitTime,
+                projectileHitNumber = recipient.projectileHitNumber,
+                selectionRules = recipient.selectionRules ?? new SkillTargetSelection { sceneEnemies = true },
+                selectionRuleAsset = recipient.selectionRuleAsset,
+                Position = recipient.Position + Vector2.left * LayoutColumnStep };
+            selector.ResetInputPortSetting();
+            selector.StringValues.Add(recipient.Uid + "#" + port);
+            PlaceBelowObstacles(new List<NodeBase> { selector }, OccupiedNodeRects(root).ToList());
+            root.Actions.Add(selector);
+            MoveExecutionInputs(root, recipient, selector);
+            Wire(selector, recipient, 0);
+            recipient.WaitTime = 0;
+            recipient.projectileHitNumber = 0;
+            recipient.selectionRules = null;
+            recipient.selectionRuleAsset = null;
+            BindEntityRole(root, recipient, port, EntityType.SelectedTarget);
+            return selector;
+        }
+
+        internal static void DisableRecipientRule(Root root, Action recipient, Action selector)
+        {
+            // If the user expanded this node in the graph, its other branches/conditions must survive.
+            if (selector.outputPort[0].uid.Count != 1 ||
+                selector.inputPort.Skip(1).Any(p => p.uid.Count > 0) || selector.Type != ActionType.Only_Once) return;
+            selector.outputPort[0].uid.Remove(recipient.Uid + "#0");
+            recipient.inputPort[0].uid.Remove(selector.Uid + "#0");
+            MoveExecutionInputs(root, selector, recipient);
+            recipient.WaitTime += selector.WaitTime;
+            recipient.projectileHitNumber = selector.projectileHitNumber;
+            recipient.selectionRules = selector.selectionRules;
+            recipient.selectionRuleAsset = selector.selectionRuleAsset;
+            DisconnectNode(root, selector);
+            root.Actions.Remove(selector);
+        }
+
+        private static bool RequiresSceneActor(Action node) => node?.ClassName is "Animation" or "Instantiate" or "Flash";
+
+        private string EntityRoleSource(EntityType role, NodeBase owner, ILookup<string, NodeBase> sources,
+            bool requiresActor, out bool available)
+        {
+            if (role == EntityType.Target || role == EntityType.SelectedTarget || role == EntityType.NextCastTarget)
+                return TargetSourceText(graph, owner, sources, role, out available);
+            available = !requiresActor || role != EntityType.Instance;
+            return available ? "" : "此字段需要场景角色，技能执行实例没有对应的角色模型";
+        }
+
         private void DrawEntityRole(EntityClass entity, string label, string help, NodeBase owner,
-            ILookup<string, NodeBase> sources, Action shot, bool readOnly)
+            ILookup<string, NodeBase> sources, Action shot, Action presentation, Action recipient, CustomNode node, int port)
         {
             int limit = graph.CastTargetLimit;
             int slot = shot == null ? 0 : SkillProjectile.CastTargetIndexFor(shot);
             const string roster = "本次施法名单";
             bool usesRoster = slot > 0;
-            var role = entity.Type;
+            var role = entity?.Type ?? EntityType.Target;
             bool ruleAim = shot != null && (SkillProjectile.UsesAimRuleFor(shot) || (!usesRoster && role == EntityType.Instance));
-            bool contextRole = role == EntityType.Target || role == EntityType.NextCastTarget || role == EntityType.SelectedTarget;
-            bool available = true;
-            string source = contextRole ? TargetSourceText(graph, owner, sources, role, out available) : "";
+            bool visualRule = SkillPresentationTargets.UsesRule(presentation);
+            string source = EntityRoleSource(role, owner, sources, RequiresSceneActor(presentation), out bool available);
             int roleIndex = Array.IndexOf(EntityRoleValues, (int)role);
             string savedRole = roleIndex >= 0 ? EntityRoleLabels[roleIndex] : role.ToString();
-            string active = ruleAim ? RuleAimSourceLabel : usesRoster ? SlotLabel(roster, slot) : role == EntityType.Target && available ? source : savedRole;
-            if (!ruleAim && !usesRoster && !available) active += "（当前不可用）";
+            var selector = RecipientSelector(graph.RootSet, recipient, port);
+            string binding = node.inputPort[port].uid.FirstOrDefault();
+            string active = ruleAim || visualRule || selector != null ? RuleAimSourceLabel :
+                entity == null ? (binding == null ? "未连接" : "节点图输入 · " + binding) :
+                usesRoster ? SlotLabel(roster, slot) : role == EntityType.Target && available ? source : savedRole;
+            if (!ruleAim && !visualRule && selector == null && !usesRoster && entity != null && !available) active += "（当前不可用）";
             using (new SkillFieldHelp.Row(label, help))
             {
                 var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
-                if (readOnly)
-                    EditorGUI.LabelField(field, new GUIContent(active, active));
-                else if (EditorGUI.DropdownButton(field, new GUIContent(active), FocusType.Keyboard))
-                    EntityRoleMenu(entity, owner, sources, shot, ruleAim, roster, limit, slot).DropDown(field);
+                if (EditorGUI.DropdownButton(field, new GUIContent(active), FocusType.Keyboard))
+                    EntityRoleMenu(entity, owner, sources, shot, ruleAim, roster, limit, slot, presentation,
+                        recipient, selector, node, port).DropDown(field);
+            }
+            if (visualRule || selector != null)
+            {
+                DrawTargetSelection(selector ?? presentation);
+                return;
+            }
+            if (entity == null)
+            {
+                EditorGUILayout.LabelField("可从下拉菜单选择角色，或在节点图查看实体输入。", EditorStyles.wordWrappedMiniLabel);
+                return;
             }
             if (ruleAim)
             {
@@ -130,7 +248,7 @@ namespace SoftKitty
             }
             if (usesRoster)
             {
-                if (!readOnly && slot > ListedTargetSlots && limit > ListedTargetSlots)
+                if (slot > ListedTargetSlots && limit > ListedTargetSlots)
                 {
                     int ordinal = SkillFieldHelp.DelayedIntField("目标序号", slot, $"有效范围为 1 至 {limit}。");
                     if (ordinal != slot) Change(() => SetAimSlot(shot, Mathf.Clamp(ordinal, 1, limit)));
@@ -148,10 +266,19 @@ namespace SoftKitty
         }
 
         private GenericMenu EntityRoleMenu(EntityClass entity, NodeBase owner, ILookup<string, NodeBase> sources,
-            Action shot, bool ruleAim, string roster, int limit, int slot)
+            Action shot, bool ruleAim, string roster, int limit, int slot, Action presentation,
+            Action recipient, Action selector, CustomNode node, int port)
         {
             bool usesRoster = ruleAim || slot > 0;
             var menu = new GenericMenu();
+            bool visualRule = SkillPresentationTargets.UsesRule(presentation);
+            if (presentation != null && selector == null)
+            {
+                menu.AddItem(new GUIContent(RuleAimSourceLabel), visualRule, () => Change(() => SkillPresentationTargets.SetRuleMode(presentation, true)));
+            }
+            else if (recipient != null)
+                menu.AddItem(new GUIContent(RuleAimSourceLabel), selector != null,
+                    () => Change(() => EnableRecipientRule(graph.RootSet, recipient, port)));
             for (int i = 0; i < EntityRoleValues.Length; i++)
             {
                 var choice = (EntityType)EntityRoleValues[i];
@@ -162,16 +289,15 @@ namespace SoftKitty
                     continue;
                 }
                 var text = EntityRoleLabels[i];
-                if (choice == EntityType.Target || choice == EntityType.SelectedTarget || choice == EntityType.NextCastTarget)
-                {
-                    var description = TargetSourceText(graph, owner, sources, choice, out bool valid);
-                    if (!valid) continue;
-                    if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
-                }
-                menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && entity.Type == choice, () => Change(() =>
+                var description = EntityRoleSource(choice, selector ?? owner, sources, RequiresSceneActor(presentation), out bool valid);
+                if (!valid) continue;
+                if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
+                menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && !visualRule && selector == null && entity?.Type == choice, () => Change(() =>
                 {
                     if (shot != null) SelectCastAim(shot, 0);
-                    entity.Type = choice;
+                    if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, false);
+                    if (selector != null) DisableRecipientRule(graph.RootSet, recipient, selector);
+                    BindEntityRole(graph.RootSet, node, port, choice);
                 }));
             }
             if (shot == null) return menu;
@@ -328,7 +454,7 @@ namespace SoftKitty
                 DrawRuleSettings(rules, config, Change);
                 asset.ApplyModifiedProperties();
             }
-            EditorGUILayout.LabelField("无候选目标时，本分支结束。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField(action.ClassName == "SelectTarget" ? "无候选目标时，本分支结束。" : "每个入选角色播放一次表现。无人入选时跳过表现。", EditorStyles.wordWrappedMiniLabel);
         }
 
         internal static void DrawRuleSettings(SkillTargetSelection rules, SerializedProperty config, System.Action<System.Action> change)

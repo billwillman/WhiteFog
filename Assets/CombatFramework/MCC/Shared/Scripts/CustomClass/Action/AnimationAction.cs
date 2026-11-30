@@ -26,9 +26,21 @@ namespace SoftKitty{
         }
  
         public override void Execute(GraphRuntimeState _runtime){ //Execute this action once
+            if (SkillPresentationTargets.UsesRule(this))
+            {
+                foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) PlayOn(actor, _runtime);
+                return;
+            }
+            var bound = SkillPlayback.ReadEntity(this, 1, _runtime);
+            var direct = AnimType == AnimTypes.SkillMotionBinding ? SkillPlayback.FindActor(bound) :
+                bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
+            PlayOn(direct, _runtime);
+        }
+
+        private void PlayOn(EntityComponent actor, GraphRuntimeState _runtime)
+        {
             if (AnimType == AnimTypes.SkillMotionBinding)
             {
-                var actor = SkillPlayback.FindActor(entity(_runtime));
                 if (actor)
                 {
                     var graph = _runtime.RootState.RootInstance.GetComponent<GraphInstance>().mGraph;
@@ -39,40 +51,17 @@ namespace SoftKitty{
                 }
                 return;
             }
-            if (entity(_runtime) != null)
+            if (!actor)
             {
-                if (GameManager.GetEntityInstance(entity(_runtime).uid) != null)
-                {
-                    if (AnimType == AnimTypes.Legacy)
-                    {
-                        if (GameManager.GetEntityInstance(entity(_runtime).uid).GetComponent<Animation>())
-                        {
-                            GameManager.GetEntityInstance(entity(_runtime).uid).GetComponent<Animation>().Play(clipName);
-                            if (SGD_Settings.Instance.DebugLevel >= 3) 
-                                Debug.Log("<AnimationAction> [Node:" + Uid + "] Executed() > Entity:"+ entity(_runtime).uid+"  Play Clip:"+ clipName);
-                        }
-                        else if (SGD_Settings.Instance.DebugLevel >= 1)
-                            Debug.LogError("<AnimationAction> [Node:"+Uid+"] failed to Execute(), because Animation component could not be found on the entity");
-                    }
-                    else if (AnimType == AnimTypes.Mecanim)
-                    {
-                        if (GameManager.GetEntityInstance(entity(_runtime).uid).GetComponent<Animator>())
-                        {
-                            GameManager.GetEntityInstance(entity(_runtime).uid).GetComponent<Animator>().Play(stateName);
-                            if (SGD_Settings.Instance.DebugLevel >= 3) Debug.Log("<AnimationAction> [Node:" + Uid + "] Executed() > Entity:" + entity(_runtime).uid + "  Play State:" + stateName);
-                        }
-                        else if (SGD_Settings.Instance.DebugLevel >= 1)
-                            Debug.LogError("<AnimationAction> [Node:" + Uid + "] failed to Execute(), because Animator component could not be found on the entity");
-                    }
-                }else if (SGD_Settings.Instance.DebugLevel >= 1)
-                {
-                    Debug.LogError("<AnimationAction> [Node:" + Uid + "] failed to Execute(), because the entity instance does not exists in the scene.");
-                }
+                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError("<AnimationAction> [" + Uid + "] 找不到播放角色。");
+                return;
             }
+            if (AnimType == AnimTypes.Legacy && actor.TryGetComponent<Animation>(out var legacy))
+                legacy.Play(clipName);
+            else if (AnimType == AnimTypes.Mecanim && actor.TryGetComponent<Animator>(out var animator))
+                animator.Play(stateName);
             else if (SGD_Settings.Instance.DebugLevel >= 1)
-            {
-                Debug.LogError("<AnimationAction> [Node:" + Uid + "] failed to Execute(), because the entity is null");
-            }
+                Debug.LogError("<AnimationAction> [" + Uid + "] 找不到相应的动画组件。", actor);
         }
  
     }

@@ -34,6 +34,8 @@ namespace SoftKitty
                 if (calculation == null || inputPort[3].connectedNodes.Count != 1)
                     throw new InvalidOperationException("缺少公式配置或技能等级输入。");
                 int level = Mathf.RoundToInt(GetVariableValue(inputPort[3].connectedNodes[0], runtime));
+                if (runtime.CasterSnapshot != null && runtime.CasterSnapshot.DealerId != caster.RuntimeId)
+                    runtime.CasterSnapshot = SkillAttributeSnapshot.Capture(caster);
                 var context = calculation.Capture(runtime.RootState, caster, target, level);
                 int count = SegmentCount(this);
                 GraphObject nativeGraph = calculation.EffectiveMode == SkillCalculation.Mode.NativeGraph ? calculation.nativeGraph : null;

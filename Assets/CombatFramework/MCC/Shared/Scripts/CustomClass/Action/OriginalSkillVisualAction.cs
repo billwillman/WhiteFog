@@ -26,7 +26,7 @@ namespace SoftKitty
             state.NodeStates[NodeIndex].lastBool = true;
             var fallback = host.OriginalProjectileImpact;
             var cue = EffectFor(this, graph);
-            if (cue == null || (cue.onTarget && target == null)) return;
+            if (cue == null || (cue.onTarget && target == null && !SkillPresentationTargets.UsesRule(this))) return;
             uint ordinal = 0;
             host.ScheduleReleases(state, caster, WaitTime, FormulaImpactAction.SegmentCount(this), Interval,
                 () =>
@@ -34,7 +34,7 @@ namespace SoftKitty
                     var release = state.ForRelease(Uid, ordinal++);
                     if (!ConditionsMet(ref release)) return;
                     var onHit = cue.triggerHit ? ProjectileAction.ContactHandler(this, instance.mGraph, host.ProjectileHost(), release, caster, fallback, effectContact: true) : null;
-                    PlayCue(host, cue, caster, target, onHit);
+                    PlayCue(host, cue, caster, target, onHit, release);
                 });
         }
 
@@ -64,31 +64,42 @@ namespace SoftKitty
             return ActorRoot(actor.transform);
         }
 
-        private static void PlayCue(SkillPlayback host, OriginalSkillGraph.EffectCue cue, Entity source, Entity recipient, System.Action<Entity, Vector3> impact)
+        private void PlayCue(SkillPlayback host, OriginalSkillGraph.EffectCue cue, Entity source, Entity recipient,
+            System.Action<Entity, Vector3> impact, GraphRuntimeState state)
         {
             var actor = SkillPlayback.FindActor(cue.onTarget ? recipient : source);
-            if (!actor || !actor.AvailableForInteraction) return;
+            if (SkillPresentationTargets.UsesRule(this))
+            {
+                foreach (var selected in SkillPresentationTargets.Select(this, state)) ShowCue(host, cue, selected);
+            }
+            else if (actor && actor.AvailableForInteraction) ShowCue(host, cue, actor);
+            if (!cue.triggerHit || recipient == null || impact == null || !actor || !actor.AvailableForInteraction) return;
+
             var anchor = Anchor(actor, cue.bone);
-            var point = anchor.position;
-            if (cue.bone == "vfx_p_hit" && anchor.name != cue.bone)
-                point = SkillPlayback.Position(cue.onTarget ? recipient : source, actor);
+            var point = CuePoint(actor, anchor, cue.bone);
+            var facing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
+            void TestHit()
+            {
+                var target = SkillPlayback.FindActor(recipient);
+                var center = cue.followBone && anchor ? anchor.position : point;
+                if (SkillProjectile.OverlapsTarget(target, center, facing, cue.hitBoxSize, ~0)) impact(recipient, center);
+            }
+            if (cue.hitDelay > 0) host.ProjectileHost().Schedule(DelayedHit(cue.hitDelay, TestHit));
+            else TestHit();
+        }
+
+        private static Vector3 CuePoint(EntityComponent actor, Transform anchor, string bone) =>
+            bone == "vfx_p_hit" && anchor.name != bone ? SkillPlayback.Position(actor.mData, actor) : anchor.position;
+
+        private static void ShowCue(SkillPlayback host, OriginalSkillGraph.EffectCue cue, EntityComponent actor)
+        {
+            var anchor = Anchor(actor, cue.bone);
+            var point = CuePoint(actor, anchor, cue.bone);
             var fx = Spawn(cue.prefab, point, cue.followRotation ? anchor.rotation : actor.transform.rotation,
                 cue.followBone && cue.followRotation ? anchor : null, cue.duration <= 0);
             if (fx && cue.duration > 0) Object.Destroy(fx, cue.duration);
             if (fx && cue.followBone && !cue.followRotation)
                 host.ProjectileHost().Schedule(FollowPosition(fx.transform, anchor));
-            if (cue.triggerHit && recipient != null && impact != null)
-            {
-                var facing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
-                void TestHit()
-                {
-                    var target = SkillPlayback.FindActor(recipient);
-                    var center = cue.followBone && anchor ? anchor.position : point;
-                    if (SkillProjectile.OverlapsTarget(target, center, facing, cue.hitBoxSize, ~0)) impact(recipient, center);
-                }
-                if (cue.hitDelay > 0) host.ProjectileHost().Schedule(DelayedHit(cue.hitDelay, TestHit));
-                else TestHit();
-            }
         }
 
         private static IEnumerator DelayedHit(float delay, System.Action test)
@@ -113,17 +124,25 @@ namespace SoftKitty
                         legacyMotion = SkillMotion.For(this, graph);
                     binding = legacyMotion;
                 }
-                state.RecordSocketMotion(caster.mData, Uid);
-                if (!binding.Play(caster.SkillAnimator, state, out var error) && error != null)
-                    Debug.LogWarning(instance.mGraph.name + " · " + Uid + " · " + error, caster);
+                void PlayMotion(EntityComponent actor)
+                {
+                    state.RecordSocketMotion(actor.mData, Uid);
+                    if (!binding.Play(actor.SkillAnimator, state, out var error) && error != null)
+                        Debug.LogWarning(instance.mGraph.name + " · " + Uid + " · " + error, actor);
+                }
+                if (SkillPresentationTargets.UsesRule(this))
+                {
+                    foreach (var selected in SkillPresentationTargets.Select(this, state)) PlayMotion(selected);
+                }
+                else PlayMotion(caster);
                 return;
             }
             var target = SkillPlayback.FindActor(SkillPlayback.ReadEntity(this, 2, state));
             if (!target && IntValues[0] == 3 && !SkillProjectile.CanFindOwnTarget(this)) return;
-            if ((IntValues[0] == 1 || IntValues[0] == 2) && (visualEffect != null || !graph))
+            if ((IntValues[0] == 1 || IntValues[0] == 2) && (visualEffect != null || !graph || SkillPresentationTargets.UsesRule(this)))
             {
                 var effect = EffectFor(this, graph);
-                if (effect != null) PlayCue(SkillPlayback.On(instance), effect, caster.mData, target ? target.mData : null, null);
+                if (effect != null) PlayCue(SkillPlayback.On(instance), effect, caster.mData, target ? target.mData : null, null, state);
                 return;
             }
             switch (IntValues[0])
@@ -153,7 +172,7 @@ namespace SoftKitty
                     {
                         var host = SkillPlayback.On(instance);
                         var onHit = cue.triggerHit ? ProjectileAction.ContactHandler(this, instance.mGraph, host.ProjectileHost(), state, caster.mData, host.OriginalProjectileImpact, effectContact: true) : null;
-                        PlayCue(host, cue, caster.mData, target ? target.mData : null, onHit);
+                        PlayCue(host, cue, caster.mData, target ? target.mData : null, onHit, state);
                     }
                     break;
             }

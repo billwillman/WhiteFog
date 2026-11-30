@@ -93,6 +93,8 @@ public static class LocalBattleEffectExport
                             var effectKey = EffectKey(graph, action, cue);
                             using var boneMotion = effectKey == cue.prefab.name ? null : new BoneMotion(graph, action, cue, scene);
                             Capture(cue.prefab, graph.previewAsOpponent != cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
+                            if (SoftKitty.SkillPresentationTargets.UsesRule(action))
+                                Capture(cue.prefab, graph.previewAsOpponent == cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
                         }
                     } else if (action.ClassName == "Projectile" && action.projectileSnap && action.projectileSnap.settings != null) {
                         var shot = action.projectileSnap.settings.WithOverrides(action);

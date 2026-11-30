@@ -848,7 +848,7 @@ namespace SoftKitty
                 cast.socketMotions = new Dictionary<ulong, SkillSocketBake.Playback>();
             trace?.Begin();
             cast.orderedTargets = targets;
-            if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget" ||
+            if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget" || SkillPresentationTargets.UsesRule(node) ||
                 ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
                  (SkillProjectile.AimRuleFor(node) || SkillProjectile.AimConditionsFor(node)?.Count > 0))))
                 cast.castProjectileHits = new HashSet<Entity>();

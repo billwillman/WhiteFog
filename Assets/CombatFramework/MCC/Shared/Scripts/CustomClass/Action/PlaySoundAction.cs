@@ -27,6 +27,12 @@ namespace SoftKitty{
             {
                 if (is3d)
                 {
+                    if (SkillPresentationTargets.UsesRule(this))
+                    {
+                        foreach (var actor in SkillPresentationTargets.Select(this, _runtime))
+                            GameManager.PlaySound3D(_clip, volumn(_runtime), actor.transform.position);
+                        return;
+                    }
                     if (position(_runtime) != null)
                     {
                        GameManager.PlaySound3D(_clip, volumn(_runtime), position(_runtime).Position);

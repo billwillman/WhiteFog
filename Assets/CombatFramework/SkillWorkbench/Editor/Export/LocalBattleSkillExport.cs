@@ -212,8 +212,16 @@ public static class LocalBattleSkillExport
             var n = Add(graph, x, x.ClassName);
             n.at = x.WaitTime; n.type = (int)x.Type; n.count = x.Count; n.interval = x.Interval; n.duration = x.KeepTime;
             n.ints = x.IntValues.ToArray(); n.strings = x.StringValues.ToArray();
+            if (n.op == "SelectTarget" || SkillPresentationTargets.UsesRule(x)) {
+                var rules = x.EffectiveSelection ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");
+                var query = ExportQuery(rules, rules.Limit);
+                query.node = x.Uid;
+                graph.selections.Add(query);
+            }
             switch (n.op) {
                 case "Animation":
+                case "OriginalSkillVisual" when n.ints.FirstOrDefault() == 0:
+                    n.op = "Animation";
                     var m = SkillMotion.For(x, asset as OriginalSkillGraph);
                     if (m.clip) n.motionAsset = LocalBattleActorExport.MotionAsset(m.clip, asset as OriginalSkillGraph);
                     n.motion = m.source == SkillMotion.Source.AnimationClip ? m.clip.name : m.state;
@@ -296,15 +304,10 @@ public static class LocalBattleSkillExport
                         throw new InvalidDataException(asset.name + " 尚未支持该临时属性动作 " + x.Uid);
                     n.value = x.FloatValues[0];
                     break;
-                case "SelectTarget":
-                    var rules = x.EffectiveSelection ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");
-                    var query = ExportQuery(rules, rules.Limit);
-                    query.node = x.Uid;
-                    graph.selections.Add(query);
-                    break;
                 case "Flash":
                     n.value = x.FloatValues.Count > 0 ? x.FloatValues[0] : 0f;
                     break;
+                case "SelectTarget": break;
                 case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": case "Event": break;
                 default: throw new InvalidDataException(asset.name + " 包含未实现的节点 " + n.op + " " + x.Uid);
             }

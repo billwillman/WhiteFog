@@ -1006,15 +1006,13 @@ namespace SoftKitty
                 string help = GraphEditorText.Localize(field.ToolTips);
                 if (node.ClassName == "OriginalSkillVisual" && field.Uid == "target")
                     help = "决定去哪个角色身上找挂点，或用哪个角色作表现目标。";
-                bool readOnly = (node.ClassName == "FormulaImpact" || node.ClassName == "SkillImpact") &&
-                    (field.Uid == "caster" || field.Uid == "target");
                 int index = field.Index + offset;
                 DrawBinding(node, index, GraphEditorText.Localize(field.Label), help, owner,
-                    sources ??= ExecutionSources(graph.RootSet), readOnly);
+                    sources ??= ExecutionSources(graph.RootSet), entityField: field.Uid);
                 if (field.Uid == "target" && node is Action projectile && (SkillProjectile.IsLaunch(projectile) || SkillProjectile.IsImpactLaunch(projectile)))
                 {
                     var input = node.inputPort.ElementAtOrDefault(index)?.uid.FirstOrDefault();
-                    if (readOnly || !graph.RootSet.Entities.Any(e => input == e.Uid + "#0"))
+                    if (!graph.RootSet.Entities.Any(e => input == e.Uid + "#0") && !SkillProjectile.IsImpactLaunch(projectile))
                         DrawProjectileAimSource(projectile, Change, root: graph.RootSet);
                 }
             }
@@ -1134,13 +1132,8 @@ namespace SoftKitty
             if (old != next) Change(() => set(next));
         }
 
-        private void DrawBinding(CustomNode a, int index, string label, string help, NodeBase owner = null, ILookup<string, NodeBase> sources = null, bool readOnly = false)
+        private void DrawBinding(CustomNode a, int index, string label, string help, NodeBase owner = null, ILookup<string, NodeBase> sources = null, string entityField = null)
         {
-            if (readOnly)
-            {
-                label += "（只读）";
-                help = "显示当前接入的实体。可以在节点图查看这条输入的连线。";
-            }
             string uid = a.inputPort.ElementAtOrDefault(index)?.uid.FirstOrDefault()?.Split('#')[0];
             var entity = graph.RootSet.Entities.Find(e => e.Uid == uid);
             var variable = graph.RootSet.Variables.Find(v => v.Uid == uid);
@@ -1148,31 +1141,29 @@ namespace SoftKitty
             if (source != null && source.outputPort[0].uid.Count > 1)
             {
                 label += "（共享）";
-                help += " 此输入节点被多处引用，修改后会影响所有引用它的动作或条件。";
+                help += entity != null ? " 当前共用一个实体输入。更改此字段仅影响当前连接。" : " 此数值输入被多处引用，修改后会影响所有引用处。";
             }
-            if (entity != null)
+            var presentation = a is Action visual && entityField != null && SkillPresentationTargets.Input(visual) == index ? visual : null;
+            if (index == 1 && entityField != null && a is Action prefab && SkillPresentationTargets.SendsPrefabMessage(prefab))
+                EditorGUILayout.HelpBox("此实例会接收消息。关闭「发送消息」后可按规则选择多个表现挂载角色。", MessageType.Info);
+            var recipient = a is Action action && IsRuleRecipient(action, entityField) ? action : null;
+            bool impactInput = a.ClassName == "FormulaImpact" || a.ClassName == "SkillImpact";
+            if (entity != null || presentation != null || recipient != null || (entityField != null && impactInput))
             {
                 var projectile = index == 2 && a is Action candidate && (SkillProjectile.IsLaunch(candidate) || SkillProjectile.IsImpactLaunch(candidate))
                     && !SkillProjectile.DirectionalFor(candidate) ? candidate : null;
-                // For a locked impact input the separate projectile selector draws the effective aim.
-                if (readOnly && projectile != null && entity.Type == EntityType.Instance) return;
-                DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet), readOnly ? null : projectile, readOnly);
-                if (entity.Type == EntityType.Specified)
+                DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet),
+                    projectile, presentation, recipient, a, index);
+                if (entity?.Type == EntityType.Specified && !SkillPresentationTargets.UsesRule(presentation))
                 {
                     bool usesRoster = projectile != null && (SkillProjectile.CastTargetIndexFor(projectile) > 0 || SkillProjectile.UsesAimRuleFor(projectile));
                     string uidLabel = usesRoster ? "已存实体 UID（当前按名单瞄准）" : "实体 UID";
-                    if (readOnly)
-                    {
-                        using (new SkillFieldHelp.Row(uidLabel, "节点图中指定实体的 MCC 标识。"))
-                            EditorGUILayout.LabelField(uidLabel, string.IsNullOrEmpty(entity.EntityUid) ? "未填写" : entity.EntityUid);
-                        return;
-                    }
                     using var disabled = new EditorGUI.DisabledScope(usesRoster);
                     string id = SkillFieldHelp.DelayedTextField(uidLabel, entity.EntityUid, "填写 MCC 实体库中的唯一标识。选择「指定」实体时，运行时按这个标识查找对象。");
-                    if (id != entity.EntityUid) Change(() => entity.EntityUid = id);
+                    if (id != entity.EntityUid) Change(() => BindEntityRole(graph.RootSet, a, index, EntityType.Specified, editUid: true).EntityUid = id);
                 }
             }
-            else if (!readOnly && variable != null && (variable.Type == VariableType.Constant || variable.Type == VariableType.DynamicVariable))
+            else if (variable != null && (variable.Type == VariableType.Constant || variable.Type == VariableType.DynamicVariable))
             {
                 string sourceLabel = variable.Type == VariableType.DynamicVariable ? " · " + variable.VariableUid + " 默认值"
                     : a.ClassName == "SkillImpact" && index == 3 ? " · 常量" : "";

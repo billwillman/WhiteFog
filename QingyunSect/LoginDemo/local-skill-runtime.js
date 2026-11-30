@@ -260,11 +260,13 @@ function create(pkg, actors, notify=()=>{}) {
   }
   function formula(key,c){const g=graphs.get(key);return value(g,g.output,c);}
   function settle(g,n,c){
-    const target=entity(g,links(n,2)[0],c); if(!live(target))return;
+    const caster=entity(g,links(n,1)[0],c),target=entity(g,links(n,2)[0],c);
+    if(!caster||!live(target))return;
     const level=value(g,links(n,3)[0],c), row=n.levels.find(r=>r.level===level);
     if(!row)throw Error('缺少技能等级 '+level);
     const vars={...c.vars,'hit.index':n.segment,'hit.share':1};
     for(const f of row.fields)vars['level.'+f.key]=f.value;
+    const settlement={...c,caster,target,vars,snap:caster===c.caster?c.snap:{...caster.stats,speed:speed(caster)}};
     let damage=0,shield=0,power=c.power??1;
     for(const s of n.stages){
       // Rank applies once to this segment after its formula and before shield absorption.
@@ -274,9 +276,9 @@ function create(pkg, actors, notify=()=>{}) {
       }
       vars['hit.value']=vars['hit.raw']=damage;
       switch(s.kind){
-        case 'BaseDamage': damage=vars['hit.total']=Math.max(0,formula(s.formula,{...c,target,vars}));break;
+        case 'BaseDamage': damage=vars['hit.total']=Math.max(0,formula(s.formula,settlement));break;
         case 'SegmentShare': vars['hit.share']=Math.fround(n.share/100); damage=Math.fround(damage*vars['hit.share']);break;
-        case 'ModifyDamage': damage=formula(s.formula,{...c,target,vars});break;
+        case 'ModifyDamage': damage=formula(s.formula,settlement);break;
         case 'Vulnerability': if(target.weakUntil>now)damage=Math.floor(damage*(1+target.weakPercent/100)+.5);break;
         case 'Shield': shield=target.shieldUntil>now?Math.min(target.shield,Math.max(0,damage)):0;damage-=shield;break;
         case 'ApplyHealth': {
@@ -285,7 +287,7 @@ function create(pkg, actors, notify=()=>{}) {
           target.stats.chp=Math.fround(Math.max(0,before-loss));
           if(shield)target.shield-=shield;
           emit('hit',c,n,{sourceNode:c.sourceNode,projectileNode:c.projectileNode,target:target.id,segment:n.segment,loss:before-target.stats.chp,shield,hp:target.stats.chp});
-          if(n.outputs.length)dispatchContact(g,n,c,target,null,localPoint(target,target.hurtCenter));
+          if(n.outputs.length)dispatchContact(g,n,settlement,target,null,localPoint(target,target.hurtCenter));
           break;
         }
         default:throw Error('不支持的结算环节 '+s.kind);
@@ -502,13 +504,17 @@ function create(pkg, actors, notify=()=>{}) {
     const actions=n.outputs.filter(port=>port.type==='BranchOutAction').flatMap(port=>port.links);
     schedule(g,actions,{...c,target:recipient,selectedTarget:null,eventPoint:point,sourceNode:n.id,contact,legHit,projectileNode:contact?contact.flight.n.id:null},true);
   }
+  function presentationTargets(n,c,actor){
+    return n.selection ? selectTargets(n.selection,c) : actor ? [actor] : [];
+  }
   function playEffect(g,n,c) {
     const caster=entity(g,links(n,1)[0],c),target=entity(g,links(n,2)[0],c);
     const actor=n.onTarget?target:caster;
-    if(!live(actor))return;
+    for(const shown of presentationTargets(n,c,actor)){
+      if(live(shown))emit('effect',c,n,{effect:n.fx,bone:n.bone,follow:n.follow,duration:n.value,actor:shown,point:anchor(shown,n.bone,now)});
+    }
+    if(!n.triggerHit||!live(actor))return;
     const origin=anchor(actor,n.bone,now),facing=basis(actor.forward);
-    emit('effect',c,n,{effect:n.fx,bone:n.bone,follow:n.follow,duration:n.value,actor,point:origin});
-    if(!n.triggerHit)return;
     function test() {
       if(!live(target))return;
       const center=n.follow?anchor(actor,n.bone,now):origin;
@@ -522,7 +528,10 @@ function create(pkg, actors, notify=()=>{}) {
   function execute(g,n,c){
     switch(n.op){
       case 'Reference': return;
-      case 'Animation':emit('animation',c,n,{motion:n.motion,motionAsset:n.motionAsset,actor:entity(g,links(n,1)[0],c)});return;
+      case 'Animation':
+        for(const actor of presentationTargets(n,c,entity(g,links(n,1)[0],c)))
+          emit('animation',c,n,{motion:n.motion,motionAsset:n.motionAsset,actor});
+        return;
       case 'SetUnitTag':{
         const actor=entity(g,links(n,1)[0],c), id=n.strings[0];
         const def=tagDefinition(id);
@@ -540,8 +549,11 @@ function create(pkg, actors, notify=()=>{}) {
         return;
       }
       case 'Flash':{
-        const actor=entity(g,links(n,1)[0],c);
-        if(actor&&n.value>=0)emit('flash',c,n,{actor,target:actor.id,duration:n.value||.15});
+        if(n.value<0)return;
+        const targets=presentationTargets(n,c,entity(g,links(n,1)[0],c));
+        for(const actor of targets){
+          if(actor)emit('flash',c,n,{actor,target:actor.id,duration:n.value||.15});
+        }
         return;
       }
       case 'Effect':playEffect(g,n,c);return;

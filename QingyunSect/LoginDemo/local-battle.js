@@ -54,7 +54,7 @@ try {
   function loadFx(key,reverse){
     if(!key)return;
     const k=keyFor(key,reverse);
-    if(requests.has(k))return;
+    if(requests.has(k))return requests.get(k);
     const task=loadScript('battle-art/effects/'+encodeURIComponent(k)+'.js').then(async()=>{
       const info=window.localBattleSheets[k];
       if(!info.light)throw Error('粒子图集需要重新烘焙 '+k);
@@ -65,6 +65,7 @@ try {
       send({kind:'visualWarning',effect:k,text:error.message});
     });
     requests.set(k,task);
+    return task;
   }
   for(const p of packages)for(const n of p.graphs.find(g=>g.key===p.entry).nodes){
     if(n.op==='Projectile'){
@@ -142,13 +143,16 @@ try {
   const drawWard=training.ally||training.bead||party?.escort?makeWardRenderer(gl):null;
   const drawStone=party?.practice||party?.waves.some(w=>w.slam)?makeStoneGuardian(gl,party.practice):null;
   await Promise.all(packages.flatMap(p=>{
-    const rig=rigs.get(p.opponent?p.enemyModel:'player'),nodes=p.graphs.find(g=>g.key===p.entry).nodes;
-    return nodes.flatMap(n=>{
+    const rig=rigs.get(p.opponent?p.enemyModel:'player');
+    return p.graphs.flatMap(g=>g.nodes.flatMap(n=>{
       if(n.op==='Animation')return [loadMotion(rig,n)];
-      if(n.op==='Effect'&&!rig?.parts.some(part=>part.p.attachment===n.fx&&part.p.bone===n.bone))
-        loadFx(n.fx,p.opponent!==n.onTarget);
+      if(n.op==='Effect'){
+        if(g.selections?.some(rule=>rule.node===n.id))return [loadFx(n.fx,false),loadFx(n.fx,true)];
+        if(!rig?.parts.some(part=>part.p.attachment===n.fx&&part.p.bone===n.bone))
+          loadFx(n.fx,p.opponent!==n.onTarget);
+      }
       return [];
-    });
+    }));
   }));
   const headLayer=document.querySelector('.duel-heads');
   const distance=Math.min(20,Math.max(2,Number(params.get('distance')||8))),level=Math.max(1,Number(params.get('level')||1));
@@ -299,8 +303,10 @@ try {
     const t=e.time,name=e.kind,recipient=actors.find(a=>a.id===e.target)||(pkg.opponent?hero:enemy);
     if(name==='flash')e.actor.flashUntil=t+e.duration;
     if(name==='animation'){
-      e.actor.motion={name:e.motionAsset||e.motion,start:t};
-      const clip=e.actor.rig?.clips.get(e.actor.motion.name);
+      const clips=e.actor.rig?.clips, key=clips?.has(e.motionAsset)?e.motionAsset:e.motion;
+      const clip=clips?.get(key);
+      if(clip)e.actor.motion={name:key,start:t};
+      else send({kind:'visualWarning',text:e.actor.name+' 缺少可播放的动作 '+e.motion});
       if(formal&&clip&&e.actor===source&&source.tipUntil>t)source.tipUntil=t+clip.duration;
     }
     if(name==='effect'){

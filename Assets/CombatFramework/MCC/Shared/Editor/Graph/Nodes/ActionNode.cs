@@ -230,7 +230,7 @@ namespace SoftKitty
                 extensionContainer.Add(help);
                 return;
             }
-            if (m_data.ClassName == "BoneHitbox" || m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || m_data.ClassName == "Animation")
+            if (m_data.ClassName == "BoneHitbox" || m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || SkillPresentationTargets.Input(m_data) >= 0)
             {
                 var edit = new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))
                     { name = "formulaLinks", text = "编辑动作属性" };

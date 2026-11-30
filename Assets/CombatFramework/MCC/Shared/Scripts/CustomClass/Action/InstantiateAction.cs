@@ -50,44 +50,36 @@ namespace SoftKitty{
             GameObject _source = AssetLoader.instance.LoadResource<GameObject>(path);
             if (_source != null)
             {
-                GameObject _newObj = GameManager.InstantiateGameObject(_source,
-                        asChild ? GameManager.GetEntityInstance(entity(_runtime).uid).transform : null
-                        );
-                SkillPlayback.TrackTemporaryObject(_newObj);
-
-                if (asChild )
+                if (SkillPresentationTargets.UsesRule(this))
                 {
-                    if (GameManager.GetEntityInstance(entity(_runtime).uid) != null)
-                    {
-                        if (setPos) _newObj.transform.localPosition = new Vector3(posX, posY, posZ);
-                    }
-                    else
-                    {
-                        if (setPos) _newObj.transform.position = entity(_runtime).Position+ entity(_runtime).Forward* posZ + Vector3.Cross(entity(_runtime).Forward,Vector3.up)* posX+Vector3.up* posY;
-                    }
-                    if (SGD_Settings.Instance.DebugLevel >= 3)
-                        Debug.Log("<InstantiateAction> [Node:" + Uid + "] Executed() > New GameObject:" + _newObj.name + "  as child of:" + entity(_runtime).uid);
+                    foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, _source, actor.transform);
                 }
                 else
                 {
-                    if (setPos)
-                        _newObj.transform.position = new Vector3(posX, posY, posZ);
-                    else
-                        _newObj.transform.position = _source.transform.position;
-
-                    if (SGD_Settings.Instance.DebugLevel >= 3)
-                        Debug.Log("<InstantiateAction> [Node:" + Uid + "] Executed() > New GameObject:" + _newObj.name + "  position:" + _newObj.transform.position.ToString());
+                    var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
+                    var actor = bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
+                    if (!asChild || actor) Spawn(_runtime, _source, actor ? actor.transform : null);
                 }
-                if (setAngle) _newObj.transform.localEulerAngles = new Vector3(angleX, angleY, angleZ);
-                _newObj.transform.localScale = _source.transform.localScale * (setScale ? scale_multiplier(_runtime) : 1F);
-                if (set_active) _newObj.SetActive(true);
-                if (send_msg) _newObj.SendMessage(msg, SendMessageOptions.DontRequireReceiver);
-               
             }
             else if (SGD_Settings.Instance.DebugLevel >= 1)
             {
                 Debug.LogError("<InstantiateAction> [Node:" + Uid + "] failed to Execute(), because the path does not exist:" + path);
             }
+        }
+
+        private void Spawn(GraphRuntimeState _runtime, GameObject _source, Transform parent)
+        {
+            var _newObj = GameManager.InstantiateGameObject(_source, parent);
+            SkillPlayback.TrackTemporaryObject(_newObj);
+            if (parent)
+            {
+                if (setPos) _newObj.transform.localPosition = new Vector3(posX, posY, posZ);
+            }
+            else _newObj.transform.position = setPos ? new Vector3(posX, posY, posZ) : _source.transform.position;
+            if (setAngle) _newObj.transform.localEulerAngles = new Vector3(angleX, angleY, angleZ);
+            _newObj.transform.localScale = _source.transform.localScale * (setScale ? scale_multiplier(_runtime) : 1F);
+            if (set_active) _newObj.SetActive(true);
+            if (send_msg) _newObj.SendMessage(msg, SendMessageOptions.DontRequireReceiver);
         }
  
     }
