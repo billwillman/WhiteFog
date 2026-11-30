@@ -57,6 +57,16 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
   <nav aria-label="修行分类"></nav>
   <p id="training-materials"></p><div id="training-content"></div><p id="training-status" role="status"></p>
 </dialog>
+<dialog id="backpack-panel" aria-labelledby="backpack-title">
+  <header><h2 id="backpack-title">背包</h2><button type="button" class="backpack-close" aria-label="关闭背包">×</button></header>
+  <nav aria-label="背包分类">
+    <button type="button" data-bag-tab="books" aria-pressed="true">藏书</button>
+    <button type="button" data-bag-tab="compose" aria-pressed="false">合书</button>
+    <button type="button" data-bag-tab="orbs" aria-pressed="false">经验珠</button>
+  </nav>
+  <div class="backpack-content"></div>
+  <output role="status" aria-live="polite"></output>
+</dialog>
 <p id="notice" role="status">入云中…</p>
 <div id="story" hidden>
   <section id="region" aria-label="区域舆图">
@@ -93,7 +103,11 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
     <output id="battle-feedback" role="status" hidden></output>
     <output id="escort-status" hidden></output>
     <ol id="battle-bar" aria-label="出战功法，自动施放"></ol>
-    <section id="battle-books" aria-label="待用武学" hidden><div></div><output aria-live="polite"></output></section>
+    <section id="battle-books" aria-label="武学培养" hidden>
+      <header><button type="button" data-book-page="books" aria-pressed="true">藏书</button><button type="button" data-book-page="orbs" aria-pressed="false">武学经验珠</button><span class="martial-idle"></span></header>
+      <div class="martial-books"></div><div class="martial-orbs" hidden></div>
+      <output aria-live="polite"></output><div class="martial-actions"></div>
+    </section>
     <a id="skill-records" href="skill-records.html" hidden>功法图谱</a>
     <div id="battle-controls" hidden>
       <button type="button" id="battle-reset" hidden>重开试放</button>
@@ -135,7 +149,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <script src="battle-art/skill-tables.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
-<script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script>
+<script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script>
 <script>
 'use strict';
 /* PACKED_ASSETS */

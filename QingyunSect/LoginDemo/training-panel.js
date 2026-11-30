@@ -25,7 +25,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
       panel.setAttribute('aria-busy','true');close.disabled=true;
       for(const control of content.querySelectorAll('button'))control.disabled=true;
       let saved=false;
-      try{state=await access(key,pick);onState(state);status.textContent='';saved=true;}
+      try{state=await access(key,pick);onState(state);status.textContent=state.martial?.receipt?.cultivation?idleReceipt(state.martial.receipt):'';saved=true;}
       catch(error){status.textContent=error.message;}
       finally{busy=false;close.disabled=false;panel.removeAttribute('aria-busy');if(panel.open)render();}
       if(saved&&(key==='borrowPath'||key==='choosePath'||key==='chooseGate')){dismiss(false);onStoryChoice(key);}
@@ -34,9 +34,12 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
     if(pick!=null)el.dataset.value=String(pick);
     return el;
   }
+  function idleReceipt(receipt){
+    return '已领取 '+receipt.cultivation+' 修为、'+receipt.books+' 本武学书、'+receipt.orbs+' 颗武学经验珠';
+  }
   function render(){
     const s=state,has=key=>s.claimed.includes(key),unlocked=trainingRules.unlocks(s);
-    const balances={cultivation:'修为 '+s.cultivation,pages:'残页 '+s.pages};
+    const balances={cultivation:'修为 '+s.cultivation,pages:'通用残页 '+s.pages,orbs:s.martial?'一品武学经验珠 '+s.martial.orbs:''};
     if(unlocked.gear)balances.sand='灵砂 '+s.sand;
     if(has('delivery'))balances.marrow='云髓 '+s.marrow;
     materials.textContent=(prompt?prompt.materials??[]:Object.keys(balances)).map(key=>balances[key]).filter(Boolean).join('　');
@@ -56,8 +59,14 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
         const n=trainingRules.meditation(s,Date.now());
         row('外院静修','每分钟积 1 修为，最多暂存 60 点。',[action('领取 '+n+' 修为','meditate',null,!n)]);
       }
+      if(!prompt&&s.martial?.idle){
+        const {tier,ticks}=s.martial.idle;
+        row('章节挂机',tier.stage+' 档 · 每 '+skillInventory.config.idleSeconds+' 秒得 '+tier.cultivation+' 修为、'+
+          tier.books+' 本武学书和 '+tier.orbs+' 颗经验珠。最多存 '+skillInventory.config.idleLimit+' 份。',
+          [action('领取挂机所得（'+ticks+' 份）','claimBooks',null,!ticks)]);
+      }
       if(allowsItem('breath'))row('行气诀'+(s.breath?' · 第一重':''),s.breath?'受冲击后 0.35 秒可再次出招。':'受冲击后需 1 秒稳住剑身。参悟可缩短到 0.35 秒。',
-        !s.breath?[action('用 1 残页参悟','breath',null,!s.pages)]:[]);
+        !s.breath?[action('用 1 颗一品经验珠参悟','breath',null,!(s.martial?.orbs>0))]:[]);
       if(!allowsItem('yard'))return;
       const trial=(label,baseline)=>button(label,()=>{dismiss(false);onPractice(baseline);});
       const buttons=[trial('试打木人',false)];
@@ -68,10 +77,20 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
       const results=[...samples.values()].map(s=>s.label+'（攻击 '+s.attack+'）受冲击后 '+s.secondsToCast.toFixed(2)+' 秒出招，首击扣血 '+Number(s.damage.toFixed(2)));
       row('剑坪试招',results.length?results.join('；'):'同一具木人、同一股云流，记录实际出招时间和首击扣血。',buttons);
     }else if(tab==='paths'){
+      const trialPrompt=prompt&&allowsItem('pathTrial')&&allowsItem('borrowPath');
+      const hasPassed=s.triedPaths?.length>0;
+      if(trialPrompt&&hasPassed){
+        title.textContent='选择出山法门';
+        const guidance=document.createElement('p');
+        guidance.textContent='借一门已通过的法门去送药。' +
+          (s.triedPaths.length===Object.keys(trainingRules.paths).length?'':'也可以先试另一门。')+
+          '送药后再到师堂选主修。';
+        content.append(guidance);
+      }
       for(const [id,path] of Object.entries(trainingRules.paths)){
         const passed=s.triedPaths?.includes(id),chosen=s.mainPath===id;
         const controls=[];
-        if(allowsItem('pathTrial')){
+        if(allowsItem('pathTrial')&&!passed&&!s.mainPath){
           const trial=button('试修'+path.name,()=>{dismiss(false);onTrial(id);});
           trial.dataset.pathTrial=id;
           controls.push(trial);
@@ -153,9 +172,18 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
       state=s;onState(s);render();panel.showModal();
       timer=setInterval(()=>{
         const claim=content.querySelector('[data-action="meditate"]');
-        if(!claim||!state||busy)return;
-        const n=trainingRules.meditation(state,Date.now());claim.textContent='领取 '+n+' 修为';claim.disabled=!n;
-      },10000);
+        if(!state||busy)return;
+        const now=Date.now(),idle=content.querySelector('[data-action="claimBooks"]');
+        if(claim){
+          const n=trainingRules.meditation(state,now);claim.textContent='领取 '+n+' 修为';claim.disabled=!n;
+        }
+        if(idle){
+          const offer=state.martial.idle,{idleLimit,idleSeconds}=skillInventory.config;
+          const added=now<offer.nextAt?0:1+Math.floor((now-offer.nextAt)/(idleSeconds*1000));
+          const n=Math.min(idleLimit,offer.ticks+added);
+          idle.textContent='领取挂机所得（'+n+' 份）';idle.disabled=!n;
+        }
+      },1000);
     }catch(error){
       if(request!==version)return;
       nav.hidden=true;

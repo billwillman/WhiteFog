@@ -104,14 +104,24 @@
 #story #battle-result[data-outcome]:has(#battle-next:not([hidden])) #battle-return{left:27%}
 #battle-entry.formal-battle:has(#battle-books:not([hidden])) #battle-bar{touch-action:none}
 #battle-books{position:absolute;left:2%;right:2%;top:calc(var(--battle-row-top) + 18cqw);bottom:max(5%,calc(env(safe-area-inset-bottom) + 2rem));padding:2cqw;
-  color:#fff9db;touch-action:none}
+  color:#fff9db;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #battle-books[hidden]{display:none}
-#battle-books>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.6cqw}
+#battle-books header,#battle-books .martial-actions,#battle-books .martial-orbs section{display:flex;flex-wrap:wrap;align-items:center;gap:1cqw}
+#battle-books header{margin-bottom:1.2cqw}
+#battle-books .martial-idle{margin-inline-start:auto;font:500 2.7cqw/1.2 system-ui}
+#battle-books .martial-books{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1cqw;touch-action:none}
+#battle-books .martial-orbs{display:grid;gap:.7cqw;font:500 2.9cqw/1.3 system-ui}
+#battle-books .martial-orbs section{justify-content:space-between}
+#battle-books > [hidden]{display:none}
+#battle-books .martial-actions{justify-content:center;margin-top:.65cqw}
+#story #battle-books button:not([data-shelf-book]){width:auto;aspect-ratio:auto;min-height:27px;padding:.28em .6em;font-family:system-ui}
+#story #battle-books button[aria-pressed=true]{background:#856537}
+#story #battle-books button:disabled{opacity:.48}
 #story #battle-books button{position:relative;inset:auto;transform:none;width:100%;aspect-ratio:1;padding:0;
   background:#3f555cdd;border:1px solid #c2b68d;border-radius:4px;color:#fff9dc;font:600 3cqw/1.1 serif}
 #battle-books img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #battle-books b{position:absolute;right:4%;bottom:0;text-shadow:0 1px 3px #111}
-#battle-books output{display:table;margin:2cqw auto 0;padding:.2em .65em;border-radius:.25em;background:#243235b8;text-align:center;font:500 3.2cqw/1.5 system-ui}
+#battle-books output{display:table;margin:.7cqw auto 0;padding:.2em .65em;border-radius:.25em;background:#243235b8;text-align:center;font:500 2.9cqw/1.35 system-ui}
 #battle-books .picked,#battle-bar .picked{outline:2px solid #ffe078;outline-offset:1px}
 
 .battle-drag-book{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-70%);width:clamp(42px,12vmin,78px);

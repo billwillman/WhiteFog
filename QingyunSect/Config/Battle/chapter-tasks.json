@@ -60,7 +60,7 @@
         "breath"
       ],
       "materials": [
-        "pages"
+        "orbs"
       ]
     }
   },
@@ -655,6 +655,195 @@
     "place": "home",
     "title": "我想接着学",
     "text": "第六章已完成 · 我想接着学",
-    "recommendationReview": true
+    "recommendationReview": true,
+    "continueText": "去交验举荐"
+  },
+  {
+    "section": "7-1",
+    "place": "home",
+    "title": "师堂交验",
+    "text": "7-1 · 到师堂交验举荐",
+    "lines": [
+      {
+        "speaker": "内门执事",
+        "text": "师长的举荐可带在身上？交给我，我照外院的差簿核一遍。",
+        "action": "递交内门举荐"
+      }
+    ],
+    "trainingReward": {
+      "key": "innerRecommendationChecked",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "7-1",
+    "place": "home",
+    "title": "内门交接",
+    "text": "7-1 · 办理内门交接",
+    "lines": [
+      {
+        "speaker": "内门执事",
+        "text": "落款和差簿对上了。请在内门名册上写下名字，师父在廊下等你。",
+        "action": "在内门名册署名"
+      },
+      {
+        "speaker": "师父",
+        "text": "从今日起，你在内门修行。山下刚送来一封信，信封上写着你的名字。",
+        "action": "完成入门交接"
+      }
+    ],
+    "trainingReward": {
+      "key": "innerEntered",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "7-1",
+    "place": "home",
+    "title": "从山下来的信",
+    "text": "7-1 · 拆读许舟来信",
+    "routeLines": {
+      "public": [
+        {
+          "speaker": "师父",
+          "text": "是从公渡送来的。你上回在渡口留下了接班的名字，先看看这封信。",
+          "action": "拆开公渡来信"
+        },
+        {
+          "speaker": "公渡来信 · 许舟代笔",
+          "text": "轮值的人已经守了三个夜班，实在熬不住。请青云宗派人来换，今晚的灯不能断。",
+          "action": "记下轮值求援"
+        },
+        {
+          "speaker": "我",
+          "text": "我请执事先派一人接灯，再去公渡问清这三晚的灯油从哪里领。",
+          "action": "请人接班，去查灯油"
+        }
+      ],
+      "hidden": [
+        {
+          "speaker": "师父",
+          "text": "是从隐渡送来的。信封里夹了一张旧渡灯的图样，你先拆开看看。",
+          "action": "拆开隐渡来信"
+        },
+        {
+          "speaker": "隐渡来信 · 许舟代笔",
+          "text": "有一船采药人没领到渡灯，天黑前还等在雾里。发灯人请我们替这船人担保，通融这一次。",
+          "action": "记下采药船求援"
+        },
+        {
+          "speaker": "我",
+          "text": "请发灯人先给这船点灯，我记名担保。等人过了关，再去看灯油的回执。",
+          "action": "记名担保，去查灯油"
+        }
+      ]
+    },
+    "trainingReward": {
+      "key": "innerLetterHandled",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "7-2",
+    "place": "pass",
+    "title": "灯油去了哪里",
+    "text": "7-2 · 到云关查送油凭据",
+    "routeLines": {
+      "public": [
+        {
+          "speaker": "公渡轮值人",
+          "text": "换班的人到了。用油写在交接簿里，夹着上月的送油单，你把它抽出来。",
+          "action": "取出公渡送油单"
+        },
+        {
+          "speaker": "我",
+          "text": "单上记着足额验收，收油地点是古道北侧旧仓。这么多油，公渡近来只领到半桶。",
+          "action": "循送油单去旧仓"
+        }
+      ],
+      "hidden": [
+        {
+          "speaker": "隐渡发灯人",
+          "text": "药船已经过了雾口。这是照例交回的领油回执，发灯用油和领油仓都写在背面。",
+          "action": "翻看隐渡领油回执"
+        },
+        {
+          "speaker": "我",
+          "text": "回执盖着古道北侧旧仓的印，每月都报足。发灯人却说，那条船差一点连一盏灯都凑不出。",
+          "action": "循领油回执去旧仓"
+        }
+      ]
+    },
+    "trainingReward": {
+      "key": "innerOilEvidence",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "7-2",
+    "place": "road",
+    "title": "旧仓门前",
+    "text": "7-2 · 沿古道到旧仓验封",
+    "lines": [
+      {
+        "speaker": "我",
+        "text": "封纸上的字还能看清。两年前封的仓，锁孔也落满了灰。",
+        "action": "查验旧仓封条"
+      },
+      {
+        "speaker": "我",
+        "text": "近两年的送油账都写足额。最后那处落款的笔势，我前世在内门替人誊过。",
+        "action": "辨认账页落款"
+      },
+      {
+        "speaker": "师父",
+        "text": "钥匙给你，仓门你来开。你从哪一笔开始查？",
+        "action": "接过旧仓钥匙"
+      }
+    ],
+    "trainingReward": {
+      "key": "innerStoreKey",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "7-2",
+    "place": "road",
+    "title": "开门核仓",
+    "text": "7-2 · 用钥匙打开旧仓",
+    "lines": [
+      {
+        "speaker": "我",
+        "text": "门开了，架上一桶油都没有。我先抄下最近一笔足额验收，对着这张凭据查。",
+        "action": "记下空仓与账目"
+      }
+    ],
+    "trainingReward": {
+      "key": "innerStoreOpened",
+      "gateClear": true,
+      "pages": 1
+    }
+  },
+  {
+    "section": "7-2",
+    "place": "road",
+    "title": "内门第一夜",
+    "text": "第七章已完成 · 内门第一夜",
+    "routeLines": {
+      "public": [
+        {
+          "speaker": "古道 · 旧仓",
+          "text": "公渡送油单、足额验收的账页和两年前的封条都已留档。仓里没有灯油，钥匙还在你手里。",
+          "action": "回到舆图"
+        }
+      ],
+      "hidden": [
+        {
+          "speaker": "古道 · 旧仓",
+          "text": "隐渡领油回执、足额验收的账页和两年前的封条都已留档。仓里没有灯油，钥匙还在你手里。",
+          "action": "回到舆图"
+        }
+      ]
+    }
   }
 ]

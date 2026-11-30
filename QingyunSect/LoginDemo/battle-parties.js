@@ -14,7 +14,7 @@ function resolveBattleParty(name,rules,available,loadout) {
   const player=slots.map(slot=>{
     const growth=rules.resolve(slot.book,slot.advance,slot.level);
     if(!growth)throw Error('功法缺少指定阶级配置 '+slot.book);
-    return {...move(growth.skill),...slot};
+    return {...move(growth.skill),...slot,power:fixedSkills?1:1+(slot.rank??0)*window.qingyunBookStart.progression.powerPerRank};
   });
   const waves=(party.waves??[party]).map(row=>({
     model:row.enemyModel,enemy:row.enemySkills.map(move),flock:row.flock,health:row.health,attack:row.attack,slam:row.slam

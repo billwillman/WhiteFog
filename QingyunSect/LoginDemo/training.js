@@ -54,7 +54,7 @@ const trainingRules=(()=>{
     switch(action){
       case 'breath':
         requireState(unlocks(s).practice&&!s.breath,'行气诀第一重已参悟或尚未开放');
-        pay(s,'pages',1);s.breath=1;break;
+        s.breath=1;break;
       case 'meditate':{
         const n=meditation(s,now);requireState(n>0,'静修每满一分钟积累一点修为');
         s.cultivation+=n;s.meditatingSince=now-(now-s.meditatingSince)%minute;break;

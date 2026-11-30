@@ -265,8 +265,13 @@ function create(pkg, actors, notify=()=>{}) {
     if(!row)throw Error('缺少技能等级 '+level);
     const vars={...c.vars,'hit.index':n.segment,'hit.share':1};
     for(const f of row.fields)vars['level.'+f.key]=f.value;
-    let damage=0,shield=0;
+    let damage=0,shield=0,power=c.power??1;
     for(const s of n.stages){
+      // Rank applies once to this segment after its formula and before shield absorption.
+      if(power!==1&&(s.kind==='Vulnerability'||s.kind==='Shield'||s.kind==='ApplyHealth')){
+        damage*=power;
+        power=1;
+      }
       vars['hit.value']=vars['hit.raw']=damage;
       switch(s.kind){
         case 'BaseDamage': damage=vars['hit.total']=Math.max(0,formula(s.formula,{...c,target,vars}));break;
@@ -589,7 +594,7 @@ function create(pkg, actors, notify=()=>{}) {
       else{now=end;break;}
     }while(true);
   }
-  function cast(caster,target,level=1,additionalTargets=[]){
+  function cast(caster,target,level=1,additionalTargets=[],power=1){
     if(!live(caster)||(!live(target)&&!(pkg.castRule?.maxTargets>0)))return null;
     const targets=[target];
     const limit=Math.max(1,pkg.targetLimit||1);
@@ -598,7 +603,7 @@ function create(pkg, actors, notify=()=>{}) {
       if(candidate&&actors.includes(candidate)&&!targets.includes(candidate))targets.push(candidate);
     }
     const c={targets,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},
-      snap:Object.freeze({...caster.stats,speed:speed(caster)}),vars:{'skill.level':level}};
+      snap:Object.freeze({...caster.stats,speed:speed(caster)}),power,vars:{'skill.level':level}};
     if(pkg.castRule?.maxTargets>0){
       const roster=[...new Set([target,...additionalTargets].filter(Boolean))];
       c.targets=selectTargets(pkg.castRule,{...c,targets:roster});c.target=c.targets[0];

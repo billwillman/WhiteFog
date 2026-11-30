@@ -26,7 +26,7 @@ try {
   const graphLevels=new Map(),nextReady=new Map();
   if(formal){
     await loadScript('battle-art/skill-tables.js');
-    await Promise.all([loadScript('skill-rules.js'),loadScript('battle-art/encounters.js')]);await loadScript('battle-parties.js');
+    await Promise.all([loadScript('skill-rules.js'),loadScript('battle-art/encounters.js'),loadScript('battle-art/book-start.js')]);await loadScript('battle-parties.js');
     party=resolveBattleParty(encounter,skillRules,packages.map(p=>p.id),
       embedded&&params.has('loadout')?JSON.parse(params.get('loadout')):null);
     bindLevels();
@@ -693,7 +693,7 @@ try {
     select(p);
     const rt=runtimes.get(p.id);
     const targets=flock?enemies.filter(actor=>actor.stats.chp>0):enemies;
-    const c=rt.cast(p.opponent?enemy:hero,p.opponent?hero:targets[0],graphLevels.get(p.id)??level,p.opponent?[]:targets.slice(1));
+    const c=rt.cast(p.opponent?enemy:hero,p.opponent?hero:targets[0],graphLevels.get(p.id)??level,p.opponent?[]:targets.slice(1),move?.power??1);
     if(c){
       casts.set(p.id,c);
       if(move)nextReady.set(p.id,time+move.cooldown);
