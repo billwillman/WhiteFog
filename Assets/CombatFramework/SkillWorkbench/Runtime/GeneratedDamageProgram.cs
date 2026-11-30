@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace SoftKitty
+{
+    // The generated iterator suspends before confirmed-hit side effects. The skill host owns time and commits HP.
+    public abstract class GeneratedDamageProgram
+    {
+        public enum Checkpoint { Confirmed, Miss, Commit }
+        public abstract string Revision { get; }
+        public abstract IEnumerator<Checkpoint> Calculate(Inputs input);
+
+        public sealed class Inputs
+        {
+            private GraphRuntimeState state;
+            private readonly SkillCalculation calculation;
+            private readonly AttributeData health;
+            private readonly CombatRoll segment;
+            private readonly float segmentPercent;
+            public float Damage, Absorbed;
+            public CombatRoll Key;
+
+            public Inputs(SkillCalculation calculation, RootRuntimeState root, SkillAttributeSnapshot snapshot,
+                AttributeData health, CombatRoll targetKey, int ordinal, float segmentPercent)
+            {
+                this.calculation = calculation;
+                this.health = health;
+                this.segmentPercent = segmentPercent;
+                state.RootState = root;
+                state.CasterSnapshot = snapshot;
+                segment = targetKey.With((uint)ordinal);
+                Key = targetKey.With("damage");
+                root.DynamicVariableDic["hit.share"] = 1f;
+            }
+
+            public bool Enabled(string id) => calculation.IsStageEnabled(id);
+            public void Base(float value)
+                => state.RootState.DynamicVariableDic["hit.total"] = Damage = Mathf.Max(0f, Finite(value));
+            public void Stage(string id)
+            {
+                var vars = state.RootState.DynamicVariableDic;
+                vars["hit.raw"] = vars["hit.value"] = Damage;
+                Key = segment.With(id);
+            }
+            public float SetShare() => state.RootState.DynamicVariableDic["hit.share"] = segmentPercent * .01f;
+            public bool Hits(float probability) => Pass(Finite(probability), segment.With("hit"));
+            public bool Applies(float probability, CombatRoll stageKey) => Pass(Finite(probability), stageKey.With("apply"));
+            private static bool Pass(float p, CombatRoll roll) => p > 0f && (p >= 1f || roll.Unit < p);
+            public float Vulnerability() => SkillDefence.ApplyVulnerability(health, Mathf.Max(0f, Damage));
+            public float Shield() => SkillDefence.ShieldAbsorption(health, Damage);
+
+            public float Attribute(EntityClass selector, string key)
+            {
+                var entity = selector.GetEntity(state);
+                if (entity == null && state.CasterSnapshot?.IsSource(null, selector) != true)
+                    throw new InvalidOperationException("无法读取实体属性 " + key);
+                return state.ReadAttribute(entity, selector, key);
+            }
+            public float Parameter(string key, float fallback)
+            {
+                if (state.RootState.DynamicVariableDic.TryGetValue(key, out var value)) return value;
+                if (key.StartsWith("level.", StringComparison.Ordinal) || key.StartsWith("hit.", StringComparison.Ordinal))
+                    throw new InvalidOperationException("缺少输入 " + key);
+                return fallback;
+            }
+            public float Random(string uid, float min, float max) => Key.With("variable").With(uid).Range(min, max);
+            public static float Finite(float value) => float.IsNaN(value) || float.IsInfinity(value)
+                ? throw new InvalidOperationException("公式结果不是有限数值。") : value;
+        }
+
+        internal static bool Advance(IEnumerator<Checkpoint> execution, SkillPlayback host, out Checkpoint checkpoint, out bool failed)
+        {
+            failed = false;
+            try
+            {
+                if (execution.MoveNext()) { checkpoint = execution.Current; return true; }
+            }
+            catch (Exception e) { failed = true; Debug.LogError(host.name + " · 生成的伤害流程：" + e.Message, host); }
+            checkpoint = default;
+            return false;
+        }
+    }
+}

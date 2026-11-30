@@ -40,6 +40,7 @@ namespace SoftKitty
                 int count = SegmentCount(this);
                 GraphObject nativeGraph = calculation.EffectiveMode == SkillCalculation.Mode.NativeGraph ? calculation.nativeGraph : null;
                 IReadOnlyList<Stage> stages = null;
+                GeneratedDamageProgram program = null;
                 float[] weights = null;
                 var style = (SkillPlayback.Style)IntValues[0];
                 if (nativeGraph)
@@ -55,6 +56,13 @@ namespace SoftKitty
                 else
                 {
                     stages = calculation.ActiveStages();
+                    if (!calculation.ReadsDamageReport)
+                    {
+                        program = calculation.ActiveFlow ? calculation.ActiveFlow.GetProgram() : null;
+#if !UNITY_EDITOR
+                        if (program == null) throw new InvalidOperationException("请先在工作台为实战伤害流程生成 C#。");
+#endif
+                    }
                     foreach (var stage in stages)
                         if (stage.kind == Kind.SegmentShare)
                         {
@@ -80,12 +88,12 @@ namespace SoftKitty
                             var arrival = flight.ForCast(null);
                             arrival.RootState.SetInvolvedEntity("Target", hit);
                             if (ordinal > 0) arrival.SetContactKey(hit.CombatRandomId, ordinal);
-                            host.Schedule(Strike(host, caster, hit, arrival.RootState, stages, count, weights, arrival, nativeGraph, point));
+                            host.Schedule(Strike(host, caster, hit, arrival.RootState, stages, count, weights, arrival, nativeGraph, program, point));
                         });
                         return;
                     }
                     var confirmed = EmitsSettledHit ? ProjectileAction.ContactHandler(this, skill, host, runtime, caster, null) : null;
-                    host.Schedule(Strike(host, caster, target, context, stages, count, weights, runtime, nativeGraph, confirmed: confirmed));
+                    host.Schedule(Strike(host, caster, target, context, stages, count, weights, runtime, nativeGraph, program, confirmed: confirmed));
                 });
             }
             catch (Exception e) { Debug.LogError(instance.mGraph.name + " · " + Uid + "：" + e.Message, instance); }
@@ -93,7 +101,7 @@ namespace SoftKitty
 
         private IEnumerator Strike(SkillPlayback host, Entity source, Entity target, RootRuntimeState context,
             IReadOnlyList<Stage> stages, int count, float[] weights, GraphRuntimeState cast, GraphObject nativeGraph,
-            Vector3? contactPoint = null, System.Action<Entity, Vector3> confirmed = null)
+            GeneratedDamageProgram program, Vector3? contactPoint = null, System.Action<Entity, Vector3> confirmed = null)
         {
             if (!target.AvailableForInteraction) yield break;
             var caster = SkillPlayback.FindActor(source);
@@ -118,6 +126,23 @@ namespace SoftKitty
             }
 
             bool appliedWeakness = false;
+            void ApplyFirstWeakness(AttributeData hp, bool enabled)
+            {
+                if (!enabled || !BoolValues[1] || appliedWeakness) return;
+                SkillDefence.Weaken(hp, FloatValues[3], FloatValues[4]);
+                host.Signal(victim, SkillPlayback.Position(target, victim), "易伤", FloatValues[4], new Color(.9f,.3f,.85f));
+                appliedWeakness = true;
+            }
+            void Commit(AttributeData hp, float damage, float shield, int segmentIndex)
+            {
+                float before = cast.trace == null && cast.onDamageSettled == null ? 0 : target.GetAttributeFloat("chp");
+                SkillDefence.SpendShield(hp, shield);
+                SkillPlayback.ApplySettledDamage(source, target, hp, damage);
+                cast.TraceLoss(Uid, target, before, segmentIndex);
+                cast.onDamageSettled?.Invoke(segmentIndex, target, before - target.GetAttributeFloat("chp"), shield);
+                confirmed?.Invoke(target, SkillPlayback.Position(target, victim));
+                host.Signal(victim, SkillPlayback.Position(target, victim), "命中", .18f, new Color(1f,.55f,.22f));
+            }
             var vars = context.DynamicVariableDic;
             var targetKey = TargetRoll(cast, target);
             int firstConfirmedStage = 1;
@@ -160,6 +185,29 @@ namespace SoftKitty
                     continue;
                 }
                 vars["hit.share"] = 1;
+                if (program != null)
+                {
+                    var hp = target.GetAttributeData("chp");
+                    if (hp == null) yield break;
+                    var input = new GeneratedDamageProgram.Inputs(calculation, context, cast.CasterSnapshot, hp, targetKey, i,
+                        weights == null ? 100 : weights[i]);
+                    using var execution = program.Calculate(input);
+                    bool failed;
+                    while (GeneratedDamageProgram.Advance(execution, host, out var checkpoint, out failed))
+                    {
+                        if (checkpoint == GeneratedDamageProgram.Checkpoint.Confirmed)
+                        {
+                            ApplyFirstWeakness(hp, vulnerabilityEnabled);
+                            if (i == 0 && FloatValues[5] > 0) yield return new WaitForSeconds(FloatValues[5]);
+                            if (!SkillPlayback.CanSettle(style, target, victim) || (style == SkillPlayback.Style.Direct && cast.CastInterrupted)) yield break;
+                        }
+                        else if (checkpoint == GeneratedDamageProgram.Checkpoint.Miss)
+                            host.Signal(victim, SkillPlayback.Position(target, victim), "未命中", .18f, Color.gray);
+                        else Commit(hp, input.Damage, input.Absorbed, index);
+                    }
+                    if (failed) yield break;
+                    continue;
+                }
                 float value;
                 if (records != null) value = records[i].healthBefore - records[i].healthAfter;
                 else
@@ -176,12 +224,7 @@ namespace SoftKitty
                 {
                     if (s == firstConfirmedStage)
                     {
-                        if (vulnerabilityEnabled && BoolValues[1] && !appliedWeakness)
-                        {
-                            SkillDefence.Weaken(health, FloatValues[3], FloatValues[4]);
-                            host.Signal(victim, SkillPlayback.Position(target, victim), "易伤", FloatValues[4], new Color(.9f,.3f,.85f));
-                            appliedWeakness = true;
-                        }
+                        ApplyFirstWeakness(health, vulnerabilityEnabled);
                         if (i == 0 && FloatValues[5] > 0) yield return new WaitForSeconds(FloatValues[5]);
                         if (!SkillPlayback.CanSettle(style, target, victim)) yield break;
                         if (style == SkillPlayback.Style.Direct && cast.CastInterrupted) yield break;
@@ -226,13 +269,7 @@ namespace SoftKitty
                     }
                     else if (stage.kind == Kind.ApplyHealth)
                     {
-                        float before = cast.trace == null && cast.onDamageSettled == null ? 0 : target.GetAttributeFloat("chp");
-                        SkillDefence.SpendShield(health, absorbed);
-                        SkillPlayback.ApplySettledDamage(source, target, health, value);
-                        cast.TraceLoss(Uid, target, before, index);
-                        cast.onDamageSettled?.Invoke(index, target, before - target.GetAttributeFloat("chp"), absorbed);
-                        confirmed?.Invoke(target, SkillPlayback.Position(target, victim));
-                        host.Signal(victim, SkillPlayback.Position(target, victim), "命中", .18f, new Color(1f,.55f,.22f));
+                        Commit(health, value, absorbed, index);
                     }
                 }
             }

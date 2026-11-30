@@ -21,6 +21,31 @@ namespace SoftKitty
 
         public List<Stage> stages = new List<Stage>();
         [HideInInspector] public bool ownsFormulas;
+        [HideInInspector] public string generatedType;
+        [NonSerialized] private GeneratedDamageProgram program;
+#if UNITY_EDITOR
+        public static Action<SkillDamageFlow, GeneratedDamageProgram> CheckGeneratedInEditor;
+#endif
+        internal GeneratedDamageProgram GetProgram()
+        {
+            if (string.IsNullOrEmpty(generatedType)) return null;
+            if (program == null || program.GetType().FullName != generatedType)
+            {
+                foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    var type = assembly.GetType(generatedType, false);
+                    if (type == null || !typeof(GeneratedDamageProgram).IsAssignableFrom(type)) continue;
+                    program = (GeneratedDamageProgram)Activator.CreateInstance(type);
+                    break;
+                }
+                if (program == null || program.GetType().FullName != generatedType)
+                    throw new InvalidOperationException(name + " 的 C# 模块尚未编译，请重新生成并等待编译完成。");
+            }
+#if UNITY_EDITOR
+            CheckGeneratedInEditor?.Invoke(this, program);
+#endif
+            return program;
+        }
 
         // Legacy actions stored their three formulas directly on SkillCalculation.
         internal static Stage[] FromNodeAttachments(SkillCalculation action) => new Stage[]

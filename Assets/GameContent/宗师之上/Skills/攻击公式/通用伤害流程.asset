@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5bdb6da936d94134a91a916a5daa82d1, type: 3}
   m_Name: "\u901A\u7528\u4F24\u5BB3\u6D41\u7A0B"
   m_EditorClassIdentifier: 
+  generatedType: Generated.SkillDamage.DamageFlow_a8a11169e2515f14c81ad8e27798b36b_11400000
   stages:
   - id: base
     label: "\u57FA\u7840\u4F24\u5BB3"

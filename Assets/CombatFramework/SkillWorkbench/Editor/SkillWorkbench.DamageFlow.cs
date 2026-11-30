@@ -240,6 +240,7 @@ namespace SoftKitty
                 }
             }
             var flow = config.ActiveFlow;
+            if (flow) DamageProgramExport.Draw(flow);
             if (!flow && !config.UsesLinkedAssets)
             {
                 EditorGUILayout.HelpBox("选用公共流程后，可直接勾选本招参与的环节。制作本招专用流程后，可单独编辑环节顺序和公式。", MessageType.Info);
@@ -368,6 +369,7 @@ namespace SoftKitty
         {
             path = AssetDatabase.GenerateUniqueAssetPath(path);
             copy.ownsFormulas = true;
+            copy.generatedType = "";
             AssetDatabase.CreateAsset(copy, path);
             try
             {

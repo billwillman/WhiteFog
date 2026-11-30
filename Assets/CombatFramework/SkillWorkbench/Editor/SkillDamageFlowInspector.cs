@@ -75,7 +75,11 @@ namespace SoftKitty
         {
             var root = SkillDamageHelp.ListInspector(serializedObject, "stages", "结算环节（Stages）", SkillDamageHelp.Stages);
             if (targets.Length == 1 && target is SkillDamageFlow flow)
-                root.Insert(0, new IMGUIContainer(() => SkillWorkbench.DrawSettlementRules(flow.stages, null, null, SkillWorkbench.InspectFormulaAsset)));
+                root.Insert(0, new IMGUIContainer(() =>
+                {
+                    DamageProgramExport.Draw(flow);
+                    SkillWorkbench.DrawSettlementRules(flow.stages, null, null, SkillWorkbench.InspectFormulaAsset);
+                }));
             return root;
         }
     }
