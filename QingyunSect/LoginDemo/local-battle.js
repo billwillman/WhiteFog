@@ -566,6 +566,16 @@ try {
           const blocked=Math.min(5,damage);damage-=blocked;trainingLog('guard','护脉 · 震地为主角抵消 '+blocked+' 点伤害',blocked);
         }
         if(target===hero)damage=guardDamage(damage);
+        if(target===ally&&damage>=ally.stats.chp&&!defenses.substitute&&training.arts?.includes('substitute')){
+          defenses.substitute=true;
+          const loss=Math.min(hero.stats.chp,damage);
+          hero.stats.chp-=loss;
+          trainingLog('substitute','代受符 · 主角替'+ally.name+'承受 '+loss+' 点震地伤害',loss);
+          if(loss>0)recoverFromImpact();
+          record(slamMove,{kind:'hit',node:'代受符',time,elapsed:slam.windup,target:hero.id,loss},enemy);
+          if(ended)return;
+          damage=0;
+        }
         const loss=Math.min(target.stats.chp,damage);target.stats.chp-=loss;
         if(target===hero&&loss>0)recoverFromImpact();
         record(slamMove,{kind:'hit',node:'震地',time,elapsed:slam.windup,target:target.id,loss},enemy);
@@ -628,6 +638,13 @@ try {
         escort.shield-=cut;
         if(begun)trainingLog('mirror','照隙镜 · 削去 '+cut+' 点云盾',cut);
       }
+      const erosion=trainingRules.erosion;
+      if(begun&&escort.shield>0&&training.arts?.includes('erosion')&&hero.stats.chp>erosion.cost){
+        const eroded=Math.min(escort.shield,erosion.cut);
+        escort.shield-=eroded;
+        hero.stats.chp-=erosion.cost;
+        trainingLog('erosion','蚀甲印 · 消耗 '+erosion.cost+' 点气血，削去 '+eroded+' 点云盾',eroded);
+      }
       if(escort.shield>0)wards.set(enemy,Infinity);
     }
     if(begun)showEscort();
@@ -642,7 +659,7 @@ try {
     hero.stats={atk:training.attack,def:5,chp:training.hp};
     hero.guardDamage=guardDamage;
     if(ally){ally.motion=null;ally.stats={atk:0,def:4,chp:65};}
-    defenses={bead:training.bead===2?9:training.bead===1?5:0,guard:false,seal:false,
+    defenses={bead:training.bead===2?9:training.bead===1?5:0,guard:false,seal:false,substitute:false,
       wards:training.ally==='adept'?1:training.ally==='ward'?1+training.allyRank:0,
       intercepts:training.ally==='blade'?1+training.allyRank:0,intercepted:0};
     recoverAt=0;gustDone=false;practiceHit=false;practiceImpactAt=null;cueUntil=0;trainingCue.hidden=true;wards.clear();

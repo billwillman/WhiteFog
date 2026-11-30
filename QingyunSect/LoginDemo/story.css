@@ -23,7 +23,7 @@ main{container-type:inline-size}
 .map-head{border-bottom:1px solid #998c74;padding:0 2.8% 0 max(52px,calc(env(safe-area-inset-left) + 50px));gap:2%}
 #avatar{width:auto;height:82%;aspect-ratio:1;object-fit:cover;border:1px solid #87785e;border-radius:50%}
 .identity{display:grid;gap:.32em;white-space:nowrap;font-size:clamp(12px,3.1cqw,32px)}
-.identity b{font-size:1.14em}.identity span{color:#615646}
+.identity b{font-size:1.14em}.identity span{color:#615646;white-space:normal}
 #story #task{margin-left:auto;min-height:36px;min-width:43%;padding:.34em .52em;border:1px solid #9d896c;outline:1px solid #c5b397;outline-offset:2px;font-size:clamp(12px,3.35cqw,34px);background:#f5ead2}
 .map-scroll{position:relative;overflow:auto;scrollbar-width:none}
 .map-scroll::-webkit-scrollbar{display:none}

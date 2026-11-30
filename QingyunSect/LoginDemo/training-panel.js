@@ -105,6 +105,8 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
         row(route.name,route.note,s.gateRoute?[]:[action('交给'+route.name,'chooseGate',id)]);
       }
     }else if(tab==='gear'){
+      const gateArt=trainingRules.learnedGateArt(s);
+      if(gateArt&&allowsItem(gateArt.id))row(gateArt.name+' · 已学会',gateArt.detail+' 在战斗中移到上排生效。');
       if(allowsItem('mirror')&&has('mirrorReceived')){
         const controls=!s.mirrorEquipped||!prompt?[action(s.mirrorEquipped?'卸下':'佩戴','mirror',!s.mirrorEquipped)]:[];
         row('照隙镜'+(s.mirrorEquipped?' · 已佩戴':''),'每战首次遇到云盾时，先削去最多 '+trainingRules.mirrorCut+' 点护盾。与定风珠共用一个法宝位。',controls);

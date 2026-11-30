@@ -8,8 +8,14 @@ const trainingRules=(()=>{
     public:{name:'公渡',note:'把阵契交给栖霞观。护住阵舟，守过雾鸢和石傀两拨；胜后走公渡。',passage:'公渡 · 登记放行',battle:'守住公渡护阵舟'},
     hidden:{name:'隐渡',note:'把阵契交给引路人。在守阵人合阵前夺取阵眼；胜后凭过路符走隐渡，守关阵修将护送伤员回山。',passage:'隐渡 · 凭符放行',battle:'赴隐渡夺取阵眼'}
   };
-  const mirrorCut=12;
-  const arts={guard:'护脉',seal:'镇行符',sword:paths.sword.art,body:paths.body.art};
+  const mirrorCut=12,erosion={cost:5,cut:8};
+  const gateArts={
+    public:{id:'substitute',name:'代受符',detail:'每战一次，同行伙伴将被震地击倒时，由主角替他承受这次伤害。'},
+    hidden:{id:'erosion',name:'蚀甲印',detail:'每战首次云盾开启时，主角气血超过 '+erosion.cost+' 点且云盾尚有余量，消耗 '+erosion.cost+' 点气血再削去最多 '+erosion.cut+' 点云盾。'}
+  };
+  const arts={guard:'护脉',seal:'镇行符',sword:paths.sword.art,body:paths.body.art,
+    ...Object.fromEntries(Object.values(gateArts).map(art=>[art.id,art.name]))};
+  const learnedGateArt=s=>s.claimed.includes('gateLesson')?gateArts[s.gateRoute]:null;
   const storeKey='qingyun.third-bell.v1',minute=60000,breakthroughCost=30;
   function initial(){
     return {claimed:[],cultivation:0,pages:0,tickets:0,sand:0,marrow:0,realm:1,breath:0,
@@ -22,6 +28,7 @@ const trainingRules=(()=>{
     tasks.forEach((task,i)=>{
       const reward=task.trainingReward;
       if(!reward||state.claimed.includes(reward.key))return;
+      if(reward.gateClear&&(!Object.hasOwn(gateRoutes,state.gateRoute)||clears['5-2']?.route!==state.gateRoute))return;
       // The earliest ferry saves only recorded the task after victory.
       const receipt=task.encounter?(clears[task.stageId]??(reward.key==='ferry'&&i<progress?task.firstClear:null)):null;
       if(task.encounter?!receipt:i>=progress)return;
@@ -88,12 +95,13 @@ const trainingRules=(()=>{
     }
   }
   function snapshot(s){
+    const gateArt=learnedGateArt(s);
     return {attack:10+(s.realm-1)+2*s.swordRank,hp:100+10*(s.realm-1),breath:s.breath,previousArt:s.art,
       learnedArts:[...(s.claimed.includes('stoneRoad')?['guard']:[]),...(s.claimed.includes('rearRoad')?['seal']:[]),
-        ...(Object.hasOwn(paths,s.mainPath)?[s.mainPath]:[])],
+        ...(Object.hasOwn(paths,s.mainPath)?[s.mainPath]:[]),...(gateArt?[gateArt.id]:[])],
       mainPath:s.mainPath,
       bead:s.bead?1+s.beadRank:0,mirror:s.mirrorEquipped&&s.claimed.includes('mirrorReceived')?mirrorCut:0,
       ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
   }
-  return {storeKey,initial,award,change,snapshot,unlocks,companions,arts,paths,gateRoutes,mirrorCut,meditation,breakthroughCost};
+  return {storeKey,initial,award,change,snapshot,unlocks,companions,arts,paths,gateRoutes,learnedGateArt,erosion,mirrorCut,meditation,breakthroughCost};
 })();

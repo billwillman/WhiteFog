@@ -27,8 +27,9 @@ const firstChapter=(()=>{
     const saved=!isolated&&JSON.parse(localStorage.getItem(storeKey));
     if(saved&&Number.isInteger(saved.progress)&&saved.progress>=0&&saved.progress<tasks.length){
       progress=saved.progress;
-      if(Number.isInteger(saved.sceneLine)&&tasks[progress].lines?.[saved.sceneLine])sceneLine=saved.sceneLine;
       if(saved.firstClears&&typeof saved.firstClears==='object'&&!Array.isArray(saved.firstClears))firstClears=saved.firstClears;
+      const task=tasks[progress],lines=task.lines??task.routeLines?.[firstClears['5-2']?.route];
+      if(Number.isInteger(saved.sceneLine)&&lines?.[saved.sceneLine])sceneLine=saved.sceneLine;
       // Early chapter saves only recorded the task reached after the ferry.
       if(progress>tasks.indexOf(ferryTask)&&!Object.hasOwn(firstClears,ferryTask.stageId))
         firstClears[ferryTask.stageId]=ferryTask.firstClear;
@@ -53,6 +54,7 @@ const firstChapter=(()=>{
   const mapItems={修行:'practice',功法:'books',背包:'books',伙伴:'partners'};
   function updateMap(s){
     document.querySelector('.identity b').textContent=s.realm===2?'炼气二层':'炼气一层';
+    document.querySelector('.identity span').textContent=s.claimed.includes('innerRecommendation')?'外门弟子 · 已获内门举荐':'外门弟子';
     const unlocked=trainingRules.unlocks(s);
     for(const button of mapMenu.querySelectorAll('[data-note]'))button.hidden=!unlocked[mapItems[button.dataset.note]];
     mapMenu.hidden=!mapMenu.querySelector('button:not([hidden])');
@@ -165,9 +167,9 @@ const firstChapter=(()=>{
     if(picture.getAttribute('src')!==src)picture.src=src;
     picture.alt=ferry?'旧渡岸边有人往火盆里添湿柴，雾中药舟正等着引路':'青云宗外院的石阶与廊庑';
     scene.setAttribute('aria-label',ferry?'旧渡':'青云宗外院');
-    const chapters=['第三声渡钟','云路上的灯','山外有人','问一招','再下云关'];
+    const chapters=['第三声渡钟','云路上的灯','山外有人','问一招','再下云关','我想接着学'];
     const chapter=Number(task?.section.split('-')[0]??1);
-    scene.querySelector('.court-chapter small').textContent='第'+'一二三四五'[chapter-1]+'章　'+chapters[chapter-1];
+    scene.querySelector('.court-chapter small').textContent='第'+'一二三四五六'[chapter-1]+'章　'+chapters[chapter-1];
     scene.querySelector('.court-chapter strong').textContent=task?.title??title;
     $('region').hidden=true;scene.hidden=false;motion.setVisible(false);
   }
@@ -218,14 +220,29 @@ const firstChapter=(()=>{
       if(task.routeEncounters){
         const encounter=task.routeEncounters[state.gateRoute];
         openBattle(encounter,()=>showChapterBattle(task,encounter,{route:state.gateRoute}));
-      }else if(task.routeLines)playStoryTask(task,task.routeLines[state.gateRoute]);
-      else caption('再下云关',route.passage);
+      }else{
+        if(firstClears['5-2']?.route!==state.gateRoute)throw Error('请先完成所选渡口的差事');
+        if(task.routeLines)playStoryTask(task,task.routeLines[state.gateRoute]);
+        else caption('再下云关',route.passage,task.continueText,()=>{
+          if(task.continueText&&tasks[progress]===task)advanceTask();
+          map();
+        });
+      }
     }catch(error){caption('云关',error.message);}
   }
   function visit(place,fromMap=false){
     if(!finished||pendingBattle||enteringBattle)return;
     const task=tasks[progress];
-    if((task.gateStep||task.routeEncounters)&&task.place===place){visitGate(task);return;}
+    if((task.gateStep||task.routeEncounters||task.routeLines)&&task.place===place){visitGate(task);return;}
+    if(task.recommendationReview&&task.place===place){
+      trainingAccess().then(state=>{
+        if(tasks[progress]!==task||pendingBattle||enteringBattle)return;
+        const art=trainingRules.learnedGateArt(state);
+        if(art&&state.claimed.includes('innerRecommendation'))
+          caption('师堂 · 内门举荐','已习得'+art.name+'，云关差事已经销账。内门举荐已收好，待入门时交验。');
+      }).catch(error=>caption('师堂',error.message));
+      return;
+    }
     if(task.pathStep&&task.place===place){
       if(task.pathStep==='confirm'){
         trainingAccess().then(state=>{

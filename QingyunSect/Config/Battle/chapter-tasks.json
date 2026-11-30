@@ -553,6 +553,108 @@
     "place": "pass",
     "title": "再下云关",
     "text": "第五章已完成 · 再下云关",
-    "gateStep": "review"
+    "gateStep": "review",
+    "continueText": "回渡口学招"
+  },
+  {
+    "section": "6-1",
+    "place": "pass",
+    "title": "欠你一手",
+    "text": "6-1 · 到渡口赴约",
+    "routeLines": {
+      "public": [
+        {
+          "speaker": "栖霞观阵修",
+          "text": "船头的灯添过油了。来，跟我走完这一轮，记住两班人在哪块石头上交灯。"
+        },
+        {
+          "speaker": "栖霞观阵修",
+          "text": "昨晚你替我守了一次阵。画到这最后一笔时，把自己的气引到符脚，紧要关头就能替同行的人接下那一下。",
+          "action": "照着画符"
+        },
+        {
+          "speaker": "我",
+          "text": "我明白了。交灯的石头我也记下了，回山把下一班的人写进差簿。",
+          "action": "学会代受符"
+        }
+      ],
+      "hidden": [
+        {
+          "speaker": "隐渡引路人",
+          "text": "凭符上船。底下压着面废阵盾，我留了一道缺口，你从那里拆。"
+        },
+        {
+          "speaker": "隐渡引路人",
+          "text": "碰上刚张开的盾，就用自己一点气血沿这道纹路落印。盾上的缺口会在一瞬间扩大。",
+          "action": "沿缺口落印"
+        },
+        {
+          "speaker": "我",
+          "text": "知道这印怎么用了。下一班接灯的人还没定，我回山先把这件事交代清楚。",
+          "action": "学会蚀甲印"
+        }
+      ]
+    },
+    "trainingReward": {
+      "key": "gateLesson",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "6-2",
+    "place": "home",
+    "title": "谁来值下一夜",
+    "text": "6-2 · 回宗交差",
+    "lines": [
+      {
+        "speaker": "外院师兄",
+        "text": "两处渡口的事我都听说了。灯油已经交齐，你怎么还在差簿上多写了一行？",
+        "actor": "senior",
+        "expression": "earnest"
+      },
+      {
+        "speaker": "我",
+        "text": "写下一班接灯的人。上一班等了半夜，我答应过会有人准时去接。",
+        "actor": "hero",
+        "expression": "thoughtful"
+      },
+      {
+        "speaker": "许舟",
+        "text": "第一班记我的名字。我认得交灯的地方，你把时辰也写上。",
+        "action": "登记轮值，销差"
+      }
+    ],
+    "trainingReward": {
+      "key": "gateReport",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "6-2",
+    "place": "home",
+    "title": "师堂落笔",
+    "text": "6-2 · 到师堂领取内门举荐",
+    "lines": [
+      {
+        "speaker": "师长",
+        "text": "许舟把接灯时辰也报了上来。你把这一趟交代清楚，还给下一班留了安排。"
+      },
+      {
+        "speaker": "师长",
+        "text": "这封内门举荐你收好。待入门交接时，把它递给领你进门的人。",
+        "action": "领取内门举荐"
+      }
+    ],
+    "trainingReward": {
+      "key": "innerRecommendation",
+      "gateClear": true
+    }
+  },
+  {
+    "section": "6-2",
+    "place": "home",
+    "title": "我想接着学",
+    "text": "第六章已完成 · 我想接着学",
+    "recommendationReview": true
   }
 ]
