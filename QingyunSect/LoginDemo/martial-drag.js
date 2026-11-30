@@ -39,9 +39,16 @@ function showMartialBookGrade(card,book,rank=0){
 }
 
 function showMartialSchool(card,id){
-  if(!id)return '';
-  const name=skillRules.schoolName(id),badge=document.createElement('small');
-  badge.className='martial-school';badge.textContent=name;card.append(badge);
+  let badge=card.querySelector(':scope > .martial-school');
+  if(!id){badge?.remove();return '';}
+  if(!badge){
+    badge=document.createElement('span');
+    badge.className='martial-school';
+    badge.setAttribute('aria-hidden','true');
+    card.append(badge);
+  }
+  const name=skillRules.schoolName(id);
+  badge.textContent=name;
   return name;
 }
 

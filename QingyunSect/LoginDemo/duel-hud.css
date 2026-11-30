@@ -157,4 +157,9 @@ body.embedded main{width:100%;max-width:none}
 #field~footer,#field~header{z-index:3}
 
 #battle-books .martial-links{margin:0 0 .4em;padding:.25em .4em;background:#213432cc;color:#f4eac9;font-size:clamp(10px,2.45cqw,16px)}
-#battle-books .martial-books .martial-school{position:absolute;left:.15em;bottom:.15em;padding:.08em .2em;border-radius:.18em;background:#172527dc;color:#dff3e0;pointer-events:none;font:600 clamp(9px,2.1cqw,14px)/1.2 system-ui,sans-serif}
+#battle-bar > li > .martial-school,#battle-books .martial-books .martial-school{
+  position:absolute;top:3%;right:3%;z-index:1;box-sizing:border-box;max-width:48%;
+  padding:.1em .18em;border-radius:.18em;background:#172527dc;color:#dff3e0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
+  font:700 clamp(7px,1.9cqw,20px)/1.1 system-ui,sans-serif
+}

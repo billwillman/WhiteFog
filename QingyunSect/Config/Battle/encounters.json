@@ -641,54 +641,30 @@
     "dropQuality": 2,
     "waves": [
       {
-        "enemyModel": "",
-        "enemySkills": [],
-        "flock": {
-          "name": "雾鸢",
-          "health": 28,
-          "attack": 12,
-          "diveInterval": 4.2,
-          "formation": [
-            {
-              "x": 0,
-              "z": 0,
-              "firstDive": 2.2
-            }
-          ]
-        }
+        "enemyModel": "野狗",
+        "enemySkills": [
+          200121,
+          200120
+        ],
+        "health": 28,
+        "attack": 9
       },
       {
-        "enemyModel": "",
-        "enemySkills": [],
-        "flock": {
-          "name": "雾鸢",
-          "health": 29,
-          "attack": 12,
-          "diveInterval": 4.2,
-          "formation": [
-            {
-              "x": -1.2,
-              "z": 0,
-              "firstDive": 2.2
-            },
-            {
-              "x": 1.2,
-              "z": 0.1,
-              "firstDive": 3.8
-            }
-          ]
-        }
+        "enemyModel": "金莲玉兔",
+        "enemySkills": [
+          206260
+        ],
+        "health": 32,
+        "attack": 10
       },
       {
-        "enemyModel": "截车石傀",
-        "enemySkills": [],
+        "enemyModel": "野猪王",
+        "enemySkills": [
+          201011,
+          201010
+        ],
         "health": 50,
-        "attack": 14,
-        "slam": {
-          "first": 2.7,
-          "windup": 1.1,
-          "interval": 4.8
-        }
+        "attack": 12
       }
     ]
   },
@@ -842,6 +818,7 @@
       {
         "enemyModel": "野猪王",
         "enemySkills": [
+          201011,
           201010
         ],
         "health": 28,
@@ -854,6 +831,15 @@
         ],
         "health": 21,
         "attack": 7
+      },
+      {
+        "enemyModel": "野猪王首领",
+        "enemySkills": [
+          202041,
+          202040
+        ],
+        "health": 56,
+        "attack": 11
       }
     ]
   }

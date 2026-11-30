@@ -166,7 +166,7 @@ const firstChapter=(()=>{
     return [
       {title:'剑坪试招',detail:practice?'外院剑坪，与木人对练，查看实际出招和扣血。':'完成 1-4「舟头定息」后开放。',
         label:practice?'试打木人':'未开放',run:practice?()=>activityBattle('yard'):null},
-      {title:'山野历练',detail:'依次挑战野狗、野猪王和金莲玉兔。',label:'进入历练',run:()=>activityBattle('mountainHunt')},
+      {title:'山野历练',detail:'依次挑战野狗、野猪王、金莲玉兔和野猪王首领。',label:'进入历练',run:()=>activityBattle('mountainHunt')},
       {title:'古道切磋',detail:'在古道挑战独臂木侠，试一试当前上阵的武学。',label:'前往古道',run:()=>activityBattle('duel')},
       ...duties
     ];

@@ -278,7 +278,7 @@ function makeBattleEntry(art,onPracticeTrial) {
       const enemy=mode==='skills'&&skill?.opponent;
       name.textContent=skill?(enemy?'敌方 · ':'')+skill.name:'';
       const grade=showMartialBookGrade(li,book,move?.rank);
-      const school=(move?.book||artId)?skillRules.schoolName(move?.book||artId):'';
+      const school=showMartialSchool(li,move?.book||artId);
       const label=[skill?.name||trainingRules.arts[artId]||'空功法位',grade,school].filter(Boolean).join(' · ');
       li.title=label;
       button.textContent=artId?trainingRules.arts[artId]:skill&&icon.hidden?skill.name.slice(0,2):'';
