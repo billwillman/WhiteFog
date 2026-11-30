@@ -589,7 +589,19 @@ namespace SoftKitty
                 var actor = entity == EntityType.Dealer ? caster : entity == EntityType.Target ? receiver : null;
                 if (!actor) continue; // Dynamic entity bindings resolve when the graph reaches the action.
                 string error = SkillMotion.For(node, original).Check(actor.SkillAnimator);
+                if (error != null && !actor.SkillAnimator && skill.RootSet.Actions.Any(a =>
+                    a.socketBake?.enabled == true && a.socketBake.tracks.Any(t => t.sourceUid == node.Uid && !t.useStateClock))) continue;
                 if (error != null) { info = node.Uid + " · " + error; return false; }
+            }
+            foreach (var node in skill.RootSet.Actions.Where(a => a.socketBake?.enabled == true &&
+                (a.ClassName == "BoneHitbox" || SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a))))
+            {
+                try
+                {
+                    if (node.socketBake.tracks.Length == 0 || node.socketBake.sourceHash != SocketStamp(skill, node))
+                    { info = node.Uid + " 需要重新烘焙挂点。"; return false; }
+                }
+                catch (InvalidOperationException e) { info = node.Uid + " · " + e.Message; return false; }
             }
             if (!ValidatePreviewLevel(skill, skillLevel, out info)) return false;
             if (!damage)

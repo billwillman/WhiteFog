@@ -33,6 +33,7 @@ namespace SoftKitty{
                 {
                     var graph = _runtime.RootState.RootInstance.GetComponent<GraphInstance>().mGraph;
                     var binding = motion ?? SkillMotion.For(this, graph as OriginalSkillGraph);
+                    _runtime.RecordSocketMotion(actor.mData, Uid);
                     if (!binding.Play(actor.SkillAnimator, _runtime, out var error) && error != null)
                         Debug.LogWarning(graph.name + " · " + Uid + " · " + error, actor);
                 }

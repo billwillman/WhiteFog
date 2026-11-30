@@ -25,7 +25,7 @@ namespace SoftKitty
             return child ? string.Join("/", path) : null;
         }
 
-        internal BoxCollider Resolve(EntityComponent caster)
+        public BoxCollider Resolve(Transform caster)
         {
             if (!box || !prefab || box.enabled) return null;
             string path = RelativePath(prefab.transform, box.transform);
@@ -78,8 +78,9 @@ namespace SoftKitty
         {
             var caster = SkillPlayback.FindActor(SkillPlayback.ReadEntity(this, 1, state));
             if (!SkillProjectile.IsLive(caster) || state.CastInterrupted || boneHitbox == null || boneHitbox.seconds <= 0) return;
-            var box = boneHitbox.Resolve(caster);
-            if (!box)
+            bool baked = socketBake?.enabled == true;
+            var box = baked ? null : boneHitbox.Resolve(caster.transform);
+            if (!baked && !box)
             {
                 Debug.LogWarning(Uid + " 找不到唯一的骨骼命中盒，请检查装备、挂点路径和 BoxCollider 是否已禁用。", caster);
                 return;
@@ -87,7 +88,143 @@ namespace SoftKitty
             var instance = state.RootState.RootInstance.GetComponent<GraphInstance>();
             var host = SkillPlayback.On(instance);
             var notify = ProjectileAction.ContactHandler(this, instance.mGraph, host, state, caster.mData, null, true);
-            if (notify != null) host.SampleAfterAnimation(Window(caster, box, state, caster.mData.CastInterruptionVersion, notify));
+            if (notify == null) return;
+            uint version = caster.mData.CastInterruptionVersion;
+            var hit = new HashSet<Entity>();
+            var query = new SkillProjectile.HitQuery(null, caster.mData, null, caster.gameObject.scene.GetPhysicsScene(), hit, enemiesOnly: true);
+            bool Sweep(Vector3 start, Vector3 end, Quaternion turn, Vector3 size)
+            {
+                EntityComponent actor;
+                while ((actor = SkillProjectile.Sweep(query, start, end, turn, size, ~0, out float along, false)))
+                {
+                    hit.Add(actor.mData);
+                    state.castProjectileHits?.Add(actor.mData);
+                    notify(actor.mData, Vector3.Lerp(start, end, along));
+                    if ((boneHitbox.limit > 0 && hit.Count >= boneHitbox.limit) || state.CastInterrupted ||
+                        (!baked && !box) || !SkillProjectile.IsLive(caster) || caster.mData.CastInterruptionVersion != version) return false;
+                    Physics.SyncTransforms();
+                }
+                return true;
+            }
+            if (baked)
+            {
+                if (!socketBake.Resolve(state, caster, out var track, out var time))
+                {
+                    Debug.LogWarning(Uid + " 本次动作没有对应的命中盒轨迹，请重新烘焙。", caster);
+                    return;
+                }
+                host.SampleAfterAnimation(BakedWindow(caster, state, version, track, time, Sweep));
+            }
+            else host.SampleAfterAnimation(Window(caster, box, state, version, Sweep));
+        }
+
+        private delegate bool SweepBox(Vector3 start, Vector3 end, Quaternion rotation, Vector3 size);
+
+        private struct RootPose
+        {
+            public Vector3 position, scale;
+            public Quaternion rotation;
+            public RootPose(Transform root)
+            {
+                position = root.position;
+                rotation = root.rotation;
+                scale = root.lossyScale;
+            }
+            public SkillSocketBake.Sample World(SkillSocketBake.Sample local, RootPose next, float t)
+            {
+                var turn = Quaternion.Slerp(rotation, next.rotation, t);
+                var stretch = Vector3.Lerp(scale, next.scale, t);
+                return local.InWorld(Vector3.Lerp(position, next.position, t), turn, stretch);
+            }
+        }
+
+        private IEnumerator BakedWindow(EntityComponent caster, GraphRuntimeState state, uint version,
+            SkillSocketBake.Track track, float start, SweepBox sweep)
+        {
+            float previousSpeed = 1;
+            if (track.useStateClock && !socketBake.Resolve(state, caster, out track, out start, out previousSpeed)) yield break;
+            var root = new RootPose(caster.transform);
+            var last = root.World(track.Read(start), root, 0);
+            Physics.SyncTransforms();
+            if (!sweep(last.position, last.position, last.rotation, last.size)) yield break;
+            float elapsed = 0, motionTime = start;
+            while (SkillProjectile.IsLive(caster) && !state.CastInterrupted && caster.mData.CastInterruptionVersion == version)
+            {
+                yield return null;
+                if (!SkillProjectile.IsLive(caster) || state.CastInterrupted || caster.mData.CastInterruptionVersion != version) yield break;
+                float dt = Time.deltaTime;
+                if (dt <= 0) continue;
+                var next = new RootPose(caster.transform);
+                float end = Mathf.Min(boneHitbox.seconds, elapsed + dt);
+                float frameEnd = (end - elapsed) / dt;
+                float timeAfterFrame = motionTime + dt;
+                float speed = previousSpeed;
+                var nextTrack = track;
+                if (track.useStateClock && !socketBake.Resolve(state, caster, out nextTrack, out timeAfterFrame, out speed))
+                {
+                    Debug.LogWarning(Uid + " 当前 Animator 分支没有可用轨迹。", caster);
+                    yield break;
+                }
+                Physics.SyncTransforms();
+                if (nextTrack == track)
+                {
+                    if (!SweepTrack(track, motionTime, Mathf.Lerp(motionTime,timeAfterFrame,frameEnd), root,next,0,frameEnd,sweep)) yield break;
+                }
+                else
+                {
+                    // Zero-duration state switches jump poses. Sweep each side of the switch separately.
+                    float switchAt = speed != 0 ? Mathf.Clamp01(1f - timeAfterFrame / (dt * speed)) : 1;
+                    float oldFraction = Mathf.Min(switchAt, frameEnd);
+                    if (!SweepTrack(track,motionTime,motionTime+dt*previousSpeed*oldFraction,root,next,0,oldFraction,sweep)) yield break;
+                    if (frameEnd >= switchAt && !SweepTrack(nextTrack,0,dt*speed*(frameEnd-switchAt),root,next,switchAt,frameEnd,sweep)) yield break;
+                }
+                if (end >= boneHitbox.seconds) yield break;
+                elapsed = end;
+                track = nextTrack;
+                motionTime = timeAfterFrame;
+                previousSpeed = speed;
+                root = next;
+            }
+        }
+
+        private static bool SweepTrack(SkillSocketBake.Track track, float from, float to, RootPose root, RootPose next,
+            float frameStart, float frameEnd, SweepBox sweep)
+        {
+            SkillSocketBake.Sample Pose(float u) => root.World(track.Read(Mathf.Lerp(from,to,u)),next,Mathf.Lerp(frameStart,frameEnd,u));
+            var last = Pose(0);
+            float at = 0;
+            bool Span(float boundary)
+            {
+                var finish = Pose(boundary);
+                float travel = Quaternion.Angle(last.rotation, finish.rotation) * Mathf.Deg2Rad * Mathf.Max(last.size.magnitude, finish.size.magnitude) * .5f;
+                float width = Mathf.Max(.001f, Mathf.Min(last.size.x, last.size.y, last.size.z) * .25f);
+                // Chord error for a cubic can vanish at its midpoint. Inspect two interior positions.
+                float bend = 0;
+                for (int k = 1; k <= 2; k++)
+                {
+                    float u = k / 3f;
+                    bend = Mathf.Max(bend, Vector3.Distance(Pose(Mathf.Lerp(at,boundary,u)).position, Vector3.Lerp(last.position,finish.position,u)));
+                }
+                int count = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(travel / width, Mathf.Sqrt(12f * bend / width))), 1, 512);
+                for (int i = 1; i <= count; i++)
+                {
+                    var pose = Pose(Mathf.Lerp(at,boundary,(float)i/count));
+                    if (!sweep(last.position,pose.position,pose.rotation,pose.size)) return false;
+                    last = pose;
+                }
+                at = boundary;
+                return true;
+            }
+            if (track.samples.Length > 1 && from != to)
+            {
+                float step = track.duration / (track.samples.Length - 1);
+                float first = (from-track.start)/step, final = (to-track.start)/step;
+                int direction = to > from ? 1 : -1;
+                int knot = direction > 0 ? Mathf.FloorToInt(first)+1 : Mathf.CeilToInt(first)-1;
+                for (; direction*(final-knot)>0; knot+=direction)
+                    if (!Span((knot-first)/(final-first))) return false;
+            }
+            return Span(1);
         }
 
         private struct JointPose
@@ -132,10 +269,8 @@ namespace SoftKitty
             size = Vector3.Scale(box.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
         }
 
-        private IEnumerator Window(EntityComponent caster, BoxCollider box, GraphRuntimeState state, uint version, System.Action<Entity, Vector3> notify)
+        private IEnumerator Window(EntityComponent caster, BoxCollider box, GraphRuntimeState state, uint version, SweepBox sweep)
         {
-            var hit = new HashSet<Entity>();
-            var query = new SkillProjectile.HitQuery(null, caster.mData, null, caster.gameObject.scene.GetPhysicsScene(), hit, enemiesOnly: true);
             var chain = new Stack<Transform>();
             for (var joint = box.transform; joint; joint = joint.parent)
             {
@@ -163,15 +298,7 @@ namespace SoftKitty
                 for (int i = 1; i <= steps; i++)
                 {
                     Sample(previous, current, fraction * i / steps, box, out var end, out size, out var rotation);
-                    EntityComponent actor;
-                    while ((actor = SkillProjectile.Sweep(query, start, end, rotation, size, ~0, out float along, false)))
-                    {
-                        hit.Add(actor.mData);
-                        state.castProjectileHits?.Add(actor.mData);
-                        notify(actor.mData, Vector3.Lerp(start, end, along));
-                        if ((boneHitbox.limit > 0 && hit.Count >= boneHitbox.limit) || state.CastInterrupted || !box || !SkillProjectile.IsLive(caster) || caster.mData.CastInterruptionVersion != version) yield break;
-                        Physics.SyncTransforms();
-                    }
+                    if (!sweep(start, end, rotation, size)) yield break;
                     start = end;
                 }
                 if (remaining <= 0) yield break;

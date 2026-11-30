@@ -113,6 +113,7 @@ namespace SoftKitty
                         legacyMotion = SkillMotion.For(this, graph);
                     binding = legacyMotion;
                 }
+                state.RecordSocketMotion(caster.mData, Uid);
                 if (!binding.Play(caster.SkillAnimator, state, out var error) && error != null)
                     Debug.LogWarning(instance.mGraph.name + " · " + Uid + " · " + error, caster);
                 return;

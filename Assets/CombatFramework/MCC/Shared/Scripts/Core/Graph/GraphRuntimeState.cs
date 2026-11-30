@@ -54,6 +54,15 @@ namespace SoftKitty
             internal set => RootState.CasterSnapshot = value;
         }
         internal IReadOnlyList<Entity> orderedTargets;
+        internal Dictionary<ulong, SkillSocketBake.Playback> socketMotions;
+        internal uint releaseOrdinal;
+
+        internal void RecordSocketMotion(Entity actor, string uid)
+        {
+            if (actor != null && socketMotions != null)
+                socketMotions[actor.RuntimeId] = new SkillSocketBake.Playback(
+                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time);
+        }
         internal ProjectileContact projectileHit;
         internal Entity selectedTarget;
         internal GraphInstance selectionInstance;
@@ -92,6 +101,7 @@ namespace SoftKitty
         internal GraphRuntimeState ForRelease(string nodeUid, uint ordinal)
         {
             var release = this;
+            release.releaseOrdinal = ordinal;
             // Shared graph variables retain their once-per-evaluation cache across sibling actions.
             release.releaseKey = EventKey.With("release").With(nodeUid).With(ordinal);
             return release;

@@ -19,6 +19,7 @@ namespace SoftKitty
         public SkillTargetSelection EffectiveSelection => selectionRuleAsset ? selectionRuleAsset.settings : selectionRules;
         [SerializeReference] public SkillProjectile projectile;
         [SerializeReference] public SkillBoneHitbox boneHitbox;
+        [SerializeReference] public SkillSocketBake socketBake;
         public SkillProjectileSnap projectileSnap;
         public bool requiresProjectileSnap;
         public float projectileSpeedOverride; // Speed overrides saved before per-field overrides were introduced.
@@ -86,6 +87,7 @@ namespace SoftKitty
             selectionRuleAsset = _source.selectionRuleAsset;
             projectile = _source.projectile?.Copy();
             boneHitbox = _source.boneHitbox?.Copy();
+            socketBake = _source.socketBake?.Copy();
             projectileSnap = _source.projectileSnap;
             projectileSpeedOverride = _source.projectileSpeedOverride;
             projectileOverrideFields = _source.projectileOverrideFields;

@@ -806,6 +806,7 @@ namespace SoftKitty
             damage.mRuntime.traceFlight = parent.traceFlight;
             damage.mRuntime.traceSegment = parent.traceSegment;
             damage.mRuntime.CasterSnapshot = parent.CasterSnapshot;
+            damage.mRuntime.socketMotions = parent.socketMotions;
             if (!detached) damage.mRuntime.InheritCastOwner(parent);
             foreach (var input in inputs.DynamicVariableDic) damage.SetDynamicValue(input.Key, input.Value);
             damage.DealDamage(dealer, target, key.Key);
@@ -834,6 +835,8 @@ namespace SoftKitty
             mRuntime.Hash = _hash;
             if (impactHost)
             {
+                if (mRuntime.socketMotions == null && mGraph.RootSet.Actions.Exists(node => node.socketBake?.enabled == true))
+                    mRuntime.socketMotions = new Dictionary<ulong, SkillSocketBake.Playback>();
                 currentRootInstance.RunActions(this, mRuntime);
                 return;
             }
@@ -841,6 +844,8 @@ namespace SoftKitty
             var owner = projectileLaunched && ProjectileMode != ProjectileModes.Disable ? null : GetDealerEntity();
             var cast = mRuntime.ForCast(owner, mRuntime.CasterSnapshot);
             cast.trace = trace;
+            if (mGraph.RootSet.Actions.Exists(node => node.socketBake?.enabled == true))
+                cast.socketMotions = new Dictionary<ulong, SkillSocketBake.Playback>();
             trace?.Begin();
             cast.orderedTargets = targets;
             if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget" ||

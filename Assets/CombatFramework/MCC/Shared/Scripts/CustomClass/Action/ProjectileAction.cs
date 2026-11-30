@@ -65,6 +65,8 @@ namespace SoftKitty
                 if (node.BoolValues[0]) host.Signal(caster, origin, "超出射程", .35f, Color.gray);
                 return;
             }
+            // A formula launch creates a single projectile; its damage segments are settled downstream.
+            state.releaseOrdinal = 0;
             StartFlight(node, skill, host, state, caster, victim, flightTargets, null, settle);
         }
 
@@ -164,7 +166,8 @@ namespace SoftKitty
             var shot = node.projectileSnap.settings.WithOverrides(node);
             if (shot.IsDirectional && SkillProjectile.IsImpactLaunch(node) && node.FloatValues[0] > 0)
                 shot.maxDistance = Mathf.Min(shot.maxDistance, node.FloatValues[0]);
-            host.Schedule(Fly(host.transform, shot, caster, victim, flightTargets, state.castProjectileHits, (hit, point, contact) =>
+            if (!TryMuzzle(node, shot, caster, state, out var muzzle)) return;
+            host.Schedule(Fly(host.transform, shot, muzzle, caster, victim, flightTargets, state.castProjectileHits, (hit, point, contact) =>
             {
                 state.trace?.Add(SkillCastTrace.Event.Contact, node.Uid, hit, state, via: contact.ArrivedVia, viaTrigger: contact.ArrivedViaTrigger);
                 settle?.Invoke(hit, point, contact.RollNumber);
@@ -296,7 +299,29 @@ namespace SoftKitty
             }
         }
 
-        private static IEnumerator Fly(Transform flightHost, SkillProjectile shot, EntityComponent caster, EntityComponent victim,
+        internal static bool TryMuzzle(Action node, SkillProjectile shot, EntityComponent caster, GraphRuntimeState state, out Pose pose)
+        {
+            if (node.socketBake?.enabled == true)
+            {
+                if (!node.socketBake.Resolve(state, caster, out var track, out var time))
+                {
+                    Debug.LogWarning(node.Uid + " 本次动作没有对应的发射挂点记录，请检查动作来源并重新烘焙。", caster);
+                    pose = default;
+                    return false;
+                }
+                var sample = track.Read(time).InWorld(caster.transform);
+                pose = new Pose(sample.position, sample.rotation);
+            }
+            else
+            {
+                var anchor = string.IsNullOrEmpty(shot.launchBone) ? OriginalSkillVisualAction.ActorRoot(caster.transform)
+                    : OriginalSkillVisualAction.Anchor(caster, shot.launchBone);
+                pose = new Pose(anchor.position, anchor.rotation);
+            }
+            return true;
+        }
+
+        private static IEnumerator Fly(Transform flightHost, SkillProjectile shot, Pose muzzle, EntityComponent caster, EntityComponent victim,
             IReadOnlyList<Entity> targets, HashSet<Entity> castHits, System.Action<Entity, Vector3, ProjectileContact> impact)
         {
             var source = caster.mData;
@@ -318,8 +343,6 @@ namespace SoftKitty
                 RecordContact(actor, at);
                 impact?.Invoke(actor.mData, at, new ProjectileContact(null, visited, null, number) { RollNumber = number });
             }) : null;
-            var muzzle = string.IsNullOrEmpty(shot.launchBone) ? OriginalSkillVisualAction.ActorRoot(caster.transform)
-                : OriginalSkillVisualAction.Anchor(caster, shot.launchBone);
             var hit = shot.IsDirectional ? null : string.IsNullOrEmpty(shot.targetBone) ? OriginalSkillVisualAction.ActorRoot(victim.transform)
                 : OriginalSkillVisualAction.Anchor(victim, shot.targetBone);
             Vector3 point = muzzle.position + caster.transform.rotation * shot.launchOffset;

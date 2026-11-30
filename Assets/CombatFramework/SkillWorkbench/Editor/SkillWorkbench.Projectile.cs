@@ -341,6 +341,7 @@ namespace SoftKitty
             }
             var defaults = SkillProjectile.For(node, graph);
             var effective = defaults.WithOverrides(node);
+            DrawSocketBake(node, bound);
             if (bound)
             {
                 string from = effective.UsesAimRule
@@ -768,6 +769,7 @@ namespace SoftKitty
                 if (GUILayout.Button("打开角色或武器 Prefab")) AssetDatabase.OpenAsset(prefab);
             }
             Edit("开启时长（秒）", settings.seconds, x => settings.seconds = Mathf.Max(.001f, x), "从动作开始执行起，持续检查武器扫过的区域。施法被打断时立即关闭。");
+            DrawSocketBake(node, settings.prefab && settings.box && !settings.box.enabled);
             int limit = Mathf.Max(0, SkillFieldHelp.DelayedIntField("最多命中几人（0 为不限）", settings.limit, "每次挥击单独计数。同一敌人有多个受击盒或一直与剑刃重叠，本次也只触发一次。"));
             if (limit != settings.limit) Change(() => settings.limit = limit);
             EditorGUILayout.LabelField("可命中对象", "实际接触的敌方受击体");

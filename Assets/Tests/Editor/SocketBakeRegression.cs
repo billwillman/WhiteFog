@@ -1,0 +1,272 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using SoftKitty;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace WhiteFog.Tests
+{
+    // Run in an isolated copy. The fixture folder is unique and all skill edits use copies.
+    public static class SocketBakeRegression
+    {
+        private const string Session = "WhiteFog.Tests.SocketBake";
+        private static void Require(bool ok, string message) { if (!ok) throw new InvalidOperationException(message); }
+
+        public static void Run()
+        {
+            if (!Application.isBatchMode) throw new InvalidOperationException("Batch mode required.");
+            var path = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "SocketFixture" + Guid.NewGuid().ToString("N")));
+            try
+            {
+                string source = RegressionArguments.Get("-regressionSkill");
+                Require(AssetDatabase.CopyAsset(source, path + "/Flight.asset"), "Copy original skill");
+                var flight = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(path + "/Flight.asset");
+                var launches = flight.RootSet.Actions.Where(SkillProjectile.IsLaunch).ToArray();
+                Require(launches.Length == 2, "Expected two projectile nodes on the reference skill");
+                foreach (var n in launches)
+                {
+                    Require(n.socketBake?.enabled != true, "Existing skill must default off");
+                    n.socketBake = new SkillSocketBake { enabled = true };
+                    Bake(flight, n);
+                    var recorded = n.socketBake.tracks.Single();
+                    Require(recorded.samples.Length == 1 && Mathf.Abs(recorded.start - n.WaitTime) < .0001f, "Wrong launch sample time");
+                    var sourceMotion = flight.RootSet.Actions.Single(a=>a.Uid==recorded.sourceUid);
+                    var sourceClip = SkillMotion.For(sourceMotion,flight).clip;
+                    var unit = Object.Instantiate(GameSkillPaths.Current.previewHero);
+                    try
+                    {
+                        unit.transform.SetPositionAndRotation(new Vector3(3,1,-4), Quaternion.Euler(0,65,0));
+                        var animator = unit.GetComponentInChildren<Animator>();
+                        sourceClip.SampleAnimation(animator.gameObject,recorded.start);
+                        string bone = n.projectileSnap.settings.WithOverrides(n).launchBone;
+                        var live = unit.GetComponentsInChildren<Transform>().Single(t=>t.name==bone);
+                        var world = recorded.Read(recorded.start).InWorld(unit.transform);
+                        Require(Vector3.Distance(live.position,world.position)<.001f && Quaternion.Angle(live.rotation,world.rotation)<.1f,
+                            "World pose after turning disagrees with the original animation: "+n.Uid);
+                    }
+                    finally { Object.DestroyImmediate(unit); }
+                    var before = n.WaitTime;
+                    n.WaitTime += .03f;
+                    Require(n.socketBake.sourceHash != SkillWorkbench.SocketStamp(flight, n), "Schedule edit must invalidate bake");
+                    n.WaitTime = before;
+                    Debug.Log($"SOCKET_BAKE {n.Uid} t={recorded.start:F3} pose={recorded.samples[0].position:F5}");
+                }
+                Require(Vector3.Distance(launches[0].socketBake.tracks[0].samples[0].position,
+                    launches[1].socketBake.tracks[0].samples[0].position) > .001f, "Both releases baked the same pose");
+                EditorUtility.SetDirty(flight);
+                var melee = Object.Instantiate(flight);
+                melee.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                AssetDatabase.CreateAsset(melee, path + "/Melee.asset");
+                var obj = new GameObject("TestRig", typeof(Animator));
+                var blade = new GameObject("Blade").transform;
+                blade.SetParent(obj.transform, false);
+                var box = blade.gameObject.AddComponent<BoxCollider>();
+                box.enabled = false;
+                box.size = Vector3.one * .24f;
+                var rig = PrefabUtility.SaveAsPrefabAsset(obj, path + "/Rig.prefab");
+                Object.DestroyImmediate(obj);
+                var clip = new AnimationClip { name = "Slash" };
+                foreach (var key in new[] { "x", "y", "z" })
+                {
+                    var curve = key == "x" ? AnimationCurve.Linear(0,-2,1,2) :
+                        key == "y" ? new AnimationCurve(new Keyframe(0,0),new Keyframe(.5f,1),new Keyframe(1,0)) :
+                        AnimationCurve.Linear(0,2,1,2);
+                    AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Blade",typeof(Transform),"m_LocalPosition."+key),curve);
+                }
+                AssetDatabase.CreateAsset(clip, path + "/Slash.anim");
+                var motion = SkillWorkbench.AddConfiguredAction(melee.RootSet, "Animation", 0, 0);
+                motion.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = clip };
+                var window = SkillWorkbench.AddConfiguredAction(melee.RootSet, "BoneHitbox", 0, .1f);
+                window.boneHitbox = new SkillBoneHitbox { prefab = rig, box = rig.GetComponentInChildren<BoxCollider>(), seconds = .8f };
+                window.socketBake = new SkillSocketBake { enabled = true, referenceRig = rig, rate = 5 };
+                Bake(melee, window);
+                var track = window.socketBake.tracks.Single();
+                Require(track.samples.Length == 5 && Mathf.Abs(track.Read(.1f).position.x + 1.6f) < .001f &&
+                    Mathf.Abs(track.Read(.9f).position.x - 1.6f) < .001f, "Trajectory endpoints");
+                for (int k=0; k<5; k++) Require(Vector3.Distance(track.Read(.1f+k*.2f).position,track.samples[k].position)<.0001f,"Spline knot");
+                var mid = track.Read(.4f).position;
+                Require(Vector3.Distance(mid, Vector3.Lerp(track.samples[1].position,track.samples[2].position,.5f))>.001f,"Spline flattened to a chord");
+                CheckBranches(path,melee,motion,window,rig,clip);
+                var damage = SkillWorkbench.AddConfiguredAction(melee.RootSet, "AttributeChange", 0, 0, window);
+                damage.StringValues[0] = "chp";
+                damage.IntValues[0] = (int)AttributeChangeAction.operations.Substract;
+                melee.RootSet.Variables.Last().Constant = 7;
+                EditorUtility.SetDirty(melee);
+                var branched = Object.Instantiate(melee);
+                AssetDatabase.CreateAsset(branched,path+"/Branched.asset");
+                branched.RootSet.Actions.Single(SkillMotion.UsesBinding).motion = new SkillMotion { state="Entry",layer="Base Layer",transitionSeconds=0 };
+                Bake(branched,branched.RootSet.Actions.Single(n=>n.ClassName=="BoneHitbox"));
+                EditorUtility.SetDirty(branched);
+                AssetDatabase.SaveAssets();
+                EditorSceneManager.OpenScene(AssetDatabase.GetAssetPath(GameSkillPaths.Current.previewScene));
+                SessionState.SetString(Session,path);
+                EditorApplication.EnterPlaymode();
+            }
+            catch (Exception ex) { Debug.LogException(ex); Finish(path,1); }
+        }
+
+        private static void Bake(GraphObject skill, SoftKitty.Action node)
+        {
+            node.socketBake.sourceHash = SkillWorkbench.SocketStamp(skill, node);
+            node.socketBake.tracks = SkillWorkbench.BakeSockets(skill, node);
+        }
+
+        private static void CheckBranches(string path, GraphObject skill, SoftKitty.Action motion, SoftKitty.Action hit, GameObject rig, AnimationClip clip)
+        {
+            var other = Object.Instantiate(clip);
+            other.name="Uppercut";
+            AnimationUtility.SetEditorCurve(other,EditorCurveBinding.FloatCurve("Blade",typeof(Transform),"m_LocalPosition.y"),AnimationCurve.Linear(0,8,1,9));
+            AssetDatabase.CreateAsset(other,path+"/Upper.anim");
+            var ctrl=AnimatorController.CreateAnimatorControllerAtPath(path+"/Branches.controller");
+            ctrl.AddParameter("Upper",AnimatorControllerParameterType.Bool);
+            var machine=ctrl.layers[0].stateMachine;
+            var entry=machine.AddState("Entry"); entry.motion=clip;
+            var alt=machine.AddState("Uppercut"); alt.motion=other;
+            var exit=entry.AddTransition(alt); exit.duration=0; exit.hasExitTime=false;
+            exit.AddCondition(AnimatorConditionMode.If,0,"Upper");
+            var root = PrefabUtility.LoadPrefabContents(AssetDatabase.GetAssetPath(rig));
+            try { root.GetComponent<Animator>().runtimeAnimatorController=ctrl; PrefabUtility.SaveAsPrefabAsset(root,AssetDatabase.GetAssetPath(rig)); }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+            var direct = motion.motion;
+            motion.motion = new SkillMotion { state="Entry",layer="Base Layer",transitionSeconds=0 };
+            var branches = SkillWorkbench.BakeSockets(skill,hit);
+            Require(branches.Length==2 && branches.All(t=>t.useStateClock), "Missing parameter branch");
+            var lower = branches.Single(t=>t.statePath=="Base Layer.Entry").Read(.5f);
+            var upper = branches.Single(t=>t.statePath=="Base Layer.Uppercut").Read(.5f);
+            Require(upper.position.y>lower.position.y+1f,"Branches shared an incorrect socket pose");
+            motion.motion = direct;
+            Bake(skill,hit);
+        }
+
+        [InitializeOnLoadMethod]
+        private static void Hook()
+        {
+            if (Application.isBatchMode) EditorApplication.playModeStateChanged += next => {
+                if (next == PlayModeStateChange.EnteredPlayMode && SessionState.GetString(Session,"").Length>0) CheckPlay();
+                if (next == PlayModeStateChange.EnteredEditMode && SessionState.GetString(Session+".cleanup","").Length>0)
+                    EditorApplication.delayCall += () => Finish(SessionState.GetString(Session+".cleanup",""),SessionState.GetInt(Session+".result",1));
+            };
+        }
+
+        private static void Finish(string path, int result)
+        {
+            if (Application.isPlaying)
+            {
+                SessionState.SetString(Session+".cleanup",path);
+                SessionState.SetInt(Session+".result",result);
+                EditorApplication.ExitPlaymode();
+                return;
+            }
+            const string prefix = "Assets/SocketFixture";
+            if (!path.StartsWith(prefix,StringComparison.Ordinal) || !Guid.TryParseExact(path.Substring(prefix.Length),"N",out _) ||
+                !AssetDatabase.DeleteAsset(path)) result = 1;
+            SessionState.EraseString(Session+".cleanup");
+            EditorApplication.Exit(result);
+        }
+
+        private static async Task Wait(float duration)
+        {
+            float end = Time.time + duration;
+            double deadline = EditorApplication.timeSinceStartup + 30;
+            while (Time.time < end)
+            {
+                Require(EditorApplication.timeSinceStartup < deadline, "Play clock stalled");
+                await Task.Yield();
+            }
+        }
+
+        private static async void CheckPlay()
+        {
+            string path = SessionState.GetString(Session,"");
+            SessionState.EraseString(Session);
+            try
+            {
+                await Wait(.2f);
+                var flight = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(path+"/Flight.asset");
+                SkillWorkbench.Open(flight);
+                var workbench = EditorWindow.GetWindow<SkillWorkbench>();
+                var settings = new SerializedObject(workbench);
+                settings.FindProperty("previewMode").intValue=0;
+                settings.FindProperty("previewTargetPair").boolValue=true;
+                settings.FindProperty("demoRange").floatValue=8;
+                settings.ApplyModifiedPropertiesWithoutUndo();
+                string signature = null;
+                foreach (bool baked in new[] { false,true })
+                {
+                    foreach (var n in flight.RootSet.Actions.Where(SkillProjectile.IsLaunch)) n.socketBake.enabled=baked;
+                    flight.InvalidateCompiledGraph();
+                    CombatRandom.BeginBattle(109);
+                    workbench.QueueDemoPreview();
+                    await Wait(.23f);
+                    var defenders = Object.FindObjectsOfType<EntityComponent>().Where(a=>a.uid==GameSkillPaths.Current.enemyUid)
+                        .OrderBy(a=>a.transform.position.x).ToArray();
+                    Require(defenders.Length==2,"Quick preview did not create the pair");
+                    var hp = defenders.Select(a=>a.GetAttributeFloat("chp")).ToArray();
+                    await Wait(3);
+                    var trace = (SkillCastTrace)typeof(SkillWorkbench).GetField("timelineTrial", BindingFlags.NonPublic|BindingFlags.Instance).GetValue(workbench);
+                    var summary = (string)typeof(SkillWorkbench).GetField("demoResult", BindingFlags.NonPublic|BindingFlags.Instance).GetValue(workbench);
+                    Require(trace != null, "Quick preview failed: "+summary);
+                    var loss = trace.Marks.Where(m=>m.kind==SkillCastTrace.Event.HealthLoss).ToArray();
+                    Require(loss.Length == 2, "Missing health losses: "+summary+" "+string.Join(",",trace.Marks.Select(m=>m.kind+":"+m.target)));
+                    var deltas = defenders.Select((a,i)=>hp[i]-a.GetAttributeFloat("chp")).ToArray();
+                    Require(deltas.All(d=>d>0), "Expected losses on both actual entities: "+string.Join(",",deltas));
+                    string now = string.Join(",",loss.Select(m=>m.node+"="+m.loss))+" HP "+string.Join(",",deltas);
+                    Debug.Log($"SOCKET_BAKE quick baked={baked} {now} targets={string.Join(",",loss.Select(m=>m.target))}");
+                    Require(signature==null || now==signature,"Live and baked losses differ");
+                    signature=now;
+                }
+                var actors = Object.FindObjectsOfType<EntityComponent>();
+                var hero = actors.First(a=>a.uid==GameSkillPaths.Current.friendlyUid);
+                var enemy = actors.First(a=>a.uid==GameSkillPaths.Current.enemyUid);
+                foreach (var other in actors.Where(a=>a!=enemy && a.uid==enemy.uid)) other.gameObject.SetActive(false);
+                var melee = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(path+"/Melee.asset");
+                var hit = melee.RootSet.Actions.Single(a=>a.ClassName=="BoneHitbox");
+                var visual = hero.SkillAnimator.gameObject;
+                visual.SetActive(false);
+                var instance = Object.Instantiate(hit.boneHitbox.prefab,hero.transform,false);
+                hero.transform.rotation = Quaternion.identity;
+                enemy.SetPosition(hero.transform.position + Vector3.forward * 2,false);
+                Physics.SyncTransforms();
+                foreach (var mode in new[] { "live","baked", "low", "interrupted", "miss", "branch-low", "branch-high" })
+                {
+                    bool branch = mode.StartsWith("branch-",StringComparison.Ordinal);
+                    if (branch)
+                    {
+                        melee=AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(path+"/Branched.asset");
+                        hit=melee.RootSet.Actions.Single(a=>a.ClassName=="BoneHitbox");
+                        instance.SetActive(true);
+                        instance.GetComponent<Animator>().SetBool("Upper",mode=="branch-high");
+                    }
+                    hit.socketBake.enabled = mode!="live";
+                    melee.InvalidateCompiledGraph();
+                    Time.captureFramerate = mode=="low" ? 4 : 60;
+                    enemy.SetPosition(hero.transform.position + Vector3.forward*2,false);
+                    if (mode!="live" && !branch) instance.SetActive(false);
+                    float before=enemy.GetAttributeFloat("chp");
+                    var go=new GameObject("Bake test cast");
+                    var cast=go.AddComponent<CombatDamage>();
+                    cast.enabled=false;
+                    cast.PhysicsDetection=false;
+                    cast.mGraph=melee;
+                    cast.Init();
+                    Require(cast.TryCastSkill(hero.mData,enemy.mData),"Melee cast rejected");
+                    if (mode=="interrupted") { await Wait(.18f); hero.InterruptCast(); }
+                    if (mode=="miss") { await Wait(.18f); enemy.SetPosition(hero.transform.position + Vector3.forward*6,false); }
+                    await Wait(1.8f);
+                    float loss=before-enemy.GetAttributeFloat("chp");
+                    Debug.Log($"SOCKET_BAKE melee mode={mode} hpLoss={loss}");
+                    Require(Mathf.Abs(loss-(mode=="interrupted" || mode=="miss" || mode=="branch-high" ? 0 : 7))<.001f,"Wrong melee loss "+mode);
+                    Object.Destroy(go);
+                }
+                Debug.Log("SOCKET_BAKE PASS");
+                Finish(path,0);
+            }
+            catch(Exception ex) { Debug.LogException(ex); Finish(path,1); }
+        }
+    }
+}
