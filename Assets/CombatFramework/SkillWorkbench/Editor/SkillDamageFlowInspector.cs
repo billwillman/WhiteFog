@@ -71,8 +71,13 @@ namespace SoftKitty
     [CustomEditor(typeof(SkillDamageFlow)), CanEditMultipleObjects]
     internal sealed class SkillDamageFlowInspector : Editor
     {
-        public override VisualElement CreateInspectorGUI() =>
-            SkillDamageHelp.ListInspector(serializedObject, "stages", "结算环节（Stages）", SkillDamageHelp.Stages);
+        public override VisualElement CreateInspectorGUI()
+        {
+            var root = SkillDamageHelp.ListInspector(serializedObject, "stages", "结算环节（Stages）", SkillDamageHelp.Stages);
+            if (targets.Length == 1 && target is SkillDamageFlow flow)
+                root.Insert(0, new IMGUIContainer(() => SkillWorkbench.DrawSettlementRules(flow.stages, null, null, SkillWorkbench.InspectFormulaAsset)));
+            return root;
+        }
     }
 
     [CustomPropertyDrawer(typeof(SkillDamageFlow.Stage))]

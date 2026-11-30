@@ -96,6 +96,15 @@ namespace SoftKitty
         {
             using (new EditorGUILayout.HorizontalScope())
             {
+                if (!EditorApplication.isPlaying && GUILayout.Button("新建数值公式"))
+                {
+                    string path = EditorUtility.SaveFilePanelInProject("新建数值公式", "数值公式", "asset", "选择公式的保存位置");
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        OpenFormulas(CreateFormulaAsset(path), false);
+                        GUIUtility.ExitGUI();
+                    }
+                }
                 if (graph && GUILayout.Button("使用当前技能图")) OpenFormulas(graph, false);
                 var db = GameManager.OverTimeEffectData;
                 var effect = db ? db.overTimeEffects.Find(e => e.uid == selectedBuffUid) : null;
@@ -137,6 +146,8 @@ namespace SoftKitty
                 formulaUid = result.Uid;
                 if (source is SkillFormula formula)
                 {
+                    EditorGUILayout.LabelField("运行时算式", EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(FormulaExpression(formula), EditorStyles.wordWrappedLabel);
                     using (new SkillFieldHelp.Row("运行时公式输出", SkillDamageHelp.Output))
                         EditorGUILayout.LabelField("运行时公式输出", formula.outputUid);
                     if (!EditorApplication.isPlaying && formula.outputUid != result.Uid && GUILayout.Button("把当前节点设为运行时输出"))
@@ -301,6 +312,83 @@ namespace SoftKitty
         }
 
         private static int Arity(MathClass math) => math.ValueC_Visible() ? 3 : math.ValueB_Visible() ? 2 : 1;
+
+        // Read the saved runtime output and its actual ports. Never evaluate a formula while drawing the overview.
+        internal static string FormulaExpression(SkillFormula formula, SkillLevelTable.Row level = null)
+        {
+            if (!formula) return "缺少公式";
+            var root = formula.RootSet;
+            NodeBase output = root?.Maths.Find(n => n.Uid == formula.outputUid);
+            if (output == null) output = root?.Variables.Find(n => n.Uid == formula.outputUid);
+            if (output == null) return "缺少运行时输出节点";
+            var visiting = new HashSet<NodeBase>();
+            int remaining = 96;
+            string Read(NodeBase node)
+            {
+                if (--remaining < 0) return "〔见节点 " + node.Uid + "〕";
+                if (node is VariableClass v)
+                {
+                    switch (v.Type)
+                    {
+                        case VariableType.Constant: return v.Constant.ToString("G7");
+                        case VariableType.Random: return $"随机({v.Constant:G7}, {v.Max:G7})";
+                        case VariableType.Attribute:
+                            var link = v.inputPort.FirstOrDefault()?.uid.FirstOrDefault();
+                            var entity = root.Entities.Find(e => link == e.Uid + "#0");
+                            if (entity == null) return "〔属性缺少实体 · " + v.Uid + "〕";
+                            var owner = entity.Type == EntityType.Dealer ? "施法者快照" : entity.Type == EntityType.Specified
+                                ? entity.EntityUid : GraphEditorText.Localize(entity.Type.ToString());
+                            var settings = GameSkillPaths.Current?.mccSettings;
+                            var definition = settings ? settings.GetData<AttributeObject>()?.AttributeList.Find(a => a.uid == v.AttributeKey) : null;
+                            return owner + "." + (string.IsNullOrEmpty(definition?.name) ? v.AttributeKey : definition.name);
+                        case VariableType.DynamicVariable:
+                            var key = v.VariableUid;
+                            if (key == "hit.raw" || key == "hit.value") return "上一步伤害";
+                            if (key == "hit.total") return "基础伤害";
+                            if (key == "hit.share") return "当前段系数";
+                            if (key == null || !key.StartsWith("level.", StringComparison.Ordinal)) return key ?? "〔未指定参数〕";
+                            string column = key.Substring("level.".Length);
+                            var caption = LevelColumns.FirstOrDefault(c => c.key == column).title;
+                            string label = caption == null ? key : caption.text.Split('（')[0];
+                            var field = level?.fields?.Find(f => f != null && f.key == column);
+                            return field == null ? label : $"{label}[{field.value:G7}]";
+                        default: return v.Type.ToString();
+                    }
+                }
+                if (!visiting.Add(node)) throw new InvalidOperationException(node.Uid + " 连线成环");
+                var math = (MathClass)node;
+                var args = Enumerable.Range(0, Arity(math)).Select(i => Read(NumericInput(root, math, i))).ToArray();
+                visiting.Remove(node);
+                switch (math.Type)
+                {
+                    case MathType.Add: return $"({args[0]} + {args[1]})";
+                    case MathType.Substract: return $"({args[0]} − {args[1]})";
+                    case MathType.Multiply: return $"({args[0]} × {args[1]})";
+                    case MathType.Divide: return $"安全除法({args[0]}, {args[1]})";
+                    case MathType.OneMinus: return $"(1 − {args[0]})";
+                    case MathType.DivRem: return $"({args[0]} % {args[1]})";
+                    default: return math.Type.ToString().ToLowerInvariant() + "(" + string.Join(", ", args) + ")";
+                }
+            }
+            try { return Read(output); }
+            catch (InvalidOperationException e) { return e.Message; }
+        }
+
+        private void InspectStageFormula(SkillFormula formula, SkillLevelTable.Row row)
+        {
+            OpenFormulas(formula, false);
+            if (row?.fields != null)
+                foreach (var field in row.fields)
+                    if (field != null) sampleNumbers["参数/level." + field.key] = field.value;
+        }
+
+        internal static void InspectFormulaAsset(SkillFormula formula)
+        {
+            var window = GetWindow<SkillWorkbench>("技能工作台");
+            window.OpenFormulas(formula, false);
+            window.Show();
+            window.Repaint();
+        }
 
         private void DrawExpression(Root root, NodeBase node, Dictionary<string, float> inputs,
             HashSet<NodeBase> active, HashSet<NodeBase> drawn, OverTimeEffect effect)

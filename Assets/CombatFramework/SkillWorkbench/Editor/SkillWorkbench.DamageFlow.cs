@@ -32,6 +32,59 @@ namespace SoftKitty
         private static bool UsesStageFormula(Kind kind)
             => kind == Kind.BaseDamage || kind == Kind.HitChance || kind == Kind.ModifyDamage;
 
+        internal static string SettlementRule(Stage stage, SkillLevelTable.Row level)
+        {
+            switch (stage.kind)
+            {
+                case Kind.BaseDamage: return "伤害 = max(0, " + FormulaExpression(stage.formula, level) + ")";
+                case Kind.SegmentShare: return "当前段系数 = 本段倍率 ÷ 100；伤害 = 上一步伤害 × 当前段系数";
+                case Kind.HitChance: return "命中概率 = " + FormulaExpression(stage.formula, level) + "；未命中则结束本段";
+                case Kind.ModifyDamage:
+                    var condition = stage.conditionChance ? "按概率 " + FormulaExpression(stage.conditionChance, level) +
+                        " 触发，未触发则沿用上一步伤害；触发时" : "";
+                    return condition + "伤害 = " + FormulaExpression(stage.formula, level);
+                case Kind.Vulnerability: return "易伤生效时，伤害 = floor(max(0, 上一步伤害) × (1 + 易伤百分比 ÷ 100) + 0.5)；平时取 max(0, 上一步伤害)";
+                case Kind.Shield: return "吸收量 = min(有效护盾余量, max(0, 上一步伤害))；伤害 = 上一步伤害 − 吸收量";
+                case Kind.ApplyHealth: return "实扣生命 = clamp(上一步伤害, 0, 目标当前生命)；剩余生命 = 目标当前生命 − 实扣生命";
+                case Kind.ReportedResult: return "伤害 = 战报命中前生命 − 命中后生命，耗盾取该段战报记录";
+                default: return "未知环节 " + stage.kind;
+            }
+        }
+
+        internal static void DrawSettlementRules(IReadOnlyList<Stage> stages, SkillCalculation config,
+            SkillLevelTable.Row level, System.Action<SkillFormula> open)
+        {
+            if (stages == null || stages.Count == 0) return;
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("整体结算公式", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField("按以下顺序逐段计算。每一步的输出传给下一步，当前段系数初始为 1。", EditorStyles.wordWrappedMiniLabel);
+                int index = 0;
+                foreach (var stage in stages)
+                {
+                    if (stage == null || (config != null && !config.IsStageEnabled(stage.id))) continue;
+                    string title = ++index + ". " + stage.label;
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+                        if (UsesStageFormula(stage.kind) && stage.formula && GUILayout.Button("查看公式", GUILayout.Width(72)))
+                        {
+                            open(stage.formula);
+                            GUIUtility.ExitGUI();
+                        }
+                        if (stage.kind == Kind.ModifyDamage && stage.conditionChance && GUILayout.Button("查看概率", GUILayout.Width(72)))
+                        {
+                            open(stage.conditionChance);
+                            GUIUtility.ExitGUI();
+                        }
+                    }
+                    EditorGUILayout.LabelField(SettlementRule(stage, level), EditorStyles.wordWrappedLabel);
+                    if (stage.kind == Kind.SegmentShare && config?.segmentPercent != null)
+                        EditorGUILayout.LabelField("本动作各段倍率　" + string.Join("、", config.segmentPercent.Select(p => p.ToString("G7") + "%")), EditorStyles.wordWrappedMiniLabel);
+                }
+            }
+        }
+
         internal static SkillDamageFlow CreateDamageFlowAsset(string path, SkillCalculation config = null)
         {
             var flow = CreateInstance<SkillDamageFlow>();
@@ -198,8 +251,6 @@ namespace SoftKitty
                 }
                 return;
             }
-            if (flow && !flow.ownsFormulas)
-                EditorGUILayout.HelpBox("公共流程在此处只读。点「定位资源」可在项目窗口选中流程资产。调整本招的流程结构或公式时，请先制作本招专用流程。", MessageType.Info);
             if (flow && (flow.stages == null || flow.stages.Count == 0))
             {
                 if (flow.ownsFormulas)
@@ -220,6 +271,10 @@ namespace SoftKitty
             }
             if (!flow)
                 EditorGUILayout.HelpBox("当前使用动作里已保存的环节与公式。可以直接选择参与环节，或制作本招专用流程以修改顺序和公式。", MessageType.Info);
+            var row = config.levels ? config.levels.rows.Find(r => r.level == formulaSampleLevel) : null;
+            DrawSettlementRules(config.GetStageEntries(), config, row, formula => InspectStageFormula(formula, row));
+            if (flow && !flow.ownsFormulas)
+                EditorGUILayout.HelpBox("此动作引用公共流程。修改公共公式会影响所有引用它的技能。只改本招时，选择「制作本招专用流程」。", MessageType.Info);
             EditorGUILayout.LabelField("本次结算参与的环节", EditorStyles.boldLabel);
             foreach (var stage in config.GetStageEntries())
             {

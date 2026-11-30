@@ -274,10 +274,8 @@ namespace SoftKitty
                     {
                         var editable = owner.ownsFormulas && AssetDatabase.GetAssetPath(current) != AssetDatabase.GetAssetPath(owner)
                             ? Bind(current) : current;
-                        OpenFormulas(editable, false);
                         var row = table ? table.rows.Find(r => r.level == formulaSampleLevel) : null;
-                        if (row != null)
-                            foreach (var field in row.fields) sampleNumbers["参数/level." + field.key] = field.value;
+                        InspectStageFormula(editable, row);
                     }
                     if (GUILayout.Button("复制公式", GUILayout.Width(68)))
                     {
