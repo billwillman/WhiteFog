@@ -1,10 +1,14 @@
 function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
   const panel=document.getElementById('training-panel'),content=document.getElementById('training-content');
-  const status=document.getElementById('training-status'),close=document.getElementById('training-close');
+  const status=document.getElementById('training-status'),close=document.getElementById('training-close'),title=document.getElementById('training-title');
   const materials=document.getElementById('training-materials'),nav=panel.querySelector('nav');
   const samples=new Map();
   const tabs={practice:'修行',partners:'伙伴',gear:'法宝与御剑',paths:'主修'};
-  let tab='practice',state,busy=false,version=0,after=null,timer=0;
+  let tab='practice',state,busy=false,version=0,after=null,timer=0,prompt=null,promptTab;
+  const allowsItem=id=>!prompt||prompt.items?.includes(id);
+  function allowsTab(key,unlocked){
+    return unlocked[key]&&(!prompt||key===promptTab);
+  }
   function button(text,run,disabled=false){
     const el=document.createElement('button');el.type='button';el.textContent=text;el.disabled=disabled;
     el.addEventListener('click',run);return el;
@@ -32,26 +36,29 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
   }
   function render(){
     const s=state,has=key=>s.claimed.includes(key),unlocked=trainingRules.unlocks(s);
-    const balances=['修为 '+s.cultivation,'残页 '+s.pages];
-    if(unlocked.gear)balances.push('灵砂 '+s.sand);
-    if(has('delivery'))balances.push('云髓 '+s.marrow);
-    materials.textContent=balances.join('　');
+    const balances={cultivation:'修为 '+s.cultivation,pages:'残页 '+s.pages};
+    if(unlocked.gear)balances.sand='灵砂 '+s.sand;
+    if(has('delivery'))balances.marrow='云髓 '+s.marrow;
+    materials.textContent=(prompt?prompt.materials??[]:Object.keys(balances)).map(key=>balances[key]).filter(Boolean).join('　');
+    materials.hidden=!materials.textContent;
     for(const el of nav.children){
-      el.hidden=!unlocked[el.dataset.tab];
+      el.hidden=!allowsTab(el.dataset.tab,unlocked);
       el.setAttribute('aria-pressed',String(el.dataset.tab===tab));
     }
+    nav.hidden=!!prompt;
     content.replaceChildren();
     if(tab==='practice'){
-      if(s.realm===2||has('lampsDone')){
+      if(allowsItem('realm')&&(s.realm===2||has('lampsDone'))){
         row(s.realm===1?'炼气一层':'炼气二层',s.realm===1?'消耗 30 修为突破。':'气血上限 +10，攻击 +1。',
           s.realm===1?[action('突破二层','breakthrough',null,s.cultivation<trainingRules.breakthroughCost)]:[]);
       }
-      if(has('outerCourt')){
+      if(allowsItem('meditate')&&has('outerCourt')){
         const n=trainingRules.meditation(s,Date.now());
         row('外院静修','每分钟积 1 修为，最多暂存 60 点。',[action('领取 '+n+' 修为','meditate',null,!n)]);
       }
-      row('行气诀'+(s.breath?' · 第一重':''),s.breath?'受冲击后 0.35 秒可再次出招。':'受冲击后需 1 秒稳住剑身。参悟可缩短到 0.35 秒。',
+      if(allowsItem('breath'))row('行气诀'+(s.breath?' · 第一重':''),s.breath?'受冲击后 0.35 秒可再次出招。':'受冲击后需 1 秒稳住剑身。参悟可缩短到 0.35 秒。',
         !s.breath?[action('用 1 残页参悟','breath',null,!s.pages)]:[]);
+      if(!allowsItem('yard'))return;
       const trial=(label,baseline)=>button(label,()=>{dismiss(false);onPractice(baseline);});
       const buttons=[trial('试打木人',false)];
       if(s.swordRank||s.breath){
@@ -63,45 +70,58 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
     }else if(tab==='paths'){
       for(const [id,path] of Object.entries(trainingRules.paths)){
         const passed=s.triedPaths?.includes(id),chosen=s.mainPath===id;
-        const trial=button('试修'+path.name,()=>{dismiss(false);onTrial(id);});
-        trial.dataset.pathTrial=id;
-        const controls=[trial];
-        if(has('pathMentor')&&!s.mainPath)controls.push(action('拜师，学'+path.art,'choosePath',id,!passed));
-        else if(!s.deliveryCleared)controls.push(action('借'+path.art+'出山','borrowPath',id,!passed));
-        row(path.name+' · '+path.art+(chosen?'（已习得）':passed?'（试修通过）':''),path.detail,controls);
+        const controls=[];
+        if(allowsItem('pathTrial')){
+          const trial=button('试修'+path.name,()=>{dismiss(false);onTrial(id);});
+          trial.dataset.pathTrial=id;
+          controls.push(trial);
+        }
+        if(!prompt||passed){
+          if(allowsItem('choosePath')&&has('pathMentor')&&!s.mainPath)controls.push(action('拜师，学'+path.art,'choosePath',id,!passed));
+          else if(allowsItem('borrowPath')&&!s.deliveryCleared)controls.push(action('借'+path.art+'出山','borrowPath',id,!passed));
+        }
+        if(controls.length||(chosen&&allowsItem('mainPath')))
+          row(path.name+' · '+path.art+(chosen?'（已习得）':passed?'（试修通过）':''),path.detail,controls);
       }
     }else if(tab==='partners'){
       if(!unlocked.companionSetup){
-        row('外院招募帖','用帖随机结识巡山剑修或护阵弟子，结识后自动同行。',[action('用帖招募（'+s.tickets+'）','recruit',null,!s.tickets)]);
+        if(allowsItem('recruit'))row('外院招募帖','用帖随机结识巡山剑修或护阵弟子，结识后自动同行。',[action('用帖招募（'+s.tickets+'）','recruit',null,!s.tickets)]);
         return;
       }
       const owned=[...(has('ferry')?['adept']:[]),...(s.recruit?[s.recruit]:[])];
       for(const id of owned){
         const recruited=id===s.recruit,charges=1+(recruited?s.allyRank:0);
+        if(!allowsItem(recruited?'recruited':'adept'))continue;
         const note=id==='blade'?'每战拦下前 '+charges+' 次雾鸢俯冲。':id==='ward'?'每战前 '+charges+' 次受击为主角各挡 5 点伤害。':'每战首次受击为主角挡 3 点伤害。';
-        const buttons=[s.ally===id?action('休整','ally',''):action('设为同行','ally',id)];
-        if(recruited&&unlocked.companionTraining&&!s.allyRank)buttons.push(action('用 1 残页指点','teach',null,!s.pages));
-        const entry=row(trainingRules.companions[id]+(s.ally===id?' · 同行':''),note+(recruited&&!s.allyRank?' 指点后每战多生效一次。':''),buttons);
+        const buttons=[];
+        if(allowsItem('ally'))buttons.push(s.ally===id?action('休整','ally',''):action('设为同行','ally',id));
+        const canTeach=allowsItem('teach')&&recruited&&unlocked.companionTraining&&!s.allyRank;
+        if(canTeach)buttons.push(action('用 1 残页指点','teach',null,!s.pages));
+        const entry=row(trainingRules.companions[id]+(s.ally===id?' · 同行':''),note+(canTeach?' 指点后每战多生效一次。':''),buttons);
         const portrait=new Image();portrait.src='battle-art/pet-'+id+'.webp';portrait.alt='';portrait.className='partner-portrait';entry.prepend(portrait);
       }
     }else{
       if(has('stoneRoad')){
-        row('定风珠'+(s.bead?' · 已佩戴':''),'每战首次震地为每位在场队员抵消 '+(s.beadRank?9:5)+' 点伤害。',
-          [action(s.bead?'卸下':'佩戴','bead',!s.bead),...(!s.beadRank?[action('用 1 灵砂温养','polish',null,!s.sand)]:[])]);
+        if(allowsItem('bead')){
+          const buttons=[];
+          if(!s.bead||!prompt)buttons.push(action(s.bead?'卸下':'佩戴','bead',!s.bead));
+          if(allowsItem('polish')&&!s.beadRank)buttons.push(action('用 1 灵砂温养','polish',null,!s.sand));
+          row('定风珠'+(s.bead?' · 已佩戴':''),'每战首次震地为每位在场队员抵消 '+(s.beadRank?9:5)+' 点伤害。',buttons);
+        }
         for(const key of ['guard','seal']){
           const name=trainingRules.arts[key];
-          if(key==='seal'&&!has('rearRoad'))continue;
+          if(!allowsItem(key)||(key==='seal'&&!has('rearRoad')))continue;
           row(name+' · 已学会', (key==='guard'?'每战首次震地，为主角额外抵消 5 点伤害。':'每战封住第一次雾鸢俯冲。')+'在战斗中拖到上排生效。');
         }
       }
-      if(has('delivery')){
+      if(allowsItem('sword')&&has('delivery')){
         row('本命飞剑'+(s.swordRank?' · 已温养':''),s.swordRank?'温养使攻击提高 2 点，可去剑坪试剑。':'温养一次提高 2 点攻击。',
           !s.swordRank?[action('用 1 云髓温养','temper',null,!s.marrow)]:[]);
       }
     }
   }
   for(const [key,label] of Object.entries(tabs)){
-    const el=button(label,()=>{if(!state||!trainingRules.unlocks(state)[key])return;tab=key;status.textContent='';render();});el.dataset.tab=key;el.hidden=true;nav.append(el);
+    const el=button(label,()=>{if(!state||!allowsTab(key,trainingRules.unlocks(state)))return;tab=key;status.textContent='';render();});el.dataset.tab=key;el.hidden=true;nav.append(el);
   }
   function dismiss(proceed){
     if(busy)return;
@@ -111,9 +131,11 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
   }
   close.onclick=()=>dismiss(true);
   panel.addEventListener('cancel',event=>{event.preventDefault();dismiss(false);});
-  async function open(section,done=null){
+  async function open(section,done=null,context=null){
     if(panel.open)return;
-    const request=++version;tab=section;after=done;state=null;content.replaceChildren();materials.textContent='';status.textContent='';
+    const request=++version;tab=promptTab=section;prompt=context;after=done;state=null;
+    content.replaceChildren();materials.textContent='';materials.hidden=true;status.textContent='';
+    title.textContent=prompt?.title??'外院修行';
     close.textContent=done?'进入战斗':'返回舆图';
     try{
       const s=await access();
@@ -126,6 +148,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
       },10000);
     }catch(error){
       if(request!==version)return;
+      nav.hidden=true;
       for(const el of nav.children)el.hidden=true;
       status.textContent='修行进度读取失败：'+error.message;
       if(!panel.open)panel.showModal();

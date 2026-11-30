@@ -53,7 +53,16 @@
     "trainingReward": {
       "key": "firstPractice"
     },
-    "trainingStop": "practice"
+    "trainingStop": "practice",
+    "trainingPrompt": {
+      "title": "舟头定息",
+      "items": [
+        "breath"
+      ],
+      "materials": [
+        "pages"
+      ]
+    }
   },
   {
     "section": "1-5",
@@ -95,7 +104,14 @@
       "key": "invite",
       "tickets": 1
     },
-    "trainingStop": "partners"
+    "trainingStop": "partners",
+    "trainingPrompt": {
+      "title": "招募同行",
+      "items": [
+        "recruit",
+        "recruited"
+      ]
+    }
   },
   {
     "section": "2-2",
@@ -143,7 +159,18 @@
         "action": "护住第二盏灯"
       }
     ],
-    "trainingStop": "partners"
+    "trainingStop": "partners",
+    "trainingPrompt": {
+      "title": "指点巡灯伙伴",
+      "items": [
+        "recruit",
+        "recruited",
+        "teach"
+      ],
+      "materials": [
+        "pages"
+      ]
+    }
   },
   {
     "stageId": "2-2b",
@@ -195,7 +222,13 @@
       "key": "stoneRoad",
       "sand": 1
     },
-    "trainingStop": "gear"
+    "trainingStop": "gear",
+    "trainingPrompt": {
+      "title": "佩戴定风珠",
+      "items": [
+        "bead"
+      ]
+    }
   },
   {
     "stageId": "3-1",
@@ -215,14 +248,13 @@
       },
       {
         "speaker": "符修",
-        "text": "看篷布上的爪痕。我教你一道镇行符，能封住雾鸢头一次俯冲。是带符还是护脉，你来选。",
+        "text": "看篷布上的爪痕。我教你一道镇行符。进战后，把它从下排拖到上排，就能封住第一次俯冲。",
         "action": "整备后护送尾车"
       }
     ],
     "trainingReward": {
       "key": "rearRoad"
-    },
-    "trainingStop": "gear"
+    }
   },
   {
     "stageId": "3-2",
@@ -250,7 +282,16 @@
       "key": "delivery",
       "marrow": 1
     },
-    "trainingStop": "gear"
+    "trainingStop": "gear",
+    "trainingPrompt": {
+      "title": "温养本命飞剑",
+      "items": [
+        "sword"
+      ],
+      "materials": [
+        "marrow"
+      ]
+    }
   },
   {
     "place": "home",
@@ -284,14 +325,28 @@
     "trainingReward": {
       "key": "pathReady"
     },
-    "trainingStop": "paths"
+    "trainingStop": "paths",
+    "trainingPrompt": {
+      "title": "剑坪试修",
+      "items": [
+        "pathTrial",
+        "borrowPath"
+      ]
+    }
   },
   {
     "section": "4-1",
     "place": "home",
     "title": "把药碗送稳",
     "text": "剑坪试修，借一门法门出山",
-    "pathStep": "trial"
+    "pathStep": "trial",
+    "trainingPrompt": {
+      "title": "剑坪试修",
+      "items": [
+        "pathTrial",
+        "borrowPath"
+      ]
+    }
   },
   {
     "section": "4-2",
@@ -306,10 +361,9 @@
       {
         "speaker": "我",
         "text": "前头的守渡石傀已经举盾。我用剑坪试过的那一手，把药送过去。",
-        "action": "整备后送药"
+        "action": "出发送药"
       }
-    ],
-    "trainingStop": "partners"
+    ]
   },
   {
     "stageId": "4-2",
@@ -356,20 +410,38 @@
     "trainingReward": {
       "key": "pathMentor"
     },
-    "trainingStop": "paths"
+    "trainingStop": "paths",
+    "trainingPrompt": {
+      "title": "师堂 · 确认主修",
+      "items": [
+        "choosePath"
+      ]
+    }
   },
   {
     "section": "4-3",
     "place": "home",
     "title": "我还想学这一手",
     "text": "到师堂确认主修",
-    "pathStep": "confirm"
+    "pathStep": "confirm",
+    "trainingPrompt": {
+      "title": "师堂 · 确认主修",
+      "items": [
+        "choosePath"
+      ]
+    }
   },
   {
     "section": "4-3",
     "place": "home",
     "title": "明早练功",
     "text": "第四章已完成 · 问一招",
-    "pathStep": "review"
+    "pathStep": "review",
+    "trainingPrompt": {
+      "title": "主修",
+      "items": [
+        "mainPath"
+      ]
+    }
   }
 ]

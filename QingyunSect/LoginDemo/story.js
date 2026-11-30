@@ -192,7 +192,7 @@ const firstChapter=(()=>{
       advanceTask();
       const next=tasks[progress];
       const fight=next.encounter&&next.place===task.place?()=>openBattle(next.encounter,()=>showChapterBattle(next)):null;
-      if(task.trainingStop){map();training.open(task.trainingStop,fight);}
+      if(task.trainingStop){map();training.open(task.trainingStop,fight,task.trainingPrompt??{});}
       else if(fight)fight();else map();
     });
   }
@@ -204,9 +204,9 @@ const firstChapter=(()=>{
         trainingAccess().then(state=>{
           if(tasks[progress]!==task||enteringBattle)return;
           if(state.mainPath){advanceTask();map();}
-          else if(!$('training-panel').open)training.open('paths');
+          else if(!$('training-panel').open)training.open('paths',null,task.trainingPrompt??{});
         }).catch(error=>caption('师堂',error.message));
-      }else training.open('paths');
+      }else training.open('paths',null,task.trainingPrompt??{});
       return;
     }
     if(task.lines&&task.place===place){playStoryTask(task);return;}
@@ -240,7 +240,12 @@ const firstChapter=(()=>{
     if(enteringBattle)return;
     const encounter=$('battle-entry').dataset.encounter;
     map();
-    if(encounter==='yard'||encounter==='pathTrial'){training.open(encounter==='yard'?'practice':'paths');return;}
+    if(encounter==='yard'){training.open('practice');return;}
+    if(encounter==='pathTrial'){
+      const task=tasks[progress];
+      training.open('paths',null,task.pathStep?task.trainingPrompt:{title:'剑坪试修',items:['pathTrial']});
+      return;
+    }
     $('task').focus({preventScroll:true});
     const start=performance.now(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     if(reduced)return;
