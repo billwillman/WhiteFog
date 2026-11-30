@@ -1,0 +1,515 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using UnityEditor;
+using UnityEditor.PackageManager;
+using UnityEngine;
+
+namespace ResourceBuildGraph
+{
+    public sealed class ProjectCopyFile
+    {
+        public string source, relative, reason;
+        public long bytes, modifiedUtc;
+        public string contentSha256;
+        public long snapshotModifiedUtc;
+        public int metadataRefreshes;
+        public bool rawFile;
+    }
+
+    public sealed class ProjectCopyPlan
+    {
+        public readonly List<ProjectCopyFile> files = new List<ProjectCopyFile>();
+        public readonly List<string> errors = new List<string>();
+        public readonly List<string> notes = new List<string>();
+        public string manifest;
+        public string[] scenes;
+        public int automaticCodeFiles;
+        public long automaticCodeBytes;
+        public int editorCodeFiles;
+        public long editorCodeBytes;
+        public int shaderIncludeFiles;
+        public long shaderIncludeBytes;
+        public int rawFileCount;
+        public long rawFileBytes;
+        public double previewSeconds;
+        internal ABRawFileCopy rawFiles;
+        public readonly List<string> shaderCompilationReport = new List<string>();
+        public readonly List<string> editorOnlyAssemblies = new List<string>();
+        public readonly List<string> editorCompilationReport = new List<string>();
+        public readonly List<string> codeAssemblies = new List<string>();
+        public readonly List<string> excludedAssemblySources = new List<string>();
+        public readonly List<string> excludedAutomaticAssemblies = new List<string>();
+        public ABPublishDependencies dependencies;
+        public long Bytes { get { return files.Sum(f => f.bytes); } }
+        public bool Valid { get { return errors.Count == 0; } }
+    }
+
+    // Explicit Player assets, Player sources and their Editor compilation closure
+    // go into a NEW project. No runtime sources or original project files change.
+    public static class ABProjectPublisher
+    {
+        static string Project { get { return Path.GetFullPath(Path.Combine(Application.dataPath, "..")); } }
+        static string Slash(string path) { return path.Replace('\\', '/').TrimEnd('/'); }
+        static bool Under(string path, string parent)
+        { return path.Equals(parent, StringComparison.OrdinalIgnoreCase) || path.StartsWith(parent + "/", StringComparison.OrdinalIgnoreCase); }
+
+        public static bool IsExcluded(ABBuildGraph graph, string path)
+        { return !ABPublishPaths.IsStreaming(path) && !IsAllowedFile(graph, path) && graph.excludedCopyPaths.Any(p => !string.IsNullOrWhiteSpace(p) && Under(Slash(path), Slash(p))); }
+        static bool IsAllowedFile(ABBuildGraph graph, string path)
+        { return graph.allowedCopyFiles != null && graph.allowedCopyFiles.Any(p => !string.IsNullOrWhiteSpace(p) && Slash(p).Equals(Slash(path), StringComparison.OrdinalIgnoreCase)); }
+        internal static string IgnoredBy(ABBuildGraph graph, string path)
+        { return ABPublishPaths.IsStreaming(path) || IsAllowedFile(graph, path) ? "" : graph.excludedCopyPaths.Where(p => !string.IsNullOrWhiteSpace(p) && Under(Slash(path), Slash(p))).OrderBy(p => p.Length).ThenBy(p => p, StringComparer.Ordinal).FirstOrDefault() ?? ""; }
+
+        // The Editor-only m_Script describes this settings object, not a Player
+        // component. Filter only that occurrence, never other references to it.
+        internal static string[] SettingsReferences(string yaml, Func<string, string> resolve, Func<string, bool> editorOnly)
+        {
+            var refs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string line in yaml.Split('\n'))
+                foreach (Match match in Regex.Matches(line, @"\bguid:\s*([0-9a-fA-F]{32})"))
+                {
+                    string asset = resolve(match.Groups[1].Value) ?? "";
+                    if (!asset.StartsWith("Assets/", StringComparison.Ordinal) && !asset.StartsWith("Packages/", StringComparison.Ordinal)) continue;
+                    if (line.TrimStart().StartsWith("m_Script:", StringComparison.Ordinal) && asset.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) && editorOnly(asset)) continue;
+                    refs.Add(asset);
+                }
+            return refs.ToArray();
+        }
+        internal static void NoLinks(string path)
+        {
+            if (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException("不复制链接：" + path);
+            for (var dir = new DirectoryInfo(Directory.Exists(path) ? path : Path.GetDirectoryName(path)); dir != null; dir = dir.Parent)
+                if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException("不复制目录联接：" + dir.FullName);
+        }
+
+        static IEnumerable<string> Walk(string directory, Func<string, bool> skip = null)
+        {
+            if (skip != null && skip(directory)) yield break;
+            NoLinks(directory);
+            foreach (var file in Directory.EnumerateFiles(directory)) { if (skip != null && skip(file)) continue; NoLinks(file); yield return file; }
+            foreach (var sub in Directory.EnumerateDirectories(directory))
+            {
+                string name = Path.GetFileName(sub);
+                // Dot directories can be required payload (Burst's .Runtime).
+                // Only known VCS/IDE metadata may be omitted unconditionally.
+                if (new[] { ".git", ".svn", ".hg", ".vs", ".idea" }.Contains(name)) continue;
+                foreach (var file in Walk(sub, skip)) yield return file;
+            }
+        }
+
+        internal static IEnumerable<string> OrdinaryInputFiles(ABBuildGraph graph, string project, string path)
+        {
+            string error = ABPublishPaths.OrdinaryInputError(path);
+            if (error.Length > 0) throw new InvalidOperationException(error);
+            if (IsExcluded(graph, path)) yield break;
+            string full = Path.Combine(project, path);
+            var files = Directory.Exists(full) ? Walk(full, f =>
+            {
+                string rel = Slash(f).Substring(Slash(project).Length + 1);
+                return ABPublishPaths.IsStreaming(rel) || IsExcluded(graph, rel);
+            }) : new[] { full };
+            foreach (string file in files)
+            {
+                string rel = Slash(file).Substring(Slash(project).Length + 1);
+                if (rel.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) || ABPublishPaths.IsStreaming(rel) || IsExcluded(graph, rel)) continue;
+                if (rel.Split('/').Any(p => p.StartsWith(".", StringComparison.Ordinal))) continue;
+                yield return file;
+            }
+        }
+
+        public static ProjectCopyPlan Preview(ABBuildGraph graph)
+        {
+            var previewWatch = Stopwatch.StartNew();
+            var plan = new ProjectCopyPlan();
+            if (graph == null) { plan.errors.Add("未选择配置。"); return plan; }
+            if (!ABPlayerBuildEntry.Supports(graph.target)) plan.errors.Add("Player 出包支持 Windows x64 和 WebGL。");
+            if (graph.target != EditorUserBuildSettings.activeBuildTarget || EditorApplication.isCompiling)
+            { plan.errors.Add("请先切换到配置目标平台并等待编译完成，再按当前 Player 程序集预检。工具不会自动切换平台。"); return plan; }
+            if (EditorUtility.scriptCompilationFailed)
+            { plan.errors.Add("源工程编译失败，不能使用旧程序集推断 Proj Editor 依赖；请先修复源码编译错误后再发布。"); return plan; }
+            if (!Regex.IsMatch(graph.playerName ?? "", @"^[A-Za-z0-9_-]+$")) plan.errors.Add("程序名仅允许字母、数字、下划线和短横线。");
+            try { ABOutputLayout.Resolve(graph); } catch (Exception ex) { plan.errors.Add(ex.Message); }
+            var scenes = new List<string>();
+            foreach (string guid in graph.playerSceneGuids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.StartsWith("Assets/", StringComparison.Ordinal) || !ABGraphPlanner.IsScene(path)) plan.errors.Add("入口场景丢失或不在 Assets：" + guid);
+                else if (!scenes.Contains(path)) scenes.Add(path);
+            }
+            plan.scenes = scenes.ToArray();
+            if (scenes.Count == 0) plan.errors.Add("必须显式选择至少一个 Player 入口场景。");
+            var selected = new HashSet<string>(scenes, StringComparer.OrdinalIgnoreCase);
+            var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                plan.notes.Add("StreamingAssets 独立管理：普通输入递归经过其上级目录时跳过该目录；原始数据仅按启用规则复制，平台 AB 由构建生成。普通输入直接选择它会报错，不会静默漏文件。");
+                int legacyStreaming = ABPublishPaths.LegacyStreamingExclusions(graph);
+                if (legacyStreaming > 0) plan.notes.Add("旧配置有 " + legacyStreaming + " 条 StreamingAssets 普通排除项，已不再控制此目录；可在原始文件独立管理区清理，不改变原始复制规则。");
+                foreach (string allowed in graph.allowedCopyFiles ?? new List<string>())
+                {
+                    string path = Slash(allowed ?? "");
+                    string inputError = ABPublishPaths.OrdinaryInputError(path);
+                    if (inputError.Length > 0) { plan.errors.Add(inputError); continue; }
+                    if (!path.StartsWith("Assets/", StringComparison.Ordinal) || path.Split('/').Any(p => p == ".." || p == ".") ||
+                        path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) || !File.Exists(Path.Combine(Project, path)) || AssetDatabase.IsValidFolder(path))
+                    { plan.errors.Add("单文件复制例外必须是存在的 Assets 文件，不能是目录 / meta：" + path); continue; }
+                    selected.Add(path);
+                }
+                foreach (var guid in graph.playerCopyGuids)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (path != "Assets" && !path.StartsWith("Assets/", StringComparison.Ordinal)) { plan.errors.Add("复制输入丢失或不在 Assets：" + guid); continue; }
+                    string inputError = ABPublishPaths.OrdinaryInputError(path);
+                    if (inputError.Length > 0) { plan.errors.Add(inputError); continue; }
+                    foreach (var file in OrdinaryInputFiles(graph, Project, path))
+                    {
+                        string asset = Slash(file).Substring(Slash(Project).Length + 1);
+                        selected.Add(asset);
+                    }
+                }
+                var abPlan = ABGraphPlanner.Evaluate(graph, ABGraphBuilder.ReportProgress);
+                if (!abPlan.Valid) plan.errors.AddRange(abPlan.errors);
+                plan.notes.AddRange(abPlan.warnings.Where(w => w.StartsWith("已过滤制作资产：", StringComparison.Ordinal)));
+                var playerRoots = selected.ToDictionary(p => p, p => scenes.Contains(p) ? "入口场景" : "显式复制输入", StringComparer.OrdinalIgnoreCase);
+                var settingsEdges = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+                // PlayerSettings can reference preloaded assets, render pipelines, etc.
+                foreach (string settings in Directory.GetFiles(Path.Combine(Project, "ProjectSettings"), "*.asset"))
+                {
+                    if (Path.GetFileName(settings) == "EditorBuildSettings.asset") continue;
+                    var refs = SettingsReferences(File.ReadAllText(settings), AssetDatabase.GUIDToAssetPath, p => !string.IsNullOrEmpty(ABPlayerCodePolicy.EditorOnlyReason(p)));
+                    if (refs.Length == 0) continue;
+                    string relative = "ProjectSettings/" + Path.GetFileName(settings);
+                    playerRoots.Add(relative, "工程设置"); settingsEdges.Add(relative, refs.ToArray());
+                }
+                var abRoots = abPlan.explicitAssets.ToDictionary(p => p, p => "AB 打包入口" + (abPlan.assetOwners.TryGetValue(p, out var owner) ? " [" + owner + "]" : ""), StringComparer.OrdinalIgnoreCase);
+                var shaderDependencies = ABShaderDependencies.Create();
+                plan.dependencies = new ABPublishDependencies(playerRoots, abRoots, path =>
+                    settingsEdges.TryGetValue(path, out var refs) ? refs : AssetDatabase.GetDependencies(path, false)
+                        .Where(p => (p.StartsWith("Assets/", StringComparison.Ordinal) || p.StartsWith("Packages/", StringComparison.Ordinal)) && !AssetDatabase.IsValidFolder(p))
+                        .Concat(shaderDependencies.Direct(path)), ABGraphBuilder.ReportProgress);
+                foreach (var issue in shaderDependencies.issues)
+                    (issue.conditional ? plan.notes : plan.errors).Add(issue.message + "\n" + plan.dependencies.Explain(issue.source));
+                plan.shaderCompilationReport.AddRange(shaderDependencies.report);
+                plan.dependencies.Classify(abPlan.assetOwners, ABPlayerCodePolicy.IsCode, p => IgnoredBy(graph, p));
+                foreach (string path in plan.dependencies.BundlePaths.Where(ABPublishPaths.IsStreaming))
+                    plan.errors.Add("AB 输入 / 依赖不能使用 StreamingAssets 源文件：" + path + "。Unity 资产请移到目录外；原始数据请使用独立规则。\n" + plan.dependencies.Explain(path));
+                var closure = new HashSet<string>(plan.dependencies.PlayerPaths, StringComparer.OrdinalIgnoreCase);
+                int both = plan.dependencies.assets.Count(a => a.usage == ABPublishUsage.BundleAndPlayer);
+                plan.notes.Add("只进 AB 的素材不复制源文件；Player 必要依赖按引用复制，共用资源 " + both + " 个。共用不等于去重，可能同时进入 Player 与 AB。忽略冲突仍阻止发布，不自动改引用 / 忽略配置。");
+                int count = 0;
+                foreach (var asset in closure.OrderBy(p => p, StringComparer.Ordinal))
+                {
+                    if ((count++ & 127) == 0) ABGraphBuilder.ReportProgress("发布工程依赖：" + asset);
+                    if (!asset.StartsWith("Assets/", StringComparison.Ordinal) || AssetDatabase.IsValidFolder(asset)) continue;
+                    if (ABPublishPaths.IsStreaming(asset)) { plan.errors.Add(ABPublishPaths.DependencyError(asset) + "\n" + plan.dependencies.Explain(asset)); continue; }
+                    if (ABPlayerCodePolicy.IsCode(asset)) continue; // Collect complete Player assemblies below.
+                    string editorOnly = ABPlayerCodePolicy.EditorOnlyReason(asset);
+                    if (!string.IsNullOrEmpty(editorOnly)) { plan.errors.Add("发布输入引用 Editor-only 制作资产：（" + editorOnly + "）\n" + plan.dependencies.Explain(asset)); continue; }
+                    if (IsExcluded(graph, asset)) { plan.errors.Add("Player 必要依赖与忽略规则冲突：" + IgnoredBy(graph, asset) + "\n" + plan.dependencies.Explain(asset)); continue; }
+                    int before = plan.files.Count;
+                    AddAsset(plan, destinations, asset, shaderDependencies.IsInclude(asset) ? "shader include: " + plan.dependencies.Explain(asset).Replace('\n', ' ').Replace('\r', ' ') : selected.Contains(asset) ? "explicit / scene" : "dependency");
+                    if (shaderDependencies.IsInclude(asset))
+                        for (int i = before; i < plan.files.Count; i++) { plan.shaderIncludeFiles++; plan.shaderIncludeBytes += plan.files[i].bytes; }
+                }
+                foreach (var file in Directory.GetFiles(Path.Combine(Project, "ProjectSettings")))
+                    Add(plan, destinations, file, "ProjectSettings/" + Path.GetFileName(file), "project settings");
+                // AB art stays out of Proj. Code references seed the Player
+                // compilation graph, which supplies complete source assemblies.
+                var codeSeeds = new HashSet<string>(closure.Where(ABPlayerCodePolicy.IsCode), StringComparer.OrdinalIgnoreCase);
+                foreach (string dep in plan.dependencies.BundlePaths)
+                {
+                    if (ABPlayerCodePolicy.IsCode(dep)) codeSeeds.Add(dep);
+                    if (dep.StartsWith("Packages/", StringComparison.Ordinal)) closure.Add(dep);
+                }
+                foreach (string seed in codeSeeds.ToArray())
+                {
+                    string editorOnly = ABPlayerCodePolicy.EditorOnlyReason(seed);
+                    if (string.IsNullOrEmpty(editorOnly)) continue;
+                    codeSeeds.Remove(seed);
+                    if (selected.Contains(seed)) plan.notes.Add("Editor-only 代码不作为 Player 入口；仅在 Proj 编译依赖需要时复制：" + seed);
+                    else plan.errors.Add("发布资源依赖 Editor-only 脚本：（" + editorOnly + "）\n" + plan.dependencies.Explain(seed));
+                }
+                var collector = new ABPlayerCodeCollector((asset, reason) =>
+                {
+                    if (IsExcluded(graph, asset)) { plan.errors.Add("必要运行时代码与忽略规则冲突，未自动补回：" + asset + "（" + reason + "）\n" + plan.dependencies.Explain(asset)); return; }
+                    if (asset.StartsWith("Packages/", StringComparison.Ordinal)) { closure.Add(asset); return; }
+                    int start = plan.files.Count;
+                    AddAsset(plan, destinations, asset, "auto code: " + reason);
+                    for (int i = start; i < plan.files.Count; i++) { plan.automaticCodeFiles++; plan.automaticCodeBytes += plan.files[i].bytes; }
+                }, plan.errors, asset => IsExcluded(graph, asset));
+                collector.Collect(codeSeeds);
+                plan.codeAssemblies.AddRange(collector.RequiredAssemblies);
+                plan.excludedAssemblySources.AddRange(collector.ExcludedSources.OrderBy(p => p, StringComparer.Ordinal));
+                plan.excludedAutomaticAssemblies.AddRange(collector.ExcludedAutomaticAssemblies.OrderBy(p => p, StringComparer.Ordinal));
+                if (plan.excludedAutomaticAssemblies.Count > 0)
+                    plan.notes.Add("按忽略规则跳过仅由默认程序集自动引用的完整程序集：" + string.Join(", ", plan.excludedAutomaticAssemblies) + "。没有跳过场景 / AB 脚本或显式 asmdef 引用；实际 C# 类型依赖仍须生成 Proj 编译验证。");
+                var editorCollector = new ABPlayerCodeCollector((asset, reason) =>
+                {
+                    if (IsExcluded(graph, asset)) { plan.errors.Add("Proj Editor 编译依赖与忽略规则冲突，未自动补回：" + asset + "（" + reason + "）"); return; }
+                    if (asset.StartsWith("Packages/", StringComparison.Ordinal)) { closure.Add(asset); return; }
+                    int start = plan.files.Count;
+                    AddAsset(plan, destinations, asset, "auto editor code: " + reason);
+                    for (int i = start; i < plan.files.Count; i++) { plan.editorCodeFiles++; plan.editorCodeBytes += plan.files[i].bytes; }
+                }, plan.errors, asset => IsExcluded(graph, asset), true);
+                editorCollector.CollectEditor(collector.RequiredAssemblies);
+                plan.editorOnlyAssemblies.AddRange(editorCollector.EditorOnlyAssemblies.OrderBy(n => n, StringComparer.Ordinal));
+                plan.editorCompilationReport.AddRange(editorCollector.AssemblyReport);
+                PreparePackages(graph, plan, destinations, closure);
+                var raw = ABRawFileCopy.Capture(Project, graph.rawCopyRules);
+                var abFiles = new HashSet<string>(plan.dependencies.BundlePaths.Select(p => Path.GetFullPath(Path.Combine(Project, p))), StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in raw.entries)
+                    if (abFiles.Contains(entry.source)) throw new InvalidOperationException("原始文件同时被 AB 引用，请从 AB 输入中排除：" + entry.source);
+                raw.AppendTo(plan, destinations, true);
+                ABFileWork.Run(plan.files, graph.fileIoConcurrency, "计算发布输入 SHA-256", ABCopySnapshot.Fingerprint);
+                raw.ValidateInventory();
+                int resourceFiles = plan.files.Count(f => !f.rawFile && !f.relative.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) && !ABPlayerCodePolicy.IsCode(f.relative) && ABPublishPaths.IsRuntimeResources(f.relative));
+                if (resourceFiles > 0) plan.notes.Add("本次普通复制选入 Resources 文件 " + resourceFiles + " 个（不含 meta / 代码），并非自动收集全部 Resources。进入 Proj 后会随 Player 打包；与 AB 同时使用的资源可能重复，请检查分类和引用链。");
+                plan.notes.Add("原始文件按独立显式规则复制到 StreamingAssets：" + plan.rawFileCount + " 文件；不进入 AB，不追踪 Unity 依赖，不受 Unity 资产忽略目录影响。缺文件、空规则、目标冲突或快照变化会阻止发布；游戏私有格式的引用完整性仍需业务验收。");
+                plan.notes.Add("递归补齐 Shader / ComputeShader 字面 include 依赖 " + plan.shaderIncludeFiles + " 文件（含 meta），" + (plan.shaderIncludeBytes / 1048576d).ToString("F2") + " MiB；Assets 保留路径，Packages 沿用包解析，内置 include 由当前引擎提供。只进 AB 的源码不因此进入 Proj；所有字面条件分支保守保留，不猜测编译宏。完整引用链见发布依赖图，逐行解析见 ShaderCompilation.tsv；最终以出包零错误为准。");
+                plan.notes.Add("自动收集 Player 程序集 " + plan.codeAssemblies.Count + " 个；代码 / 编译配置 / GUID 元数据 " + plan.automaticCodeFiles + " 文件，" + (plan.automaticCodeBytes / 1048576d).ToString("F2") + " MiB。完整原因见复制清单。");
+                plan.notes.Add("另补 Proj Editor 编译依赖 " + plan.editorCodeFiles + " 文件，" + (plan.editorCodeBytes / 1048576d).ToString("F2") + " MiB；原样保留 asmdef / asmref / 插件平台配置。Editor-only 程序集 " + plan.editorOnlyAssemblies.Count + " 个，仅供构建工程编译，出包时检查不得进入 Player。完整引用链见 EditorCompilation.tsv。");
+                if (plan.codeAssemblies.Contains("Assembly-CSharp")) plan.notes.Add("包含 Assembly-CSharp：收集未被忽略的运行时源码；同属该程序集不等于真实依赖，不会强制补回已忽略的 Demo。不会递归复制其目录里的地图素材。");
+                if (plan.excludedAssemblySources.Count > 0)
+                    plan.notes.Add("按忽略规则排除 " + plan.excludedAssemblySources.Count + " 个附带程序集源码（无场景 / AB / 显式输入的脚本依赖）；不代表已验证 C# 类型引用。必须以新 Proj 编译 / Player 出包为准，缺失类型会阻止出包；不会偷偷补回。完整清单发布时写入 ExcludedCode.txt。\n" + string.Join("\n", plan.excludedAssemblySources.Take(12)) + (plan.excludedAssemblySources.Count > 12 ? "\n…" : ""));
+                plan.notes.Add("只复制显式输入、场景/配置依赖、必要 Player 及 Proj Editor 编译代码；不复制 Library、Temp、Logs、UserSettings、旧输出、旧平台 AB。不递归携带 Editor 工具旁的演示 / 美术资产。AB 源素材不会因参与打包而自动复制。");
+                plan.notes.Add("代码按程序集及编译引用收集，尊重忽略规则；场景 / AB 直接依赖的脚本与忽略规则冲突仍报错。跨程序集反射、字符串加载数据和原生 P/Invoke 插件不能完整推导，仍须显式配置。自动代码收集不等于正式出包成功。");
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { plan.errors.Add(ex.Message); }
+            plan.previewSeconds = previewWatch.Elapsed.TotalSeconds;
+            return plan;
+        }
+
+        static void AddAsset(ProjectCopyPlan plan, HashSet<string> destinations, string asset, string reason)
+        {
+            if (ABPublishPaths.IsStreaming(asset)) throw new InvalidOperationException(ABPublishPaths.DependencyError(asset));
+            Add(plan, destinations, Path.Combine(Project, asset), asset, reason);
+            for (string parent = asset; parent != "Assets" && parent.Contains('/'); parent = parent.Substring(0, parent.LastIndexOf('/')))
+                if (File.Exists(Path.Combine(Project, parent + ".meta"))) Add(plan, destinations, Path.Combine(Project, parent + ".meta"), parent + ".meta", reason + " / GUID metadata");
+        }
+
+        static void Add(ProjectCopyPlan plan, HashSet<string> destinations, string source, string relative, string reason)
+        {
+            relative = Slash(relative);
+            if (!destinations.Add(relative)) return;
+            plan.files.Add(ABCopySnapshot.Describe(source, relative, reason));
+        }
+
+        static void PreparePackages(ABBuildGraph graph, ProjectCopyPlan plan, HashSet<string> destinations, HashSet<string> assets)
+        {
+            var manifest = new ABPackageManifest(File.ReadAllText(Path.Combine(Project, "Packages/manifest.json")));
+            var packages = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages().ToDictionary(p => p.name);
+            var omitted = new HashSet<string>(graph.excludedPackageNames, StringComparer.Ordinal);
+            foreach (var name in omitted) manifest.dependencies.Remove(name);
+            var pending = new Queue<string>(manifest.dependencies.Keys.Concat(packages.Values.Where(p => p.source == PackageSource.Embedded && !omitted.Contains(p.name)).Select(p => p.name)));
+            var required = new HashSet<string>();
+            while (pending.Count > 0)
+            {
+                string name = pending.Dequeue();
+                if (!required.Add(name)) continue;
+                if (omitted.Contains(name)) throw new InvalidOperationException("被保留的包仍依赖已排除的包：" + name);
+                if (!packages.TryGetValue(name, out var p)) throw new InvalidOperationException("包未完成解析：" + name);
+                foreach (var dep in p.dependencies) pending.Enqueue(dep.name);
+            }
+            foreach (string asset in assets)
+                if (asset.StartsWith("Packages/", StringComparison.Ordinal) && omitted.Contains(asset.Split('/')[1]))
+                    throw new InvalidOperationException("发布输入仍引用被排除的包：" + asset);
+            // Local packages must not point back to the authoring project's cache.
+            // For a local tarball, resolvedPath is the directory UPM already unpacked.
+            foreach (var package in packages.Values.Where(p => required.Contains(p.name)))
+            {
+                if (package.source != PackageSource.Local && package.source != PackageSource.LocalTarball &&
+                    package.source != PackageSource.Embedded) continue;
+                foreach (string file in Walk(package.resolvedPath))
+                {
+                    string rel = Slash(file).Substring(Slash(package.resolvedPath).Length + 1);
+                    if (rel.StartsWith("Tests/", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("Samples~/", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("Documentation~/", StringComparison.OrdinalIgnoreCase)) continue;
+                    Add(plan, destinations, file, "Packages/" + package.name + "/" + rel, "required local package " + package.name);
+                }
+                manifest.dependencies[package.name] = "file:" + package.name;
+            }
+            foreach (string value in manifest.dependencies.Values.Where(v => v.StartsWith("file:", StringComparison.Ordinal)))
+            {
+                string packageDir = value.Substring(5);
+                if (!destinations.Contains("Packages/" + packageDir + "/package.json")) throw new InvalidOperationException("未解析的本地包引用，先让 Package Manager 完成解析：" + value);
+            }
+            plan.manifest = manifest.Render();
+            plan.notes.Add("排除 Package：" + (omitted.Count == 0 ? "无（可在面板中选择）" : string.Join(", ", omitted)));
+            plan.notes.Add("Packages 保留声明；本地包仅复制包本身并改为发布工程内相对路径。包锁不复制，由新工程重新解析；注册表/Git 包需要缓存或网络。");
+        }
+
+        public static string BuildAndStage(ABBuildGraph graph, bool launchPlayerBuild, ABPublishArchivePlan archive = null)
+        {
+            var layout = ABOutputLayout.Resolve(graph);
+            using (ABPublishRecovery.Acquire(layout.root))
+            {
+                ABPublishRecovery.RequireIdle(layout.root);
+                // An invalid new configuration must not move a working old output.
+                ProjectCopyPlan copy = Preview(graph);
+                if (!copy.Valid) throw new ABPublishValidationException(copy);
+                ValidateCopyInputs(copy, graph.fileIoConcurrency);
+                if (archive != null)
+                {
+                    if (archive.root != layout.root || archive.version != layout.version) throw new InvalidOperationException("归档确认与当前输出配置不一致，请重新确认。");
+                    ABPublishRecovery.ArchiveLocked(archive);
+                }
+                RequireNewProject(layout.project); RequireNewProject(Path.Combine(layout.root, ".p")); layout.RequireFreshVersion();
+                if (launchPlayerBuild) RequireNewPlayer(layout.root, graph.target);
+                bool published = false;
+                BuildPlan bundles = null;
+                try
+                {
+                    bundles = ABGraphBuilder.Build(graph, false);
+                    string project = StageCore(graph, copy, bundles);
+                    ABGraphBuilder.PublishVersion(bundles); published = true;
+                    if (launchPlayerBuild) Launch(project);
+                    return project;
+                }
+                catch (Exception error)
+                {
+                    if (published) throw; // Complete Proj is reusable if starting Player failed.
+                    string preserved;
+                    try
+                    {
+                        if (bundles != null) File.WriteAllText(Path.Combine(bundles.buildDirectory, "PUBLISH_FAILED.txt"), error.ToString());
+                        preserved = ABPublishRecovery.ArchiveLocked(ABPublishRecovery.Inspect(layout, false, false));
+                    }
+                    catch (Exception recovery) { throw new InvalidOperationException("发布失败：" + error.Message + "\n自动归档未完成：" + recovery.Message + "\n旧文件均保留，可使用归档入口重试。", error); }
+                    string message = error.Message + "\n本次失败输出已保留到：" + (string.IsNullOrEmpty(preserved) ? "未产生输出" : preserved) + "\n修正问题后可直接重新发布，不需要手动删除 Proj / 同版本目录。";
+                    if (error is OperationCanceledException) throw new OperationCanceledException(message, error);
+                    throw new InvalidOperationException(message, error);
+                }
+            }
+        }
+
+        static void ValidateCopyInputs(ProjectCopyPlan copy, int workers, bool verifyContent = false)
+        {
+            copy.rawFiles?.ValidateInventory();
+            ABFileWork.Run(copy.files, workers, "校验发布输入", (file, token) => ABCopySnapshot.Validate(file, verifyContent, token));
+        }
+
+        public static string Stage(ABBuildGraph graph, ProjectCopyPlan copy, BuildPlan bundles)
+        {
+            using (ABPublishRecovery.Acquire(ABOutputLayout.Resolve(graph).root)) return StageCore(graph, copy, bundles);
+        }
+
+        static string StageCore(ABBuildGraph graph, ProjectCopyPlan copy, BuildPlan bundles)
+        {
+            if (!copy.Valid || !bundles.Valid || !bundles.actualDependencies || string.IsNullOrEmpty(bundles.builtDirectory)) throw new InvalidOperationException("需要通过校验的复制计划和本轮真实 AB 构建。");
+            var layout = ABOutputLayout.Resolve(graph);
+            if (bundles.releaseVersion != layout.version || !string.Equals(bundles.outputRoot, layout.root, StringComparison.OrdinalIgnoreCase) ||
+                !layout.OwnsBuildDirectory(bundles.buildDirectory) || !string.Equals(bundles.manifestDirectory, layout.work, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(bundles.builtDirectory, Path.Combine(bundles.buildDirectory, "Runtime", ABGraphBuilder.PlatformFolder(graph.target)), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("AB 版本或输出目录与当前配置不符，请重新构建。");
+            string run = bundles.buildDirectory, finalProject = layout.project;
+            RequireNewProject(finalProject);
+            // Build callbacks may reserialize settings without changing their bytes.
+            // Check content after AB building; never adopt a genuinely changed input.
+            ABCopySnapshot.WriteReport(run, copy);
+            ABBuildTiming.Record(run, "Publish.Preview", copy.previewSeconds);
+            using (new ABBuildTiming(run, "Publish.PostBuildSourceVerification"))
+                ValidateCopyInputs(copy, graph.fileIoConcurrency, true);
+            // Keep the temporary root shorter than Proj: deep Package paths must
+            // not exceed the engine's Windows path limit just because of staging.
+            // The output lease serializes this fixed name; leftovers are archived.
+            string destination = Path.Combine(layout.root, ".p");
+            ABOutputLayout.EnsureNoLinks(destination);
+            RequireNewProject(destination);
+            Directory.CreateDirectory(destination);
+            try
+            {
+                using (new ABBuildTiming(run, "Publish.CopyAndVerify"))
+                ABFileWork.Run(copy.files, graph.fileIoConcurrency, "复制并校验发布输入", (file, token) =>
+                {
+                    ABCopySnapshot.Validate(file);
+                    string target = Path.GetFullPath(Path.Combine(destination, file.relative));
+                    if (!Under(Slash(target), Slash(destination))) throw new InvalidOperationException("越界复制路径。");
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    using (var source = new FileStream(file.source, FileMode.Open, FileAccess.Read, FileShare.Read))
+                        File.Copy(file.source, target, false); // Native copy preserves timestamps and supports deep package paths in Mono.
+                    ABCopySnapshot.Validate(file);
+                    ABCopySnapshot.VerifyCopy(file, target, token);
+                });
+                Directory.CreateDirectory(Path.Combine(destination, "Packages"));
+                File.WriteAllText(Path.Combine(destination, "Packages/manifest.json"), copy.manifest, new UTF8Encoding(false));
+                string platformDir = Path.Combine(destination, "Assets/StreamingAssets", ABGraphBuilder.PlatformFolder(graph.target));
+                Directory.CreateDirectory(platformDir);
+                using (new ABBuildTiming(run, "Publish.CopyBundles"))
+                    ABFileWork.Run(Directory.GetFiles(bundles.builtDirectory), graph.fileIoConcurrency, "复制平台 AB", (file, token) => File.Copy(file, Path.Combine(platformDir, Path.GetFileName(file)), false));
+                // Standalone entry has no ResourceManager or graph dependencies.
+                string entry = AssetDatabase.FindAssets("ABPlayerBuildEntry t:MonoScript").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(p => p.EndsWith("/ABPlayerBuildEntry.cs", StringComparison.Ordinal));
+                if (entry == null) throw new InvalidOperationException("缺少独立工程出包入口 ABPlayerBuildEntry.cs。");
+                if (!copy.files.Any(f => f.relative == entry))
+                {
+                    string entryTarget = Path.Combine(destination, "Assets/Editor/ABPlayerBuildEntry.cs");
+                    Directory.CreateDirectory(Path.GetDirectoryName(entryTarget)); File.Copy(entry, entryTarget, false);
+                }
+                // Preserve AB-only component types during Player stripping. Keep the
+                // real build manifests outside Assets so they are not runtime payload.
+                string manifests = bundles.manifestDirectory;
+                if (!File.Exists(Path.Combine(manifests, "Bundles.manifest"))) throw new InvalidOperationException("缺少本次 AB 总 Manifest，无法保证 AB-only 脚本类型不被裁剪。");
+                string manifestDestination = Path.Combine(destination, "ABBuildManifests"); Directory.CreateDirectory(manifestDestination);
+                foreach (string manifestFile in Directory.GetFiles(manifests, "*.manifest")) File.Copy(manifestFile, Path.Combine(manifestDestination, Path.GetFileName(manifestFile)), false);
+                ABRawFileCopy.WriteManifest(destination, copy);
+                // Every raw destination has just passed VerifyCopy above. Do not
+                // immediately hash those same bytes a second time. The standalone
+                // Player entry still verifies Proj AND the final Player in full.
+                var job = new ABPlayerBuildJob { scenes = copy.scenes, playerName = graph.playerName, development = graph.developmentPlayer, target = graph.target, assetBundleManifestPath = "ABBuildManifests/Bundles.manifest", editorOnlyAssemblies = copy.editorOnlyAssemblies.ToArray(), rawFileCount = copy.rawFileCount };
+                File.WriteAllText(Path.Combine(destination, "ABPlayerBuildJob.json"), JsonUtility.ToJson(job, true), new UTF8Encoding(false));
+                File.WriteAllText(Path.Combine(destination, "buildVersion.cfg"), layout.version + ";" + layout.lastVersion, Encoding.ASCII);
+                File.WriteAllText(Path.Combine(destination, "ABBuildReports.txt"), run, new UTF8Encoding(false));
+                File.WriteAllLines(Path.Combine(run, "CopyPlan.tsv"), new[] { "path\tbytes\treason" }.Concat(copy.files.Select(f => f.relative + "\t" + f.bytes + "\t" + f.reason)));
+                File.WriteAllLines(Path.Combine(run, "EditorCompilation.tsv"), new[] { "platform\tassembly\tchain" }.Concat(copy.editorCompilationReport));
+                File.WriteAllLines(Path.Combine(run, "ShaderCompilation.tsv"), new[] { "source:line\tdirective\tinclude\tresolved" }.Concat(copy.shaderCompilationReport));
+                File.WriteAllLines(Path.Combine(run, "ExcludedCode.txt"), copy.excludedAssemblySources);
+                File.WriteAllLines(Path.Combine(run, "ExcludedAutomaticAssemblies.txt"), copy.excludedAutomaticAssemblies);
+                if (copy.dependencies != null) File.WriteAllLines(Path.Combine(run, "PublishDependencies.tsv"), copy.dependencies.ReportLines(), new UTF8Encoding(true));
+                ABCopySnapshot.WriteReport(run, copy);
+                // Recheck even after a transient file-scanner lock: do not commit
+                // stale sources merely because the directory eventually unlocked.
+                using (new ABBuildTiming(run, "Publish.FinalGuardAndMove"))
+                    ABPublishRecovery.Move(destination, finalProject, () => ValidateCopyInputs(copy, graph.fileIoConcurrency));
+                File.WriteAllText(Path.Combine(run, "STAGED.txt"), "Source inputs: " + copy.files.Count + " files / " + copy.Bytes + " bytes\nPlus generated AB, package manifest and build entry.\n" + string.Join("\n", copy.notes));
+                return finalProject;
+            }
+            catch (Exception ex) { ABCopySnapshot.WriteReport(run, copy); File.WriteAllText(Path.Combine(run, "STAGE_FAILED.txt"), ex.ToString()); throw; }
+            finally { EditorUtility.ClearProgressBar(); }
+        }
+
+        public static Process Launch(string project)
+        {
+            NoLinks(project);
+            if (!File.Exists(Path.Combine(project, "ABPlayerBuildJob.json"))) throw new InvalidOperationException("不是本工具生成的发布工程。");
+            string run = Directory.GetParent(project).FullName;
+            var job = JsonUtility.FromJson<ABPlayerBuildJob>(File.ReadAllText(Path.Combine(project, "ABPlayerBuildJob.json")));
+            if (job == null || !ABPlayerBuildEntry.Supports(job.target)) throw new InvalidOperationException("发布工程的平台无效。");
+            RequireNewPlayer(run, job.target);
+            string target = job.target == BuildTarget.WebGL ? "WebGL" : "Win64";
+            var start = new ProcessStartInfo(EditorApplication.applicationPath, "-batchmode -nographics -projectPath \"" + project + "\" -buildTarget " + target + " -executeMethod ResourceBuildGraph.ABPlayerBuildEntry.Run -logFile \"" + Path.Combine(run, "PlayerBuild.log") + "\"")
+            { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
+            long started = DateTime.UtcNow.Ticks;
+            var process = Process.Start(start);
+            File.WriteAllText(Path.Combine(run, "PLAYER_STARTED.txt"), "PID=" + process.Id + "\nSTART_UTC_TICKS=" + started +
+                "\nPROCESS_START_UTC_TICKS=" + process.StartTime.ToUniversalTime().Ticks + "\n" + start.Arguments);
+            return process;
+        }
+
+        static void RequireNewProject(string path)
+        {
+            ABOutputLayout.EnsureNoLinks(path);
+            if (Directory.Exists(path) || File.Exists(path)) throw new InvalidOperationException(Path.GetFileName(path) + " 已存在，不自动覆盖。请使用发布面板的“归档旧输出并重新发布”；旧文件将完整保留。");
+        }
+
+        static void RequireNewPlayer(string root, BuildTarget target)
+        {
+            string path = Path.Combine(root, ABPlayerBuildEntry.OutputFolder(target));
+            ABOutputLayout.EnsureNoLinks(path);
+            if (Directory.Exists(path) || File.Exists(path)) throw new InvalidOperationException(Path.GetFileName(path) + " 已存在，可在面板归档旧输出并重新发布。");
+        }
+    }
+}

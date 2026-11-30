@@ -1,0 +1,322 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace ResourceBuildGraph
+{
+    // Plain managed snapshot. Background phases never access the live ScriptableObject.
+    internal sealed class ABGraphSnapshot
+    {
+        internal readonly List<BuildNode> nodes;
+        internal readonly List<BuildEdge> edges;
+        internal ABGraphSnapshot(ABBuildGraph graph)
+        {
+            if (graph == null) throw new InvalidOperationException("请选择配置。");
+            if (graph.version != 1) throw new InvalidOperationException("不支持的配置版本。");
+            if (graph.nodes.Count > 512 || graph.edges.Count > 4096) throw new InvalidOperationException("节点图超过安全上限（512 节点 / 4096 连线），请按资源域拆分配置。");
+            nodes = graph.nodes.Select(n => n == null ? null : new BuildNode
+            {
+                id = n.id, title = n.title, kind = n.kind, sourceGuids = new List<string>(n.sourceGuids), recursive = n.recursive,
+                extensions = n.extensions, includePattern = n.includePattern, excludePattern = n.excludePattern,
+                packMode = n.packMode, assetsPerBundle = n.assetsPerBundle, bundleName = n.bundleName, customBundleName = n.customBundleName
+            }).ToList();
+            edges = graph.edges.Select(e => new BuildEdge(e.from, e.to)).ToList();
+        }
+        internal bool Matches(ABBuildGraph graph)
+        {
+            if (graph == null || graph.version != 1 || graph.nodes.Count != nodes.Count || graph.edges.Count != edges.Count) return false;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var a = nodes[i]; var b = graph.nodes[i];
+                if (a == null || b == null) { if (a != b) return false; continue; }
+                if (a.id != b.id || a.title != b.title || a.kind != b.kind || a.recursive != b.recursive || a.extensions != b.extensions ||
+                    a.includePattern != b.includePattern || a.excludePattern != b.excludePattern || a.packMode != b.packMode || a.assetsPerBundle != b.assetsPerBundle ||
+                    a.bundleName != b.bundleName || a.customBundleName != b.customBundleName || !a.sourceGuids.SequenceEqual(b.sourceGuids)) return false;
+            }
+            for (int i = 0; i < edges.Count; i++) if (edges[i].from != graph.edges[i].from || edges[i].to != graph.edges[i].to) return false;
+            return true;
+        }
+    }
+
+    internal sealed class ABGraphAnalysis
+    {
+        internal readonly ABGraphSnapshot snapshot;
+        internal readonly BuildPlan plan = new BuildPlan();
+        readonly Dictionary<string, BuildNode> nodes = new Dictionary<string, BuildNode>();
+        readonly Dictionary<string, List<string>> inputs = new Dictionary<string, List<string>>();
+        readonly List<BuildNode> order = new List<BuildNode>();
+        readonly HashSet<string> connected = new HashSet<string>();
+        readonly Dictionary<string, string[]> sourceFiles = new Dictionary<string, string[]>();
+        readonly Dictionary<string, List<string>> sourceErrors = new Dictionary<string, List<string>>();
+        readonly Dictionary<string, string> guidPaths = new Dictionary<string, string>();
+        readonly HashSet<string> folders = new HashSet<string>(StringComparer.Ordinal);
+        readonly Dictionary<string, PlannedBundle> groups = new Dictionary<string, PlannedBundle>(StringComparer.Ordinal);
+        readonly Dictionary<string, string> assignments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, string[]> direct = new Dictionary<string, string[]>();
+        readonly HashSet<string> dependencyAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string output;
+        internal string Status { get; private set; } = "检查节点配置";
+        internal int Captured { get; private set; }
+        internal int Scheduled { get; private set; }
+
+        internal ABGraphAnalysis(ABGraphSnapshot snapshot)
+        {
+            this.snapshot = snapshot;
+            foreach (var node in snapshot.nodes)
+            {
+                if (node == null || string.IsNullOrEmpty(node.id) || nodes.ContainsKey(node.id)) throw new InvalidOperationException("节点 ID 为空或重复。");
+                nodes.Add(node.id, node); inputs.Add(node.id, new List<string>());
+            }
+            var outputs = snapshot.nodes.Where(n => n.kind == BuildNodeKind.Output).ToArray();
+            if (outputs.Length != 1) throw new InvalidOperationException("配置必须有且仅有一个输出节点。");
+            output = outputs[0].id;
+            foreach (var edge in snapshot.edges)
+            {
+                if (!nodes.ContainsKey(edge.from) || !nodes.ContainsKey(edge.to)) throw new InvalidOperationException("连线引用了不存在的节点。");
+                if (!ABBuildGraph.CanConnect(nodes[edge.from].kind, nodes[edge.to].kind)) throw new InvalidOperationException("非法连线：分包之后只能连接输出；输入节点没有输入端口。");
+                if (inputs[edge.to].Contains(edge.from)) throw new InvalidOperationException("存在重复连线。");
+                inputs[edge.to].Add(edge.from);
+            }
+            var marks = new Dictionary<string, int>();
+            foreach (var node in snapshot.nodes) Visit(node.id, marks);
+            Collect(output, connected);
+            foreach (var node in snapshot.nodes.Where(n => !connected.Contains(n.id))) plan.warnings.Add("未接入输出，忽略节点：" + node.title);
+        }
+        void Visit(string id, Dictionary<string, int> marks)
+        {
+            if (marks.TryGetValue(id, out int mark)) { if (mark == 1) throw new InvalidOperationException("节点图存在循环连线。"); return; }
+            marks[id] = 1; foreach (var parent in inputs[id]) Visit(parent, marks);
+            marks[id] = 2; order.Add(nodes[id]);
+        }
+        void Collect(string id, HashSet<string> found)
+        { if (!found.Add(id)) return; foreach (var parent in inputs[id]) Collect(parent, found); }
+
+        // Yield after each individual lookup. A single native FindAssets call cannot be preempted.
+        internal IEnumerator<int> CaptureInputs(ABPreviewCatalog catalog, CancellationToken token)
+        {
+            Captured = 0; Scheduled = 0;
+            var skippedEditor = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var node in order.Where(n => connected.Contains(n.id) && n.kind == BuildNodeKind.Source))
+            {
+                var files = new HashSet<string>(StringComparer.Ordinal); var errors = new List<string>(); sourceErrors.Add(node.id, errors);
+                if (node.sourceGuids.Count == 0) errors.Add("输入节点未指定目录或文件：" + node.title);
+                foreach (var guid in node.sourceGuids)
+                {
+                    token.ThrowIfCancellationRequested();
+                    string path = catalog.PathForGuid(guid); guidPaths[guid] = path;
+                    yield return 0;
+                    if (string.IsNullOrEmpty(path)) { errors.Add("输入资源丢失，GUID：" + guid); continue; }
+                    var info = catalog.Describe(path);
+                    yield return 0;
+                    if (info.folder)
+                    {
+                        folders.Add(path); Status = "扫描目录：" + path;
+                        string[] foundGuids = catalog.FindGuids(path); Scheduled += foundGuids.Length;
+                        yield return 0;
+                        foreach (string foundGuid in foundGuids)
+                        {
+                            token.ThrowIfCancellationRequested(); string found = catalog.PathForGuid(foundGuid);
+                            yield return 0;
+                            if (node.recursive || Path.GetDirectoryName(found).Replace('\\', '/') == path)
+                            {
+                                var foundInfo = catalog.Describe(found);
+                                if (foundInfo.asset) files.Add(found);
+                                else if (!ABPlayerCodePolicy.IsCode(found) && !string.IsNullOrEmpty(foundInfo.editorOnly) && skippedEditor.Add(found))
+                                    plan.warnings.Add("已过滤制作资产：" + found + "（" + foundInfo.editorOnly + "）");
+                            }
+                            Captured++; Status = "采集资源：" + found;
+                            yield return 0;
+                        }
+                    }
+                    else if (info.asset) files.Add(path);
+                    else if (!ABPlayerCodePolicy.IsCode(path) && !string.IsNullOrEmpty(info.editorOnly)) plan.warnings.Add("已过滤制作资产：" + path + "（" + info.editorOnly + "）");
+                    else errors.Add("不能作为运行时 AB 资源：" + path);
+                }
+                sourceFiles.Add(node.id, files.ToArray());
+            }
+        }
+
+        string GroupName(BuildNode pack)
+        {
+            if (!ABBuildGraph.UsesDirectoryGroupName(pack)) return pack.bundleName ?? "";
+            return Path.GetFileName(GroupPath(pack));
+        }
+        string GroupPath(BuildNode pack)
+        {
+            var upstream = new HashSet<string>(); Collect(pack.id, upstream);
+            foreach (var source in snapshot.nodes.Where(n => n.kind == BuildNodeKind.Source && upstream.Contains(n.id)).OrderBy(n => n.id, StringComparer.Ordinal))
+                foreach (string guid in source.sourceGuids)
+                {
+                    string path = guidPaths[guid];
+                    if (path != "Assets" && !path.StartsWith("Assets/", StringComparison.Ordinal)) continue;
+                    string directory = folders.Contains(path) ? path : Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(directory)) return directory.Replace('\\', '/').TrimEnd('/');
+                }
+            return "";
+        }
+        static Regex[] Patterns(string patterns)
+        {
+            if (string.IsNullOrWhiteSpace(patterns)) return Array.Empty<Regex>();
+            return patterns.Split(new[] { ';', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(p =>
+                new Regex("^" + Regex.Escape(p.Trim()).Replace("\\*", ".*").Replace("\\?", ".") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))).ToArray();
+        }
+        // Shared with directory-import eligibility checks: a filtered-empty directory
+        // must not create an empty branch using a different definition of the rules.
+        internal static Predicate<string> CreateExclusionFilter(string extensions, string includePattern, string excludePattern)
+        {
+            var types = new HashSet<string>((extensions ?? "").Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(e => "." + e.Trim().TrimStart('.').ToLowerInvariant()));
+            var include = Patterns(includePattern); var exclude = Patterns(excludePattern);
+            bool emptyInclude = string.IsNullOrWhiteSpace(includePattern);
+            return p => (types.Count > 0 && !types.Contains(Path.GetExtension(p).ToLowerInvariant())) ||
+                (!emptyInclude && !include.Any(r => r.IsMatch(p))) || exclude.Any(r => r.IsMatch(p));
+        }
+        internal void EvaluateRules(CancellationToken token)
+        {
+            var sets = new Dictionary<string, SortedSet<string>>();
+            foreach (var node in order.Where(n => connected.Contains(n.id)))
+            {
+                token.ThrowIfCancellationRequested();
+                var files = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (var parent in inputs[node.id]) files.UnionWith(sets[parent]);
+                switch (node.kind)
+                {
+                    case BuildNodeKind.Source:
+                        files.UnionWith(sourceFiles[node.id]); plan.errors.AddRange(sourceErrors[node.id]); break;
+                    case BuildNodeKind.Filter:
+                        var excluded = CreateExclusionFilter(node.extensions, node.includePattern, node.excludePattern);
+                        files.RemoveWhere(p => { token.ThrowIfCancellationRequested(); return excluded(p); });
+                        break;
+                    case BuildNodeKind.Pack:
+                        if (!Enum.IsDefined(typeof(PackMode), node.packMode))
+                        { plan.errors.Add("不支持的分包方式：" + node.title); break; }
+                        if (node.packMode == PackMode.ByCount && node.assetsPerBundle <= 0)
+                        { plan.errors.Add("每包资源数必须大于 0：" + node.title); break; }
+                        string groupName = node.packMode == PackMode.PerAsset ? "" : GroupName(node).Trim();
+                        if (node.packMode != PackMode.PerAsset && string.IsNullOrWhiteSpace(groupName)) plan.errors.Add("请先选择上游输入目录，或填写逻辑分组名：" + node.title);
+                        int assetIndex = 0;
+                        foreach (var path in files)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            string key = node.packMode == PackMode.PerAsset ? "asset:" + path.ToLowerInvariant() :
+                                node.packMode == PackMode.PerDirectory ? "dir:" + groupName + ":" + Path.GetDirectoryName(path).Replace('\\', '/').ToLowerInvariant() : "group:" + groupName;
+                            string namePath = node.packMode == PackMode.PerAsset ? path : node.packMode == PackMode.PerDirectory ? Path.GetDirectoryName(path) :
+                                ABBuildGraph.UsesDirectoryGroupName(node) ? GroupPath(node) : groupName;
+                            if (node.packMode == PackMode.ByCount)
+                            {
+                                // The input is a deduplicated, filtered SortedSet with Ordinal ordering.
+                                // Count across the whole input set, including descendants when enabled.
+                                string batch = (assetIndex++ / node.assetsPerBundle + 1).ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
+                                key = "count:" + groupName + ":" + batch;
+                                namePath += "/__batch_" + batch;
+                            }
+                            Assign(path, key, node.id, node.title, namePath);
+                        }
+                        break;
+                    case BuildNodeKind.Output:
+                        foreach (var parent in inputs[node.id]) if (nodes[parent].kind != BuildNodeKind.Pack)
+                            foreach (var path in sets[parent]) { token.ThrowIfCancellationRequested(); Assign(path, "asset:" + path.ToLowerInvariant(), "default", "默认单文件"); }
+                        break;
+                }
+                sets[node.id] = files; plan.nodeCounts[node.id] = files.Count;
+            }
+            plan.explicitAssets.UnionWith(sets[output]);
+            if (plan.explicitAssets.Count == 0) plan.errors.Add("输出没有可打包资源。");
+            sourceFiles.Clear(); sourceErrors.Clear(); guidPaths.Clear(); folders.Clear();
+        }
+
+        internal IEnumerator<int> CaptureDependencies(ABPreviewCatalog catalog, CancellationToken token)
+        {
+            var queue = new Queue<string>(plan.assetOwners.Keys.OrderBy(p => p, StringComparer.Ordinal));
+            var seen = new HashSet<string>(plan.assetOwners.Keys, StringComparer.OrdinalIgnoreCase);
+            Captured = 0; Scheduled = queue.Count;
+            while (queue.Count > 0)
+            {
+                token.ThrowIfCancellationRequested(); var path = queue.Dequeue(); Status = "分析依赖：" + path;
+                var deps = catalog.Dependencies(path); direct.Add(path, deps); Captured++;
+                yield return 0;
+                foreach (var dep in deps)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var info = catalog.Describe(dep);
+                    if (!string.IsNullOrEmpty(info.editorOnly))
+                    { plan.errors.Add("运行时资源引用 Editor-only 制作资产 / 脚本，不能静默剔除引用：" + path + " -> " + dep + "（" + info.editorOnly + "）"); continue; }
+                    if (dep.StartsWith("Packages/", StringComparison.Ordinal) || !seen.Add(dep)) continue;
+                    if (info.asset) { dependencyAssets.Add(dep); queue.Enqueue(dep); Scheduled++; }
+                    yield return 0;
+                }
+            }
+        }
+
+        internal void Complete(string projectRoot, int workers, ABPreviewMetrics metrics, CancellationToken token)
+        {
+            var queue = new Queue<string>(plan.assetOwners.Keys.OrderBy(p => p, StringComparer.Ordinal));
+            var warnings = new HashSet<string>(StringComparer.Ordinal);
+            while (queue.Count > 0)
+            {
+                token.ThrowIfCancellationRequested(); var path = queue.Dequeue();
+                foreach (var dep in direct[path])
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (dep.StartsWith("Packages/", StringComparison.Ordinal))
+                    { if (warnings.Add(dep)) plan.warnings.Add("包依赖由 Unity 内嵌，不生成独立加载键：" + dep); continue; }
+                    if (plan.assetOwners.ContainsKey(dep) || !dependencyAssets.Contains(dep)) continue;
+                    Assign(dep, "asset:" + dep.ToLowerInvariant(), "dependency", "自动独立依赖"); queue.Enqueue(dep);
+                }
+            }
+            plan.bundles.AddRange(groups.Values.OrderBy(b => b.name, StringComparer.Ordinal));
+            foreach (var collision in plan.bundles.GroupBy(b => ABGraphPlanner.RuntimeBundleName(b.name), StringComparer.Ordinal).Where(g => g.Count() > 1))
+                plan.errors.Add("旧式包名 / 文件名 MD5 冲突，需调整分组名：" + string.Join(" / ", collision.Select(b => b.label + " => " + b.name)));
+            if (plan.errors.Count > 0) return; // Never merge two names or silently invent a new hash scheme.
+            var byName = plan.bundles.ToDictionary(b => b.name);
+            foreach (var pair in direct)
+            {
+                token.ThrowIfCancellationRequested(); string source = plan.assetOwners[pair.Key];
+                foreach (var dep in pair.Value)
+                    if (plan.assetOwners.TryGetValue(dep, out var target) && source != target)
+                    { byName[source].dependencies.Add(target); plan.dependencyReasons.Add(source + "\t" + target + "\t" + pair.Key + "\t" + dep); }
+            }
+            // Only ordinary file-system metadata is accessed in parallel; one bounded loop,
+            // not one Task per asset. Results are merged serially in stable bundle/asset order.
+            var paths = plan.assetOwners.Keys.ToArray(); var sizes = new long[paths.Length];
+            // OnSceneLoadAsync receives only the stem and probes both supported extensions.
+            foreach (var group in paths.Where(ABGraphPlanner.IsScene).GroupBy(Path.GetFileNameWithoutExtension, StringComparer.OrdinalIgnoreCase))
+                if (group.Count() > 1)
+                    plan.errors.Add("场景短名重复，无法按名称加载：" + string.Join(" / ", group.OrderBy(p => p, StringComparer.Ordinal)));
+            Parallel.For(0, paths.Length, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Math.Min(8, workers)), CancellationToken = token }, i =>
+            {
+                var info = new FileInfo(Path.Combine(projectRoot, paths[i])); sizes[i] = info.Exists ? info.Length : 0;
+                Interlocked.Increment(ref metrics.fileStats);
+            });
+            var lengths = new Dictionary<string, long>(paths.Length, StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < paths.Length; i++) lengths.Add(paths[i], sizes[i]);
+            foreach (var bundle in plan.bundles)
+            {
+                token.ThrowIfCancellationRequested(); bundle.assets.Sort(StringComparer.Ordinal);
+                var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var path in bundle.assets)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!names.Add(Path.GetFileName(path))) plan.errors.Add("同一 AB 存在同名文件，现有加载器无法区分：" + bundle.label + " / " + Path.GetFileName(path));
+                    bundle.sourceBytes += lengths[path];
+                }
+                int scenes = bundle.assets.Count(ABGraphPlanner.IsScene); bundle.scene = scenes > 0;
+                if (scenes > 0 && scenes != bundle.assets.Count) plan.errors.Add("场景不能和普通资源合包：" + bundle.label);
+            }
+            if (plan.explicitAssets.Any(p => p.Contains("/Resources/"))) plan.warnings.Add("Resources 内资源仍会进入 Player 内置资源；本工具不改名/移动目录。AB 构建本身不会消除这部分重复。");
+            ABGraphPlanner.ValidateDependencyCycles(plan);
+        }
+        void Assign(string path, string key, string ruleId, string rule, string namePath = null)
+        {
+            if (assignments.TryGetValue(path, out var prior))
+            { if (prior != ruleId) plan.errors.Add("资源被多条分包规则重复命中：" + path); return; }
+            if (!groups.TryGetValue(key, out var bundle))
+            { bundle = new PlannedBundle { name = ABGraphPlanner.LegacyBundleName(namePath ?? path), label = key, rule = ruleId + " | " + rule }; groups.Add(key, bundle); }
+            else if (bundle.rule != ruleId + " | " + rule && !key.StartsWith("asset:", StringComparison.Ordinal)) plan.errors.Add("不同分包节点使用了相同分组名称：" + key);
+            assignments.Add(path, ruleId); plan.assetOwners.Add(path, bundle.name); bundle.assets.Add(path);
+        }
+    }
+}

@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5017c7663dfd999edcb8d63867b784d, type: 3}
+  m_Name: ABBuildGraph
+  m_EditorClassIdentifier: 
+  version: 1
+  nodes:
+  - id: 76a88e1fa93a484d93b21a491590d660
+    title: "\u8D44\u6E90\u8F93\u5165"
+    kind: 0
+    position: {x: 0, y: 60}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 0
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+  - id: 9e6cd0d5e017407588d5b9ae517749a2
+    title: "\u5206\u5305\u89C4\u5219"
+    kind: 2
+    position: {x: 280, y: 60}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 3
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+  - id: 8c468607f2214a15a89a10fc95b07cfa
+    title: "\u6821\u9A8C / \u6784\u5EFA\u8F93\u51FA"
+    kind: 3
+    position: {x: 560, y: 60}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 0
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+  edges:
+  - from: 76a88e1fa93a484d93b21a491590d660
+    to: 9e6cd0d5e017407588d5b9ae517749a2
+  - from: 9e6cd0d5e017407588d5b9ae517749a2
+    to: 8c468607f2214a15a89a10fc95b07cfa
+  target: 19
+  compression: 2
+  incrementalBundles: 1
+  fileIoConcurrency: 2
+  outputRoot: outPath
+  useProjectVersion: 1
+  releaseVersion: 1.000
+  playerSceneGuids: []
+  playerCopyGuids: []
+  rawCopyRules: []
+  excludedCopyPaths:
+  - Assets/3rd/ResLib/Editor
+  - Assets/3rd/ResLib/BuildGraph
+  allowedCopyFiles: []
+  playerName: Game
+  developmentPlayer: 0
+  excludedPackageNames: []
+  pan: {x: 25, y: 45}
+  zoom: 1

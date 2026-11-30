@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEngine;
+
+namespace ResourceBuildGraph
+{
+    internal sealed class ABDirectoryImportWindow : EditorWindow
+    {
+        [SerializeField] ABBuildGraph graph;
+        [SerializeField] DefaultAsset parent;
+        [SerializeField] PackMode mode = PackMode.Together;
+        [SerializeField] int assetsPerBundle = 10;
+        [SerializeField] bool recursive = true;
+        [SerializeField] bool directDirectoryBundles = true;
+        [SerializeField] bool scanSubdirectories;
+        [SerializeField] string nameSuffix = "";
+        [SerializeField] string targetNodeId = "";
+        [SerializeField] bool uniformFilter;
+        [SerializeField] string filterExtensions = "";
+        [SerializeField] string filterInclude = "*";
+        [SerializeField] string filterExclude = "";
+        readonly HashSet<string> selected = new HashSet<string>();
+        List<ABDirectoryRuleImporter.Entry> rows;
+        Vector2 scroll, listScroll;
+        string message;
+        Action<ABDirectoryRuleImporter.Result> completed;
+        static readonly string[] Modes = { "单文件一个 AB", ABPackRulePresentation.DirectoryLabel, "每个一级子目录合为一个 AB", ABPackRulePresentation.CountLabel };
+        static readonly string[] ImportRules = { "每目录一个 AB（仅直属资源）", "一级子目录分支（自定义规则）" };
+
+        internal static void Open(ABBuildGraph graph, Action<ABDirectoryRuleImporter.Result> completed)
+        {
+            var window = GetWindow<ABDirectoryImportWindow>(true, "批量导入目录规则", true);
+            window.minSize = new Vector2(600, 460);
+            if (window.graph != graph) window.targetNodeId = "";
+            window.graph = graph; window.completed = completed;
+            window.rows = null; window.selected.Clear(); window.message = null;
+            string selection = AssetDatabase.GetAssetPath(Selection.activeObject);
+            if (AssetDatabase.IsValidFolder(selection)) window.parent = AssetDatabase.LoadAssetAtPath<DefaultAsset>(selection);
+            window.Show();
+        }
+        void OnGUI()
+        {
+            scroll = EditorGUILayout.BeginScrollView(scroll);
+            EditorGUILayout.LabelField("父目录 → 批量生成目录规则", EditorStyles.boldLabel);
+            EditorGUILayout.HelpBox("默认每个目录只打包直属有效资源，子目录独立成包。递归扫描只增加目录，不把后代资源并入父包；父目录自身的文件不在本次导入范围。", MessageType.Info);
+            using (new EditorGUI.DisabledScope(true)) EditorGUILayout.ObjectField("目标配置", graph, typeof(ABBuildGraph), false);
+            EditorGUI.BeginChangeCheck();
+            parent = (DefaultAsset)EditorGUILayout.ObjectField("父目录", parent, typeof(DefaultAsset), false);
+            directDirectoryBundles = EditorGUILayout.Popup("导入规则", directDirectoryBundles ? 0 : 1, ImportRules) == 0;
+            if (directDirectoryBundles)
+                scanSubdirectories = EditorGUILayout.Toggle(new GUIContent("递归扫描子目录", "关闭：只扫描父目录的一级子目录。开启：扫描所有层级，每个目录只收集直属文件，空目录跳过但继续扫描其下级。"), scanSubdirectories);
+            else DrawTarget();
+            bool sharedTarget = !directDirectoryBundles && !string.IsNullOrEmpty(targetNodeId);
+            bool validTarget = !sharedTarget || (graph != null && graph.nodes.Count(n => n != null && n.id == targetNodeId && ABDirectoryRuleImporter.CanTarget(n)) == 1);
+            if (!directDirectoryBundles)
+            {
+                using (new EditorGUI.DisabledScope(sharedTarget))
+                {
+                    mode = (PackMode)EditorGUILayout.Popup("统一分包方式", (int)mode, Modes);
+                    if (mode == PackMode.ByCount)
+                        assetsPerBundle = EditorGUILayout.IntField("每包资源数", assetsPerBundle);
+                }
+                if (!sharedTarget && mode == PackMode.ByCount)
+                {
+                    if (assetsPerBundle <= 0) EditorGUILayout.HelpBox("每包资源数必须大于 0。", MessageType.Error);
+                    EditorGUILayout.HelpBox(ABPackRulePresentation.CountHint, MessageType.None);
+                }
+                recursive = EditorGUILayout.Toggle("收集子目录内全部层级资源", recursive);
+            }
+            nameSuffix = EditorGUILayout.TextField(new GUIContent("名称后缀", sharedTarget ? "仅用于新资源输入节点；不修改已有目标节点或分组名。" : "目录原名 + 后缀，例如 Arctic + _Regions → Arctic_Regions。用于新节点和逻辑分组名；留空保持原名，忽略首尾空白。"), nameSuffix);
+            uniformFilter = EditorGUILayout.Toggle("统一过滤（每个目录）", uniformFilter);
+            if (uniformFilter)
+            {
+                EditorGUI.indentLevel++;
+                filterExtensions = EditorGUILayout.TextField(new GUIContent("保留扩展名", "例如 prefab,mat,asset,png；留空不限制类型。"), filterExtensions);
+                filterInclude = EditorGUILayout.TextField(new GUIContent("包含路径", "匹配完整 Assets 路径；支持 * 和 ?，多个条件用分号分隔；留空或 * 表示全部。"), filterInclude);
+                filterExclude = EditorGUILayout.TextField(new GUIContent("排除路径", "匹配完整 Assets 路径；支持 * 和 ?，多个条件用分号分隔。排除优先。"), filterExclude);
+                EditorGUI.indentLevel--;
+                EditorGUILayout.HelpBox("每个目录生成一份同条件过滤节点，再接各自分包或所选目标，不因过滤合并目录。排除示例：*.unity;*.scene;*/使用说明.txt;*/Samples/*。仅筛选显式输入，必要依赖仍会自动补齐；不会删除文件。", MessageType.None);
+            }
+            if (EditorGUI.EndChangeCheck()) { rows = null; selected.Clear(); message = null; }
+            EditorGUILayout.HelpBox(directDirectoryBundles ? "每个有效目录生成独立的非递归输入 → 分包 → 唯一输出。同名目录按完整路径区分；无直属有效资源不建分支。已有规则不覆盖，公共依赖仍按原规则补齐。新增子目录需重新扫描导入；已导入目录内新增直属资源会自动纳入预览 / 构建。" : sharedTarget ? "新建的目录输入全部连接所选节点，不额外新建分包或输出。名称后缀只影响新输入标题；已有过滤条件、分包设置和下游连线保持不变。目标到输出的连线由现有规则决定。支持一次 Undo 撤销整批。" : "新节点名称为“子目录名 + 后缀”，分包节点另加“ · 分包”；非空后缀也用于集合包逻辑名称，留空保持目录自动命名。公用依赖仍独立分包；已覆盖的输入和同名冲突跳过，不覆盖手工设置。支持一次 Undo 撤销整批。", MessageType.None);
+            if (!validTarget) EditorGUILayout.HelpBox("接入目标已删除或类型已改变，请重新选择过滤 / 打包节点。不会自动改接其他节点。", MessageType.Error);
+            using (new EditorGUI.DisabledScope(graph == null || !validTarget))
+                if (GUILayout.Button(directDirectoryBundles && scanSubdirectories ? "递归扫描子目录 / 预览导入清单" : "扫描一级子目录 / 预览导入清单", GUILayout.Height(26))) Preview();
+            if (rows != null)
+            {
+                EditorGUILayout.LabelField("共 " + rows.Count + " 个子目录 · 可导入 " + rows.Count(r => r.available) + " · 已选择 " + selected.Count);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("全选可导入")) foreach (var row in rows.Where(r => r.available)) selected.Add(row.guid);
+                    if (GUILayout.Button("全不选")) selected.Clear();
+                }
+                listScroll = EditorGUILayout.BeginScrollView(listScroll, GUILayout.Height(210));
+                foreach (var row in rows)
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        using (new EditorGUI.DisabledScope(!row.available))
+                        {
+                            string label = directDirectoryBundles ? row.path.Substring(AssetDatabase.GetAssetPath(parent).Length + 1) + (nameSuffix ?? "").Trim() : row.name;
+                            bool chosen = EditorGUILayout.ToggleLeft(new GUIContent(label, row.path), selected.Contains(row.guid), GUILayout.Width(230));
+                            if (chosen) selected.Add(row.guid); else selected.Remove(row.guid);
+                        }
+                        EditorGUILayout.LabelField(row.status, EditorStyles.miniLabel);
+                    }
+                EditorGUILayout.EndScrollView();
+                using (new EditorGUI.DisabledScope(selected.Count == 0 || graph == null || !validTarget))
+                    if (GUILayout.Button("导入所选目录并自动连线", GUILayout.Height(30))) Import();
+            }
+            if (!string.IsNullOrEmpty(message)) EditorGUILayout.HelpBox(message, MessageType.Info);
+            EditorGUILayout.EndScrollView();
+        }
+        void DrawTarget()
+        {
+            var targets = graph == null ? new List<BuildNode>() : graph.nodes.Where(ABDirectoryRuleImporter.CanTarget).ToList();
+            var labels = new List<string> { "新建独立分包（原方式）" };
+            var ids = new List<string> { "" };
+            foreach (var node in targets)
+            {
+                // IDs disambiguate same-title nodes and survive reorder/rename.
+                string id = node.id ?? "";
+                labels.Add((node.kind == BuildNodeKind.Filter ? "过滤：" : "打包：") + node.title + " [" + id.Substring(0, Math.Min(8, id.Length)) + "]");
+                ids.Add(id);
+            }
+            int current = ids.IndexOf(targetNodeId ?? "");
+            if (current < 0) { current = ids.Count; ids.Add(targetNodeId); labels.Add("目标已失效，请重新选择"); }
+            int next = EditorGUILayout.Popup(new GUIContent("统一接入节点", "只支持已有的过滤 / 打包节点。选择后所有新输入直接接入该节点，不创建中间分包。"), current, labels.Select(s => new GUIContent(s)).ToArray());
+            targetNodeId = ids[next];
+        }
+        void Preview()
+        {
+            try
+            {
+                rows = directDirectoryBundles
+                    ? ABDirectoryRuleImporter.PreviewDirectDirectories(graph, AssetDatabase.GetAssetPath(parent), scanSubdirectories, nameSuffix, ImportFilter())
+                    : ABDirectoryRuleImporter.Preview(graph, AssetDatabase.GetAssetPath(parent), mode, recursive, nameSuffix, targetNodeId);
+                selected.Clear(); foreach (var row in rows.Where(r => r.available)) selected.Add(row.guid);
+                message = rows.Count == 0 ? "该目录没有一级子目录。" : null;
+            }
+            catch (Exception ex) { rows = null; selected.Clear(); message = ex.Message; }
+        }
+        void Import()
+        {
+            try
+            {
+                var filter = ImportFilter();
+                var result = directDirectoryBundles
+                    ? ABDirectoryRuleImporter.ApplyDirectDirectories(graph, AssetDatabase.GetAssetPath(parent), scanSubdirectories, selected, nameSuffix, filter)
+                    : ABDirectoryRuleImporter.Apply(graph, AssetDatabase.GetAssetPath(parent), mode, recursive, selected, nameSuffix, targetNodeId, filter, assetsPerBundle);
+                completed?.Invoke(result);
+                Preview(); message = "已导入 " + result.count + " 个目录规则，" + (directDirectoryBundles || string.IsNullOrEmpty(targetNodeId) ? "通过独立分包连接到唯一输出" : "资源输入全部连接到所选节点") + "；跳过 " + result.skipped + " 项。配置尚未保存，请回主窗口预览 / 校验后保存。";
+            }
+            catch (Exception ex) { message = ex.Message; }
+        }
+        ABDirectoryRuleImporter.FilterSettings ImportFilter()
+        { return uniformFilter ? new ABDirectoryRuleImporter.FilterSettings { extensions = filterExtensions, includePattern = filterInclude, excludePattern = filterExclude } : null; }
+    }
+}
