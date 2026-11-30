@@ -3,7 +3,7 @@ const skillInventory=(()=>{
   let database;
   const config=window.qingyunBookStart.progression;
   const interval=config.idleSeconds*1000;
-  const qualityName=quality=>['','一品','二品','三品'][quality]||quality+' 品';
+  const qualityName=quality=>['','一品','二品','三品','四品','五品'][quality]||quality+' 品';
   const unlockedBooks=[...new Set(Object.values(config.bookPools).flat())].filter(id=>
     window.localBattleSkillIds.includes(skillRules.resolve(id,1,0)?.skill));
   const ownedRank=(state,id)=>state.books[id]?.rank??0;
