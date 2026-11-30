@@ -32,11 +32,11 @@ namespace SoftKitty
         [InspectorName("角色目录"), Tooltip("选择存放角色配置资产的文件夹。工作台按阵营列出这里的角色，供技能归属和试放选择。")] public UnityEditor.DefaultAsset roleFolder;
         [InspectorName("公式目录"), Tooltip("选择本工程存放技能公式资产的文件夹，用于查找公式及其引用。")] public UnityEditor.DefaultAsset formulaFolder;
         [InspectorName("美术资源目录"), Tooltip("选择存放模型、动画和特效的文件夹，在核对资源引用和导出变更时使用。")] public UnityEditor.DefaultAsset artFolder;
-        [Header("试放"), InspectorName("试放场景"), Tooltip("拖入包含友方和敌方实体的场景。快速试放和构建网页试放时从该场景取角色。")] public UnityEditor.SceneAsset previewScene;
+        [Header("试放"), InspectorName("试放场景"), Tooltip("快速试放会打开这个场景。手动配置时，拖入放有友方和敌方 MCC 实体的场景。一键搭建会生成并绑定双人场景。「当前场景试放」直接使用场上的角色。")] public UnityEditor.SceneAsset previewScene;
         [InspectorName("试放场地中心"), Tooltip("填写试放场景的世界坐标。角色站在中心两侧，预览镜头也对准这里。")] public Vector3 previewCenter;
         [InspectorName("友方预览模型"), Tooltip("拖入友方角色的模型预制体，工作台从模型上的动画控制器查找和预览动作。")] public GameObject previewHero;
-        [InspectorName("友方实体标识"), Tooltip("填写试放场景中友方角色的 MCC 实体标识。打开场景，在该角色的实体组件上查看并照填。")] public string friendlyUid;
-        [InspectorName("敌方实体标识"), Tooltip("填写试放场景中敌方角色的 MCC 实体标识。工作台用它找到受击者，敌方施放技能时也用它找到施法者。")] public string enemyUid;
+        [InspectorName("友方实体标识"), Tooltip("快速试放靠这个标识找到友方角色。照填试放场景中友方实体组件的标识，并确保实体库里有对应记录。一键搭建会自动填写。")] public string friendlyUid;
+        [InspectorName("敌方实体标识"), Tooltip("快速试放靠这个标识找到敌方角色。照填试放场景中敌方实体组件的标识，并确保实体库里有对应记录。双方使用不同标识，一键搭建会自动填写。")] public string enemyUid;
         [InspectorName("敌方外观子物体"), Tooltip("填写敌方实体下用于显示模型的子物体名称或相对路径。若同时导出场景动画，请填与场景动画组件所在物体一致的名称。")] public string enemyVisual;
         [InspectorName("将敌方外观转向背面"), Tooltip("敌方模型显示时朝向相反可勾选此项，试放时将选定的外观转动 180 度。")] public bool reverseEnemyVisual;
         [Header("模板和数值核对"), InspectorName("持续治疗模板"), Tooltip("选择持续治疗的效果图。在状态页从持续治疗模板新建状态时使用。")] public GraphObject healTemplate;

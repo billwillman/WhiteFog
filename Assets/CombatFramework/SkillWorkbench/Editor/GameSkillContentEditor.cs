@@ -104,13 +104,24 @@ namespace SoftKitty
     {
         private static readonly Dictionary<Type, (FieldInfo field, GUIContent label)[]> Fields = new();
 
+        // Author a skill in the library, then use the workbench's two-actor quick preview.
+        private static readonly HashSet<string> QuickPreviewRequirements = new()
+        {
+            nameof(GameSkillPaths.mccSettings), nameof(GameSkillPaths.skillFolder), nameof(GameSkillPaths.previewScene),
+            nameof(GameSkillPaths.friendlyUid), nameof(GameSkillPaths.enemyUid)
+        };
+
         private static (FieldInfo field, GUIContent label)[] Labels(Type type)
         {
             if (!Fields.TryGetValue(type, out var labels))
             {
                 labels = type.GetFields(BindingFlags.Instance | BindingFlags.Public)
-                    .Select(field => (field, new GUIContent(field.GetCustomAttribute<InspectorNameAttribute>()?.displayName ?? field.Name,
-                        field.GetCustomAttribute<TooltipAttribute>()?.tooltip))).ToArray();
+                    .Select(field =>
+                    {
+                        string name = field.GetCustomAttribute<InspectorNameAttribute>()?.displayName ?? field.Name;
+                        bool required = type == typeof(GameSkillPaths) && QuickPreviewRequirements.Contains(field.Name);
+                        return (field, new GUIContent(name + (required ? " (必填)" : " (选填)"), field.GetCustomAttribute<TooltipAttribute>()?.tooltip));
+                    }).ToArray();
                 Fields.Add(type, labels);
             }
             return labels;
@@ -120,6 +131,7 @@ namespace SoftKitty
         {
             var profile = (GameSkillPaths)target;
             var previous = profile.mccSettings;
+            EditorGUILayout.HelpBox("标记按「从技能库制作一招，再用快速试放」显示。一键搭建会填好五项必填配置。只在 Unity 试放时，网页导出和角色烘焙都可留空。", MessageType.Info);
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 serializedObject.Update();
@@ -177,13 +189,13 @@ namespace SoftKitty
         {
             using (new SkillFieldHelp.Row(label.text + "数量", "填写列表项数。增加数量可继续填写，减少数量会移除末尾的项。"))
             {
-                int count = Mathf.Max(0, EditorGUILayout.DelayedIntField("数量", list.arraySize));
+                int count = Mathf.Max(0, EditorGUILayout.DelayedIntField("数量 (选填)", list.arraySize));
                 if (count != list.arraySize) list.arraySize = count;
             }
             for (int i = 0; i < list.arraySize; i++)
             {
                 var element = list.GetArrayElementAtIndex(i);
-                var item = new GUIContent(label.text + " " + (i + 1), label.tooltip);
+                var item = new GUIContent("第 " + (i + 1) + " 项 (选填)", label.tooltip);
                 DrawField(element, elementType, item, list, i);
             }
         }
