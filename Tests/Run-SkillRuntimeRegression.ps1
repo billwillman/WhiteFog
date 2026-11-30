@@ -18,6 +18,21 @@ $buildLog = Join-Path $output 'build.log'
 $playerLog = Join-Path $output 'player.log'
 $skill = 'Assets/GameContent/宗师之上/Skills/宗师之上/破空剑法.asset'
 
+# The workbench preview renders to a texture and needs a graphics device in batch mode.
+$previewLog = Join-Path $output 'shaoyang-replay.log'
+$previewArgs = @('-batchmode', '-force-d3d11', '-projectPath', ('"{0}"' -f $project),
+    '-executeMethod', 'WhiteFog.Tests.ShaoyangReplayRegression.Run', '-logFile', ('"{0}"' -f $previewLog))
+$preview = Start-Process -FilePath $editor -ArgumentList $previewArgs -WindowStyle Hidden -PassThru
+if (!$preview.WaitForExit(600000)) {
+    $preview.Kill()
+    throw "Workbench replay timed out. See $previewLog"
+}
+$previewResults = Select-String -LiteralPath $previewLog -Pattern '^SHAOYANG_REPLAY '
+$previewResults.Line
+if ($preview.ExitCode -ne 0 -or $previewResults.Line -notcontains 'SHAOYANG_REPLAY PASS') {
+    throw "Workbench replay regression failed. See $previewLog"
+}
+
 $buildArgs = @('-batchmode', '-nographics', '-quit', '-projectPath', ('"{0}"' -f $project),
     '-executeMethod', 'WhiteFog.Tests.BuildSkillRuntimeRegression.Run',
     '-regressionSkill', ('"{0}"' -f $skill), '-regressionPlayer', ('"{0}"' -f $exe),
