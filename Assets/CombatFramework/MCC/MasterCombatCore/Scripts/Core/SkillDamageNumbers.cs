@@ -14,7 +14,7 @@ namespace SoftKitty
         private const int Capacity = 8;
         private readonly List<Label> labels = new List<Label>(Capacity);
         private Entity observed;
-        private Canvas canvas;
+        [SerializeField, HideInInspector] private Canvas canvas;
         private int next;
 
         private sealed class Label
@@ -30,6 +30,19 @@ namespace SoftKitty
             if (!actor.TryGetComponent<SkillDamageNumbers>(out var numbers))
                 numbers = actor.gameObject.AddComponent<SkillDamageNumbers>();
             numbers.Bind(actor.mData);
+        }
+
+        private void Awake()
+        {
+            // Instantiate copies the actor's canvas and text children, but not its runtime label pool.
+            if (!canvas) return;
+            canvas.enabled = false;
+            foreach (Transform child in canvas.transform)
+            {
+                if (!child.TryGetComponent<Text>(out var text)) continue;
+                text.enabled = false;
+                labels.Add(new Label { text = text });
+            }
         }
 
         private void Bind(Entity data)
