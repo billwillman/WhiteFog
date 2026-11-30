@@ -69,4 +69,9 @@
 .loadout-slots{grid-template-columns:repeat(3,minmax(0,1fr))}
 #loadout-panel .loadout-slots button{min-height:46px}
 .loadout-details:not(:empty){padding:1px 10px 10px;margin-top:10px;border:1px solid #dbccab;border-radius:7px;background:#fff9ea}
-.loadout-details>div{display:flex;gap:6px;flex-wrap:wrap}
+.loadout-details>div,.loadout-filters{display:flex;gap:6px;flex-wrap:wrap}
+.loadout-filters:not(:empty){margin:0 0 8px}
+.loadout-filters [aria-pressed=true]{background:#38534c;color:#fff6de}
+.loadout-links p{margin:.35em 0;color:#5d5038}
+.loadout-links [data-active=true]{color:#28564c;font-weight:600}
+.backpack-grid .martial-school{font:600 11px/1.2 system-ui,sans-serif;color:#31574d}

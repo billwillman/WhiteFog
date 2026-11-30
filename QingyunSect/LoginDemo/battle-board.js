@@ -2,6 +2,7 @@
 function makeBattleBoard(bar,onChange){
   const shelf=document.getElementById('battle-books'),list=shelf.querySelector('.martial-books'),notice=shelf.querySelector('output');
   const actions=shelf.querySelector('.martial-actions'),idle=shelf.querySelector('.martial-idle');
+  const links=document.createElement('p');links.className='martial-links';list.before(links);
   const quality=skillInventory.qualityName;
   const name=id=>trainingRules.arts[id]||skillRules.books.get(id)?.name||'';
   let bag,arts=[],selected=null,busy=false,session=0,timer,pendingDrop=null;
@@ -34,12 +35,12 @@ function makeBattleBoard(bar,onChange){
       actions.append(button('取消选择',()=>select(null)));return;
     }
     const info=cell&&skillInventory.rankInfo(bag,cell.id);
-    if(!info){notice.textContent=cell?name(cell.id)+' · 选择上排位置':hint;return;}
+    if(!info){notice.textContent=cell?name(cell.id)+' · '+martialSchoolDetail(cell.id,bag.slots):hint;return;}
     const percent=Math.round(info.power*100);
     const spare=cell.slot===undefined&&skillInventory.spare(bag,cell.id)>0&&
       skillInventory.orbQualities.includes(info.quality+1);
     const craftHint=spare?'。再点同品阶书合成，固定配方必成，其余 '+skillInventory.config.composeChance+'%。':'';
-    notice.textContent=name(cell.id)+' · '+quality(info.quality)+' · '+(info.rank?info.rank+' 重 · 伤害 +'+percent+'%':'未升重')+craftHint;
+    notice.textContent=name(cell.id)+' · '+quality(info.quality)+' · '+(info.rank?info.rank+' 重 · 伤害 +'+percent+'%':'未升重')+'。'+martialSchoolDetail(cell.id,bag.slots)+craftHint;
     if(info.cost)actions.append(button('用 '+info.cost+' 颗'+quality(info.quality)+'经验珠升重',
       ()=>update(async()=>({state:await skillInventory.feed(cell.id),text:name(cell.id)+'升至 '+(info.rank+1)+' 重，下次出招生效。',loadout:true})),
       skillInventory.orbCount(bag,info.quality)<info.cost));
@@ -55,11 +56,15 @@ function makeBattleBoard(bar,onChange){
     })
       .concat(arts.filter(id=>!bag.slots.includes(id)).map(id=>[id,1]));
     list.replaceChildren();
+    const active=skillRules.schoolProgress(bag.slots).filter(entry=>entry.count>0);
+    links.textContent=active.map(entry=>martialSchoolStatus(entry,true)).join('　');
+    links.hidden=!links.textContent;
     for(const [id,count] of items){
       if(count<=0)continue;
       const button=document.createElement('button');button.type='button';button.dataset.shelfBook=JSON.stringify(id);
       const grade=showMartialBookGrade(button,skillRules.books.get(id),bag.books[id]?.rank);
-      const title=grade?name(id)+' · '+grade:name(id);
+      const school=showMartialSchool(button,id);
+      const title=[name(id),school,grade].filter(Boolean).join(' · ');
       button.setAttribute('aria-label',title+' × '+count);button.title=title;
       const url=skillRules.bookIcon(id);
       if(url){const img=new Image();img.src=url;img.alt='';img.draggable=false;button.append(img);}

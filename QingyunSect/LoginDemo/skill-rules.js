@@ -29,12 +29,30 @@ function createSkillRules(tables) {
     }
     return [...tiers.values()];
   }
+  const schools=()=>window.qingyunBookStart?.progression.schools??[];
+  const schoolOf=id=>schools().find(school=>school.books.includes(id));
+  const schoolName=id=>schoolOf(id)?.name??'通用';
+  function schoolProgress(ids){
+    const equipped=new Set(ids);
+    return schools().map(school=>{
+      const count=school.books.filter(id=>equipped.has(id)).length;
+      const tier=school.tiers.findLast(row=>row.count<=count);
+      const next=school.tiers.find(row=>row.count>count);
+      return {school,count,tier,next};
+    });
+  }
+  function schoolEffect(tier){
+    if(tier.damagePercent)return '本系书卷伤害 +'+tier.damagePercent+'%';
+    if(tier.directReduction)return '主角每次受到直接伤害时抵消最多 '+tier.directReduction+' 点，至少承受 1 点';
+    if(tier.extraDiveBlocks)return '镇行符每场多封住 '+tier.extraDiveBlocks+' 次俯冲';
+    return '';
+  }
   function fixedRecipes(ids){
     const key=ids.join('/');
     return recipes.filter(r=>r.type===5&&[r.value,r.value2,r.value3].filter(Boolean).join('/')===key);
   }
   const iconFor=row=>window.qingyunSkillIcons?.[row?.icon]?.file;
-  return {books,combat,levels,combinations,recipes,specialRates,dropPools,resolve,equippedLinks,fixedRecipes,
+  return {books,combat,levels,combinations,recipes,specialRates,dropPools,resolve,equippedLinks,fixedRecipes,schools,schoolOf,schoolName,schoolProgress,schoolEffect,
     bookIcon:id=>iconFor(books.get(id)),combatIcon:id=>iconFor(combat.get(id))};
 }
 const skillRules=createSkillRules(window.qingyunSkillTables);

@@ -7,6 +7,23 @@ namespace SoftKitty
     // The generated iterator suspends before confirmed-hit side effects. The skill host owns time and commits HP.
     public abstract class GeneratedDamageProgram
     {
+        // Generated programs are stateless. Every hit supplies its own Inputs to Calculate.
+        private static readonly Dictionary<string, Lazy<GeneratedDamageProgram>> programs =
+            new Dictionary<string, Lazy<GeneratedDamageProgram>>(StringComparer.Ordinal);
+
+        protected static void RegisterFactory(string id, Func<GeneratedDamageProgram> create)
+        {
+            // Editor load and entering Play Mode can both register the same module in one domain.
+            if (!programs.ContainsKey(id))
+                programs.Add(id, new Lazy<GeneratedDamageProgram>(create));
+        }
+
+        public static GeneratedDamageProgram Resolve(string id)
+        {
+            if (!string.IsNullOrEmpty(id) && programs.TryGetValue(id, out var program)) return program.Value;
+            throw new InvalidOperationException("结算模块未注册，请在工作台重新生成结算 C# 并等待编译：" + id);
+        }
+
         public enum Checkpoint { Confirmed, Miss, Commit }
         public abstract string Revision { get; }
         public abstract IEnumerator<Checkpoint> Calculate(Inputs input);

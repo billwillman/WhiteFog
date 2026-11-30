@@ -23,12 +23,13 @@ try {
   const sceneFraction=formal ? .60 : 1;
   const camera=makeBattleCamera(38,1-sceneFraction);
   let party=null;
+  const training=Object.assign(trainingRules.snapshot(trainingRules.initial()),formal&&embedded?JSON.parse(params.get('training')||'null'):null);
   const graphLevels=new Map(),nextReady=new Map();
   if(formal){
     await loadScript('battle-art/skill-tables.js');
     await Promise.all([loadScript('skill-rules.js'),loadScript('battle-art/encounters.js'),loadScript('battle-art/book-start.js')]);await loadScript('battle-parties.js');
     party=resolveBattleParty(encounter,skillRules,packages.map(p=>p.id),
-      embedded&&params.has('loadout')?JSON.parse(params.get('loadout')):null);
+      embedded&&params.has('loadout')?JSON.parse(params.get('loadout')):null,training.arts);
     bindLevels();
   }
   function bindLevels(){
@@ -47,7 +48,6 @@ try {
       graphLevels.set(p.id,levels[0]??1);
     }
   }
-  const training=Object.assign(trainingRules.snapshot(trainingRules.initial()),formal&&embedded?JSON.parse(params.get('training')||'null'):null);
   const art=window.localBattleArt,gl=canvas.getContext('webgl',{alpha:false,antialias:true});if(!gl)throw Error('设备无法建立 H5 图形上下文');
   const effects=new Map(),requests=new Map();
   const keyFor=(key,reversed)=>key+(reversed?'-back':'-front');
@@ -538,6 +538,11 @@ try {
     trainingLog('recovery',(training.breath?'行气诀':'平息云流')+' · 受冲击后 '+seconds+' 秒可再次出招',seconds);
   }
   function guardDamage(damage){
+    const reduced=Math.min(Math.max(0,damage-1),party?.directReduction??0);
+    if(reduced>0){
+      damage-=reduced;
+      trainingLog('schoolGuard','体修羁绊 · 主角抵消 '+reduced+' 点直接伤害',reduced);
+    }
     if(!ally||ally.stats.chp<=0||defenses.wards<=0||damage<=0)return damage;
     const blocked=Math.min(damage,training.ally==='adept'?3:5);
     ally.motion={name:'attack',start:time};defenses.wards--;wards.set(hero,time+.7);
@@ -551,7 +556,10 @@ try {
       if(ended||actor.stats.chp<=0)continue;
       if(!actor.dive&&time>=actor.nextDive){
         actor.nextDive=time+flock.diveInterval;
-        if(!defenses.seal&&training.arts?.includes('seal')){defenses.seal=true;trainingLog('seal','镇行符 · 封住 '+actor.name+' 的俯冲',1);continue;}
+        if(defenses.seal<1+party.extraDiveBlocks&&training.arts?.includes('seal')){
+          defenses.seal++;
+          trainingLog('seal','镇行符 · 封住第 '+defenses.seal+' 次'+actor.name+'俯冲',defenses.seal);continue;
+        }
         if(ally&&ally.stats.chp>0&&defenses.intercepts>0){
           defenses.intercepts--;
           ally.motion={name:'attack',start:time};
@@ -732,7 +740,7 @@ try {
     actor.guardDamage=party&&(escort||training.mainPath)?damage=>defendEnemy(actor,damage):null;
   }
   function resetDefenses(){
-    defenses={bead:training.bead===2?9:training.bead===1?5:0,guard:false,seal:false,substitute:false,rune:false,
+    defenses={bead:training.bead===2?9:training.bead===1?5:0,guard:false,seal:0,substitute:false,rune:false,
       wards:training.ally==='adept'?1:training.ally==='ward'?1+training.allyRank:0,
       intercepts:training.ally==='blade'?1+training.allyRank:0,intercepted:0};
   }
@@ -796,12 +804,19 @@ try {
       }
       if(formal){
         if(data.action==='board'&&begun&&!ended&&!party.fixedSkills){
-          const updated=resolveBattleParty(encounter,skillRules,packages.map(p=>p.id),data.loadout);
+          const arts=data.arts.filter(id=>training.learnedArts?.includes(id));
+          const updated=resolveBattleParty(encounter,skillRules,packages.map(p=>p.id),data.loadout,arts);
           for(const link of party.links)for(const [id,amount] of link.attribute||[])hero.stats['zszs.attr.'+id]-=amount;
           for(const link of updated.links)for(const [id,amount] of link.attribute||[]){
             const key='zszs.attr.'+id;hero.stats[key]=(hero.stats[key]||0)+amount;
           }
-          party=updated;bindLevels();training.arts=data.arts.filter(id=>training.learnedArts?.includes(id));
+          for(const entry of updated.schoolProgress){
+            const threshold=entry.tier?.count??0;
+            const previous=party.schoolProgress.find(candidate=>candidate.school.id===entry.school.id)?.tier?.count??0;
+            if(threshold!==previous)trainingLog('school-'+entry.school.id,entry.school.name+'羁绊 · '+
+              (threshold?threshold+' 招生效':'已解除'),threshold);
+          }
+          party=updated;bindLevels();training.arts=arts;
         }
         if(data.action==='cast')release(data.skill,false);
         return;

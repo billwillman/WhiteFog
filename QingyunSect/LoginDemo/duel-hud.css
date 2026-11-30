@@ -155,3 +155,6 @@ body.embedded main{width:100%;max-width:none}
 #overlay{z-index:1}
 .duel-heads,#training-cue{z-index:2}
 #field~footer,#field~header{z-index:3}
+
+#battle-books .martial-links{margin:0 0 .4em;padding:.25em .4em;background:#213432cc;color:#f4eac9;font-size:clamp(10px,2.45cqw,16px)}
+#battle-books .martial-books .martial-school{position:absolute;left:.15em;bottom:.15em;padding:.08em .2em;border-radius:.18em;background:#172527dc;color:#dff3e0;pointer-events:none;font:600 clamp(9px,2.1cqw,14px)/1.2 system-ui,sans-serif}

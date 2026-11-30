@@ -10,6 +10,15 @@ namespace Generated.SkillDamage
     {
         public override string Revision => "c4d1f4def8678411835af9686504a084d48b1fae5ac9a98766310e72c64957e4";
 
+#if UNITY_EDITOR
+        [UnityEditor.InitializeOnLoadMethod]
+#endif
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Register()
+        {
+            RegisterFactory("Generated.SkillDamage.DamageFlow_95ee0b9157c527c4ea3a225ec10be8ad_11400000", () => new DamageFlow_95ee0b9157c527c4ea3a225ec10be8ad_11400000());
+        }
+
         public override IEnumerator<Checkpoint> Calculate(Inputs input)
         {
             input.Base(BaseDamage(input));

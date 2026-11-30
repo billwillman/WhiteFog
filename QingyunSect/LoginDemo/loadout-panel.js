@@ -4,6 +4,10 @@ function makeLoadoutPanel(access,onPreview){
   const details=panel.querySelector('.loadout-details'),status=panel.querySelector('output');
   const orbs=document.createElement('div');orbs.className='backpack-grid';
   orbs.setAttribute('aria-label','可用武学经验珠');details.before(orbs);
+  const links=document.createElement('div');links.className='loadout-links';
+  slots.after(links);
+  const filters=document.createElement('div');filters.className='loadout-filters';choices.before(filters);
+  let schoolFilter='';
   const name=id=>trainingRules.arts[id]||skillRules.books.get(id)?.name;
   let bag,arts,selected,selectedOrb,busy=false,request=0;
 
@@ -25,7 +29,8 @@ function makeLoadoutPanel(access,onPreview){
     if(id)el.dataset.loadoutBook=id;
     el.setAttribute('aria-pressed',String(id!==0&&id===selected));
     const grade=showMartialBookGrade(el,skillRules.books.get(id),bag.books[id]?.rank);
-    const description=grade?label+' · '+grade:label;
+    const school=showMartialSchool(el,id);
+    const description=[label,school,grade].filter(Boolean).join(' · ');
     el.setAttribute('aria-label',slot===undefined?description:'上阵位 '+(slot+1)+'，'+description);
     const url=skillRules.bookIcon(id);
     if(url){
@@ -95,13 +100,28 @@ function makeLoadoutPanel(access,onPreview){
   }
   function render(){
     slots.replaceChildren();choices.replaceChildren();orbs.replaceChildren();details.replaceChildren();
+    filters.replaceChildren();links.replaceChildren();
     if(!bag)return;
     bag.slots.forEach((id,slot)=>slots.append(card(id,()=>{
       if(selected&&selected!==id)equip(selected,slot);
       else if(id)select(id);
     },slot)));
     const available=[...Object.keys(bag.books).map(Number).filter(id=>bag.books[id].count&&skillId(id)),...arts];
-    for(const id of available)choices.append(card(id,()=>select(id)));
+    const progress=skillRules.schoolProgress(bag.slots);
+    for(const entry of progress.filter(entry=>entry.count>0)){
+      const row=document.createElement('p');
+      row.textContent=martialSchoolStatus(entry);row.dataset.active=String(!!entry.tier);links.append(row);
+    }
+    const names=[...new Set(available.map(skillRules.schoolName))];
+    if(names.length>1){
+      for(const name of ['',...names]){
+        const tab=button(name||'全部',()=>{schoolFilter=name;selected=0;selectedOrb=null;render();});
+        tab.dataset.schoolFilter=name;
+        tab.setAttribute('aria-pressed',String(name===schoolFilter));filters.append(tab);
+      }
+    }
+    for(const id of available.filter(id=>!schoolFilter||skillRules.schoolName(id)===schoolFilter))
+      choices.append(card(id,()=>select(id)));
     for(const orb of makeMartialOrbCards(bag)){orb.disabled=busy;orbs.append(orb);}
     if(!selected)return;
     const id=selected,skill=skillId(id),slot=bag.slots.indexOf(id);
@@ -116,7 +136,9 @@ function makeLoadoutPanel(access,onPreview){
         cooldown===undefined?'':('冷却 '+cooldown/1000+' 秒')
       ].filter(Boolean).join(' · ');
     }else text.textContent=trainingRules.paths[id]?.detail||'剧情传授';
-    details.append(heading,text);
+    const bond=document.createElement('p');
+    bond.textContent=martialSchoolDetail(id,bag.slots);
+    details.append(heading,text,bond);
     const actions=document.createElement('div');
     if(info?.cost){
       const count=skillInventory.orbCount(bag,info.quality),quality=skillInventory.qualityName(info.quality);
@@ -138,7 +160,7 @@ function makeLoadoutPanel(access,onPreview){
   return {async open(){
     if(panel.open)return;
     const token=++request;
-    bag=null;selected=0;selectedOrb=null;status.textContent='正在读取…';render();panel.showModal();
+    bag=null;selected=0;selectedOrb=null;schoolFilter='';status.textContent='正在读取…';render();panel.showModal();
     try{
       const training=trainingRules.snapshot(await access());
       const saved=await skillInventory.readForBattle(training.learnedArts,training.previousArt);

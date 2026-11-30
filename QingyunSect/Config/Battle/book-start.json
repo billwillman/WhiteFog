@@ -79,6 +79,63 @@
         }
       }
     ],
-    "killBookChance": 25
+    "killBookChance": 25,
+    "schools": [
+      {
+        "id": "sword",
+        "name": "剑修",
+        "books": [
+          21020,
+          22030,
+          23020,
+          "sword"
+        ],
+        "tiers": [
+          {
+            "count": 2,
+            "damagePercent": 10
+          },
+          {
+            "count": 4,
+            "damagePercent": 20
+          }
+        ]
+      },
+      {
+        "id": "body",
+        "name": "体修",
+        "books": [
+          21010,
+          22020,
+          23040,
+          "body"
+        ],
+        "tiers": [
+          {
+            "count": 2,
+            "directReduction": 2
+          },
+          {
+            "count": 4,
+            "directReduction": 4
+          }
+        ]
+      },
+      {
+        "id": "talisman",
+        "name": "符修",
+        "books": [
+          "seal",
+          "substitute",
+          "erosion"
+        ],
+        "tiers": [
+          {
+            "count": 2,
+            "extraDiveBlocks": 1
+          }
+        ]
+      }
+    ]
   }
 }

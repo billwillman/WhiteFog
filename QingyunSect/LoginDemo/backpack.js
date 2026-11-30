@@ -42,7 +42,8 @@ function makeBackpack(){
       const name=document.createElement('span'),count=document.createElement('small');
       name.textContent=book(id).name;count.textContent='×'+item.count;card.append(name,count);
       const grade=showMartialBookGrade(card,book(id),item.rank);
-      card.setAttribute('aria-label',book(id).name+'，'+grade+'，'+item.count+' 本'+(bag.slots.includes(id)?'，已上阵':''));
+      const school=showMartialSchool(card,id);
+      card.setAttribute('aria-label',[book(id).name,school,grade,item.count+' 本',bag.slots.includes(id)?'已上阵':''].filter(Boolean).join('，'));
       if(bag.slots.includes(id))card.classList.add('equipped');
       grid.append(card);
     }
@@ -57,7 +58,7 @@ function makeBackpack(){
     detail.className='backpack-detail';
     const name=document.createElement('h3');
     name.textContent=book(selected).name+' · '+qualityName(book(selected).quality);
-    detail.append(name);
+    detail.append(name,note(martialSchoolDetail(selected,bag.slots)));
     if(bag.slots.includes(selected))detail.append(note('已上阵'));
     if(info){
       detail.append(note(info.rank?info.rank+' 重 · 伤害 +'+Math.round(info.power*100)+'%':'未升重'));

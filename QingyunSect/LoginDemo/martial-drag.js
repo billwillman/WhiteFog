@@ -38,6 +38,29 @@ function showMartialBookGrade(card,book,rank=0){
   return description;
 }
 
+function showMartialSchool(card,id){
+  if(!id)return '';
+  const name=skillRules.schoolName(id),badge=document.createElement('small');
+  badge.className='martial-school';badge.textContent=name;card.append(badge);
+  return name;
+}
+
+function martialSchoolStatus({school,count,tier,next},compact=false){
+  const progress=next?count+'/'+next.count+' 招':count+' 招';
+  if(!tier)return school.name+' '+progress+' · 未激活';
+  const active=school.name+' '+progress+' · '+tier.count+' 招已激活';
+  return compact?active:active+' · '+skillRules.schoolEffect(tier);
+}
+
+function martialSchoolDetail(id,slots){
+  const school=skillRules.schoolOf(id);
+  if(!school)return '通用功法';
+  const stats=skillRules.schoolProgress(slots).find(entry=>entry.school===school);
+  const names=school.books.filter(book=>book!==id).map(book=>skillRules.books.get(book)?.name??trainingRules.arts[book]);
+  return [martialSchoolStatus(stats),'同系：'+names.join('、'),
+    stats.next?'上阵 '+stats.next.count+' 招：'+skillRules.schoolEffect(stats.next):''].filter(Boolean).join('。');
+}
+
 function martialOrbGhost(card){
   const preview=document.createElement('span');
   preview.className=card.className;preview.dataset.orbQuality=card.dataset.orbQuality;

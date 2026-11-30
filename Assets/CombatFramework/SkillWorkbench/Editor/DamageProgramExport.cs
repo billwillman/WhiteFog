@@ -118,9 +118,16 @@ namespace SoftKitty
             string logic = body.AppendLine("        }").Append(methods).ToString().Replace("\r\n", "\n");
             using var hash = SHA256.Create();
             revision = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(logic))).Replace("-", "").ToLowerInvariant();
+            string className = ClassName(flow);
+            string key = DamageFormulaTree.Literal(Namespace + "." + className);
             return Header + "\nusing System.Collections.Generic;\nusing SoftKitty;\nusing UnityEngine;\n\nnamespace " + Namespace +
-                "\n{\n    [UnityEngine.Scripting.Preserve]\n    public sealed class " + ClassName(flow) +
-                " : GeneratedDamageProgram\n    {\n        public override string Revision => \"" + revision + "\";\n\n" + logic + "    }\n}\n";
+                "\n{\n    [UnityEngine.Scripting.Preserve]\n    public sealed class " + className +
+                " : GeneratedDamageProgram\n    {\n        public override string Revision => \"" + revision + "\";\n\n" +
+                "#if UNITY_EDITOR\n        [UnityEditor.InitializeOnLoadMethod]\n#endif\n" +
+                "        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]\n" +
+                "        private static void Register()\n        {\n" +
+                $"            RegisterFactory({key}, () => new {className}());\n" +
+                "        }\n\n" + logic + "    }\n}\n";
         }
 
         internal static string Generate(SkillDamageFlow flow)
@@ -275,9 +282,7 @@ namespace SoftKitty
                     string path = OutputFolder() + "/" + ClassName(flow) + ".cs";
                     if (!File.Exists(path) || File.ReadAllText(path).Replace("\r\n", "\n") != Source(flow, out _))
                         throw new BuildFailedException(flow.name + " 的结算源码与当前规则不一致，请在工作台重新生成 C#。");
-                    var type = TypeCache.GetTypesDerivedFrom<GeneratedDamageProgram>().FirstOrDefault(t => t.FullName == flow.generatedType);
-                    if (type == null) throw new BuildFailedException(flow.name + " 的结算 C# 尚未编译。");
-                    Check(flow, (GeneratedDamageProgram)Activator.CreateInstance(type));
+                    Check(flow, GeneratedDamageProgram.Resolve(flow.generatedType));
                 }
             }
         }

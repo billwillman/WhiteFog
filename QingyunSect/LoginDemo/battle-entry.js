@@ -92,9 +92,9 @@ function makeBattleEntry(art,onPracticeTrial) {
   const board=makeBattleBoard(bar,state=>{
     battleBag=state;
     const loadout=skillInventory.loadout(state);
-    const updated=resolveBattleParty(mode,skillRules,window.localBattleSkillIds,loadout);
-    party.player=updated.player;party.links=updated.links;
-    frame.contentWindow.postMessage({type:'qingyun-local-input',action:'board',loadout,arts:activeArts()},'*');
+    const arts=activeArts();
+    party=resolveBattleParty(mode,skillRules,window.localBattleSkillIds,loadout,arts);
+    frame.contentWindow.postMessage({type:'qingyun-local-input',action:'board',loadout,arts},'*');
     showSlots();
   });
   const activeArts=()=>battleBag?.slots.filter(id=>learnedArts.includes(id))||[];
@@ -107,7 +107,8 @@ function makeBattleEntry(art,onPracticeTrial) {
     const loadout=state?skillInventory.loadout(state):null;
     if(version!==requestVersion)throw Error('已退出战斗');
     let configuration=null;
-    try{if(which!=='skills')configuration=resolveBattleParty(which,skillRules,window.localBattleSkillIds||[],loadout);}
+    const equippedArts=state?.slots.filter(id=>arts.includes(id))??[];
+    try{if(which!=='skills')configuration=resolveBattleParty(which,skillRules,window.localBattleSkillIds||[],loadout,equippedArts);}
     catch(error){return Promise.reject(error);}
     let ids=configuration?[...configuration.player,...configuration.enemy].map(move=>move.id):
       (key?[key]:[...new Set(sourceEncounters.skills.casts.map(c=>c[1]))]).map(k=>sourceMoves[k].id);
@@ -123,7 +124,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     if(preparedKey===signature&&ready)return ready;
     entryCancel?.();
     preparedKey=signature;party=configuration;battleBag=state;learnedArts=arts;
-    const fightTraining={...training,arts:configuration?.fixedSkills?[]:activeArts()};
+    const fightTraining={...training,arts:configuration?.fixedSkills?[]:equippedArts};
     frame=document.createElement('iframe');frame.title='云端战斗';frame.className='battle-world';
     const trial=frame;
     ready=new Promise((resolve,reject)=>{
@@ -277,7 +278,9 @@ function makeBattleEntry(art,onPracticeTrial) {
       const enemy=mode==='skills'&&skill?.opponent;
       name.textContent=skill?(enemy?'敌方 · ':'')+skill.name:'';
       const grade=showMartialBookGrade(li,book,move?.rank);
-      const label=[skill?.name||trainingRules.arts[artId]||'空功法位',grade].filter(Boolean).join(' · ');
+      const school=(move?.book||artId)?skillRules.schoolName(move?.book||artId):'';
+      const label=[skill?.name||trainingRules.arts[artId]||'空功法位',grade,school].filter(Boolean).join(' · ');
+      li.title=label;
       button.textContent=artId?trainingRules.arts[artId]:skill&&icon.hidden?skill.name.slice(0,2):'';
       button.hidden=!editable()&&(mode!=='skills'||!skill);button.disabled=button.hidden;button.dataset.key=plan.slots[i]||'';
       button.setAttribute('aria-label',editable()?'上排第 '+(i+1)+' 格 · '+label:skill?(enemy?'敌方试放':'施放')+label:'空功法位');
