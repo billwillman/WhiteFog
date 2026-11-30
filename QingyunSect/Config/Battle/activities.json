@@ -1,0 +1,82 @@
+{
+  "lampSupply": {
+    "title": "巡灯补给",
+    "detail": "击退第二座灯桩附近的雾鸢。",
+    "requirement": "完成第二章巡灯交差后开放。",
+    "reward": {
+      "cultivation": 10,
+      "pages": 1
+    },
+    "stage": "2-2b",
+    "milestone": "lampsDone",
+    "daily": true
+  },
+  "marrowEscort": {
+    "title": "采髓护运",
+    "detail": "打过两波雾鸢，把采髓尾车送出云路。",
+    "requirement": "完成第三章尾车交差后开放。",
+    "reward": {
+      "cultivation": 12,
+      "marrow": 2
+    },
+    "stage": "3-2",
+    "milestone": "delivery",
+    "daily": true
+  },
+  "gatePatrol": {
+    "title": "云关挑战",
+    "detail": "重返已通关的阵契路线，守护阵舟或抢下阵眼。",
+    "requirement": "通关 5-2 阵契差事后开放。",
+    "reward": {
+      "cultivation": 15,
+      "sand": 1
+    },
+    "stage": "5-2",
+    "daily": true
+  },
+  "tower1": {
+    "title": "历练塔 · 第一层",
+    "detail": "击退雾鸢。俯冲可用镇行符或巡山剑修拦截。",
+    "requirement": "正式入门后开放。",
+    "reward": {
+      "cultivation": 20,
+      "pages": 1
+    },
+    "encounter": "tower1",
+    "milestone": "innerEntered"
+  },
+  "tower2": {
+    "title": "历练塔 · 第二层",
+    "detail": "击败震地石傀。定风珠或护脉可抵挡重击。",
+    "requirement": "领取第一层首通奖励后开放。",
+    "reward": {
+      "cultivation": 25,
+      "sand": 1
+    },
+    "encounter": "tower2",
+    "previous": "tower1"
+  },
+  "tower3": {
+    "title": "历练塔 · 第三层",
+    "detail": "限时破盾并守住阵眼，击败守塔石傀。",
+    "requirement": "领取第二层首通奖励后开放。",
+    "reward": {
+      "cultivation": 35,
+      "marrow": 2
+    },
+    "encounter": "tower3",
+    "previous": "tower2"
+  },
+  "thunderGlen": {
+    "title": "雷云秘境 · 采髓",
+    "detail": "穿过雷云中的雾鸢群与石傀，带回养剑材料。",
+    "requirement": "筑基后开放。",
+    "reward": {
+      "cultivation": 18,
+      "marrow": 2
+    },
+    "encounter": "thunderGlen",
+    "realm": 4,
+    "daily": true
+  }
+}

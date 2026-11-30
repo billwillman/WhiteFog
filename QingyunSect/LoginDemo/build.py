@@ -300,9 +300,24 @@ def main():
             if not stage or stage in seen or not encounters or any(key not in party for key in encounters):
                 raise ValueError(f'章节战斗配置无效 {task}')
             seen.add(stage)
+    activities = json.loads((HERE.parent/'Config/Battle/activities.json').read_text(encoding='utf8'))
+    for key, entry in activities.items():
+        if ('stage' in entry) == ('encounter' in entry) or (
+            entry.get('encounter') not in party and entry.get('stage') not in seen
+        ):
+            raise ValueError(f'活动战斗未配置 {key}')
+        if 'previous' in entry and entry['previous'] not in activities:
+            raise ValueError(f'活动前置项未配置 {key}')
     start = json.loads((HERE.parent/'Config/Battle/book-start.json').read_text(encoding='utf8'))
+    for tier in start['progression']['idleTiers']:
+        encounters = tier.get('routeEncounters', {}).values() if 'routeEncounters' in tier else (tier.get('encounter'),)
+        if tier['stage'] not in seen or not encounters or any(
+            not party.get(key, {}).get('endless') or len(party[key].get('waves', [])) < 2 for key in encounters
+        ):
+            raise ValueError(f'章节挂机战斗未配置 {tier["stage"]}')
     (HERE/'battle-art/book-start.js').write_text('window.qingyunBookStart = '+compact(start)+';\n', encoding='utf8')
-    (HERE/'battle-art/encounters.js').write_text('window.qingyunBattleParties = '+compact(party)+';\nwindow.qingyunChapterTasks = '+compact(tasks)+';\n',encoding='utf8')
+    (HERE/'battle-art/encounters.js').write_text('window.qingyunBattleParties = '+compact(party)+';\nwindow.qingyunChapterTasks = '+compact(tasks)+
+        ';\nwindow.qingyunActivities = '+compact(activities)+';\n',encoding='utf8')
     rig = skeleton()
     (HERE/'rider.json').write_text(compact(rig),encoding='utf-8')
     w,h = Image.open(HERE/'rider.png').size

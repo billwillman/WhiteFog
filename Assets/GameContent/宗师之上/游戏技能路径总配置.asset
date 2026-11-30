@@ -86,6 +86,68 @@ MonoBehaviour:
     opponent: 1
     file: local-wooden-swordsman.js
     binding: localWoodenSwordsman
+  - model: {fileID: 4312856637027976540, guid: 9feb79fb3998f824286f81f6377468ac, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - Bip001 Pelvis
+    - root
+    - vfx_p_hit
+    - "\u91CE\u72D7\u6280\u80FD\u62D6\u5C3E\u6302\u70B9"
+    animations:
+    - {fileID: 7400000, guid: 8ae45a8c15bd60d4bba679a4e68c4b1f, type: 2}
+    - {fileID: 7400000, guid: 9dea0386a7c438849b1c17a02d46074b, type: 2}
+    - {fileID: 7400000, guid: fc360ed4eee62fe4ba2c42a0c594c92b, type: 2}
+    - {fileID: 7400000, guid: ae5cdd0c5e4818246a7ecbd5c454f3f8, type: 2}
+    opponent: 1
+    file: enemy-WildDog.js
+    binding: battleWildDog
+  - model: {fileID: 4998489664076412174, guid: 44fb10aaf5de289439fe8956471e71c9, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - vfx_weapon01
+    animations:
+    - {fileID: 7400000, guid: c19ea2b14a66d1149881d701f647d6d2, type: 2}
+    - {fileID: 7400000, guid: c321ecc9901e2634eb01cbfb9b8afc4f, type: 2}
+    - {fileID: 7400000, guid: 5985918eee40fd243907ec814f83e0b3, type: 2}
+    opponent: 1
+    file: enemy-BoarKing.js
+    binding: battleBoarKing
+  - model: {fileID: 8447129661785946667, guid: a41524e454a183f42bb3ca841f8e176e, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - vfx_weapon01
+    animations:
+    - {fileID: 7400000, guid: ae495ff493eb82a4eb6779467c3ac7a6, type: 2}
+    - {fileID: 7400000, guid: 48c5970475976284c822a65bac3b8f1e, type: 2}
+    - {fileID: 7400000, guid: 65dca03baad573b439e9f43d89af7bb9, type: 2}
+    opponent: 1
+    file: enemy-GoldenJadeRabbit.js
+    binding: battleGoldenJadeRabbit
+  - model: {fileID: 3989573766209532653, guid: a1b0de7ac5d29d24cbec3c07e578016a, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - vfx_weapon01
+    animations:
+    - {fileID: 7400000, guid: c19ea2b14a66d1149881d701f647d6d2, type: 2}
+    - {fileID: 7400000, guid: c321ecc9901e2634eb01cbfb9b8afc4f, type: 2}
+    - {fileID: 7400000, guid: 5985918eee40fd243907ec814f83e0b3, type: 2}
+    opponent: 1
+    file: enemy-BoarKingBoss.js
+    binding: battleBoarKingBoss
   sceneActorFile: local-flying-target.js
   sceneActorBinding: localFlyingTarget
   bakeDiffuseShader: {fileID: 4800000, guid: 562f687e4a376ca41b5b9125b686bc86, type: 3}

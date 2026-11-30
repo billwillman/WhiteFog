@@ -16,6 +16,8 @@ public sealed class SkillPreviewTrial : MonoBehaviour
     }
 
 #if UNITY_EDITOR
+    public EntityComponent OpponentSlot { get; private set; }
+
     private readonly HashSet<GameObject> spawned = new HashSet<GameObject>();
 
     public static void BeginQuickPreview(EntityComponent hero, EntityComponent opponent)
@@ -30,6 +32,7 @@ public sealed class SkillPreviewTrial : MonoBehaviour
             throw new System.InvalidOperationException("快速试放的双方均需绑定有效的 MCC 实体。");
         if (!hero.TryGetComponent<SkillPreviewTrial>(out var trial))
             trial = hero.gameObject.AddComponent<SkillPreviewTrial>();
+        trial.OpponentSlot = opponent;
         SkillPlayback.TemporaryObjectCreated -= trial.Track;
         foreach (var obj in trial.spawned)
         {

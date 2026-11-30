@@ -37,6 +37,22 @@ function makeJourneyPanel(access,sections){
     }catch(error){status.textContent=error.message;}
     finally{busy=false;updateClaim();}
   }
+  async function claimDuty(id){
+    if(busy)return;
+    busy=true;
+    status.textContent='正在交差…';
+    render();
+    try{
+      state=await access('claimActivity',id);
+      status.textContent='已交差 · '+trainingRules.rewardText(state.activityReceipt);
+    }catch(error){
+      status.textContent=error.message;
+      state=await access().catch(()=>state);
+    }finally{
+      busy=false;
+      render();
+    }
+  }
   function render(){
     content.replaceChildren();
     if(kind==='chapters'){
@@ -51,8 +67,10 @@ function makeJourneyPanel(access,sections){
         updateClaim();
       }else card('挂机收益','首次通关 1-3「雾里有灯」后开始累计。');
     }
-    for(const entry of sections[kind](state))
-      card(entry.title,entry.detail,entry.label,entry.run&&(()=>navigate(entry.run)));
+    for(const entry of sections[kind](state)){
+      const run=entry.action?()=>claimDuty(entry.action):entry.run&&(()=>navigate(entry.run));
+      card(entry.title,entry.detail,entry.label,busy?null:run);
+    }
   }
   close.onclick=()=>{if(!busy)panel.close();};
   panel.addEventListener('cancel',event=>{if(busy)event.preventDefault();});

@@ -51,9 +51,12 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
     nav.hidden=!!prompt;
     content.replaceChildren();
     if(tab==='practice'){
-      if(allowsItem('realm')&&(s.realm===2||has('lampsDone'))){
-        row(s.realm===1?'炼气一层':'炼气二层',s.realm===1?'消耗 30 修为突破。':'气血上限 +10，攻击 +1。',
-          s.realm===1?[action('突破二层','breakthrough',null,s.cultivation<trainingRules.breakthroughCost)]:[]);
+      if(allowsItem('realm')&&(s.realm>1||has('lampsDone'))){
+        const current=trainingRules.realmInfo(s),next=trainingRules.breakthrough(s);
+        const details='气血上限 +'+current.hp+'，攻击 +'+current.attack+'。';
+        const condition=next?(next.open?'消耗 '+next.cost+' 修为可晋入'+next.name+'。':'晋入'+next.name+'前，先'+next.requirement+'。'):'';
+        const label=s.realm===1?'突破二层':'突破至'+next?.name;
+        row(current.name,details+condition,next?.open?[action(label,'breakthrough',null,s.cultivation<next.cost)]:[]);
       }
       if(allowsItem('meditate')&&has('outerCourt')){
         const n=trainingRules.meditation(s,Date.now());
@@ -114,8 +117,9 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
         const note=id==='blade'?'每战拦下前 '+charges+' 次雾鸢俯冲。':id==='ward'?'每战前 '+charges+' 次受击为主角各挡 5 点伤害。':'每战首次受击为主角挡 3 点伤害。';
         const buttons=[];
         if(allowsItem('ally'))buttons.push(s.ally===id?action('休整','ally',''):action('设为同行','ally',id));
-        const canTeach=allowsItem('teach')&&recruited&&unlocked.companionTraining&&!s.allyRank;
-        if(canTeach)buttons.push(action('用 1 份伙伴心得指点','teach',null,!s.pages));
+        const cost=trainingRules.lessonCost(s);
+        const canTeach=allowsItem('teach')&&recruited&&unlocked.companionTraining&&cost&&(!prompt||!s.allyRank);
+        if(canTeach)buttons.push(action('用 '+cost+' 份伙伴心得指点','teach',null,s.pages<cost));
         const entry=row(trainingRules.companions[id]+(s.ally===id?' · 同行':''),note+(canTeach?' 指点后每战多生效一次。':''),buttons);
         const portrait=new Image();portrait.src='battle-art/pet-'+id+'.webp';portrait.alt='';portrait.className='partner-portrait';entry.prepend(portrait);
       }
@@ -128,7 +132,8 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
       if(gateArt&&allowsItem(gateArt.id))row(gateArt.name+' · 已学会',gateArt.detail+' 在战斗中移到上排生效。');
       if(allowsItem('mirror')&&has('mirrorReceived')){
         const controls=!s.mirrorEquipped||!prompt?[action(s.mirrorEquipped?'卸下':'佩戴','mirror',!s.mirrorEquipped)]:[];
-        row('照隙镜'+(s.mirrorEquipped?' · 已佩戴':''),'每战首次遇到云盾时，先削去最多 '+trainingRules.mirrorCut+' 点护盾。与定风珠共用一个法宝位。',controls);
+        if(!prompt&&!s.mirrorRank)controls.push(action('用 1 灵砂温养照隙镜','polishMirror',null,!s.sand));
+        row('照隙镜'+(s.mirrorEquipped?' · 已佩戴':''),'每战首次遇到云盾时，先削去最多 '+trainingRules.mirrorStrength(s)+' 点护盾。与定风珠共用一个法宝位。',controls);
       }
       if(has('stoneRoad')){
         if(allowsItem('bead')){
@@ -144,8 +149,15 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
         }
       }
       if(allowsItem('sword')&&has('delivery')){
-        row('本命飞剑'+(s.swordRank?' · 已温养':''),s.swordRank?'温养使攻击提高 2 点，可去剑坪试剑。':'温养一次提高 2 点攻击。',
-          !s.swordRank?[action('用 1 云髓温养','temper',null,!s.marrow)]:[]);
+        const cost=trainingRules.swordCost(s);
+        const controls=cost&&(!prompt||!s.swordRank)?[action('用 '+cost+' 云髓温养','temper',null,s.marrow<cost)]:[];
+        const rank=s.swordRank===1?' · 已温养':s.swordRank?' · 温养 '+s.swordRank+' 重':'';
+        row('本命飞剑'+rank,s.swordRank?'温养已提高 '+2*s.swordRank+' 点攻击，可去剑坪试剑。':'温养一次提高 2 点攻击。',controls);
+        if(!prompt&&s.realm===4&&s.swordRank){
+          const runeCost=trainingRules.runeCost;
+          row('破势铭纹'+(s.rune?' · 已刻印':''),'每战首次攻击带盾目标时，额外削去最多 '+trainingRules.runeCut+' 点云盾。',
+            s.rune?[]:[action('用 '+runeCost+' 云髓刻印','etchRune',null,s.marrow<runeCost)]);
+        }
       }
     }
   }

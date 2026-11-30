@@ -351,5 +351,511 @@
         }
       }
     ]
+  },
+  "tower1": {
+    "heading": "历练塔",
+    "title": "第一层 · 迎风",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 28,
+          "attack": 12,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": -1.2,
+              "z": 0,
+              "firstDive": 2.0
+            },
+            {
+              "x": 1.2,
+              "z": 0.1,
+              "firstDive": 3.5
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "tower2": {
+    "heading": "历练塔",
+    "title": "第二层 · 震地",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "waves": [
+      {
+        "enemyModel": "震地石傀",
+        "enemySkills": [],
+        "health": 64,
+        "attack": 16,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
+  },
+  "tower3": {
+    "heading": "历练塔",
+    "title": "第三层 · 破云盾",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "waves": [
+      {
+        "enemyModel": "守塔石傀",
+        "enemySkills": [],
+        "health": 78,
+        "attack": 16,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ],
+    "escort": {
+      "label": "阵眼",
+      "hp": 52,
+      "shield": 32,
+      "strikeDamage": 9,
+      "timeLimit": 38
+    }
+  },
+  "thunderGlen": {
+    "heading": "雷云秘境",
+    "title": "雷云采髓",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 36,
+          "attack": 15,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": 0,
+              "z": 0,
+              "firstDive": 2.1
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "雷云石傀",
+        "enemySkills": [],
+        "health": 71,
+        "attack": 17,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ],
+    "escort": {
+      "label": "采髓舟",
+      "hp": 50,
+      "shield": 36,
+      "shieldWave": 2,
+      "strikeDamage": 8,
+      "diveDamage": 6
+    }
+  },
+  "idleFerry": {
+    "heading": "章节挂机",
+    "title": "旧渡云路",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "endless": true,
+    "dropQuality": 1,
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 21,
+          "attack": 10,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": 0,
+              "z": 0,
+              "firstDive": 2.2
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 21,
+          "attack": 10,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": -1.2,
+              "z": 0,
+              "firstDive": 2.2
+            },
+            {
+              "x": 1.2,
+              "z": 0.1,
+              "firstDive": 3.8
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "巡路石傀",
+        "enemySkills": [],
+        "health": 36,
+        "attack": 12,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
+  },
+  "idleLamp": {
+    "heading": "章节挂机",
+    "title": "巡灯云路",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "endless": true,
+    "dropQuality": 1,
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 25,
+          "attack": 11,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": -1.2,
+              "z": 0,
+              "firstDive": 2.2
+            },
+            {
+              "x": 1.2,
+              "z": 0.1,
+              "firstDive": 3.8
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "拦路石傀",
+        "enemySkills": [],
+        "health": 42,
+        "attack": 13,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      },
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 29,
+          "attack": 12,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": 0,
+              "z": 0,
+              "firstDive": 2.2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "idleCart": {
+    "heading": "章节挂机",
+    "title": "采髓云路",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "endless": true,
+    "dropQuality": 2,
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 28,
+          "attack": 12,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": 0,
+              "z": 0,
+              "firstDive": 2.2
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 29,
+          "attack": 12,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": -1.2,
+              "z": 0,
+              "firstDive": 2.2
+            },
+            {
+              "x": 1.2,
+              "z": 0.1,
+              "firstDive": 3.8
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "截车石傀",
+        "enemySkills": [],
+        "health": 50,
+        "attack": 14,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
+  },
+  "idlePublic": {
+    "heading": "章节挂机",
+    "title": "公渡云路",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "endless": true,
+    "dropQuality": 2,
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 32,
+          "attack": 12,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": 0,
+              "z": 0,
+              "firstDive": 2.2
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 30,
+          "attack": 13,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": -1.2,
+              "z": 0,
+              "firstDive": 2.2
+            },
+            {
+              "x": 1.2,
+              "z": 0.1,
+              "firstDive": 3.8
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "冲阵石傀",
+        "enemySkills": [],
+        "health": 57,
+        "attack": 14,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
+  },
+  "idleHidden": {
+    "heading": "章节挂机",
+    "title": "隐渡云路",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "endless": true,
+    "dropQuality": 2,
+    "waves": [
+      {
+        "enemyModel": "巡阵石傀",
+        "enemySkills": [],
+        "health": 44,
+        "attack": 13,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      },
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 30,
+          "attack": 13,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": -1.2,
+              "z": 0,
+              "firstDive": 2.2
+            },
+            {
+              "x": 1.2,
+              "z": 0.1,
+              "firstDive": 3.8
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "守阵石傀",
+        "enemySkills": [],
+        "health": 57,
+        "attack": 14,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
+  },
+  "mountainHunt": {
+    "heading": "山野历练",
+    "title": "山野历练",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "waves": [
+      {
+        "enemyModel": "野狗",
+        "enemySkills": [
+          200121,
+          200120
+        ],
+        "health": 21,
+        "attack": 7
+      },
+      {
+        "enemyModel": "野猪王",
+        "enemySkills": [
+          201010
+        ],
+        "health": 28,
+        "attack": 8
+      },
+      {
+        "enemyModel": "金莲玉兔",
+        "enemySkills": [
+          206260
+        ],
+        "health": 21,
+        "attack": 7
+      }
+    ]
   }
 }

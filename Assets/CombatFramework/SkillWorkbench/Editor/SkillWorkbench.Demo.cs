@@ -420,8 +420,10 @@ namespace SoftKitty
                 demoQueued = false;
                 var actors = SceneManager.GetActiveScene().GetRootGameObjects()
                     .SelectMany(go => go.GetComponentsInChildren<EntityComponent>(true)).ToArray();
-                var hero = actors.FirstOrDefault(e => e.uid == GameSkillPaths.Current?.friendlyUid);
-                var monster = actors.FirstOrDefault(e => e.uid == GameSkillPaths.Current?.enemyUid);
+                // Applying a trial template changes the actor UID. Reuse the scene slots on replay.
+                var trial = actors.Select(e => e.GetComponent<SkillPreviewTrial>()).FirstOrDefault(t => t && t.OpponentSlot);
+                var hero = trial ? trial.GetComponent<EntityComponent>() : actors.FirstOrDefault(e => e.uid == GameSkillPaths.Current?.friendlyUid);
+                var monster = trial ? trial.OpponentSlot : actors.FirstOrDefault(e => e.uid == GameSkillPaths.Current?.enemyUid);
                 if (!hero || !monster || hero.mData == null || monster.mData == null)
                     demoResult = "请检查总配置中的友方、敌方实体 UID，以及预览场景上的实体。";
                 else

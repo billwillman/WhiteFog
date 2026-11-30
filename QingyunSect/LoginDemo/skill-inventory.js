@@ -228,18 +228,28 @@ const skillInventory=(()=>{
   async function cultivate(action,pick){
     const {states:[bag,state],result}=await withProgress((bag,state,now)=>{
       if(action==='claimBooks')return idleReward(bag,state);
+      if(action==='finishActivity')return trainingRules.finishActivity(state,pick,now);
+      if(action==='claimActivity')return trainingRules.claimActivity(state,pick);
       if(action==='breath'){
         if(orbs(bag,1)<1)throw Error('需要 1 颗一品武学经验珠');
         trainingRules.change(state,action,pick,now);
         addOrbs(bag,1,-1);
       }else if(action)trainingRules.change(state,action,pick,now);
     });
-    return {...state,martial:{orbs:orbs(bag,1),idle:idleOffer(bag),receipt:result}};
+    return {...state,activityReceipt:action==='finishActivity'||action==='claimActivity'?result:undefined,
+      martial:{orbs:orbs(bag,1),idle:idleOffer(bag),receipt:action==='claimBooks'?result:undefined}};
+  }
+  async function killDrop(quality){
+    const pool=unlockedBooks.filter(id=>skillRules.books.get(id).quality===quality);
+    if(!pool.length||random(100)>=config.killBookChance)return null;
+    const book=pool[random(pool.length)];
+    await transact(state=>addBook(state,book));
+    return book;
   }
   async function claimIdle(){
     const {states:[state],result}=await withProgress(idleReward);
     return {state,receipt:result};
   }
   return {read:()=>transact(),craft,arrange,spare,readForBattle,check,loadout,training,cultivate,reset,
-    unlockedBooks,qualityName,orbQualities,orbCount:orbs,mergeOrbs,rankInfo,feed,idleOffer,claimIdle,config};
+    unlockedBooks,qualityName,orbQualities,orbCount:orbs,mergeOrbs,rankInfo,feed,idleOffer,claimIdle,killDrop,config};
 })();

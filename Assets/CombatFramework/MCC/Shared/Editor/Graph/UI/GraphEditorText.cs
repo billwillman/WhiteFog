@@ -31,6 +31,7 @@ namespace SoftKitty
             { "RedirectProjectile", "改变当前投射物目标" },
             { "SelectTarget", "选择目标" },
             { "SetUnitTag", "设置 Unit 标签" },
+            { "Flash", "闪亮" },
             { "CheckUnitTag", "判断 Unit 标签" },
             { "SelectedTarget", "上游选出的目标" },
             { "NextCastTarget", "投射物名单中的下一目标" },

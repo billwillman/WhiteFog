@@ -46,10 +46,13 @@ public static class LocalBattleActorExport
         }
     }
 
-    internal static string MotionAsset(AnimationClip clip, bool enemy)
+    private static bool UsesRig(OriginalSkillGraph skill, GameSkillPaths.ActorBake rig) =>
+        rig.opponent == skill.previewAsOpponent && (!rig.opponent || rig.model == skill.previewEnemy);
+
+    internal static string MotionAsset(AnimationClip clip, OriginalSkillGraph skill)
     {
         var rigs = GameSkillPaths.Current?.actorBakes;
-        if (rigs != null && rigs.Any(r => r.opponent == enemy && r.animations != null && r.animations.Contains(clip))) return "";
+        if (skill && rigs != null && rigs.Any(r => UsesRig(skill, r) && r.animations != null && r.animations.Contains(clip))) return "";
         return AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(clip));
     }
 
@@ -61,7 +64,7 @@ public static class LocalBattleActorExport
         var library = GameSkillPaths.Find("t:OriginalSkillGraph", config.skillFolder)
             .Select(id => AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(id))).ToArray();
         foreach (var rig in config.actorBakes)
-            Bake(rig, library.Where(g => g.previewAsOpponent == rig.opponent));
+            Bake(rig, library.Where(g => UsesRig(g, rig)));
         if (config.previewScene && !string.IsNullOrWhiteSpace(config.sceneActorFile)) BakeFlyingTarget();
     }
 
@@ -100,7 +103,7 @@ public static class LocalBattleActorExport
             var clips = rig.animations.AsEnumerable()
                 .Concat(skills.SelectMany(graph => graph.RootSet.Actions.Where(action => action.ClassName == "Animation")
                     .Select(action => SoftKitty.SkillMotion.For(action, graph).clip)).Where(clip => clip)).Distinct();
-            WriteRig(root, hero, anchors, weapons, clips, clip => MotionAsset(clip, rig.opponent), rig.file, rig.binding, 24);
+            WriteRig(root, hero, anchors, weapons, clips, clip => rig.animations.Contains(clip) ? "" : AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(clip)), rig.file, rig.binding, 24);
         } finally { UnityEngine.Object.DestroyImmediate(root); }
     }
 

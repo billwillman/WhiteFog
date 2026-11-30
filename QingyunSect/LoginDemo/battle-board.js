@@ -4,7 +4,7 @@ function makeBattleBoard(bar,onChange){
   const actions=shelf.querySelector('.martial-actions'),idle=shelf.querySelector('.martial-idle');
   const quality=skillInventory.qualityName;
   const name=id=>trainingRules.arts[id]||skillRules.books.get(id)?.name||'';
-  let bag,arts=[],selected=null,busy=false,session=0,timer;
+  let bag,arts=[],selected=null,busy=false,session=0,timer,pendingDrop=null;
   function readCell(target){
     const orb=target?.closest('[data-orb-quality]');
     if(orb&&list.contains(orb))return {orbQuality:+orb.dataset.orbQuality,element:orb};
@@ -95,6 +95,11 @@ function makeBattleBoard(bar,onChange){
     if(!bag||document.hidden)return;
     const offer=skillInventory.idleOffer(bag);
     idle.textContent=offer?offer.tier.stage+' 档挂机 · '+(offer.ticks?'领取中':offer.seconds+' 秒'):'首通 1-3 开启挂机';
+    if(!busy&&!drag.active&&pendingDrop!==null){
+      const book=pendingDrop;pendingDrop=null;
+      update(async()=>({state:await skillInventory.read(),text:'击败敌人 · 获得 '+name(book)+'。'}),true);
+      return;
+    }
     if(!drag.active&&(start||offer?.ticks))update(async()=>{
       const {state,receipt}=await skillInventory.claimIdle();
       return {state,text:receipt.cultivation?'挂机获得 '+receipt.cultivation+' 修为、'+receipt.books+' 本书、'+receipt.orbs+' 颗经验珠。':''};
@@ -140,9 +145,18 @@ function makeBattleBoard(bar,onChange){
   });
   function close(){
     session++;clearInterval(timer);
-    bag=null;drag.cancel();selected=null;busy=false;shelf.hidden=true;
+    bag=null;drag.cancel();selected=null;pendingDrop=null;busy=false;shelf.hidden=true;
   }
   return {open(state,learned){
     close();bag=state;arts=learned;shelf.hidden=false;draw();tick(true);timer=setInterval(tick,1000);
-  },close};
+  },close,async defeated(quality){
+    const token=session;
+    try{
+      const book=await skillInventory.killDrop(quality);
+      if(token===session&&book){
+        pendingDrop=book;
+        tick();
+      }
+    }catch(error){if(token===session)notice.textContent=error.message;}
+  }};
 }

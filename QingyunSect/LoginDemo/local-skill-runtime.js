@@ -284,7 +284,9 @@ function create(pkg, actors, notify=()=>{}) {
           const loss=target.guardDamage?target.guardDamage(amount):amount;
           target.stats.chp=Math.fround(Math.max(0,before-loss));
           if(shield)target.shield-=shield;
-          emit('hit',c,n,{sourceNode:c.sourceNode,projectileNode:c.projectileNode,target:target.id,segment:n.segment,loss:before-target.stats.chp,shield,hp:target.stats.chp});break;
+          emit('hit',c,n,{sourceNode:c.sourceNode,projectileNode:c.projectileNode,target:target.id,segment:n.segment,loss:before-target.stats.chp,shield,hp:target.stats.chp});
+          if(n.outputs.length)dispatchContact(g,n,c,target,null,localPoint(target,target.hurtCenter));
+          break;
         }
         default:throw Error('不支持的结算环节 '+s.kind);
       }
@@ -535,6 +537,11 @@ function create(pkg, actors, notify=()=>{}) {
           const i=tags.findIndex(t=>t?.startsWith(slot));
           if(i<0)tags.push(key);else tags[i]=key;
         }
+        return;
+      }
+      case 'Flash':{
+        const actor=entity(g,links(n,1)[0],c);
+        if(actor&&n.value>=0)emit('flash',c,n,{actor,target:actor.id,duration:n.value||.15});
         return;
       }
       case 'Effect':playEffect(g,n,c);return;

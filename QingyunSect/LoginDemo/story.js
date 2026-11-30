@@ -53,7 +53,7 @@ const firstChapter=(()=>{
   const mapMenu=$('map-menu');
   const mapItems={修行:'practice',功法:'books',背包:'books',伙伴:'partners'};
   function updateMap(s){
-    document.querySelector('.identity b').textContent=s.realm===2?'炼气二层':'炼气一层';
+    document.querySelector('.identity b').textContent=trainingRules.realmInfo(s).name;
     const identity=s.claimed.includes('innerEntered')?'内门弟子':
       s.claimed.includes('innerRecommendationChecked')?'外门弟子 · 举荐已交验':
       s.claimed.includes('innerRecommendation')?'外门弟子 · 已获内门举荐':'外门弟子';
@@ -131,30 +131,56 @@ const firstChapter=(()=>{
     const returnLabel=panel==='chapters'?'返回章节':panel==='activities'?'返回活动':undefined;
     battle.show(replayEncounter(stage),null,{farm:{challengeNext},returnLabel});
   }
-  function chapterCards(){
+  function chapterCards(state){
+    const tier=state.martial?.idle?.tier;
+    const encounter=tier?.encounter??tier?.routeEncounters?.[firstClears[tier.stage]?.route];
     const current={title:'主线进度',detail:$('task').textContent,label:'继续主线',run:()=>visit(tasks[progress].place)};
     const cleared=battleStages.filter(replayEncounter).map(stage=>({
       title:stage.stageId+' · '+battleParties[replayEncounter(stage)].title,
       detail:'已通关，可重打。',
       label:'重打本关',run:()=>replayStage(stage,'chapters')
     }));
-    return [current,...cleared];
+    const cards=[];
+    if(encounter)cards.push({
+      title:tier.stage+' · '+battleParties[encounter].title,
+      detail:'连续轮换三波敌人。可在战中合书和升重，也可以随时返回章节。',
+      label:'进入挂机战场',run:()=>openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回章节'}),
+        false,false,undefined,{panel:'chapters'})
+    });
+    if(progress+1<tasks.length)cards.push(current);
+    return [...cards,...cleared];
   }
-  function activityBattle(encounter){
-    openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
+  function activityBattle(encounter,onResult){
+    openBattle(encounter,()=>battle.show(encounter,null,{onResult,returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
   }
   function activityCards(state){
     const practice=trainingRules.unlocks(state).practice;
-    const gate=battleStages.find(stage=>stage.stageId==='5-2');
-    const gateEncounter=replayEncounter(gate);
+    const duties=Object.entries(trainingRules.activities).map(([id,entry])=>{
+      const status=trainingRules.activityStatus(state,id);
+      const when=entry.daily?'每日可交差一次':'首通奖励';
+      const detail=status==='locked'?entry.requirement:entry.detail+' '+when+' · '+trainingRules.rewardText(entry.reward)+'。';
+      const label={available:'接差并前往',pending:'交差领赏',claimed:'已领赏',locked:'未开放'}[status];
+      return {title:entry.title,detail,label,action:status==='pending'?id:null,
+        run:status==='available'?()=>startDuty(id,entry):null};
+    });
     return [
       {title:'剑坪试招',detail:practice?'外院剑坪，与木人对练，查看实际出招和扣血。':'完成 1-4「舟头定息」后开放。',
         label:practice?'试打木人':'未开放',run:practice?()=>activityBattle('yard'):null},
+      {title:'山野历练',detail:'依次挑战野狗、野猪王和金莲玉兔。',label:'进入历练',run:()=>activityBattle('mountainHunt')},
       {title:'古道切磋',detail:'在古道挑战独臂木侠，试一试当前上阵的武学。',label:'前往古道',run:()=>activityBattle('duel')},
-      {title:'云关挑战',detail:gateEncounter?'重打已通关的阵契路线。':'通关 5-2 阵契差事后开放。',
-        label:gateEncounter?'前往云关':'未开放',run:gateEncounter?()=>replayStage(gate,'activities'):null},
-      {title:'历练塔',detail:'逐层挑战。',label:'筹备中'}
+      ...duties
     ];
+  }
+  function startDuty(id,entry){
+    const stage=entry.stage&&battleStages.find(candidate=>candidate.stageId===entry.stage);
+    const encounter=entry.encounter??replayEncounter(stage);
+    if(!encounter){journey.open('activities');return;}
+    const settle=async won=>{
+      if(!won)return '本次未完成差事，可返回活动重试。';
+      const state=await trainingAccess('finishActivity',id);
+      return state.activityReceipt?'差事已完成，返回活动交差领赏。':'此差事的奖励已登记。';
+    };
+    activityBattle(encounter,settle);
   }
   window.addEventListener('storage',event=>{
     if(event.key===storeKey&&event.newValue===null)location.reload();
@@ -241,6 +267,7 @@ const firstChapter=(()=>{
       if(sceneLine+1<lines.length){sceneLine++;save();playStoryTask(task,lines);return;}
       if(tasks[progress]!==task){map();return;}
       advanceTask();
+      if(task.afterStory){map();journey.open(task.afterStory);return;}
       const next=tasks[progress];
       const fight=next.encounter&&next.place===task.place?()=>openBattle(next.encounter,()=>showChapterBattle(next)):null;
       if(task.trainingStop==='paths'&&next.pathStep){map();visit(next.place);}

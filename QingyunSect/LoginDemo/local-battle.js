@@ -95,13 +95,13 @@ try {
       const units=vertices instanceof Float32Array?1:1/2048;
       for(let y=1;y<part.frameSize;y+=3)height=Math.max(height,vertices[y]*units);
     });
-    return {parts,clips,idle,height};
+    return {parts,clips,idle,height,death:data.clips.find(c=>c.name.endsWith('@die'))?.name};
   }
-  const rigFiles={'独臂木侠':['local-wooden-swordsman.js','localWoodenSwordsman']};
+  const rigFiles=new Map(window.localBattleActors.opponents.map(entry=>[entry.model,entry]));
   const rigs=new Map([['player',await loadRig(window.localSwordsman)]]);
   for(const model of new Set([...packages.map(p=>p.enemyModel),...(party?.waves??[]).filter(w=>!w.slam&&!party.practice).map(w=>w.model)].filter(Boolean))){
-    const entry=rigFiles[model];if(!entry)throw Error('未烘焙角色 '+model);
-    await loadScript('battle-art/'+entry[0]);rigs.set(model,await loadRig(window[entry[1]]));
+    const entry=rigFiles.get(model);if(!entry)throw Error('未烘焙角色 '+model);
+    await loadScript('battle-art/'+entry.file);rigs.set(model,await loadRig(window[entry.binding]));
   }
   let companionRig;
   if(training.ally && Object.hasOwn(trainingRules.companions,training.ally)){
@@ -126,9 +126,9 @@ try {
     attribute vec3 pos,nextPos;attribute vec2 coords;uniform float facing,size,poseMix;uniform vec3 origin;uniform mat4 clipFromWorld;varying vec2 uv;
     void main(){vec3 p=mix(pos,nextPos,poseMix)*size/2048.;p.xz*=facing;
       gl_Position=clipFromWorld*vec4(p+origin,1.);
-      uv=coords/4096.;}`,`uniform sampler2D tex;uniform float cutoff;varying vec2 uv;
-      void main(){vec4 c=texture2D(tex,uv);if(c.a<cutoff)discard;gl_FragColor=vec4(c.rgb,1.);}`,['pos','coords','nextPos']);
-  const uniform=Object.fromEntries(['origin','facing','size','poseMix','cutoff','clipFromWorld'].map(k=>[k,gl.getUniformLocation(program,k)]));
+      uv=coords/4096.;}`,`uniform sampler2D tex;uniform float cutoff,brightness;varying vec2 uv;
+      void main(){vec4 c=texture2D(tex,uv);if(c.a<cutoff)discard;gl_FragColor=vec4(c.rgb*brightness,1.);}`,['pos','coords','nextPos']);
+  const uniform=Object.fromEntries(['origin','facing','size','poseMix','cutoff','brightness','clipFromWorld'].map(k=>[k,gl.getUniformLocation(program,k)]));
   const clouds=await makeBattleClouds(gl,art);
   const needsFlyingTarget=formal
     ?party.waves.some(w=>!w.model&&!w.slam)&&!party.practice
@@ -172,7 +172,7 @@ try {
   const units=window.localBattleTagLibrary?.units||[];
   const tagTemplates=new Map(units.map(u=>[u.uid,u.tags]));
   const modelTags=new Map(units.flatMap(u=>(u.models||[]).map(model=>[model,u.tags])));
-  let waveIndex=0,enemies=groups[0],enemy=enemies[0],flock=waves[0].flock;
+  let waveIndex=0,round=1,nextWaveAt=null,enemies=groups[0],enemy=enemies[0],flock=waves[0].flock;
   const heads=[];
   if(formal){
     const template=headLayer.children[1];
@@ -205,6 +205,7 @@ try {
   }
   function pose(actor,t){
     const rig=actor.rig,motion=actor.motion;
+    if(actor.deathAt!=null&&rig.death)return samplePose(rig.clips.get(rig.death),t-actor.deathAt);
     let clip=rig.clips.get(motion?.name),age=t-(motion?.start||0);
     if(!clip||age>=clip.duration){clip=rig.clips.get(rig.idle);age=t%clip.duration;}
     return samplePose(clip,age);
@@ -296,6 +297,7 @@ try {
   }
   function record(pkg,e,source=pkg.opponent?enemy:hero){
     const t=e.time,name=e.kind,recipient=actors.find(a=>a.id===e.target)||(pkg.opponent?hero:enemy);
+    if(name==='flash')e.actor.flashUntil=t+e.duration;
     if(name==='animation'){
       e.actor.motion={name:e.motionAsset||e.motion,start:t};
       const clip=e.actor.rig?.clips.get(e.actor.motion.name);
@@ -334,6 +336,7 @@ try {
     if(party?.practice&&name==='hit'&&source===hero&&e.loss>0&&!practiceHit){
       practiceHit=true;trainingLog('practiceHit','基础剑法首次命中木人，实际扣血 '+Number(e.loss.toFixed(2))+' 点',e.loss);
     }
+    if(name==='flash')data.duration=e.duration;
     if(name==='cast'&&formal){
       source.castTip.textContent=pkg.name;source.tipUntil=t+(e.duration??1.5);
       data.duration=e.duration;
@@ -343,15 +346,32 @@ try {
     if(['launch','contact','hit','miss','statusTick'].includes(name)){
       const li=document.createElement('li'),label={launch:'发射',contact:'碰撞',hit:'命中',miss:'落空',statusTick:e.status==='burn'?'灼烧':e.status}[name];
       li.textContent=e.elapsed.toFixed(3)+' 秒 · '+(e.sourceNode?e.sourceNode+' → ':'')+e.node+' · '+label+
-        (['hit','statusTick'].includes(name)?'　'+(pair?(recipient===enemies[1]?'B ':'A '):'')+'扣血 '+e.loss+'，剩余 '+recipient.stats.chp:'');$('events').append(li);
+        (['hit','statusTick'].includes(name)?'　'+(pair?(recipient===enemies[1]?'B ':'A '):'')+'扣血 '+e.loss+'，剩余 '+recipient.stats.chp:'');
+      const events=$('events');
+      events.append(li);
+      if(party?.endless&&events.childElementCount>64)events.firstElementChild.remove();
     }
     canvas.dispatchEvent(new CustomEvent('skill-readout',{detail:data,bubbles:true}));send(data);
-    if(formal&&!ended&&(hero.stats.chp<=0||(waveIndex===waves.length-1&&enemies.every(actor=>actor.stats.chp<=0)))){
+    if(formal&&(name==='hit'||(name==='statusTick'&&e.attribute==='chp'))&&e.loss>0&&
+      recipient.stats.chp<=0&&!recipient.deathRecorded&&enemies.includes(recipient)){
+      recipient.deathRecorded=true;
+      if(recipient.rig?.death){
+        recipient.deathAt=time;
+        for(const move of waves[waveIndex].enemy){
+          const cast=casts.get(move.id);
+          if(cast)runtimes.get(move.id).interrupt(cast);
+        }
+      }
+      if(party.endless)send({kind:'enemyDefeated',actor:recipient.id,enemy:recipient.name,round,wave:waveIndex+1,time});
+    }
+    if(formal&&!ended&&(hero.stats.chp<=0||(!party.endless&&waveIndex===waves.length-1&&enemies.every(actor=>actor.stats.chp<=0&&actor.deathAt==null)))){
       ended=true;send({kind:'battleEnd',winner:hero.stats.chp>0?'player':'enemy'});
     }
   }
+  function brightness(actor){return time<actor.flashUntil?2:1;}
   function drawRig(actor,rig=actor.rig,sample=pose(actor,time),facing=actor.forward[2]){
     gl.uniform3fv(uniform.origin,actor.position);
+    gl.uniform1f(uniform.brightness,brightness(actor));
     gl.uniform1f(uniform.facing,facing);
     const {clip,index,fraction}=sample;
     gl.uniform1f(uniform.poseMix,fraction);
@@ -385,8 +405,8 @@ try {
     }
     attachments=attachments.filter(a=>a.end>time);drawRig(hero);if(ally&&ally.stats.chp>0)drawRig(ally);if(enemy.rig)drawRig(enemy);
     gl.disableVertexAttribArray(2);
-    if(party?.practice)drawStone(camera.matrix,enemy.position,0,1,1);
-    if(enemy.slam&&enemy.stats.chp>0)drawStone(camera.matrix,enemy.position,time,enemy.strikeAt,enemy.slam.windup);
+    if(party?.practice)drawStone(camera.matrix,enemy.position,0,1,1,brightness(enemy));
+    if(enemy.slam&&enemy.stats.chp>0)drawStone(camera.matrix,enemy.position,time,enemy.strikeAt,enemy.slam.windup,brightness(enemy));
     presentation.particles();ctx.clearRect(0,0,w,h);
     particles=particles.filter(f=>{
       const fx=effects.get(f.key);
@@ -470,6 +490,12 @@ try {
     }
     if(advance)damage+=4;
     if(!escort||actor!==enemy||escort.shield<=0)return damage;
+    if(training.rune&&!defenses.rune&&!party.fixedSkills){
+      const shaved=Math.min(training.rune,escort.shield);
+      defenses.rune=true;
+      escort.shield-=shaved;
+      trainingLog('swordRune','破势铭纹 · 削去 '+shaved+' 点云盾',shaved);
+    }
     const absorption=advance?0:Math.min(damage,escort.shield);
     escort.shield=advance?0:escort.shield-absorption;
     if(escort.shield<=0){wards.delete(actor);trainingLog('escortShield','云盾已破',0);}
@@ -593,7 +619,7 @@ try {
       for(const rt of runtimes.values()){if(!ended)rt.advance(time);}
       if(begun&&flock)advanceDives();
       if(begun&&!ended&&party){
-        if(waveIndex+1<waves.length&&enemies.every(actor=>actor.stats.chp<=0))enterWave(waveIndex+1);
+        advanceWave();
         if(party.practice&&!gustDone&&time>=.1){gustDone=true;recoverFromImpact();}
         advanceSlam();
         if(!ended&&escort?.remaining!=null){
@@ -606,7 +632,8 @@ try {
           }
         }
         const move=waves[waveIndex].enemy.find(m=>time>=(nextReady.get(m.id)||0));
-        if(move)release(move.id,true);
+        const motion=enemy.motion,clip=enemy.rig?.clips.get(motion?.name);
+        if(move&&(!clip||time>=motion.start+clip.duration))release(move.id,true);
       }
       draw();if(!ended)frame=requestAnimationFrame(tick);
     }catch(err){failed(err);}
@@ -618,15 +645,39 @@ try {
     span=unitySpan/sceneFraction;
     $('skill-name').textContent=document.title=pkg.name;
   }
+  function advanceWave(){
+    if(enemies.some(actor=>actor.stats.chp>0))return;
+    if(!party.endless){
+      if(enemies.some(actor=>actor.deathAt!=null&&time<actor.deathAt+actor.rig.clips.get(actor.rig.death).duration))return;
+      if(waveIndex+1<waves.length)enterWave(waveIndex+1);
+      else if(!ended){ended=true;send({kind:'battleEnd',winner:'player'});}
+      return;
+    }
+    if(nextWaveAt===null)nextWaveAt=time+.8;
+    if(time<nextWaveAt)return;
+    nextWaveAt=null;
+    const next=(waveIndex+1)%waves.length;
+    const newRound=next===0;
+    if(newRound){
+      round++;
+      recoverAt=0;bodyCharged=false;
+      resetDefenses();
+    }
+    resetAllies(newRound?hero.maxHp:hero.stats.chp,ally?(newRound?ally.maxHp:ally.stats.chp):0);
+    particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();wards.clear();nextDamageLabel.clear();
+    resetRuntimes();
+    enterWave(next);
+  }
   function enterWave(index){
     for(const actor of enemies)actor.active=false;
     waveIndex=index;enemies=groups[index];enemy=enemies[0];flock=waves[index].flock;
     for(const actor of enemies){
+      if(party?.endless)prepareEnemy(actor,waves[index]);
       actor.active=true;
       if(flock)actor.nextDive=time+actor.firstDive;
       if(actor.slam){actor.strikeAt=time+actor.slam.first;actor.winding=false;}
     }
-    if(formal&&begun)send({kind:'waveStart',wave:index+1,total:waves.length,
+    if(formal&&begun)send({kind:'waveStart',wave:index+1,total:waves.length,round:party.endless?round:undefined,
       time,enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp})),playerHp:hero.stats.chp});
     if(!escort)return;
     if(!escort.shieldOpened&&index+1===(party.escort.shieldWave??1)){
@@ -649,45 +700,58 @@ try {
     }
     if(begun)showEscort();
   }
-  function reset(){
-    actors.forEach(actor=>{
-      const template=modelTags.get(actor.model)||tagTemplates.get(actor.id)||(actor.id.startsWith('EnemyBot')&&tagTemplates.get('EnemyBot01'))
-        ||[actor===hero||actor===ally?'friendly':'hostile','character'];
-      actor.tags=[...template];
-    });
-    ended=false;nextReady.clear();nextDamageLabel.clear();time=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
-    hero.stats={atk:training.attack,def:5,chp:training.hp};
-    hero.guardDamage=guardDamage;
-    if(ally){ally.motion=null;ally.stats={atk:0,def:4,chp:65};}
-    defenses={bead:training.bead===2?9:training.bead===1?5:0,guard:false,seal:false,substitute:false,
-      wards:training.ally==='adept'?1:training.ally==='ward'?1+training.allyRank:0,
-      intercepts:training.ally==='blade'?1+training.allyRank:0,intercepted:0};
-    recoverAt=0;gustDone=false;practiceHit=false;practiceImpactAt=null;cueUntil=0;trainingCue.hidden=true;wards.clear();
-    escort=party?.escort?{hp:party.escort.hp,shield:0,shieldOpened:false,remaining:party.escort.timeLimit}:null;bodyCharged=false;
-    groups.forEach((group,index)=>{
-      const wave=waves[index];
-      for(const actor of group){
-        actor.stats={atk:wave.flock?.attack??wave.attack??20,def:1,chp:wave.flock?.health??wave.health??80};
-        actor.position=[...actor.home];actor.motion=null;actor.dive=null;actor.active=false;
-        actor.swordMarks=0;
-        actor.guardDamage=party&&(escort||training.mainPath)?damage=>defendEnemy(actor,damage):null;
-      }
-    });
-    enterWave(0);
-    $('events').replaceChildren();
-    for(const [index,actor] of actors.entries()){
-      actor.tipUntil=0;actor.maxHp=actor.stats.chp;
-      if(heads.length)heads[index].setAttribute('aria-valuemax',actor.maxHp);
+  function resetTags(actor){
+    const template=modelTags.get(actor.model)||tagTemplates.get(actor.id)||(actor.id.startsWith('EnemyBot')&&tagTemplates.get('EnemyBot01'))
+      ||[actor===hero||actor===ally?'friendly':'hostile','character'];
+    actor.tags=[...template];
+  }
+  function resetAllies(heroHp,allyHp){
+    resetTags(hero);
+    hero.stats={atk:training.attack,def:5,chp:heroHp};
+    hero.motion=null;hero.tipUntil=0;hero.flashUntil=0;hero.guardDamage=guardDamage;
+    if(ally){
+      resetTags(ally);
+      ally.motion=null;ally.tipUntil=0;ally.flashUntil=0;ally.stats={atk:0,def:4,chp:allyHp};
     }
-    // Keep raw link attributes in the actor snapshot for formulas that explicitly read these source IDs.
+    // Retain the equipped link attributes when transient wave effects are cleared.
     for(const link of party?.links||[])for(const [id,amount] of link.attribute||[]){
       const key='zszs.attr.'+id;hero.stats[key]=(hero.stats[key]||0)+amount;
     }
+  }
+  function prepareEnemy(actor,wave){
+    resetTags(actor);
+    actor.stats={atk:wave.flock?.attack??wave.attack??20,def:1,chp:wave.flock?.health??wave.health??80};
+    actor.position=[...actor.home];actor.motion=null;actor.dive=null;actor.active=false;actor.tipUntil=0;actor.flashUntil=0;
+    actor.swordMarks=0;actor.deathRecorded=false;actor.deathAt=null;
+    actor.guardDamage=party&&(escort||training.mainPath)?damage=>defendEnemy(actor,damage):null;
+  }
+  function resetDefenses(){
+    defenses={bead:training.bead===2?9:training.bead===1?5:0,guard:false,seal:false,substitute:false,rune:false,
+      wards:training.ally==='adept'?1:training.ally==='ward'?1+training.allyRank:0,
+      intercepts:training.ally==='blade'?1+training.allyRank:0,intercepted:0};
+  }
+  function resetRuntimes(){
     runtimes=new Map(packages.map(p=>[p.id,LocalSkillRuntime.create(p,actors,e=>record(p,e))]));
+    for(const runtime of runtimes.values())runtime.advance(time);
+  }
+  function reset(){
+    ended=false;round=1;nextWaveAt=null;nextReady.clear();nextDamageLabel.clear();time=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
+    resetAllies(training.hp,65);
+    resetDefenses();
+    recoverAt=0;gustDone=false;practiceHit=false;practiceImpactAt=null;cueUntil=0;trainingCue.hidden=true;wards.clear();
+    escort=party?.escort?{hp:party.escort.hp,shield:0,shieldOpened:false,remaining:party.escort.timeLimit}:null;bodyCharged=false;
+    groups.forEach((group,index)=>group.forEach(actor=>prepareEnemy(actor,waves[index])));
+    enterWave(0);
+    $('events').replaceChildren();
+    for(const [index,actor] of actors.entries()){
+      actor.tipUntil=0;actor.flashUntil=0;actor.maxHp=actor.stats.chp;
+      if(heads.length)heads[index].setAttribute('aria-valuemax',actor.maxHp);
+    }
+    resetRuntimes();
   }
   function release(id,ai=false){
     const p=packages.find(p=>p.id===Number(id));
-    if(!p||ended||(!ai&&time<recoverAt))return;
+    if(!p||ended||(!ai&&time<recoverAt)||(formal&&!enemies.some(actor=>actor.stats.chp>0)))return;
     const move=party&&(ai?waves[waveIndex].enemy:party.player).find(slot=>slot.id===p.id);
     if(party&&(!begun||!move||p.opponent!==ai||time<(nextReady.get(p.id)||0)))return;
     select(p);

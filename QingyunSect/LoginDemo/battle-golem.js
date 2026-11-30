@@ -57,13 +57,14 @@ function makeStoneGuardian(gl,wooden){
       p+=origin;p.y+=bob;
       gl_Position=clipFromWorld*vec4(p,1.);
       color=paint+joint.y*pulse*vec3(.38,.24,.08);
-    }`,`varying vec3 color;void main(){gl_FragColor=vec4(color,1.);}`,['pos','paint','joint']);
-  const loc=Object.fromEntries(['origin','clipFromWorld','angle','pulse','bob'].map(k=>[k,gl.getUniformLocation(program,k)]));
-  return (view,position,time,strikeAt,windup)=>{
+    }`,`uniform float brightness;varying vec3 color;void main(){gl_FragColor=vec4(color*brightness,1.);}`,['pos','paint','joint']);
+  const loc=Object.fromEntries(['origin','clipFromWorld','angle','pulse','bob','brightness'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  return (view,position,time,strikeAt,windup,brightness=1)=>{
     const charge=smooth(0,windup,time-strikeAt+windup);
     gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,mesh);
     attribute(gl,0,3,32,0);attribute(gl,1,3,32,12);attribute(gl,2,2,32,24);
     gl.uniformMatrix4fv(loc.clipFromWorld,false,view);gl.uniform3fv(loc.origin,position);
+    gl.uniform1f(loc.brightness,brightness);
     gl.uniform1f(loc.angle,charge*2.72+.07*Math.sin(time*2.4));
     gl.uniform1f(loc.pulse,charge);gl.uniform1f(loc.bob,.026*Math.sin(time*2.4)-.10*charge);
     gl.drawArrays(gl.TRIANGLES,0,vertices.length/8);

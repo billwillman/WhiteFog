@@ -21,5 +21,6 @@ function resolveBattleParty(name,rules,available,loadout) {
   }));
   const enemy=[...new Map(waves.flatMap(wave=>wave.enemy).map(skill=>[skill.id,skill])).values()];
   return {heading:party.heading,title:party.title,practice:party.practice===true,fixedSkills,escort:party.escort,player,enemy,waves,
+    endless:party.endless===true,dropQuality:party.dropQuality,
     links:rules.equippedLinks(slots.map(slot=>slot.book),party.world)};
 }

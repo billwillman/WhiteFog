@@ -48,22 +48,37 @@
         "quality": 1,
         "cultivation": 1,
         "books": 1,
-        "orbs": 1
+        "orbs": 1,
+        "encounter": "idleFerry"
       },
       {
         "stage": "2-2b",
         "quality": 1,
         "cultivation": 2,
         "books": 2,
-        "orbs": 1
+        "orbs": 1,
+        "encounter": "idleLamp"
       },
       {
         "stage": "3-2",
         "quality": 2,
         "cultivation": 3,
         "books": 1,
-        "orbs": 2
+        "orbs": 2,
+        "encounter": "idleCart"
+      },
+      {
+        "stage": "5-2",
+        "quality": 2,
+        "cultivation": 4,
+        "books": 1,
+        "orbs": 2,
+        "routeEncounters": {
+          "public": "idlePublic",
+          "hidden": "idleHidden"
+        }
       }
-    ]
+    ],
+    "killBookChance": 25
   }
 }

@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"entity","Label":"闪亮对象","ToolTips":"选择要闪亮的 Unit。可以选择施法者，也可以在接触或命中分支选择本次目标。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"duration","Label":"闪亮时长（秒）","ToolTips":"从动作执行时开始计时，0 使用默认的 0.15 秒。再次触发会重新计时，到期恢复角色的材质表现。支持材质的 _IsHit 开关，也支持通过 _BaseColor 或 _Color 提亮。","Type":2,"Index":0,"VisibleBind":"","EnumOptions":[]}]}

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5bb02b15d92b47378162f23b91f68548, type: 3}
+  m_Name: "\u91CE\u732A\u7CBE\u82F1"
+  m_EditorClassIdentifier: 
+  camp: 1
+  entityUid: BoarKing
+  defaultForPreview: 0
+  enemyPreviewModel: {fileID: 4998489664076412174, guid: 44fb10aaf5de289439fe8956471e71c9, type: 3}

@@ -89,7 +89,11 @@ public static class LocalBattleEffectExport
                 foreach (var action in graph.RootSet.Actions) {
                     if (action.ClassName == "OriginalSkillVisual" && !SoftKitty.SkillWorkbench.IsSourceTime(action)) {
                         var cue = SoftKitty.OriginalSkillVisualAction.EffectFor(action,graph);
-                        if (cue?.prefab) Capture(cue.prefab, graph.previewAsOpponent != cue.onTarget);
+                        if (cue?.prefab) {
+                            var effectKey = EffectKey(graph, action, cue);
+                            using var boneMotion = effectKey == cue.prefab.name ? null : new BoneMotion(graph, action, cue, scene);
+                            Capture(cue.prefab, graph.previewAsOpponent != cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
+                        }
                     } else if (action.ClassName == "Projectile" && action.projectileSnap && action.projectileSnap.settings != null) {
                         var shot = action.projectileSnap.settings.WithOverrides(action);
                         Capture(shot.prefab,graph.previewAsOpponent,shot.speed);
@@ -97,11 +101,11 @@ public static class LocalBattleEffectExport
                         Capture(shot.impact,false);
                     }
                 }
-                void Capture(GameObject prefab,bool reversed,float speed=0) {
+                void Capture(GameObject prefab,bool reversed,float speed=0,string effectKey=null,BoneMotion boneMotion=null) {
                     if (!prefab) return;
-                    var key = prefab.name + (reversed ? "-back" : "-front");
+                    var key = (effectKey ?? prefab.name) + (reversed ? "-back" : "-front");
                     if (!captured.Add(key)) return;
-                    var sheet = Render(prefab,reversed,scene,camera,speed);
+                    var sheet = Render(prefab,reversed,scene,camera,speed,boneMotion);
                     File.WriteAllText(Path.Combine(folder,key+".js"),"window.localBattleSheets ??= {};\nwindow.localBattleSheets[\"" + key +
                         "\"] = " + JsonUtility.ToJson(sheet) + ";\n",new System.Text.UTF8Encoding(false));
                     Debug.Log("LOCAL_FX " + key + " frames=" + sheet.count);
@@ -110,17 +114,61 @@ public static class LocalBattleEffectExport
         } finally { EditorSceneManager.ClosePreviewScene(scene); }
     }
 
-    private static Sheet Render(GameObject prefab, bool reversed, Scene scene, Camera camera, float speed)
+    // A world-space particle trail attached to an animated bone needs the caster's pose during capture.
+    internal static string EffectKey(OriginalSkillGraph graph, SoftKitty.Action node, OriginalSkillGraph.EffectCue cue)
+    {
+        if (!cue.followBone || cue.onTarget || string.IsNullOrEmpty(cue.bone) || !graph) return cue.prefab.name;
+        var systems = cue.prefab.GetComponentsInChildren<ParticleSystem>(true);
+        if (!systems.Any(p => p.trails.enabled && p.trails.worldSpace &&
+            p.GetComponent<ParticleSystemRenderer>()?.renderMode == ParticleSystemRenderMode.None)) return cue.prefab.name;
+        return cue.prefab.name + "-" + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(graph)) + "-" + node.Uid;
+    }
+
+    private sealed class BoneMotion : IDisposable
+    {
+        private readonly AnimationClip clip;
+        private readonly GameObject actor;
+        private readonly Transform bone;
+        private readonly float start;
+        private readonly bool rotate;
+
+        public BoneMotion(OriginalSkillGraph graph, SoftKitty.Action action, OriginalSkillGraph.EffectCue cue, Scene scene)
+        {
+            var motion = graph.RootSet.Actions.Where(a => a.ClassName == "Animation" && a.WaitTime <= action.WaitTime)
+                .OrderByDescending(a => a.WaitTime).FirstOrDefault();
+            clip = motion == null ? null : SkillMotion.For(motion, graph).clip;
+            var rig = GameSkillPaths.Current.actorBakes.FirstOrDefault(r => r.opponent == graph.previewAsOpponent &&
+                (!r.opponent || r.model == graph.previewEnemy));
+            if (!clip || rig == null || !rig.model) throw new InvalidDataException("跟随挂点的拖尾缺少角色动作 " + graph.name);
+            actor = UnityEngine.Object.Instantiate(rig.model);
+            SceneManager.MoveGameObjectToScene(actor, scene);
+            foreach (var renderer in actor.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+            bone = actor.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == cue.bone);
+            if (!bone) { Dispose(); throw new InvalidDataException(graph.name + " 缺少拖尾挂点 " + cue.bone); }
+            start = action.WaitTime - motion.WaitTime;
+            rotate = cue.followRotation;
+        }
+
+        public void Sample(float age, Quaternion facing, Transform effect)
+        {
+            clip.SampleAnimation(actor, Mathf.Min(clip.length, start + age));
+            effect.SetPositionAndRotation(facing * bone.position, rotate ? facing * bone.rotation : facing);
+        }
+
+        public void Dispose() => UnityEngine.Object.DestroyImmediate(actor);
+    }
+
+    private static Sheet Render(GameObject prefab, bool reversed, Scene scene, Camera camera, float speed, BoneMotion boneMotion)
     {
         for (int extentPass=0; extentPass <= 6; extentPass++)
         {
-            var sheet = RenderAtExtent(prefab, reversed, scene, camera, extentPass, speed);
+            var sheet = RenderAtExtent(prefab, reversed, scene, camera, extentPass, speed, boneMotion);
             if (sheet != null) return sheet;
         }
         throw new InvalidDataException("特效图集超出取景范围 " + prefab.name);
     }
 
-    private static Sheet RenderAtExtent(GameObject prefab, bool reversed, Scene scene, Camera camera, int extentPass, float speed)
+    private static Sheet RenderAtExtent(GameObject prefab, bool reversed, Scene scene, Camera camera, int extentPass, float speed, BoneMotion boneMotion)
     {
         var sheet = new Sheet();
         var go = UnityEngine.Object.Instantiate(prefab);
@@ -156,6 +204,11 @@ public static class LocalBattleEffectExport
         sampling.SetFloat("_InnerFraction", sheet.innerFraction);
         var buffer = new Texture2D(n,n,TextureFormat.RGBAHalf,false,true);
         camera.targetTexture=rt;
+        var facing = go.transform.rotation;
+        if (boneMotion != null) {
+            boneMotion.Sample(0, facing, go.transform);
+            camera.transform.position = cameraStart + go.transform.position;
+        }
         using var depth = new ParticleDepth(go, camera);
         sheet.depthCoverage = depth.Available;
         var frames = new List<Color32[]>();
@@ -172,7 +225,10 @@ public static class LocalBattleEffectExport
                 int targetSteps = 1 + Mathf.RoundToInt(age / simulationStep);
                 while (simulatedSteps < targetSteps)
                 {
-                    if(moving){
+                    if (boneMotion != null) {
+                        boneMotion.Sample(simulationStep * simulatedSteps, facing, go.transform);
+                        camera.transform.position = cameraStart + go.transform.position;
+                    } else if(moving){
                         go.transform.position=go.transform.forward*(speed*simulationStep*simulatedSteps);
                         camera.transform.position=cameraStart+go.transform.position;
                         foreach(var trail in trails)if(trail.emitting)trail.AddPosition(trail.transform.position);

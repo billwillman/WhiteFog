@@ -695,7 +695,8 @@
     "trainingReward": {
       "key": "innerEntered",
       "gateClear": true
-    }
+    },
+    "afterStory": "chapters"
   },
   {
     "section": "7-1",
@@ -815,14 +816,15 @@
       {
         "speaker": "我",
         "text": "门开了，架上一桶油都没有。我先抄下最近一笔足额验收，对着这张凭据查。",
-        "action": "记下空仓与账目"
+        "action": "记下账目，去历练"
       }
     ],
     "trainingReward": {
       "key": "innerStoreOpened",
       "gateClear": true,
       "pages": 1
-    }
+    },
+    "afterStory": "chapters"
   },
   {
     "section": "7-2",
@@ -834,16 +836,17 @@
         {
           "speaker": "古道 · 旧仓",
           "text": "公渡送油单、足额验收的账页和两年前的封条都已留档。仓里没有灯油，钥匙还在你手里。",
-          "action": "回到舆图"
+          "action": "去章节历练"
         }
       ],
       "hidden": [
         {
           "speaker": "古道 · 旧仓",
           "text": "隐渡领油回执、足额验收的账页和两年前的封条都已留档。仓里没有灯油，钥匙还在你手里。",
-          "action": "回到舆图"
+          "action": "去章节历练"
         }
       ]
-    }
+    },
+    "afterStory": "chapters"
   }
 ]

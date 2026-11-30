@@ -37,6 +37,8 @@ public static class LocalBattleSkillExport
     [Serializable] private class Criterion { public string kind; public float threshold; public UnitTagQuery tag; }
     [Serializable] private class AimGate { public TargetQuery rule; public Criterion filter; }
     [Serializable] private class TagTemplate { public string uid; public string[] tags, models; }
+    [Serializable] private class ActorFile { public string model, file, binding; }
+    [Serializable] private class ActorIndex { public ActorFile[] opponents; }
     [Serializable] private class SharedTags { public List<Taco.Gameplay.GameplayTagInfo> definitions; public TagTemplate[] units; }
     [Serializable] private class Stage { public string kind, formula; }
     [Serializable] private class Node
@@ -131,8 +133,12 @@ public static class LocalBattleSkillExport
                 uid = e.uid, tags = e.Tags.ToArray(), models = models[e.uid].Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray()
             }).ToArray()
         };
+        var actors = new ActorIndex {
+            opponents = GameSkillPaths.Current.actorBakes.Where(r => r.opponent && r.model)
+                .Select(r => new ActorFile { model = r.model.name, file = r.file, binding = r.binding }).ToArray()
+        };
         WritePackage(Path.Combine(folder, "index.js"), "window.localBattleSkillIds = [" + string.Join(",", ids) +
-            "];\nwindow.localBattleTagLibrary = " + JsonUtility.ToJson(tags) + ";\n");
+            "];\nwindow.localBattleTagLibrary = " + JsonUtility.ToJson(tags) + ";\nwindow.localBattleActors = " + JsonUtility.ToJson(actors) + ";\n");
     }
 
     private static void WritePackage(string path, string data)
@@ -209,14 +215,14 @@ public static class LocalBattleSkillExport
             switch (n.op) {
                 case "Animation":
                     var m = SkillMotion.For(x, asset as OriginalSkillGraph);
-                    if (m.clip) n.motionAsset = LocalBattleActorExport.MotionAsset(m.clip, (asset as OriginalSkillGraph)?.previewAsOpponent == true);
+                    if (m.clip) n.motionAsset = LocalBattleActorExport.MotionAsset(m.clip, asset as OriginalSkillGraph);
                     n.motion = m.source == SkillMotion.Source.AnimationClip ? m.clip.name : m.state;
                     break;
                 case "OriginalSkillVisual":
                     if (SkillWorkbench.IsSourceTime(x)) { n.op = "Reference"; break; }
                     var cue = OriginalSkillVisualAction.EffectFor(x, asset as OriginalSkillGraph);
                     if (cue?.prefab == null) throw new InvalidDataException("未支持的表现节点 " + x.Uid);
-                    n.op = "Effect"; n.fx = cue.prefab.name; n.bone = cue.bone; n.follow = cue.followBone;
+                    n.op = "Effect"; n.fx = LocalBattleEffectExport.EffectKey(asset as OriginalSkillGraph, x, cue); n.bone = cue.bone; n.follow = cue.followBone;
                     n.onTarget = cue.onTarget; n.value = cue.duration; n.followRotation = cue.followRotation;
                     n.triggerHit = cue.triggerHit; n.hitDelay = cue.hitDelay; n.size = cue.hitBoxSize;
                     break;
@@ -295,6 +301,9 @@ public static class LocalBattleSkillExport
                     var query = ExportQuery(rules, rules.Limit);
                     query.node = x.Uid;
                     graph.selections.Add(query);
+                    break;
+                case "Flash":
+                    n.value = x.FloatValues.Count > 0 ? x.FloatValues[0] : 0f;
                     break;
                 case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": case "Event": break;
                 default: throw new InvalidDataException(asset.name + " 包含未实现的节点 " + n.op + " " + x.Uid);
