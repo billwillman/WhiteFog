@@ -39,7 +39,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
   }
   function render(){
     const s=state,has=key=>s.claimed.includes(key),unlocked=trainingRules.unlocks(s);
-    const balances={cultivation:'修为 '+s.cultivation,pages:'通用残页 '+s.pages,orbs:s.martial?'一品武学经验珠 '+s.martial.orbs:''};
+    const balances={cultivation:'修为 '+s.cultivation,pages:'伙伴心得 '+s.pages,orbs:s.martial?'一品武学经验珠 '+s.martial.orbs:''};
     if(unlocked.gear)balances.sand='灵砂 '+s.sand;
     if(has('delivery'))balances.marrow='云髓 '+s.marrow;
     materials.textContent=(prompt?prompt.materials??[]:Object.keys(balances)).map(key=>balances[key]).filter(Boolean).join('　');
@@ -115,7 +115,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
         const buttons=[];
         if(allowsItem('ally'))buttons.push(s.ally===id?action('休整','ally',''):action('设为同行','ally',id));
         const canTeach=allowsItem('teach')&&recruited&&unlocked.companionTraining&&!s.allyRank;
-        if(canTeach)buttons.push(action('用 1 残页指点','teach',null,!s.pages));
+        if(canTeach)buttons.push(action('用 1 份伙伴心得指点','teach',null,!s.pages));
         const entry=row(trainingRules.companions[id]+(s.ally===id?' · 同行':''),note+(canTeach?' 指点后每战多生效一次。':''),buttons);
         const portrait=new Image();portrait.src='battle-art/pet-'+id+'.webp';portrait.alt='';portrait.className='partner-portrait';entry.prepend(portrait);
       }

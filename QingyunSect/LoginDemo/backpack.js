@@ -4,7 +4,7 @@ function makeBackpack(art){
   const tabs=[...panel.querySelectorAll('[data-bag-tab]')];
   const {qualityName,orbCount}=skillInventory;
   const book=id=>skillRules.books.get(id);
-  let bag,busy=false,tab,selected,first,second,session=0;
+  let bag,busy=false,tab,selected,first,second,session=0,selectedOrb;
 
   function control(text,run,disabled=false){
     const button=document.createElement('button');
@@ -17,7 +17,7 @@ function makeBackpack(art){
   }
   async function change(apply){
     if(busy||!bag)return;
-    busy=true;render();
+    busy=true;selectedOrb=null;render();
     try{
       const result=await apply();
       bag=result.state;status.textContent=result.text;
@@ -28,11 +28,11 @@ function makeBackpack(art){
   }
   function books(){
     const ids=Object.keys(bag.books).map(Number).filter(id=>bag.books[id].count&&book(id));
-    if(!ids.length){content.append(note('藏书暂空'));return;}
     if(!ids.includes(selected))selected=ids[0];
     const grid=document.createElement('div');grid.className='backpack-grid';
     for(const id of ids){
-      const item=bag.books[id],card=control('',()=>{selected=id;render();grid.querySelector('[aria-pressed=true]')?.focus();});
+      const item=bag.books[id],card=control('',null);
+      card.dataset.bagBook=id;
       card.setAttribute('aria-label',book(id).name+'，'+item.count+' 本'+(bag.slots.includes(id)?'，已上阵':''));
       card.setAttribute('aria-pressed',String(id===selected));
       card.dataset.quality=book(id).quality;
@@ -44,7 +44,13 @@ function makeBackpack(art){
       if(bag.slots.includes(id))card.classList.add('equipped');
       grid.append(card);
     }
-    content.append(grid);
+    const orbs=makeMartialOrbCards(bag);
+    for(const orb of orbs)orb.disabled=busy;
+    grid.append(...orbs);
+    if(!grid.childElementCount){content.append(note('藏书暂空'));return;}
+    const hint=note('拖动同品阶经验珠合成，或拖到同品阶书卷上升重。');
+    content.append(hint,grid);
+    if(!selected)return;
     const info=skillInventory.rankInfo(bag,selected),detail=document.createElement('section');
     detail.className='backpack-detail';
     const name=document.createElement('h3');
@@ -92,31 +98,54 @@ function makeBackpack(art){
       return {state:result.state,text:result.book?'获得'+book(result.book).name+'。':'合成失败，获得 1 颗'+qualityName(result.quality)+'经验珠。'};
     }),!recipe));
   }
-  function orbs(){
-    for(const q of skillInventory.orbQualities){
-      const row=document.createElement('div'),count=orbCount(bag,q);
-      row.className='backpack-orbs';row.append(qualityName(q)+'经验珠 × '+count);
-      if(skillInventory.orbQualities.includes(q+1))row.append(control('两颗合成'+qualityName(q+1),()=>change(async()=>({
-        state:await skillInventory.mergeOrbs(q),text:'获得 1 颗'+qualityName(q+1)+'经验珠。'
-      })),count<2));
-      content.append(row);
-    }
+  function cellAt(element){
+    const orb=element?.closest('[data-orb-quality]');
+    if(orb&&content.contains(orb))return {orbQuality:+orb.dataset.orbQuality,element:orb};
+    const book=element?.closest('[data-bag-book]');
+    if(book&&content.contains(book))return {id:+book.dataset.bagBook,element:book};
+    return null;
   }
+  function useOrb(from,to){
+    if(from.orbQuality&&from.element!==to.element)
+      return change(()=>useMartialOrb(from.orbQuality,to));
+  }
+  function tap(cell){
+    if(selectedOrb&&selectedOrb.element!==cell.element){useOrb(selectedOrb,cell);return;}
+    if(cell.orbQuality){
+      selectedOrb=selectedOrb?null:cell;
+      cell.element.classList.toggle('picked',!!selectedOrb);
+      cell.element.setAttribute('aria-pressed',String(!!selectedOrb));
+      status.textContent=selectedOrb?'再点同品阶经验珠合成，或点同品阶书卷升重。':'';
+      return;
+    }
+    selected=cell.id;render();
+    content.querySelector('[data-bag-book][aria-pressed=true]')?.focus();
+  }
+  const drag=bindMartialPointer([content],{
+    ready:()=>panel.open&&tab==='books'&&!!bag&&!busy,cellAt,tap,drop:useOrb,
+    ghost(cell){
+      if(cell.orbQuality)return martialOrbGhost(cell.element);
+      const preview=document.createElement('span');preview.textContent=book(cell.id).name;
+      return preview;
+    },
+    root:panel
+  });
+  panel.addEventListener('close',drag.cancel);
   function render(){
     content.replaceChildren();
     for(const button of tabs)button.setAttribute('aria-pressed',String(button.dataset.bagTab===tab));
-    if(bag)({books,compose,orbs})[tab]();
+    if(bag)({books,compose})[tab]();
   }
   for(const button of tabs)button.onclick=()=>{
     if(busy)return;
-    tab=button.dataset.bagTab;status.textContent='';render();
+    drag.cancel();selectedOrb=null;tab=button.dataset.bagTab;status.textContent='';render();
   };
   panel.querySelector('.backpack-close').onclick=()=>{if(!busy)panel.close();};
   panel.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
   return {async open(){
     if(panel.open)return;
     const token=++session;
-    tab='books';selected=first=second=0;bag=null;
+    tab='books';selected=first=second=0;selectedOrb=null;bag=null;
     status.textContent='正在读取…';render();panel.showModal();
     try{
       const state=await skillInventory.read();

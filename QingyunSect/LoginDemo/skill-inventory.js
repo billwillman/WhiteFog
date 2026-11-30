@@ -129,11 +129,13 @@ const skillInventory=(()=>{
     const rank=ownedRank(state,id),quality=skillRules.books.get(id).quality;
     return {rank,quality,cost:config.rankCosts[rank],power:rank*config.powerPerRank};
   }
-  function feed(id){
+  function feed(id,sourceQuality){
     return transact(state=>{
       const info=rankInfo(state,id);
       if(!info?.cost)throw Error('该武学当前无法继续升重');
-      if(orbs(state,info.quality)<info.cost)throw Error('同品阶经验珠不足');
+      if(sourceQuality!==undefined&&sourceQuality!==info.quality)
+        throw Error('这本书需要'+qualityName(info.quality)+'经验珠');
+      if(orbs(state,info.quality)<info.cost)throw Error('需要 '+info.cost+' 颗'+qualityName(info.quality)+'经验珠');
       addOrbs(state,info.quality,-info.cost);
       state.books[id].rank=info.rank+1;
     });

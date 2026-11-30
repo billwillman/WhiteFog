@@ -115,7 +115,7 @@ async function refresh(){
   if(busy)return;
   try{
     const s=await skillInventory.cultivate();bag=await skillInventory.read();showInventory();
-    el('training-stock').textContent='通用残页 '+s.pages+'　招募帖 '+s.tickets+'　灵砂 '+s.sand+'　云髓 '+s.marrow;
+    el('training-stock').textContent='伙伴心得 '+s.pages+'　招募帖 '+s.tickets+'　灵砂 '+s.sand+'　云髓 '+s.marrow;
   }catch(err){el('inventory-notice').textContent='背包读取失败　'+err.message;}
 }
 async function run(change){

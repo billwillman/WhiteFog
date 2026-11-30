@@ -1,22 +1,23 @@
 // The lower row holds spare copies. The upper row belongs to the ongoing battle.
 function makeBattleBoard(bar,art,onChange){
   const shelf=document.getElementById('battle-books'),list=shelf.querySelector('.martial-books'),notice=shelf.querySelector('output');
-  const orbs=shelf.querySelector('.martial-orbs'),actions=shelf.querySelector('.martial-actions'),idle=shelf.querySelector('.martial-idle');
-  const tabs=[...shelf.querySelectorAll('[data-book-page]')];
+  const actions=shelf.querySelector('.martial-actions'),idle=shelf.querySelector('.martial-idle');
   const quality=skillInventory.qualityName;
   const name=id=>trainingRules.arts[id]||skillRules.books.get(id)?.name||'';
-  let bag,arts=[],selected=null,pointer=null,ghost=null,busy=false,session=0,page='books',timer;
+  let bag,arts=[],selected=null,busy=false,session=0,timer;
   function readCell(target){
+    const orb=target?.closest('[data-orb-quality]');
+    if(orb&&list.contains(orb))return {orbQuality:+orb.dataset.orbQuality,element:orb};
     const slot=target?.closest('#battle-bar li');
     if(slot && bar.contains(slot)){
       const index=Array.from(bar.children).indexOf(slot);
-      return {slot:index,id:bag.slots[index]||0};
+      return {slot:index,id:bag.slots[index]||0,element:slot};
     }
     const book=target?.closest('[data-shelf-book]');
-    if(book && shelf.contains(book))return {id:JSON.parse(book.dataset.shelfBook)};
+    if(book && shelf.contains(book))return {id:JSON.parse(book.dataset.shelfBook),element:book};
     return target?.closest('.martial-books')?{}:null;
   }
-  const hint='拖到上排上阵，或点两本同品阶书合成。点选书卷可升重。';
+  const hint='书卷拖到上排上阵。经验珠拖到同品阶珠子上合成，或拖到同品阶书卷上升重。';
   function button(text,run,disabled=false){
     const el=document.createElement('button');
     el.type='button';el.textContent=text;el.disabled=disabled;
@@ -25,13 +26,15 @@ function makeBattleBoard(bar,art,onChange){
   }
   function select(cell){
     selected=cell;
-    for(const el of [...bar.children,...list.children]){
-      const item=readCell(el);
-      el.classList.toggle('picked',!!cell&&cell.slot===item.slot&&cell.id===item.id);
-    }
+    for(const el of [...bar.children,...list.children])
+      el.classList.toggle('picked',cell?.element===el);
     actions.replaceChildren();
+    if(cell?.orbQuality){
+      notice.textContent=quality(cell.orbQuality)+'经验珠 · 点另一颗同品阶珠子合成，或点同品阶书卷升重。';
+      actions.append(button('取消选择',()=>select(null)));return;
+    }
     const info=cell&&skillInventory.rankInfo(bag,cell.id);
-    if(!info){notice.textContent=cell?name(cell.id)+' · 选择上排位置':page==='books'?hint:'两颗同品阶经验珠可合成一颗高一品经验珠。';return;}
+    if(!info){notice.textContent=cell?name(cell.id)+' · 选择上排位置':hint;return;}
     const percent=Math.round(info.power*100);
     const spare=cell.slot===undefined&&skillInventory.spare(bag,cell.id)>0&&
       skillInventory.orbQualities.includes(info.quality+1);
@@ -51,8 +54,7 @@ function makeBattleBoard(bar,art,onChange){
       return count>1?[[id,1],[id,count-1]]:[[id,count]];
     })
       .concat(arts.filter(id=>!bag.slots.includes(id)).map(id=>[id,1]));
-    list.hidden=page!=='books';orbs.hidden=page!=='orbs';
-    list.replaceChildren();orbs.replaceChildren();
+    list.replaceChildren();
     for(const [id,count] of items){
       if(count<=0)continue;
       const button=document.createElement('button');button.type='button';button.dataset.shelfBook=JSON.stringify(id);
@@ -65,15 +67,7 @@ function makeBattleBoard(bar,art,onChange){
       if(count>1){const quantity=document.createElement('b');quantity.textContent=count;button.append(quantity);}
       list.append(button);
     }
-    for(const q of skillInventory.orbQualities){
-      const group=document.createElement('section'),count=skillInventory.orbCount(bag,q);
-      const label=document.createElement('span');
-      label.textContent=quality(q)+'经验珠 × '+count;group.append(label);
-      if(skillInventory.orbQualities.includes(q+1))
-        group.append(button('两颗合成'+quality(q+1),
-          ()=>update(async()=>({state:await skillInventory.mergeOrbs(q),text:'获得 1 颗'+quality(q+1)+'经验珠。'})),count<2));
-      orbs.append(group);
-    }
+    list.append(...makeMartialOrbCards(bag));
     select(null);
   }
   async function update(run,retainSelection=false){
@@ -86,7 +80,13 @@ function makeBattleBoard(bar,art,onChange){
       bag=state;
       if(loadout)onChange(bag);
       draw();
-      if(retainSelection&&previous)select(previous);
+      if(retainSelection&&previous){
+        const el=[...bar.children,...list.children].find(el=>{
+          const cell=readCell(el);
+          return cell&&cell.orbQuality===previous.orbQuality&&cell.id===previous.id&&cell.slot===previous.slot;
+        });
+        if(el)select(readCell(el));
+      }
       if(text&&!(retainSelection&&previous))notice.textContent=text;
     }catch(err){if(token===session){select(null);notice.textContent=err.message;}}
     finally{if(token===session)busy=false;}
@@ -95,13 +95,17 @@ function makeBattleBoard(bar,art,onChange){
     if(!bag||document.hidden)return;
     const offer=skillInventory.idleOffer(bag);
     idle.textContent=offer?offer.tier.stage+' 档挂机 · '+(offer.ticks?'领取中':offer.seconds+' 秒'):'首通 1-3 开启挂机';
-    if(!pointer&&(start||offer?.ticks))update(async()=>{
+    if(!drag.active&&(start||offer?.ticks))update(async()=>{
       const {state,receipt}=await skillInventory.claimIdle();
       return {state,text:receipt.cultivation?'挂机获得 '+receipt.cultivation+' 修为、'+receipt.books+' 本书、'+receipt.orbs+' 颗经验珠。':''};
     },true);
   }
   async function move(from,to){
-    if(!from?.id||!to)return;
+    if(from.orbQuality){
+      if(from.element===to.element)return;
+      return update(()=>useMartialOrb(from.orbQuality,to));
+    }
+    if(!from.id||to.orbQuality)return;
     if(to.slot!==undefined){
       return update(async()=>({state:await skillInventory.arrange(from.id,to.slot,arts,from),text:name(from.id)+'已在上排生效',loadout:true}));
     }
@@ -116,51 +120,27 @@ function makeBattleBoard(bar,art,onChange){
     }
   }
   function tap(cell){
-    if(!cell||busy)return;
-    if(selected&&!(cell.slot!==undefined&&cell.slot===selected.slot))move(selected,cell);
+    if(busy)return;
+    if(selected?.orbQuality){
+      if(selected.element===cell.element)select(null);
+      else move(selected,cell);
+    }else if(cell.orbQuality)select(cell);
+    else if(selected&&!(cell.slot!==undefined&&cell.slot===selected.slot))move(selected,cell);
     else if(cell.id)select(cell);
   }
-  function endDrag(){
-    ghost?.remove();ghost=null;pointer=null;
-  }
-  for(const region of [bar,shelf]){
-    region.addEventListener('pointerdown',e=>{
-      if(!bag||busy||e.button!==0||pointer||e.target.closest('.martial-actions,.martial-orbs,[data-book-page]'))return;
-      const from=readCell(e.target);
-      if(from?.id){pointer={from,id:e.pointerId,x:e.clientX,y:e.clientY};region.setPointerCapture(e.pointerId);}
-    });
-    region.addEventListener('pointermove',e=>{
-      if(!pointer||pointer.id!==e.pointerId)return;
-      if(!ghost&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>6){
-        const id=pointer.from.id;
-        ghost=document.createElement('span');ghost.className='battle-drag-book';ghost.setAttribute('aria-hidden','true');
-        if(art.ui[id]){const img=new Image();img.src=art.ui[id];ghost.append(img);}
-        else ghost.textContent=name(id);
-        document.body.append(ghost);
-      }
-      if(ghost){ghost.style.left=e.clientX+'px';ghost.style.top=e.clientY+'px';}
-    });
-    region.addEventListener('pointerup',e=>{
-      if(!bag||busy||(!pointer&&e.target.closest('.martial-actions,.martial-orbs,[data-book-page]')))return;
-      if(pointer && pointer.id!==e.pointerId)return;
-      const to=readCell(document.elementFromPoint(e.clientX,e.clientY));
-      const start=pointer;endDrag();
-      if(start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>6)move(start.from,to);
-      else tap(to);
-    });
-    region.addEventListener('pointercancel',endDrag);
-    region.addEventListener('click',e=>{if(bag&&e.detail===0)tap(readCell(e.target));});
-    region.addEventListener('dragstart',e=>{if(bag)e.preventDefault();});
-  }
-  for(const tab of tabs)tab.addEventListener('click',()=>{
-    if(!bag||busy)return;
-    page=tab.dataset.bookPage;
-    for(const other of tabs)other.setAttribute('aria-pressed',String(other===tab));
-    draw();
+  const drag=bindMartialPointer([bar,shelf],{
+    ready:()=>!!bag&&!busy,cellAt:readCell,tap,drop:move,
+    ghost(cell){
+      if(cell.orbQuality)return martialOrbGhost(cell.element);
+      const preview=document.createElement('span'),url=art.ui[cell.id];
+      if(url){const img=new Image();img.src=url;img.alt='';preview.append(img);}
+      else preview.textContent=name(cell.id);
+      return preview;
+    }
   });
   function close(){
     session++;clearInterval(timer);
-    bag=null;endDrag();selected=null;busy=false;shelf.hidden=true;
+    bag=null;drag.cancel();selected=null;busy=false;shelf.hidden=true;
   }
   return {open(state,learned){
     close();bag=state;arts=learned;shelf.hidden=false;draw();tick(true);timer=setInterval(tick,1000);

@@ -62,9 +62,13 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
   <nav aria-label="背包分类">
     <button type="button" data-bag-tab="books" aria-pressed="true">藏书</button>
     <button type="button" data-bag-tab="compose" aria-pressed="false">合书</button>
-    <button type="button" data-bag-tab="orbs" aria-pressed="false">经验珠</button>
   </nav>
   <div class="backpack-content"></div>
+  <output role="status" aria-live="polite"></output>
+</dialog>
+<dialog id="journey-panel" aria-labelledby="journey-title">
+  <header><h2 id="journey-title"></h2><button type="button" class="journey-close" aria-label="返回舆图">×</button></header>
+  <div class="journey-content"></div>
   <output role="status" aria-live="polite"></output>
 </dialog>
 <p id="notice" role="status">入云中…</p>
@@ -88,7 +92,8 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
       <i id="home-seal" aria-hidden="true" hidden>宗</i>
       <i id="route-seal" aria-hidden="true" hidden>任</i>
     </div></div>
-    <nav class="map-foot" id="map-menu" aria-label="修行手札" hidden>
+    <nav class="map-foot" id="map-menu" aria-label="舆图功能" hidden>
+      <button type="button" data-note="章节">章节</button><button type="button" data-note="活动">活动</button>
       <button data-note="修行" hidden>修行</button><button data-note="功法" hidden>功法</button><button data-note="背包" hidden>背包</button><button data-note="伙伴" hidden>伙伴</button>
     </nav>
   </section>
@@ -104,8 +109,8 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
     <output id="escort-status" hidden></output>
     <ol id="battle-bar" aria-label="出战功法，自动施放"></ol>
     <section id="battle-books" aria-label="武学培养" hidden>
-      <header><button type="button" data-book-page="books" aria-pressed="true">藏书</button><button type="button" data-book-page="orbs" aria-pressed="false">武学经验珠</button><span class="martial-idle"></span></header>
-      <div class="martial-books"></div><div class="martial-orbs" hidden></div>
+      <header>书卷与经验珠<span class="martial-idle"></span></header>
+      <div class="martial-books"></div>
       <output aria-live="polite"></output><div class="martial-actions"></div>
     </section>
     <a id="skill-records" href="skill-records.html" hidden>功法图谱</a>
@@ -149,7 +154,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <script src="battle-art/skill-tables.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
-<script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script>
+<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="journey-panel.js"></script>
 <script>
 'use strict';
 /* PACKED_ASSETS */

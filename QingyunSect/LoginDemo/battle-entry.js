@@ -255,7 +255,7 @@ function makeBattleEntry(art,onPracticeTrial) {
       li.setAttribute('aria-label',skill?.name||trainingRules.arts[artId]||'空功法位');li.className='';timer.textContent='';
     });
   }
-  function show(which,skillKey,{onResult:settle,farm}={}){
+  function show(which,skillKey,{onResult:settle,farm,returnLabel}={}){
     onResult=settle;
     scene.insertBefore(challenge,result);
     challenge.hidden=!farm?.challengeNext;
@@ -269,8 +269,8 @@ function makeBattleEntry(art,onPracticeTrial) {
     age=0;castIndex=0;active=null;victory=false;cooldowns.clear();nextAutoPoll=.25;feedbackUntil=0;feedback.hidden=true;defeated=false;previewAutomatic=true;readyAt=0;
     trainingEvents.clear();trainingReport.hidden=true;escortStatus.hidden=true;
     damageBySkill.clear();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
-    byId('battle-return').textContent=mode==='pathTrial'?'返回试修':party?.practice?'返回修行':party&&!farm?'点击继续':'回到舆图';
-    byId('battle-map').textContent=party?.practice?'‹ 修行':'‹ 舆图';
+    byId('battle-return').textContent=returnLabel??(mode==='pathTrial'?'返回试修':party?.practice?'返回修行':party&&!farm?'点击继续':'回到舆图');
+    byId('battle-map').textContent=returnLabel?'‹ '+returnLabel.replace(/^返回/,''):party?.practice?'‹ 修行':'‹ 舆图';
     scene.dataset.encounter=mode;scene.classList.toggle('formal-battle',!!party);byId('skill-records').hidden=mode!=='skills';updateControls();
     result.hidden=label.hidden=true;scene.hidden=false;
     scene.querySelector('.court-chapter small').textContent=party?.heading??'功法试放';
