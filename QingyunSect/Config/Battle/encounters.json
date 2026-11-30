@@ -269,5 +269,87 @@
         }
       }
     ]
+  },
+  "publicFerry": {
+    "heading": "第五章　再下云关",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "title": "公渡 · 守住护阵舟",
+    "escort": {
+      "label": "护阵舟",
+      "hp": 54,
+      "shield": 28,
+      "shieldWave": 2,
+      "strikeDamage": 9,
+      "diveDamage": 6
+    },
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 34,
+          "attack": 12,
+          "diveInterval": 4,
+          "formation": [
+            {
+              "x": 0,
+              "z": 0,
+              "firstDive": 2.2
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "冲阵石傀",
+        "enemySkills": [],
+        "health": 54,
+        "attack": 14,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
+  },
+  "hiddenFerry": {
+    "heading": "第五章　再下云关",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "title": "隐渡 · 夺取阵眼",
+    "escort": {
+      "label": "阵眼",
+      "hp": 42,
+      "shield": 36,
+      "strikeDamage": 8,
+      "timeLimit": 26
+    },
+    "waves": [
+      {
+        "enemyModel": "守阵石傀",
+        "enemySkills": [],
+        "health": 65,
+        "attack": 15,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
   }
 }

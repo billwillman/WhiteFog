@@ -441,7 +441,118 @@
       "title": "主修",
       "items": [
         "mainPath"
+      ],
+      "continueText": "再下云关"
+    }
+  },
+  {
+    "section": "5-1",
+    "place": "pass",
+    "title": "再下云关",
+    "text": "5-1 · 到云关领照隙镜",
+    "lines": [
+      {
+        "speaker": "云关修阵师",
+        "text": "栖霞观和伏阴宗都在等阵契。我从废阵眼里拆出一面照隙镜，你带上。"
+      },
+      {
+        "speaker": "云关修阵师",
+        "text": "戴上它，敌人第一次张开云盾时，镜光会先削去一截盾。珠和镜只够佩一件，你现在就能换。",
+        "action": "收下照隙镜"
+      }
+    ],
+    "trainingReward": {
+      "key": "mirrorReceived"
+    },
+    "trainingStop": "gear",
+    "trainingPrompt": {
+      "title": "照隙镜",
+      "items": [
+        "mirror"
       ]
     }
+  },
+  {
+    "section": "5-1",
+    "place": "pass",
+    "title": "两处渡口",
+    "text": "问清公渡和隐渡的走法",
+    "lines": [
+      {
+        "speaker": "恩施 · 栖霞观",
+        "text": "公渡的护阵舟要守两拨。帮我们守住，往后你从明面过关，照常靠岸。"
+      },
+      {
+        "speaker": "降雨 · 伏阴宗",
+        "text": "雾里那条路要在守阵人合阵前夺阵眼。若肯走隐渡，今后认符通行。"
+      },
+      {
+        "speaker": "云关守吏",
+        "text": "阵契只有一枚。交给哪边，就走哪边的路。",
+        "action": "查看两处渡口"
+      }
+    ],
+    "trainingReward": {
+      "key": "gateChoice"
+    },
+    "trainingStop": "gate",
+    "trainingPrompt": {
+      "title": "交付阵契",
+      "items": [
+        "gateRoute"
+      ]
+    }
+  },
+  {
+    "section": "5-1",
+    "place": "pass",
+    "title": "交付阵契",
+    "text": "交付阵契，选公渡或隐渡",
+    "gateStep": "choose",
+    "trainingPrompt": {
+      "title": "交付阵契",
+      "items": [
+        "gateRoute"
+      ]
+    }
+  },
+  {
+    "stageId": "5-2",
+    "place": "pass",
+    "text": "5-2 · 前往所选渡口",
+    "routeEncounters": {
+      "public": "publicFerry",
+      "hidden": "hiddenFerry"
+    }
+  },
+  {
+    "section": "5-2",
+    "place": "pass",
+    "title": "渡口交差",
+    "text": "5-2 · 战后到渡口交差",
+    "gateStep": "aftermath",
+    "routeLines": {
+      "public": [
+        {
+          "speaker": "栖霞观阵修",
+          "text": "两拨都挡下了，护阵舟能继续轮守。你来公渡报个名就能放行。",
+          "action": "记下公渡通行"
+        }
+      ],
+      "hidden": [
+        {
+          "speaker": "隐渡引路人",
+          "text": "你赶在合阵前夺下了阵眼。这张过路符收好，下次到雾里亮符，我点灯接你。",
+          "action": "收好隐渡过路符"
+        }
+      ]
+    }
+  },
+  {
+    "section": "5-2",
+    "place": "pass",
+    "title": "再下云关",
+    "text": "第五章已完成 · 再下云关",
+    "gateStep": "review"
   }
 ]

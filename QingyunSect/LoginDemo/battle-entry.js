@@ -131,9 +131,11 @@ function makeBattleEntry(art,onPracticeTrial) {
         }
         if(data.data.kind==='staged')stageComplete?.();
         if(mode&&data.data.kind==='escort'){
-          const {label,hp,maxHp,shield,path}=data.data;
+          const {label,hp,maxHp,shield,shieldOpened,remaining,path}=data.data;
           const route=trainingRules.paths[path]?.name;
-          escortStatus.textContent=label+' '+hp+'/'+maxHp+(route?' · '+route:'')+(shield>0?' · 云盾 '+Number(shield.toFixed(1)):' · 云盾已破');
+          const ward=shield>0?'云盾 '+Number(shield.toFixed(1)):shieldOpened?'云盾已破':'';
+          const deadline=remaining==null?'':'距合阵 '+remaining+' 秒';
+          escortStatus.textContent=[label+' '+hp+'/'+maxHp,route,ward,deadline].filter(Boolean).join(' · ');
           escortStatus.hidden=false;
         }
         if(mode&&data.data.kind==='battleEnd')finishBattle(data.data.winner==='player');

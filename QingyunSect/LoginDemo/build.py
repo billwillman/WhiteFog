@@ -296,7 +296,8 @@ def main():
     for task in tasks:
         if 'encounter' in task or 'stageId' in task:
             stage = task['stageId']
-            if not stage or stage in seen or task['encounter'] not in party:
+            encounters = task.get('routeEncounters', {}).values() if 'routeEncounters' in task else (task.get('encounter'),)
+            if not stage or stage in seen or not encounters or any(key not in party for key in encounters):
                 raise ValueError(f'章节战斗配置无效 {task}')
             seen.add(stage)
     start = json.loads((HERE.parent/'Config/Battle/book-start.json').read_text(encoding='utf8'))

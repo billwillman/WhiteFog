@@ -1,4 +1,4 @@
-function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
+function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
   const panel=document.getElementById('training-panel'),content=document.getElementById('training-content');
   const status=document.getElementById('training-status'),close=document.getElementById('training-close'),title=document.getElementById('training-title');
   const materials=document.getElementById('training-materials'),nav=panel.querySelector('nav');
@@ -28,7 +28,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
       try{state=await access(key,pick);onState(state);status.textContent='';saved=true;}
       catch(error){status.textContent=error.message;}
       finally{busy=false;close.disabled=false;panel.removeAttribute('aria-busy');if(panel.open)render();}
-      if(saved&&(key==='borrowPath'||key==='choosePath')){dismiss(false);onPathChoice(key);}
+      if(saved&&(key==='borrowPath'||key==='choosePath'||key==='chooseGate')){dismiss(false);onStoryChoice(key);}
     },disabled||busy);
     el.dataset.action=key;
     if(pick!=null)el.dataset.value=String(pick);
@@ -88,7 +88,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
         if(allowsItem('recruit'))row('外院招募帖','用帖随机结识巡山剑修或护阵弟子，结识后自动同行。',[action('用帖招募（'+s.tickets+'）','recruit',null,!s.tickets)]);
         return;
       }
-      const owned=[...(has('ferry')?['adept']:[]),...(s.recruit?[s.recruit]:[])];
+      const owned=[...(has('ferry')&&s.gateRoute!=='hidden'?['adept']:[]),...(s.recruit?[s.recruit]:[])];
       for(const id of owned){
         const recruited=id===s.recruit,charges=1+(recruited?s.allyRank:0);
         if(!allowsItem(recruited?'recruited':'adept'))continue;
@@ -100,7 +100,15 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
         const entry=row(trainingRules.companions[id]+(s.ally===id?' · 同行':''),note+(canTeach?' 指点后每战多生效一次。':''),buttons);
         const portrait=new Image();portrait.src='battle-art/pet-'+id+'.webp';portrait.alt='';portrait.className='partner-portrait';entry.prepend(portrait);
       }
-    }else{
+    }else if(tab==='gate'){
+      if(allowsItem('gateRoute'))for(const [id,route] of Object.entries(trainingRules.gateRoutes)){
+        row(route.name,route.note,s.gateRoute?[]:[action('交给'+route.name,'chooseGate',id)]);
+      }
+    }else if(tab==='gear'){
+      if(allowsItem('mirror')&&has('mirrorReceived')){
+        const controls=!s.mirrorEquipped||!prompt?[action(s.mirrorEquipped?'卸下':'佩戴','mirror',!s.mirrorEquipped)]:[];
+        row('照隙镜'+(s.mirrorEquipped?' · 已佩戴':''),'每战首次遇到云盾时，先削去最多 '+trainingRules.mirrorCut+' 点护盾。与定风珠共用一个法宝位。',controls);
+      }
       if(has('stoneRoad')){
         if(allowsItem('bead')){
           const buttons=[];
@@ -136,7 +144,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onPathChoice){
     const request=++version;tab=promptTab=section;prompt=context;after=done;state=null;
     content.replaceChildren();materials.textContent='';materials.hidden=true;status.textContent='';
     title.textContent=prompt?.title??'外院修行';
-    close.textContent=done?'进入战斗':'返回舆图';
+    close.textContent=prompt?.continueText??(done?'进入战斗':'返回舆图');
     try{
       const s=await access();
       if(request!==version||!trainingRules.unlocks(s)[section])return;

@@ -451,7 +451,7 @@ try {
   let escort,bodyCharged=false;
   const activePath=()=>training.lessonPath||(training.arts?.includes(training.mainPath)?training.mainPath:null);
   function showEscort(){
-    send({kind:'escort',label:party.escort.label,hp:escort.hp,maxHp:party.escort.hp,shield:escort.shield,path:activePath()});
+    send({kind:'escort',label:party.escort.label,hp:escort.hp,maxHp:party.escort.hp,shield:escort.shield,shieldOpened:escort.shieldOpened,remaining:escort.remaining,path:activePath()});
   }
   function defendEnemy(actor,damage){
     if(damage<=0)return damage;
@@ -479,13 +479,15 @@ try {
   function strikeEscort(){
     if(activePath()==='body'){
       bodyCharged=true;
-      trainingLog('bodyGuard',escort?'蓄劲 · 迎住震地，护住药碗':'蓄劲 · 迎住震地',1);
+      trainingLog('bodyGuard',escort?'蓄劲 · 迎住震地，护住'+party.escort.label:'蓄劲 · 迎住震地',1);
       return;
     }
-    if(!escort)return;
-    const damage=Math.min(escort.hp,party.escort.strikeDamage);
+    if(escort)damageEscort(party.escort.strikeDamage,'震地冲击');
+  }
+  function damageEscort(amount,source){
+    const damage=Math.min(escort.hp,amount);
     escort.hp-=damage;
-    trainingLog('cargoHit',party.escort.label+'受震地冲击，损失 '+damage+' 点耐久',damage);
+    trainingLog('cargoHit',party.escort.label+'受'+source+'，损失 '+damage+' 点耐久',damage);
     showEscort();
     if(escort.hp>0)return;
     ended=true;
@@ -540,6 +542,7 @@ try {
           const loss=Math.min(hero.stats.chp,guardDamage(Math.max(1,actor.stats.atk-hero.stats.def)));
           hero.stats.chp-=loss;if(loss>0)recoverFromImpact();
           record(diveMove,{kind:'hit',node:'俯冲',time,elapsed,target:hero.id,loss},actor);
+          if(!ended&&escort&&party.escort.diveDamage)damageEscort(party.escort.diveDamage,'雾鸢俯冲');
         }
       }
       if(elapsed>=approach+recover)actor.dive=null;
@@ -576,12 +579,22 @@ try {
   function tick(ts){
     try{if(last!==null&&!document.hidden)time+=Math.min(.12,(ts-last)/1000);
       last=document.hidden?null:ts;
+      if(begun&&escort?.remaining!=null)time=Math.min(time,party.escort.timeLimit);
       for(const rt of runtimes.values()){if(!ended)rt.advance(time);}
       if(begun&&flock)advanceDives();
       if(begun&&!ended&&party){
         if(waveIndex+1<waves.length&&enemies.every(actor=>actor.stats.chp<=0))enterWave(waveIndex+1);
         if(party.practice&&!gustDone&&time>=.1){gustDone=true;recoverFromImpact();}
         advanceSlam();
+        if(!ended&&escort?.remaining!=null){
+          const remaining=Math.max(0,Math.ceil(party.escort.timeLimit-time));
+          if(remaining!==escort.remaining){escort.remaining=remaining;showEscort();}
+          if(!remaining){
+            ended=true;
+            trainingLog('gateClosed','守阵人完成合阵，夺取阵眼失败',0);
+            send({kind:'battleEnd',winner:'enemy'});
+          }
+        }
         const move=waves[waveIndex].enemy.find(m=>time>=(nextReady.get(m.id)||0));
         if(move)release(move.id,true);
       }
@@ -604,7 +617,20 @@ try {
       if(actor.slam){actor.strikeAt=time+actor.slam.first;actor.winding=false;}
     }
     if(formal&&begun)send({kind:'waveStart',wave:index+1,total:waves.length,
-      enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp})),playerHp:hero.stats.chp});
+      time,enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp})),playerHp:hero.stats.chp});
+    if(!escort)return;
+    if(!escort.shieldOpened&&index+1===(party.escort.shieldWave??1)){
+      escort.shieldOpened=true;
+      escort.shield=party.escort.shield;
+      if(begun)trainingLog('escortStart',enemy.name+'抬起云盾',escort.shield);
+      const cut=Math.min(escort.shield,party.fixedSkills?0:training.mirror);
+      if(cut>0){
+        escort.shield-=cut;
+        if(begun)trainingLog('mirror','照隙镜 · 削去 '+cut+' 点云盾',cut);
+      }
+      if(escort.shield>0)wards.set(enemy,Infinity);
+    }
+    if(begun)showEscort();
   }
   function reset(){
     actors.forEach(actor=>{
@@ -620,7 +646,7 @@ try {
       wards:training.ally==='adept'?1:training.ally==='ward'?1+training.allyRank:0,
       intercepts:training.ally==='blade'?1+training.allyRank:0,intercepted:0};
     recoverAt=0;gustDone=false;practiceHit=false;practiceImpactAt=null;cueUntil=0;trainingCue.hidden=true;wards.clear();
-    escort=party?.escort?{hp:party.escort.hp,shield:party.escort.shield}:null;bodyCharged=false;
+    escort=party?.escort?{hp:party.escort.hp,shield:0,shieldOpened:false,remaining:party.escort.timeLimit}:null;bodyCharged=false;
     groups.forEach((group,index)=>{
       const wave=waves[index];
       for(const actor of group){
@@ -631,10 +657,6 @@ try {
       }
     });
     enterWave(0);
-    if(escort){
-      wards.set(enemy,Infinity);
-      if(begun){showEscort();trainingLog('escortStart',enemy.name+'抬起云盾',escort.shield);}
-    }
     $('events').replaceChildren();
     for(const [index,actor] of actors.entries()){
       actor.tipUntil=0;actor.maxHp=actor.stats.chp;

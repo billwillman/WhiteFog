@@ -56,10 +56,17 @@ const firstChapter=(()=>{
     const unlocked=trainingRules.unlocks(s);
     for(const button of mapMenu.querySelectorAll('[data-note]'))button.hidden=!unlocked[mapItems[button.dataset.note]];
     mapMenu.hidden=!mapMenu.querySelector('button:not([hidden])');
+    const task=tasks[progress],route=trainingRules.gateRoutes[s.gateRoute];
+    if(route&&task.routeEncounters)$('task').textContent='5-2 · '+route.battle;
+    else if(route&&task.gateStep==='review'){
+      $('task').textContent=task.text+' · '+route.passage;
+      $('route-seal').textContent=route.name;
+    }
   }
   const training=makeTrainingPanel(trainingAccess,baseline=>openBattle('yard',null,baseline),updateMap,startPathTrial,key=>{
     const step=tasks[progress].pathStep;
-    if((key==='borrowPath'&&step==='trial')||(key==='choosePath'&&step==='confirm'))advanceTask();
+    if((key==='borrowPath'&&step==='trial')||(key==='choosePath'&&step==='confirm')||
+      (key==='chooseGate'&&tasks[progress].gateStep==='choose'))advanceTask();
     map();
   });
   function startPathTrial(path){
@@ -86,11 +93,11 @@ const firstChapter=(()=>{
     }
     return battle.prepare(encounter,key,snapshot);
   }
-  function showChapterBattle(task){
-    battle.show(task.encounter,null,{onResult(won){
+  function showChapterBattle(task,encounter=task.encounter,receipt=task.firstClear??{}){
+    battle.show(encounter,null,{onResult(won){
       if(!won)return;
       const first=!Object.hasOwn(firstClears,task.stageId);
-      if(first)firstClears[task.stageId]=task.firstClear??{};
+      if(first)firstClears[task.stageId]=receipt;
       if(tasks[progress]===task)advanceTask();else save();
       if(!first||!task.trainingReward)return;
       const {cultivation,tickets,sand,marrow}=task.trainingReward;
@@ -137,6 +144,7 @@ const firstChapter=(()=>{
     $('home-seal').hidden=!progress;
     const places={home:['36%','68%'],pass:['74%','22%'],ferry:['79%','54%'],road:['21%','34%']};
     const position=places[tasks[progress].place];
+    $('route-seal').textContent='任';
     $('route-seal').hidden=!progress||!position;
     if(position)Object.assign($('route-seal').style,{left:position[0],top:position[1]});
     motion.setVisible(true);
@@ -157,9 +165,9 @@ const firstChapter=(()=>{
     if(picture.getAttribute('src')!==src)picture.src=src;
     picture.alt=ferry?'旧渡岸边有人往火盆里添湿柴，雾中药舟正等着引路':'青云宗外院的石阶与廊庑';
     scene.setAttribute('aria-label',ferry?'旧渡':'青云宗外院');
-    const chapters=['第三声渡钟','云路上的灯','山外有人','问一招'];
+    const chapters=['第三声渡钟','云路上的灯','山外有人','问一招','再下云关'];
     const chapter=Number(task?.section.split('-')[0]??1);
-    scene.querySelector('.court-chapter small').textContent='第'+'一二三四'[chapter-1]+'章　'+chapters[chapter-1];
+    scene.querySelector('.court-chapter small').textContent='第'+'一二三四五'[chapter-1]+'章　'+chapters[chapter-1];
     scene.querySelector('.court-chapter strong').textContent=task?.title??title;
     $('region').hidden=true;scene.hidden=false;motion.setVisible(false);
   }
@@ -183,11 +191,11 @@ const firstChapter=(()=>{
       if(replay)showFarmBattle(ferryTask);else showChapterBattle(ferryTask);
     },false,true);
   }
-  function playStoryTask(task){
+  function playStoryTask(task,lines=task.lines){
     if(task.place==='home'||task.place==='ferry')backdrop(task.place,task);
-    const line=task.lines[sceneLine];
+    const line=lines[sceneLine];
     dialogue.show(line,()=>{
-      if(sceneLine+1<task.lines.length){sceneLine++;save();playStoryTask(task);return;}
+      if(sceneLine+1<lines.length){sceneLine++;save();playStoryTask(task,lines);return;}
       if(tasks[progress]!==task){map();return;}
       advanceTask();
       const next=tasks[progress];
@@ -196,9 +204,28 @@ const firstChapter=(()=>{
       else if(fight)fight();else map();
     });
   }
+  async function visitGate(task){
+    try{
+      const state=await trainingAccess();
+      if(tasks[progress]!==task||pendingBattle||enteringBattle)return;
+      const route=trainingRules.gateRoutes[state.gateRoute];
+      if(task.gateStep==='choose'){
+        if(route){advanceTask();map();}
+        else training.open('gate',null,task.trainingPrompt);
+        return;
+      }
+      if(!route)throw Error('请先交付阵契');
+      if(task.routeEncounters){
+        const encounter=task.routeEncounters[state.gateRoute];
+        openBattle(encounter,()=>showChapterBattle(task,encounter,{route:state.gateRoute}));
+      }else if(task.routeLines)playStoryTask(task,task.routeLines[state.gateRoute]);
+      else caption('再下云关',route.passage);
+    }catch(error){caption('云关',error.message);}
+  }
   function visit(place,fromMap=false){
     if(!finished||pendingBattle||enteringBattle)return;
     const task=tasks[progress];
+    if((task.gateStep||task.routeEncounters)&&task.place===place){visitGate(task);return;}
     if(task.pathStep&&task.place===place){
       if(task.pathStep==='confirm'){
         trainingAccess().then(state=>{
@@ -206,6 +233,8 @@ const firstChapter=(()=>{
           if(state.mainPath){advanceTask();map();}
           else if(!$('training-panel').open)training.open('paths',null,task.trainingPrompt??{});
         }).catch(error=>caption('师堂',error.message));
+      }else if(task.pathStep==='review'&&tasks[progress+1]){
+        training.open('paths',()=>{if(tasks[progress]===task){advanceTask();map();}},task.trainingPrompt);
       }else training.open('paths',null,task.trainingPrompt??{});
       return;
     }

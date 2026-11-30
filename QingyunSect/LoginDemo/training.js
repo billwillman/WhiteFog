@@ -4,12 +4,17 @@ const trainingRules=(()=>{
     sword:{name:'剑修',art:'归锋',detail:'两次有效攻击叠满剑印，归锋削去云盾并提高这次伤害。'},
     body:{name:'体修',art:'震岳',detail:'迎住震地保护药碗并蓄劲，下一次攻击震开云盾。'}
   };
+  const gateRoutes={
+    public:{name:'公渡',note:'把阵契交给栖霞观。护住阵舟，守过雾鸢和石傀两拨；胜后走公渡。',passage:'公渡 · 登记放行',battle:'守住公渡护阵舟'},
+    hidden:{name:'隐渡',note:'把阵契交给引路人。在守阵人合阵前夺取阵眼；胜后凭过路符走隐渡，守关阵修将护送伤员回山。',passage:'隐渡 · 凭符放行',battle:'赴隐渡夺取阵眼'}
+  };
+  const mirrorCut=12;
   const arts={guard:'护脉',seal:'镇行符',sword:paths.sword.art,body:paths.body.art};
   const storeKey='qingyun.third-bell.v1',minute=60000,breakthroughCost=30;
   function initial(){
     return {claimed:[],cultivation:0,pages:0,tickets:0,sand:0,marrow:0,realm:1,breath:0,
       recruit:'',ally:'',allyRank:0,bead:false,beadRank:0,swordRank:0,art:'',meditatingSince:0,
-      triedPaths:[],borrowedPath:'',mainPath:'',deliveryCleared:false};
+      triedPaths:[],borrowedPath:'',mainPath:'',deliveryCleared:false,mirrorEquipped:false,gateRoute:''};
   }
   function award(state,tasks,progress,clears,now){
     state.triedPaths=Object.keys(paths).filter(key=>clears['4-1']?.[key]===true);
@@ -32,7 +37,7 @@ const trainingRules=(()=>{
     const companionSetup=partners&&!!state.recruit;
     return {books:has('ferry'),practice:has('ferry')&&has('firstPractice'),partners,
       companionSetup,companionTraining:companionSetup&&has('firstLamp'),
-      gear:has('stoneRoad'),paths:has('pathReady')};
+      gear:has('stoneRoad'),paths:has('pathReady'),gate:has('gateChoice')};
   }
   const meditation=(s,now)=>s.meditatingSince?Math.max(0,Math.min(60,Math.floor((now-s.meditatingSince)/minute))):0;
   function requireState(value,message){if(!value)throw Error(message);}
@@ -55,13 +60,20 @@ const trainingRules=(()=>{
         s.recruit=crypto.getRandomValues(new Uint8Array(1))[0]%2?'blade':'ward';
         s.ally=s.recruit;break;
       case 'ally':
-        requireState(unlocks(s).companionSetup&&(pick===''||(pick==='adept'&&has('ferry'))||pick===s.recruit),'请先完成首次招募，再设置同行伙伴');
+        requireState(unlocks(s).companionSetup&&(pick===''||(pick==='adept'&&has('ferry')&&s.gateRoute!=='hidden')||pick===s.recruit),'请先完成首次招募，再设置同行伙伴');
         s.ally=pick;break;
       case 'teach':
         requireState(unlocks(s).companionTraining&&!s.allyRank,'完成第一座灯桩的巡灯后可指点新伙伴');
         pay(s,'pages',1);s.allyRank=1;break;
       case 'bead':
-        requireState(has('stoneRoad'),'船工尚未交付定风珠');s.bead=pick===true;break;
+        requireState(has('stoneRoad'),'船工尚未交付定风珠');
+        s.bead=pick===true;if(s.bead)s.mirrorEquipped=false;break;
+      case 'mirror':
+        requireState(has('mirrorReceived'),'尚未领取照隙镜');
+        s.mirrorEquipped=pick===true;if(s.mirrorEquipped)s.bead=false;break;
+      case 'chooseGate':
+        requireState(unlocks(s).gate&&!s.gateRoute&&Object.hasOwn(gateRoutes,pick),'阵契只能交付一次');
+        s.gateRoute=pick;if(pick==='hidden'&&s.ally==='adept')s.ally='';break;
       case 'polish':
         requireState(has('stoneRoad')&&!s.beadRank,'定风珠当前无法温养');pay(s,'sand',1);s.beadRank=1;break;
       case 'temper':
@@ -80,7 +92,8 @@ const trainingRules=(()=>{
       learnedArts:[...(s.claimed.includes('stoneRoad')?['guard']:[]),...(s.claimed.includes('rearRoad')?['seal']:[]),
         ...(Object.hasOwn(paths,s.mainPath)?[s.mainPath]:[])],
       mainPath:s.mainPath,
-      bead:s.bead?1+s.beadRank:0,ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
+      bead:s.bead?1+s.beadRank:0,mirror:s.mirrorEquipped&&s.claimed.includes('mirrorReceived')?mirrorCut:0,
+      ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
   }
-  return {storeKey,initial,award,change,snapshot,unlocks,companions,arts,paths,meditation,breakthroughCost};
+  return {storeKey,initial,award,change,snapshot,unlocks,companions,arts,paths,gateRoutes,mirrorCut,meditation,breakthroughCost};
 })();
