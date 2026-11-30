@@ -407,8 +407,8 @@ const firstChapter=(()=>{
       caption(title,error.message||'云端战场载入失败。','重试',()=>openBattle(encounter,onReady,baseline,ferry,trialPath,{panel,skill}));
     }
   }
-  const backpack=makeBackpack(assets.battle.ui);
-  const loadout=makeLoadoutPanel(assets.battle.ui,trainingAccess,skill=>
+  const backpack=makeBackpack();
+  const loadout=makeLoadoutPanel(trainingAccess,skill=>
     openBattle('skills',undefined,false,false,undefined,{panel:'loadout',skill}));
   const journey=makeJourneyPanel(trainingAccess,{chapters:chapterCards,activities:activityCards});
   mapMenu.querySelectorAll('[data-note]').forEach(el=>el.addEventListener('click',()=>{

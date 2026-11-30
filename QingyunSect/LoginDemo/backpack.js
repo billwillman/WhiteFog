@@ -1,4 +1,4 @@
-function makeBackpack(art){
+function makeBackpack(){
   const panel=document.getElementById('backpack-panel');
   const content=panel.querySelector('.backpack-content'),status=panel.querySelector('output');
   const tabs=[...panel.querySelectorAll('[data-bag-tab]')];
@@ -35,8 +35,9 @@ function makeBackpack(art){
       card.dataset.bagBook=id;
       card.setAttribute('aria-pressed',String(id===selected));
       card.dataset.quality=book(id).quality;
-      if(art[id]){
-        const icon=new Image();icon.src=art[id];icon.alt='';card.append(icon);
+      const url=skillRules.bookIcon(id);
+      if(url){
+        const icon=new Image();icon.src=url;icon.alt='';card.append(icon);
       }
       const name=document.createElement('span'),count=document.createElement('small');
       name.textContent=book(id).name;count.textContent='×'+item.count;card.append(name,count);

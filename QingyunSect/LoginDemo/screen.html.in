@@ -160,7 +160,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 </div>
 </main>
 <script src="battle-art/skills/index.js"></script>
-<script src="battle-art/skill-tables.js"></script>
+<script src="battle-art/skill-tables.js"></script><script src="battle-art/skill-icons.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
 <script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="journey-panel.js"></script>

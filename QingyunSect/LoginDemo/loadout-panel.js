@@ -1,4 +1,4 @@
-function makeLoadoutPanel(art,access,onPreview){
+function makeLoadoutPanel(access,onPreview){
   const panel=document.getElementById('loadout-panel');
   const slots=panel.querySelector('.loadout-slots'),choices=panel.querySelector('.loadout-choices');
   const details=panel.querySelector('.loadout-details'),status=panel.querySelector('output');
@@ -27,9 +27,10 @@ function makeLoadoutPanel(art,access,onPreview){
     const grade=showMartialBookGrade(el,skillRules.books.get(id),bag.books[id]?.rank);
     const description=grade?label+' · '+grade:label;
     el.setAttribute('aria-label',slot===undefined?description:'上阵位 '+(slot+1)+'，'+description);
-    if(art[id]){
+    const url=skillRules.bookIcon(id);
+    if(url){
       const image=new Image();
-      image.src=art[id];image.alt='';el.prepend(image);
+      image.src=url;image.alt='';el.prepend(image);
     }
     return el;
   }

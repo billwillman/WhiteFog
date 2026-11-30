@@ -1,5 +1,5 @@
 // The lower row holds spare copies. The upper row belongs to the ongoing battle.
-function makeBattleBoard(bar,art,onChange){
+function makeBattleBoard(bar,onChange){
   const shelf=document.getElementById('battle-books'),list=shelf.querySelector('.martial-books'),notice=shelf.querySelector('output');
   const actions=shelf.querySelector('.martial-actions'),idle=shelf.querySelector('.martial-idle');
   const quality=skillInventory.qualityName;
@@ -61,7 +61,7 @@ function makeBattleBoard(bar,art,onChange){
       const grade=showMartialBookGrade(button,skillRules.books.get(id),bag.books[id]?.rank);
       const title=grade?name(id)+' · '+grade:name(id);
       button.setAttribute('aria-label',title+' × '+count);button.title=title;
-      const url=art.ui[id];
+      const url=skillRules.bookIcon(id);
       if(url){const img=new Image();img.src=url;img.alt='';img.draggable=false;button.append(img);}
       else button.append(name(id));
       if(count>1){const quantity=document.createElement('b');quantity.textContent=count;button.append(quantity);}
@@ -132,7 +132,7 @@ function makeBattleBoard(bar,art,onChange){
     ready:()=>!!bag&&!busy,cellAt:readCell,tap,drop:move,
     ghost(cell){
       if(cell.orbQuality)return martialOrbGhost(cell.element);
-      const preview=document.createElement('span'),url=art.ui[cell.id];
+      const preview=document.createElement('span'),url=skillRules.bookIcon(cell.id);
       if(url){const img=new Image();img.src=url;img.alt='';preview.append(img);}
       else preview.textContent=name(cell.id);
       return preview;

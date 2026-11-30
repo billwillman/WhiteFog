@@ -33,6 +33,8 @@ function createSkillRules(tables) {
     const key=ids.join('/');
     return recipes.filter(r=>r.type===5&&[r.value,r.value2,r.value3].filter(Boolean).join('/')===key);
   }
-  return {books,combat,levels,combinations,recipes,specialRates,dropPools,resolve,equippedLinks,fixedRecipes};
+  const iconFor=row=>window.qingyunSkillIcons?.[row?.icon]?.file;
+  return {books,combat,levels,combinations,recipes,specialRates,dropPools,resolve,equippedLinks,fixedRecipes,
+    bookIcon:id=>iconFor(books.get(id)),combatIcon:id=>iconFor(combat.get(id))};
 }
 const skillRules=createSkillRules(window.qingyunSkillTables);

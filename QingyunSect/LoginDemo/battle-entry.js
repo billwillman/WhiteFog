@@ -77,7 +77,7 @@ function makeBattleEntry(art,onPracticeTrial) {
   });
   const editable=()=>!!party&&!party.fixedSkills&&!!mode&&mode!=='skills'&&!victory;
   let battleBag,learnedArts=[];
-  const board=makeBattleBoard(bar,art,state=>{
+  const board=makeBattleBoard(bar,state=>{
     battleBag=state;
     const loadout=skillInventory.loadout(state);
     const updated=resolveBattleParty(mode,skillRules,window.localBattleSkillIds,loadout);
@@ -246,11 +246,13 @@ function makeBattleEntry(art,onPracticeTrial) {
     }
     slots.forEach(({li,icon,frame,timer,button,name},i)=>{
       const artId=editable()&&learnedArts.includes(battleBag.slots[i])?battleBag.slots[i]:null;
-      const skill=sourceMoves[plan.slots[i]];frame.hidden=!skill;icon.hidden=!skill || !art.ui[skill.id];
+      const skill=sourceMoves[plan.slots[i]];frame.hidden=!skill;
       const move=party?.player.find((entry,index)=>(entry.slot??index)===i);
       const book=move&&skillRules.books.get(move.book);
+      const url=skillRules.bookIcon(move?.book)||skillRules.combatIcon(skill?.id);
+      icon.hidden=!url;
+      if(url)icon.src=url;else icon.removeAttribute('src');
       if(skill){
-        if(!icon.hidden)icon.src=art.ui[skill.id];
         const quality=(book??skillRules.books.get(skill.id))?.quality||5;
         frame.src=art.ui['quality_skill_new_0'+quality]||art.ui.quality_skill_new_05;
       }

@@ -31,8 +31,8 @@ def build(folders):
 
     return {
         'version': '1.3.0',
-        'kungfu_info': table('kungfu_info', ['id','name','levelup_id','quality','type','weapon','link_id']),
-        'skill_info': table('skill_info', ['id','name','cooldown'], 3),
+        'kungfu_info': table('kungfu_info', ['id','name','levelup_id','quality','type','weapon','link_id','icon']),
+        'skill_info': table('skill_info', ['id','name','cooldown','icon'], 3),
         'skill_lvlup_info': table('skill_lvlup_info',
             ['id','advance','level','number','node','resource','damage','attribute','skill'], 15),
         **{name: table(name) for name in ['kungfu_compose_info','kungfu_compose_special_rate_info',
