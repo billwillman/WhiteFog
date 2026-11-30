@@ -165,12 +165,16 @@ MonoBehaviour:
         rid: 6312275994318733313
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -278,12 +282,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -391,12 +399,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -458,12 +470,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: 6312275994318733316
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -581,12 +597,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -767,12 +787,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -919,12 +943,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1032,12 +1060,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1145,12 +1177,16 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1563,6 +1599,8 @@ MonoBehaviour:
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   previewAsOpponent: 0
   castTargetLimit: 2
+  primaryTargetRule: {fileID: 0}
+  castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites: []
   ActionClassNames: []
@@ -1749,12 +1787,16 @@ MonoBehaviour:
             rid: 6312275994318733313
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -1862,12 +1904,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -1975,12 +2021,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -2042,12 +2092,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: 6312275994318733316
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -2165,12 +2219,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -2351,12 +2409,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -2503,12 +2565,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -2616,12 +2682,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -2729,12 +2799,16 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:

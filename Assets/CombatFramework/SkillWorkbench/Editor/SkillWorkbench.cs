@@ -575,6 +575,9 @@ namespace SoftKitty
                     selection = AddConfiguredAction(root, key, stage, cursor).Uid));
                 menu.ShowAsContext();
             }
+            if (!EditorApplication.isPlaying && GUILayout.Button(new GUIContent("清理游离节点",
+                "清理当前技能中从施法入口无法到达的动作、条件和输入节点。可用撤销恢复。"), GUILayout.ExpandWidth(false)))
+                CleanCurrentSkill(root);
             EditorGUILayout.EndHorizontal();
             var rows = BuildTimelineDisplay(root);
             var branches = root.Branchs.Where(b => b.Type == BranchType.Action).ToList();
@@ -819,14 +822,21 @@ namespace SoftKitty
                         string name = handler != null ? GraphEditorText.Localize(handler.ClassName)
                             : condition is ConditionGroup group ? "条件组 · " + GraphEditorText.Localize(group.Type.ToString()) : "缺少条件节点";
                         EditorGUILayout.LabelField(name + " · " + (condition?.Uid ?? link), EditorStyles.boldLabel);
-                        if (GUILayout.Button("删除此条件", GUILayout.Width(95)))
+                        bool shared = condition != null && condition.outputPort[0].uid.Count > 1;
+                        bool populatedGroup = condition is ConditionGroup && condition.inputPort.Any(p => p.uid.Count > 0);
+                        if ((shared || populatedGroup) && GUILayout.Button("断开此处", GUILayout.Width(80)))
                         {
                             Change(() => RemoveConditionLink(root, owner, port, link));
                             return;
                         }
+                        if (!shared && GUILayout.Button(condition is ConditionGroup ? "删除条件组" : "删除此条件", GUILayout.Width(95)))
+                        {
+                            Change(() => RemoveConditionLink(root, owner, port, link, true));
+                            return;
+                        }
                     }
                     if (condition != null && condition.outputPort[0].uid.Count > 1)
-                        EditorGUILayout.HelpBox("此条件被多处引用。改参数会影响所有引用，删除只断开此处。", MessageType.Info);
+                        EditorGUILayout.HelpBox("此条件被多处引用。改参数会影响所有引用，可单独断开此处。", MessageType.Info);
                     if (handler != null)
                     {
                         if (handler.ClassName == "TagCompare")
@@ -849,35 +859,26 @@ namespace SoftKitty
             }
         }
 
-        internal static void RemoveConditionLink(Root root, NodeBase owner, int port, string link)
+        internal static void RemoveConditionLink(Root root, NodeBase owner, int port, string link, bool deleteGroup = false)
         {
-            if (!owner.inputPort[port].uid.Remove(link)) return;
-            var handler = root.Handlers.Find(h => link == h.Uid + "#0");
-            Condition condition = (Condition)handler ?? root.ConditionGroups.Find(g => link == g.Uid + "#0");
+            var condition = (Condition)root.Handlers.Find(h => link == h.Uid + "#0")
+                ?? root.ConditionGroups.Find(g => link == g.Uid + "#0");
+            if (!owner.inputPort[port].uid.Contains(link)) return;
             if (condition != null)
             {
-                condition.outputPort[0].uid.Remove(owner.Uid + "#" + port);
-                // Complex groups remain available on the canvas when their last use is disconnected.
-                if (handler != null && handler.outputPort[0].uid.Count == 0)
-                {
-                    var inputs = handler.inputPort.SelectMany(p => p.uid).ToArray();
-                    DisconnectNode(root, handler);
-                    root.Handlers.Remove(handler);
-                    foreach (var source in inputs)
-                    {
-                        NodeBase leaf = (NodeBase)root.Entities.Find(e => source == e.Uid + "#0") ?? root.Variables.Find(v => source == v.Uid + "#0");
-                        if (leaf == null || leaf.outputPort.Any(p => p.uid.Count > 0) || leaf.inputPort.Any(p => p.uid.Count > 0)) continue;
-                        DisconnectNode(root, leaf);
-                        if (leaf is EntityClass e) root.Entities.Remove(e);
-                        else root.Variables.Remove((VariableClass)leaf);
-                    }
-                }
+                Unlink(condition, 0, owner, port);
+                bool keepGroup = !deleteGroup && condition is ConditionGroup && condition.inputPort.Any(p => p.uid.Count > 0);
+                if (!keepGroup) CleanOrphanNodes(root, condition);
             }
+            else owner.inputPort[port].uid.Remove(link);
+
             if (owner is Trigger trigger && trigger.inputPort.All(p => p.uid.Count == 0))
             {
                 DisconnectNode(root, trigger);
                 root.Triggers.Remove(trigger);
             }
+            if (owner is ConditionGroup && owner.inputPort.All(p => p.uid.Count == 0) && owner.outputPort.All(p => p.uid.Count == 0))
+                CleanOrphanNodes(root, owner);
         }
 
         private static void ConfigureInputs(Root root, CustomNode action, int offset)
@@ -981,17 +982,7 @@ namespace SoftKitty
             }
             if (IsHitSource(action, graph) || action.outputPort.FirstOrDefault()?.uid.Count > 0)
                 DrawHitActions(action);
-            if (GUILayout.Button("移除当前动作"))
-                Change(() => { RemoveAction(graph.RootSet, action); selection = null; });
-        }
-
-        internal static void RemoveAction(Root root, Action action)
-        {
-            int port = action.ExecutionConditionPort;
-            if (port >= 0)
-                foreach (var link in action.inputPort[port].uid.ToArray()) RemoveConditionLink(root, action, port, link);
-            DisconnectNode(root, action);
-            root.Actions.Remove(action);
+            DrawExecutionRemoval(graph.RootSet, action);
         }
 
         private static void DisconnectNode(Root root, NodeBase removed)

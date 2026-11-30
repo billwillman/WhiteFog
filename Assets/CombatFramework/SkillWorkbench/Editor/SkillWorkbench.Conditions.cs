@@ -160,15 +160,7 @@ namespace SoftKitty
                     }
                 }
             }
-            if (branch.outputPort.All(p => p.uid.Count == 0) && GUILayout.Button("移除空分支"))
-                Change(() =>
-                {
-                    var parent = sources[branch.Uid + "#1"].FirstOrDefault();
-                    foreach (var link in branch.inputPort[0].uid.ToArray()) RemoveConditionLink(root, branch, 0, link);
-                    DisconnectNode(root, branch);
-                    root.Branchs.Remove(branch);
-                    selection = parent?.Uid ?? root.Uid;
-                });
+            DrawExecutionRemoval(root, branch);
         }
     }
 }

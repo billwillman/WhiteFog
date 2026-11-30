@@ -452,7 +452,16 @@ MonoBehaviour:
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
-      outputPort: []
+      outputPort:
+      - Name: "\u547D\u4E2D"
+        Type: BranchOutAction
+        acceptedTypes:
+        - ActionIn
+        - BranchInAction
+        uid: []
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
       minimized: 0
       InstanceCache: 0
       mRoot:
@@ -735,7 +744,16 @@ MonoBehaviour:
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
-      outputPort: []
+      outputPort:
+      - Name: "\u547D\u4E2D"
+        Type: BranchOutAction
+        acceptedTypes:
+        - ActionIn
+        - BranchInAction
+        uid: []
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
       minimized: 0
       InstanceCache: 0
       mRoot:
@@ -1303,46 +1321,7 @@ MonoBehaviour:
       visualEffect:
         rid: -2
     Triggers: []
-    ConditionGroups:
-    - mType: 0
-      Name: Condition Group
-      Uid: Node32
-      Position: {x: 0, y: 6832}
-      NodeIndex: 0
-      inputPort:
-      - Name: Condition
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1000
-      ClassName: 
-      IntValues: 
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements: []
-      ClassType: 0
-      Handlers: []
-      Type: 0
+    ConditionGroups: []
     Handlers: []
     Maths: []
     Variables:
@@ -1867,10 +1846,50 @@ MonoBehaviour:
   primaryTargetRule: {fileID: 0}
   castWithoutTarget: 0
   autoSave: 0
-  NodeIconSprites: []
-  ActionClassNames: []
-  HandlerClassNames: []
-  RootClassNames: []
+  NodeIconSprites:
+  - {fileID: 580834057, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 1828930907, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -450080446, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 936707919, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -910347496, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 2009228480, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -787081704, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  ActionClassNames:
+  - Animation
+  - AttributeChange
+  - BoneHitbox
+  - CustomData
+  - Destroy
+  - Event
+  - FormulaImpact
+  - Instantiate
+  - OriginalSkillVisual
+  - OverTimeEffect
+  - PlaySound
+  - Projectile
+  - RedirectProjectile
+  - SelectTarget
+  - SendMessage
+  - SkillImpact
+  - SkillSignal
+  - SkillVital
+  - Teleport
+  - TempAttributeChange
+  - Transform
+  HandlerClassNames:
+  - AngleDifference
+  - AttributeValue
+  - CustomData
+  - Distance
+  - EntityExist
+  - HeightDifference
+  - OverTimeEffect
+  - Raycast
+  - TagCompare
+  - Tag
+  - VariableCompare
+  RootClassNames:
+  - Combat
   pendingSave: 0
   summaryNoteId: 
   effects: []
@@ -3190,46 +3209,7 @@ MonoBehaviour:
           visualEffect:
             rid: -2
         Triggers: []
-        ConditionGroups:
-        - mType: 0
-          Name: Condition Group
-          Uid: Node32
-          Position: {x: 0, y: 6832}
-          NodeIndex: 0
-          inputPort:
-          - Name: Condition
-            Type: ConditionIn
-            acceptedTypes:
-            - ConditionOut
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          outputPort:
-          - Name: Condition
-            Type: ConditionOut
-            acceptedTypes:
-            - TriggerIn
-            - ConditionIn
-            - BranchIn
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 1000
-          ClassName: 
-          IntValues: 
-          FloatValues: []
-          StringValues: []
-          BoolValues: 
-          CustomInterface:
-            Elements: []
-          ClassType: 0
-          Handlers: []
-          Type: 0
+        ConditionGroups: []
         Handlers: []
         Maths: []
         Variables:
