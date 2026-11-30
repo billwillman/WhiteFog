@@ -1,0 +1,60 @@
+using System;
+using System.Linq;
+using SoftKitty;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace WhiteFog.Tests
+{
+    // Batch entry. -regressionSkill is a projectile skill asset path and -regressionPlayer is the output .exe.
+    public static class BuildSkillRuntimeRegression
+    {
+        public static void Run()
+        {
+            if (!Application.isBatchMode) throw new InvalidOperationException("Run the Player regression build in batch mode.");
+            var skill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(Argument("-regressionSkill"));
+            var profile = GameSkillPaths.Current;
+            if (!skill || !profile) throw new InvalidOperationException("Missing skill or active game profile.");
+            var shot = skill.RootSet.Actions.Where(node => node.ClassName == "Projectile")
+                .Select(node => node.projectileSnap).FirstOrDefault(snap => snap && snap.settings.prefab && snap.settings.trail);
+            if (!shot) throw new InvalidOperationException("The test skill needs a projectile with both a flight effect and a trail.");
+
+            string playerPath = Argument("-regressionPlayer");
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var test = new GameObject("Skill runtime regression").AddComponent<SkillRuntimeRegression>();
+            test.skill = skill;
+            test.projectile = shot;
+            test.casterUid = profile.friendlyUid;
+            test.targetUid = profile.enemyUid;
+
+            string scenePath = AssetDatabase.GenerateUniqueAssetPath("Assets/SkillRuntimeRegressionScene.unity");
+            try
+            {
+                if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new InvalidOperationException("Failed to save test scene.");
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
+                    scenes = new[] { scenePath },
+                    target = BuildTarget.StandaloneWindows64,
+                    locationPathName = playerPath,
+                    options = BuildOptions.Development,
+                    extraScriptingDefines = new[] { "WHITEFOG_SKILL_REGRESSION" }
+                });
+                if (report.summary.result != BuildResult.Succeeded)
+                    throw new InvalidOperationException("Regression Player build failed: " + report.summary.result);
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(scenePath);
+            }
+        }
+
+        private static string Argument(string name)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, name);
+            if (index < 0 || index + 1 == args.Length) throw new ArgumentException("Missing " + name);
+            return args[index + 1];
+        }
+    }
+}

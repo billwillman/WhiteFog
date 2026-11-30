@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Pool;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -266,6 +267,7 @@ namespace SoftKitty
 
         private Dictionary<int, OverTimeEffectData> mOverTimeEffect = new Dictionary<int, OverTimeEffectData>();
         private Dictionary<int, Dictionary<string, TempAttribute>> TempAttributes = new Dictionary<int, Dictionary<string, TempAttribute>>();
+        private float nextTempAttributeExpiry = float.PositiveInfinity;
         private Dictionary<int, AttributeData> attributeDic = new Dictionary<int, AttributeData>();
         private EntityEvent EntityEventCallback;
         private AttributeChangeEvent AttributeChangeCallback;
@@ -795,18 +797,16 @@ namespace SoftKitty
         /// <param name="_sourceUid"></param>
         public void AddTempAttributes(int _id, float _value, float _duration, BasicMathFunction _math, string _sourceUid)
         {
-            if (!TempAttributes.ContainsKey(_id))
+            if (!TempAttributes.TryGetValue(_id, out var sources))
             {
-                TempAttributes.Add(_id, new Dictionary<string, TempAttribute>());
+                sources = new Dictionary<string, TempAttribute>();
+                TempAttributes.Add(_id, sources);
             }
-            if (!TempAttributes[_id].ContainsKey(_sourceUid))
-            {
-                TempAttributes[_id].Add(_sourceUid, new TempAttribute(_value, Time.time + _duration, _math));
-            }
-            else
-            {
-                TempAttributes[_id][_sourceUid] = new TempAttribute(_value, Mathf.Max(TempAttributes[_id][_sourceUid].timeStamp, Time.time + _duration), _math);
-            }
+            float expiry = Time.time + _duration;
+            if (sources.TryGetValue(_sourceUid, out var previous))
+                expiry = Mathf.Max(previous.timeStamp, expiry);
+            sources[_sourceUid] = new TempAttribute(_value, expiry, _math);
+            nextTempAttributeExpiry = Mathf.Min(nextTempAttributeExpiry, expiry);
         }
 
         /// <summary>
@@ -830,27 +830,40 @@ namespace SoftKitty
         /// <returns></returns>
         public float GetTempAttributesMerge(float _base, int _id)
         {
-            if (TempAttributes.ContainsKey(_id))
+            if (TempAttributes.Count == 0) return _base;
+            RemoveExpiredTempAttributes();
+            if (!TempAttributes.TryGetValue(_id, out var sources)) return _base;
+            foreach (var source in sources) _base = source.Value.GetValue(_base);
+            return _base;
+        }
+
+        private void RemoveExpiredTempAttributes()
+        {
+            if (TempAttributes.Count == 0) return;
+            float now = Time.time;
+            if (now <= nextTempAttributeExpiry) return;
+            nextTempAttributeExpiry = float.PositiveInfinity;
+            using (ListPool<int>.Get(out var emptyGroups))
+            using (ListPool<KeyValuePair<string, TempAttribute>>.Get(out var active))
             {
-                List<string> _uidKeys = new List<string>(TempAttributes[_id].Keys);
-                float _value = _base;
-                foreach (var _uid in _uidKeys)
+                foreach (var group in TempAttributes)
                 {
-                    if (Time.time > TempAttributes[_id][_uid].timeStamp)
+                    var sources = group.Value;
+                    active.Clear();
+                    foreach (var entry in sources)
                     {
-                        TempAttributes[_id].Remove(_uid);
+                        float expiry = entry.Value.timeStamp;
+                        if (now > expiry) continue;
+                        active.Add(entry);
+                        nextTempAttributeExpiry = Mathf.Min(nextTempAttributeExpiry, expiry);
                     }
-                    else
-                    {
-                        _value = TempAttributes[_id][_uid].GetValue(_value);
-                    }
+                    if (active.Count == sources.Count) continue;
+                    // Compact in evaluation order so a later modifier cannot reuse an earlier slot.
+                    sources.Clear();
+                    foreach (var entry in active) sources.Add(entry.Key, entry.Value);
+                    if (sources.Count == 0) emptyGroups.Add(group.Key);
                 }
-                if (TempAttributes[_id].Keys.Count <= 0) TempAttributes.Remove(_id);
-                return _value;
-            }
-            else
-            {
-                return _base;
+                foreach (int id in emptyGroups) TempAttributes.Remove(id);
             }
         }
         /// <summary>
@@ -1016,6 +1029,8 @@ namespace SoftKitty
         /// <param name="_timerChange"></param>
         public void UpdateOverTimeEffect(float _timerChange)
         {
+            RemoveExpiredTempAttributes();
+            if (mOverTimeEffect.Count == 0) return;
             List<int> _keys = new List<int>(mOverTimeEffect.Keys);
             foreach (var _key in _keys)
             {

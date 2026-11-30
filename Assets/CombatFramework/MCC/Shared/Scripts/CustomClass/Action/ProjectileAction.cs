@@ -164,7 +164,7 @@ namespace SoftKitty
             var shot = node.projectileSnap.settings.WithOverrides(node);
             if (shot.IsDirectional && SkillProjectile.IsImpactLaunch(node) && node.FloatValues[0] > 0)
                 shot.maxDistance = Mathf.Min(shot.maxDistance, node.FloatValues[0]);
-            host.Schedule(Fly(shot, caster, victim, flightTargets, state.castProjectileHits, (hit, point, contact) =>
+            host.Schedule(Fly(host.transform, shot, caster, victim, flightTargets, state.castProjectileHits, (hit, point, contact) =>
             {
                 state.trace?.Add(SkillCastTrace.Event.Contact, node.Uid, hit, state, via: contact.ArrivedVia, viaTrigger: contact.ArrivedViaTrigger);
                 settle?.Invoke(hit, point, contact.RollNumber);
@@ -296,7 +296,7 @@ namespace SoftKitty
             }
         }
 
-        private static IEnumerator Fly(SkillProjectile shot, EntityComponent caster, EntityComponent victim,
+        private static IEnumerator Fly(Transform flightHost, SkillProjectile shot, EntityComponent caster, EntityComponent victim,
             IReadOnlyList<Entity> targets, HashSet<Entity> castHits, System.Action<Entity, Vector3, ProjectileContact> impact)
         {
             var source = caster.mData;
@@ -328,8 +328,9 @@ namespace SoftKitty
             Vector3 end = shot.IsDirectional ? point + forward * shot.maxDistance : hit.position + victim.transform.rotation * shot.impactOffset;
             var delta = end - point;
             var facing = delta.sqrMagnitude > .000001f ? Quaternion.LookRotation(delta) : caster.transform.rotation;
-            var bolt = OriginalSkillVisualAction.Spawn(shot.prefab, point, facing, null, false);
-            var trail = OriginalSkillVisualAction.Spawn(shot.trail, point, facing, null, false);
+            // The battle scene owns in-flight visuals, including the fading trail after impact.
+            var bolt = OriginalSkillVisualAction.Spawn(shot.prefab, point, facing, flightHost, false);
+            var trail = OriginalSkillVisualAction.Spawn(shot.trail, point, facing, flightHost, false);
             bool tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
             var trajectory = shot.IsDirectional ? StraightProjectileTrajectory.Instance : shot.CreateTrajectory();
             var launchFacing = caster.transform.rotation;
