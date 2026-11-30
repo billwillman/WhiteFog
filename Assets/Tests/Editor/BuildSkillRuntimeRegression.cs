@@ -14,14 +14,14 @@ namespace WhiteFog.Tests
         public static void Run()
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("Run the Player regression build in batch mode.");
-            var skill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(Argument("-regressionSkill"));
+            var skill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(RegressionArguments.Get("-regressionSkill"));
             var profile = GameSkillPaths.Current;
             if (!skill || !profile) throw new InvalidOperationException("Missing skill or active game profile.");
             var shot = skill.RootSet.Actions.Where(node => node.ClassName == "Projectile")
                 .Select(node => node.projectileSnap).FirstOrDefault(snap => snap && snap.settings.prefab && snap.settings.trail);
             if (!shot) throw new InvalidOperationException("The test skill needs a projectile with both a flight effect and a trail.");
 
-            string playerPath = Argument("-regressionPlayer");
+            string playerPath = RegressionArguments.Get("-regressionPlayer");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var test = new GameObject("Skill runtime regression").AddComponent<SkillRuntimeRegression>();
             test.skill = skill;
@@ -48,12 +48,17 @@ namespace WhiteFog.Tests
                 AssetDatabase.DeleteAsset(scenePath);
             }
         }
+    }
 
-        private static string Argument(string name)
+    internal static class RegressionArguments
+    {
+        internal static string Get(string name)
         {
             string[] args = Environment.GetCommandLineArgs();
             int index = Array.IndexOf(args, name);
-            if (index < 0 || index + 1 == args.Length) throw new ArgumentException("Missing " + name);
+            if (index < 0 || index + 1 >= args.Length || string.IsNullOrWhiteSpace(args[index + 1])
+                || args[index + 1].StartsWith("-", StringComparison.Ordinal))
+                throw new ArgumentException("Missing value for " + name);
             return args[index + 1];
         }
     }

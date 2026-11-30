@@ -11,18 +11,18 @@ using UnityEngine.UI;
 
 namespace WhiteFog.Tests
 {
-    public static class ShaoyangReplayRegression
+    public static class DualTargetReplayRegression
     {
-        private const string Pending = "WhiteFog.Tests.ShaoyangReplay";
-        private const string SkillPath = "Assets/GameContent/宗师之上/Skills/宗师之上/少阳指.asset";
+        private const string PendingSkill = "WhiteFog.Tests.DualTargetReplay.Skill";
 
         public static void Run()
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("Run the preview regression in batch mode.");
+            string skillPath = RegressionArguments.Get("-regressionSkill");
             var profile = GameSkillPaths.Current;
             if (!profile || !profile.previewScene) throw new InvalidOperationException("Missing workbench preview scene.");
             EditorSceneManager.OpenScene(AssetDatabase.GetAssetPath(profile.previewScene));
-            SessionState.SetBool(Pending, true);
+            SessionState.SetString(PendingSkill, skillPath);
             EditorApplication.EnterPlaymode();
         }
 
@@ -34,12 +34,17 @@ namespace WhiteFog.Tests
 
         private static async void OnPlayModeChanged(PlayModeStateChange state)
         {
-            if (state != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(Pending, false)) return;
-            SessionState.EraseBool(Pending);
+            if (state != PlayModeStateChange.EnteredPlayMode) return;
+            string skillPath = SessionState.GetString(PendingSkill, "");
+            if (string.IsNullOrEmpty(skillPath)) return;
+            SessionState.EraseString(PendingSkill);
             try
             {
-                await CheckReplay();
-                Debug.Log("SHAOYANG_REPLAY PASS");
+                var skill = AssetDatabase.LoadAssetAtPath<GraphObject>(skillPath);
+                Require(skill && skill.RootSet?.ClassName == "Combat", "Expected a combat skill graph at " + skillPath);
+                Debug.Log("DUAL_TARGET_REPLAY skill=" + skillPath);
+                await CheckReplay(skill);
+                Debug.Log("DUAL_TARGET_REPLAY PASS");
                 EditorApplication.Exit(0);
             }
             catch (Exception error)
@@ -49,10 +54,8 @@ namespace WhiteFog.Tests
             }
         }
 
-        private static async Task CheckReplay()
+        private static async Task CheckReplay(GraphObject skill)
         {
-            var skill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(SkillPath);
-            Require(skill, "Missing Shaoyang skill at " + SkillPath);
             SkillWorkbench.Open(skill);
             var workbench = EditorWindow.GetWindow<SkillWorkbench>();
             var settings = new SerializedObject(workbench);
@@ -71,18 +74,18 @@ namespace WhiteFog.Tests
                 // Queue cast 2 in the same continuation that observed cast 1's visible number.
                 workbench.QueueDemoPreview();
                 double deadline = EditorApplication.timeSinceStartup + 15;
-                EntityComponent[] birds;
+                EntityComponent[] targets;
                 do
                 {
                     Require(EditorApplication.timeSinceStartup < deadline, $"Cast {cast} did not create a new target pair.");
                     await Task.Yield();
-                    birds = UnityEngine.Object.FindObjectsOfType<EntityComponent>()
+                    targets = UnityEngine.Object.FindObjectsOfType<EntityComponent>()
                         .Where(actor => actor.uid == enemyUid && actor.gameObject.scene == scene)
                         .OrderBy(actor => actor.transform.position.x).ToArray();
-                } while (birds.Length != 2 || birds[1] == previousRight);
+                } while (targets.Length != 2 || targets[1] == previousRight);
 
-                var left = birds[0];
-                var right = birds[1];
+                var left = targets[0];
+                var right = targets[1];
                 previousRight = right;
                 Require(left.transform.position.x < right.transform.position.x && !ReferenceEquals(left.mData, right.mData),
                     "Expected two separate targets with independent HP.");
@@ -106,7 +109,7 @@ namespace WhiteFog.Tests
                 string number = (remaining - initialLeftHp).ToString("0.##", CultureInfo.InvariantCulture);
                 CheckTarget(left, remaining, number, $"cast {cast}, left on hit");
                 CheckTarget(right, initialRightHp, "", $"cast {cast}, right on hit");
-                Debug.Log($"SHAOYANG_REPLAY cast={cast} leftHP={initialLeftHp}->{remaining} leftText={number} rightHP={initialRightHp} rightText=none");
+                Debug.Log($"DUAL_TARGET_REPLAY cast={cast} leftHP={initialLeftHp}->{remaining} leftText={number} rightHP={initialRightHp} rightText=none");
 
                 if (cast == 2)
                 {

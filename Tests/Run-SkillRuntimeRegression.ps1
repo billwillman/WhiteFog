@@ -1,4 +1,6 @@
 ﻿<#
+.PARAMETER ReplaySkill
+    Unity 资源路径。选择能在 8 米处命中左侧目标一次、右侧目标不受伤的技能。默认为少阳指。
 .EXAMPLE
     .\Tests\Run-SkillRuntimeRegression.ps1 -EditorPath 'F:\Program Files\Tuanjie 2022.3.62t11\Editor\Tuanjie.exe'
 #>
@@ -6,7 +8,8 @@
 param(
     [Parameter(Mandatory)] [string] $EditorPath,
     [string] $ProjectPath = (Split-Path -Parent $PSScriptRoot),
-    [string] $OutputPath = (Join-Path ([IO.Path]::GetTempPath()) 'WhiteFog-SkillRuntimeRegression')
+    [string] $OutputPath = (Join-Path ([IO.Path]::GetTempPath()) 'WhiteFog-SkillRuntimeRegression'),
+    [ValidateNotNullOrEmpty()] [string] $ReplaySkill = 'Assets/GameContent/宗师之上/Skills/宗师之上/少阳指.asset'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,17 +22,18 @@ $playerLog = Join-Path $output 'player.log'
 $skill = 'Assets/GameContent/宗师之上/Skills/宗师之上/破空剑法.asset'
 
 # The workbench preview renders to a texture and needs a graphics device in batch mode.
-$previewLog = Join-Path $output 'shaoyang-replay.log'
+$previewLog = Join-Path $output 'dual-target-replay.log'
 $previewArgs = @('-batchmode', '-force-d3d11', '-projectPath', ('"{0}"' -f $project),
-    '-executeMethod', 'WhiteFog.Tests.ShaoyangReplayRegression.Run', '-logFile', ('"{0}"' -f $previewLog))
+    '-executeMethod', 'WhiteFog.Tests.DualTargetReplayRegression.Run',
+    '-regressionSkill', ('"{0}"' -f $ReplaySkill), '-logFile', ('"{0}"' -f $previewLog))
 $preview = Start-Process -FilePath $editor -ArgumentList $previewArgs -WindowStyle Hidden -PassThru
 if (!$preview.WaitForExit(600000)) {
     $preview.Kill()
     throw "Workbench replay timed out. See $previewLog"
 }
-$previewResults = Select-String -LiteralPath $previewLog -Pattern '^SHAOYANG_REPLAY '
+$previewResults = Select-String -LiteralPath $previewLog -Pattern '^DUAL_TARGET_REPLAY '
 $previewResults.Line
-if ($preview.ExitCode -ne 0 -or $previewResults.Line -notcontains 'SHAOYANG_REPLAY PASS') {
+if ($preview.ExitCode -ne 0 -or $previewResults.Line -notcontains 'DUAL_TARGET_REPLAY PASS') {
     throw "Workbench replay regression failed. See $previewLog"
 }
 
