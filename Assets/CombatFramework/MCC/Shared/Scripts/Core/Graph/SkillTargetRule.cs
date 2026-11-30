@@ -12,7 +12,7 @@ namespace SoftKitty
             get
             {
                 if (GameSkillPaths.Current && GameSkillPaths.Current.defaultTargetRule) return GameSkillPaths.Current.defaultTargetRule;
-                if (!distanceDefault) distanceDefault = Resources.Load<SkillTargetRule>("选目标规则/最近的存活敌人");
+                if (!distanceDefault) distanceDefault = AssetLoader.instance.LoadResource<SkillTargetRule>("选目标规则/最近的存活敌人");
                 return distanceDefault;
             }
         }

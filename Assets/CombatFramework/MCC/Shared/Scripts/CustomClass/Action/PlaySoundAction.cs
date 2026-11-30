@@ -22,7 +22,7 @@ namespace SoftKitty{
         }
  
         public override void Execute(GraphRuntimeState _runtime){ //Execute this action once
-            AudioClip _clip = Resources.Load<AudioClip>(path);
+            AudioClip _clip = AssetLoader.instance.LoadResource<AudioClip>(path);
             if (_clip != null)
             {
                 if (is3d)

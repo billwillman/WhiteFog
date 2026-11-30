@@ -150,7 +150,7 @@ namespace SoftKitty
             line.useWorldSpace = false;
             line.loop = loop;
             line.widthMultiplier = width;
-            if (!traceMaterial) traceMaterial = Resources.Load<Material>("MccSkillTrace");
+            if (!traceMaterial) traceMaterial = AssetLoader.instance.LoadResource<Material>("MccSkillTrace");
             line.sharedMaterial = traceMaterial;
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", color);

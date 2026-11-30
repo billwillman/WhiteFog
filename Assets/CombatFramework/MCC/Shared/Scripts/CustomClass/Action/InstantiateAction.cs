@@ -47,7 +47,7 @@ namespace SoftKitty{
         }
  
         public override void Execute(GraphRuntimeState _runtime){ //Execute this action once
-            GameObject _source = Resources.Load<GameObject>(path);
+            GameObject _source = AssetLoader.instance.LoadResource<GameObject>(path);
             if (_source != null)
             {
                 GameObject _newObj = GameManager.InstantiateGameObject(_source,

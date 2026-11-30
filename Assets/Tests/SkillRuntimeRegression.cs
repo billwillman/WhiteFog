@@ -25,6 +25,7 @@ namespace WhiteFog.Tests
             {
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 60;
+                await CheckAssetLoader();
                 for (int round = 1; round <= 5; round++)
                     await CheckFlight(round, exitDuringFlight: true);
                 await CheckFlight(6, exitDuringFlight: false);
@@ -103,6 +104,76 @@ namespace WhiteFog.Tests
 
         private static int CountInstances(string name) => Resources.FindObjectsOfTypeAll<GameObject>()
             .Count(obj => obj.scene.IsValid() && obj.name == name);
+
+        private sealed class TestAssetLoader : AssetLoader
+        {
+            public GameObject prefab;
+            public AudioClip clip;
+            public int soundRequests;
+
+            public override T LoadResource<T>(string path)
+            {
+                if (path == prefab.name) return prefab as T;
+                if (path != clip.name) return base.LoadResource<T>(path);
+                soundRequests++;
+                return clip as T;
+            }
+
+            public override T Load<T>(string path)
+            {
+                Require(path == "test/icon", "Unexpected custom asset key: " + path);
+                return Texture2D.whiteTexture as T;
+            }
+        }
+
+        private static async Task CheckAssetLoader()
+        {
+            var settings = SGD_Settings.Instance;
+            var original = settings.CustomLoader;
+            var prototype = new GameObject("Configured MCC loader").AddComponent<TestAssetLoader>();
+            prototype.prefab = new GameObject("Loader regression prefab");
+            prototype.clip = AudioClip.Create("Loader regression clip", 256, 1, 8000, false);
+            TestAssetLoader test = null;
+            GameObject clone = null;
+            try
+            {
+                settings.CustomLoader = prototype;
+                test = AssetLoader.instance as TestAssetLoader;
+                Require(test && test != prototype, "MCC did not instantiate the configured loader.");
+                new InstantiateAction { path = test.prefab.name }.Execute(default);
+                clone = GameObject.Find(test.prefab.name + "(Clone)");
+                Require(clone, "MCC instantiate action bypassed the registered loader.");
+
+                var sound = new PlaySoundAction { path = test.clip.name };
+                sound.inputPort.AddRange(new[] { new PortSetting(), new PortSetting(), new PortSetting() });
+                sound.inputPort[2].connectedNodes.Add(new NodeBase());
+                sound.Execute(new GraphRuntimeState { Hash = 1, NodeStates = new NodeRuntimeState[1] });
+                Require(test.soundRequests == 1, "MCC sound action bypassed the registered loader.");
+
+                var buff = new OverTimeEffect { iconLoadMethod = LoadMethod.Custom, iconPath = "test/icon" };
+                var field = new CustomField { loadMethod = LoadMethod.Custom, loadPath = "test/icon" };
+                Require(buff.icon == Texture2D.whiteTexture && field.GetObject<Texture>() == buff.icon,
+                    "MCC custom fields and Buff icons must use the registered loader.");
+                field.loadMethod = LoadMethod.DirectReference;
+                field.value = test.prefab;
+                Require(field.GetObject<GameObject>() == test.prefab, "Direct asset references changed.");
+            }
+            finally
+            {
+                settings.CustomLoader = original;
+                if (test) Destroy(test.gameObject);
+                Destroy(clone);
+                Destroy(prototype.prefab);
+                Destroy(prototype.clip);
+                Destroy(prototype.gameObject);
+            }
+            await Until(() => !test, "The test loader was not destroyed.");
+            var restored = AssetLoader.instance;
+            Require(restored.GetType() == (original ? original.GetType() : typeof(AssetLoader)), "MCC did not restore the configured loader.");
+            Require(restored.LoadResource<GameObject>("SoftKittyShared/SoundManager") &&
+                restored.LoadBuiltinResource<Font>("LegacyRuntime.ttf"), "Default resource loading failed.");
+            Debug.Log("SKILL_REGRESSION loader=MCC nativePrefab=ok nativeSound=ok buffIcon=ok");
+        }
 
         private static async Task CheckTemporaryAttributes()
         {

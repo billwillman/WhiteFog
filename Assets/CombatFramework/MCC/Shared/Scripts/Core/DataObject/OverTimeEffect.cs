@@ -60,7 +60,7 @@ namespace SoftKitty
                 {
                     if (iconLoadMethod == LoadMethod.Resources)
                     {
-                        mIcon = Resources.Load<Texture>(iconPath);
+                        mIcon = AssetLoader.instance.LoadResource<Texture>(iconPath);
                     }
                     else if (iconLoadMethod == LoadMethod.Custom)
                     {

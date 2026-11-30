@@ -7,6 +7,25 @@
 
 适用工程为 WhiteFog，基础版本为团结 1.9.3、Master Combat Core 1.03。面向制作技能、配置 Buff 和核对战斗结果的策划。以下数值设计示例用于说明编辑方式。
 
+## 用 MCC 的 AssetLoader 接入自己的资源管理框架
+
+**项目后续将通过 MCC 自带的 `SoftKitty.AssetLoader` 接入自研资源管理框架。** 当前使用默认加载器。接入时，团队实现一个继承 `AssetLoader` 的薄适配器，把技能资源键转给自研框架，由自研框架管理资源定位、缓存和释放。MCC 自带的 `BundleName#ObjectPath` 是其默认 AssetBundle 实现使用的键格式，自定义适配器可以使用自研框架的资源 ID。
+
+1. 创建 `GameAssetLoader : SoftKitty.AssetLoader` 脚本。MCC 原生的 `Load<T>(string key)` 接收 **Custom** 路径。本工程还把原先直接读 **Resources** 的音效、实例化和 Buff 图标等入口接到了 `LoadResource<T>(string path)`。重写这两个方法，把两种路径映射到同一个自研资源管理器。
+2. 把脚本挂到一个 Prefab 上，在 **Edit → Project Settings → SoftKitty → Data Settings → General → Custom Loader** 中指定这个 Prefab。技能通过 `AssetLoader.instance` 使用配置好的组件。工程自带的 Prefab 挂的是原生 `AssetLoader`，由它完成默认加载。
+3. 按自研框架的约定接入预载和释放。现有节点同步取回对象，每次取用没有自动配对的 `ReleaseAsset`。若自研框架按句柄计数，可在进战斗时持有预载句柄、战斗资源退出使用后统一归还。`LoadAndInstantiate<T>` 默认先调用可重写的 `Load<T>`，再实例化。需要由自研框架管理实例时，可以重写此方法。原生「实例化」节点则先请求 Prefab，再由节点设置父物体、位置和生命周期。
+
+| 技能实际使用的资源 | 适配器收到的请求 |
+| --- | --- |
+| 播放音效节点、实例化节点、选择 Resources 的 Buff 图标或自定义字段 | `LoadResource<T>(path)` |
+| 选择 Custom 的 Buff 图标或自定义字段 | `Load<T>(key)` |
+| Unity 内置飘字字体 | `LoadBuiltinResource<T>(path)`，通常可以沿用默认实现 |
+| 技能资产上直接拖入的 Clip、投射物或特效 Prefab | Unity 已经提供对象引用，技能直接使用该对象 |
+
+例如，把灼烧 Buff 的图标设为 **Custom**，资源键填 `ui/buff/burn`。读取图标时，MCC 会调用适配器的 `Load<Texture>("ui/buff/burn")`。适配器用这个键向游戏自己的图标库取纹理并返回即可。
+
+这些加载方法同步返回对象。使用异步资源管理器时，可以在进战斗前预载，再由适配器返回已就绪的资源。[MCC AssetLoader](../Assets/CombatFramework/MCC/Shared/Scripts/AssetLoader.cs)
+
 ## 由 MCC 源码决定的工作台分工
 
 本次核对以仓库里的 MCC 1.03 核心导入提交 `00cff19`、Demo 导入提交 `d1e238d` 和当前运行代码为准。下表中「Demo」指随工程导入的示例实现。工作台接入的打断版本号、Action 前置条件和命中输出端口属于项目扩展。

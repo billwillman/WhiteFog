@@ -22,7 +22,7 @@ namespace SoftKitty
 
         private static void CreateInstance()
         {
-            GameObject newObj = Instantiate(Resources.Load<GameObject>("SoftKittyShared/SoundManager"));
+            GameObject newObj = Instantiate(AssetLoader.instance.LoadResource<GameObject>("SoftKittyShared/SoundManager"));
             newObj.transform.position = Vector3.zero;
             newObj.transform.localScale = Vector3.one;
             instance = newObj.GetComponent<SoundManager>();
@@ -88,7 +88,7 @@ namespace SoftKitty
             {
                 try
                 {
-                    AudioClip _clip = Resources.Load<AudioClip>("Sounds/" + _soundName);
+                    AudioClip _clip = AssetLoader.instance.LoadResource<AudioClip>("Sounds/" + _soundName);
                     if (_clip != null)
                     {
                         SoundDic.Add(_soundName, _clip);

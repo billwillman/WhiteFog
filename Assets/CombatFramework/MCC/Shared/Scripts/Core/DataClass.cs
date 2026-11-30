@@ -89,11 +89,11 @@ namespace SoftKitty
             }
             else if (loadMethod == LoadMethod.Resources)
             {
-                return Resources.Load<T>(loadPath);
+                return AssetLoader.instance.LoadResource<T>(loadPath);
             }
             else
             {
-                return SGD_Settings.Instance.CustomLoader.Load<T>(loadPath);
+                return AssetLoader.instance.Load<T>(loadPath);
             }
         }
     }
