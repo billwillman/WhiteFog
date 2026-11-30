@@ -14,6 +14,13 @@ namespace SoftKitty
         private string attributeError, reviewedUid;
         private bool addingAttribute, newAttributeIsText;
         private Vector2 attributeListScroll, referenceScroll;
+        private Vector2 attributeDetailScroll;
+        [SerializeField] private float attributeListHeight = 150f;
+        private float attributeListTop = 90f;
+        private float attributeSplitDragOffset;
+        private const float MinAttributeListHeight = 50f;
+        private const float MinAttributeDetailHeight = 100f;
+        private const float AttributeSplitterHeight = 8f;
         private List<SkillAttributeEdits.Reference> attributeReferences;
 
         private void ResetAttributeReview()
@@ -23,6 +30,7 @@ namespace SoftKitty
             proposedUid = "";
             attributeError = null;
             referenceScroll = Vector2.zero;
+            attributeDetailScroll = Vector2.zero;
         }
 
         private void DrawAttributePage()
@@ -46,7 +54,12 @@ namespace SoftKitty
                     proposedName = ""; proposedValue = "0"; newAttributeIsText = false;
                 }
             }
-            attributeListScroll = EditorGUILayout.BeginScrollView(attributeListScroll, GUILayout.Height(150));
+            if (Event.current.type == EventType.Repaint)
+                attributeListTop = GUILayoutUtility.GetLastRect().yMax + EditorGUIUtility.standardVerticalSpacing;
+            float maxListHeight = Mathf.Max(MinAttributeListHeight, position.height - attributeListTop
+                - AttributeSplitterHeight - MinAttributeDetailHeight - 2f * EditorGUIUtility.standardVerticalSpacing);
+            float listHeight = Mathf.Clamp(attributeListHeight, MinAttributeListHeight, maxListHeight);
+            attributeListScroll = EditorGUILayout.BeginScrollView(attributeListScroll, GUILayout.Height(listHeight));
             foreach (var entry in db.AttributeList)
             {
                 if ((entry.name ?? "").IndexOf(attributeSearch, StringComparison.OrdinalIgnoreCase) < 0 &&
@@ -61,6 +74,44 @@ namespace SoftKitty
                 }
             }
             EditorGUILayout.EndScrollView();
+            DrawAttributeSplitter(listHeight, maxListHeight);
+            attributeDetailScroll = EditorGUILayout.BeginScrollView(attributeDetailScroll);
+            DrawAttributeDetails(db, readOnly);
+            EditorGUILayout.EndScrollView();
+        }
+
+        private void DrawAttributeSplitter(float listHeight, float maxListHeight)
+        {
+            var rect = EditorGUILayout.GetControlRect(false, AttributeSplitterHeight);
+            int id = GUIUtility.GetControlID(FocusType.Passive, rect);
+            var evt = Event.current;
+            EditorGUIUtility.AddCursorRect(rect, MouseCursor.ResizeVertical, id);
+            switch (evt.GetTypeForControl(id))
+            {
+                case EventType.Repaint:
+                    float shade = EditorGUIUtility.isProSkin ? 1f : 0f;
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.center.y, rect.width, 1f), new Color(shade, shade, shade, .22f));
+                    EditorGUI.DrawRect(new Rect(rect.center.x - 16f, rect.center.y - 1f, 32f, 3f), new Color(shade, shade, shade, .55f));
+                    break;
+                case EventType.MouseDown when evt.button == 0 && rect.Contains(evt.mousePosition):
+                    GUIUtility.hotControl = id;
+                    attributeSplitDragOffset = evt.mousePosition.y - listHeight;
+                    evt.Use();
+                    break;
+                case EventType.MouseDrag when GUIUtility.hotControl == id:
+                    attributeListHeight = Mathf.Clamp(evt.mousePosition.y - attributeSplitDragOffset, MinAttributeListHeight, maxListHeight);
+                    evt.Use();
+                    Repaint();
+                    break;
+                case EventType.MouseUp when evt.button == 0 && GUIUtility.hotControl == id:
+                    GUIUtility.hotControl = 0;
+                    evt.Use();
+                    break;
+            }
+        }
+
+        private void DrawAttributeDetails(AttributeObject db, bool readOnly)
+        {
             var current = db.AttributeList.Find(a => a.uid == attributeUid);
             if (addingAttribute)
             {

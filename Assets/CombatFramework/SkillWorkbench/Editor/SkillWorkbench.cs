@@ -32,7 +32,7 @@ namespace SoftKitty
         private string message = "";
         private static readonly string[] Modes = { "单次", "执行多次", "持续执行" };
         private const int PreviewPage = 3;
-        private static readonly string[] Pages = { "技能编辑", "Buff 状态", "公式与数值", "Preview", "属性定义", "角色属性", "标签 Tag" };
+        private static readonly string[] Pages = { "技能编辑", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag" };
 
         [MenuItem("Window/Soft Kitty/技能工作台")]
         private static void FromMenu() => Open(Selection.activeObject as GraphObject);
@@ -169,12 +169,16 @@ namespace SoftKitty
                 DrawPreviewPage();
                 return;
             }
+            if (page == 4)
+            {
+                DrawAttributePage();
+                return;
+            }
             if (page != 0)
             {
                 pageScroll = EditorGUILayout.BeginScrollView(pageScroll);
                 if (page == 6) DrawTagPage();
                 else if (page == 5) DrawRolePage();
-                else if (page == 4) DrawAttributePage();
                 else if (page == 1) DrawBuffPage();
                 else DrawFormulaPage();
                 EditorGUILayout.EndScrollView();
