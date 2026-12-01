@@ -29,6 +29,16 @@ namespace SoftKitty
             AddStep(content, "设置本工程的技能目录", "工作台顶部 → 游戏技能路径总配置",
                 "空工程先点「Tools → 技能工作台 → 一键搭建技能环境」，自动绑定数据库、标签库、默认选目标规则、伤害流程和试放场景。\n" +
                 "需要手动指定内容目录时，点「新建配置」并保存到游戏内容目录。点「查看配置」可选择单位标签库，并可分别设置各目录、战斗数据库和试放场景。点字段右侧的「？」查看填法。要绑定或替换整份配置，把配置资产拖到工作台顶部引用框，也可点框右侧的小圆圈选择。");
+            var profile = GameSkillPaths.Current;
+            AddStep(content, "逻辑资源 · 决定技能怎样生效",
+                profile ? "技能目录　" + FolderPath(profile.skillFolder) + "\n角色目录　" + FolderPath(profile.roleFolder) +
+                    "\n公式目录　" + FolderPath(profile.formulaFolder) : "先在工作台顶部绑定游戏技能路径总配置，即可查看逻辑目录。",
+                "把技能图、等级表和专用投射物配置存入对应招式目录。选目标规则、Buff 规则、角色属性和伤害公式也属于逻辑资源，执行前必须同步取得。\n" +
+                "例如要改飞剑速度或命中范围，在「产生投射物」节点打开投射物配置，调整初速度或命中盒。要改扣血，沿接触事件找到结算节点，核对它引用的等级表和公式。");
+            AddStep(content, "表现资源 · 决定玩家看到和听到什么",
+                profile ? "美术资源目录　" + FolderPath(profile.artFolder) : "绑定总配置后，可在这里查看美术资源目录。",
+                "在美术资源目录按招式归档专用动作、剑身、拖尾、受击特效和音效。多招共用的材质、贴图或模型只存一份，由各招引用。\n" +
+                "换飞剑外观时，在投射物配置里替换飞行特效 Prefab 或拖尾。表现资源按异步加载设计，首帧必需的角色动作在进场前备齐。即使拖尾晚到，发射、接触和扣血仍按战斗时刻执行。");
             AddStep(content, "1. 美术交付角色", "Project 窗口",
                 "导入模型、材质、骨骼和动作，制作角色 Prefab，配好 Animator 并试播攻击动作。需要从剑尖或手掌发射特效时，把挂点名称交给技能制作者。");
             AddStep(content, "2. 登记角色并绑定 MCC 实体", "Project 窗口右键 → Create → Soft Kitty → 技能库角色",
@@ -74,6 +84,12 @@ namespace SoftKitty
             AddStep(content, "8. 保存并试放验收", "技能编辑 → 保存；Preview → 快速试放",
                 "选择友方、敌方和出招方向。例如让敌方向友方出招，依次检查出手动作、发射挂点、实际受击者、命中次数、生命变化和 Buff 层数。在相同条件下点「再次试放所选技能」，核对结果。\n" +
                 "有参考战报时，可在 Project 窗口右键 → Create → Soft Kitty → 单次施法伤害记录，填好记录后拖入「对照战报（可选）」。正式角色初值在「角色属性」修改，「临时基础值」只用于本次试放。");
+        }
+
+        private static string FolderPath(DefaultAsset folder)
+        {
+            var path = GameSkillPaths.PathOf(folder);
+            return AssetDatabase.IsValidFolder(path) ? path : "请在「查看配置」中选择文件夹";
         }
 
         private static Label AddStep(VisualElement content, string title, string location, string instructions)
