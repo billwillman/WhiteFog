@@ -43,6 +43,7 @@ namespace WhiteFog.Tests
                 var skill = AssetDatabase.LoadAssetAtPath<GraphObject>(skillPath);
                 Require(skill && skill.RootSet?.ClassName == "Combat", "Expected a combat skill graph at " + skillPath);
                 Debug.Log("DUAL_TARGET_REPLAY skill=" + skillPath);
+                await CheckPreviewResources();
                 await CheckReplay(skill);
                 Debug.Log("DUAL_TARGET_REPLAY PASS");
                 EditorApplication.Exit(0);
@@ -51,6 +52,49 @@ namespace WhiteFog.Tests
             {
                 Debug.LogException(error);
                 EditorApplication.Exit(1);
+            }
+        }
+
+        private static async Task CheckPreviewResources()
+        {
+            Require(UnityEngine.Object.FindObjectOfType<SkillPreviewResources>(), "Preview resource bootstrap is missing.");
+            var scaled = TimerMgr.Instance.CreateTimer(0, true);
+            var unscaled = TimerMgr.Instance.CreateTimer(0, true, true);
+            int scaledFrame = -1, unscaledFrame = -1;
+            bool duplicate = false, scaledAdvanced = false, unscaledDuringPause = false;
+            float originalScale = Time.timeScale;
+            GameObject loaded = null;
+            scaled.AddListener((_, delta) =>
+            {
+                duplicate |= scaledFrame == Time.frameCount;
+                scaledFrame = Time.frameCount;
+                scaledAdvanced |= delta > 0;
+            });
+            unscaled.AddListener((_, delta) =>
+            {
+                duplicate |= unscaledFrame == Time.frameCount;
+                unscaledFrame = Time.frameCount;
+                unscaledDuringPause |= Time.timeScale == 0 && delta > 0 && Time.deltaTime == 0;
+            });
+            try
+            {
+                string path = "Assets/CombatFramework/MCC/Shared/Resources/SoftKittyShared/HintManager.prefab";
+                Require(ResourceMgr.Instance.LoadPrefabAsync(path, (_, done, prefab) => { if (done) loaded = prefab; },
+                    ResourceCacheType.rctRefAdd), "Preview resource request was rejected.");
+                double deadline = EditorApplication.timeSinceStartup + 10;
+                while ((!loaded || !scaledAdvanced) && EditorApplication.timeSinceStartup < deadline) await Task.Yield();
+                Require(loaded && scaledAdvanced, "Preview resource callback or scaled timer did not advance.");
+                Time.timeScale = 0;
+                while (!unscaledDuringPause && EditorApplication.timeSinceStartup < deadline) await Task.Yield();
+                Require(unscaledDuringPause && !duplicate, "Preview timers stalled or advanced twice in one frame.");
+                Debug.Log("PREVIEW_RESOURCES PASS asyncPrefab=" + loaded.name + " scaled=ok pausedUnscaled=ok");
+            }
+            finally
+            {
+                Time.timeScale = originalScale;
+                scaled.Dispose();
+                unscaled.Dispose();
+                if (loaded) ResourceMgr.Instance.DestroyObject(loaded);
             }
         }
 
