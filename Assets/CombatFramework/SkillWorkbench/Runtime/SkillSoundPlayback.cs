@@ -3,20 +3,13 @@ using UnityEngine;
 namespace SoftKitty
 {
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(BaseResLoaderAsyncMono))]
     public sealed class SkillSoundPlayback : MonoBehaviour
     {
         private AudioSource spatialSource;
         private AudioSource flatSource;
 
-        internal static void Play(GameObject owner, string address, bool spatial, float volume)
+        internal static void Play(GameObject owner, AudioClip clip, bool spatial, float volume)
         {
-            AudioClip clip = null;
-            if (!SkillPresentationResources.On(owner).LoadAudioClip(ref clip, address))
-            {
-                Debug.LogWarning("技能音效加载失败：" + address, owner);
-                return;
-            }
             if (!owner.TryGetComponent<SkillSoundPlayback>(out var playback))
                 playback = owner.AddComponent<SkillSoundPlayback>();
             playback.PlayOneShot(clip, spatial, volume);

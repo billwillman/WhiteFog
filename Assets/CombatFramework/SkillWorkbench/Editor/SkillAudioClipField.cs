@@ -6,7 +6,7 @@ namespace SoftKitty
 {
     internal static class SkillAudioClipField
     {
-        private const string Help = "选择或拖入 AudioClip。节点只保存音频的加载路径。Resources 以外的音频须由项目的资源包发布。";
+        private const string Help = "选择或拖入 AudioClip。节点保存音频路径。Resources 中的音频可直接播放；使用资源包里的音频时，请在播放前载入该包。";
 
         internal static string Draw(string savedPath)
         {

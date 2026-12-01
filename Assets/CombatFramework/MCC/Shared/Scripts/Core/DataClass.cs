@@ -87,14 +87,48 @@ namespace SoftKitty
             {
                 return (T)value;
             }
-            return SkillPresentationResources.Read<T>(loadPath, loadMethod);
+            var type = typeof(T);
+            if (type == typeof(GameObject) || typeof(Texture).IsAssignableFrom(type) ||
+                type == typeof(AudioClip) || type == typeof(Material) || type == typeof(Sprite) ||
+                type == typeof(Mesh) || type == typeof(AnimationClip) || type == typeof(Shader) ||
+                typeof(RuntimeAnimatorController).IsAssignableFrom(type))
+                return ReadVisual<T>(loadPath, loadMethod);
+            return loadMethod == LoadMethod.Custom ? AssetLoader.instance.Load<T>(loadPath) :
+                AssetLoader.instance.LoadResource<T>(loadPath);
         }
 
-        internal GameObject Spawn(Transform parent)
+        internal static T ReadVisual<T>(string path, LoadMethod method = LoadMethod.Resources) where T : UnityEngine.Object
         {
-            if (loadMethod == LoadMethod.DirectReference)
-                return value is GameObject prefab && prefab ? Object.Instantiate(prefab, parent) : null;
-            return SkillPresentationResources.Spawn(loadPath, parent, loadMethod);
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            if (method == LoadMethod.Custom && AssetLoader.instance is not NsLibSkillAssetLoader)
+                return AssetLoader.instance.Load<T>(path);
+
+            path = path.Replace('\\', '/');
+            string rooted = "/" + path;
+            const string folder = "/Resources/";
+            int start = rooted.LastIndexOf(folder, System.StringComparison.OrdinalIgnoreCase);
+            if (start >= 0)
+            {
+                string key = System.IO.Path.ChangeExtension(rooted.Substring(start + folder.Length), null);
+                var asset = Resources.Load<T>(key);
+                if (asset) return asset;
+            }
+            else if (!path.Contains("#") && !path.StartsWith("Assets/") && !path.StartsWith("Packages/"))
+            {
+                var asset = Resources.Load<T>(path);
+                if (asset) return asset;
+            }
+
+            // Resolve published assets from bundles already loaded for this scene.
+            int separator = path.IndexOf('#');
+            string bundleName = separator < 0 ? null : path.Substring(0, separator);
+            string assetPath = separator < 0 ? path : path.Substring(separator + 1);
+            foreach (var bundle in AssetBundle.GetAllLoadedAssetBundles())
+            {
+                if (bundleName != null && !string.Equals(bundle.name, bundleName, System.StringComparison.OrdinalIgnoreCase)) continue;
+                if (bundle.Contains(assetPath)) return bundle.LoadAsset<T>(assetPath);
+            }
+            return null;
         }
     }
 

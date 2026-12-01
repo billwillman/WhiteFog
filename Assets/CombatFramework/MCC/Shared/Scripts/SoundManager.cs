@@ -17,13 +17,17 @@ namespace SoftKitty
             instance = this;
         }
 
-        private static void CreateInstance()
+        private static SoundManager GetOrCreate()
         {
-            GameObject newObj = Instantiate(AssetLoader.instance.LoadResource<GameObject>("SoftKittyShared/SoundManager"));
+            if (instance) return instance;
+            var prefab = Resources.Load<GameObject>("SoftKittyShared/SoundManager");
+            if (!prefab) return null;
+            var newObj = Instantiate(prefab);
             newObj.transform.position = Vector3.zero;
             newObj.transform.localScale = Vector3.one;
             instance = newObj.GetComponent<SoundManager>();
             instance.SoundPlayer.priority = SGD_Settings.Instance.AudioPriority;
+            return instance;
         }
 
 
@@ -62,11 +66,7 @@ namespace SoftKitty
         public static void Play2D(AudioClip _clip, float _volumn = 1F)
         {
             if (!_clip) return;
-            if (instance == null)
-            {
-                CreateInstance();
-            }
-            instance.PlaySound2D(_clip, _volumn);
+            GetOrCreate()?.PlaySound2D(_clip, _volumn);
         }
 
 
@@ -79,11 +79,7 @@ namespace SoftKitty
         public static void Play3D(AudioClip _clip, Vector3 _position, float _volumn = 1F)
         {
             if (!_clip) return;
-            if (instance == null)
-            {
-                CreateInstance();
-            }
-            instance.PlaySound3D(_clip, _position, _volumn);
+            GetOrCreate()?.PlaySound3D(_clip, _position, _volumn);
         }
     }
 }

@@ -157,7 +157,7 @@ namespace SoftKitty
             line.useWorldSpace = false;
             line.loop = loop;
             line.widthMultiplier = width;
-            line.sharedMaterial = SkillPresentationResources.MaterialFor(go.GetComponent<BaseResLoaderAsyncMono>(), "MccSkillTrace");
+            line.sharedMaterial = Resources.Load<Material>("MccSkillTrace");
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", color);
             line.SetPropertyBlock(properties);

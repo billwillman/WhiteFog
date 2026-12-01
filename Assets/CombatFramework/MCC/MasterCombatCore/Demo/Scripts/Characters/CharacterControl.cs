@@ -330,10 +330,10 @@ namespace SoftKitty.MasterCombatCore.Demo
                 if (!mOteDic.ContainsKey(_uid))
                 {
                     double startedAt = CombatClock.Now();
-                    var field = GameManager.GetOverTimeEffect(_uid).mCustomField.Find(item => item.key == "vfx");
-                    var _newOte = field?.Spawn(mAnimator.GetBoneTransform(HumanBodyBones.UpperChest));
-                    if (_newOte)
+                    GameObject _prefab = GameManager.GetOverTimeEffect(_uid).GetCustomObject<GameObject>("vfx");
+                    if (_prefab != null)
                     {
+                        GameObject _newOte = Instantiate(_prefab, mAnimator.GetBoneTransform(HumanBodyBones.UpperChest).transform);
                         SkillEffectPlaybackTime.Bind(_newOte, startedAt);
                         SkillPlayback.EnsureResourceLoader(_newOte);
                         _newOte.transform.localPosition = Vector3.zero;

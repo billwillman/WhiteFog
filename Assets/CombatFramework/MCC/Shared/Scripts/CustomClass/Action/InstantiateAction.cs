@@ -48,26 +48,29 @@ namespace SoftKitty{
  
         public override void Execute(GraphRuntimeState _runtime){ //Execute this action once
             double startedAt = CombatClock.Now();
+            var loader = SGD_Settings.Instance.CustomLoader;
+            var prefab = loader && loader is not NsLibSkillAssetLoader
+                ? AssetLoader.instance.LoadResource<GameObject>(path) : CustomField.ReadVisual<GameObject>(path);
+            if (!prefab)
+            {
+                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError($"InstantiateAction {Uid} 找不到表现 Prefab：{path}");
+                return;
+            }
             if (SkillPresentationTargets.UsesRule(this))
             {
-                foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, actor.transform, startedAt);
+                foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, prefab, actor.transform, startedAt);
             }
             else
             {
                 var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
                 var actor = bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
-                if (!asChild || actor) Spawn(_runtime, actor ? actor.transform : null, startedAt);
+                if (!asChild || actor) Spawn(_runtime, prefab, actor ? actor.transform : null, startedAt);
             }
         }
 
-        private void Spawn(GraphRuntimeState _runtime, Transform parent, double startedAt)
+        private void Spawn(GraphRuntimeState _runtime, GameObject prefab, Transform parent, double startedAt)
         {
-            var _newObj = SkillPresentationResources.Spawn(path, parent);
-            if (!_newObj)
-            {
-                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError($"InstantiateAction {Uid} 找不到表现 Prefab：{path}");
-                return;
-            }
+            var _newObj = UnityEngine.Object.Instantiate(prefab, parent);
             SkillEffectPlaybackTime.Bind(_newObj, startedAt);
             SkillPlayback.EnsureResourceLoader(_newObj);
             SkillPlayback.TrackTemporaryObject(_newObj);

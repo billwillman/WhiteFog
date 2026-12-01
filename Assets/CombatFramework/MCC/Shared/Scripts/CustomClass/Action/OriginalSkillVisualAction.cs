@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SoftKitty
 {
@@ -104,7 +105,7 @@ namespace SoftKitty
             var anchor = Anchor(actor, cue.bone);
             var point = CuePoint(actor, anchor, cue.bone);
             var fx = Spawn(cue.prefab, point, cue.followRotation ? anchor.rotation : actor.transform.rotation,
-                cue.followBone && cue.followRotation ? anchor : null, cue.duration <= 0);
+                cue.followBone && cue.followRotation ? anchor : null, cue.duration <= 0, actor.gameObject.scene);
             if (fx && cue.duration > 0) Object.Destroy(fx, cue.duration);
             if (fx && cue.followBone && !cue.followRotation)
                 host.ProjectileHost().Schedule(FollowPosition(fx.transform, anchor));
@@ -157,7 +158,7 @@ namespace SoftKitty
             {
                 case 1:
                     var castRoot = ActorRoot(caster.transform);
-                    var cast = Spawn(graph.castEffect, castRoot.position, castRoot.rotation);
+                    var cast = Spawn(graph.castEffect, castRoot.position, castRoot.rotation, scene: caster.gameObject.scene);
                     if (cast) SkillPlayback.On(instance).ProjectileHost().Schedule(FollowPosition(cast.transform, castRoot));
                     break;
                 case 2:
@@ -189,11 +190,14 @@ namespace SoftKitty
             }
         }
 
-        internal static GameObject Spawn(GameObject prefab, Vector3 at, Quaternion facing, Transform parent = null, bool timed = true)
+        internal static GameObject Spawn(GameObject prefab, Vector3 at, Quaternion facing, Transform parent = null,
+            bool timed = true, Scene scene = default)
         {
             if (!prefab) return null;
             double startedAt = CombatClock.Now();
             var effect = Object.Instantiate(prefab, at, facing, parent);
+            if (!parent && scene.IsValid() && effect.scene != scene)
+                SceneManager.MoveGameObjectToScene(effect, scene);
             SkillEffectPlaybackTime.Bind(effect, startedAt);
             SkillPlayback.EnsureResourceLoader(effect);
             SkillPlayback.TrackTemporaryObject(effect);

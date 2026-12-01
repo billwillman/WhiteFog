@@ -16,29 +16,14 @@ namespace SoftKitty.MasterCombatCore.Demo
         private bool inited = false;
         private float duration = 1F;
         private float targetFill = 1F;
-        private BaseResLoaderAsyncMono iconOwner;
-        private Texture ownedIcon;
-
-        private void ReleaseIcon()
-        {
-            if (icon) icon.texture = null;
-            if (iconOwner) iconOwner.ClearTexture(ref ownedIcon);
-        }
 
         public void Init(OverTimeEffectData _oteData)
         {
-            ReleaseIcon();
             OverTimeEffect _setting = GameManager.GetOverTimeEffect(_oteData.uid);
+            icon.texture = _setting != null ? _setting.icon : null;
             if (_setting != null)
             {
                 duration = Mathf.Max(_oteData.timer, _setting.duration);
-                if (_setting.iconLoadMethod == LoadMethod.DirectReference) icon.texture = _setting.directRefIcon;
-                else
-                {
-                    iconOwner = SkillPresentationResources.On(icon.gameObject);
-                    ownedIcon = _setting.LoadIcon(iconOwner);
-                    icon.texture = ownedIcon;
-                }
                 Background.color = _setting.backGroundColor;
                 Frame.color = _setting.frameColor;
             }
@@ -72,7 +57,7 @@ namespace SoftKitty.MasterCombatCore.Demo
 
         public void ReturnToPool()
         {
-            ReleaseIcon();
+            icon.texture = null;
             inited = false;
             timeMask.fillAmount = 0F;
             HealthBarManager.ReturnOteToPool(this);

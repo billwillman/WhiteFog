@@ -35,6 +35,8 @@ namespace WhiteFog.Tests
                 await CheckFlight(6, exitDuringFlight: false);
                 await CheckFlight(7, exitDuringFlight: false, interrupt: true);
                 await CheckFlight(8, exitDuringFlight: false, exitOnHit: true);
+                if (projectile.settings.impact)
+                    await CheckFlight(9, exitDuringFlight: false, removeVictimOnHit: true);
                 await CheckTemporaryAttributes();
                 CheckEmptyBuffTick();
                 Debug.Log("SKILL_REGRESSION PASS");
@@ -47,7 +49,8 @@ namespace WhiteFog.Tests
             }
         }
 
-        private async Task CheckFlight(int round, bool exitDuringFlight, bool interrupt = false, bool exitOnHit = false)
+        private async Task CheckFlight(int round, bool exitDuringFlight, bool interrupt = false, bool exitOnHit = false,
+            bool removeVictimOnHit = false)
         {
             var boltName = projectile.settings.prefab.name + "(Clone)";
             var trailName = projectile.settings.trail.name + "(Clone)";
@@ -92,14 +95,26 @@ namespace WhiteFog.Tests
                 await Until(() => losses > 0, "Released projectile did not deal damage");
                 if (projectile.settings.impact)
                 {
-                    var impact = GameObject.Find(projectile.settings.impact.name + "(Clone)");
+                    var impactName = projectile.settings.impact.name + "(Clone)";
+                    var impact = battle.GetRootGameObjects().FirstOrDefault(obj => obj.name == impactName);
+                    Require(impact, "Expected a parentless impact at the root of the battle scene");
                     Require(impact && impact.TryGetComponent<SkillEffectPlaybackTime>(out var hitTime)
                         && hitTime.StartedAt > launchTime, "Impact effect did not record its own later playback start");
-                }
-                if (exitOnHit && projectile.settings.impact)
-                {
-                    var hit = GameObject.Find(projectile.settings.impact.name + "(Clone)");
-                    Require(hit && hit.scene == battle, "Impact belongs to the wrong battle scene");
+                    if (removeVictimOnHit)
+                    {
+                        Vector3 point = impact.transform.position;
+                        target.transform.position += Vector3.right * 3f;
+                        Require(impact.transform.position == point, "Moving the victim displaced the impact");
+                        Destroy(target.gameObject);
+                        await Until(() => !target, "Victim did not leave the battle");
+                        Require(impact && impact.transform.position == point, "Impact disappeared or moved when the victim left");
+                        await Until(() => !impact, "Impact did not finish after its victim left");
+                    }
+                    else if (!exitOnHit)
+                    {
+                        await Until(() => !impact, "Impact did not finish while its victim was alive");
+                        Require(target && battle.isLoaded, "Victim left before its impact finished");
+                    }
                 }
                 if (!exitOnHit)
                 {
@@ -217,7 +232,7 @@ namespace WhiteFog.Tests
             await Until(() => !test, "The test loader was not destroyed.");
             var restored = AssetLoader.instance;
             Require(restored.GetType() == (original ? original.GetType() : typeof(AssetLoader)), "MCC did not restore the configured loader.");
-            Require(restored.LoadResource<GameObject>("SoftKittyShared/SoundManager") &&
+            Require(Resources.Load<GameObject>("SoftKittyShared/SoundManager") &&
                 restored.LoadBuiltinResource<Font>("LegacyRuntime.ttf"), "Default resource loading failed.");
             Require(restored is NsLibSkillAssetLoader, "Player did not bind the NsLib loader.");
             Require(AssetLoader.instance == restored && FindObjectsOfType<NsLibSkillAssetLoader>(true).Length == 1,
@@ -236,22 +251,7 @@ namespace WhiteFog.Tests
             restored.ReleaseAsset(skillAddress);
             Require(cache.RefCount == before, "The two callers must return exactly their two references.");
             var realBuff = new OverTimeEffect { iconLoadMethod = LoadMethod.Custom, iconPath = iconAddress };
-            var iconA = new GameObject("Buff icon A").AddComponent<BaseResLoaderAsyncMono>();
-            var iconB = new GameObject("Buff icon B").AddComponent<BaseResLoaderAsyncMono>();
-            var a = realBuff.LoadIcon(iconA);
-            Require(a, "NsLib Buff icon lookup failed.");
-            var iconCache = AssetCacheManager.Instance.FindOrgObjCache(a);
-            int withA = iconCache.RefCount;
-            var b = realBuff.LoadIcon(iconB);
-            Require(b == a && iconCache.RefCount == withA + 1, "Each buff display must own the icon independently.");
-            iconA.ClearTexture(ref a);
-            AssetCacheManager.Instance.ClearUnUsed();
-            Require(b && iconCache.RefCount == withA, "Returning one icon to the pool affected another.");
-            iconB.ClearTexture(ref b);
-            Require(iconCache.RefCount == withA - 1, "Buff icon return left a reference.");
-            Destroy(iconA.gameObject);
-            Destroy(iconB.gameObject);
-            Debug.Log("SKILL_REGRESSION buffIcon owners=2 poolReturn=balanced");
+            Require(realBuff.icon, "Buff icon did not resolve at its Resources asset path.");
             Require(restored.Load<OriginalSkillGraph>(skillAddress) == skill, "NsLib failed to reacquire the skill.");
             restored.ReleaseAllLoadedAsset();
             Require(cache.RefCount == before + 1, "Bulk release consumed a caller-owned skill.");
@@ -272,12 +272,8 @@ namespace WhiteFog.Tests
             var scene = SceneManager.GetActiveScene();
             var caster = CreateActor(scene, casterUid, 0);
             var victim = CreateActor(scene, targetUid, 8);
-            var clip = ResourceMgr.Instance.LoadAudioClip(soundAddress, ResourceCacheType.rctRefAdd);
             try
             {
-                Require(clip, "Could not load the regression sound.");
-                var cache = AssetCacheManager.Instance.FindOrgObjCache(clip);
-                int initial = cache.RefCount;
                 await Until(() => caster.mData?.RuntimeId > 0 && victim.mData?.RuntimeId > 0,
                     "Sound actors did not register.");
                 var state = new GraphRuntimeState { projectileContact = true };
@@ -291,31 +287,27 @@ namespace WhiteFog.Tests
                 sound.Execute(state);
                 sound.Execute(state);
                 Require(victim.GetComponents<AudioSource>().Single().spatialBlend == 1f &&
-                    !caster.GetComponent<SkillSoundPlayback>() && cache.RefCount == initial + 1,
-                    "Repeated hits must use the victim's spatial source and one locally held clip.");
+                    !caster.GetComponent<SkillSoundPlayback>(),
+                    "Repeated hits must use the victim's spatial source.");
                 Destroy(victim.gameObject);
                 await Until(() => !victim, "Sound victim did not leave.");
-                Require(cache.RefCount == initial, "The victim retained the clip after leaving.");
 
                 sound.Execute(state);
-                Require(caster.GetComponents<AudioSource>().Single().spatialBlend == 1f &&
-                    cache.RefCount == initial + 1, "Missing victim did not fall back to the caster.");
+                Require(caster.GetComponents<AudioSource>().Single().spatialBlend == 1f, "Missing victim did not fall back to the caster.");
                 sound.is3d = false;
                 sound.Execute(state);
-                Require(caster.GetComponents<AudioSource>().Count(source => source.spatialBlend == 0f) == 1 &&
-                    cache.RefCount == initial + 1, "2D playback must share the owner's clip.");
+                Require(caster.GetComponents<AudioSource>().Count(source => source.spatialBlend == 0f) == 1,
+                    "2D playback must use the owner's flat source.");
                 Destroy(caster.gameObject);
                 await Until(() => !caster, "Sound caster did not leave.");
                 sound.Execute(state);
-                Require(cache.RefCount == initial && logicLoader.soundRequests == 0,
-                    "Playback without a live owner acquired a clip, or playback used the logic loader.");
-                Debug.Log("SKILL_REGRESSION hitSound victim=ok repeated=2 fallback=caster 2d=ok released=ok logicLoads=0");
+                Require(logicLoader.soundRequests == 0, "Playback used the logic loader.");
+                Debug.Log("SKILL_REGRESSION hitSound victim=ok repeated=2 fallback=caster 2d=ok logicLoads=0");
             }
             finally
             {
                 if (victim) Destroy(victim.gameObject);
                 if (caster) Destroy(caster.gameObject);
-                if (clip) ResourceMgr.Instance.DestroyObject(clip);
             }
         }
 

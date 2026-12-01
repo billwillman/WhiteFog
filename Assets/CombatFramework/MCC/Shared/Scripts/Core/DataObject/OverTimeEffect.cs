@@ -49,12 +49,9 @@ namespace SoftKitty
         ///o Or custom loading methods.
         /// </summary>
         public Texture icon => iconLoadMethod == LoadMethod.DirectReference ? directRefIcon :
-            SkillPresentationResources.Read<Texture>(iconPath, iconLoadMethod);
+            CustomField.ReadVisual<Texture>(iconPath, iconLoadMethod);
         public Texture directRefIcon;
         public LoadMethod iconLoadMethod;
-
-        internal Texture LoadIcon(BaseResLoaderAsyncMono owner) => iconLoadMethod == LoadMethod.DirectReference ?
-            directRefIcon : SkillPresentationResources.TextureFor(owner, iconPath, iconLoadMethod);
 
         public bool permanent = false;
         /// <summary>

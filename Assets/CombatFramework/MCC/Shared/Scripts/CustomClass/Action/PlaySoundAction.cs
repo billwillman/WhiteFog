@@ -22,18 +22,22 @@ namespace SoftKitty
             var volumeInputs = inputPort.Count > 2 ? inputPort[2].connectedNodes : null;
             float volume = volumeInputs != null && volumeInputs.Count > 0
                 ? GetVariableValue(volumeInputs[0], state, 1f) : 1f;
-            string address = path.StartsWith("Assets/", System.StringComparison.OrdinalIgnoreCase)
-                ? path.Substring("Assets/".Length) : path;
+            var clip = CustomField.ReadVisual<AudioClip>(path);
+            if (!clip)
+            {
+                Debug.LogWarning("技能音效加载失败：" + path);
+                return;
+            }
 
             if (SkillPresentationTargets.UsesRule(this))
             {
                 foreach (var actor in SkillPresentationTargets.Select(this, state))
-                    SkillSoundPlayback.Play(actor.gameObject, address, is3d, volume);
+                    SkillSoundPlayback.Play(actor.gameObject, clip, is3d, volume);
                 return;
             }
 
             var owner = FindOwner(state);
-            if (owner) SkillSoundPlayback.Play(owner.gameObject, address, is3d, volume);
+            if (owner) SkillSoundPlayback.Play(owner.gameObject, clip, is3d, volume);
         }
 
         private EntityComponent FindOwner(GraphRuntimeState state)
