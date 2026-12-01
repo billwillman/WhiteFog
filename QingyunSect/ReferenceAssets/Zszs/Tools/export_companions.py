@@ -1,8 +1,7 @@
-"""Bake the three temporary companion skins from the 1.3.0 pet prefabs for the H5 actor renderer."""
+"""Export the three H5 companions as GLB models with skeletal animation."""
 import base64
-import gzip
-import io
-import json
+import argparse
+from io import BytesIO
 import zlib
 from pathlib import Path
 
@@ -11,7 +10,7 @@ from PIL import Image
 from UnityPy.helpers.MeshHelper import MeshHandler
 
 from animation_curves import read_curves
-from export_models import DEFAULT_PACKAGE, Library, matrices, trs
+from export_models import DEFAULT_PACKAGE, GLB, Library, gltf_trs, trs
 
 OUTPUT = Path(__file__).resolve().parents[3] / 'LoginDemo' / 'battle-art'
 PETS = {'adept': 'pet_yyxm_01', 'blade': 'pet_xylh_01', 'ward': 'pet_qxql_01'}
@@ -21,7 +20,7 @@ def encoded(data):
     return base64.b64encode(data).decode('ascii')
 
 
-def bake(db, pet):
+def export_skin(db, pet):
     bundle = f'resourcesab/prefabs/charactor/pet/{pet}.ab'
     objects = db.load(bundle)
     renderer = next(r for o in objects.values() if o.type.name == 'SkinnedMeshRenderer'
@@ -30,14 +29,22 @@ def bake(db, pet):
     root = renderer.m_Bones[0].read()
     while root.m_GameObject.read().m_Name != 'root':
         root = root.m_Father.read()
-    paths, parents, transforms, indices = [], [], [], {}
+    paths, transforms, indices = [], [], {}
+    glb = GLB()
+    model = glb.j
 
     def visit(node, path, parent):
         index = len(paths)
         indices[node.object_reader.path_id] = index
         paths.append(path)
-        parents.append(parent)
         transforms.append(trs(node))
+        local = gltf_trs(transforms[-1])
+        model['nodes'].append(dict(name=path.rsplit('/', 1)[-1], translation=local[:3].tolist(),
+                                   rotation=local[3:7].tolist(), scale=local[7:].tolist()))
+        if parent >= 0:
+            model['nodes'][parent].setdefault('children', []).append(index)
+        else:
+            model['scenes'][0]['nodes'].append(index)
         for child in node.m_Children:
             t = child.read()
             visit(t, path + '/' + t.m_GameObject.read().m_Name, index)
@@ -49,21 +56,39 @@ def bake(db, pet):
     mesh = renderer.m_Mesh.read()
     h = MeshHandler(mesh)
     h.process()
-    positions = np.array(h.m_Vertices)
-    joints, weights = np.array(h.m_BoneIndices), np.array(h.m_BoneWeights)
+    positions = np.array(h.m_Vertices, dtype='<f4')
+    positions[:, 0] *= -1
+    uv = np.array(h.m_UV0, dtype='<f4')
+    uv[:, 1] = 1 - uv[:, 1]
+    joints = np.array(h.m_BoneIndices, dtype='<u2')
+    weights = np.array(h.m_BoneWeights, dtype='<f4')
+    joints = np.pad(joints, ((0, 0), (0, 4 - joints.shape[1])))
+    weights = np.pad(weights, ((0, 0), (0, 4 - weights.shape[1])))
+    weights /= np.maximum(1e-8, weights.sum(axis=1, keepdims=True))
     bones = [indices[b.path_id] for b in renderer.m_Bones]
     bind = np.array([[[getattr(m, f'e{i}{j}') for j in range(4)] for i in range(4)] for m in mesh.m_BindPose])
     material = renderer.m_Materials[0].read()
     texture = dict(material.m_SavedProperties.m_TexEnvs)['_BaseMap'].m_Texture
     image = db.resolve(bundle, texture)[1].read().image.convert('RGBA')
     image.thumbnail((384, 384), Image.Resampling.LANCZOS)
-    buf = io.BytesIO()
-    image.save(buf, format='WEBP', quality=88)
-    uv = np.rint(np.array(h.m_UV0) * 4096).astype('<i2')
+    buf = BytesIO()
+    image.save(buf, format='PNG', optimize=True)
+    model['images'] = [dict(mimeType='image/png', bufferView=glb.view(buf.getvalue()))]
+    model['textures'] = [dict(source=0)]
+    model['materials'] = [dict(pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0),
+                               extensions={'KHR_materials_unlit': {}}, doubleSided=True, alphaMode='MASK', alphaCutoff=.1)]
     triangles, = h.get_triangles()
-    part = dict(texture='data:image/webp;base64,' + encoded(buf.getvalue()), cutoff=.1,
-                uv=encoded(uv.tobytes()), indices=encoded(np.asarray(triangles, dtype='<u2').tobytes()))
-    clips = []
+    indices = np.asarray(triangles, dtype='<u2').reshape(-1, 3)[:, [0, 2, 1]].ravel()
+    attributes = dict(POSITION=glb.accessor(positions, 'VEC3', True), TEXCOORD_0=glb.accessor(uv, 'VEC2'),
+                      JOINTS_0=glb.accessor(joints, 'VEC4'), WEIGHTS_0=glb.accessor(weights, 'VEC4'))
+    reflect = np.diag([-1, 1, 1, 1])
+    inverse_bind = (reflect @ bind @ reflect).transpose(0, 2, 1).reshape(-1, 16).astype('<f4')
+    model['skins'] = [dict(joints=bones, inverseBindMatrices=glb.accessor(inverse_bind, 'MAT4'))]
+    model['meshes'] = [dict(primitives=[dict(attributes=attributes, indices=glb.accessor(indices), material=0)])]
+    model['scenes'][0]['nodes'].append(len(model['nodes']))
+    model['nodes'].append(dict(name=mesh.m_Name, mesh=0, skin=0))
+    model['animations'] = []
+    model['extras'] = dict(idle='idle')
     for obj in db.load('resourcesab/animation/pet/' + pet + '.ab').values():
         if obj.type.name != 'AnimationClip':
             continue
@@ -84,32 +109,41 @@ def bake(db, pet):
                 matched += 1
             offset += width
         assert matched > 5 and offset == samples.shape[1], (pet, name, matched)
-        quat = values[:, :, 3:7]
-        quat /= np.maximum(1e-10, np.linalg.norm(quat, axis=-1, keepdims=True))
-        world = matrices(values)
-        for i, parent in enumerate(parents):
-            if parent >= 0:
-                world[:, i] = world[:, parent] @ world[:, i]
-        skin = world[:, bones] @ bind
-        frames = np.zeros((len(times), len(positions), 3))
-        for j in range(joints.shape[1]):
-            m = skin[:, joints[:, j]]
-            frames += (np.einsum('fvij,vj->fvi', m[:, :, :3, :3], positions) + m[:, :, :3, 3]) * weights[:, j, None]
-        assert np.ptp(frames, axis=0).max() > .01 and np.abs(frames).max() < 15, (pet, name)
-        clips.append(dict(name='idle' if name == 'attidle' else 'attack', frames=len(times), duration=duration,
-                          vertices=[encoded(np.rint(frames*2048).astype('<i2').tobytes())]))
-    assert {c['name'] for c in clips} == {'idle', 'attack'}
-    return dict(parts=[part], clips=sorted(clips, key=lambda c: c['name'] != 'idle'))
+        values = gltf_trs(values)
+        rest_gltf = gltf_trs(rest)
+        channel_times = glb.accessor(times.astype('<f4'), bounds=True)
+        animation = dict(name='idle' if name == 'attidle' else 'attack', samplers=[], channels=[])
+        for bone, baseline in enumerate(rest_gltf):
+            for field, start, width in [('translation', 0, 3), ('rotation', 3, 4), ('scale', 7, 3)]:
+                channel = values[:, bone, start:start + width]
+                if np.allclose(channel, baseline[start:start + width], atol=1e-6):
+                    continue
+                sampler = len(animation['samplers'])
+                output = glb.accessor(channel.astype('<f4'), f'VEC{width}')
+                animation['samplers'].append(dict(input=channel_times, output=output, interpolation='LINEAR'))
+                animation['channels'].append(dict(sampler=sampler, target=dict(node=bone, path=field)))
+        model['animations'].append(animation)
+    assert {c['name'] for c in model['animations']} == {'idle', 'attack'}
+    return glb
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output', type=Path, default=OUTPUT)
+    output = parser.parse_args().output
+    actors = output / 'actors'
+    actors.mkdir(parents=True, exist_ok=True)
     db = Library(DEFAULT_PACKAGE)
     for ally, pet in PETS.items():
         heads = db.load('resourcesab/ui_new/uiimage/icon/pet/head.ab')
         head = next(o for o in heads.values() if o.type.name == 'Sprite' and o.peek_name() == pet)
         portrait = head.read().image.convert('RGBA')
         portrait.thumbnail((128, 128), Image.Resampling.LANCZOS)
-        portrait.save(OUTPUT / ('pet-' + ally + '.webp'), quality=90)
-        data = json.dumps(bake(db, pet), separators=(',', ':')).encode()
-        (OUTPUT / ('pet-' + ally + '.js')).write_text(
-            'window.localCompanionSkin=' + json.dumps(encoded(gzip.compress(data, mtime=0))) + ';\n', encoding='utf-8')
+        if not (portrait_file := output / ('pet-' + ally + '.webp')).exists():
+            portrait.save(portrait_file, quality=90)
+        binding = 'pet-' + ally
+        path = actors / (binding + '.glb')
+        export_skin(db, pet).write(path)
+        (actors / (binding + '.glb.js')).write_text(
+            f"window.localBattleGlbs ??= {{}};\nwindow.localBattleGlbs['{binding}']='{encoded(path.read_bytes())}';\n",
+            encoding='utf-8')

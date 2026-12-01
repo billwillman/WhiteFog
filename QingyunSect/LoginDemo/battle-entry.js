@@ -168,6 +168,9 @@ function makeBattleEntry(art,onPracticeTrial) {
           if(party.practice&&event.key==='practiceHit'&&Number.isFinite(secondsToCast))
             onPracticeTrial?.(training,{secondsToCast,damage:event.amount});
         }
+        if(party&&mode&&data.data.kind==='cooldown'&&data.data.actor==='player'){
+          cooldowns.set(keyForMove(data.data.skillId),age+data.data.remaining);
+        }
         if(party&&mode&&data.data.kind==='cast'){
           const move=party.player.find(m=>m.id===data.data.skillId);
           if(move){

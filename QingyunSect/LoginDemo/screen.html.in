@@ -22,7 +22,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 #enter svg{display:block;width:100%;height:100%}
 </style>
 <style>/* STORY_STYLE */</style>
-<link rel="stylesheet" href="duel-hud.css"><link rel="stylesheet" href="training.css"><link rel="stylesheet" href="battle-transition.css">
+<link rel="stylesheet" href="duel-hud.css"><link rel="stylesheet" href="training.css"><link rel="stylesheet" href="leisure.css"><link rel="stylesheet" href="battle-transition.css">
 </head>
 <body><main aria-label="重生之我在青云宗修仙">
 <canvas aria-label="金色云洞与悬停御剑的青衣弟子"></canvas>
@@ -88,7 +88,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
       <div class="identity"><b>炼气一层</b><span>外门弟子</span></div>
       <button id="task" type="button">到外院，找师兄领药</button>
     </header>
-    <div class="map-scroll"><div class="map-field">
+    <div id="map-scroll" class="map-scroll"><div class="map-field">
       <img id="region-art" alt="青云宗、旧渡、古道和云关分列河湾两岸" draggable="false">
       <canvas id="river-motion" aria-hidden="true" width="480" height="732"></canvas>
       <img class="map-part" id="bell" alt=""><img class="map-part" id="boat" alt="">
@@ -98,12 +98,30 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
       <button class="place pass" data-place="pass" aria-label="云关"></button>
       <button class="place ferry" data-place="ferry" aria-label="旧渡"></button>
       <button class="place road" data-place="road" aria-label="古道"></button>
+      <button type="button" class="leisure-pin" data-leisure-pin="fishing" aria-label="旧渡垂钓" hidden>钓</button>
+      <button type="button" class="leisure-pin" data-leisure-pin="garden" aria-label="外院药园与炼丹" hidden>药</button>
+      <button type="button" class="leisure-pin" data-leisure-pin="seeking" aria-label="古道寻踪" hidden>访</button>
       <i id="home-seal" aria-hidden="true" hidden>宗</i>
       <i id="route-seal" aria-hidden="true" hidden>任</i>
     </div></div>
+    <section id="activities-page" aria-labelledby="activities-title" hidden>
+      <header class="activity-header">
+        <button type="button" class="activity-exit">‹ 舆图</button>
+        <h2 id="activities-title">活动</h2>
+      </header>
+      <nav class="activity-tabs" aria-label="活动分类">
+        <button type="button" data-activity-group="travel" aria-pressed="true">游历</button>
+        <button type="button" data-activity-group="duties" aria-pressed="false">差事</button>
+        <button type="button" data-activity-group="tower" aria-pressed="false">历练塔</button>
+        <button type="button" data-activity-group="realm" aria-pressed="false">秘境</button>
+        <button type="button" data-activity-group="leisure" aria-pressed="false">闲修</button>
+      </nav>
+      <div class="activity-body" tabindex="-1"></div>
+      <output role="status" aria-live="polite"></output>
+    </section>
     <nav class="map-foot" id="map-menu" aria-label="舆图功能" hidden>
       <button type="button" data-note="章节">章节</button><button type="button" data-note="活动">活动</button>
-      <button data-note="修行" hidden>修行</button><button data-note="功法" hidden>功法</button><button data-note="背包" hidden>背包</button><button data-note="伙伴" hidden>伙伴</button>
+      <button data-note="修行" hidden>修行</button><button data-note="功法" hidden>功法</button><button data-note="装备" hidden>装备</button><button data-note="背包" hidden>背包</button><button data-note="伙伴" hidden>伙伴</button>
     </nav>
   </section>
   <section id="court" aria-label="青云宗外院" hidden>
@@ -163,7 +181,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <script src="battle-art/skill-tables.js"></script><script src="battle-art/skill-icons.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
-<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="journey-panel.js"></script>
+<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="leisure-rules.js"></script><script src="leisure-panel.js"></script><script src="activity-panel.js"></script><script src="journey-panel.js"></script>
 <script>
 'use strict';
 /* PACKED_ASSETS */

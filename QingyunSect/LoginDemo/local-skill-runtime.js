@@ -45,6 +45,51 @@ const math = {
 };
 // Modifiers belong to the receiver across skill packages. A replay replaces its stats object.
 const movementByStats=new WeakMap();
+const statusesByStats=new WeakMap(), modifiersByStats=new WeakMap();
+function tableFor(store,stats){
+  if(!store.has(stats))store.set(stats,new Map());
+  return store.get(stats);
+}
+// Same UTF-16 FNV and SplitMix64 keys as Unity CombatRoll. Each named draw is independent.
+function rollKey(seed,...parts){
+  const u64=value=>BigInt.asUintN(64,value);
+  for(let id of parts){
+    if(typeof id==='string'){
+      let hash=14695981039346656037n;
+      for(let i=0;i<id.length;i++)hash=u64((hash^BigInt(id.charCodeAt(i)))*1099511628211n);
+      id=hash;
+    }
+    let z=u64((seed^BigInt(id))+0x9e3779b97f4a7c15n);
+    z=u64((z^(z>>30n))*0xbf58476d1ce4e5b9n);
+    z=u64((z^(z>>27n))*0x94d049bb133111ebn);
+    seed=z^(z>>31n);
+  }
+  return seed;
+}
+const actorKey=actor=>String(actor.randomId??actor.id);
+const passesRoll=(probability,key)=>probability>0 && (probability>=1||Number(key>>40n)/16777216<probability);
+function createCooldowns(catalog){
+  const actors=new WeakMap(), durations=new Map((catalog?.skills||[]).map(s=>[s.id,s.seconds]));
+  function remaining(actor,id,now){return Math.max(0,(actors.get(actor)?.get(id)??0)-now);}
+  function start(actor,id,now,fallback=0){
+    const seconds=durations.get(id)??fallback;
+    if(seconds>0)tableFor(actors,actor).set(id,now+seconds);
+    return seconds;
+  }
+  function apply(actor,uid,seconds,now){
+    if(!Number.isFinite(seconds)||seconds<=0)return [];
+    const changed=[];
+    for(const id of catalog?.events.find(rule=>rule.uid===uid)?.skills||[]){
+      const left=remaining(actor,id,now);
+      if(left<=0)continue;
+      const after=Math.max(0,left-seconds);
+      actors.get(actor).set(id,now+after);
+      changed.push({id,remaining:after});
+    }
+    return changed;
+  }
+  return {remaining,start,apply};
+}
 let tagDefinitions, tagsById=new Map(), tagsByStorage=new Map();
 function tagDefinition(id){
   const definitions=scope.localBattleTagLibrary?.definitions;
@@ -93,14 +138,30 @@ function speed(actor){
   if(active)for(const effect of active.values())result=Math.fround(result*effect.factor);
   return result;
 }
-function create(pkg, actors, notify=()=>{}) {
+function attribute(actor,key,time){
+  let result=key==='speed'?speed(actor):actor.stats[key];
+  const modifiers=modifiersByStats.get(actor.stats)?.get(key);
+  if(modifiers)for(const entry of modifiers.values()){
+    if(time>=entry.until)continue;
+    // MCC TempAttribute.GetValue uses a single sum for its Max and Min cases too.
+    const {op,value}=entry;
+    result=Math.fround(op===1?result*value:op===2?value:result+value);
+  }
+  return result;
+}
+function snapshot(actor,time){
+  const snap={...actor.stats,speed:speed(actor)};
+  for(const key of modifiersByStats.get(actor.stats)?.keys()||[])snap[key]=attribute(actor,key,time);
+  return Object.freeze(snap);
+}
+function create(pkg, actors, notify=()=>{}, seed=0) {
   if(pkg.version!==1) throw Error('不支持的技能包版本 '+pkg.version);
   const graphs=new Map(pkg.graphs.map(g=>[g.key,{...g,nodes:new Map(g.nodes.map(n=>[n.id,n]))}]));
   for(const g of graphs.values()) {
     for(const selection of g.selections||[]) g.nodes.get(selection.node).selection=selection;
   }
   const trackCastHits=[...graphs.values()].some(g=>g.selections?.length || [...g.nodes.values()].some(n=>n.aimRule?.maxTargets>0 || n.aimGates?.length));
-  const main=graphs.get(pkg.entry), queue=[], shots=[], statuses=new Map();
+  const main=graphs.get(pkg.entry), queue=[], shots=[], streams=new Map();
   let now=0, castNo=0, order=0;
   // Replay resets this skill instance. Only an actual random overflow advances its stream.
   let aimRandomState=pkg.id>>>0;
@@ -153,7 +214,7 @@ function create(pkg, actors, notify=()=>{}) {
       default:throw Error('未知选目标筛选条件 '+filter.kind);
     }
   }
-  function selectTargets(rule,c,extra) {
+  function selectTargets(rule,c,extra,encounterOrder) {
     const list=rule.sceneEnemies?actors.filter(actor=>side(c.caster)*side(actor)===-1):c.targets;
     const matches=[], seen=new Set();
     for(const actor of list){
@@ -172,6 +233,7 @@ function create(pkg, actors, notify=()=>{}) {
           default:throw Error('未知目标排序 '+kind);
         }
       });
+      encounterOrder?.set(actor,matches.length);
       matches.push({actor,keys});
     }
     matches.sort((a,b)=>{
@@ -198,7 +260,7 @@ function create(pkg, actors, notify=()=>{}) {
     if(n.type===0)return n.value;
     if(n.type===2)return c.vars[n.key]??n.value;
     const owner=entity(g,links(n,0)[0],c);
-    const result=owner===c.caster?c.snap[n.key]:n.key==="speed"?speed(owner):owner.stats[n.key];
+    const result=owner===c.caster?c.snap[n.key]:attribute(owner,n.key,now);
     if(!Number.isFinite(result)) throw Error('缺少属性 '+n.key);
     return result;
   }
@@ -206,6 +268,13 @@ function create(pkg, actors, notify=()=>{}) {
   function condition(g,id,c) {
     const n=find(g,id);
     if(n.op==='Trigger')return links(n,0).every(k=>condition(g,k,c));
+    if(n.op==='StatusCondition'){
+      const target=entity(g,links(n,0)[0],c);
+      if(!target)return false;
+      const state=statusesByStats.get(target.stats)?.get(n.strings[0])||movementByStats.get(target.stats)?.get(n.strings[0]);
+      const layers=state&&now<=state.expires?(state.vars?.Layer??1):0;
+      return [layers>0,layers<=0,layers>n.ints[1],layers<n.ints[2]][n.ints[0]]===true;
+    }
     if(n.op==='CheckUnitTag')return tagMatches(entity(g,links(n,0)[0],c),
       {guid:n.strings[0],exclude:n.ints[0]===1,includeChildren:n.ints[1]===1});
     if(n.op==='Tag'){
@@ -258,7 +327,8 @@ function create(pkg, actors, notify=()=>{}) {
       for(let i=0;i<count;i++)later(now+n.at+i*step,()=>{
         try {
           if((!detached&&c.token.interrupted)||!n.inputs.filter(p=>p.type==='ConditionIn').every(p=>p.links.every(k=>condition(g,k,c))))return;
-          execute(g,n,c);
+          if(n.op==='FormulaImpact')settle(g,n,c,i);
+          else execute(g,n,{...c,roll:rollKey(c.roll,'release',n.id,i)});
         } finally {
           if(decision){
             decision.pending--;
@@ -270,14 +340,16 @@ function create(pkg, actors, notify=()=>{}) {
     }
   }
   function formula(key,c){const g=graphs.get(key);return value(g,g.output,c);}
-  function settle(g,n,c){
+  function settle(g,n,c,ordinal){
     const caster=entity(g,links(n,1)[0],c),target=entity(g,links(n,2)[0],c);
     if(!caster||!live(target))return;
     const level=value(g,links(n,3)[0],c), row=n.levels.find(r=>r.level===level);
     if(!row)throw Error('缺少技能等级 '+level);
-    const vars={...c.vars,'hit.index':n.segment,'hit.share':1};
+    const segment=n.segment+ordinal;
+    const vars={...c.vars,'hit.index':segment,'hit.share':1};
     for(const f of row.fields)vars['level.'+f.key]=f.value;
-    const settlement={...c,caster,target,vars,snap:caster===c.caster?c.snap:{...caster.stats,speed:speed(caster)}};
+    const settlement={...c,caster,target,vars,snap:caster===c.caster?c.snap:snapshot(caster,now)};
+    const key=rollKey(c.roll,'formulaImpact',n.id,actorKey(target),ordinal);
     let damage=0,shield=0,power=c.power??1;
     for(const s of n.stages){
       // Rank applies once to this segment after its formula and before shield absorption.
@@ -288,8 +360,18 @@ function create(pkg, actors, notify=()=>{}) {
       vars['hit.value']=vars['hit.raw']=damage;
       switch(s.kind){
         case 'BaseDamage': damage=vars['hit.total']=Math.max(0,formula(s.formula,settlement));break;
-        case 'SegmentShare': vars['hit.share']=Math.fround(n.share/100); damage=Math.fround(damage*vars['hit.share']);break;
-        case 'ModifyDamage': damage=formula(s.formula,settlement);break;
+        case 'HitChance': {
+          const chance=formula(s.formula,settlement);
+          if(!passesRoll(chance,rollKey(key,'hit'))){
+            emit('evade',c,n,{target:target.id,segment,chance});return;
+          }
+          break;
+        }
+        case 'SegmentShare': vars['hit.share']=Math.fround((n.shares?.[ordinal]??n.share)*Math.fround(.01)); damage=Math.fround(damage*vars['hit.share']);break;
+        case 'ModifyDamage':
+          if(!s.conditionChance||passesRoll(formula(s.conditionChance,settlement),rollKey(key,s.id,'apply')))
+            damage=formula(s.formula,settlement);
+          break;
         case 'Vulnerability': if(target.weakUntil>now)damage=Math.floor(damage*(1+target.weakPercent/100)+.5);break;
         case 'Shield': shield=target.shieldUntil>now?Math.min(target.shield,Math.max(0,damage)):0;damage-=shield;break;
         case 'ApplyHealth': {
@@ -297,7 +379,7 @@ function create(pkg, actors, notify=()=>{}) {
           const loss=target.guardDamage?target.guardDamage(amount):amount;
           target.stats.chp=Math.fround(Math.max(0,before-loss));
           if(shield)target.shield-=shield;
-          emit('hit',c,n,{sourceNode:c.sourceNode,projectileNode:c.projectileNode,target:target.id,segment:n.segment,loss:before-target.stats.chp,shield,hp:target.stats.chp});
+          emit('hit',c,n,{sourceNode:c.sourceNode,projectileNode:c.projectileNode,target:target.id,segment,loss:before-target.stats.chp,shield,hp:target.stats.chp});
           if(n.outputs.length)dispatchContact(g,n,settlement,target,null,localPoint(target,target.hurtCenter));
           break;
         }
@@ -354,19 +436,21 @@ function create(pkg, actors, notify=()=>{}) {
     const target=entity(g,links(n,1)[0],c), def=pkg.statuses.find(s=>s.id===Math.floor(value(g,links(n,2)[0],c)));
     if(!def||!live(target))return;
     if(def.movementSpeed){changeMovementStatus(graphs.get(def.graph),def,n,c,target);return;}
-    const key=target.id+'/'+def.key, expires=now+def.duration;
+    const statuses=tableFor(statusesByStats,target.stats);
+    const key=def.key, expires=now+def.duration;
     const old=statuses.get(key);
-    if(old){old.expires=expires;return;}
+    if(old&&now<=old.expires){old.expires=expires;return;}
     const status={expires};statuses.set(key,status);
     emit('statusStart',c,n,{target:target.id,status:def.key});
     const child=graphs.get(def.graph), vars=Object.fromEntries(def.variables.map(v=>[v.uid,v.value]));vars.Layer=1;
     const context={...c,target,vars,status:def.key};
     function tick(){
-      if(now>status.expires+1e-7||!live(target))return;
+      if(statuses.get(key)!==status||now>status.expires+1e-7||!live(target))return;
       schedule(child,find(child,child.root).outputs[0].links,context,true);
       later(now+def.interval,tick);
     }
     function expire(){
+      if(statuses.get(key)!==status)return;
       if(status.expires>now){later(status.expires,expire);return;}
       statuses.delete(key);emit('statusEnd',c,n,{target:target.id,status:def.key});
     }
@@ -513,7 +597,8 @@ function create(pkg, actors, notify=()=>{}) {
   }
   function dispatchContact(g,n,c,recipient,contact=null,point=contact?.point,legHit=false) {
     const actions=n.outputs.filter(port=>port.type==='BranchOutAction').flatMap(port=>port.links);
-    schedule(g,actions,{...c,target:recipient,selectedTarget:null,eventPoint:point,sourceNode:n.id,contact,legHit,projectileNode:contact?contact.flight.n.id:null},true);
+    const roll=rollKey(c.roll,'contact',actorKey(recipient));
+    schedule(g,actions,{...c,roll,target:recipient,selectedTarget:null,eventPoint:point,sourceNode:n.id,contact,legHit,projectileNode:contact?contact.flight.n.id:null},true);
   }
   function presentationTargets(n,c,actor){
     return n.selection ? selectTargets(n.selection,c) : actor ? [actor] : [];
@@ -570,25 +655,47 @@ function create(pkg, actors, notify=()=>{}) {
       case 'Effect':playEffect(g,n,c);return;
       case 'SelectTarget':{
         const links=n.outputs.flatMap(port=>port.links);
-        for(const selectedTarget of selectTargets(n.selection,c)){
+        const encounterOrder=new Map();
+        for(const selectedTarget of selectTargets(n.selection,c,null,encounterOrder)){
           const branch={...c,selectedTarget};
-          if(n.selection.maxTargets>1)branch.vars={...c.vars};
+          if(n.selection.maxTargets>1){
+            branch.vars={...c.vars};
+            branch.roll=rollKey(c.roll,'select',n.id,actorKey(selectedTarget),encounterOrder.get(selectedTarget));
+          }
           schedule(g,links,branch,!!c.sourceNode);
         }
         return;
       }
       case 'RedirectProjectile':redirect(g,n,c);return;
       case 'Projectile':launch(g,n,c);return;
-      case 'FormulaImpact':settle(g,n,c);return;
       case 'OverTimeEffect':addStatus(g,n,c);return;
       case 'TempAttributeChange':{
         const target=entity(g,links(n,1)[0],c);
-        if(!c.movement||n.strings[0]!=='speed'||n.ints[0]!==1)throw Error('未支持的临时属性动作 '+n.id);
-        if(target&&movementByStats.get(target.stats)?.get(c.status)===c.movement)
-          c.movement.factor=value(g,links(n,2)[0],c);
+        if(!target)return;
+        const key=n.strings[0],op=n.ints[0],amount=value(g,links(n,2)[0],c);
+        if(c.movement&&key==='speed'&&op===1){
+          if(movementByStats.get(target.stats)?.get(c.status)===c.movement)c.movement.factor=amount;
+          return;
+        }
+        const all=tableFor(modifiersByStats,target.stats);
+        if(!all.has(key))all.set(key,new Map());
+        const entries=all.get(key),source=c.status||c.token;
+        const entry={op,value:amount,until:Math.max(entries.get(source)?.until??now,now+n.value)};
+        entries.set(source,entry);
+        emit('modifier',c,n,{target:target.id,attribute:key,value:amount,until:entry.until});
+        later(entry.until,()=>{
+          if(entries.get(source)===entry)entries.delete(source);
+          if(!entries.size)all.delete(key);
+        });
         return;
       }
-      case 'Event':emit('signal',c,n,{name:n.strings[0]});return;
+      case 'Event':{
+        const recipient=entity(g,links(n,1)[0],c);
+        if(!recipient)return;
+        emit('signal',c,n,{name:n.strings[0],target:recipient.id,value:n.flags?.[0]?value(g,links(n,2)[0],c):0,
+          entityArg:n.flags?.[1]?entity(g,links(n,3)[0],c)?.id:null,boolArg:!!(n.flags?.[2]&&n.flags[3])});
+        return;
+      }
       case 'AttributeChange':{
         const target=entity(g,links(n,1)[0],c),amount=value(g,links(n,2)[0],c),key=n.strings[0],before=target.stats[key];
         const after=[amount,before+amount,before*amount,before-amount][n.ints[0]];
@@ -624,7 +731,7 @@ function create(pkg, actors, notify=()=>{}) {
       else{now=end;break;}
     }while(true);
   }
-  function cast(caster,target,level=1,additionalTargets=[],power=1){
+  function cast(caster,target,level=1,additionalTargets=[],power=1,commandId=null){
     if(!live(caster)||(!live(target)&&!(pkg.castRule?.maxTargets>0)))return null;
     const targets=[target];
     const limit=Math.max(1,pkg.targetLimit||1);
@@ -633,13 +740,17 @@ function create(pkg, actors, notify=()=>{}) {
       if(candidate&&actors.includes(candidate)&&!targets.includes(candidate))targets.push(candidate);
     }
     const c={targets,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},
-      snap:Object.freeze({...caster.stats,speed:speed(caster)}),power,vars:{'skill.level':level}};
+      snap:snapshot(caster,now),power,vars:{'skill.level':level}};
     if(pkg.castRule?.maxTargets>0){
       const roster=[...new Set([target,...additionalTargets].filter(Boolean))];
       c.targets=selectTargets(pkg.castRule,{...c,targets:roster});c.target=c.targets[0];
       if(!c.target)return null;
       target=c.target;
     }
+    const stream=rollKey(BigInt(seed),'cast',actorKey(caster),String(pkg.randomId||pkg.name),actorKey(target));
+    const ordinal=streams.get(stream)??0;
+    c.roll=commandId==null?rollKey(stream,ordinal):rollKey(stream,'command',commandId);
+    if(commandId==null)streams.set(stream,ordinal+1);
     const root=find(main,main.root);
     if(!links(root,0).every(k=>condition(main,k,c)))return null;
     emit('cast',c,root,{target:target.id});schedule(main,root.outputs.flatMap(p=>p.links),c);advance(now);return c;
@@ -648,5 +759,5 @@ function create(pkg, actors, notify=()=>{}) {
     if(c){c.token.interrupted=true;emit('interrupt',c,null);}
   }};
 }
-scope.LocalSkillRuntime={create,speed};
+scope.LocalSkillRuntime={create,createCooldowns,speed};
 })(globalThis);

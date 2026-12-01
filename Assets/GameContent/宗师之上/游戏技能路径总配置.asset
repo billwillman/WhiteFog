@@ -150,7 +150,7 @@ MonoBehaviour:
     opponent: 1
     file: enemy-BoarKingBoss.js
     binding: battleBoarKingBoss
-  sceneActorFile: local-flying-target.js
+  sceneActorGlb: {fileID: 4900000, guid: e6a273f1a6a646ff8e0c775dbe083940, type: 3}
   sceneActorBinding: localFlyingTarget
   bakeDiffuseShader: {fileID: 4800000, guid: 562f687e4a376ca41b5b9125b686bc86, type: 3}
   particleShader: {fileID: 4800000, guid: 2140a2e8b7ee4de4f85e721b8cd36782, type: 3}

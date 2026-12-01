@@ -13,7 +13,7 @@ public static class LocalBattleSkillExport
     [Serializable] private class Package
     {
         public int version = 1, id, targetLimit;
-        public string name, entry, enemyModel;
+        public string name, entry, enemyModel, randomId;
         public bool opponent;
         public TargetQuery castRule;
         public List<Graph> graphs = new List<Graph>();
@@ -36,11 +36,14 @@ public static class LocalBattleSkillExport
     }
     [Serializable] private class Criterion { public string kind; public float threshold, yawOffset, angle; public UnitTagQuery tag; }
     [Serializable] private class AimGate { public TargetQuery rule; public Criterion filter; }
-    [Serializable] private class TagTemplate { public string uid; public string[] tags, models; }
+    [Serializable] private class TagTemplate { public string uid; public string[] tags, models; public DynamicFloat[] attributes; }
     [Serializable] private class ActorFile { public string model, file, binding; }
     [Serializable] private class ActorIndex { public ActorFile[] opponents; }
+    [Serializable] private class CooldownEntry { public int id; public float seconds; }
+    [Serializable] private class CooldownEvent { public string uid; public int[] skills; }
+    [Serializable] private class CooldownIndex { public CooldownEntry[] skills; public CooldownEvent[] events; }
     [Serializable] private class SharedTags { public List<Taco.Gameplay.GameplayTagInfo> definitions; public TagTemplate[] units; }
-    [Serializable] private class Stage { public string kind, formula; }
+    [Serializable] private class Stage { public string id, kind, formula, conditionChance; }
     [Serializable] private class Node
     {
         public string id, op, key, motion, motionAsset, fx, trail, impact, bone, targetBone;
@@ -49,6 +52,7 @@ public static class LocalBattleSkillExport
         public AimGate[] aimGates;
         public int type, count, segment, mask, recipients;
         public float at, interval, duration, value, share, speed, acceleration, open, window, trailSeconds, impactScale;
+        public float[] shares;
         public bool follow, followRotation, onTarget, triggerHit;
         public float hitDelay, flightSeconds, trackingTimeout;
         public bool followTarget;
@@ -103,7 +107,7 @@ public static class LocalBattleSkillExport
         if (string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput)) throw new InvalidDataException("请在总配置中选择战斗包输出目录。");
         if (!source || source.sourceId <= 0) throw new InvalidDataException("请选择有原作 ID 的技能图。");
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
-            enemyModel = source.previewEnemy ? source.previewEnemy.name : "" };
+            enemyModel = source.previewEnemy ? source.previewEnemy.name : "", randomId = source.CombatRandomId };
         if (source.CastSelection is SkillTargetSelection castRule)
             pkg.castRule = ExportQuery(castRule, source.CastTargetLimit);
         Compile(pkg, source);
@@ -130,15 +134,26 @@ public static class LocalBattleSkillExport
         var tags = new SharedTags {
             definitions = catalog ? catalog.Definitions.ToList() : new List<Taco.Gameplay.GameplayTagInfo>(),
             units = GameManager.EntityManagerData.EntityData.EntityList.Select(e => new TagTemplate {
-                uid = e.uid, tags = e.Tags.ToArray(), models = models[e.uid].Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray()
+                uid = e.uid, tags = e.Tags.ToArray(), models = models[e.uid].Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray(),
+                attributes = e.Attributes.Where(a => a.setting != null && !a.setting.stringValue)
+                    .Select(a => new DynamicFloat(a.uid) { value = a.GetFloat(e.AttributesUpgradeLevel) }).ToArray()
             }).ToArray()
         };
         var actors = new ActorIndex {
             opponents = GameSkillPaths.Current.actorBakes.Where(r => r.opponent && r.model)
                 .Select(r => new ActorFile { model = r.model.name, file = r.file, binding = r.binding }).ToArray()
         };
+        var catalogCd = GameSkillPaths.Current.cooldownCatalog;
+        int SkillId(SkillCooldownCatalog.Skill skill) => skill.graph is OriginalSkillGraph original ? original.sourceId : skill.sourceId;
+        var cooldowns = new CooldownIndex {
+            skills = catalogCd ? catalogCd.skills.Where(s => s != null).Select(s => new CooldownEntry { id = SkillId(s), seconds = s.baseSeconds }).ToArray() : Array.Empty<CooldownEntry>(),
+            events = catalogCd ? catalogCd.eventRules.Where(r => r != null).Select(r => new CooldownEvent {
+                uid = r.eventUid, skills = catalogCd.skills.Where(s => SkillCooldownCatalog.Matches(s, r)).Select(SkillId).ToArray()
+            }).ToArray() : Array.Empty<CooldownEvent>()
+        };
         WritePackage(Path.Combine(folder, "index.js"), "window.localBattleSkillIds = [" + string.Join(",", ids) +
-            "];\nwindow.localBattleTagLibrary = " + JsonUtility.ToJson(tags) + ";\nwindow.localBattleActors = " + JsonUtility.ToJson(actors) + ";\n");
+            "];\nwindow.localBattleTagLibrary = " + JsonUtility.ToJson(tags) + ";\nwindow.localBattleActors = " + JsonUtility.ToJson(actors) +
+            ";\nwindow.localBattleCooldowns = " + JsonUtility.ToJson(cooldowns) + ";\n");
     }
 
     private static void WritePackage(string path, string data)
@@ -199,8 +214,8 @@ public static class LocalBattleSkillExport
         foreach (var x in root.Triggers) Add(graph, x, "Trigger");
         foreach (var x in root.Handlers) {
             if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist" && x.ClassName != "CheckUnitTag" &&
-                x.ClassName != "Tag" && x.ClassName != "TagCompare") throw new InvalidDataException("未支持条件 " + x.ClassName);
-            var n = Add(graph, x, x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
+                x.ClassName != "Tag" && x.ClassName != "TagCompare" && x.ClassName != "OverTimeEffect") throw new InvalidDataException("未支持条件 " + x.ClassName);
+            var n = Add(graph, x, x.ClassName == "OverTimeEffect" ? "StatusCondition" : x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
         }
         foreach (var group in root.ConditionGroups) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
         foreach (var branch in root.Branchs) Add(graph, branch, "Branch").key = branch.Type.ToString();
@@ -211,7 +226,7 @@ public static class LocalBattleSkillExport
                 throw new InvalidDataException(x.Uid + " 配置了投射物穿透，当前 H5 战斗包尚未支持。");
             if (x.projectileHitNumber > 0)
                 throw new InvalidDataException(x.Uid + " 配置了按投射物命中次数执行，当前 H5 战斗包尚未支持。");
-            var n = Add(graph, x, x.ClassName);
+            var n = Add(graph, x, SkillProjectile.IsLaunch(x) ? "Projectile" : x.ClassName);
             n.at = x.WaitTime; n.type = (int)x.Type; n.count = x.Count; n.interval = x.Interval; n.duration = x.KeepTime;
             n.ints = x.IntValues.ToArray(); n.strings = x.StringValues.ToArray();
             if (n.op == "SelectTarget" || SkillPresentationTargets.UsesRule(x)) {
@@ -237,9 +252,10 @@ public static class LocalBattleSkillExport
                     n.triggerHit = cue.triggerHit; n.hitDelay = cue.hitDelay; n.size = cue.hitBoxSize;
                     break;
                 case "Projectile":
-                    if (!x.projectileSnap || x.projectileSnap.settings == null)
+                    var sourceShot = SkillProjectile.For(x, asset);
+                    if (sourceShot == null)
                         throw new InvalidDataException(x.Uid + " 缺少投射物配置。");
-                    var shot = x.projectileSnap.settings.WithOverrides(x);
+                    var shot = sourceShot.WithOverrides(x);
                     if (shot.UsesAimRule)
                     {
                         if (!shot.aimRule || shot.aimRule.settings == null)
@@ -270,15 +286,18 @@ public static class LocalBattleSkillExport
                     var calc = x.calculation;
                     calc.ValidateFlow();
                     if (calc.EffectiveMode != SkillCalculation.Mode.SharedFlow || x.IntValues[0] != 0 ||
-                        x.Type != ActionType.Only_Once || x.FloatValues.Any(f => f != 0) || x.BoolValues.Any(b => b))
+                        x.FloatValues.Any(f => f != 0) || x.BoolValues.Any(b => b))
                         throw new InvalidDataException("该命中结算含未支持的选项 " + x.Uid);
-                    calc.ValidateShares(1);
+                    int segments = FormulaImpactAction.SegmentCount(x);
+                    calc.ValidateShares(segments);
+                    if (segments > 1) n.shares = calc.segmentPercent.ToArray();
                     n.segment = calc.independentSegment ? calc.logicIndex : 1;
                     n.share = calc.segmentPercent[0]; n.levels = calc.levels.rows;
                     n.stages = calc.GetStageEntries().Where(s => calc.IsStageEnabled(s.id)).Select(s => {
-                        if (s.conditionChance || s.kind == SkillDamageFlow.Kind.HitChance || s.kind == SkillDamageFlow.Kind.ReportedResult)
+                        if (s.kind == SkillDamageFlow.Kind.ReportedResult)
                             throw new InvalidDataException("未支持的伤害环节 " + s.label);
-                        return new Stage { kind = s.kind.ToString(), formula = s.formula ? Compile(pkg, s.formula) : "" };
+                        return new Stage { id = s.id, kind = s.kind.ToString(), formula = s.formula ? Compile(pkg, s.formula) : "",
+                            conditionChance = s.conditionChance ? Compile(pkg, s.conditionChance) : "" };
                     }).ToArray();
                     break;
                 case "OverTimeEffect":
@@ -302,15 +321,15 @@ public static class LocalBattleSkillExport
                         graph = Compile(pkg, statusGraph), variables = effect.DynamicVariables });
                     break;
                 case "TempAttributeChange":
-                    if (n.ints[0] != (int)BasicMathFunction.Multiply)
+                    if (!Enum.IsDefined(typeof(BasicMathFunction), n.ints[0]))
                         throw new InvalidDataException(asset.name + " 尚未支持该临时属性动作 " + x.Uid);
                     n.value = x.FloatValues[0];
                     break;
                 case "Flash":
                     n.value = x.FloatValues.Count > 0 ? x.FloatValues[0] : 0f;
                     break;
-                case "SelectTarget": break;
-                case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": case "Event": break;
+                case "Event": n.flags = x.BoolValues.ToArray(); break;
+                case "SelectTarget": case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": break;
                 default: throw new InvalidDataException(asset.name + " 包含未实现的节点 " + n.op + " " + x.Uid);
             }
         }

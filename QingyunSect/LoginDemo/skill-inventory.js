@@ -222,11 +222,12 @@ const skillInventory=(()=>{
       if(trainingRules.unlocks(state).practice&&!state.breath&&!bag.breathGift){
         addOrbs(bag,1,1);bag.breathGift=true;
       }
-      return change(bag,state,now);
+      return change(bag,state,now,index,clears);
     });
   }
   async function cultivate(action,pick){
-    const {states:[bag,state],result}=await withProgress((bag,state,now)=>{
+    const {states:[bag,state],result}=await withProgress((bag,state,now,index,clears)=>{
+      if(action==='leisure')return leisureRules.apply(state,pick,index,clears,window.qingyunChapterTasks,now);
       if(action==='claimBooks')return idleReward(bag,state);
       if(action==='finishActivity')return trainingRules.finishActivity(state,pick,now);
       if(action==='claimActivity')return trainingRules.claimActivity(state,pick);
@@ -236,7 +237,7 @@ const skillInventory=(()=>{
         addOrbs(bag,1,-1);
       }else if(action)trainingRules.change(state,action,pick,now);
     });
-    return {...state,activityReceipt:action==='finishActivity'||action==='claimActivity'?result:undefined,
+    return {...state,leisureReceipt:action==='leisure'?result:undefined,activityReceipt:action==='finishActivity'||action==='claimActivity'?result:undefined,
       martial:{orbs:orbs(bag,1),idle:idleOffer(bag),receipt:action==='claimBooks'?result:undefined}};
   }
   async function killDrop(quality){

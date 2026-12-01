@@ -9,6 +9,9 @@ from pathlib import Path
 
 from export_models import DEFAULT_PACKAGE, LIB, Library
 
+# The 1.3 table names this skill sprite, but the archive only contains the owner's portrait.
+PORTRAIT_FALLBACKS = {'206260': 'mon_jinlianyt_001'}
+
 
 def export(package, art):
     text = (art / 'skill-tables.js').read_text(encoding='utf8')
@@ -42,6 +45,12 @@ def export(package, art):
         matches = by_name.get(name, [])
         exact = [entry for entry in matches if entry[0] == folder]
         candidates = exact or (matches if not folder else [])
+        portrait = PORTRAIT_FALLBACKS.get(ref)
+        if not candidates and portrait:
+            bundle = 'resourcesab/ui_new/uiimage/icon/monsterhead.ab'
+            candidates = [('monsterhead', bundle, obj) for obj in db.load(bundle).values()
+                          if obj.type.name == 'Sprite' and obj.peek_name() == portrait]
+            name = portrait
         if len(candidates) != 1:
             missing.append(ref)
             continue
@@ -60,6 +69,8 @@ def export(package, art):
             saved[key] = {'file': 'battle-art/' + dest.relative_to(art).as_posix(),
                           'bundle': bundle, 'pathId': str(sprite.path_id)}
         registry[ref] = saved[key]
+        if bundle.endswith('/monsterhead.ab'):
+            registry[ref] = dict(saved[key], fallback='monsterPortrait')
 
     lines = [json.dumps(ref) + ':' + json.dumps(record, separators=(',', ':'))
              for ref, record in registry.items()]

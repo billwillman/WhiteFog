@@ -87,7 +87,7 @@ public static class LocalBattleEffectExport
         try {
             foreach (var graph in skills) {
                 foreach (var action in graph.RootSet.Actions) {
-                    if (action.ClassName == "OriginalSkillVisual" && !SoftKitty.SkillWorkbench.IsSourceTime(action)) {
+                    if (action.ClassName == "OriginalSkillVisual" && !SoftKitty.SkillProjectile.IsLaunch(action) && !SoftKitty.SkillWorkbench.IsSourceTime(action)) {
                         var cue = SoftKitty.OriginalSkillVisualAction.EffectFor(action,graph);
                         if (cue?.prefab) {
                             var effectKey = EffectKey(graph, action, cue);
@@ -96,8 +96,9 @@ public static class LocalBattleEffectExport
                             if (SoftKitty.SkillPresentationTargets.UsesRule(action))
                                 Capture(cue.prefab, graph.previewAsOpponent == cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
                         }
-                    } else if (action.ClassName == "Projectile" && action.projectileSnap && action.projectileSnap.settings != null) {
-                        var shot = action.projectileSnap.settings.WithOverrides(action);
+                    } else if (SoftKitty.SkillProjectile.IsLaunch(action)) {
+                        var shot = SoftKitty.SkillProjectile.For(action, graph)?.WithOverrides(action);
+                        if (shot == null) throw new InvalidDataException(action.Uid + " 缺少投射物配置。");
                         Capture(shot.prefab,graph.previewAsOpponent,shot.speed);
                         Capture(shot.trail,graph.previewAsOpponent,shot.speed);
                         Capture(shot.impact,false);

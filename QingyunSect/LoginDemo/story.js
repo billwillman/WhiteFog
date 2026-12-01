@@ -18,6 +18,7 @@ const firstChapter=(()=>{
     {speaker:'我',actor:'hero',expression:'calling',text:'有，我看见火了！船头往左一点，我来给你引路。'},
     {speaker:'船上阵修',actor:'adept',expression:'relieved',text:'瞧见了，左边那点火。多谢！船身我来护，你在前头带路。',action:'护送药舟'}
   ];
+  const chapterNames=['第三声渡钟','云路上的灯','山外有人','问一招','再下云关','我想接着学','内门第一夜'];
   const tasks=window.qingyunChapterTasks;
   const battleStages=tasks.filter(task=>task.stageId&&(task.encounter||task.routeEncounters));
   const ferryTask=battleStages.find(task=>task.stageId==='1-3');
@@ -47,11 +48,14 @@ const firstChapter=(()=>{
     if(!isolated)return skillInventory.cultivate(action,pick);
     const now=Date.now();
     trainingRules.award(previewTraining,tasks,progress,firstClears,now);
-    if(action)trainingRules.change(previewTraining,action,pick,now);
-    return {...previewTraining,martial:{orbs:trainingRules.unlocks(previewTraining).practice&&!previewTraining.breath?1:0}};
+    const leisureReceipt=action==='leisure'?leisureRules.apply(previewTraining,pick,progress,firstClears,tasks,now):undefined;
+    if(action&&action!=='leisure')trainingRules.change(previewTraining,action,pick,now);
+    return {...previewTraining,leisureReceipt,martial:{orbs:trainingRules.unlocks(previewTraining).practice&&!previewTraining.breath?1:0}};
   }
   const mapMenu=$('map-menu');
-  const mapItems={修行:'practice',功法:'books',背包:'books',伙伴:'partners'};
+  const leisurePins=[...document.querySelectorAll('[data-leisure-pin]')];
+  const openLeisure=state=>leisureRules.unlocks(state,progress,firstClears,tasks);
+  const mapItems={修行:'practice',功法:'books',装备:'gear',背包:'books',伙伴:'partners'};
   function updateMap(s){
     document.querySelector('.identity b').textContent=trainingRules.realmInfo(s).name;
     const identity=s.claimed.includes('innerEntered')?'内门弟子':
@@ -63,6 +67,8 @@ const firstChapter=(()=>{
       const feature=mapItems[button.dataset.note];
       button.hidden=!!feature&&!unlocked[feature];
     }
+    const gates=openLeisure(s);
+    for(const pin of leisurePins)pin.hidden=!gates[pin.dataset.leisurePin];
     mapMenu.hidden=!mapMenu.querySelector('button:not([hidden])');
     const task=tasks[progress],route=trainingRules.gateRoutes[s.gateRoute];
     if(route&&task.routeEncounters)$('task').textContent='5-2 · '+route.battle;
@@ -89,6 +95,12 @@ const firstChapter=(()=>{
     const state=encounter==='skills'?null:await trainingAccess();
     if(request&&request!==pendingBattle)throw Error('已取消进场');
     const snapshot=state?trainingRules.snapshot(state):null;
+    const prepared=leisureRules.activePreparation(state?.leisure,Date.now());
+    if(prepared&&!baseline){
+      const pill=leisureRules.recipes[prepared.recipe];
+      snapshot.attack+=pill.attack??0;
+      snapshot.hp+=pill.hp??0;
+    }
     if(encounter==='yard'){
       if(!trainingRules.unlocks(state).practice)throw Error('完成「舟头定息」后可到剑坪试招');
       snapshot.baseline=baseline||(!state.breath&&!state.swordRank);
@@ -134,47 +146,70 @@ const firstChapter=(()=>{
   function chapterCards(state){
     const tier=state.martial?.idle?.tier;
     const encounter=tier?.encounter??tier?.routeEncounters?.[firstClears[tier.stage]?.route];
-    const current={title:'主线进度',detail:$('task').textContent,label:'继续主线',run:()=>visit(tasks[progress].place)};
-    const cleared=battleStages.filter(replayEncounter).map(stage=>({
-      title:stage.stageId+' · '+battleParties[replayEncounter(stage)].title,
-      detail:'已通关，可重打。',
-      label:'重打本关',run:()=>replayStage(stage,'chapters')
-    }));
-    const cards=[];
-    if(encounter)cards.push({
-      title:tier.stage+' · '+battleParties[encounter].title,
-      detail:'连续轮换三波敌人。可在战中合书和升重，也可以随时返回章节。',
-      label:'进入挂机战场',run:()=>openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回章节'}),
-        false,false,undefined,{panel:'chapters'})
-    });
-    if(progress+1<tasks.length)cards.push(current);
-    return [...cards,...cleared];
+    const chapters=new Map();
+    const nodes=new Map();
+    let chapter=1,currentChapter=1;
+    for(const [index,task] of tasks.entries()){
+      const id=task.stageId??task.section;
+      if(id)chapter=Number(id.split('-')[0]);
+      if(index===progress)currentChapter=chapter;
+      const current=index===progress&&progress+1<tasks.length;
+      if(!id&&!current)continue;
+      const key=id??'current';
+      const previous=nodes.get(key);
+      const battle=replayEncounter(task);
+      if(previous?.state==='current'||(previous&&!current&&!task.stageId))continue;
+      const reward=task.trainingReward??{};
+      const rewards=[[reward.cultivation,'修为'],[reward.pages??task.firstClear?.universalPages,'伙伴心得'],
+        [reward.tickets,'招募帖'],[reward.sand,'灵砂'],[reward.marrow,'云髓']]
+        .filter(([amount])=>amount>0).map(([amount,name])=>[name,amount]);
+      nodes.set(key,{key,chapter,place:task.place,id:id??'主线',
+        title:task.title??(battle?battleParties[battle]?.title:undefined)??task.text.replace(/^\d+-\d+[a-z]?\s*·\s*/, ''),
+        detail:current?$('task').textContent:'',
+        state:current?'current':battle||index<progress?'cleared':'locked',rewards,
+        rewardLabel:task.stageId?'首通产出':'任务奖励',
+        label:current?'继续主线':'重打本关',
+        run:current?()=>visit(task.place):battle?()=>replayStage(task,'chapters'):null});
+    }
+    for(const node of nodes.values()){
+      if(!chapters.has(node.chapter))chapters.set(node.chapter,[]);
+      chapters.get(node.chapter).push(node);
+    }
+    return {chapters,names:chapterNames,chapter:currentChapter,
+      idleBattle:encounter?()=>openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回章节'}),false,false,undefined,{panel:'chapters'}):null};
   }
   function activityBattle(encounter,onResult){
     openBattle(encounter,()=>battle.show(encounter,null,{onResult,returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
   }
   function activityCards(state){
     const practice=trainingRules.unlocks(state).practice;
+    const towerFloors=Object.keys(trainingRules.activities).filter(id=>/^tower\d+$/.test(id));
     const duties=Object.entries(trainingRules.activities).map(([id,entry])=>{
-      const status=trainingRules.activityStatus(state,id);
-      const when=entry.daily?'每日可交差一次':'首通奖励';
-      const detail=status==='locked'?entry.requirement:entry.detail+' '+when+' · '+trainingRules.rewardText(entry.reward)+'。';
-      const label={available:'接差并前往',pending:'交差领赏',claimed:'已领赏',locked:'未开放'}[status];
-      return {title:entry.title,detail,label,action:status==='pending'?id:null,
-        run:status==='available'?()=>startDuty(id,entry):null};
+      const status=trainingRules.activityStatus(state,id),floor=towerFloors.indexOf(id);
+      const group=floor!==-1?'tower':entry.stage?'duties':'realm';
+      return {key:id,group,state:status,title:entry.title,
+        floor:floor!==-1?entry.title.split(' · ').at(-1):null,floorNumber:floor+1,
+        detail:status==='locked'?entry.requirement:entry.detail,
+        reward:trainingRules.rewardItems(entry.reward),
+        label:status==='pending'?(group==='tower'?'领取本层奖励':'交差领赏'):
+          group==='duties'?'接差并前往':group==='tower'?'挑战本层':'开始挑战',
+        action:status==='pending'?id:null,run:status==='available'?()=>startDuty(id,entry):null};
     });
     return [
-      {title:'剑坪试招',detail:practice?'外院剑坪，与木人对练，查看实际出招和扣血。':'完成 1-4「舟头定息」后开放。',
-        label:practice?'试打木人':'未开放',run:practice?()=>activityBattle('yard'):null},
-      {title:'山野历练',detail:'依次挑战野狗、野猪王、金莲玉兔和野猪王首领。',label:'进入历练',run:()=>activityBattle('mountainHunt')},
-      {title:'古道切磋',detail:'在古道挑战独臂木侠，试一试当前上阵的武学。',label:'前往古道',run:()=>activityBattle('duel')},
+      {key:'mountainHunt',group:'travel',state:'available',title:'山野历练',
+        detail:'四场连战，最后迎战野猪王首领。',label:'进入历练',run:()=>activityBattle('mountainHunt')},
+      {key:'yard',group:'travel',state:practice?'available':'locked',title:'剑坪试招',
+        detail:practice?'与木人对练，查看出招和扣血。':'完成 1-4「舟头定息」后开放。',
+        label:'试打木人',run:practice?()=>activityBattle('yard'):null},
+      {key:'duel',group:'travel',state:'available',title:'古道切磋',
+        detail:'用当前上阵的武学挑战独臂木侠。',label:'前往古道',run:()=>activityBattle('duel')},
       ...duties
     ];
   }
   function startDuty(id,entry){
     const stage=entry.stage&&battleStages.find(candidate=>candidate.stageId===entry.stage);
     const encounter=entry.encounter??replayEncounter(stage);
-    if(!encounter){journey.open('activities');return;}
+    if(!encounter){activities.open({resume:true});return;}
     const settle=async won=>{
       if(!won)return '本次未完成差事，可返回活动重试。';
       const state=await trainingAccess('finishActivity',id);
@@ -207,7 +242,7 @@ const firstChapter=(()=>{
   }
   function map(){
     if(enteringBattle)return;
-    pendingBattle=returnPanel=null;battle.stop();dialogue.hide();$('court').hidden=true;$('region').hidden=false;
+    pendingBattle=returnPanel=null;activities.close();battle.stop();dialogue.hide();$('court').hidden=true;$('region').hidden=false;
     $('task').textContent=tasks[progress].text;
     trainingAccess().then(updateMap,()=>{});
     $('home-seal').hidden=!progress;
@@ -232,11 +267,10 @@ const firstChapter=(()=>{
     const title=ferry?(progress===4?'雾里有灯':'两响之后'):'外院的药包';
     const scene=$('court'),picture=$('court-art'),src=ferry?art.ferry:art.court;
     if(picture.getAttribute('src')!==src)picture.src=src;
-    const chapters=['第三声渡钟','云路上的灯','山外有人','问一招','再下云关','我想接着学','内门第一夜'];
     const chapter=Number(task?.section.split('-')[0]??1);
     picture.alt=ferry?'旧渡岸边有人往火盆里添湿柴，雾中药舟正等着引路':'青云宗的石阶与廊庑';
     scene.setAttribute('aria-label',ferry?'旧渡':chapter===7?'青云宗师堂':'青云宗外院');
-    scene.querySelector('.court-chapter small').textContent='第'+'一二三四五六七'[chapter-1]+'章　'+chapters[chapter-1];
+    scene.querySelector('.court-chapter small').textContent='第'+'一二三四五六七'[chapter-1]+'章　'+chapterNames[chapter-1];
     scene.querySelector('.court-chapter strong').textContent=task?.title??title;
     $('region').hidden=true;scene.hidden=false;motion.setVisible(false);
   }
@@ -301,6 +335,7 @@ const firstChapter=(()=>{
   }
   function visit(place,fromMap=false){
     if(!finished||pendingBattle||enteringBattle)return;
+    activities.close();
     const task=tasks[progress];
     if((task.gateStep||task.routeEncounters||task.routeLines)&&task.place===place){visitGate(task);return;}
     if(task.recommendationReview&&task.place===place){
@@ -362,7 +397,8 @@ const firstChapter=(()=>{
     const encounter=$('battle-entry').dataset.encounter,previousPanel=returnPanel;
     map();
     if(previousPanel==='loadout'){loadout.open();return;}
-    if(previousPanel){journey.open(previousPanel);return;}
+    if(previousPanel==='activities'){activities.open({resume:true});return;}
+    if(previousPanel==='chapters'){journey.open();return;}
     if(encounter==='yard'){training.open('practice');return;}
     if(encounter==='pathTrial'){
       const task=tasks[progress];
@@ -437,13 +473,22 @@ const firstChapter=(()=>{
   const backpack=makeBackpack();
   const loadout=makeLoadoutPanel(trainingAccess,skill=>
     openBattle('skills',undefined,false,false,undefined,{panel:'loadout',skill}));
-  const journey=makeJourneyPanel(trainingAccess,{chapters:chapterCards,activities:activityCards});
+  const journey=makeJourneyPanel(trainingAccess,chapterCards,art);
+  const activityButton=mapMenu.querySelector('[data-note="活动"]');
+  const activities=makeActivityPanel(trainingAccess,activityCards,active=>{
+    $('map-scroll').hidden=active;
+    if(active)activityButton.setAttribute('aria-current','page');
+    else activityButton.removeAttribute('aria-current');
+    motion?.setVisible(!active&&!$('region').hidden);
+  },()=>activityButton.focus({preventScroll:true}),art,openLeisure);
+  for(const pin of leisurePins)pin.onclick=()=>activities.open({leisureKey:pin.dataset.leisurePin});
   mapMenu.querySelectorAll('[data-note]').forEach(el=>el.addEventListener('click',()=>{
     if(el.hidden)return;
     switch(el.dataset.note){
-      case '章节': journey.open('chapters');break;
-      case '活动': journey.open('activities');break;
+      case '章节': journey.open();break;
+      case '活动': activities.open();break;
       case '功法': loadout.open();break;
+      case '装备': training.open('gear');break;
       case '背包': backpack.open();break;
       case '伙伴': training.open('partners');break;
       default: training.open('practice');

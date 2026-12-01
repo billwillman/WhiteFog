@@ -42,7 +42,7 @@ namespace SoftKitty
         [InspectorName("友方预览模型"), Tooltip("拖入友方角色的模型预制体，工作台从模型上的动画控制器查找和预览动作。")] public GameObject previewHero;
         [InspectorName("友方实体标识"), Tooltip("快速试放靠这个标识找到友方角色。照填试放场景中友方实体组件的标识，并确保实体库里有对应记录。一键搭建会自动填写。")] public string friendlyUid;
         [InspectorName("敌方实体标识"), Tooltip("快速试放靠这个标识找到敌方角色。照填试放场景中敌方实体组件的标识，并确保实体库里有对应记录。双方使用不同标识，一键搭建会自动填写。")] public string enemyUid;
-        [InspectorName("敌方外观子物体"), Tooltip("填写敌方实体下用于显示模型的子物体名称或相对路径。若同时导出场景动画，请填与场景动画组件所在物体一致的名称。")] public string enemyVisual;
+        [InspectorName("敌方外观子物体"), Tooltip("填写敌方实体下用于显示模型的子物体名称或相对路径。Unity 试放用它找到敌方外观。")] public string enemyVisual;
         [InspectorName("将敌方外观转向背面"), Tooltip("敌方模型显示时朝向相反可勾选此项，试放时将选定的外观转动 180 度。")] public bool reverseEnemyVisual;
         [Header("模板和数值核对"), InspectorName("持续治疗模板"), Tooltip("选择持续治疗的效果图。在状态页从持续治疗模板新建状态时使用。")] public GraphObject healTemplate;
         [InspectorName("默认伤害流程"), Tooltip("选择技能结算可引用的共用伤害流程。动作可以引用它，也可以配置专用流程。")] public SkillDamageFlow defaultDamageFlow;
@@ -57,24 +57,24 @@ namespace SoftKitty
         [InspectorName("网页消息接收对象名"), Tooltip("填写网页调用试放时使用的对象名。构建工具会用这个名字创建场景对象，网页发送指令时要使用相同名称。")] public string webReceiver = "SkillBattle";
         [InspectorName("网页构建目录环境变量名"), Tooltip("填写环境变量的名称。在构建机器上，把这个变量的值设为网页试放包的输出路径。")] public string webOutputVariable = "SKILL_WEB_OUTPUT";
         [InspectorName("网页试放移动"), Tooltip("展开后可指定哪场遭遇启用敌方移动，以及敌人何时靠近、何时退开和移动到哪里。")] public OriginalSkillWebBattle.PreviewMovement webMovement;
-        [InspectorName("网页角色烘焙"), Tooltip("每项配置一个要导出的角色，包含模型、动作、挂点和输出文件。展开后可调整数量和逐个填写。")] public ActorBake[] actorBakes = System.Array.Empty<ActorBake>();
-        [InspectorName("场景动画导出文件名"), Tooltip("填写场景中敌方外观动画导出的文件名。文件写入战斗包输出文件夹，留空会跳过这项导出。")] public string sceneActorFile;
-        [InspectorName("场景动画网页变量名"), Tooltip("填写网页读取场景动画数据使用的变量名。导出的脚本会把动画数据写入这个全局变量。")] public string sceneActorBinding;
-        [InspectorName("烘焙颜色贴图的着色器"), Tooltip("选择角色材质使用的着色器。角色烘焙工具按它识别需要采样颜色贴图的材质。")] public Shader bakeDiffuseShader;
+        [InspectorName("网页角色 GLB"), Tooltip("每项配置一个要导出的角色，包含模型、骨骼动作和挂点。网页用 GLB 播放这些动作。")] public ActorBake[] actorBakes = System.Array.Empty<ActorBake>();
+        [InspectorName("场景角色 GLB"), Tooltip("拖入现成的骨骼动画 GLB。使用 .glb.bytes 扩展名，Unity 会将它导入为二进制文件。留空可跳过。")] public TextAsset sceneActorGlb;
+        [InspectorName("场景角色标识"), Tooltip("填写 H5 加载场景角色使用的标识。导出文件名也采用此标识。")] public string sceneActorBinding;
+        [InspectorName("角色材质颜色转换着色器"), Tooltip("导出时用此着色器识别需要转换成普通颜色贴图的角色材质，例如头发材质。")] public Shader bakeDiffuseShader;
         [InspectorName("粒子采样着色器"), Tooltip("选择要采样的粒子材质所用的着色器。网页特效导出会检查粒子渲染器的材质是否使用它。")] public Shader particleShader;
 
         [System.Serializable]
         public sealed class ActorBake
         {
-            [InspectorName("角色模型"), Tooltip("拖入这个角色的模型预制体，烘焙工具从中采样网格、骨骼和动画。")] public GameObject model;
+            [InspectorName("角色模型"), Tooltip("拖入这个角色的模型预制体，导出网格、蒙皮和骨骼层级。")] public GameObject model;
             [InspectorName("坐骑模型"), Tooltip("有坐骑时拖入它的模型预制体，导出时会将坐骑与角色一起采样。")] public GameObject mount;
-            [InspectorName("武器模型"), Tooltip("拖入要随角色一起烘焙的武器预制体。在每个指定的武器挂点上会放置一份。")] public GameObject weapon;
-            [InspectorName("武器挂点"), Tooltip("逐项填写角色模型内实际存在的骨骼名称。烘焙时把武器挂在这些骨骼上。")] public string[] weaponBones;
-            [InspectorName("采样挂点"), Tooltip("逐项填写需要导出位置的骨骼名称，例如手部或武器尖端。烘焙工具记录每帧的位置。")] public string[] anchors;
+            [InspectorName("武器模型"), Tooltip("拖入要随角色一起导出的武器预制体。每个指定的武器挂点上会放置一份。")] public GameObject weapon;
+            [InspectorName("武器挂点"), Tooltip("逐项填写角色模型内实际存在的骨骼名称。网页会将武器跟随这些骨骼显示。")] public string[] weaponBones;
+            [InspectorName("导出挂点"), Tooltip("逐项填写网页需要读取的骨骼名称，例如手部或武器尖端。挂点随骨骼动画移动。")] public string[] anchors;
             [InspectorName("基础动作"), Tooltip("逐项拖入要随角色一起导出的动画片段。导出时还会收集对应施放方技能使用的动作。")] public AnimationClip[] animations;
             [InspectorName("采集敌方技能动作"), Tooltip("勾选时采集敌方施放的技能动作，关闭时采集友方施放的技能动作。")] public bool opponent;
-            [InspectorName("角色导出文件名"), Tooltip("填写此角色烘焙后的文件名，包含扩展名。文件写入网页战斗包输出文件夹。")] public string file;
-            [InspectorName("角色数据网页变量名"), Tooltip("填写网页读取这个角色数据时使用的全局变量名，与读取该文件的网页代码保持一致。")] public string binding;
+            [InspectorName("旧版角色文件名"), Tooltip("供仍在读取旧版数据的网页回退使用。GLB 按角色标识命名。")] public string file;
+            [InspectorName("角色标识"), Tooltip("填写 H5 加载此角色使用的标识。导出文件名也采用此标识。")] public string binding;
         }
         public static string PathOf(Object value) => value ? UnityEditor.AssetDatabase.GetAssetPath(value) : "";
         public static string[] FindSkills(string filter)

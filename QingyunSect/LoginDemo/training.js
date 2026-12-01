@@ -27,7 +27,8 @@ const trainingRules=(()=>{
   const swordCost=s=>s.swordRank===0?1:s.swordRank===1&&s.claimed.includes('innerEntered')?2:0;
   const lessonCost=s=>s.allyRank===0?1:s.allyRank===1&&s.claimed.includes('innerEntered')?2:0;
   const mirrorStrength=s=>mirrorCut+(s.mirrorRank?4:0);
-  const rewardText=reward=>Object.entries(reward).map(([key,amount])=>activityMaterials[key]+' +'+amount).join('、');
+  const rewardItems=reward=>Object.entries(reward).map(([key,amount])=>({key,name:activityMaterials[key],amount}));
+  const rewardText=reward=>rewardItems(reward).map(({name,amount})=>name+' +'+amount).join('、');
   const activityDay=now=>Math.floor((now+8*3600000)/86400000);
   function activityStatus(s,id,now=Date.now()){
     if(!Object.hasOwn(activities,id))return 'locked';
@@ -163,5 +164,5 @@ const trainingRules=(()=>{
       ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
   }
   return {storeKey,initial,award,change,snapshot,unlocks,canStartPathTrial,companions,arts,paths,gateRoutes,learnedGateArt,erosion,runeCut,runeCost,mirrorStrength,meditation,realmInfo,breakthrough,swordCost,lessonCost,
-    activities,activityStatus,finishActivity,claimActivity,rewardText};
+    activities,activityStatus,finishActivity,claimActivity,rewardItems,rewardText};
 })();

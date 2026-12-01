@@ -131,7 +131,7 @@ namespace SoftKitty
         {
             var profile = (GameSkillPaths)target;
             var previous = profile.mccSettings;
-            EditorGUILayout.HelpBox("标记按「从技能库制作一招，再用快速试放」显示。一键搭建会填好五项必填配置。只在 Unity 试放时，网页导出和角色烘焙都可留空。", MessageType.Info);
+            EditorGUILayout.HelpBox("标记按「从技能库制作一招，再用快速试放」显示。一键搭建会填好五项必填配置。只在 Unity 试放时，网页导出和角色 GLB 都可留空。", MessageType.Info);
             using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode))
             {
                 serializedObject.Update();

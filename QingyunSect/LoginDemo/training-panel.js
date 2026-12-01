@@ -3,8 +3,8 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
   const status=document.getElementById('training-status'),close=document.getElementById('training-close'),title=document.getElementById('training-title');
   const materials=document.getElementById('training-materials'),nav=panel.querySelector('nav');
   const samples=new Map();
-  const tabs={practice:'修行',partners:'伙伴',gear:'法宝与御剑',paths:'主修'};
-  let tab='practice',state,busy=false,version=0,after=null,timer=0,prompt=null,promptTab;
+  const tabs={practice:'修行',partners:'伙伴',gear:'装备',paths:'主修'};
+  let tab='practice',state,busy=false,version=0,after=null,timer=0,prompt=null,promptTab,gearPick;
   const allowsItem=id=>!prompt||prompt.items?.includes(id);
   function allowsTab(key,unlocked){
     return unlocked[key]&&(!prompt||key===promptTab);
@@ -37,18 +37,98 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
   function idleReceipt(receipt){
     return '已领取 '+receipt.cultivation+' 修为、'+receipt.books+' 本武学书、'+receipt.orbs+' 颗武学经验珠';
   }
+  function renderEquipment(items,s){
+    const equipped=s.bead?'bead':s.mirrorEquipped?'mirror':null;
+    const selected=items.find(item=>item.id===gearPick)??items.find(item=>item.id===equipped)??items[0];
+    gearPick=selected?.id;
+    materials.hidden=true;
+    function element(tag,cls,text){
+      const node=document.createElement(tag);node.className=cls;
+      if(text!==undefined)node.textContent=text;
+      return node;
+    }
+    if(!selected){content.append(element('p','gear-empty','尚未获得装备。'));return;}
+    const art=id=>{
+      const image=new Image();image.src='equipment-art/'+id+'.webp';image.alt='';image.draggable=false;return image;
+    };
+    const isTreasure=id=>id==='mirror'||id==='bead';
+    function stateOf(id){
+      if(id==='sword')return s.swordRank?'已温养 · '+s.swordRank+' 重':'已装备';
+      if(id==='rune')return s.rune?'已刻印':'未刻印';
+      const worn=id===equipped?'已佩戴':'未佩戴';
+      return (id==='bead'?s.beadRank:s.mirrorRank)?worn+' · 已温养':worn;
+    }
+    function pick(item,focus){
+      gearPick=item.id;render();
+      content.querySelector(focus)?.focus({preventScroll:true});
+    }
+    const hero=element('div','gear-showcase');
+    const portrait=element('div','gear-portrait');portrait.setAttribute('aria-hidden','true');
+    const slots=element('div','gear-slots');slots.setAttribute('role','group');slots.setAttribute('aria-label','已装备槽位');
+    for(const [id,label,active,options] of [
+      ['sword','兵器',s.claimed.includes('delivery')?'sword':null,items.filter(item=>item.id==='sword')],
+      ['treasure','法宝',equipped,items.filter(item=>isTreasure(item.id))],
+      ['rune','铭纹',s.rune?'rune':null,items.filter(item=>item.id==='rune')]
+    ]){
+      if(!options.length)continue;
+      const worn=options.find(item=>item.id===active),item=worn??options[0];
+      const slot=button('',()=>pick(item,'[data-gear-slot="'+id+'"]'),busy);slot.className='gear-slot';
+      slot.dataset.gearSlot=id;slot.setAttribute('aria-pressed',String(options.includes(selected)));
+      const icon=element('span','gear-icon');icon.setAttribute('aria-hidden','true');
+      if(worn){icon.dataset.item=worn.id;icon.append(art(worn.id));}else icon.textContent='◇';
+      const caption=element('span','gear-slot-caption');caption.append(element('small','',label),element('strong','',worn?.name??'空位'));
+      slot.append(icon,caption);slots.append(slot);
+    }
+    hero.append(portrait,slots);
+    const detail=element('div','gear-detail');
+    const itemHeader=element('div','gear-detail-top'),itemArt=element('span','gear-detail-icon');
+    itemArt.append(art(selected.id));
+    const itemName=element('div','gear-item-heading');
+    itemName.append(element('h3','gear-name',selected.name),element('span','gear-state',stateOf(selected.id)));
+    itemHeader.append(itemArt,itemName);
+    detail.append(itemHeader,element('p','gear-effect',selected.detail));
+    if(equipped&&selected.id!==equipped&&isTreasure(selected.id)){
+      const worn=items.find(item=>item.id===equipped);
+      if(worn)detail.append(element('p','gear-replacement','佩戴后将替换'+worn.name+'。'));
+    }
+    if(selected.controls.length){
+      const actions=element('div','gear-actions');
+      const primary=selected.controls.find(control=>control.dataset.value==='true')??
+        selected.controls.find(control=>control.dataset.value!=='false');
+      if(primary)primary.classList.add('gear-primary');
+      actions.append(...selected.controls);detail.append(actions);
+    }
+    const wallet=element('div','gear-wallet');
+    wallet.append(element('span','gear-currency','灵砂 '+s.sand));
+    if(s.claimed.includes('delivery'))wallet.append(element('span','gear-currency','云髓 '+s.marrow));
+    detail.append(wallet);
+    const shelf=element('div','gear-collection'),heading=element('h4','gear-heading','选择装备');
+    const picks=element('div','gear-picks');
+    picks.setAttribute('role','group');picks.setAttribute('aria-label','选择随身装备');
+    for(const item of items){
+      const select=button('',()=>pick(item,'.gear-picks [aria-pressed="true"]'),busy);
+      select.dataset.item=item.id;select.setAttribute('aria-pressed',String(item===selected));
+      select.setAttribute('aria-label',item.name+'，'+stateOf(item.id));
+      const tile=element('span','gear-tile');tile.append(art(item.id));
+      select.append(tile,element('span','gear-item-name',item.name));
+      picks.append(select);
+    }
+    shelf.append(heading,picks);content.append(hero,shelf,detail);
+  }
   function render(){
     const s=state,has=key=>s.claimed.includes(key),unlocked=trainingRules.unlocks(s);
     const balances={cultivation:'修为 '+s.cultivation,pages:'伙伴心得 '+s.pages,orbs:s.martial?'一品武学经验珠 '+s.martial.orbs:''};
     if(unlocked.gear)balances.sand='灵砂 '+s.sand;
     if(has('delivery'))balances.marrow='云髓 '+s.marrow;
-    materials.textContent=(prompt?prompt.materials??[]:Object.keys(balances)).map(key=>balances[key]).filter(Boolean).join('　');
+    materials.textContent=(prompt?prompt.materials??[]:tab==='gear'?['sand','marrow']:Object.keys(balances)).map(key=>balances[key]).filter(Boolean).join('　');
     materials.hidden=!materials.textContent;
     for(const el of nav.children){
       el.hidden=!allowsTab(el.dataset.tab,unlocked);
       el.setAttribute('aria-pressed',String(el.dataset.tab===tab));
     }
     nav.hidden=!!prompt;
+    panel.classList.toggle('equipment-view',tab==='gear'&&!prompt);
+    title.textContent=prompt?.title??(tab==='gear'?'装备':'外院修行');
     content.replaceChildren();
     if(tab==='practice'){
       if(allowsItem('realm')&&(s.realm>1||has('lampsDone'))){
@@ -128,21 +208,26 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
         row(route.name,route.note,s.gateRoute?[]:[action('交给'+route.name,'chooseGate',id)]);
       }
     }else if(tab==='gear'){
+      const equipment=[];
+      const addGear=(id,name,detail,controls,suffix='')=>{
+        if(prompt)row(name+suffix,detail,controls);
+        else equipment.push({id,name,detail,controls});
+      };
       const gateArt=trainingRules.learnedGateArt(s);
-      if(gateArt&&allowsItem(gateArt.id))row(gateArt.name+' · 已学会',gateArt.detail+' 在战斗中移到上排生效。');
+      if(prompt&&gateArt&&allowsItem(gateArt.id))row(gateArt.name+' · 已学会',gateArt.detail+' 在战斗中移到上排生效。');
       if(allowsItem('mirror')&&has('mirrorReceived')){
         const controls=!s.mirrorEquipped||!prompt?[action(s.mirrorEquipped?'卸下':'佩戴','mirror',!s.mirrorEquipped)]:[];
         if(!prompt&&!s.mirrorRank)controls.push(action('用 1 灵砂温养照隙镜','polishMirror',null,!s.sand));
-        row('照隙镜'+(s.mirrorEquipped?' · 已佩戴':''),'每战首次遇到云盾时，先削去最多 '+trainingRules.mirrorStrength(s)+' 点护盾。与定风珠共用一个法宝位。',controls);
+        addGear('mirror','照隙镜','每战首次遇到云盾时，先削去最多 '+trainingRules.mirrorStrength(s)+' 点护盾。与定风珠共用一个法宝位。',controls,s.mirrorEquipped?' · 已佩戴':'');
       }
       if(has('stoneRoad')){
         if(allowsItem('bead')){
           const buttons=[];
           if(!s.bead||!prompt)buttons.push(action(s.bead?'卸下':'佩戴','bead',!s.bead));
           if(allowsItem('polish')&&!s.beadRank)buttons.push(action('用 1 灵砂温养','polish',null,!s.sand));
-          row('定风珠'+(s.bead?' · 已佩戴':''),'每战首次震地为每位在场队员抵消 '+(s.beadRank?9:5)+' 点伤害。',buttons);
+          addGear('bead','定风珠','每战首次震地为每位在场队员抵消 '+(s.beadRank?9:5)+' 点伤害。',buttons,s.bead?' · 已佩戴':'');
         }
-        for(const key of ['guard','seal']){
+        for(const key of prompt?['guard','seal']:[]){
           const name=trainingRules.arts[key];
           if(!allowsItem(key)||(key==='seal'&&!has('rearRoad')))continue;
           row(name+' · 已学会', (key==='guard'?'每战首次震地，为主角额外抵消 5 点伤害。':'每战封住第一次雾鸢俯冲。')+'在战斗中拖到上排生效。');
@@ -152,13 +237,14 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice){
         const cost=trainingRules.swordCost(s);
         const controls=cost&&(!prompt||!s.swordRank)?[action('用 '+cost+' 云髓温养','temper',null,s.marrow<cost)]:[];
         const rank=s.swordRank===1?' · 已温养':s.swordRank?' · 温养 '+s.swordRank+' 重':'';
-        row('本命飞剑'+rank,s.swordRank?'温养已提高 '+2*s.swordRank+' 点攻击，可去剑坪试剑。':'温养一次提高 2 点攻击。',controls);
+        addGear('sword','本命飞剑',s.swordRank?'温养已提高 '+2*s.swordRank+' 点攻击，可去剑坪试剑。':'温养一次提高 2 点攻击。',controls,rank);
         if(!prompt&&s.realm===4&&s.swordRank){
           const runeCost=trainingRules.runeCost;
-          row('破势铭纹'+(s.rune?' · 已刻印':''),'每战首次攻击带盾目标时，额外削去最多 '+trainingRules.runeCut+' 点云盾。',
+          addGear('rune','破势铭纹','每战首次攻击带盾目标时，额外削去最多 '+trainingRules.runeCut+' 点云盾。',
             s.rune?[]:[action('用 '+runeCost+' 云髓刻印','etchRune',null,s.marrow<runeCost)]);
         }
       }
+      if(!prompt)renderEquipment(equipment,s);
     }
   }
   for(const [key,label] of Object.entries(tabs)){

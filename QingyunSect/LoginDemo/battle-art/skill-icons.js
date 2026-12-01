@@ -42,6 +42,7 @@ window.qingyunSkillIcons = {
 "206041":{"file":"battle-art/skill-icons/skill/206041.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"3150758068637595428"},
 "206042":{"file":"battle-art/skill-icons/skill/206042.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"-36744369435889944"},
 "206043":{"file":"battle-art/skill-icons/skill/206043.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"370849372173479755"},
+"206260":{"file":"battle-art/skill-icons/monsterhead/mon_jinlianyt_001.png","bundle":"resourcesab/ui_new/uiimage/icon/monsterhead.ab","pathId":"7351989732661726459","fallback":"monsterPortrait"},
 "208060":{"file":"battle-art/skill-icons/xianjun/208060.png","bundle":"resourcesab/ui_new/uiimage/icon/skill/xianjun.ab","pathId":"7156348044068755948"},
 "208061":{"file":"battle-art/skill-icons/xianjun/208061.png","bundle":"resourcesab/ui_new/uiimage/icon/skill/xianjun.ab","pathId":"-644912105328341891"},
 "208062":{"file":"battle-art/skill-icons/xianjun/208062.png","bundle":"resourcesab/ui_new/uiimage/icon/skill/xianjun.ab","pathId":"-3846026279149398433"},
