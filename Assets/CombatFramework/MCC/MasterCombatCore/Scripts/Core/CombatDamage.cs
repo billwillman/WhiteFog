@@ -52,6 +52,7 @@ namespace SoftKitty
         public override void Awake()
         {
             base.Awake();
+            if (ProjectileMode != ProjectileModes.Disable) SkillPlayback.EnsureResourceLoader(gameObject);
             if (authoredTarget) SetBinding(authoredTarget, ref authoredTarget, ref targetBinding);
             if (authoredDealer) SetBinding(authoredDealer, ref authoredDealer, ref dealerBinding);
         }
@@ -397,11 +398,7 @@ namespace SoftKitty
 
                 if (life >= ProjectileLife)
                 {
-                    if (ExhaustedPrefab != null)
-                    {
-                       GameObject _newEffect=  Instantiate(ExhaustedPrefab, transform.position, Quaternion.identity);
-                        _newEffect.SetActive(true);
-                    }
+                    SpawnProjectileEffect(ExhaustedPrefab, transform.position);
                     Destroy(gameObject);
                 }
                 else if (ProjectileMode == ProjectileModes.ScriptDrive)
@@ -459,11 +456,7 @@ namespace SoftKitty
         {
             if ((SGD_Settings.Instance.GroundLayer & (1 << _obj.layer)) != 0)
             {
-                if (HitGroundEffectPrefab != null)
-                {
-                   GameObject _newEffect=  Instantiate(HitGroundEffectPrefab, _point, Quaternion.identity);
-                    _newEffect.SetActive(true);
-                }
+                SpawnProjectileEffect(HitGroundEffectPrefab, _point);
                 if (DestroyOnHitGround) Destroy(gameObject, Mathf.Clamp(DamageCoolDown * 0.8F, Time.fixedDeltaTime * 2F, 0.3F));
             }
         }
@@ -561,6 +554,7 @@ namespace SoftKitty
         public void Launch(Vector3 direction, SkillAttributeSnapshot snapshot)
         {
             if (projectileLaunched) return;
+            if (ProjectileMode != ProjectileModes.Disable) SkillPlayback.EnsureResourceLoader(gameObject);
             var dealer = snapshot == null ? ProjectileDealer() : GameManager.GetEntityByRuntimeId(snapshot.DealerId);
             if ((snapshot != null || dealer != null) && ProjectileMode != ProjectileModes.Disable)
             {
@@ -738,17 +732,21 @@ namespace SoftKitty
             foreach (var obj in DynamicFloatList) SetDynamicValue(obj.uid, obj.value);
             if (projectileLaunched && ProjectileMode != ProjectileModes.Disable)
             {
-                if (HitTargetEffectPrefab != null)
-                {
-                   GameObject _newEffect=  Instantiate(HitTargetEffectPrefab, transform.position, Quaternion.identity);
-                    _newEffect.SetActive(true);
-                }
+                SpawnProjectileEffect(HitTargetEffectPrefab, transform.position);
                 if(DestroyOnHitTarget) Destroy(gameObject,Mathf.Clamp(DamageCoolDown*0.8F,Time.fixedDeltaTime*2F,0.3F));
             }
             bool _success = IfTriggerThenPerformAction(eventId, onSettled, replay, snapshot, targets, trace);
             if (SGD_Settings.Instance.DebugLevel >= 2) Debug.Log("<CombatDamage> -> DealDamage() > isTriggered:" + _success);
             return _success;
         }
+        private static void SpawnProjectileEffect(GameObject prefab, Vector3 position)
+        {
+            if (!prefab) return;
+            var effect = Instantiate(prefab, position, Quaternion.identity);
+            SkillPlayback.EnsureResourceLoader(effect);
+            effect.SetActive(true);
+        }
+
         /// <summary>
         /// Manually deals damage to the provided target. Triggers are included in the calculation.
         /// </summary>

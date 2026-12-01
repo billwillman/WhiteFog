@@ -24884,6 +24884,7 @@ GameObject:
   - component: {fileID: 3456202949321211412}
   - component: {fileID: 2309384209611756776}
   - component: {fileID: 8003460150084764018}
+  - component: {fileID: 173511853928335963}
   - component: {fileID: 8620350057625911804}
   m_Layer: 1
   m_Name: Enemy
@@ -24961,6 +24962,19 @@ CharacterController:
   m_SkinWidth: 0.01
   m_MinMoveDistance: 0
   m_Center: {x: 0, y: 0.91, z: 0}
+--- !u!114 &173511853928335963
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1621865070144958208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab06854a3d03819439d5a3fbb160c308, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  bClearAllResourcesOnDestroy: 1
 --- !u!114 &8003460150084764018
 MonoBehaviour:
   m_ObjectHideFlags: 0

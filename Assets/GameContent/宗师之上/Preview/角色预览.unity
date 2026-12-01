@@ -328,6 +328,7 @@ GameObject:
   m_Component:
   - component: {fileID: 875560348}
   - component: {fileID: 875560347}
+  - component: {fileID: 1827011205}
   - component: {fileID: 1827011201}
   - component: {fileID: 1827011202}
   m_Layer: 0
@@ -338,6 +339,19 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1827011205
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 875560346}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab06854a3d03819439d5a3fbb160c308, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  bClearAllResourcesOnDestroy: 1
 --- !u!114 &875560347
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -401,6 +415,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1288545603}
   - component: {fileID: 1288545602}
+  - component: {fileID: 1827011206}
   - component: {fileID: 1827011203}
   - component: {fileID: 1827011204}
   m_Layer: 0
@@ -411,6 +426,19 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1827011206
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1288545601}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ab06854a3d03819439d5a3fbb160c308, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  bClearAllResourcesOnDestroy: 1
 --- !u!114 &1288545602
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -333,6 +333,7 @@ namespace SoftKitty.MasterCombatCore.Demo
                     if (_prefab != null)
                     {
                         GameObject _newOte = Instantiate(_prefab, mAnimator.GetBoneTransform(HumanBodyBones.UpperChest).transform);
+                        SkillPlayback.EnsureResourceLoader(_newOte);
                         _newOte.transform.localPosition = Vector3.zero;
                         _newOte.transform.localEulerAngles = Vector3.zero;
                         _newOte.transform.localScale = Vector3.one;

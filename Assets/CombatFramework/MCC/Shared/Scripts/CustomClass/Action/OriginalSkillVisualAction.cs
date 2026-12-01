@@ -166,6 +166,7 @@ namespace SoftKitty
                     if (hand && graph.weaponEffect)
                     {
                         var weapon = Object.Instantiate(graph.weaponEffect, hand, false);
+                        SkillPlayback.EnsureResourceLoader(weapon);
                         SkillPlayback.TrackTemporaryObject(weapon);
                         weapon.SetActive(true);
                         Object.Destroy(weapon, graph.weaponSeconds);
@@ -190,6 +191,7 @@ namespace SoftKitty
         {
             if (!prefab) return null;
             var effect = Object.Instantiate(prefab, at, facing, parent);
+            SkillPlayback.EnsureResourceLoader(effect);
             SkillPlayback.TrackTemporaryObject(effect);
             effect.SetActive(true);
             if (timed)

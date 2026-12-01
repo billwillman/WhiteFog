@@ -70,6 +70,7 @@ namespace SoftKitty{
         private void Spawn(GraphRuntimeState _runtime, GameObject _source, Transform parent)
         {
             var _newObj = GameManager.InstantiateGameObject(_source, parent);
+            SkillPlayback.EnsureResourceLoader(_newObj);
             SkillPlayback.TrackTemporaryObject(_newObj);
             if (parent)
             {

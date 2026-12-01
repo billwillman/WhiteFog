@@ -46,6 +46,12 @@ namespace SoftKitty
             return host ? host : instance.gameObject.AddComponent<SkillPlayback>();
         }
 
+        internal static void EnsureResourceLoader(GameObject owner)
+        {
+            if (!owner.TryGetComponent<BaseResLoaderAsyncMono>(out _))
+                owner.AddComponent<BaseResLoaderAsyncMono>();
+        }
+
         private static readonly Dictionary<Scene, SkillPlayback> projectileHosts = new Dictionary<Scene, SkillPlayback>();
         private Scene projectileScene;
 
@@ -146,7 +152,7 @@ namespace SoftKitty
 
         private LineRenderer Trace(string label, Color color, float width, bool loop)
         {
-            var go = new GameObject(label);
+            var go = new GameObject(label, typeof(BaseResLoaderAsyncMono));
             go.transform.SetParent(transform, false);
             var line = go.AddComponent<LineRenderer>();
             line.useWorldSpace = false;

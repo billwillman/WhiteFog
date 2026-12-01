@@ -51,6 +51,8 @@ namespace WhiteFog.Tests
             var caster = CreateActor(battle, casterUid, 0);
             float range = exitDuringFlight ? 40f : 8f;
             var target = CreateActor(battle, targetUid, range);
+            RequireSingleLoader(caster.gameObject);
+            RequireSingleLoader(target.gameObject);
             var emitterObject = new GameObject("Skill emitter");
             SceneManager.MoveGameObjectToScene(emitterObject, battle);
             var emitter = emitterObject.AddComponent<CombatDamage>();
@@ -70,6 +72,8 @@ namespace WhiteFog.Tests
                     && bolt.transform.position.z < range && GameObject.Find(trailName);
             }, "Bolt and trail did not reach mid-flight");
             Require(SceneManager.GetActiveScene() == main && losses == 0, "Expected a flight before contact in an additive battle");
+            RequireSingleLoader(GameObject.Find(boltName));
+            RequireSingleLoader(GameObject.Find(trailName));
             if (interrupt) caster.InterruptCast();
             if (!exitDuringFlight)
             {
@@ -104,6 +108,12 @@ namespace WhiteFog.Tests
 
         private static int CountInstances(string name) => Resources.FindObjectsOfTypeAll<GameObject>()
             .Count(obj => obj.scene.IsValid() && obj.name == name);
+
+        private static void RequireSingleLoader(GameObject owner)
+        {
+            Require(owner.GetComponents<BaseResLoaderAsyncMono>().Length == 1,
+                $"Expected one local resource loader on {owner.name}");
+        }
 
         private sealed class TestAssetLoader : AssetLoader
         {
@@ -143,6 +153,7 @@ namespace WhiteFog.Tests
                 new InstantiateAction { path = test.prefab.name }.Execute(default);
                 clone = GameObject.Find(test.prefab.name + "(Clone)");
                 Require(clone, "MCC instantiate action bypassed the registered loader.");
+                RequireSingleLoader(clone);
 
                 var sound = new PlaySoundAction { path = test.clip.name };
                 sound.inputPort.AddRange(new[] { new PortSetting(), new PortSetting(), new PortSetting() });

@@ -7,6 +7,7 @@ namespace SoftKitty
     /// <summary>
     /// EntityComponent is a behavior class attached to a GameObject in Unity, responsible for linking entity data with a game entity's behavior. It manages the entity's interactions and updates in the game world.
     /// </summary>
+    [RequireComponent(typeof(BaseResLoaderAsyncMono))]
     public class EntityComponent : MonoBehaviour
     {
 
@@ -171,6 +172,8 @@ namespace SoftKitty
         }
         public virtual void Awake()
         {
+            // Existing prefabs and scenes predate the component requirement.
+            SkillPlayback.EnsureResourceLoader(gameObject);
             skillAnimator = GetComponentInChildren<Animator>();
             if (id == -1) id = GameManager.EntityManagerData.GetId(uid);
             RefreshData();

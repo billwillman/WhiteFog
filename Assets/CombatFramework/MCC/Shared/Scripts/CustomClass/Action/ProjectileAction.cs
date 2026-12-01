@@ -363,6 +363,14 @@ namespace SoftKitty
             var facing = delta.sqrMagnitude > .000001f ? Quaternion.LookRotation(delta) : launchFacing;
             // The battle scene owns in-flight visuals, including the fading trail after impact.
             var bolt = OriginalSkillVisualAction.Spawn(shot.prefab, point, facing, flightHost, false);
+            if (!bolt)
+            {
+                // A projectile without a loaded flight visual still owns its resources for the whole flight.
+                bolt = new GameObject("投射物", typeof(BaseResLoaderAsyncMono));
+                bolt.transform.SetParent(flightHost, false);
+                bolt.transform.SetPositionAndRotation(point, facing);
+                SkillPlayback.TrackTemporaryObject(bolt);
+            }
             var trail = OriginalSkillVisualAction.Spawn(shot.trail, point, facing, flightHost, false);
             bool tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
             var trajectory = shot.IsDirectional ? StraightProjectileTrajectory.Instance : shot.CreateTrajectory();
