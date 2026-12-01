@@ -32,7 +32,9 @@ namespace SoftKitty
         {
             private GraphRuntimeState state;
             private readonly SkillCalculation calculation;
-            private readonly AttributeData health;
+            private readonly WeakReference<AttributeData> standaloneHealth;
+            private AttributeData Health => state.RootState.GetInvolvedEntity("Target")?.GetAttributeData("chp") ??
+                (standaloneHealth != null && standaloneHealth.TryGetTarget(out var value) ? value : null);
             private readonly CombatRoll segment;
             private readonly float segmentPercent;
             public float Damage, Absorbed;
@@ -42,7 +44,8 @@ namespace SoftKitty
                 AttributeData health, CombatRoll targetKey, int ordinal, float segmentPercent)
             {
                 this.calculation = calculation;
-                this.health = health;
+                if (health != null && !root.HasEntityBinding("Target"))
+                    standaloneHealth = new WeakReference<AttributeData>(health);
                 this.segmentPercent = segmentPercent;
                 state.RootState = root;
                 state.CasterSnapshot = snapshot;
@@ -64,8 +67,8 @@ namespace SoftKitty
             public bool Hits(float probability) => Pass(Finite(probability), segment.With("hit"));
             public bool Applies(float probability, CombatRoll stageKey) => Pass(Finite(probability), stageKey.With("apply"));
             private static bool Pass(float p, CombatRoll roll) => p > 0f && (p >= 1f || roll.Unit < p);
-            public float Vulnerability() => SkillDefence.ApplyVulnerability(health, Mathf.Max(0f, Damage));
-            public float Shield() => SkillDefence.ShieldAbsorption(health, Damage);
+            public float Vulnerability() => SkillDefence.ApplyVulnerability(Health, Mathf.Max(0f, Damage));
+            public float Shield() => SkillDefence.ShieldAbsorption(Health, Damage);
 
             public float Attribute(EntityClass selector, string key)
             {

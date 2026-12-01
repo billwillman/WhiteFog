@@ -65,10 +65,11 @@ namespace SoftKitty
             var host = SkillPlayback.On(instance);
             state.NodeStates[NodeIndex].lastBool = true;
             uint version = source.CastInterruptionVersion;
+            var owner = new SkillEntityHandle(source);
             uint ordinal = 0;
             host.ScheduleReleases(state, source, WaitTime, FormulaImpactAction.SegmentCount(this), Interval, () =>
             {
-                if (source.CastInterruptionVersion != version) return;
+                if (owner.Value?.CastInterruptionVersion != version) return;
                 var release = state.ForRelease(Uid, ordinal++);
                 if (ConditionsMet(ref release)) Execute(release);
             });
@@ -90,15 +91,15 @@ namespace SoftKitty
             var notify = ProjectileAction.ContactHandler(this, instance.mGraph, host, state, caster.mData, null, true);
             if (notify == null) return;
             uint version = caster.mData.CastInterruptionVersion;
-            var hit = new HashSet<Entity>();
+            var hit = new HashSet<ulong>();
             var query = new SkillProjectile.HitQuery(null, caster.mData, null, caster.gameObject.scene.GetPhysicsScene(), hit, enemiesOnly: true);
             bool Sweep(Vector3 start, Vector3 end, Quaternion turn, Vector3 size)
             {
                 EntityComponent actor;
                 while ((actor = SkillProjectile.Sweep(query, start, end, turn, size, ~0, out float along, false)))
                 {
-                    hit.Add(actor.mData);
-                    state.castProjectileHits?.Add(actor.mData);
+                    hit.Add(actor.mData.RuntimeId);
+                    state.castProjectileHits?.Add(actor.mData.RuntimeId);
                     notify(actor.mData, Vector3.Lerp(start, end, along));
                     if ((boneHitbox.limit > 0 && hit.Count >= boneHitbox.limit) || state.CastInterrupted ||
                         (!baked && !box) || !SkillProjectile.IsLive(caster) || caster.mData.CastInterruptionVersion != version) return false;

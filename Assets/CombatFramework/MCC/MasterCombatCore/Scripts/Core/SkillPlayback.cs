@@ -82,10 +82,10 @@ namespace SoftKitty
 
         public void ScheduleReleases(GraphRuntimeState cast, Entity caster, float wait, int count, float interval, System.Action release)
         {
-            Schedule(WaitForRelease(cast, caster, wait, count, interval, release));
+            Schedule(WaitForRelease(cast, caster?.RuntimeId ?? 0, wait, count, interval, release));
         }
 
-        private static IEnumerator WaitForRelease(GraphRuntimeState cast, Entity caster, float wait, int count,
+        private static IEnumerator WaitForRelease(GraphRuntimeState cast, ulong casterId, float wait, int count,
             float interval, System.Action release)
         {
             float due = Time.time + Mathf.Max(0f, wait);
@@ -95,7 +95,9 @@ namespace SoftKitty
                 do
                 {
                     yield return null;
-                    if (cast.CastInterrupted || !caster.AvailableForInteraction) yield break;
+                    bool released = cast.projectileContact && cast.CasterSnapshot != null &&
+                        (casterId == 0 || casterId == cast.CasterSnapshot.DealerId);
+                    if (cast.CastInterrupted || (!released && GameManager.GetEntityByRuntimeId(casterId)?.AvailableForInteraction != true)) yield break;
                 } while (Time.time < due);
                 release();
                 due = Time.time + Mathf.Max(.01f, interval);
@@ -173,9 +175,9 @@ namespace SoftKitty
         }
 
         public void Signal(EntityComponent actor, Vector3 point, string label, float seconds, Color color)
-            => Schedule(Pulse(actor, point, label, Mathf.Max(.05f, seconds), color));
+            => Schedule(Pulse(new SkillEntityHandle(actor), point, label, Mathf.Max(.05f, seconds), color));
 
-        private IEnumerator Pulse(EntityComponent actor, Vector3 point, string label, float seconds, Color color)
+        private IEnumerator Pulse(SkillEntityHandle owner, Vector3 point, string label, float seconds, Color color)
         {
             var line = Trace(label, color, .06f, true);
             bool shield = label == "护盾";
@@ -184,7 +186,7 @@ namespace SoftKitty
             line.SetPositions(shape);
             for (float t = 0; t < seconds; t += Time.deltaTime)
             {
-                line.transform.position = actor ? actor.transform.position + Vector3.up * (shield ? 1f : .22f) : point;
+                line.transform.position = SignalPosition(owner.Actor, point, shield);
                 line.transform.localScale = Vector3.one * (shield ? 1 : .65f + t / seconds);
                 if (shield) line.transform.rotation = Quaternion.Euler(0, t * 170, 0);
                 yield return null;
@@ -192,10 +194,15 @@ namespace SoftKitty
             Destroy(line.gameObject);
         }
 
+        private static Vector3 SignalPosition(EntityComponent actor, Vector3 fallback, bool shield)
+            => actor ? actor.transform.position + Vector3.up * (shield ? 1f : .22f) : fallback;
+
         internal static bool CanSettle(Style style, Entity recipient, EntityComponent actor)
         {
-            if (style == Style.Direct) return recipient.AvailableForInteraction && (!actor || actor.isActiveAndEnabled);
-            return SkillProjectile.IsLive(actor) && actor.mData == recipient;
+            if (recipient == null || GameManager.GetEntityByRuntimeId(recipient.RuntimeId) != recipient || !recipient.AvailableForInteraction)
+                return false;
+            if (actor) return actor.mData == recipient && SkillProjectile.IsLive(actor);
+            return style == Style.Direct && (!recipient.Attributes.Exists(a => a.uid == "chp") || recipient.GetAttributeFloat("chp") > 0);
         }
 
         public IEnumerator Flight(Style style, Vector3 start, Entity target, EntityComponent actor, float seconds, float arc)
@@ -203,6 +210,11 @@ namespace SoftKitty
 
         internal IEnumerator Flight(Style style, Vector3 start, Entity target, EntityComponent actor, float seconds, float arc,
             SkillProjectile hitBox, Entity source, System.Action<EntityComponent> onContact)
+            => Flight(style, start, new SkillEntityHandle(target), new SkillEntityHandle(actor), seconds, arc, hitBox,
+                new ProjectileSource(source), onContact);
+
+        private IEnumerator Flight(Style style, Vector3 start, SkillEntityHandle target, SkillEntityHandle aim, float seconds, float arc,
+            SkillProjectile hitBox, ProjectileSource source, System.Action<EntityComponent> onContact)
         {
             Color color = style switch
             {
@@ -221,16 +233,17 @@ namespace SoftKitty
             line.transform.position = start;
             float time = 0;
             var physics = gameObject.scene.GetPhysicsScene();
-            var query = new SkillProjectile.HitQuery(hitBox, source, actor, physics);
+            var query = new SkillProjectile.HitQuery(hitBox, source, aim, physics, null);
             EntityComponent contact = null;
-            Vector3 end = Position(target, actor);
+            if (target.Value == null) { Destroy(line.gameObject); yield break; }
+            Vector3 end = Position(target.Value, aim.Actor);
             try
             {
                 while (!query.designated || query.AimIsLive)
                 {
                     float nextTime = Mathf.Min(seconds, time + Time.deltaTime);
                     float u = seconds > 0 ? nextTime / seconds : 1;
-                    if (query.AimIsLive) end = Position(target, actor);
+                    if (query.AimIsLive) end = Position(target.Value, aim.Actor);
                     var next = Vector3.Lerp(start, end, u) + Vector3.up * (4 * arc * u * (1 - u));
                     Vector3 direction = next - point;
                     var facing = direction.sqrMagnitude > .000001f ? Quaternion.LookRotation(direction) : line.transform.rotation;

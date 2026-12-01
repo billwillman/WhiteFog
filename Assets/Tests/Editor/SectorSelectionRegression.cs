@@ -52,7 +52,7 @@ namespace WhiteFog.Tests
                 var state = new GraphRuntimeState {
                     RootState = new RootRuntimeState {
                         RootInstance = caster.gameObject,
-                        InvolvedEntityDic = new Dictionary<string, Entity> { { "Dealer", caster.mData } },
+                        InvolvedEntityDic = new Dictionary<string, ulong> { { "Dealer", caster.mData.RuntimeId } },
                         DynamicVariableDic = new Dictionary<string, float>()
                     },
                     NodeStates = Array.Empty<NodeRuntimeState>(), HandlerStates = Array.Empty<HandlerRuntimeState>()

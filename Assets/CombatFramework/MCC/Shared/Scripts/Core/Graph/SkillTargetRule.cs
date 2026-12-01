@@ -23,19 +23,43 @@ namespace SoftKitty
         };
     }
 
+    // Capturing a roster fixes its ordinal slots without extending any actor's lifetime.
+    internal sealed class SkillTargetRoster : IReadOnlyList<Entity>
+    {
+        private readonly ulong[] ids;
+        private SkillTargetRoster(IReadOnlyList<Entity> targets)
+        {
+            ids = new ulong[targets.Count];
+            for (int i = 0; i < ids.Length; i++) ids[i] = targets[i]?.RuntimeId ?? 0;
+        }
+
+        internal static SkillTargetRoster Capture(IReadOnlyList<Entity> targets) =>
+            targets == null ? null : targets as SkillTargetRoster ?? new SkillTargetRoster(targets);
+        internal ulong IdAt(int index) => ids[index];
+        public int Count => ids.Length;
+        public Entity this[int index] => GameManager.GetEntityByRuntimeId(ids[index]);
+        public IEnumerator<Entity> GetEnumerator()
+        {
+            for (int i = 0; i < ids.Length; i++) yield return this[i];
+        }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
     // Resolve once before entry conditions. The workbench validates and observes the same actors that the cast uses.
     public readonly struct SkillCastTargets
     {
         public readonly GraphObject Skill;
-        public readonly Entity Dealer, Primary;
+        public readonly ulong DealerId, PrimaryId;
+        public Entity Dealer => GameManager.GetEntityByRuntimeId(DealerId);
+        public Entity Primary => GameManager.GetEntityByRuntimeId(PrimaryId);
         public readonly IReadOnlyList<Entity> Ordered;
 
         private SkillCastTargets(GraphObject skill, Entity dealer, Entity primary, List<Entity> ordered)
         {
             Skill = skill;
-            Dealer = dealer;
-            Primary = primary;
-            Ordered = ordered?.AsReadOnly();
+            DealerId = dealer?.RuntimeId ?? 0;
+            PrimaryId = primary?.RuntimeId ?? 0;
+            Ordered = SkillTargetRoster.Capture(ordered);
         }
 
         public static SkillCastTargets Resolve(GraphObject skill, Entity dealer, Entity supplied, IReadOnlyList<Entity> additional = null)

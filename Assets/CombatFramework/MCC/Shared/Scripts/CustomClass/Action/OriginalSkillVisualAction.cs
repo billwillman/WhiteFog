@@ -27,14 +27,16 @@ namespace SoftKitty
             var fallback = host.OriginalProjectileImpact;
             var cue = EffectFor(this, graph);
             if (cue == null || (cue.onTarget && target == null && !SkillPresentationTargets.UsesRule(this))) return;
+            var dealer = new SkillEntityHandle(caster);
+            var aimed = new SkillEntityHandle(target);
             uint ordinal = 0;
             host.ScheduleReleases(state, caster, WaitTime, FormulaImpactAction.SegmentCount(this), Interval,
                 () =>
                 {
                     var release = state.ForRelease(Uid, ordinal++);
                     if (!ConditionsMet(ref release)) return;
-                    var onHit = cue.triggerHit ? ProjectileAction.ContactHandler(this, instance.mGraph, host.ProjectileHost(), release, caster, fallback, effectContact: true) : null;
-                    PlayCue(host, cue, caster, target, onHit, release);
+                    var onHit = cue.triggerHit ? ProjectileAction.ContactHandler(this, instance.mGraph, host.ProjectileHost(), release, dealer.Value, fallback, effectContact: true) : null;
+                    PlayCue(host, cue, dealer.Value, aimed.Value, onHit, release);
                 });
         }
 

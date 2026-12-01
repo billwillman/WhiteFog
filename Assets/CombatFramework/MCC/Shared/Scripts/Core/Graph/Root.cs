@@ -31,7 +31,7 @@ namespace SoftKitty
         public CombatRoll RandomKey;
         public GameObject RootInstance;
         public string instanceUid;
-        public Dictionary<string, Entity> InvolvedEntityDic;
+        public Dictionary<string, ulong> InvolvedEntityDic;
         public Dictionary<string, float> DynamicVariableDic;
         /// <summary>
         /// Override the float value of a Dynamic Variable by its UID
@@ -58,14 +58,7 @@ namespace SoftKitty
         public void SetInvolvedEntity(string _tag, Entity _entity)
         {
             if (SGD_Settings.Instance.DebugLevel >= 3) Debug.Log("<Root> -> SetInvolvedEntity(" + _tag + " ," + _entity?.uid + ")");
-            if (InvolvedEntityDic.ContainsKey(_tag))
-            {
-                InvolvedEntityDic[_tag] = _entity;
-            }
-            else
-            {
-                InvolvedEntityDic.Add(_tag, _entity);
-            }
+            InvolvedEntityDic[_tag] = _entity?.RuntimeId ?? 0;
         }
 
         /// <summary>
@@ -78,6 +71,9 @@ namespace SoftKitty
             if (InvolvedEntityDic.ContainsKey(_tag)) InvolvedEntityDic.Remove(_tag);
         }
 
+        internal bool HasEntityBinding(string role) => InvolvedEntityDic != null &&
+            InvolvedEntityDic.TryGetValue(role, out var id) && id != 0;
+
         /// <summary>
         /// Retrieves a instance based Entity by its unique string tag.
         /// </summary>
@@ -86,12 +82,8 @@ namespace SoftKitty
         public Entity GetInvolvedEntity(string _tag)
         {
 
-            if (InvolvedEntityDic.ContainsKey(_tag))
-            {
-                if (SGD_Settings.Instance.DebugLevel >= 3 && InvolvedEntityDic[_tag] != null) Debug.Log("<Root> -> GetInvolvedEntity():" + _tag + " >" + InvolvedEntityDic[_tag].uid);
-                return InvolvedEntityDic[_tag];
-            }
-            return null;
+            return InvolvedEntityDic != null && InvolvedEntityDic.TryGetValue(_tag, out var id)
+                ? GameManager.GetEntityByRuntimeId(id) : null;
         }
     }
 
@@ -211,7 +203,7 @@ namespace SoftKitty
         {
             if (SGD_Settings.Instance.DebugLevel >= 2) Debug.Log("<Root> -> InitRuntimeState()");
             _runtime.RootState = new RootRuntimeState();
-            _runtime.RootState.InvolvedEntityDic = new Dictionary<string, Entity>();
+            _runtime.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
             _runtime.RootState.DynamicVariableDic = new Dictionary<string, float>();
             _runtime.NodeStates = new NodeRuntimeState[NodeDic.Values.Count];
             for (int i = 0; i < _runtime.NodeStates.Length; i++) _runtime.NodeStates[i] = new NodeRuntimeState();

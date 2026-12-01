@@ -173,12 +173,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: 6312275990833528838
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -284,12 +292,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -395,12 +411,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -492,12 +516,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 7b0ad6f5aaeaf8443a569d74db37b07d, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -666,12 +698,20 @@ MonoBehaviour:
         rid: 6312275990833528841
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -763,12 +803,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 7ebf65d565c65c740adde31750783fd5, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -937,12 +985,20 @@ MonoBehaviour:
         rid: 6312275990833528842
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1034,12 +1090,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: cdc5e0f1c030a6c4e9e16cf3fe8a36bd, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1208,12 +1272,20 @@ MonoBehaviour:
         rid: 6312275990833528843
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1305,12 +1377,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 3c0d94e780020e847be1437c82e871fb, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1479,12 +1559,20 @@ MonoBehaviour:
         rid: 6312275990833528844
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1576,12 +1664,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: f6ecde3ab1770ba44a943e6224a1bc02, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1750,12 +1846,20 @@ MonoBehaviour:
         rid: 6312275990833528845
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -1847,12 +1951,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 36d91efe428de704386c5c26174dc41e, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2021,12 +2133,20 @@ MonoBehaviour:
         rid: 6312275990833528846
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2118,12 +2238,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 11d7ac2127279ee49b45bda2138c105c, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2292,12 +2420,20 @@ MonoBehaviour:
         rid: 6312275990833528847
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2388,12 +2524,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 719b76615b6c26f439a811e29a58f1d0, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2485,12 +2629,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 8804b0fd6e6b5fb4f94997cdd5b1499c, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2659,12 +2811,20 @@ MonoBehaviour:
         rid: 6312275990833528848
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2755,12 +2915,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: d19fd7e11295ec04494614a4955252dd, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -2852,12 +3020,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 9a6a80e675f7b144fae6fef36687cb26, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -3026,12 +3202,20 @@ MonoBehaviour:
         rid: 6312275990833528849
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -3137,12 +3321,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -3248,12 +3440,20 @@ MonoBehaviour:
         rid: -2
       motion:
         rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
@@ -4723,6 +4923,11 @@ MonoBehaviour:
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   previewAsOpponent: 0
   castTargetLimit: 1
+  primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
+  localCastRule:
+    rid: 1000
+  castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites: []
   ActionClassNames: []
@@ -4754,6 +4959,21 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
+    - rid: 1000
+      type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        sceneEnemies: 1
+        maxTargets: 1
+        filters:
+        - rid: 1001
+        priorities:
+        - rid: 1002
+    - rid: 1001
+      type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
+      data: 
+    - rid: 1002
+      type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
+      data: 
     - rid: 6312275990833528837
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -4917,12 +5137,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: 6312275990833528838
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5028,12 +5256,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5139,12 +5375,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5236,12 +5480,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 7b0ad6f5aaeaf8443a569d74db37b07d, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5410,12 +5662,20 @@ MonoBehaviour:
             rid: 6312275990833528841
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5507,12 +5767,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 7ebf65d565c65c740adde31750783fd5, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5681,12 +5949,20 @@ MonoBehaviour:
             rid: 6312275990833528842
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5778,12 +6054,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: cdc5e0f1c030a6c4e9e16cf3fe8a36bd, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -5952,12 +6236,20 @@ MonoBehaviour:
             rid: 6312275990833528843
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -6049,12 +6341,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 3c0d94e780020e847be1437c82e871fb, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -6223,12 +6523,20 @@ MonoBehaviour:
             rid: 6312275990833528844
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -6320,12 +6628,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: f6ecde3ab1770ba44a943e6224a1bc02, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -6494,12 +6810,20 @@ MonoBehaviour:
             rid: 6312275990833528845
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -6591,12 +6915,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 36d91efe428de704386c5c26174dc41e, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -6765,12 +7097,20 @@ MonoBehaviour:
             rid: 6312275990833528846
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -6862,12 +7202,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 11d7ac2127279ee49b45bda2138c105c, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7036,12 +7384,20 @@ MonoBehaviour:
             rid: 6312275990833528847
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7132,12 +7488,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 719b76615b6c26f439a811e29a58f1d0, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7229,12 +7593,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 8804b0fd6e6b5fb4f94997cdd5b1499c, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7403,12 +7775,20 @@ MonoBehaviour:
             rid: 6312275990833528848
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7499,12 +7879,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: d19fd7e11295ec04494614a4955252dd, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7596,12 +7984,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 9a6a80e675f7b144fae6fef36687cb26, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7770,12 +8166,20 @@ MonoBehaviour:
             rid: 6312275990833528849
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7881,12 +8285,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
@@ -7992,12 +8404,20 @@ MonoBehaviour:
             rid: -2
           motion:
             rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:

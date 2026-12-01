@@ -1,5 +1,29 @@
 %YAML 1.1
 %TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &-3123615607609111698
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89d8833ba53d4986b362693ad9dca63b, type: 3}
+  m_Name: "\u672C\u6280\u80FD\u65BD\u6CD5\u9009\u76EE\u6807\u89C4\u5219"
+  m_EditorClassIdentifier: 
+  settings:
+    sceneEnemies: 0
+    maxTargets: 2
+    filters: []
+    priorities:
+    - rid: 3803072208181133319
+  references:
+    version: 2
+    RefIds:
+    - rid: 3803072208181133319
+      type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
+      data: 
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -170,6 +194,8 @@ MonoBehaviour:
         rid: -2
       boneHitbox:
         rid: -2
+      socketBake:
+        rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -287,6 +313,8 @@ MonoBehaviour:
         rid: -2
       boneHitbox:
         rid: -2
+      socketBake:
+        rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -389,6 +417,8 @@ MonoBehaviour:
       projectile:
         rid: -2
       boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
       requiresProjectileSnap: 1
@@ -579,6 +609,8 @@ MonoBehaviour:
         rid: -2
       boneHitbox:
         rid: -2
+      socketBake:
+        rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -695,6 +727,8 @@ MonoBehaviour:
       projectile:
         rid: -2
       boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
@@ -813,6 +847,8 @@ MonoBehaviour:
         rid: -2
       boneHitbox:
         rid: -2
+      socketBake:
+        rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -915,6 +951,8 @@ MonoBehaviour:
       projectile:
         rid: -2
       boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
       requiresProjectileSnap: 1
@@ -1096,6 +1134,8 @@ MonoBehaviour:
         rid: -2
       boneHitbox:
         rid: -2
+      socketBake:
+        rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -1145,76 +1185,6 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
-      Max: 1
-    - mType: 0
-      Name: Variable
-      Uid: Node26
-      Position: {x: 320, y: 5696}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1001
-      Type: 0
-      Constant: 0
-      AttributeKey: Attack
-      VariableUid: 
-      Max: 1
-    - mType: 0
-      Name: Variable
-      Uid: Node30
-      Position: {x: 736, y: 5696}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1001
-      Type: 0
-      Constant: 0
-      AttributeKey: Attack
-      VariableUid: 
       Max: 1
     - mType: 0
       Name: Variable
@@ -1508,28 +1478,6 @@ MonoBehaviour:
       EntityUid: 
     - mType: 0
       Name: Entity (Player)
-      Uid: Node20
-      Position: {x: 0, y: 4360}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1000
-      Type: 2
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
       Uid: Node21
       Position: {x: 0, y: 4712}
       NodeIndex: 0
@@ -1573,94 +1521,6 @@ MonoBehaviour:
       mRoot:
         rid: 1000
       Type: 0
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
-      Uid: Node24
-      Position: {x: 320, y: 5216}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1001
-      Type: 1
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
-      Uid: Node25
-      Position: {x: 320, y: 5456}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1001
-      Type: 2
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
-      Uid: Node28
-      Position: {x: 736, y: 5216}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1001
-      Type: 1
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
-      Uid: Node29
-      Position: {x: 736, y: 5456}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 1001
-      Type: 2
       EntityUid: 
     - mType: 0
       Name: Entity (Player)
@@ -1718,6 +1578,8 @@ MonoBehaviour:
   castTargetLimit: 2
   primaryTargetRule: {fileID: 0}
   useLocalCastRule: 0
+  localCastRule:
+    rid: 1004
   castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites:
@@ -1949,6 +1811,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2066,6 +1930,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2168,6 +2034,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
           requiresProjectileSnap: 1
@@ -2358,6 +2226,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2474,6 +2344,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
@@ -2592,6 +2464,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2693,6 +2567,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
           requiresProjectileSnap: 1
@@ -3230,6 +3106,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3347,6 +3225,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3449,6 +3329,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
           requiresProjectileSnap: 1
@@ -3639,6 +3521,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3755,6 +3639,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
@@ -3873,6 +3759,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3975,6 +3863,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
           requiresProjectileSnap: 1
@@ -4155,6 +4045,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
@@ -4837,6 +4729,21 @@ MonoBehaviour:
           m_Bits: 4294967295
         hitBoxStart: 0
         hitBoxSeconds: 0
+    - rid: 1004
+      type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        sceneEnemies: 1
+        maxTargets: 2
+        filters:
+        - rid: 1005
+        priorities:
+        - rid: 1006
+    - rid: 1005
+      type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
+      data: 
+    - rid: 1006
+      type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
+      data: 
     - rid: 6312275993632964612
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -4996,6 +4903,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -5113,6 +5022,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -5215,6 +5126,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 0dbe637dc438f78438fafa1b4e029447, type: 2}
           requiresProjectileSnap: 1
@@ -5396,6 +5309,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -5513,6 +5428,8 @@ MonoBehaviour:
             rid: -2
           boneHitbox:
             rid: -2
+          socketBake:
+            rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -5629,6 +5546,8 @@ MonoBehaviour:
           projectile:
             rid: -2
           boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0

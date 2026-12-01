@@ -191,14 +191,16 @@ namespace SoftKitty
         /// <summary>
         /// Find the scene actor for this exact entity, including instanced copies that share a UID.
         /// </summary>
-        public static EntityComponent FindEntityInstance(Entity entity)
+        public static EntityComponent FindEntityInstance(Entity entity) => FindEntityInstance(entity, 0);
+
+        internal static EntityComponent FindEntityInstance(Entity entity, int actorInstance)
         {
             if (entity == null) return null;
             var first = GetEntityInstance(entity.uid);
-            if (first && first.mData == entity) return first;
+            if (first && (actorInstance == 0 || first.GetInstanceID() == actorInstance) && first.mData == entity) return first;
             foreach (var group in entityInstanceDic.Values)
                 foreach (var actor in group)
-                    if (actor && actor.mData == entity) return actor;
+                    if (actor && (actorInstance == 0 || actor.GetInstanceID() == actorInstance) && actor.mData == entity) return actor;
             return null;
         }
 

@@ -12,8 +12,49 @@ namespace SoftKitty
     {
         #region Variables
         public List<DynamicFloat> DynamicFloatList = new List<DynamicFloat>();
-        public EntityComponent TargetEntity;
-        public EntityComponent DealerEntity;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("TargetEntity")]
+        private EntityComponent authoredTarget;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("DealerEntity")]
+        private EntityComponent authoredDealer;
+        private SkillEntityHandle targetBinding, dealerBinding;
+
+        public EntityComponent TargetEntity
+        {
+            get => ReadBinding(ref authoredTarget, ref targetBinding);
+            set => SetBinding(value, ref authoredTarget, ref targetBinding);
+        }
+        public EntityComponent DealerEntity
+        {
+            get => ReadBinding(ref authoredDealer, ref dealerBinding);
+            set => SetBinding(value, ref authoredDealer, ref dealerBinding);
+        }
+
+        // Unity deserializes scene links before Awake. Consume each authored link once per runtime instance.
+        private static EntityComponent ReadBinding(ref EntityComponent authored, ref SkillEntityHandle binding)
+        {
+            if (!Application.isPlaying) return authored;
+            if (!authored) return binding.Actor;
+            var actor = authored;
+            SetBinding(actor, ref authored, ref binding);
+            return actor;
+        }
+
+        private static void SetBinding(EntityComponent actor, ref EntityComponent authored, ref SkillEntityHandle binding)
+        {
+            if (Application.isPlaying)
+            {
+                binding = new SkillEntityHandle(actor);
+                authored = null;
+            }
+            else authored = actor;
+        }
+
+        public override void Awake()
+        {
+            base.Awake();
+            if (authoredTarget) SetBinding(authoredTarget, ref authoredTarget, ref targetBinding);
+            if (authoredDealer) SetBinding(authoredDealer, ref authoredDealer, ref dealerBinding);
+        }
         public bool Enable = true;
         public float DamageCoolDown = 0.2F;
         public bool PhysicsDetection = false;
@@ -74,9 +115,9 @@ namespace SoftKitty
         [HideInInspector]
         public bool ui_projectile = false;
         private Coroutine AutoDisableCo;
-        private Dictionary<EntityComponent, float> DamagedEntities = new Dictionary<EntityComponent, float>();
-        private List<EntityComponent> PendingRemoveEntities = new List<EntityComponent>();
-        private List<EntityComponent> DamagedEntitiesKeys = new List<EntityComponent>();
+        private Dictionary<ulong, float> DamagedEntities = new Dictionary<ulong, float>();
+        private List<ulong> PendingRemoveEntities = new List<ulong>();
+        private List<ulong> DamagedEntitiesKeys = new List<ulong>();
         private Entity instanceEntity;
         private bool projectileLaunched = false;
         private SkillAttributeSnapshot projectileAttributes;
@@ -84,11 +125,16 @@ namespace SoftKitty
         private Entity ProjectileDealer()
         {
             var bound = mRuntime.RootState.InvolvedEntityDic != null ? GetDealerEntity() : null;
-            if (bound != null) return bound;
+            if (bound != null || mRuntime.RootState.HasEntityBinding("Dealer")) return bound;
             var actor = DealerEntity ? DealerEntity : GetComponentInParent<EntityComponent>();
             return actor ? actor.mData : null;
         }
-        private EntityComponent seekingTarget;
+        private SkillEntityHandle seeking;
+        private EntityComponent seekingTarget
+        {
+            get => seeking.Actor;
+            set => seeking = new SkillEntityHandle(value);
+        }
         private float life = 0F;
 
         private ContactFilter2D groundFilter = new ContactFilter2D();
@@ -100,7 +146,7 @@ namespace SoftKitty
         private RaycastHit hit;
         private RaycastHit groundHit;
         private Collider[] _3dCols = new Collider[10];
-        private Collider[] _3dSeekCols = new Collider[5];
+
         private int _seekCount = 0;
         private Collider2D[] _seekCols = new Collider2D[5];
         private Vector3 projectileDir;
@@ -168,8 +214,8 @@ namespace SoftKitty
         {
             EntityComponent _entity = GetTarget(obj);
             if (_entity!=null){
-                if (DamageCoolDown > 0F && DamagedEntities.ContainsKey(_entity)) return;
-                if (DamageCoolDown > 0F) DamagedEntities.Add(_entity, DamageCoolDown);
+                if (DamageCoolDown > 0F && DamagedEntities.ContainsKey(_entity.mData.RuntimeId)) return;
+                if (DamageCoolDown > 0F) DamagedEntities.Add(_entity.mData.RuntimeId, DamageCoolDown);
                 DealDamage(_entity.mData);
             }
         }
@@ -314,11 +360,12 @@ namespace SoftKitty
                                     }
                                 }
                             }
+                            System.Array.Clear(_seekCols, 0, _seekCount);
                         }
                         else
                         {
-                            _3dSeekCols = Physics.OverlapSphere(transform.position, SeekingRadius, PhysicsLayerMask, IgnoreTriggerColliders ? QueryTriggerInteraction.Ignore : QueryTriggerInteraction.Collide);
-                            foreach (var obj in _3dSeekCols)
+                            var candidates = Physics.OverlapSphere(transform.position, SeekingRadius, PhysicsLayerMask, IgnoreTriggerColliders ? QueryTriggerInteraction.Ignore : QueryTriggerInteraction.Collide);
+                            foreach (var obj in candidates)
                             {
                                 EntityComponent _target = GetTarget(obj.gameObject);
                                 if (_target != null)
@@ -586,17 +633,11 @@ namespace SoftKitty
                     break;
                 case PhysicsTypes.Overlap_Sphere:
                     _hitCount= Physics.OverlapSphereNonAlloc(GetPhysicsPos(), Radius, _3dCols,PhysicsLayerMask, IgnoreTriggerColliders ? QueryTriggerInteraction.Ignore : QueryTriggerInteraction.Collide);
-                    for (int i = 0; i < _hitCount; i++)
-                    {
-                        if (i < _3dCols.Length && _3dCols[i] != null) VerifyObject(_3dCols[i].gameObject);
-                    }
+                    VerifyContacts(_3dCols, _hitCount);
                     break;
                 case PhysicsTypes.Overlap_Capsule:
                     _hitCount = Physics.OverlapCapsuleNonAlloc(GetPhysicsPos(), GetPhysicsPos() + GetPhysicsDir() * Distance, Radius, _3dCols, PhysicsLayerMask, IgnoreTriggerColliders ? QueryTriggerInteraction.Ignore : QueryTriggerInteraction.Collide);
-                    for (int i = 0; i < _hitCount; i++)
-                    {
-                        if (i < _3dCols.Length && _3dCols[i] != null) VerifyObject(_3dCols[i].gameObject);
-                    }
+                    VerifyContacts(_3dCols, _hitCount);
                     break;
             }
         }
@@ -632,20 +673,27 @@ namespace SoftKitty
                     break;
                 case PhysicsTypes.Overlap_Sphere:
                     _hitCount = Physics2D.OverlapCircle(GetPhysics2dPos(), Radius, filter, _cols);
-                    for (int i=0;i< _hitCount; i++)
-                    {
-                        if(i< _cols.Length && _cols[i]!=null) VerifyObject(_cols[i].gameObject);
-                    }
+                    VerifyContacts(_cols, _hitCount);
                     break;
                 case PhysicsTypes.Overlap_Capsule:
                     float _angle = Vector3.Angle(GetPhysics2dDir(), new Vector3(0F, 1F, 0F));
                     if (GetPhysics2dDir().y < 0F) _angle = -_angle;
                     _hitCount = Physics2D.OverlapCapsule(GetPhysics2dPos(),new Vector2(Distance, Radius*2F),CapsuleDirection2D.Horizontal,_angle, filter, _cols);
-                    for (int i = 0; i < _hitCount; i++)
-                    {
-                        if (i < _cols.Length && _cols[i] != null) VerifyObject(_cols[i].gameObject);
-                    }
+                    VerifyContacts(_cols, _hitCount);
                     break;
+            }
+        }
+
+        private void VerifyContacts<T>(T[] contacts, int count) where T : Component
+        {
+            try
+            {
+                for (int i = 0; i < count; i++)
+                    if (contacts[i]) VerifyObject(contacts[i].gameObject);
+            }
+            finally
+            {
+                System.Array.Clear(contacts, 0, count);
             }
         }
 
@@ -670,7 +718,8 @@ namespace SoftKitty
 
         private bool DealDamageEvent(ulong? eventId, System.Action<int, Entity, float, float> onSettled = null, SkillDamageReport.Cast replay = null, SkillAttributeSnapshot snapshot = null, bool startSkill = false, IReadOnlyList<Entity> targets = null, SkillCastTrace trace = null)
         {
-            if (!PhysicsDetection && TargetEntity != null && GetTargetEntity() == null) SetTargetEntity(TargetEntity.mData);
+            if (!PhysicsDetection && !mRuntime.RootState.HasEntityBinding("Target") && TargetEntity is EntityComponent configuredTarget)
+                SetTargetEntity(configuredTarget.mData);
             var savedAttributes = snapshot ?? (impactHost ? mRuntime.CasterSnapshot : projectileAttributes);
             if (savedAttributes != null)
                 SetDealerEntity(GameManager.GetEntityByRuntimeId(savedAttributes.DealerId));
@@ -806,6 +855,7 @@ namespace SoftKitty
             damage.mRuntime.traceFlight = parent.traceFlight;
             damage.mRuntime.traceSegment = parent.traceSegment;
             damage.mRuntime.CasterSnapshot = parent.CasterSnapshot;
+            damage.mRuntime.projectileContact = parent.projectileContact || detached;
             damage.mRuntime.socketMotions = parent.socketMotions;
             if (!detached) damage.mRuntime.InheritCastOwner(parent);
             foreach (var input in inputs.DynamicVariableDic) damage.SetDynamicValue(input.Key, input.Value);
@@ -841,17 +891,19 @@ namespace SoftKitty
                 return;
             }
             // A graph running on an already launched physical projectile owns its on-hit actions.
-            var owner = projectileLaunched && ProjectileMode != ProjectileModes.Disable ? null : GetDealerEntity();
+            bool released = projectileLaunched && ProjectileMode != ProjectileModes.Disable;
+            var owner = released ? null : GetDealerEntity();
             var cast = mRuntime.ForCast(owner, mRuntime.CasterSnapshot);
+            cast.projectileContact = released;
             cast.trace = trace;
             if (mGraph.RootSet.Actions.Exists(node => node.socketBake?.enabled == true))
                 cast.socketMotions = new Dictionary<ulong, SkillSocketBake.Playback>();
             trace?.Begin();
-            cast.orderedTargets = targets;
+            cast.orderedTargets = SkillTargetRoster.Capture(targets);
             if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget" || SkillPresentationTargets.UsesRule(node) ||
                 ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
                  (SkillProjectile.AimRuleFor(node) || SkillProjectile.AimConditionsFor(node)?.Count > 0))))
-                cast.castProjectileHits = new HashSet<Entity>();
+                cast.castProjectileHits = new HashSet<ulong>();
             cast.onDamageSettled = onSettled;
             cast.replay = replay;
             currentRootInstance.RunActions(this, cast);

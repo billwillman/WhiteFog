@@ -5,35 +5,42 @@ namespace SoftKitty
     // Each contact owns its own decision. A delayed branch from an earlier contact cannot steer a later leg.
     internal sealed class ProjectileContact
     {
-        private readonly Entity candidate;
-        private readonly HashSet<Entity> visited;
+        private readonly ulong candidateId;
+        private readonly HashSet<ulong> visited;
         private int pending;
-        private Entity destination;
+        private ulong destinationId;
         internal System.Action<Entity, UnityEngine.Vector3, ProjectileContact> OnNextHit { get; private set; }
         internal string RedirectNode { get; private set; }
         internal string RedirectTrigger { get; private set; }
         internal string ArrivedVia, ArrivedViaTrigger;
         internal readonly int Number;
         internal int RollNumber;
-        private readonly IReadOnlyList<Entity> targets;
-        internal ProjectileContact(Entity candidate, HashSet<Entity> visited, IReadOnlyList<Entity> targets, int number)
+        private readonly SkillTargetRoster targets;
+        internal ProjectileContact(ulong candidateId, HashSet<ulong> visited, SkillTargetRoster targets, int number)
         {
             Number = number;
-            this.candidate = candidate;
+            this.candidateId = candidateId;
             this.visited = visited;
             this.targets = targets;
         }
-        internal bool HasHit(Entity entity) => visited != null && visited.Contains(entity);
-        internal Entity NextTarget => targets != null && Eligible(candidate) ? candidate : null;
+        internal bool HasHit(Entity entity) => visited != null && entity != null && visited.Contains(entity.RuntimeId);
+        internal Entity NextTarget
+        {
+            get
+            {
+                var candidate = GameManager.GetEntityByRuntimeId(candidateId);
+                return targets != null && Eligible(candidate) ? candidate : null;
+            }
+        }
         internal bool CanRedirect => targets != null && visited.Count < targets.Count;
-        internal bool Waiting => destination == null && pending > 0;
+        internal bool Waiting => destinationId == 0 && pending > 0;
         internal void Hold() => pending++;
         internal void Release() => pending--;
         internal bool Redirect(Entity to, bool ruleSelected)
         {
-            if (destination != null || !Eligible(to)) return false;
+            if (destinationId != 0 || !Eligible(to)) return false;
             if (!ruleSelected && (targets == null || !System.Linq.Enumerable.Contains(targets, to))) return false;
-            destination = to;
+            destinationId = to.RuntimeId;
             return true;
         }
 
@@ -45,7 +52,11 @@ namespace SoftKitty
         }
         private bool Eligible(Entity to) => to != null && !HasHit(to) &&
             SkillProjectile.IsLive(SkillPlayback.FindActor(to));
-        internal EntityComponent TakeTarget() => Eligible(destination) ? SkillPlayback.FindActor(destination) : null;
+        internal EntityComponent TakeTarget()
+        {
+            var target = GameManager.GetEntityByRuntimeId(destinationId);
+            return Eligible(target) ? SkillPlayback.FindActor(target) : null;
+        }
     }
 
     [UnityEngine.Scripting.Preserve]

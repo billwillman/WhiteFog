@@ -154,9 +154,9 @@ namespace SoftKitty
         public RootRuntimeState Capture(RootRuntimeState source, Entity caster, Entity target, int level)
         {
             var context = source;
-            context.InvolvedEntityDic = new Dictionary<string, Entity>(source.InvolvedEntityDic);
-            context.InvolvedEntityDic["Dealer"] = caster;
-            context.InvolvedEntityDic["Target"] = target;
+            context.InvolvedEntityDic = new Dictionary<string, ulong>(source.InvolvedEntityDic);
+            context.SetInvolvedEntity("Dealer", caster);
+            context.SetInvolvedEntity("Target", target);
             context.DynamicVariableDic = new Dictionary<string, float>(source.DynamicVariableDic);
             context.DynamicVariableDic["skill.level"] = level;
             ValidateFlow();

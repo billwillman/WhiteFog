@@ -15,10 +15,12 @@ namespace SoftKitty
             // Resolve per-cast inputs before yielding. One emitter may be used again next frame.
             var source = SkillPlayback.ReadEntity(this, 1, runtime);
             var recipient = SkillPlayback.ReadEntity(this, 2, runtime);
-            if (source == null || (recipient == null && !(SkillProjectile.IsImpactLaunch(this) && SkillProjectile.CanFindOwnTarget(this))) || inputPort[3].connectedNodes.Count == 0) return;
+            if ((source == null && !runtime.HasDetachedDealer(this)) || (recipient == null && !(SkillProjectile.IsImpactLaunch(this) && SkillProjectile.CanFindOwnTarget(this))) || inputPort[3].connectedNodes.Count == 0) return;
             runtime.NodeStates[NodeIndex].lastBool = true;
             var host = SkillPlayback.On(instance);
             var skill = instance.mGraph;
+            var dealer = new SkillEntityHandle(source);
+            var aimed = new SkillEntityHandle(recipient);
             host.ScheduleReleases(runtime, source, WaitTime, 1, 0, () =>
             {
                 if ((SkillPlayback.Style)IntValues[0] != SkillPlayback.Style.Direct && !ConditionsMet(ref runtime)) return;
@@ -26,71 +28,84 @@ namespace SoftKitty
                 if ((SkillPlayback.Style)IntValues[0] != SkillPlayback.Style.Direct) runtime.BeginTracedFlight(Uid);
                 if (SkillProjectile.IsImpactLaunch(this))
                 {
-                    ProjectileAction.LaunchImpact(this, skill, playback, runtime, source, recipient, (hit, point, ordinal) =>
-                    {
-                        var arrival = runtime.ForCast(null);
-                        arrival.RootState.SetInvolvedEntity("Target", hit);
-                        if (ordinal > 0) arrival.SetContactKey(hit.CombatRandomId, ordinal);
-                        playback.Schedule(Strike(playback, source, hit, arrival, true));
-                    });
+                    ProjectileAction.LaunchImpact(this, skill, playback, runtime, dealer.Value, aimed.Value,
+                        OnArrival(playback, dealer, runtime.ForFlight()));
                     return;
                 }
-                var confirmed = EmitsSettledHit ? ProjectileAction.ContactHandler(this, skill, playback, runtime, source, null) : null;
-                playback.Schedule(Strike(playback, source, recipient, runtime, confirmed: confirmed));
+                var confirmed = EmitsSettledHit ? ProjectileAction.ContactHandler(this, skill, playback, runtime, dealer.Value, null) : null;
+                playback.Schedule(Strike(playback, dealer, aimed, runtime, confirmed: confirmed));
             });
         }
 
-        private IEnumerator Strike(SkillPlayback host, Entity source, Entity recipient, GraphRuntimeState cast, bool contacted = false,
+        private System.Action<Entity, Vector3, int> OnArrival(SkillPlayback host, SkillEntityHandle dealer, GraphRuntimeState flight)
+        {
+            return (hit, point, ordinal) =>
+            {
+                var arrival = flight.ForCast(null);
+                arrival.projectileContact = true;
+                arrival.RootState.RootInstance = host.gameObject;
+                arrival.RootState.SetInvolvedEntity("Target", hit);
+                if (ordinal > 0) arrival.SetContactKey(hit.CombatRandomId, ordinal);
+                host.Schedule(Strike(host, dealer, new SkillEntityHandle(hit), arrival, true));
+            };
+        }
+
+        private IEnumerator Strike(SkillPlayback host, SkillEntityHandle dealer, SkillEntityHandle victim, GraphRuntimeState cast, bool contacted = false,
             System.Action<Entity, Vector3> confirmed = null)
         {
-            if (!recipient.AvailableForInteraction) yield break;
-            var caster = SkillPlayback.FindActor(source);
-            var victim = SkillPlayback.FindActor(recipient);
-            Vector3 start = SkillPlayback.Position(source, caster);
-            float distance = Vector3.Distance(start, SkillPlayback.Position(recipient, victim));
+            if (victim.Value?.AvailableForInteraction != true) yield break;
+            Vector3 start = dealer.Value != null ? dealer.Position : host.transform.position;
+            float distance = Vector3.Distance(start, victim.Position);
             if (!contacted && FloatValues[0] > 0 && distance > FloatValues[0])
             {
-                if (BoolValues[0]) host.Signal(caster, start, "超出射程", .35f, Color.gray);
+                if (BoolValues[0]) host.Signal(dealer.Actor, start, "超出射程", .35f, Color.gray);
                 yield break;
             }
 
             var style = (SkillPlayback.Style)IntValues[0];
             if (!contacted && style != SkillPlayback.Style.Direct)
             {
-                EntityComponent struck = null;
-                yield return host.Flight(style, start, recipient, victim, distance / Mathf.Max(.1f, FloatValues[1]), FloatValues[2], projectile ?? new SkillProjectile(), source, hit => struck = hit);
-                if (!struck) yield break;
-                cast.trace?.Add(SkillCastTrace.Event.Contact, Uid, struck.mData, cast);
+                SkillEntityHandle struck = default;
+                yield return host.Flight(style, start, victim.Value, victim.Actor, distance / Mathf.Max(.1f, FloatValues[1]), FloatValues[2], projectile ?? new SkillProjectile(), dealer.Value, hit => struck = new SkillEntityHandle(hit));
+                if (struck.Value == null) yield break;
+                cast.trace?.Add(SkillCastTrace.Event.Contact, Uid, struck.Value, cast);
                 victim = struck;
-                recipient = struck.mData;
                 cast.RootState = cast.ForCast(null).RootState;
-                cast.RootState.SetInvolvedEntity("Target", recipient);
+                cast.RootState.SetInvolvedEntity("Target", victim.Value);
             }
-            if (!SkillPlayback.CanSettle(style, recipient, victim)) yield break;
-            var health = recipient.GetAttributeData("chp");
-            if (health == null) yield break;
+            if (!victim.CanSettle(style)) yield break;
+            if (victim.Health == null) yield break;
             if (BoolValues[1])
             {
-                SkillDefence.Weaken(health, FloatValues[3], FloatValues[4]);
-                host.Signal(victim, SkillPlayback.Position(recipient, victim), "易伤", FloatValues[4], new Color(.9f,.3f,.85f));
+                SkillDefence.Weaken(victim.Health, FloatValues[3], FloatValues[4]);
+                host.Signal(victim.Actor, victim.Position, "易伤", FloatValues[4], new Color(.9f,.3f,.85f));
             }
             if (FloatValues[5] > 0) yield return new WaitForSeconds(FloatValues[5]);
             float interval = Mathf.Max(.01f, Interval);
             int count = FormulaImpactAction.SegmentCount(this);
-            for (int i = 0; i < count && recipient.AvailableForInteraction; i++)
+            for (int i = 0; i < count; i++)
             {
                 if (i > 0) yield return new WaitForSeconds(interval);
-                if (!SkillPlayback.CanSettle(style, recipient, victim)) yield break;
+                if (!victim.CanSettle(style)) yield break;
                 if (style == SkillPlayback.Style.Direct && cast.CastInterrupted) yield break;
                 if (style == SkillPlayback.Style.Direct && !ConditionsMet(ref cast, (uint)i)) continue;
                 cast.Hash = NextExecutionHash();
                 float amount = GetVariableValue(inputPort[3].connectedNodes[0], cast);
-                float before = cast.trace == null ? 0 : recipient.GetAttributeFloat("chp");
-                SkillPlayback.ApplyIncomingDamage(source, recipient, Mathf.Max(0, amount));
-                cast.TraceLoss(Uid, recipient, before, i + 1);
-                confirmed?.Invoke(recipient, SkillPlayback.Position(recipient, victim));
-                host.Signal(victim, SkillPlayback.Position(recipient, victim), "命中", .18f, new Color(1f,.55f,.22f));
+                SettleSegment(host, dealer, victim, cast, i + 1, amount, confirmed);
             }
+        }
+
+        private void SettleSegment(SkillPlayback host, SkillEntityHandle dealer, SkillEntityHandle victim,
+            GraphRuntimeState cast, int segment, float amount, System.Action<Entity, Vector3> confirmed)
+        {
+            var target = victim.Value;
+            if (target == null) return;
+            var point = victim.Position;
+            float before = cast.trace == null ? 0 : target.GetAttributeFloat("chp");
+            SkillPlayback.ApplyIncomingDamage(dealer.Value, target, Mathf.Max(0, amount));
+            cast.TraceLoss(Uid, target, before, segment);
+            if (victim.Value != null) confirmed?.Invoke(target, point);
+            host.Signal(victim.Actor, point, "命中", .18f, new Color(1f,.55f,.22f));
         }
     }
 }

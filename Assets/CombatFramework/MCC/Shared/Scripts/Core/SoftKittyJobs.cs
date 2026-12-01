@@ -31,7 +31,7 @@ namespace SoftKitty
 
         public SoftKittyJob(string _uid, JobCallback _target, params Arg[] _args)
         {
-            _uid = uid;
+            uid = _uid;
             _skip = 0;
             callBack = _target;
             args.AddRange(_args);
@@ -76,28 +76,28 @@ namespace SoftKitty
     {
         public SoftKittyJob mJob;
 
+        internal string RegisteredUid { get; set; }
+
         private void Update()
         {
-            if (mJob.callBack == null)
+            if (mJob == null || mJob.callBack == null)
             {
-                if (!SoftKittyJobs.EndJob(mJob.uid))
-                {
-                    Destroy(gameObject);
-                }
+                SoftKittyJobs.Unregister(this);
+                mJob = null;
+                Destroy(gameObject);
+                return;
             }
+            if (mJob._skip > 0)
+                mJob._skip--;
             else
-            {
-                if (mJob._skip > 0)
-                {
-                    mJob._skip--;
-                }
-                else
-                {
-                    mJob.callBack(ref mJob);
-                }
-            }
+                mJob.callBack(ref mJob);
         }
 
+        private void OnDestroy()
+        {
+            SoftKittyJobs.Unregister(this);
+            mJob = null;
+        }
     }
 
 
@@ -107,33 +107,41 @@ namespace SoftKitty
 
         public static bool isJobExist(string _uid)
         {
-            return jobDic.ContainsKey(_uid);
+            return jobDic.TryGetValue(_uid, out var runner) && runner;
         }
+
         public static void StartJob(string _uid, JobCallback _callback, params Arg[] _args)
         {
-            GameObject _newJobGameObject = new GameObject("SoftKittyJob_" + _uid);
-            SoftKittyJob _newJob = new SoftKittyJob(_uid, _callback, _args);
-            SoftKittyJobObj _jobObj = _newJobGameObject.AddComponent<SoftKittyJobObj>();
-            _jobObj.mJob = _newJob;
-            if (jobDic.ContainsKey(_uid))
+            var job = new SoftKittyJob(_uid, _callback, _args);
+            if (!jobDic.TryGetValue(_uid, out var runner) || !runner)
             {
-                jobDic[_uid].mJob = _newJob;
+                runner = new GameObject("SoftKittyJob_" + _uid).AddComponent<SoftKittyJobObj>();
+                runner.RegisteredUid = _uid;
+                jobDic[_uid] = runner;
             }
-            else
-            {
-                jobDic.Add(_uid, _jobObj);
-            }
+            runner.mJob = job;
+        }
+
+        internal static void Unregister(SoftKittyJobObj runner)
+        {
+            var uid = runner.RegisteredUid;
+            if (uid != null && jobDic.TryGetValue(uid, out var current) && ReferenceEquals(current, runner))
+                jobDic.Remove(uid);
+            runner.RegisteredUid = null;
         }
 
         public static bool EndJob(string _uid)
         {
-            if (jobDic.ContainsKey(_uid))
+            if (!jobDic.TryGetValue(_uid, out var runner))
+                return false;
+            jobDic.Remove(_uid);
+            if (runner)
             {
-                GameObject.Destroy(jobDic[_uid].gameObject);
-                jobDic.Remove(_uid);
-                return true;
+                runner.RegisteredUid = null;
+                runner.mJob = null;
+                GameObject.Destroy(runner.gameObject);
             }
-            return false;
+            return true;
         }
 
     }

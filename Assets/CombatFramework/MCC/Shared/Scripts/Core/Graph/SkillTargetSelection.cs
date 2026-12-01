@@ -166,7 +166,7 @@ namespace SoftKitty
                 var candidate = new TargetCandidate {
                     Actor = actor, Caster = casterTransform, ListIndex = index, DistanceSquared = (actor.transform.position - origin).sqrMagnitude,
                     AlreadyHit = state.projectileHit?.HasHit(actor.mData) == true,
-                    HitDuringCast = state.castProjectileHits?.Contains(actor.mData) == true
+                    HitDuringCast = state.castProjectileHits?.Contains(actor.mData.RuntimeId) == true
                 };
                 foreach (var filter in filters)
                     if (filter == null || !filter.Matches(candidate)) return;

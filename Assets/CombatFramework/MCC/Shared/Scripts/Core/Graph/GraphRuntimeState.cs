@@ -45,7 +45,7 @@ namespace SoftKitty
 
     public struct GraphRuntimeState
     {
-        private Entity castOwner;
+        private ulong castOwnerId;
         private uint castVersion;
         private CombatRoll? releaseKey;
         public SkillAttributeSnapshot CasterSnapshot
@@ -53,7 +53,7 @@ namespace SoftKitty
             get => RootState.CasterSnapshot;
             internal set => RootState.CasterSnapshot = value;
         }
-        internal IReadOnlyList<Entity> orderedTargets;
+        internal SkillTargetRoster orderedTargets;
         internal Dictionary<ulong, SkillSocketBake.Playback> socketMotions;
         internal uint releaseOrdinal;
 
@@ -64,9 +64,14 @@ namespace SoftKitty
                     RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time);
         }
         internal ProjectileContact projectileHit;
-        internal Entity selectedTarget;
+        private ulong selectedTargetId;
+        internal Entity selectedTarget
+        {
+            get => GameManager.GetEntityByRuntimeId(selectedTargetId);
+            set => selectedTargetId = value?.RuntimeId ?? 0;
+        }
         internal GraphInstance selectionInstance;
-        internal HashSet<Entity> castProjectileHits;
+        internal HashSet<ulong> castProjectileHits;
         internal bool projectileContact;
         internal System.Action<int, Entity, float, float> onDamageSettled;
         internal SkillCastTrace trace;
@@ -92,11 +97,11 @@ namespace SoftKitty
 
         internal void InheritCastOwner(GraphRuntimeState source)
         {
-            castOwner = source.castOwner;
+            castOwnerId = source.castOwnerId;
             castVersion = source.castVersion;
         }
         internal CombatRoll EventKey => releaseKey ?? RootState.RandomKey;
-        public bool CastInterrupted => castOwner != null && castOwner.CastInterruptionVersion != castVersion;
+        public bool CastInterrupted => castOwnerId != 0 && GameManager.GetEntityByRuntimeId(castOwnerId)?.CastInterruptionVersion != castVersion;
 
         internal GraphRuntimeState ForRelease(string nodeUid, uint ordinal)
         {
@@ -112,7 +117,7 @@ namespace SoftKitty
             var branch = this;
             branch.selectedTarget = target;
             branch.releaseKey = EventKey.With("select").With(nodeUid).With(target.CombatRandomId).With((uint)encounterOrder);
-            branch.RootState.InvolvedEntityDic = new Dictionary<string, Entity>(RootState.InvolvedEntityDic);
+            branch.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic);
             branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic);
             branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
             branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
@@ -130,14 +135,29 @@ namespace SoftKitty
         public GraphRuntimeState ForCast(Entity owner, SkillAttributeSnapshot snapshot = null)
         {
             var cast = this;
-            cast.castOwner = owner;
+            cast.castOwnerId = owner?.RuntimeId ?? 0;
             cast.castVersion = owner?.CastInterruptionVersion ?? 0;
             cast.CasterSnapshot = snapshot ?? (owner == null ? CasterSnapshot : SkillAttributeSnapshot.Capture(owner));
             cast.projectileContact = false;
             // Pooled emitters may acquire a different target and skill level while this timeline waits.
-            cast.RootState.InvolvedEntityDic = new Dictionary<string, Entity>(RootState.InvolvedEntityDic);
+            cast.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic);
             cast.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic);
             return cast;
+        }
+
+        internal GraphRuntimeState ForFlight()
+        {
+            var flight = ForCast(null);
+            flight.RootState.RootInstance = null;
+            flight.selectionInstance = null;
+            return flight;
+        }
+
+        internal bool HasDetachedDealer(Action action)
+        {
+            if (!projectileContact || CasterSnapshot == null) return false;
+            var bindings = action.inputPort[1].connectedNodes;
+            return bindings.Count == 1 && AttributeSelector(bindings[0]) is EntityClass role && role.Type == EntityType.Dealer;
         }
 
         internal void EnsureCasterSnapshot(Entity dealer)

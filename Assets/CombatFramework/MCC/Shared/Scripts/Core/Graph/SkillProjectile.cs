@@ -6,6 +6,37 @@ using UnityEngine.SceneManagement;
 
 namespace SoftKitty
 {
+    internal readonly struct SkillEntityHandle
+    {
+        internal readonly ulong Id;
+        private readonly int actorInstance;
+        internal SkillEntityHandle(Entity entity) { Id = entity?.RuntimeId ?? 0; actorInstance = 0; }
+        internal SkillEntityHandle(EntityComponent actor)
+        {
+            Id = actor ? actor.mData?.RuntimeId ?? 0 : 0;
+            actorInstance = actor ? actor.GetInstanceID() : 0;
+        }
+        internal Entity Value => GameManager.GetEntityByRuntimeId(Id);
+        internal EntityComponent Actor => GameManager.FindEntityInstance(Value, actorInstance);
+        internal AttributeData Health => Value?.GetAttributeData("chp");
+        internal Vector3 Position => SkillPlayback.Position(Value, Actor);
+        internal bool CanSettle(SkillPlayback.Style style) => SkillPlayback.CanSettle(style, Value, Actor);
+        internal bool Matches(EntityComponent actor) => actor && Id != 0 && actor.mData == Value &&
+            (actorInstance == 0 || actor.GetInstanceID() == actorInstance);
+    }
+
+    internal readonly struct ProjectileSource
+    {
+        internal readonly ulong CasterId;
+        internal readonly string EnemyTagAtLaunch;
+        internal Entity Caster => GameManager.GetEntityByRuntimeId(CasterId);
+        internal ProjectileSource(Entity caster)
+        {
+            CasterId = caster?.RuntimeId ?? 0;
+            EnemyTagAtLaunch = SkillTargetSelection.EnemyTag(caster);
+        }
+    }
+
     [Serializable]
     public sealed class SkillProjectile
     {
@@ -93,13 +124,15 @@ namespace SoftKitty
         public Relation hitRelation;
         public List<UnitTagQuery> hitTagConditions = new List<UnitTagQuery>();
 
-        public bool MatchesHitFilter(Entity source, Entity candidate)
+        public bool MatchesHitFilter(Entity source, Entity candidate) =>
+            MatchesHitFilter(candidate, SkillTargetSelection.EnemyTag(source));
+
+        private bool MatchesHitFilter(Entity candidate, string enemy)
         {
             if (candidate == null) return false;
             if (hitTagMode == TagMatch.Legacy) return hitTags != null && candidate.hasMatchingTag(hitTags);
             if (hitRelation != Relation.Any)
             {
-                string enemy = SkillTargetSelection.EnemyTag(source);
                 if (enemy == null) return false;
                 if (hitRelation == Relation.Enemy ? !candidate.hasMatchingTag(enemy) :
                     SkillTargetSelection.EnemyTag(candidate) != enemy) return false;
@@ -132,43 +165,46 @@ namespace SoftKitty
         internal readonly struct HitQuery
         {
             internal readonly PhysicsScene physics;
-            private readonly Entity caster, aimed;
-            private readonly EntityComponent aimActor;
+            private readonly ProjectileSource source;
+            private readonly SkillEntityHandle aimed;
             private readonly SkillProjectile projectile;
-            private readonly HashSet<Entity> visited;
+            private readonly HashSet<ulong> visited;
             internal readonly bool designated;
             private readonly bool enemiesOnly;
             private readonly Predicate<Entity> accepts;
             private readonly string enemyTag;
 
-            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<Entity> visited = null, bool enemiesOnly = false, Predicate<Entity> accepts = null)
+            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<ulong> visited = null, bool enemiesOnly = false, Predicate<Entity> accepts = null)
+                : this(shot, new ProjectileSource(source), new SkillEntityHandle(aimActor), physics, visited, enemiesOnly, accepts) { }
+
+            internal HitQuery(SkillProjectile shot, ProjectileSource source, SkillEntityHandle aimed, PhysicsScene physics,
+                HashSet<ulong> visited, bool enemiesOnly = false, Predicate<Entity> accepts = null)
             {
                 this.physics = physics;
                 this.visited = visited;
                 this.accepts = accepts;
-                caster = source;
-                this.aimActor = aimActor;
-                aimed = aimActor ? aimActor.mData : null;
+                this.source = source;
+                this.aimed = aimed;
                 this.enemiesOnly = enemiesOnly || (shot != null && (shot.IsDirectional || shot.pierce) && shot.hitRecipients == HitRecipients.DesignatedTarget);
-                enemyTag = this.enemiesOnly ? SkillTargetSelection.EnemyTag(source) : null;
+                enemyTag = source.EnemyTagAtLaunch;
                 designated = !this.enemiesOnly && (shot == null || shot.hitRecipients == HitRecipients.DesignatedTarget);
                 projectile = shot;
             }
 
-            internal bool AimIsLive => aimActor && aimActor.mData == aimed && IsLive(aimActor);
+            internal bool AimIsLive => IsLive(aimed.Actor);
 
             internal EntityComponent Eligible(Collider collider)
             {
                 if (!collider || !collider.TryGetComponent<DamageReciever>(out var receiver) ||
                     !receiver.isActiveAndEnabled || !receiver.Enable) return null;
                 var actor = receiver.Entity;
-                if (!actor || (designated && (actor != aimActor || actor.mData != aimed))) return null;
+                if (!actor || (designated && !aimed.Matches(actor))) return null;
                 var entity = actor.mData;
-                if (entity == null || (visited != null && visited.Contains(entity)) || (accepts != null && !accepts(entity))) return null;
-                if (!designated && (entity == caster || enemiesOnly && (enemyTag == null || !entity.hasMatchingTag(enemyTag)))) return null;
+                if (entity == null || (visited != null && visited.Contains(entity.RuntimeId)) || (accepts != null && !accepts(entity))) return null;
+                if (!designated && (entity.RuntimeId == source.CasterId || enemiesOnly && (enemyTag == null || !entity.hasMatchingTag(enemyTag)))) return null;
                 bool legacyFilteredContact = !designated && !enemiesOnly;
                 if (projectile != null && (legacyFilteredContact || projectile.hitTagMode != TagMatch.Legacy) &&
-                    !projectile.MatchesHitFilter(caster, entity)) return null;
+                    !projectile.MatchesHitFilter(entity, source.Caster is Entity current ? SkillTargetSelection.EnemyTag(current) : enemyTag)) return null;
                 return IsLive(actor) ? actor : null;
             }
         }
