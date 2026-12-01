@@ -10,7 +10,7 @@ namespace SoftKitty
     public partial class SkillWorkbench
     {
         private static string BattleTargetDefault => SkillTargetRule.DistanceDefault
-            ? "通用默认 · " + SkillTargetRule.DistanceDefault.name : "缺少通用选目标规则";
+            ? "通用规则：" + SkillTargetRule.DistanceDefault.name : "通用规则（缺少选目标资源）";
 
         // Branches forward the incoming entities. Selection only replaces SelectedTarget.
         // Contact and settlement events start a new context with the victim as Target.
@@ -36,10 +36,10 @@ namespace SoftKitty
                 if (!visited.Add(parent)) continue;
                 if (parent is Root)
                 {
-                    available |= !selected && !next && !skill.castWithoutTarget && skill.EffectiveTargetRule;
+                    available |= !selected && !next && skill.CastSelection != null;
                     descriptions.Add(next ? "施法入口尚未发生投射物命中，无法取得命中名单的下一人" :
                         selected ? "这条施法入口没有执行「选择目标」动作" : skill.castWithoutTarget ? "直接出招，本次没有主目标" :
-                        skill.primaryTargetRule ? "「" + skill.primaryTargetRule.name + "」选出的第一人" : BattleTargetDefault);
+                        skill.useLocalCastRule || skill.primaryTargetRule ? "「" + skill.CastSelectionName + "」选出的第一人" : BattleTargetDefault);
                 }
                 else if (parent is Action action && action.ClassName == "SelectTarget" && selected)
                 {
@@ -343,16 +343,78 @@ namespace SoftKitty
 
         // Choosing a source is an editor-only draft until an asset has been assigned.
         private Action pendingSharedTargetRule;
+        private GraphObject pendingSharedCastRule;
         private const string SharedTargetRuleLabel = "共用规则 Asset";
+
+        private sealed class CastRuleDropdown : UnityEditor.IMGUI.Controls.AdvancedDropdown
+        {
+            private readonly string[] options;
+            private readonly System.Action<int> choose;
+            public CastRuleDropdown(string[] options, System.Action<int> choose)
+                : base(new UnityEditor.IMGUI.Controls.AdvancedDropdownState())
+            {
+                this.options = options;
+                this.choose = choose;
+                minimumSize = new Vector2(220, 134);
+            }
+            protected override UnityEditor.IMGUI.Controls.AdvancedDropdownItem BuildRoot()
+            {
+                var root = new UnityEditor.IMGUI.Controls.AdvancedDropdownItem("施法选目标规则");
+                for (int i = 0; i < options.Length; i++)
+                    root.AddChild(new UnityEditor.IMGUI.Controls.AdvancedDropdownItem(options[i]) { id = i });
+                return root;
+            }
+            protected override void ItemSelected(UnityEditor.IMGUI.Controls.AdvancedDropdownItem item) => choose(item.id);
+        }
+
+        private void DrawCastRuleSource(SkillTargetRule current, System.Action<SkillTargetRule> select)
+        {
+            bool local = graph.useLocalCastRule;
+            bool pending = pendingSharedCastRule == graph;
+            int source = pending || (current && !local) ? 2 : local ? 1 : 0;
+            void Choose(int choice)
+            {
+                if (choice == source) return;
+                pendingSharedCastRule = null;
+                if (choice == 0) select(null);
+                else if (choice == 2)
+                {
+                    if (current) select(current);
+                    else pendingSharedCastRule = graph;
+                }
+                else Change(() =>
+                {
+                    graph.localCastRule ??= new SkillTargetSelection {
+                        sceneEnemies = true, maxTargets = graph.CastTargetLimit,
+                        filters = new List<TargetFilter> { new TargetAlive() },
+                        priorities = new List<TargetPriority> { new TargetNearest() }
+                    };
+                    graph.useLocalCastRule = true;
+                });
+                Repaint();
+            }
+            var choices = new[] { BattleTargetDefault, "本技能规则", SharedTargetRuleLabel };
+            using (new SkillFieldHelp.Row("施法选目标规则", "通用规则跟随工程默认设置。本技能规则直接编辑本招的候选范围、筛选和排序。"))
+            {
+                var rect = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent("施法选目标规则"));
+                if (EditorGUI.DropdownButton(rect, new GUIContent(choices[source]), FocusType.Keyboard))
+                    new CastRuleDropdown(choices, Choose).Show(rect);
+            }
+            if (source != 2) return;
+            var shown = local ? null : current;
+            var picked = (SkillTargetRule)SkillFieldHelp.ObjectField("选目标规则 Asset", shown, typeof(SkillTargetRule), false,
+                "选择或拖入共用规则后，技能才按该规则重新选人。");
+            if (picked != shown) select(picked);
+            var preset = SkillTargetRule.DistanceDefault;
+            if (preset && preset != shown && GUILayout.Button("使用「" + preset.name + "」")) select(preset);
+        }
 
         private void DrawTargetRulePicker(SkillTargetRule current, System.Action<SkillTargetRule> select, Action node)
         {
-            var label = node == null ? "施法选目标规则" : "规则来源";
-            var local = node == null ? BattleTargetDefault : "本节点规则";
-            bool shared = node != null && (current || pendingSharedTargetRule == node);
-            string caption = node == null && current ? current.name : shared ? SharedTargetRuleLabel : local;
-            var help = node == null ? "施法前筛选目标并排序。使用默认规则时，人数上限在本技能填写。" :
-                "动作执行时使用此规则选人。选用共用资源会保留节点内的设置，切回本节点规则后继续生效。";
+            const string label = "规则来源", local = "本节点规则";
+            bool shared = current || pendingSharedTargetRule == node;
+            string caption = shared ? SharedTargetRuleLabel : local;
+            const string help = "动作执行时使用此规则选人。选用共用资源会保留节点内的设置，切回本节点规则后继续生效。";
             using (new SkillFieldHelp.Row(label, help))
             {
                 var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
@@ -377,8 +439,7 @@ namespace SoftKitty
                         if (current) select(null);
                         Repaint();
                     });
-                    if (node != null)
-                        menu.AddItem(new GUIContent(SharedTargetRuleLabel), shared, () =>
+                    menu.AddItem(new GUIContent(SharedTargetRuleLabel), shared, () =>
                         {
                             pendingSharedTargetRule = current ? null : node;
                             Repaint();
@@ -393,7 +454,7 @@ namespace SoftKitty
                         foreach (var rule in group)
                         {
                             string item = duplicate ? AssetDatabase.GetAssetPath(rule) : rule.name;
-                            if (node != null) item = "快速引用/" + item;
+                            item = "快速引用/" + item;
                             menu.AddItem(new GUIContent(item), rule == current, () => select(rule));
                         }
                     }
@@ -402,9 +463,10 @@ namespace SoftKitty
             }
             if (shared)
             {
-                var picked = (SkillTargetRule)SkillFieldHelp.ObjectField("选目标规则 Asset", current, typeof(SkillTargetRule), false,
+                var shown = current;
+                var picked = (SkillTargetRule)SkillFieldHelp.ObjectField("选目标规则 Asset", shown, typeof(SkillTargetRule), false,
                     "拖入规则，或点右侧圆点选择已有的 SkillTargetRule。绑定后可查看生效的筛选和排序。");
-                if (picked != current) select(picked);
+                if (picked != shown) select(picked);
             }
         }
 
@@ -414,14 +476,20 @@ namespace SoftKitty
             var current = entry ? graph.primaryTargetRule : node.selectionRuleAsset;
             void BindRule(SkillTargetRule value) => Change(() =>
             {
-                if (entry) graph.primaryTargetRule = value;
+                if (entry)
+                {
+                    pendingSharedCastRule = null;
+                    graph.useLocalCastRule = false;
+                    graph.primaryTargetRule = value;
+                }
                 else
                 {
                     pendingSharedTargetRule = null;
                     node.selectionRuleAsset = value;
                 }
             });
-            DrawTargetRulePicker(current, BindRule, node);
+            if (entry) DrawCastRuleSource(current, BindRule);
+            else DrawTargetRulePicker(current, BindRule, node);
             current = entry ? graph.primaryTargetRule : node.selectionRuleAsset;
             if (!entry && !current && pendingSharedTargetRule == node)
             {
@@ -429,6 +497,21 @@ namespace SoftKitty
                 return;
             }
             var ruleAsset = entry ? graph.EffectiveTargetRule : current;
+            if (entry && pendingSharedCastRule == graph && !current)
+            {
+                EditorGUILayout.HelpBox("请选择共用 Asset。绑定前仍使用" + (graph.useLocalCastRule ? "本技能规则。" : BattleTargetDefault + "。"), MessageType.Info);
+                return;
+            }
+            if (entry && graph.useLocalCastRule)
+            {
+                using (var serialized = new SerializedObject(graph))
+                {
+                    DrawRuleSettings(graph.localCastRule, serialized.FindProperty("localCastRule"), Change, castEntry: true);
+                    serialized.ApplyModifiedProperties();
+                }
+                EditorGUILayout.LabelField("排序后的第 1 人是主目标。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
+                return;
+            }
             if (entry && ruleAsset && ruleAsset.settings != null)
             {
                 EditorGUILayout.LabelField($"本次施法最多选 {graph.CastTargetLimit} 人，排序后的第 1 人是主目标。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
@@ -461,7 +544,7 @@ namespace SoftKitty
             if (entry && !current)
             {
                 int limit = Mathf.Max(1, SkillFieldHelp.DelayedIntField("最多选几个", graph.CastTargetLimit,
-                    "通用规则先将合格目标排序，再取前几人。填 1 只取最近的一人，填 2 取最近的两人。"));
+                    "从通用规则排序后的名单中取前几人，第一个是主目标。"));
                 if (limit != graph.CastTargetLimit) Change(() => graph.castTargetLimit = limit);
             }
             else if (!entry) EditorGUILayout.LabelField("最多选几个", rule.Limit.ToString());
@@ -488,13 +571,13 @@ namespace SoftKitty
             EditorGUILayout.LabelField(action.ClassName == "SelectTarget" ? "无候选目标时，本分支结束。" : "每个入选角色播放一次表现。无人入选时跳过表现。", EditorStyles.wordWrappedMiniLabel);
         }
 
-        internal static void DrawRuleSettings(SkillTargetSelection rules, SerializedProperty config, System.Action<System.Action> change)
+        internal static void DrawRuleSettings(SkillTargetSelection rules, SerializedProperty config, System.Action<System.Action> change, bool castEntry = false)
         {
             int limit = Mathf.Max(1, SkillFieldHelp.DelayedIntField("最多选几个", rules.Limit,
                 "先筛选，再排序，最后取前几人。用在技能入口时第一人是主目标。用在「选择目标」动作时，对每个入选角色执行一次后续动作。"));
             if (limit != rules.Limit) change(() => rules.maxTargets = limit);
             var pool = SkillFieldHelp.Popup("候选范围", rules.sceneEnemies ? 1 : 0,
-                new[] { "本次施法目标名单", "当前场景敌方实体" },
+                new[] { castEntry ? "战斗传入的目标名单" : "本次施法目标名单", "当前场景敌方实体" },
                 "当前场景用施法者的 friendly / hostile 标签识别对方。投射物接触后距离从接触点计算，其他情况从施法者计算。");
             if ((pool == 1) != rules.sceneEnemies) change(() => rules.sceneEnemies = pool == 1);
             DrawRuleList("筛选条件 · 全部满足（AND）", rules.filters, config.FindPropertyRelative("filters"), false, change);

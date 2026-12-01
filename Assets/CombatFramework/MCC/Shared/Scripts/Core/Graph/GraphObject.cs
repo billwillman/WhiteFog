@@ -56,9 +56,13 @@ namespace SoftKitty
         [HideInInspector] public bool previewAsOpponent;
         [Min(1)] public int castTargetLimit = 1;
         public SkillTargetRule primaryTargetRule;
+        [HideInInspector] public bool useLocalCastRule;
+        [HideInInspector, SerializeReference] public SkillTargetSelection localCastRule;
         public bool castWithoutTarget;
-        public SkillTargetRule EffectiveTargetRule => castWithoutTarget ? null : primaryTargetRule ? primaryTargetRule : SkillTargetRule.DistanceDefault;
-        public int CastTargetLimit => castWithoutTarget ? 0 : primaryTargetRule ? primaryTargetRule.settings?.Limit ?? 1 : Mathf.Max(1, castTargetLimit);
+        public SkillTargetRule EffectiveTargetRule => castWithoutTarget || useLocalCastRule ? null : primaryTargetRule ? primaryTargetRule : SkillTargetRule.DistanceDefault;
+        public SkillTargetSelection CastSelection => castWithoutTarget ? null : useLocalCastRule ? localCastRule : EffectiveTargetRule?.settings;
+        public string CastSelectionName => useLocalCastRule ? "本技能规则" : EffectiveTargetRule ? EffectiveTargetRule.name : "缺少选目标规则";
+        public int CastTargetLimit => castWithoutTarget ? 0 : useLocalCastRule || primaryTargetRule ? CastSelection?.Limit ?? 1 : Mathf.Max(1, castTargetLimit);
         public bool autoSave = false;
         [HideInInspector]
         public List<Sprite> NodeIconSprites = new List<Sprite>();//0-Root 1-Node 2-Logic 3-Math 4-Variable 5-Entity

@@ -275,8 +275,8 @@ namespace SoftKitty
             if (free)
             {
                 EditorGUILayout.LabelField("本次施法名单为空，没有主目标。空场也能出招。", EditorStyles.wordWrappedLabel);
-                if (graph.primaryTargetRule || graph.castTargetLimit != 1)
-                    EditorGUILayout.LabelField("已存选目标配置", (graph.primaryTargetRule ? graph.primaryTargetRule.name : "默认规则 · 上限 " + graph.castTargetLimit) + "（选目标出招时生效）");
+                if (graph.useLocalCastRule || graph.primaryTargetRule || graph.castTargetLimit != 1)
+                    EditorGUILayout.LabelField("已存选目标配置", (graph.useLocalCastRule ? "本技能规则" : graph.primaryTargetRule ? graph.primaryTargetRule.name : "默认规则 · 上限 " + graph.castTargetLimit) + "（选目标出招时生效）");
             }
             else DrawRuleReference();
             using (new EditorGUILayout.HorizontalScope())
@@ -1246,12 +1246,12 @@ namespace SoftKitty
             }
             EditorGUILayout.LabelField("试放对象", EditorStyles.boldLabel);
             dealer = (EntityComponent)SkillFieldHelp.ObjectField("施法者（谁出招）", dealer, typeof(EntityComponent), true, "从 Hierarchy 把出招角色拖到这里。该角色须有 MCC 的 EntityComponent。");
-            var rule = graph.EffectiveTargetRule;
-            bool usesRoster = rule && rule.settings != null && (!rule.settings.sceneEnemies || rule.settings.priorities.Any(p => p is TargetListOrder));
+            var rule = graph.CastSelection;
+            bool usesRoster = rule != null && (!rule.sceneEnemies || rule.priorities.Any(p => p is TargetListOrder));
             if (usesRoster)
                 target = (EntityComponent)SkillFieldHelp.ObjectField("候选名单第 1 人", target, typeof(EntityComponent), true,
                     "从 Hierarchy 拖入候选角色。技能会按「施法选目标规则」筛选和排序。");
-            else if (rule) EditorGUILayout.LabelField("自动选目标", rule.name);
+            else if (rule != null) EditorGUILayout.LabelField("自动选目标", graph.CastSelectionName);
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
             if (usesRoster && GUILayout.Button("添加候选人")) sceneExtraTargets.Add(null);
             for (int i = 0; usesRoster && i < sceneExtraTargets.Count; i++)
@@ -1270,7 +1270,7 @@ namespace SoftKitty
             string prerequisite = !Application.isPlaying ? "进入 Play 后可以用当前场景的角色试放。"
                 : EditorApplication.isPaused ? "继续播放后可以试放。"
                 : !dealer ? "请指定场景中的施法者。"
-                : !graph.castWithoutTarget && !rule ? "请先绑定施法选目标规则。"
+                : !graph.castWithoutTarget && rule == null ? "请先配置施法选目标规则。"
                 : executor && executor.mGraph != graph ? "所选组件使用另一张技能图。请选择匹配的组件，或清空该项使用临时组件。"
                 : executor && !executor.inited ? "等待所选伤害执行组件初始化。" : null;
             if (prerequisite != null) EditorGUILayout.HelpBox(prerequisite, MessageType.Info);

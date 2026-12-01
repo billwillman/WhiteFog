@@ -104,8 +104,8 @@ public static class LocalBattleSkillExport
         if (!source || source.sourceId <= 0) throw new InvalidDataException("请选择有原作 ID 的技能图。");
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
             enemyModel = source.previewEnemy ? source.previewEnemy.name : "" };
-        if (source.EffectiveTargetRule && source.EffectiveTargetRule.settings.filters.Any(f => f is TargetUnitTag))
-            pkg.castRule = ExportQuery(source.EffectiveTargetRule.settings, source.CastTargetLimit);
+        if (source.CastSelection is SkillTargetSelection castRule)
+            pkg.castRule = ExportQuery(castRule, source.CastTargetLimit);
         Compile(pkg, source);
         var folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), GameSkillPaths.Current.battleOutput, "skills");
         Directory.CreateDirectory(folder);

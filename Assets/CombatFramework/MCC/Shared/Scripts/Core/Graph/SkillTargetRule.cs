@@ -42,14 +42,14 @@ namespace SoftKitty
         {
             if (!skill || dealer == null) return default;
             if (skill.castWithoutTarget) return new SkillCastTargets(skill, dealer, null, new List<Entity>());
-            var rule = skill.EffectiveTargetRule;
-            if (!rule || rule.settings == null) return default;
+            var rule = skill.CastSelection;
+            if (rule == null) return default;
             var roster = new List<Entity>();
             if (supplied != null) roster.Add(supplied);
             if (additional != null)
                 foreach (var candidate in additional)
                     if (candidate != null && !roster.Contains(candidate)) roster.Add(candidate);
-            var chosen = rule.settings.PickForCast(dealer, roster, skill.CastTargetLimit);
+            var chosen = rule.PickForCast(dealer, roster, skill.CastTargetLimit);
             return chosen != null && chosen.Count > 0 ? new SkillCastTargets(skill, dealer, chosen[0], chosen) : default;
         }
     }

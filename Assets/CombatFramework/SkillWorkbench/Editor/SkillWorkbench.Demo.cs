@@ -598,10 +598,10 @@ namespace SoftKitty
 
         private static bool CastActors(GraphObject skill, EntityComponent caster, EntityComponent receiver, SkillCastTargets targets, int skillLevel, out string info, CombatDamage damage = null, float previewHitDamage = 10f, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
         {
-            if (!skill.castWithoutTarget && !skill.EffectiveTargetRule)
+            if (!skill.castWithoutTarget && skill.CastSelection == null)
             { info = "技能缺少可用的选目标规则。"; return false; }
             if (!skill.castWithoutTarget && targets.Primary == null)
-            { info = "「" + skill.EffectiveTargetRule.name + "」没有选到符合条件的角色，本次未施放。"; return false; }
+            { info = "「" + skill.CastSelectionName + "」没有选到符合条件的角色，本次未施放。"; return false; }
             if (!caster || !caster.isActiveAndEnabled || !caster.AvailableForInteraction ||
                 (!skill.castWithoutTarget && (!receiver || !receiver.isActiveAndEnabled || !receiver.AvailableForInteraction)))
             { info = "施放者或目标不可交互，请检查实体数据和存活状态。"; return false; }

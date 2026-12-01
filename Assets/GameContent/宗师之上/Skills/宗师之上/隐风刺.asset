@@ -1717,6 +1717,7 @@ MonoBehaviour:
   previewAsOpponent: 0
   castTargetLimit: 2
   primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
   castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites:
