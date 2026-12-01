@@ -26,7 +26,13 @@ namespace NsLib.ResMgr {
     }
 
 
+    // Optional so existing listeners that only bind UI assets keep their original contract.
+    public interface IAudioClipLoaderAsyncListener : IBaseResLoaderAsyncListener {
+        bool _OnAudioClipLoaded(AudioClip clip, ulong subID);
+    }
+
     public class ListenerLoaderNode: NoLockPoolNode<ListenerLoaderNode> {
+        internal List<Action<UnityEngine.Object>> AssetCallbacks;
         
 		public ulong SubID {
             get;
@@ -70,6 +76,7 @@ namespace NsLib.ResMgr {
         }
 
         protected override void OnFree() {
+            AssetCallbacks = null;
             SubID = 0;
             obj = null;
 			isMatInst = false;
@@ -157,6 +164,20 @@ namespace NsLib.ResMgr {
 				, ResourceCacheType.rctRefAdd, loadPriority
 			);
 		}
+
+        public bool LoadAudioClipAsync(string fileName, IAudioClipLoaderAsyncListener listener, ulong subID, int loadPriority = 0) {
+            if (listener == null || string.IsNullOrEmpty(fileName)) return false;
+            int uuid = listener.UUID;
+            return ResourceMgr.Instance.LoadAudioClipAsync(fileName, (_, done, clip) => {
+                if (!done) return;
+                m_ListernMap.TryGetValue(uuid, out var current);
+                if (!clip) {
+                    current?._OnLoadFail(subID);
+                } else if (!(current is IAudioClipLoaderAsyncListener owner) || !owner._OnAudioClipLoaded(clip, subID)) {
+                    ResourceMgr.Instance.DestroyObject(clip);
+                }
+            }, ResourceCacheType.rctRefAdd, loadPriority);
+        }
 
         public bool LoadTextAssetAsync(string fileName, IBaseResLoaderAsyncListener listener, ulong subID, int loadPriority = 0) {
             if (listener == null || string.IsNullOrEmpty(fileName))
