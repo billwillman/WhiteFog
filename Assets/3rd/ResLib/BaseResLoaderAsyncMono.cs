@@ -31,13 +31,11 @@ using NsLib.ResMgr;
     }
 
     //[XLua.LuaCallCSharp]
-    public class BaseResLoaderAsyncMono : BaseResLoader, IAudioClipLoaderAsyncListener {
+    public class BaseResLoaderAsyncMono : BaseResLoader, IBaseResLoaderAsyncListener {
         private bool m_IsAppQuit = false;
         private static int m_GlobalUUID = 0;
         private int m_UUID = 0;
         private short m_GlobalSubID = 0;
-        private ulong assetRequestSequence;
-        private uint assetLifetime;
 
         private LinkedList<INoLockPoolNode<ListenerLoaderNode>> m_LoadingList = null;
 
@@ -46,18 +44,16 @@ using NsLib.ResMgr;
         }
 
 		protected bool AddLoadingNode(string fileName, ulong subID, UnityEngine.Object obj, bool isMatInst, string resName = "", string tag = "") {
-            return TrackLoadingNode(fileName, subID, obj, isMatInst, resName, tag) != null;
-        }
-
-        private ListenerLoaderNode TrackLoadingNode(string fileName, ulong subID, UnityEngine.Object obj, bool isMatInst, string resName, string tag) {
-            if (obj == null) return null;
-            var node = ListenerLoaderNode.CreateNode(fileName, subID, obj, isMatInst, resName, tag);
+            if (obj == null)
+                return false;
+			var node = ListenerLoaderNode.CreateNode(fileName, subID, obj, isMatInst, resName, tag);
             if (node != null) {
                 if (m_LoadingList == null)
                     m_LoadingList = new LinkedList<INoLockPoolNode<ListenerLoaderNode>>();
                 m_LoadingList.AddLast(node.PPoolNode);
+                return true;
             }
-            return node;
+            return false;
         }
 
         protected virtual void Awake() {
@@ -75,7 +71,6 @@ using NsLib.ResMgr;
 
 		public override void ClearAllResources()
 		{
-            ++assetLifetime;
 			if (!m_IsAppQuit) {
 				var mgr = BaseResLoaderAsyncMgr.GetInstance();
 				if (mgr != null)
@@ -116,7 +111,7 @@ using NsLib.ResMgr;
                     var n = node.Value as ListenerLoaderNode;
 					ulong ID = n.SubID;
                     
-                    if (n.AssetCallbacks != null ? n.obj && n.obj.GetInstanceID() == subID : GetIntSubID(ID) == subID) {
+                    if (GetIntSubID(ID) == subID) {
                         n.Dispose();
                         ret = true;
                     }
@@ -158,11 +153,6 @@ using NsLib.ResMgr;
 
 		public void _OnLoadFail (ulong subID)
 		{
-            var type = GetSubType(subID);
-            if (type == BaseResLoaderAsyncType.AudioClipAsset || type == BaseResLoaderAsyncType.PrefabAsset) {
-                CompleteAssetRequest<UnityEngine.Object>(null, subID);
-                return;
-            }
 			bool isMatInst;
 			string resName, tag;
 			RemoveSubID (subID, out isMatInst, out resName, out tag);
@@ -270,15 +260,12 @@ using NsLib.ResMgr;
             if (mgr == null) return false;
             // A pooled owner may start a new request after ClearAllResources unregistered it.
             mgr.RegListener(this);
-            // Keep the legacy type bits and give owned requests 48 serial bits. An old completion
-            // must not match a later request for the same file after the owner was cleared.
-            ulong serial = ++assetRequestSequence;
-            ulong id = (serial & uint.MaxValue) | ((ulong)type << 32) | ((serial >> 32) << 48);
-            var node = TrackLoadingNode(fileName, id, this, false, "", "");
+            if (ReMake(fileName, this, type, false, out ulong id, isRemoveExists: false) != 1) return false;
+            var node = (ListenerLoaderNode)m_LoadingList.Last.Value;
             node.AssetCallbacks = new List<System.Action<UnityEngine.Object>> { callback };
             bool started = type == BaseResLoaderAsyncType.PrefabAsset
-                ? mgr.LoadPrefabAsync(fileName, this, id, priority)
-                : mgr.LoadAudioClipAsync(fileName, this, id, priority);
+                ? mgr.LoadPrefabAsync(fileName, this, id, priority, node)
+                : mgr.LoadAudioClipAsync(fileName, this, id, priority, node);
             if (!started) RemoveSubID(id, out _, out _, out _);
             return started;
         }
@@ -288,14 +275,12 @@ using NsLib.ResMgr;
             foreach (ListenerLoaderNode pending in m_LoadingList) {
                 if (pending.SubID != id) continue;
                 var callbacks = pending.AssetCallbacks;
-                pending.Dispose();
-                uint lifetime = assetLifetime;
                 if (asset) SetResource(asset.GetInstanceID(), asset, typeof(T));
-                foreach (var callback in callbacks) {
-                    if (!this || lifetime != assetLifetime) break;
-                    try { callback(asset); }
+                for (int i = 0; this && pending.AssetCallbacks == callbacks && i < callbacks.Count; ++i) {
+                    try { callbacks[i](asset); }
                     catch (System.Exception error) { Debug.LogException(error, this); }
                 }
+                if (pending.AssetCallbacks == callbacks) pending.Dispose();
                 return true;
             }
             return false;

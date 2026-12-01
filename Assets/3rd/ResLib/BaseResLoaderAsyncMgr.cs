@@ -19,17 +19,13 @@ namespace NsLib.ResMgr {
         bool _OnTextLoaded(TextAsset target, ulong subID);
 		bool _OnMaterialLoaded (Material target, ulong subID);
 		bool _OnPrefabLoaded (GameObject target, ulong subID);
+        bool _OnAudioClipLoaded(AudioClip clip, ulong subID);
         bool _OnScriptObjectLoaded(ScriptableObject target, ulong subID);
 
 
         void _OnLoadFail (ulong subID);
     }
 
-
-    // Optional so existing listeners that only bind UI assets keep their original contract.
-    public interface IAudioClipLoaderAsyncListener : IBaseResLoaderAsyncListener {
-        bool _OnAudioClipLoaded(AudioClip clip, ulong subID);
-    }
 
     public class ListenerLoaderNode: NoLockPoolNode<ListenerLoaderNode> {
         internal List<Action<UnityEngine.Object>> AssetCallbacks;
@@ -76,6 +72,7 @@ namespace NsLib.ResMgr {
         }
 
         protected override void OnFree() {
+            AssetCallbacks?.Clear();
             AssetCallbacks = null;
             SubID = 0;
             obj = null;
@@ -135,48 +132,42 @@ namespace NsLib.ResMgr {
 			);
 		}
 
-		public bool LoadPrefabAsync(string fileName, IBaseResLoaderAsyncListener listener, ulong subID, int loadPriority = 0)
-		{
-			if (listener == null || string.IsNullOrEmpty(fileName))
-				return false;
-			int uuid = listener.UUID;
-			listener = null;
+        public bool LoadPrefabAsync(string fileName, IBaseResLoaderAsyncListener listener, ulong subID, int loadPriority = 0) {
+            return LoadPrefabAsync(fileName, listener, subID, loadPriority, null);
+        }
 
-			return ResourceMgr.Instance.LoadPrefabAsync (fileName,
-				(float process, bool isDone, GameObject target) => {
-					if (isDone) {
-						if (target != null) {
-							IBaseResLoaderAsyncListener listen;
-
-							if (m_ListernMap.TryGetValue(uuid, out listen) && listen != null) {
-								if (!listen._OnPrefabLoaded(target, subID))
-									ResourceMgr.Instance.DestroyObject(target);
-							} else {
-								ResourceMgr.Instance.DestroyObject(target);
-							}
-						} else {
-							IBaseResLoaderAsyncListener listen;
-							if (m_ListernMap.TryGetValue(uuid, out listen) && listen != null)
-								listen._OnLoadFail(subID);
-						}
-					}
-				}
-				, ResourceCacheType.rctRefAdd, loadPriority
-			);
-		}
-
-        public bool LoadAudioClipAsync(string fileName, IAudioClipLoaderAsyncListener listener, ulong subID, int loadPriority = 0) {
+        internal bool LoadPrefabAsync(string fileName, IBaseResLoaderAsyncListener listener, ulong subID, int loadPriority, ListenerLoaderNode request) {
             if (listener == null || string.IsNullOrEmpty(fileName)) return false;
-            int uuid = listener.UUID;
-            return ResourceMgr.Instance.LoadAudioClipAsync(fileName, (_, done, clip) => {
+            return ResourceMgr.Instance.LoadPrefabAsync(fileName,
+                AssetResult<GameObject>(listener.UUID, subID, request, (owner, prefab, id) => owner._OnPrefabLoaded(prefab, id)),
+                ResourceCacheType.rctRefAdd, loadPriority);
+        }
+
+        public bool LoadAudioClipAsync(string fileName, IBaseResLoaderAsyncListener listener, ulong subID, int loadPriority = 0) {
+            return LoadAudioClipAsync(fileName, listener, subID, loadPriority, null);
+        }
+
+        internal bool LoadAudioClipAsync(string fileName, IBaseResLoaderAsyncListener listener, ulong subID, int loadPriority, ListenerLoaderNode request) {
+            if (listener == null || string.IsNullOrEmpty(fileName)) return false;
+            return ResourceMgr.Instance.LoadAudioClipAsync(fileName,
+                AssetResult<AudioClip>(listener.UUID, subID, request, (owner, clip, id) => owner._OnAudioClipLoaded(clip, id)),
+                ResourceCacheType.rctRefAdd, loadPriority);
+        }
+
+        private Action<float, bool, T> AssetResult<T>(int uuid, ulong subID, ListenerLoaderNode request,
+            Func<IBaseResLoaderAsyncListener, T, ulong, bool> notify) where T : UnityEngine.Object {
+            var callbacks = request?.AssetCallbacks;
+            return (_, done, asset) => {
                 if (!done) return;
-                m_ListernMap.TryGetValue(uuid, out var current);
-                if (!clip) {
-                    current?._OnLoadFail(subID);
-                } else if (!(current is IAudioClipLoaderAsyncListener owner) || !owner._OnAudioClipLoaded(clip, subID)) {
-                    ResourceMgr.Instance.DestroyObject(clip);
+                if (request?.AssetCallbacks == callbacks && m_ListernMap.TryGetValue(uuid, out var owner)) {
+                    if (!asset && request == null) {
+                        owner._OnLoadFail(subID);
+                        return;
+                    }
+                    if (notify(owner, asset, subID)) return;
                 }
-            }, ResourceCacheType.rctRefAdd, loadPriority);
+                if (asset) ResourceMgr.Instance.DestroyObject(asset);
+            };
         }
 
         public bool LoadTextAssetAsync(string fileName, IBaseResLoaderAsyncListener listener, ulong subID, int loadPriority = 0) {
