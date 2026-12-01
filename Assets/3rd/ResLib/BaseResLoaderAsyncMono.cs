@@ -230,64 +230,6 @@ using NsLib.ResMgr;
 
         /*----------------------------------- 主动触发异步加载 -------------------------------------------------------------*/
 
-        /// <summary>异步取得 Prefab 原资产。每次请求各回调一次，实例化由调用方决定。</summary>
-        /// <remarks>组件 Awake 后可用。返回 false 表示未受理；已受理的加载失败时回调 null。
-        /// 命中缓存时可能立即回调。清理组件后取消未完成的回调。ClearGameObject 或组件清理时归还持有。</remarks>
-        public bool LoadPrefabAsync(string fileName, System.Action<GameObject> onLoaded, int loadPriority = 0) {
-            return LoadOwnedAsset(fileName, BaseResLoaderAsyncType.PrefabAsset, onLoaded, loadPriority);
-        }
-
-        /// <summary>异步取得 AudioClip。同一宿主可同时请求同一音效，每个播放请求都有独立回调。</summary>
-        /// <remarks>返回值与回调时机同 LoadPrefabAsync。ClearAudioClip 或组件清理时归还持有。</remarks>
-        public bool LoadAudioClipAsync(string fileName, System.Action<AudioClip> onLoaded, int loadPriority = 0) {
-            return LoadOwnedAsset(fileName, BaseResLoaderAsyncType.AudioClipAsset, onLoaded, loadPriority);
-        }
-
-        private bool LoadOwnedAsset<T>(string fileName, BaseResLoaderAsyncType type, System.Action<T> onLoaded, int priority)
-            where T : UnityEngine.Object {
-            if (!this || m_IsAppQuit || m_UUID == 0 || string.IsNullOrEmpty(fileName) || onLoaded == null) return false;
-            System.Action<UnityEngine.Object> callback = asset => onLoaded((T)asset);
-            if (m_LoadingList != null) {
-                foreach (ListenerLoaderNode pending in m_LoadingList) {
-                    if (GetSubType(pending.SubID) == type && pending.fileName == fileName) {
-                        pending.AssetCallbacks.Add(callback);
-                        return true;
-                    }
-                }
-            }
-
-            var mgr = BaseResLoaderAsyncMgr.GetInstance();
-            if (mgr == null) return false;
-            // A pooled owner may start a new request after ClearAllResources unregistered it.
-            mgr.RegListener(this);
-            if (ReMake(fileName, this, type, false, out ulong id, isRemoveExists: false) != 1) return false;
-            var node = (ListenerLoaderNode)m_LoadingList.Last.Value;
-            node.AssetCallbacks = new List<System.Action<UnityEngine.Object>> { callback };
-            bool started = type == BaseResLoaderAsyncType.PrefabAsset
-                ? mgr.LoadPrefabAsync(fileName, this, id, priority, node)
-                : mgr.LoadAudioClipAsync(fileName, this, id, priority, node);
-            if (!started) RemoveSubID(id, out _, out _, out _);
-            return started;
-        }
-
-        private bool CompleteAssetRequest<T>(T asset, ulong id) where T : UnityEngine.Object {
-            if (!this || m_LoadingList == null) return false;
-            foreach (ListenerLoaderNode pending in m_LoadingList) {
-                if (pending.SubID != id) continue;
-                var callbacks = pending.AssetCallbacks;
-                if (asset) SetResource(asset.GetInstanceID(), asset, typeof(T));
-                for (int i = 0; this && pending.AssetCallbacks == callbacks && i < callbacks.Count; ++i) {
-                    try { callbacks[i](asset); }
-                    catch (System.Exception error) { Debug.LogException(error, this); }
-                }
-                if (pending.AssetCallbacks == callbacks) pending.Dispose();
-                return true;
-            }
-            return false;
-        }
-
-        public bool _OnAudioClipLoaded(AudioClip clip, ulong subID) => CompleteAssetRequest(clip, subID);
-
         public bool LoadFairyGUIPackTextAssetAsync(string fileName, MonoBehaviour obj, int loadPriority = 0) {
         if (obj == null)
             return false;
@@ -338,6 +280,34 @@ using NsLib.ResMgr;
             return mgr.LoadFontAsync(fileName, this, id, loadPriority);
         }
 
+        return false;
+    }
+
+    public bool LoadPrefabAsync(string fileName, ICustomLoaderEvent obj, string resName = "", string tag = "", int loadPriority = 0) {
+        if (string.IsNullOrEmpty(fileName) || obj == null || obj.CustomLoaderBehaviour == null)
+            return false;
+        var mgr = BaseResLoaderAsyncMgr.GetInstance();
+        if (mgr == null) return false;
+        ulong id;
+        int rk = ReMake(fileName, obj.CustomLoaderBehaviour, BaseResLoaderAsyncType.PrefabAsset, false, out id, resName, tag);
+        if (rk < 0) return false;
+        if (rk == 0) return true;
+        if (mgr.LoadPrefabAsync(fileName, this, id, loadPriority)) return true;
+        _OnLoadFail(id);
+        return false;
+    }
+
+    public bool LoadAudioClipAsync(string fileName, ICustomLoaderEvent obj, string resName = "", string tag = "", int loadPriority = 0) {
+        if (string.IsNullOrEmpty(fileName) || obj == null || obj.CustomLoaderBehaviour == null)
+            return false;
+        var mgr = BaseResLoaderAsyncMgr.GetInstance();
+        if (mgr == null) return false;
+        ulong id;
+        int rk = ReMake(fileName, obj.CustomLoaderBehaviour, BaseResLoaderAsyncType.AudioClipAsset, false, out id, resName, tag);
+        if (rk < 0) return false;
+        if (rk == 0) return true;
+        if (mgr.LoadAudioClipAsync(fileName, this, id, loadPriority)) return true;
+        _OnLoadFail(id);
         return false;
     }
 
@@ -562,13 +532,16 @@ using NsLib.ResMgr;
 
 		protected virtual bool OnPrefabLoaded(GameObject target, UnityEngine.Object obj, BaseResLoaderAsyncType asyncType, string resName, string tag)
 		{
-			return false;
+            if (!target || asyncType != BaseResLoaderAsyncType.PrefabAsset || !(obj is ICustomLoaderEvent receiver))
+                return false;
+            if (!receiver.OnLoaded(target, asyncType, resName, tag) || !this || !obj)
+                return false;
+            SetResource<GameObject>(obj, target, resName, tag);
+            return true;
 		}
 
 		public bool _OnPrefabLoaded (GameObject target, ulong subID)
 		{
-            if (GetSubType(subID) == BaseResLoaderAsyncType.PrefabAsset)
-                return CompleteAssetRequest(target, subID);
 			bool isMatInst;
 			string resName, tag;
 			UnityEngine.Object obj = RemoveSubID(subID, out isMatInst, out resName, out tag);
@@ -578,6 +551,19 @@ using NsLib.ResMgr;
 			}
 			return obj != null;
 		}
+
+        public bool _OnAudioClipLoaded(AudioClip target, ulong subID) {
+            bool isMatInst;
+            string resName, tag;
+            UnityEngine.Object obj = RemoveSubID(subID, out isMatInst, out resName, out tag);
+            var asyncType = GetSubType(subID);
+            if (!obj || !target || asyncType != BaseResLoaderAsyncType.AudioClipAsset || !(obj is ICustomLoaderEvent receiver))
+                return false;
+            if (!receiver.OnLoaded(target, asyncType, resName, tag) || !this || !obj)
+                return false;
+            SetResource<AudioClip>(obj, target, resName, tag);
+            return true;
+        }
 
         public bool _OnShaderLoaded(Shader target, ulong subID) {
             bool isMatInst;
