@@ -9,7 +9,7 @@ param(
     [Parameter(Mandatory)] [string] $EditorPath,
     [string] $ProjectPath = (Split-Path -Parent $PSScriptRoot),
     [string] $OutputPath = (Join-Path ([IO.Path]::GetTempPath()) 'WhiteFog-SkillRuntimeRegression'),
-    [ValidateNotNullOrEmpty()] [string] $ReplaySkill = 'Assets/Resources/宗师之上/技能/少阳指/少阳指.asset'
+    [ValidateNotNullOrEmpty()] [string] $ReplaySkill = 'Assets/Resources/宗师之上/逻辑资源/技能/少阳指/少阳指.asset'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,7 @@ $output = [IO.Directory]::CreateDirectory($OutputPath).FullName
 $exe = Join-Path $output 'Regression.exe'
 $buildLog = Join-Path $output 'build.log'
 $playerLog = Join-Path $output 'player.log'
-$skill = 'Assets/Resources/宗师之上/技能/破空剑法/破空剑法.asset'
+$skill = 'Assets/Resources/宗师之上/逻辑资源/技能/破空剑法/破空剑法.asset'
 
 # The workbench preview renders to a texture and needs a graphics device in batch mode.
 $previewLog = Join-Path $output 'dual-target-replay.log'

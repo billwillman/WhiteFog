@@ -2,7 +2,18 @@
 
 本记录针对 Unity 基于 MCC 改造后的技能运行时，为后续微信小游戏资源异步化保留设计依据。前提是同一个 Unit 已经进场，有稳定的实体 ID、属性和可见的默认角色，正式外观资源可能在施法途中到齐。策划继续在工作台配置原有动作、挂点、投射物、特效和命中连线。
 
-**总原则：所有战斗逻辑按技能图和战斗时钟同步执行，表现资源允许异步加载。** 发射时创建逻辑投射物，此后持续推进移动和追踪。碰撞、命中分支、扣血、Buff 和打断都在各自的逻辑时刻处理。技能图配置的延迟、多段间隔和命中窗口仍然生效。动画或粒子加载回调只负责显示；资源迟到或失败都不能推迟、重复或跳过已经到期的战斗行为。
+**逻辑资源必须同步取得，表现资源需要加载时必须走异步接口。** 两者按用途划分。以飞剑为例，技能图决定何时发射，投射物配置决定速度和命中盒，实际接触触发伤害结算。剑身、拖尾和声音按这些事件显示或播放。即使剑身还在加载，飞剑也应在原定时刻出发。
+
+## 技能资源如何选择加载接口
+
+| 资源用途 | 典型内容 | 读取时机与接口 |
+| --- | --- | --- |
+| 决定战斗结果的逻辑数据 | 技能图、选目标规则、等级表、伤害公式、Buff 规则、投射物速度与命中盒配置 | 进入依赖它的逻辑前同步取得。MCC 入口使用 `NsLibSkillAssetLoader.Load<T>`。已有 `BaseResLoaderAsyncMono` 的对象可直接使用其基类提供的对应同步接口。必需配置缺失时报告具体资源并停止该次依赖它的执行。 |
+| 播放或显示的资源 | 音效、材质、贴图、模型与特效 Prefab，包括飞剑外观、拖尾、受击粒子 | 住在场景对象上的表现优先使用该对象已有的异步接口，例如 `LoadMaterialAsync`、`LoadMainTextureAsync`。声音可走 NsLib 的 `ResourceMgr.LoadAudioClipAsync`。首帧必须可用的主角动作和模型应在进场前异步备齐并绑定。 |
+
+同一个 Prefab 同时带命中盒和粒子时，需让逻辑宿主及有效碰撞体在发射时就绪，异步加载的外观只挂到该实例上。投射物已经命中、宿主已回池复用或场景已退出时，迟到的回调应丢弃。验收用相同初始状态和随机种子分别模拟表现正常、晚到、失败，逐次核对实际受击者、接触时刻、命中次数、护盾和生命变化。
+
+同步或异步决定何时拿到资源，缓存策略决定由谁持有、何时释放。普通读取 `TextAsset` 使用 `rctNone`。显式整包预加载由 `NsLibSkillAssetLoader.PreloadBundle` 记录并逐项强持有成功的资源，重复预加载同一地址只持有一份。当前整包预加载仍逐项同步读取。首批异步验收聚焦粒子，声音、材质、贴图及表现 Prefab 的各调用点按上表迁移后需分别验收。[MCC 适配器](../Assets/CombatFramework/SkillWorkbench/Runtime/NsLibSkillAssetLoader.cs) · [组件同步接口](../Assets/3rd/ResLib/BaseResLoader.cs) · [组件异步接口](../Assets/3rd/ResLib/BaseResLoaderAsyncMono.cs) · [NsLib 音效加载接口](../Assets/3rd/ResLib/ResourceMgr.cs)
 
 **表现追帧同时对齐位置和内部播放进度。** 事件发生时记录战斗时刻和对应实例。资源就绪后，按“当前战斗时间减去该表现的起始时刻”取得已播时长。仍在飞行的剑光放在投射物当前位置，并把粒子及相关表现动画推进到该时长再继续播。命中火花从实际接触时刻独立计时。切场景、实例失效或表现已经过期时丢弃回调。
 
@@ -42,7 +53,7 @@
 
 讨论中说的“逻辑骨架”，指技能为了计算发射或命中而读取的骨骼、挂点及其当时的位置和朝向。当前实现直接读取 Unit 层级里的 Transform、Animator 播放后的姿态及武器上的 BoxCollider。默认模型可以提供这些数据，也可以和正式 Mesh 共用同一套骨架，无需为角色另外制作一套全身骨架。
 
-以隐风刺为例，投射物配置从 `weapon_r` 取发射位置，从目标的 `vfx_p_hit` 取瞄准位置。骨骼挥剑则需要整个命中窗口里剑刃经过的轨迹。纯数值直接结算可以只用实体、施法 Snap 和目标属性；配置了距离等空间条件时，再读取相应的位置数据。[隐风刺投射物配置](../Assets/Resources/宗师之上/技能/隐风刺/投射物/隐风刺-投射物.asset#L25) · [公式结算](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/FormulaImpactAction.cs#L96)
+以隐风刺为例，投射物配置从 `weapon_r` 取发射位置，从目标的 `vfx_p_hit` 取瞄准位置。骨骼挥剑则需要整个命中窗口里剑刃经过的轨迹。纯数值直接结算可以只用实体、施法 Snap 和目标属性；配置了距离等空间条件时，再读取相应的位置数据。[隐风刺投射物配置](../Assets/Resources/宗师之上/逻辑资源/技能/隐风刺/投射物/隐风刺-投射物.asset#L25) · [公式结算](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/FormulaImpactAction.cs#L96)
 
 ## 可能改变战果的地方
 
@@ -51,13 +62,13 @@
 | 从手或武器发射 | 每一枚在自己的发射时刻查挂点。找不到 `weapon_r` 会尝试右手骨，再退到角色根部。同名挂点在默认动作和正式动作里也可能处于不同位置。 | 同一初始状态下，资源到达顺序不能改变每一枚的发射时刻、起点及按挂点计算的方向。[挂点查找](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/OriginalSkillVisualAction.cs#L56) · [发射取点](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/ProjectileAction.cs#L321) |
 | 在途追踪 | 一段飞行开始时取一次目标挂点，随后持续读取它的世界位置。如果替换整套骨架，原引用可能失效。 | 默认外观与正式外观共用常驻骨架。目标动作资源未就绪时，普通追踪可采用预存的参考姿态单点，逐步按目标 Unit 当前世界位姿还原。出手锁点保留原落点。[追踪更新](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/ProjectileAction.cs#L364) |
 | 骨骼近战命中盒 | 窗口开始时解析武器盒并保存骨骼链。窗口中停用旧盒、销毁骨骼或改变父子关系，会提前结束扫掠。骨架保留但挥击动作缺失时，采到的姿态也会偏离。 | 即使在挥击正中换外观，后半段仍应按原轨迹检测，已经命中的角色也不能因换模重复结算。[命中盒绑定](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/BoneHitboxAction.cs#L81) · [窗口内采样](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/BoneHitboxAction.cs#L145) |
-| 轨道盒和受击体 | 带命中盒的轨道独立安排延迟检测。跟随挂点时若旧挂点被销毁，会回到最初记录的位置。目标 Collider 上的 `DamageReciever` 被停用时，扫掠会过滤它。 | 轨道仍在原定时刻检测；目标还活着且可受击时，外观切换不能产生一帧的受击空档。玄铁剑法-上已有启用命中检测的轨道。[轨道检测](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/OriginalSkillVisualAction.cs#L83) · [受击体过滤](../Assets/CombatFramework/MCC/Shared/Scripts/Core/Graph/SkillProjectile.cs#L160) · [技能配置](../Assets/Resources/宗师之上/技能/玄铁剑法-上/玄铁剑法-上.asset#L1091) |
+| 轨道盒和受击体 | 带命中盒的轨道独立安排延迟检测。跟随挂点时若旧挂点被销毁，会回到最初记录的位置。目标 Collider 上的 `DamageReciever` 被停用时，扫掠会过滤它。 | 轨道仍在原定时刻检测；目标还活着且可受击时，外观切换不能产生一帧的受击空档。玄铁剑法-上已有启用命中检测的轨道。[轨道检测](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/OriginalSkillVisualAction.cs#L83) · [受击体过滤](../Assets/CombatFramework/MCC/Shared/Scripts/Core/Graph/SkillProjectile.cs#L160) · [技能配置](../Assets/Resources/宗师之上/逻辑资源/技能/玄铁剑法-上/玄铁剑法-上.asset#L1091) |
 | 命中后动作、续飞和打断 | 白虹剑首段接触后由图上的转向分支决定下一目标；在途投射物有自己的场景宿主。若把结算、转向或后续发射放进粒子加载回调，资源延迟就会改写技能时序。 | 接触当时结算并执行命中分支。同次施法各段沿用同一个 Snap。打断取消未发出的动作，已发出的继续判定，加载完成不能把取消的动作再发一次。[续飞调度](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/ProjectileAction.cs#L418) · [场景宿主与打断](../Assets/CombatFramework/MCC/MasterCombatCore/Scripts/Core/SkillPlayback.cs#L64) |
 
 ## 资源晚到时的表现风险
 
 - **动作播到一半切换 Animator。** 后续动作可以重新查找 Animator；已经播放的 Clip 绑定的是先前的实例，旧播放器停用会销毁 PlayableGraph。纯表现动作需要衔接当前进度；参与判定的动作还要保证实际姿态连续。[Animator 查找](../Assets/CombatFramework/MCC/Shared/Scripts/Core/Gameplay/EntityComponent.cs#L21) · [Clip 生命周期](../Assets/CombatFramework/MCC/Shared/Scripts/Core/Graph/SkillClipPlayer.cs#L36)
-- **粒子晚到、失败或过期。** 现有发射和轨道入口尝试即时实例化 Prefab，缺失时返回空。后续异步显示应读取这次表现自己的起始时刻。仍在飞的剑按当前飞行位置显示；命中光效从实际接触时刻计时。已经结束的表现、已退出的试放和已卸载的场景应丢弃旧回调。隐风刺的剑身与拖尾还带自动播放的 Animation，只快进 ParticleSystem 可能让两部分错位。[特效创建与寿命](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/OriginalSkillVisualAction.cs#L161) · [剑身动画](../Assets/Resources/宗师之上/技能/隐风刺/特效/eff_chr_anqi001_dandao_new.prefab#L5131) · [拖尾动画](../Assets/Resources/宗师之上/技能/隐风刺/特效/eff_chr_anqi001_dandao_tuowei_new.prefab#L4941)
+- **粒子晚到、失败或过期。** 现有发射和轨道入口尝试即时实例化 Prefab，缺失时返回空。后续异步显示应读取这次表现自己的起始时刻。仍在飞的剑按当前飞行位置显示；命中光效从实际接触时刻计时。已经结束的表现、已退出的试放和已卸载的场景应丢弃旧回调。隐风刺的剑身与拖尾还带自动播放的 Animation，只快进 ParticleSystem 可能让两部分错位。[特效创建与寿命](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/OriginalSkillVisualAction.cs#L161) · [剑身动画](../Assets/Resources/宗师之上/表现资源/技能/隐风刺/特效/eff_chr_anqi001_dandao_new.prefab#L5131) · [拖尾动画](../Assets/Resources/宗师之上/表现资源/技能/隐风刺/特效/eff_chr_anqi001_dandao_tuowei_new.prefab#L4941)
 - **加载边界。** 投射物逻辑配置缺失会直接跳过发射；其引用的剑身、拖尾、命中光效则可以独立缺失。MCC 原生也支持由 Prefab 上的 CombatDamage 接收碰撞并扣血。拆包前应按实际组件和调用路径辨认依赖，保证逻辑配置、受击体和承载战斗行为的对象按时就绪。[发射前提](../Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/ProjectileAction.cs#L159) · [原生碰撞入口](../Assets/CombatFramework/MCC/MasterCombatCore/Scripts/Core/CombatDamage.cs#L424)
 
 ## 已确认的烘焙设计
@@ -148,7 +159,7 @@
 
 | 场景 | 核对项目 |
 | --- | --- |
-| 隐风刺在 0.50 秒切换外观 | Node6 配置在 0.448 秒发射，Node19 配置在 0.600 秒发射。记录每枚实际发射时刻、起点、方向、实际受击者、耗盾与扣血，再与基准逐枚比较。[第一枚](../Assets/Resources/宗师之上/技能/隐风刺/隐风刺.asset#L379) · [第二枚](../Assets/Resources/宗师之上/技能/隐风刺/隐风刺.asset#L905) |
+| 隐风刺在 0.50 秒切换外观 | Node6 配置在 0.448 秒发射，Node19 配置在 0.600 秒发射。记录每枚实际发射时刻、起点、方向、实际受击者、耗盾与扣血，再与基准逐枚比较。[第一枚](../Assets/Resources/宗师之上/逻辑资源/技能/隐风刺/隐风刺.asset#L379) · [第二枚](../Assets/Resources/宗师之上/逻辑资源/技能/隐风刺/隐风刺.asset#L905) |
 | 骨骼挥剑窗口正中换外观；追踪弹飞行中目标换外观并横移 | 把目标安排在挥剑后半段才会扫到的位置，检查是否漏打或重打。对追踪弹，延迟目标动画并替换 Mesh，核对参考姿态单点随 Unit 的移动和转身更新，常驻受击 Collider 持续有效；对照锁点弹并记录实际接触与扣血。 |
 | 白虹剑命中 A 时延迟命中光效；两枚隐风刺之间打断并换装 | 比较白虹剑续飞到 B 的时机和两段实际伤害；检查隐风刺已发出的那枚沿用施法 Snap，未发出的那枚在资源回来后仍然取消。 |
 | 轨道触发时粒子缺失；退出试放或切场景后资源才到 | 比较轨道命中对象、时刻、次数、血量差和命中后状态；检查下一次试放或新场景是否出现旧实例。 |
