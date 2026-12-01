@@ -15,7 +15,7 @@
       "timing": "433 ms 施法特效，510、1000、1300 ms 三段直接命中；首段有命中特效，后两段原作为受击闪亮。",
       "limit": "1.3.0 原作客户端按战报回放扣血。试放沿用敌方试配值，攻击倍率 1.0、固定项 0，原作服务端伤害量待核。",
       "levelAssetGuid": "5109a6468871f6348b9db9644c4e401f",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/野猪王-技能1201011_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/野猪王-技能1/数值/野猪王-技能1201011_试配等级.asset"
     },
     {
       "skillId": 202040,
@@ -31,7 +31,7 @@
       "timing": "481 ms 发射一枚，初速度 30 米/秒，接触后结算。",
       "limit": "1.3.0 原作客户端按战报回放扣血。试放沿用敌方试配值，攻击倍率 1.0、固定项 0，原作服务端伤害量待核。",
       "levelAssetGuid": "30a6a65e5ec5f8347a7f8f3a2e9babe4",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/獠牙攻击202040_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/獠牙攻击/数值/獠牙攻击202040_试配等级.asset"
     },
     {
       "skillId": 202041,
@@ -47,7 +47,7 @@
       "timing": "433 ms 施法特效，441、824、1200 ms 各发射一枚，初速度 30 米/秒，分别接触结算。",
       "limit": "1.3.0 原作客户端按战报回放扣血。试放沿用敌方试配值，攻击倍率 1.0、固定项 0，原作服务端伤害量待核。",
       "levelAssetGuid": "ece01eb2411c1ba4cb25892ed062df38",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/獠牙三连击202041_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/獠牙三连击/数值/獠牙三连击202041_试配等级.asset"
     },
     {
       "skillId": 200120,
@@ -63,7 +63,7 @@
       "timing": "833 ms 直接命中。",
       "limit": "1.3.0 原作客户端按战报回放扣血。试放沿用敌方试配值，攻击倍率 1.0、固定项 0，原作服务端伤害量待核。",
       "levelAssetGuid": "0dc7168288afe03488f93af64161f15f",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/野狗-普攻200120_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/野狗-普攻/数值/野狗-普攻200120_试配等级.asset"
     },
     {
       "skillId": 200121,
@@ -79,7 +79,7 @@
       "timing": "起手在 root 和 Bip001 Pelvis 播放特效，800 ms 直接命中。",
       "limit": "1.3.0 原作客户端按战报回放扣血。试放沿用敌方试配值，攻击倍率 1.0、固定项 0，原作服务端伤害量待核。",
       "levelAssetGuid": "c1f4b4a56836adc40833ebad1ef27fff",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/野狗-技能200121_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/野狗-技能/数值/野狗-技能200121_试配等级.asset"
     },
     {
       "skillId": 201010,
@@ -95,7 +95,7 @@
       "timing": "500 ms 发射，初速度 30 米/秒，接触后结算。",
       "limit": "1.3.0 原作客户端按战报回放扣血。试放沿用敌方试配值，攻击倍率 1.0、固定项 0，原作服务端伤害量待核。",
       "levelAssetGuid": "23b16759769818d44abf918253fdcf9c",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/野猪王-普攻201010_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/野猪王-普攻/数值/野猪王-普攻201010_试配等级.asset"
     },
     {
       "skillId": 206260,
@@ -111,7 +111,7 @@
       "timing": "375 ms 发射，初速度 25 米/秒，加速度 20 米/秒²，接触后结算。",
       "limit": "1.3.0 原作客户端按战报回放扣血。试放沿用敌方试配值，攻击倍率 1.0、固定项 0，原作服务端伤害量待核。",
       "levelAssetGuid": "a8c1ff1054c29c743af54782a061220e",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/金莲玉兔-普攻206260_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/金莲玉兔-普攻/数值/金莲玉兔-普攻206260_试配等级.asset"
     },
     {
       "skillId": 22060,
@@ -127,7 +127,7 @@
       "timing": "364、509 ms 各向名单内每个目标发一枚。",
       "limit": "原表 80%。两波原作逻辑段号为 1、2。工作台暂各占整招的 50%，待原作逐段战报核对。",
       "levelAssetGuid": "c1e5421a20fefce44b98c65dfb22bba5",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/穿心钉22060_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/穿心钉/数值/穿心钉22060_原表等级.asset"
     },
     {
       "skillId": 23010,
@@ -143,7 +143,7 @@
       "timing": "527 ms 向每个目标发出枪劲。",
       "limit": "原表攻击提升 10%，持续 3 秒。工作台在发射时为施法者施加一次，主伤害读取出手快照。",
       "levelAssetGuid": "0c49f6b46ffd2344899aac893181ec21",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/杨家枪23010_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/杨家枪/数值/杨家枪23010_原表等级.asset"
     },
     {
       "skillId": 23030,
@@ -159,7 +159,7 @@
       "timing": "646 ms 对施法名单中至多两名存活目标直接命中。",
       "limit": "成功结算后，实际受击者防御降低 20%，持续 3 秒。",
       "levelAssetGuid": "84f1ae72fa85ec345b1ae9fdf9624709",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/伏魔棍23030_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/伏魔棍/数值/伏魔棍23030_原表等级.asset"
     },
     {
       "skillId": 23050,
@@ -175,7 +175,7 @@
       "timing": "443 ms 向每个目标发出一枚金针。",
       "limit": "每人首段 130%。命中结算成功后施加流血，按施法攻击的 25% 每秒扣血，持续 2 秒。",
       "levelAssetGuid": "dc16fc1a10aecfa488a05fb45a81fa18",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/芙蓉金针23050_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/芙蓉金针/数值/芙蓉金针23050_原表等级.asset"
     },
     {
       "skillId": 23060,
@@ -191,7 +191,7 @@
       "timing": "646 ms 向每个目标各射出一箭。",
       "limit": "实际接触的目标移速降低 20%，持续 3 秒。",
       "levelAssetGuid": "ef2b94f120331dd4b9029764b899f1c1",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/冰魄箭23060_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/冰魄箭/数值/冰魄箭23060_原表等级.asset"
     },
     {
       "skillId": 22040,
@@ -207,7 +207,7 @@
       "timing": "451 ms 主镖，561 ms 副镖。每波向名单内每个目标各发一枚。",
       "limit": "原表主镖显示伤害，副镖只作飞行表现。",
       "levelAssetGuid": "f19ba5e47b9a0cb4ba1b52500621af20",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/梅花镖22040_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/梅花镖/数值/梅花镖22040_原表等级.asset"
     },
     {
       "skillId": 23040,
@@ -223,7 +223,7 @@
       "timing": "459 ms 向名单内每个目标各发一道掌劲。",
       "limit": "主段来自等级表，额外一段 50% 攻击来自 1.3.0 功法说明，两段对实际受击者分别结算。",
       "levelAssetGuid": "b96ab1c82222c4147a98aae857c17e1a",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/劈空掌23040_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/劈空掌/数值/劈空掌23040_原表等级.asset"
     },
     {
       "skillId": 22010,
@@ -239,7 +239,7 @@
       "timing": "322 ms 在身前 2.5 米起势；409 ms 发射。",
       "limit": "1.3.0 原表为单目标、100% 攻击；实际扣血按绑定的伤害流程结算。",
       "levelAssetGuid": "205617d6e87b5fb4eab90204ea8409d0",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/穿云腿22010_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/穿云腿/数值/穿云腿22010_原表等级.asset"
     },
     {
       "skillId": 22050,
@@ -255,7 +255,7 @@
       "timing": "368 ms 起势；448 ms 从右手武器挂点发射，拖尾单独消散 300 ms。",
       "limit": "1.3.0 原表为单目标、100% 攻击；实际扣血按绑定的伤害流程结算。",
       "levelAssetGuid": "72bf7cd8d8cfe8d42b1607a2d2899ec3",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/隐风刺22050_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/隐风刺/数值/隐风刺22050_原表等级.asset"
     },
     {
       "skillId": 21010,
@@ -271,7 +271,7 @@
       "timing": "478 ms 发射掌劲。",
       "limit": "倍率与目标上限取自 1.3.0 原表，命中后按所绑伤害流程结算。",
       "levelAssetGuid": "bb47dc6357d2aa34380b4df136fe6573",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/基础掌法21010_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/基础掌法/数值/基础掌法21010_原表等级.asset"
     },
     {
       "skillId": 21030,
@@ -287,7 +287,7 @@
       "timing": "299 ms 发射刀气；同一时点向名单内各目标各发一道。",
       "limit": "倍率与目标上限取自 1.3.0 原表，命中后按所绑伤害流程结算。",
       "levelAssetGuid": "426571cc08ea7404381a08d1a555a075",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/基础刀法21030_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/基础刀法/数值/基础刀法21030_原表等级.asset"
     },
     {
       "skillId": 21020,
@@ -303,7 +303,7 @@
       "timing": "317 ms 发射一剑。",
       "limit": "目标数与倍率有原表依据；易伤、吸盾及其顺序沿用本工程规则。",
       "levelAssetGuid": "a7efcec1f43127d4295bbc0aad1ccd67",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/基础剑法等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/基础剑法/数值/基础剑法等级.asset"
     },
     {
       "skillId": 25090,
@@ -319,7 +319,7 @@
       "timing": "1120、1251、1443 ms 发射；1501 ms 收招。",
       "limit": "整招使用原等级表。原作各目标的分段倍率待核，可在下方编辑；工程初始试配为首段 100%，其余 0%。",
       "levelAssetGuid": "73b0f8a20f4293f4d8d8b893bd90346a",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/破空剑法25090_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/破空剑法/破空剑法25090_原表等级.asset"
     },
     {
       "skillId": 25120,
@@ -335,7 +335,7 @@
       "timing": "903、1003、1150、1313、1501 ms 五条 HIT；首条含 200 ms 表现延时。",
       "limit": "分段倍率待核，工程初始试配为首段 100%，其余 0%。原表另列降伤 30%，是否已计入 405% 待核，当前按 405% 计算。",
       "levelAssetGuid": "bebe7f53eeb585041871772759d87b9f",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/流星剑雨25120_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/流星剑雨/数值/流星剑雨25120_原表等级.asset"
     },
     {
       "skillId": 102412,
@@ -351,7 +351,7 @@
       "timing": "600、672 ms 施法特效，800 ms 直接 HIT，2633 ms 收招。",
       "limit": "首领整招倍率及分段倍率均待核。工程一级暂用攻击 × 1.0，逻辑段 1 取整招 100%，可分别编辑等级表和分段倍率。",
       "levelAssetGuid": "69a9af10bfa99af44b30a2885fef8abb",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/玄铁剑法-下102412_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/玄铁剑法-下/数值/玄铁剑法-下102412_试配等级.asset"
     },
     {
       "skillId": 22030,
@@ -367,7 +367,7 @@
       "timing": "379 ms 发射。",
       "limit": "原表对两个目标分别计算，一阶零级为 80% 攻击。原作飞剑抵达第一人后续飞下一人；当前节点仅结算指定的一人。",
       "levelAssetGuid": "acdb4ccb35700304586f91f97cc8cf7b",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/白虹剑22030_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/白虹剑/数值/白虹剑22030_原表等级.asset"
     },
     {
       "skillId": 23020,
@@ -383,7 +383,7 @@
       "timing": "427 ms 发射。",
       "limit": "等级表按本技能编号取原始倍率和固定项。工作台逐目标执行命中分支。",
       "levelAssetGuid": "ef8d8fd15bd35ba488f0c6297c9b110a",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/两仪剑23020_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/两仪剑/数值/两仪剑23020_原表等级.asset"
     },
     {
       "skillId": 24100,
@@ -399,7 +399,7 @@
       "timing": "1270 ms 发射。",
       "limit": "等级表按本技能编号取原始倍率和固定项。工作台逐目标执行命中分支。",
       "levelAssetGuid": "8a502be5fbe9b3e44a0a11c6009ab4c1",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/玄铁剑法24100_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/玄铁剑法/数值/玄铁剑法24100_原表等级.asset"
     },
     {
       "skillId": 102410,
@@ -415,7 +415,7 @@
       "timing": "900 ms 发射。",
       "limit": "未找到本怪物技能对应的功法等级倍率。试放按攻击 × 1.0，后续可用战报核对。",
       "levelAssetGuid": "fc29b2c8a3e5a39498c87cf9acee3977",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/普攻102410_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/普攻/数值/普攻102410_试配等级.asset"
     },
     {
       "skillId": 102411,
@@ -431,7 +431,7 @@
       "timing": "1800 ms 命中轨道。",
       "limit": "未找到本怪物技能对应的功法等级倍率。试放按攻击 × 1.0，后续可用战报核对。",
       "levelAssetGuid": "0d28e7c7b778e2646860ec93a28d8177",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/玄铁剑法-上102411_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/玄铁剑法-上/数值/玄铁剑法-上102411_试配等级.asset"
     },
     {
       "skillId": 102413,
@@ -447,7 +447,7 @@
       "timing": "2000 ms 掌风及命中轨道。",
       "limit": "未找到本怪物技能对应的功法等级倍率。试放按攻击 × 1.0，后续可用战报核对。",
       "levelAssetGuid": "ad142d316d90f6f4a8efc1d90eecf358",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/黯然销魂掌102413_试配等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/黯然销魂掌/数值/黯然销魂掌102413_试配等级.asset"
     },
     {
       "skillId": 24090,
@@ -463,7 +463,7 @@
       "timing": "2 ms 施法特效，994 ms 从根挂点发射一把飞剑。",
       "limit": "按本次施法的目标顺序续飞，最多三名。每次有效接触在实际受击者身上结算。",
       "levelAssetGuid": "7aa6cfcd94c4b7846956d031ea4bcdb4",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/狂风快剑24090_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/狂风快剑/数值/狂风快剑24090_原表等级.asset"
     },
     {
       "skillId": 24080,
@@ -479,7 +479,7 @@
       "timing": "888、1074 ms 向本次名单的第一、第二个目标各发一剑，单发 300 ms。",
       "limit": "按原表整招倍率对各自目标结算。路径键 100、700 暂按全程 10%、70% 转换，偏移在两点间平滑过渡。原作插值、时间单位及单目标时第二剑的处理待实录核对。",
       "levelAssetGuid": "00ba408c132a8a84285af8a56ec745c3",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/太极剑法24080_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/太极剑法/数值/太极剑法24080_原表等级.asset"
     },
     {
       "skillId": 25100,
@@ -495,7 +495,7 @@
       "timing": "394 ms 起连续六剑，1497 ms 同时发五剑。首发 400 ms，其余 350 ms。",
       "limit": "原轨道十一发中九发标记 showHurt。工程暂将整招倍率均分给这九次结算，其余两发仅表现。路径键 100 暂按全程 10% 转换。原作逐段倍率、路径时间单位和插值待核。",
       "levelAssetGuid": "c86670dafec65194ebbfba2e4098de78",
-      "levelAssetPath": "Assets/GameContent/宗师之上/Skills/攻击公式/宗师之上数值/落花无情剑25100_原表等级.asset"
+      "levelAssetPath": "Assets/Resources/宗师之上/技能/落花无情剑/数值/落花无情剑25100_原表等级.asset"
     }
   ]
 }

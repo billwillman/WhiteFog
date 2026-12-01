@@ -55,7 +55,7 @@ internal static class SkillPreviewSequenceCheck
                 hero = actors.First(a => a.uid == config.friendlyUid);
                 first = actors.First(a => a.uid == config.enemyUid);
                 if (hero.mData == null || first.mData == null || Time.timeSinceLevelLoad == 0) return;
-                foreach (string guid in GameSkillPaths.Find("t:OriginalSkillGraph", config.skillFolder))
+                foreach (string guid in GameSkillPaths.FindSkills("t:OriginalSkillGraph"))
                 {
                     var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid));
                     if (graph) graphs[graph.sourceId.ToString()] = graph;

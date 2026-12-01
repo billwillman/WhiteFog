@@ -65,7 +65,7 @@ public static class LocalBattleEffectExport
     }
 
     [MenuItem("Tools/技能工作台/烘焙 H5 战斗粒子")]
-    public static void Export() => Export(GameSkillPaths.Find("t:OriginalSkillGraph", GameSkillPaths.Current?.skillFolder)
+    public static void Export() => Export(GameSkillPaths.FindSkills("t:OriginalSkillGraph")
         .Select(guid => AssetDatabase.LoadAssetAtPath<SoftKitty.OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid))));
 
     public static void Export(IEnumerable<SoftKitty.OriginalSkillGraph> skills)

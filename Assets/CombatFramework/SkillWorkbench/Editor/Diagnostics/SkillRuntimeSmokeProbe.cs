@@ -54,8 +54,7 @@ public static class SkillRuntimeSmokeProbe
                 hero = actors.FirstOrDefault(a => a.uid == config.friendlyUid);
                 enemy = actors.FirstOrDefault(a => a.uid == config.enemyUid);
                 if (!hero || !enemy || hero.mData == null || enemy.mData == null) return;
-                var folder = AssetDatabase.GetAssetPath(config.skillFolder);
-                skills = AssetDatabase.FindAssets("t:OriginalSkillGraph", new[] { folder })
+                skills = GameSkillPaths.FindSkills("t:OriginalSkillGraph")
                     .Select(guid => AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid)))
                     .Where(g => g && ids.Contains(g.sourceId.ToString())).OrderBy(g => Array.IndexOf(ids, g.sourceId.ToString())).ToArray();
                 if (skills.Length != ids.Length) throw new InvalidOperationException("[SKILL-SMOKE] Skill count " + skills.Length + "/" + ids.Length);

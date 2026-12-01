@@ -18,10 +18,11 @@ MonoBehaviour:
   defaultTargetRule: {fileID: 11400000, guid: f57748da71d467943b9203668d4a5249, type: 2}
   cooldownCatalog: {fileID: 11400000, guid: 30f58cc5fd2b4a18a205711f4b066158, type: 2}
   contentFolder: {fileID: 102900000, guid: 9ac3c3400ffa4787acfb50b128802789, type: 3}
-  skillFolder: {fileID: 102900000, guid: 53e1aa21d2855304fbe4129815e0cc8b, type: 3}
-  roleFolder: {fileID: 102900000, guid: cdc8f613a1c6413385265ea46d098e3d, type: 3}
-  formulaFolder: {fileID: 102900000, guid: dd36dfe4b5dca6d4e91d1faeee9d0442, type: 3}
-  artFolder: {fileID: 102900000, guid: aaa4a4dfba22e4f4ca7b7949088469ac, type: 3}
+  skillFolder: {fileID: 102900000, guid: 9370f46243df4409ba4f00a936b49485, type: 3}
+  legacySkillFolder: {fileID: 0}
+  roleFolder: {fileID: 102900000, guid: cda999ecf0774c89813f4ebf166b9a64, type: 3}
+  formulaFolder: {fileID: 102900000, guid: d6943b16d75b45d099a81a10dd56f8df, type: 3}
+  artFolder: {fileID: 102900000, guid: 3cb9539c1611440682cc53a25c37c07a, type: 3}
   previewScene: {fileID: 102900000, guid: 58c90d35f31e9cf419835099c9671577, type: 3}
   previewCenter: {x: 0, y: 10, z: 20}
   previewHero: {fileID: 3127084151216800906, guid: cedb182c6311104498f6fae012f6e710, type: 3}

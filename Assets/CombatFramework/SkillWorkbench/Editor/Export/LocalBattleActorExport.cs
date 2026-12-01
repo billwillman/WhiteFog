@@ -61,7 +61,7 @@ public static class LocalBattleActorExport
     {
         var config = GameSkillPaths.Current;
         if (!config || string.IsNullOrWhiteSpace(config.battleOutput)) throw new InvalidDataException("请先配置战斗包输出文件夹。");
-        var library = GameSkillPaths.Find("t:OriginalSkillGraph", config.skillFolder)
+        var library = GameSkillPaths.FindSkills("t:OriginalSkillGraph")
             .Select(id => AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(id))).ToArray();
         foreach (var rig in config.actorBakes)
             Bake(rig, library.Where(g => UsesRig(g, rig)));

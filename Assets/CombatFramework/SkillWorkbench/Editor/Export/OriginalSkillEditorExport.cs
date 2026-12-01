@@ -11,17 +11,16 @@ using UnityEngine;
 
 public static class OriginalSkillEditorExport
 {
-    private static string Catalog => GameSkillPaths.PathOf(GameSkillPaths.Current?.skillFolder);
     private static bool queued;
 
     internal static string[] SkillIds()
     {
-        return GameSkillPaths.Find("t:GraphObject", GameSkillPaths.Current?.skillFolder)
+        return GameSkillPaths.FindSkills("t:GraphObject")
             .Where(id => {
                 string path = AssetDatabase.GUIDToAssetPath(id);
                 var graph = AssetDatabase.LoadAssetAtPath<GraphObject>(path);
                 if (graph is OriginalSkillGraph source)
-                    return InCatalog(path) && source.sourceId > 0 && !string.IsNullOrEmpty(source.sourceVersion);
+                    return source.sourceId > 0 && !string.IsNullOrEmpty(source.sourceVersion);
                 return graph && graph.GetType() == typeof(GraphObject) && graph.RootSet?.ClassName == "Combat";
             }).OrderBy(id => id, StringComparer.Ordinal).ToArray();
     }
@@ -261,8 +260,6 @@ public static class OriginalSkillEditorExport
         EditorApplication.delayCall += () => { queued = false; Export(); };
     }
 
-    internal static bool InCatalog(string path) =>
-        path == Catalog || path.StartsWith(Catalog + "/", StringComparison.Ordinal);
 }
 
 internal sealed class OriginalSkillEditorSave : AssetModificationProcessor
@@ -278,7 +275,7 @@ internal sealed class OriginalSkillEditorSave : AssetModificationProcessor
         var profile = GameSkillPaths.Current;
         if (!profile || string.IsNullOrWhiteSpace(profile.catalogOutput)) return false;
         if (path == GameSkillPaths.PathOf(profile.damageReference) || path == GameSkillPaths.PathOf(profile)) return true;
-        return new[] { profile.contentFolder, profile.skillFolder, profile.roleFolder, profile.formulaFolder, profile.artFolder }
+        return new[] { profile.contentFolder, profile.skillFolder, profile.legacySkillFolder, profile.roleFolder, profile.formulaFolder, profile.artFolder }
             .Any(folder => folder && path.StartsWith(GameSkillPaths.PathOf(folder) + "/", StringComparison.Ordinal));
     }
 }

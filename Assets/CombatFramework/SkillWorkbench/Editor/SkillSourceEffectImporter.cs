@@ -352,12 +352,20 @@ namespace SoftKitty
                     var clip = animator.runtimeAnimatorController.animationClips.Distinct().Single();
                     if (clip.name != entry.singleStateClip) throw new InvalidDataException("默认状态动画与清单不符：" + clip.name);
                     var path = folder + "/" + clip.name;
-                    var controller = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(path + ".controller");
+                    // Resources addresses omit the extension. Give the controller and clip distinct keys.
+                    var controllerPath = path + "_Controller.controller";
+                    var controller = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(controllerPath);
+                    if (!controller) controller = AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(path + ".controller");
                     if (!controller)
                     {
-                        var baked = SkillSourceClipImporter.Bake(clip,a.gameObject);
-                        AssetDatabase.CreateAsset(baked,path+".anim");
-                        controller = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPathWithClip(path+".controller",baked);
+                        var clipPath = path + ".anim";
+                        var baked = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
+                        if (!baked)
+                        {
+                            baked = SkillSourceClipImporter.Bake(clip,a.gameObject);
+                            AssetDatabase.CreateAsset(baked,clipPath);
+                        }
+                        controller = UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPathWithClip(controllerPath,baked);
                     }
                     localAnimator.runtimeAnimatorController = controller;
                 }

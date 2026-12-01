@@ -408,12 +408,12 @@ namespace SoftKitty
             int camp = libraryCamp;
             filter = SkillFieldHelp.TextField("查找技能", filter, "按名称或编号筛选技能列表。清空后恢复当前分类下的完整列表。");
             if (library == null)
-                library = GameSkillPaths.Find("t:OriginalSkillGraph", GameSkillPaths.Current?.skillFolder)
+                library = GameSkillPaths.FindSkills("t:OriginalSkillGraph")
                     .Select(id => AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(id)))
                     .Where(skill => skill && skill.sourceId > 0 && !string.IsNullOrEmpty(skill.sourceVersion))
                     .OrderBy(skill => skill.sourceId).ToArray();
             if (projectSkills == null)
-                projectSkills = GameSkillPaths.Find("t:GraphObject", GameSkillPaths.Current?.skillFolder)
+                projectSkills = GameSkillPaths.FindSkills("t:GraphObject")
                     .Select(id => AssetDatabase.LoadAssetAtPath<GraphObject>(AssetDatabase.GUIDToAssetPath(id)))
                     .Where(g => g && g.GetType() == typeof(GraphObject) && g.RootSet?.ClassName == "Combat")
                     .OrderBy(g => g.name).ToArray();

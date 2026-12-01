@@ -315,7 +315,7 @@ namespace SoftKitty
             if (!profile) return;
             Reset();
             var verified = new HashSet<SkillDamageFlow>();
-            foreach (string guid in GameSkillPaths.Find("t:GraphObject", profile.contentFolder))
+            foreach (string guid in GameSkillPaths.FindContent("t:GraphObject"))
             {
                 var graph = AssetDatabase.LoadAssetAtPath<GraphObject>(AssetDatabase.GUIDToAssetPath(guid));
                 if (!graph || graph.RootSet == null) continue;

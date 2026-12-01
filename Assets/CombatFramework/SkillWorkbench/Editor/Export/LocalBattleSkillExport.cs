@@ -82,7 +82,7 @@ public static class LocalBattleSkillExport
     [MenuItem("Tools/技能工作台/导出当前游戏 H5 本地战斗包")]
     public static void ExportLibrary()
     {
-        foreach (var guid in GameSkillPaths.Find("t:OriginalSkillGraph", GameSkillPaths.Current?.skillFolder))
+        foreach (var guid in GameSkillPaths.FindSkills("t:OriginalSkillGraph"))
             Export(AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid)));
     }
 

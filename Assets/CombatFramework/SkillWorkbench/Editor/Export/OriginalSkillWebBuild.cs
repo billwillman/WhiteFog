@@ -34,7 +34,7 @@ public static class OriginalSkillWebBuild
             driver.hero = members.Single(x => x.uid == GameSkillPaths.Current.friendlyUid);
             driver.enemy = members.Single(x => x.uid == GameSkillPaths.Current.enemyUid);
             driver.bird = string.IsNullOrEmpty(GameSkillPaths.Current.enemyVisual) ? null : driver.enemy.transform.Find(GameSkillPaths.Current.enemyVisual);
-            driver.skills = GameSkillPaths.Find("t:OriginalSkillGraph", GameSkillPaths.Current?.skillFolder)
+            driver.skills = GameSkillPaths.FindSkills("t:OriginalSkillGraph")
                 .Select(k => AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(k))).ToArray();
             driver.editorSkillIds = OriginalSkillEditorExport.SkillIds();
             driver.editorSkills = driver.editorSkillIds.Select(id =>

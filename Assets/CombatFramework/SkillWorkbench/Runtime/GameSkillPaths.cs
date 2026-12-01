@@ -1,5 +1,8 @@
 using Taco.Gameplay;
 using UnityEngine;
+#if UNITY_EDITOR
+using System.Linq;
+#endif
 
 namespace SoftKitty
 {
@@ -30,6 +33,7 @@ namespace SoftKitty
 #if UNITY_EDITOR
         [Header("工作台目录"), InspectorName("游戏内容根目录"), Tooltip("选择存放本游戏内容的总文件夹。工作台查找本游戏的资源和引用时会搜索此目录。")] public UnityEditor.DefaultAsset contentFolder;
         [InspectorName("技能目录"), Tooltip("选择存放技能图的文件夹。技能库从这里及子目录读取技能，新建或复制技能时默认保存到这里。")] public UnityEditor.DefaultAsset skillFolder;
+        [InspectorName("旧技能目录"), Tooltip("分批迁移时，技能库同时读取此目录。新建技能仍保存到上面的技能目录。迁完可以清空。")] public UnityEditor.DefaultAsset legacySkillFolder;
         [InspectorName("角色目录"), Tooltip("选择存放角色配置资产的文件夹。工作台按阵营列出这里的角色，供技能归属和试放选择。")] public UnityEditor.DefaultAsset roleFolder;
         [InspectorName("公式目录"), Tooltip("选择本工程存放技能公式资产的文件夹，用于查找公式及其引用。")] public UnityEditor.DefaultAsset formulaFolder;
         [InspectorName("美术资源目录"), Tooltip("选择存放模型、动画和特效的文件夹，在核对资源引用和导出变更时使用。")] public UnityEditor.DefaultAsset artFolder;
@@ -73,12 +77,21 @@ namespace SoftKitty
             [InspectorName("角色数据网页变量名"), Tooltip("填写网页读取这个角色数据时使用的全局变量名，与读取该文件的网页代码保持一致。")] public string binding;
         }
         public static string PathOf(Object value) => value ? UnityEditor.AssetDatabase.GetAssetPath(value) : "";
+        public static string[] FindSkills(string filter)
+        {
+            var profile = Current;
+            if (!profile) return System.Array.Empty<string>();
+            var folders = new[] { PathOf(profile.skillFolder), PathOf(profile.legacySkillFolder) }
+                .Where(path => !string.IsNullOrEmpty(path) && UnityEditor.AssetDatabase.IsValidFolder(path)).Distinct().ToArray();
+            return folders.Length == 0 ? System.Array.Empty<string>() :
+                UnityEditor.AssetDatabase.FindAssets(filter, folders).Distinct().ToArray();
+        }
         public static string[] FindContent(string filter)
         {
             var profile = Current;
             if (!profile) return System.Array.Empty<string>();
             var roots = new System.Collections.Generic.HashSet<string>();
-            foreach (var folder in new[] { profile.contentFolder, profile.skillFolder, profile.roleFolder, profile.formulaFolder, profile.artFolder })
+            foreach (var folder in new[] { profile.contentFolder, profile.skillFolder, profile.legacySkillFolder, profile.roleFolder, profile.formulaFolder, profile.artFolder })
             {
                 var path = PathOf(folder);
                 if (folder && UnityEditor.AssetDatabase.IsValidFolder(path)) roots.Add(path);
