@@ -5,6 +5,7 @@ using UnityEngine.EventSystems;
 namespace SoftKitty
 {
 
+    [RequireComponent(typeof(BaseResLoaderAsyncMono))]
     public class HoverEffect : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
     {
         public RectTransform _targetGraphic;
@@ -17,9 +18,17 @@ namespace SoftKitty
         public bool _useScale = false;
         public Vector3 _hoverScale = Vector3.one;
         
-        public string _soundHover = "bt_hover";
-        public string _soundDown = "bt_down";
-        public string _soundUp = "bt_up";
+        [Tooltip("指针移入音效的 NsLib 资源地址，包含扩展名。留空表示静音。")]
+        public string _soundHover;
+        [Tooltip("按下音效的 NsLib 资源地址，包含扩展名。留空表示静音。")]
+        public string _soundDown;
+        [Tooltip("松开音效的 NsLib 资源地址，包含扩展名。留空表示静音。")]
+        public string _soundUp;
+
+        private AudioClip hoverClip;
+        private AudioClip downClip;
+        private AudioClip upClip;
+        private BaseResLoaderAsyncMono soundLoader;
 
         #region Variables
 
@@ -42,7 +51,7 @@ namespace SoftKitty
                 if (!mButton.interactable) return;
             }
             isHover = true;
-            SoundManager.Play2D(_soundHover);
+            PlayButtonSound(_soundHover, ref hoverClip);
         }
 
         public void OnPointerExit(PointerEventData eventData)
@@ -57,11 +66,15 @@ namespace SoftKitty
 
         void OnEnable()
         {
-
             Init();
         }
 
-
+        private void PlayButtonSound(string address, ref AudioClip clip)
+        {
+            if (string.IsNullOrWhiteSpace(address)) return;
+            if (!clip && !soundLoader.LoadAudioClip(ref clip, address)) return;
+            SoundManager.Play2D(clip);
+        }
 
         void Init()
         {
@@ -70,6 +83,7 @@ namespace SoftKitty
                 ResetColor();
                 return;
             }
+            soundLoader = GetComponent<BaseResLoaderAsyncMono>();
             if (GetComponent<Button>()) mButton = GetComponent<Button>();
             if (_targetGraphic == null) _targetGraphic = GetComponent<RectTransform>();
 
@@ -145,12 +159,12 @@ namespace SoftKitty
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            SoundManager.Play2D(_soundDown);
+            PlayButtonSound(_soundDown, ref downClip);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            SoundManager.Play2D(_soundUp);
+            PlayButtonSound(_soundUp, ref upClip);
         }
         #endregion
     }

@@ -35,8 +35,13 @@ namespace WhiteFog.Tests
             test.targetUid = profile.enemyUid;
 
             string scenePath = AssetDatabase.GenerateUniqueAssetPath("Assets/SkillRuntimeRegressionScene.unity");
+            string soundPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionHitSound.wav");
+            string hitSound = AssetDatabase.GUIDToAssetPath("52040f88281710544afda0111f66a70c");
+            if (!AssetDatabase.CopyAsset(hitSound, soundPath))
+                throw new InvalidOperationException("Could not stage the MCC hit sound for the Player regression.");
             try
             {
+                test.soundAddress = soundPath;
                 if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new InvalidOperationException("Failed to save test scene.");
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes = new[] { scenePath },
@@ -51,6 +56,7 @@ namespace WhiteFog.Tests
             finally
             {
                 AssetDatabase.DeleteAsset(scenePath);
+                AssetDatabase.DeleteAsset(soundPath);
             }
         }
     }

@@ -181,6 +181,22 @@ namespace SoftKitty
                                 {
                                     for (int u = _data.StringValues.Count; u <= _index; u++) _data.StringValues.Add("");
                                 }
+                                if (_data.ClassName == "PlaySound" && _uid == "path")
+                                {
+                                    newElement.Q<TextField>("Item").style.display = DisplayStyle.None;
+                                    newElement.style.height = StyleKeyword.Auto;
+                                    newElement.Add(new IMGUIContainer(() =>
+                                    {
+                                        string path = SkillAudioClipField.Draw(_data.StringValues[_index]);
+                                        if (path == _data.StringValues[_index]) return;
+                                        Undo.RegisterCompleteObjectUndo(mainDataObject, "选择音频片段");
+                                        _data.StringValues[_index] = path;
+                                        mainDataObject.InvalidateCompiledGraph();
+                                        EditorUtility.SetDirty(mainDataObject);
+                                        if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
+                                    }));
+                                    break;
+                                }
                                 if (_uid == "gameplayTagGuid")
                                 {
                                     newElement.Q<TextField>("Item").style.display = DisplayStyle.None;

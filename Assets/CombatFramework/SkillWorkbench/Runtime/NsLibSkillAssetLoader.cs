@@ -7,7 +7,7 @@ namespace SoftKitty
 {
     /// <summary>
     /// 仅供战斗逻辑模块同步读取共享配置，例如技能图、伤害公式和选目标规则。
-    /// 表现资源由播放或显示它们的对象持有；旧音效入口保留现有播放行为。
+    /// 表现资源由播放或显示它们的对象持有。
     /// </summary>
     /// <remarks>每次成功取得一份逻辑资产引用，调用方用完即调用 ReleaseAsset 归还自己的这一份。</remarks>
     public sealed class NsLibSkillAssetLoader : AssetLoader
@@ -48,20 +48,7 @@ namespace SoftKitty
 #endif
 
         /// <summary>按 Resources 地址取得逻辑配置，与 Load 共用 NsLib 引用计数。每次持有对应一次 ReleaseAsset。</summary>
-        public override T LoadResource<T>(string path)
-        {
-            // 旧 MCC 音效节点会在每次 PlayOneShot 前借用音频，没有逐次归还协议。
-            // 保留旧入口原有的一份持有；重读仍由 NsLib 自己解析缓存。
-            if (typeof(T) == typeof(AudioClip) && Application.isPlaying)
-            {
-                var audioAddress = AddressCatalog.Resolve(path);
-                if (audioAddress == null) return null;
-                if (!TryGetComponent<SkillPresentationResources>(out var compatibility))
-                    compatibility = gameObject.AddComponent<SkillPresentationResources>();
-                return compatibility.ReadHeld<T>(audioAddress);
-            }
-            return Load<T>(path);
-        }
+        public override T LoadResource<T>(string path) => Load<T>(path);
 
         private static class LoadPolicy<T> where T : Object
         {
@@ -107,7 +94,6 @@ namespace SoftKitty
             if (address == null || !Application.isPlaying) return;
             var manager = ResourceMgr.Instance;
             if (manager.FindLoadedObjectFromPath(address) is TextAsset) return;
-            if (TryGetComponent<SkillPresentationResources>(out var compatibility) && compatibility.ReleaseAudio(address)) return;
             manager.DestroyObjectFromPath(address);
         }
 
@@ -120,7 +106,6 @@ namespace SoftKitty
         public override void ReleaseAllLoadedAsset()
         {
             SkillTargetRule.ReleaseDefault(this);
-            if (TryGetComponent<SkillPresentationResources>(out var compatibility)) compatibility.ClearAllResources();
             ReleaseAllBundles(false);
             base.ReleaseAllLoadedAsset();
         }

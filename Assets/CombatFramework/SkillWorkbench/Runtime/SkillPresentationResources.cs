@@ -79,14 +79,7 @@ namespace SoftKitty
             return owner.ReadHeld<T>(address);
         }
 
-        internal bool ReleaseAudio(string address)
-        {
-            if (!FindResValue(GetInstanceID(), typeof(AudioClip), out _, address)) return false;
-            DestroyResource(GetInstanceID(), typeof(AudioClip), address);
-            return true;
-        }
-
-        internal T ReadHeld<T>(string address) where T : Object
+        private T ReadHeld<T>(string address) where T : Object
         {
             if (FindResValue(GetInstanceID(), typeof(T), out var held, address) && held.obj)
                 return ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);

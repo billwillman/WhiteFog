@@ -18,6 +18,7 @@ namespace WhiteFog.Tests
         public GameObject legacyLoaderPrefab;
         public string skillAddress;
         public string iconAddress;
+        public string soundAddress;
         public SkillProjectileSnap projectile;
         public string casterUid;
         public string targetUid;
@@ -148,15 +149,13 @@ namespace WhiteFog.Tests
         private sealed class TestAssetLoader : AssetLoader
         {
             public GameObject prefab;
-            public AudioClip clip;
             public int soundRequests;
 
             public override T LoadResource<T>(string path)
             {
                 if (path == prefab.name) return prefab as T;
-                if (path != clip.name) return base.LoadResource<T>(path);
-                soundRequests++;
-                return clip as T;
+                if (typeof(T) == typeof(AudioClip)) soundRequests++;
+                return base.LoadResource<T>(path);
             }
 
             public override T Load<T>(string path)
@@ -172,7 +171,6 @@ namespace WhiteFog.Tests
             var original = settings.CustomLoader;
             var prototype = new GameObject("Configured MCC loader").AddComponent<TestAssetLoader>();
             prototype.prefab = new GameObject("Loader regression prefab");
-            prototype.clip = AudioClip.Create("Loader regression clip", 256, 1, 8000, false);
             TestAssetLoader test = null;
             GameObject clone = null;
             try
@@ -198,11 +196,7 @@ namespace WhiteFog.Tests
                 Require(clone, "MCC instantiate action bypassed the registered loader.");
                 RequireSingleLoader(clone);
 
-                var sound = new PlaySoundAction { path = test.clip.name };
-                sound.inputPort.AddRange(new[] { new PortSetting(), new PortSetting(), new PortSetting() });
-                sound.inputPort[2].connectedNodes.Add(new NodeBase());
-                sound.Execute(new GraphRuntimeState { Hash = 1, NodeStates = new NodeRuntimeState[1] });
-                Require(test.soundRequests == 1, "MCC sound action bypassed the registered loader.");
+                await CheckSoundAction(test);
 
                 var buff = new OverTimeEffect { iconLoadMethod = LoadMethod.Custom, iconPath = "test/icon" };
                 var field = new CustomField { loadMethod = LoadMethod.Custom, loadPath = "test/icon" };
@@ -218,7 +212,6 @@ namespace WhiteFog.Tests
                 if (test) Destroy(test.gameObject);
                 Destroy(clone);
                 Destroy(prototype.prefab);
-                Destroy(prototype.clip);
                 Destroy(prototype.gameObject);
             }
             await Until(() => !test, "The test loader was not destroyed.");
@@ -272,6 +265,58 @@ namespace WhiteFog.Tests
             if (probe >= 0) CheckPublishedText(restored, args[probe + 1]);
             int material = Array.IndexOf(args, "-regressionBundleMaterial");
             if (material >= 0) await CheckPublishedMaterial(restored, args[material + 1]);
+        }
+
+        private async Task CheckSoundAction(TestAssetLoader logicLoader)
+        {
+            var scene = SceneManager.GetActiveScene();
+            var caster = CreateActor(scene, casterUid, 0);
+            var victim = CreateActor(scene, targetUid, 8);
+            var clip = ResourceMgr.Instance.LoadAudioClip(soundAddress, ResourceCacheType.rctRefAdd);
+            try
+            {
+                Require(clip, "Could not load the regression sound.");
+                var cache = AssetCacheManager.Instance.FindOrgObjCache(clip);
+                int initial = cache.RefCount;
+                await Until(() => caster.mData?.RuntimeId > 0 && victim.mData?.RuntimeId > 0,
+                    "Sound actors did not register.");
+                var state = new GraphRuntimeState { projectileContact = true };
+                state.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
+                state.RootState.SetInvolvedEntity("Dealer", caster.mData);
+                state.RootState.SetInvolvedEntity("Target", victim.mData);
+                var sound = new PlaySoundAction { ClassName = "PlaySound", path = soundAddress, is3d = true };
+                sound.inputPort.AddRange(new[] { new PortSetting(), new PortSetting() });
+                sound.inputPort[1].connectedNodes.Add(new EntityClass { Type = EntityType.Target });
+
+                sound.Execute(state);
+                sound.Execute(state);
+                Require(victim.GetComponents<AudioSource>().Single().spatialBlend == 1f &&
+                    !caster.GetComponent<SkillSoundPlayback>() && cache.RefCount == initial + 1,
+                    "Repeated hits must use the victim's spatial source and one locally held clip.");
+                Destroy(victim.gameObject);
+                await Until(() => !victim, "Sound victim did not leave.");
+                Require(cache.RefCount == initial, "The victim retained the clip after leaving.");
+
+                sound.Execute(state);
+                Require(caster.GetComponents<AudioSource>().Single().spatialBlend == 1f &&
+                    cache.RefCount == initial + 1, "Missing victim did not fall back to the caster.");
+                sound.is3d = false;
+                sound.Execute(state);
+                Require(caster.GetComponents<AudioSource>().Count(source => source.spatialBlend == 0f) == 1 &&
+                    cache.RefCount == initial + 1, "2D playback must share the owner's clip.");
+                Destroy(caster.gameObject);
+                await Until(() => !caster, "Sound caster did not leave.");
+                sound.Execute(state);
+                Require(cache.RefCount == initial && logicLoader.soundRequests == 0,
+                    "Playback without a live owner acquired a clip, or playback used the logic loader.");
+                Debug.Log("SKILL_REGRESSION hitSound victim=ok repeated=2 fallback=caster 2d=ok released=ok logicLoads=0");
+            }
+            finally
+            {
+                if (victim) Destroy(victim.gameObject);
+                if (caster) Destroy(caster.gameObject);
+                if (clip) ResourceMgr.Instance.DestroyObject(clip);
+            }
         }
 
         private static void CheckPublishedText(AssetLoader loader, string projectPath)

@@ -1059,6 +1059,11 @@ namespace SoftKitty
                         DrawBinding(action, i + offset, label, help);
                         break;
                     case NodeInterfaceElementType.String_Variable:
+                        if (action.ClassName == "PlaySound" && field.Uid == "path")
+                        {
+                            EditValue(action.StringValues, i, "", SkillAudioClipField.Draw);
+                            break;
+                        }
                         if (action.ClassName == "Tag")
                         {
                             EditValue(action.StringValues, i, "", value => GameplayTagEditor.NativeFilter(label, value));
@@ -1073,11 +1078,8 @@ namespace SoftKitty
                         if (i == 0 && SkillAttributeEdits.UsesAttributeField(action) && GameManager.AttributeData &&
                             GameManager.AttributeData.IndexOfAttributes(action.StringValues.ElementAtOrDefault(i)) < 0)
                             EditorGUILayout.HelpBox("缺少属性 " + action.StringValues.ElementAtOrDefault(i), MessageType.Error);
-                        if (field.Uid == "path")
-                        {
-                            if (action.ClassName == "Instantiate") DrawResourcesAsset<GameObject>(action, i, "Prefab", "选择 Resources 目录下要实例化的预制体。选择后会写入节点使用的资源路径。");
-                            if (action.ClassName == "PlaySound") DrawResourcesAsset<AudioClip>(action, i, "Audio Clip", "选择 Resources 目录下要播放的音频片段。选择后会写入节点使用的资源路径。");
-                        }
+                        if (field.Uid == "path" && action.ClassName == "Instantiate")
+                            DrawResourcesAsset<GameObject>(action, i, "Prefab", "选择 Resources 目录下要实例化的预制体。选择后会写入节点使用的资源路径。");
                         break;
                     case NodeInterfaceElementType.Float_Variable:
                         EditValue(action.FloatValues, i, 0f, v => SkillFieldHelp.DelayedFloatField(label, v, help)); break;
