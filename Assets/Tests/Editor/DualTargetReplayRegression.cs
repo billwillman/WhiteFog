@@ -84,6 +84,13 @@ namespace WhiteFog.Tests
                 double deadline = EditorApplication.timeSinceStartup + 10;
                 while ((!loaded || !scaledAdvanced) && EditorApplication.timeSinceStartup < deadline) await Task.Yield();
                 Require(loaded && scaledAdvanced, "Preview resource callback or scaled timer did not advance.");
+                var loader = SoftKitty.AssetLoader.instance;
+                var sceneLoaders = UnityEngine.Object.FindObjectsOfType<SoftKitty.AssetLoader>(true);
+                Require(sceneLoaders.Length == 1 && sceneLoaders[0] == loader && loader is NsLibSkillAssetLoader,
+                    "Expected exactly one NsLib loader in Preview and zero legacy nodes.");
+                Require(loader is NsLibSkillAssetLoader && loader.LoadResource<GameObject>("SoftKittyShared/HintManager") == loaded,
+                    "Preview MCC and NsLib resolved different HintManager prefabs.");
+                loader.ReleaseAsset(path);
                 Time.timeScale = 0;
                 while (!unscaledDuringPause && EditorApplication.timeSinceStartup < deadline) await Task.Yield();
                 Require(unscaledDuringPause && !duplicate, "Preview timers stalled or advanced twice in one frame.");

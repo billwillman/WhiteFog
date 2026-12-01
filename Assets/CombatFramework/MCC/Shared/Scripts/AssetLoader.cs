@@ -13,10 +13,11 @@ namespace SoftKitty
     }
 
     /// <summary>
-    /// AssetLoader is a base class responsible for handling asset loading, including prefabs, textures, audio clips, and more.
-    /// Inherit from this class to create your own loader script, override the load methods as needed (eg: Asset Bundles, Addressable), then attach the script to an empty prefab and assign it in SGD_Settings via:
-    /// 'Project Settings > SoftKitty > Data Settings > General > Custom Loader'
+    /// Legacy MCC loading contract, retained for serialized settings and custom loader subclasses.
+    /// Configure the project's implementation in SoftKitty/Data Settings under Custom Loader.
     /// </summary>
+    [System.Obsolete("旧版 MCC AssetLoader 仅用于兼容。请在 SGD_Settings.CustomLoader 绑定项目加载器。", false)]
+    [AddComponentMenu("")]
     public class AssetLoader : MonoBehaviour
     {
         protected Dictionary<string, AssetBundle> LoadedBundle = new Dictionary<string, AssetBundle>();
@@ -42,7 +43,12 @@ namespace SoftKitty
                     throw new System.InvalidOperationException("Assign an MCC Custom Loader prefab in SoftKitty/Data Settings.");
                 }
 #endif
-                mInstance = prefab ? Instantiate(prefab) : new GameObject(nameof(AssetLoader)).AddComponent<AssetLoader>();
+                if (!prefab)
+                    throw new System.InvalidOperationException("MCC 未配置资源加载器。请在 SoftKitty/Data Settings 的 Custom Loader 中绑定项目加载器预制体。");
+                // The stock Demo uses the legacy prefab only for its loading methods.
+                // It needs no scene object. Custom subclasses can require Awake/OnDestroy.
+                if (prefab.GetType() == typeof(AssetLoader)) return prefab;
+                mInstance = Instantiate(prefab);
                 return mInstance;
             }
         }

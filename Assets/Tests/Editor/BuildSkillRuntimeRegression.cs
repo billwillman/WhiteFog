@@ -25,6 +25,11 @@ namespace WhiteFog.Tests
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var test = new GameObject("Skill runtime regression").AddComponent<SkillRuntimeRegression>();
             test.skill = skill;
+            test.legacyLoaderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                AssetDatabase.GUIDToAssetPath("f71070f623a62814c8245fd20066533f"));
+            test.skillAddress = AssetDatabase.GetAssetPath(skill);
+            test.iconAddress = AssetDatabase.GetDependencies(test.skillAddress, true).First(path =>
+                path.Contains("/Resources/") && AssetDatabase.GetMainAssetTypeAtPath(path) == typeof(Texture2D));
             test.projectile = shot;
             test.casterUid = profile.friendlyUid;
             test.targetUid = profile.enemyUid;

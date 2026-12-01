@@ -82,6 +82,16 @@
 | [狂风快剑](../Assets/Resources/宗师之上/技能/狂风快剑/狂风快剑.asset) | 成功 | 1 | 26 |
 | [穿云腿](../Assets/Resources/宗师之上/技能/穿云腿/穿云腿.asset) | 成功 | 1 | 9 |
 
-## 后续加载器替换
+## MCC 加载器切换与复验
 
-本次验证了资源归档、GUID 引用和 NsLib 按地址读取。后续目标是把 MCC 自带的 `SoftKitty.AssetLoader` 替换为 NsLib `ResourceMgr`。切换时还要核对 MCC 的短地址、异步回调和资源释放，再运行上述技能、通用实例化、声音和状态图标回归。MCC 替换、分包和 H5 GLB 有各自的实施范围。
+旧版 `SoftKitty.AssetLoader` 已标记为弃用，并从「添加组件」菜单隐藏。打开《宗师之上》的 Preview 或进入实际战斗后，首次请求资源会创建一个 `NsLibSkillAssetLoader` 场景实例，后续请求复用它。运行时清空 `CustomLoader` 会在首次请求时报告缺少配置。原版 MCC Demo 显式绑定旧 Prefab 时直接调用该资源上的兼容方法，Hierarchy 中不会出现旧加载器节点。
+
+《宗师之上》的 [SGD_Settings](../Assets/GameContent/宗师之上/Data/SGD_Settings.asset) 通过 `CustomLoader` 绑定 [NsLib 加载器预制体](../Assets/GameContent/宗师之上/Data/NsLibSkillAssetLoader.prefab)。[加载器子类](../Assets/CombatFramework/SkillWorkbench/Runtime/NsLibSkillAssetLoader.cs) 继承 MCC 的 `SoftKitty.AssetLoader`，接管 `LoadResource<T>` 和 `Load<T>`。Preview 和正式战斗读取同一配置。Unity 内置字体继续由引擎提供，已经直接绑定的对象沿用原引用。
+
+MCC 短地址通过地址表还原文件名。编辑器读取当前工程，构建 Player 前刷新预制体中的地址表。完整的 Unity 路径会转换为 NsLib 的索引键，例如 `Assets/Resources/宗师之上/技能/破空剑法/破空剑法.asset` 去掉首段 `Assets/` 后传给 [ResourceMgr.Load<T>](../Assets/3rd/ResLib/ResourceMgr.cs)。运行时使用 `ResourceCacheType.rctRefAdd` 持有资源。同一对象的短地址和完整地址共用加载器持有的引用，释放时只归还本加载器取得的计数。
+
+- 团结编辑器快速试放 37 招，逐招事件序列与原验收基线一致。少阳指双目标试放两轮，均为左侧 80 → 72、右侧 80。异步加载所得的提示预制体与 MCC 通过短地址取得的对象一致。
+- Windows 独立 Player 在无 AB 索引时通过 Resources 读回技能图和 Buff 图标。验证了短地址和完整地址重复读取、单项释放、再次加载、清空缓存及保留其他使用者的引用，破空剑法七轮运行时回归通过。
+- 同一 Player 部署测试用 NsLib 索引和文本资源包后再次运行，验证了直接地址、运行时包名加 `#对象路径`、错误类型查询和引用归还。该实验覆盖真实包读取，37 招逐招实放使用工程的 Resources 配置。
+- 普通读取 `TextAsset` 使用 `rctNone`。显式调用 `PreloadBundle` 时，加载器对包内每个成功加载的资源各持有一份 `rctRefAdd`。选中运行时的加载器实例，在 Inspector 的「当前预加载资源」中可按包查看资源地址和对象。
+- 独立 Player 使用含文本、材质各一项的 AB 连续预加载两次，清单保持 2 条。跨帧清理未使用资源后，两项仍可读取。单项普通释放保留预加载记录，释放全部包后清单为 0 条，外部持有者释放材质后计数归零。

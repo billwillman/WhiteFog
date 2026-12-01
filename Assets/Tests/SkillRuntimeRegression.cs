@@ -15,6 +15,9 @@ namespace WhiteFog.Tests
     public sealed class SkillRuntimeRegression : MonoBehaviour
     {
         public OriginalSkillGraph skill;
+        public GameObject legacyLoaderPrefab;
+        public string skillAddress;
+        public string iconAddress;
         public SkillProjectileSnap projectile;
         public string casterUid;
         public string targetUid;
@@ -147,7 +150,7 @@ namespace WhiteFog.Tests
             }
         }
 
-        private static async Task CheckAssetLoader()
+        private async Task CheckAssetLoader()
         {
             var settings = SGD_Settings.Instance;
             var original = settings.CustomLoader;
@@ -158,6 +161,19 @@ namespace WhiteFog.Tests
             GameObject clone = null;
             try
             {
+                settings.CustomLoader = null;
+                bool missingConfigurationReported = false;
+                try { _ = AssetLoader.instance; }
+                catch (InvalidOperationException error) when (error.Message.Contains("Custom Loader"))
+                { missingConfigurationReported = true; }
+                Require(missingConfigurationReported, "A missing Custom Loader must be reported.");
+                Require(legacyLoaderPrefab, "Missing stock MCC loader test fixture.");
+                var legacy = legacyLoaderPrefab.GetComponent<AssetLoader>();
+                settings.CustomLoader = legacy;
+                Require(legacy && AssetLoader.instance == legacy && legacy.LoadResource<GameObject>("SoftKittyShared/HintManager"),
+                    "Stock Demo must use the existing prefab without cloning its component.");
+                Require(!FindObjectsOfType<AssetLoader>(true).Any(loader => loader.GetType() == typeof(AssetLoader)),
+                    "MCC created a legacy loader scene object.");
                 settings.CustomLoader = prototype;
                 test = AssetLoader.instance as TestAssetLoader;
                 Require(test && test != prototype, "MCC did not instantiate the configured loader.");
@@ -194,7 +210,102 @@ namespace WhiteFog.Tests
             Require(restored.GetType() == (original ? original.GetType() : typeof(AssetLoader)), "MCC did not restore the configured loader.");
             Require(restored.LoadResource<GameObject>("SoftKittyShared/SoundManager") &&
                 restored.LoadBuiltinResource<Font>("LegacyRuntime.ttf"), "Default resource loading failed.");
-            Debug.Log("SKILL_REGRESSION loader=MCC nativePrefab=ok nativeSound=ok buffIcon=ok");
+            Require(restored is NsLibSkillAssetLoader, "Player did not bind the NsLib loader.");
+            Require(AssetLoader.instance == restored && FindObjectsOfType<NsLibSkillAssetLoader>(true).Length == 1,
+                "Repeated lookups must reuse the single NsLib scene instance.");
+            Debug.Log("SKILL_REGRESSION missingConfig=reported stockPrefab=reused legacyNodes=0 nsLibNodes=1");
+            string shortKey = System.IO.Path.ChangeExtension(skillAddress.Split(new[] { "/Resources/" }, StringSplitOptions.None)[1], null);
+            var external = ResourceMgr.Instance.Load<OriginalSkillGraph>(skillAddress, ResourceCacheType.rctRefAdd);
+            Require(external == skill, "NsLib could not resolve the skill address.");
+            var cache = AssetCacheManager.Instance.FindOrgObjCache(external);
+            int before = cache.RefCount;
+            Require(restored.LoadResource<OriginalSkillGraph>(shortKey) == skill && restored.Load<OriginalSkillGraph>(skillAddress) == skill &&
+                cache.RefCount == before + 1, "Short and full addresses must share one loader reference.");
+            restored.ReleaseAsset(shortKey);
+            Require(cache.RefCount == before, "Releasing the short address affected an external reference.");
+            var realBuff = new OverTimeEffect { iconLoadMethod = LoadMethod.Custom, iconPath = iconAddress };
+            Require(realBuff.icon && realBuff.icon == restored.Load<Texture>(iconAddress), "NsLib Buff icon lookup failed.");
+            Require(restored.Load<OriginalSkillGraph>(skillAddress) == skill, "NsLib failed to reacquire the skill.");
+            restored.ReleaseAllLoadedAsset();
+            Require(cache.RefCount == before, "Releasing the loader cache affected an external reference.");
+            ResourceMgr.Instance.DestroyObject(external);
+            Debug.Log("SKILL_REGRESSION loader=NsLib shortAndFull=ok retainedOnce=ok release=ok buffIcon=ok");
+            var args = Environment.GetCommandLineArgs();
+            int probe = Array.IndexOf(args, "-regressionBundleText");
+            if (probe >= 0) CheckPublishedText(restored, args[probe + 1]);
+            int material = Array.IndexOf(args, "-regressionBundleMaterial");
+            if (material >= 0) await CheckPublishedMaterial(restored, args[material + 1]);
+        }
+
+        private static void CheckPublishedText(AssetLoader loader, string projectPath)
+        {
+            string key = projectPath.Substring("Assets/".Length);
+            string bundle = ResourceMgr.Instance.GetAssetBundleFileName(key);
+            Require(!string.IsNullOrEmpty(bundle), "Regression text is missing from the deployed AB index.");
+            var info = ((NsLib.ResMgr.AssetLoader)ResourceMgr.Instance.AssetLoader).FindAssetInfo(key.ToLowerInvariant());
+            Require(info != null && info.Cache == null, "Text fixture must start with a cold bundle.");
+            Require(!ResourceMgr.Instance.Load<AudioClip>(key, ResourceCacheType.rctRefAdd) &&
+                info.Cache != null && info.Cache.RefCount == 0, "A cold type mismatch must leave no caller reference.");
+            var text = loader.Load<TextAsset>(projectPath);
+            Require(text && text.bytes.Length > 0, "Cannot read text from published bundle.");
+            string legacy = bundle + "#" + System.IO.Path.ChangeExtension(key, null);
+            Require(loader.Load<TextAsset>(legacy) == text, "Bundle#object lookup returned a different asset.");
+            Require(loader.Load<UnityEngine.Object>(projectPath) == text, "Untyped lookup must return the text asset.");
+            Require(info.Cache.RefCount == 0, "Reading a TextAsset must not create a caller reference.");
+            int perAsset = BundleFileCount(info);
+            loader.PreloadBundle(bundle);
+            loader.ReleaseAsset(legacy);
+            Require(info.Cache.RefCount == perAsset && loader.Load<TextAsset>(projectPath) == text &&
+                info.Cache.RefCount == perAsset, "Reading or releasing text must preserve the preload references.");
+            loader.ReleaseAllBundles(false);
+            Require(info.Cache.RefCount == 0, "Text fixture preload was not released.");
+            Debug.Log($"SKILL_REGRESSION publishedAB=ok textRead=0 preloadedAssets={perAsset} released=0");
+        }
+
+        private static int BundleFileCount(AssetInfo info)
+        {
+            int count = 0;
+            var files = info.GetSubFilesIter();
+            while (files.MoveNext()) count++;
+            return count;
+        }
+
+        private static async Task CheckPublishedMaterial(AssetLoader loader, string projectPath)
+        {
+            string key = projectPath.Substring("Assets/".Length);
+            string bundle = ResourceMgr.Instance.GetAssetBundleFileName(key);
+            Require(!string.IsNullOrEmpty(bundle), "Missing material bundle.");
+            var info = ((NsLib.ResMgr.AssetLoader)ResourceMgr.Instance.AssetLoader).FindAssetInfo(key.ToLowerInvariant());
+            int perAsset = BundleFileCount(info);
+            loader.PreloadBundle(bundle);
+            loader.PreloadBundle(bundle);
+            var records = ((NsLibSkillAssetLoader)loader).PreloadedAssets;
+            Require(records.Count == perAsset && records.All(entry => entry.BundlePath == info.FileName &&
+                entry.Asset && info.GetOrgAsset(entry.Address) == entry.Asset),
+                "Preload records must identify each held bundle asset and its address exactly once.");
+            var warmed = info.GetOrgAsset(key.ToLowerInvariant()) as Material;
+            await Task.Yield();
+            AssetCacheManager.Instance.ClearUnUsed();
+            Require(warmed && info.GetOrgAsset(key.ToLowerInvariant()) == warmed && info.Cache.RefCount == perAsset,
+                "Each asset must stay held once across repeated preload, a frame and unused-cache cleanup.");
+            var material = ResourceMgr.Instance.Load<Material>(key, ResourceCacheType.rctRefAdd);
+            Require(material == warmed, "The first material owner must receive the warmed asset.");
+            var cache = AssetCacheManager.Instance.FindOrgObjCache(material);
+            int held = cache.RefCount;
+            Require(held == perAsset + 1 && !ResourceMgr.Instance.Load<AudioClip>(key, ResourceCacheType.rctRefAdd) &&
+                cache.RefCount == held, "Wrong type affected the external material reference.");
+            Require(loader.Load<Material>(projectPath) == material && loader.Load<Material>(projectPath) == material &&
+                cache.RefCount == held + 1, "Expected one adapter reference for repeated loads.");
+            loader.ReleaseAsset(projectPath);
+            Require(cache.RefCount == held && records.Count == perAsset,
+                "Ordinary release affected an external reference or the preload records.");
+            loader.ReleaseAllBundles(true);
+            loader.ReleaseAllBundles(true);
+            Require(material && cache.RefCount == 1 && records.Count == 0,
+                "Bundle release must clear its records and preserve the external material reference.");
+            ResourceMgr.Instance.DestroyObject(material);
+            Require(cache.RefCount == 0, "Final material release did not clear the reference.");
+            Debug.Log($"SKILL_REGRESSION publishedMaterial=ok repeatedPreload={perAsset} records={perAsset}->0 survivedCleanup=ok externalAfterRelease=1 final=0");
         }
 
         private static async Task CheckTemporaryAttributes()

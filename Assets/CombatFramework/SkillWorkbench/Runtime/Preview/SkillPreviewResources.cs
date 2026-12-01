@@ -10,18 +10,21 @@ namespace SoftKitty
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSession() => loadingOrLoaded = false;
 
-        private void Awake()
+        private void Awake() => EnsureInitialized();
+
+        internal static void EnsureInitialized()
         {
             ResourceManagerFramePump.EnsureRunning();
             var manager = ResourceMgr.Instance;
             if (loadingOrLoaded) return;
-#if UNITY_EDITOR
+#if UNITY_EDITOR || UNITY_STANDALONE
             const string index = "AssetBundles.xml";
             string packaged = System.IO.Path.Combine(WWWFileLoadTask.GetStreamingAssetsPath(true, true), index);
             string downloaded = System.IO.Path.Combine(Utils.FilePathMgr.Instance.WritePath, index);
             if (!System.IO.File.Exists(downloaded) && !System.IO.File.Exists(packaged))
             {
-                Debug.Log($"[技能 Preview] 未部署 AB 索引，使用 Resources 和场景绑定资源。索引位置：{downloaded} 或 {packaged}", this);
+                loadingOrLoaded = true;
+                Debug.Log($"[技能资源] 未部署 AB 索引，使用 Resources 和场景绑定资源。索引位置：{downloaded} 或 {packaged}");
                 return;
             }
 #endif
