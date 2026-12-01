@@ -47,18 +47,19 @@ namespace SoftKitty{
         }
  
         public override void Execute(GraphRuntimeState _runtime){ //Execute this action once
+            double startedAt = CombatClock.Now();
             GameObject _source = AssetLoader.instance.LoadResource<GameObject>(path);
             if (_source != null)
             {
                 if (SkillPresentationTargets.UsesRule(this))
                 {
-                    foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, _source, actor.transform);
+                    foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, _source, actor.transform, startedAt);
                 }
                 else
                 {
                     var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
                     var actor = bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
-                    if (!asChild || actor) Spawn(_runtime, _source, actor ? actor.transform : null);
+                    if (!asChild || actor) Spawn(_runtime, _source, actor ? actor.transform : null, startedAt);
                 }
             }
             else if (SGD_Settings.Instance.DebugLevel >= 1)
@@ -67,9 +68,10 @@ namespace SoftKitty{
             }
         }
 
-        private void Spawn(GraphRuntimeState _runtime, GameObject _source, Transform parent)
+        private void Spawn(GraphRuntimeState _runtime, GameObject _source, Transform parent, double startedAt)
         {
             var _newObj = GameManager.InstantiateGameObject(_source, parent);
+            SkillEffectPlaybackTime.Bind(_newObj, startedAt);
             SkillPlayback.EnsureResourceLoader(_newObj);
             SkillPlayback.TrackTemporaryObject(_newObj);
             if (parent)

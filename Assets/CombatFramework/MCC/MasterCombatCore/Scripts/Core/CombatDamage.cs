@@ -742,7 +742,9 @@ namespace SoftKitty
         private static void SpawnProjectileEffect(GameObject prefab, Vector3 position)
         {
             if (!prefab) return;
+            double startedAt = CombatClock.Now();
             var effect = Instantiate(prefab, position, Quaternion.identity);
+            SkillEffectPlaybackTime.Bind(effect, startedAt);
             SkillPlayback.EnsureResourceLoader(effect);
             effect.SetActive(true);
         }

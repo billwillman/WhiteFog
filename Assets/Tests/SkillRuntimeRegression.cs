@@ -74,10 +74,21 @@ namespace WhiteFog.Tests
             Require(SceneManager.GetActiveScene() == main && losses == 0, "Expected a flight before contact in an additive battle");
             RequireSingleLoader(GameObject.Find(boltName));
             RequireSingleLoader(GameObject.Find(trailName));
+            var boltTime = GameObject.Find(boltName).GetComponent<SkillEffectPlaybackTime>();
+            var trailTime = GameObject.Find(trailName).GetComponent<SkillEffectPlaybackTime>();
+            Require(boltTime && trailTime && boltTime != trailTime && boltTime.ElapsedSeconds > 0
+                && trailTime.ElapsedSeconds > 0, "Each in-flight visual needs its own playback start");
+            double launchTime = boltTime.StartedAt;
             if (interrupt) caster.InterruptCast();
             if (!exitDuringFlight)
             {
                 await Until(() => losses > 0, "Released projectile did not deal damage");
+                if (projectile.settings.impact)
+                {
+                    var impact = GameObject.Find(projectile.settings.impact.name + "(Clone)");
+                    Require(impact && impact.TryGetComponent<SkillEffectPlaybackTime>(out var hitTime)
+                        && hitTime.StartedAt > launchTime, "Impact effect did not record its own later playback start");
+                }
                 float finish = Time.time + 3f;
                 await Until(() => Time.time >= finish, "Timeline did not finish");
                 Require(CountInstances(boltName) == 0 && CountInstances(trailName) == 0, "Visuals lingered after normal completion");

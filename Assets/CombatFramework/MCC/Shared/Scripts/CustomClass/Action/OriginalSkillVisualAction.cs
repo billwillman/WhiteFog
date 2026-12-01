@@ -165,7 +165,9 @@ namespace SoftKitty
                     var hand = System.Array.Find(bones, bone => bone.name == graph.weaponBone);
                     if (hand && graph.weaponEffect)
                     {
+                        double startedAt = CombatClock.Now();
                         var weapon = Object.Instantiate(graph.weaponEffect, hand, false);
+                        SkillEffectPlaybackTime.Bind(weapon, startedAt);
                         SkillPlayback.EnsureResourceLoader(weapon);
                         SkillPlayback.TrackTemporaryObject(weapon);
                         weapon.SetActive(true);
@@ -190,7 +192,9 @@ namespace SoftKitty
         internal static GameObject Spawn(GameObject prefab, Vector3 at, Quaternion facing, Transform parent = null, bool timed = true)
         {
             if (!prefab) return null;
+            double startedAt = CombatClock.Now();
             var effect = Object.Instantiate(prefab, at, facing, parent);
+            SkillEffectPlaybackTime.Bind(effect, startedAt);
             SkillPlayback.EnsureResourceLoader(effect);
             SkillPlayback.TrackTemporaryObject(effect);
             effect.SetActive(true);

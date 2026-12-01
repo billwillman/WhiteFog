@@ -329,10 +329,12 @@ namespace SoftKitty.MasterCombatCore.Demo
             {
                 if (!mOteDic.ContainsKey(_uid))
                 {
+                    double startedAt = CombatClock.Now();
                     GameObject _prefab = GameManager.GetOverTimeEffect(_uid).GetCustomObject<GameObject>("vfx");
                     if (_prefab != null)
                     {
                         GameObject _newOte = Instantiate(_prefab, mAnimator.GetBoneTransform(HumanBodyBones.UpperChest).transform);
+                        SkillEffectPlaybackTime.Bind(_newOte, startedAt);
                         SkillPlayback.EnsureResourceLoader(_newOte);
                         _newOte.transform.localPosition = Vector3.zero;
                         _newOte.transform.localEulerAngles = Vector3.zero;
