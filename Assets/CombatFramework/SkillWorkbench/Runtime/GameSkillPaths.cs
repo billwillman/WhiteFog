@@ -10,6 +10,7 @@ namespace SoftKitty
         [Header("战斗数据"), InspectorName("战斗数据库"), Tooltip("选择本工程的 MCC 数据设置资产。工作台从中读取角色实体、属性定义和状态库。")] public SGD_Settings mccSettings;
         [InspectorName("单位标签库"), Tooltip("拖入标签库资产。角色、选目标和碰撞筛选共用这份库。换库时，已有技能引用的自定义标签需要保留相同标识。")] public GameplayTagData tags;
         [InspectorName("默认选目标规则"), Tooltip("选择一份选目标规则。技能没有单独指定规则时，使用此处的规则生成施法目标名单。")] public SkillTargetRule defaultTargetRule;
+        [InspectorName("技能冷却配置"), Tooltip("记录本游戏每招的基础冷却及事件筛选标签。施放入口和工作台 Preview 使用同一份配置。")] public SkillCooldownCatalog cooldownCatalog;
         private static GameSkillPaths active;
         public static GameSkillPaths Current
         {

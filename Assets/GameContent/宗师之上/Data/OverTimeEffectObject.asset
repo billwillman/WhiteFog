@@ -1,5 +1,5 @@
 %YAML 1.1
-%TAG !u! tag:unity3d.com,2011:
+%TAG !u! tag:yousandi.cn,2023:
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12,17 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: 6c43d4bcd269b93c6dbe16eaed96a5c9
+  Hash: 83566a1679df6bdd85d224546f8550c4
   overTimeEffects:
   - uid: burn
     name: Burn
-    chineseDescription: 灼烧（持续扣血）
+    chineseDescription: "\u707C\u70E7\uFF08\u6301\u7EED\u6263\u8840\uFF09"
     iconPath: 
     category: DoT
     directRefIcon: {fileID: 2800000, guid: b9cbaa1ca01616346a5bb05252441bfe, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 5
+    interruptCastOnEnter: 0
     layered: 0
     maxLayer: 1
     canBeExtended: 0
@@ -45,13 +46,14 @@ MonoBehaviour:
     fold: 0
   - uid: poison
     name: Poison
-    chineseDescription: 中毒（按层持续扣血）
+    chineseDescription: "\u4E2D\u6BD2\uFF08\u6309\u5C42\u6301\u7EED\u6263\u8840\uFF09"
     iconPath: 
     category: DoT
     directRefIcon: {fileID: 2800000, guid: 31c6e3a0a78eb0443a533934b83ec309, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 10
+    interruptCastOnEnter: 0
     layered: 1
     maxLayer: 99
     canBeExtended: 0
@@ -74,13 +76,14 @@ MonoBehaviour:
     fold: 0
   - uid: frost
     name: Frost
-    chineseDescription: 冰霜（减速，可叠层冻结）
+    chineseDescription: "\u51B0\u971C\uFF08\u51CF\u901F\uFF0C\u53EF\u53E0\u5C42\u51BB\u7ED3\uFF09"
     iconPath: 
     category: DoT
     directRefIcon: {fileID: 2800000, guid: 1062297078715dc4fb8e7690aaa9a11f, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 5
+    interruptCastOnEnter: 0
     layered: 1
     maxLayer: 3
     canBeExtended: 0
@@ -101,13 +104,14 @@ MonoBehaviour:
     fold: 0
   - uid: berserker
     name: Berserker
-    chineseDescription: 狂暴（按层提升身法）
+    chineseDescription: "\u72C2\u66B4\uFF08\u6309\u5C42\u63D0\u5347\u8EAB\u6CD5\uFF09"
     iconPath: 
     category: Buff
     directRefIcon: {fileID: 2800000, guid: 5034657c6f5b0cd4db0a25033fed7014, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 3
+    interruptCastOnEnter: 0
     layered: 1
     maxLayer: 50
     canBeExtended: 0
@@ -146,9 +150,12 @@ MonoBehaviour:
     mCustomField: []
     fold: 0
   - uid: zszs.slow
-    name: 减速
-    chineseDescription: 减速（每层移速倍率）
+    name: "\u51CF\u901F"
+    chineseDescription: "\u51CF\u901F\uFF08\u6BCF\u5C42\u79FB\u901F\u500D\u7387\uFF09"
+    iconPath:
     category: Debuff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 0
     permanent: 0
     duration: 3
     interruptCastOnEnter: 0
@@ -157,10 +164,57 @@ MonoBehaviour:
     canBeExtended: 0
     canBeRefreshed: 1
     canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
     DesignGraph: {fileID: 11400000, guid: e8ab0589da1e44ea997818ab4d438a51, type: 2}
     DynamicVariables:
-    - uid: 每层移速倍率
+    - uid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
       value: 0.8
+    mCustomField: []
+    fold: 0
+  - uid: zszs.ranmu.burning
+    name: "\u707C\u70E7"
+    chineseDescription: "\u71C3\u6728\u5200\u6CD5\u547D\u4E2D\u540E\u6301\u7EED\u4E24\u8DF3\uFF1B\u6BCF\u8DF3\u6309\u653B\u51FB\u500D\u7387\u53E6\u884C\u7ED3\u7B97"
+    iconPath:
+    category: DoT
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 0
+    permanent: 0
+    duration: 2.05
+    interruptCastOnEnter: 0
+    layered: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables: []
+    mCustomField: []
+    fold: 0
+  - uid: zszs.canglang.slow
+    name: "\u6CA7\u6D6A\u51CF\u901F"
+    chineseDescription: "\u76EE\u6807\u79FB\u901F\u964D\u4F4E 15%\uFF0C\u6301\u7EED
+      4 \u79D2"
+    iconPath:
+    category: Debuff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 0
+    permanent: 0
+    duration: 4
+    interruptCastOnEnter: 0
+    layered: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: e8ab0589da1e44ea997818ab4d438a51, type: 2}
+    DynamicVariables:
+    - uid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
+      value: 0.85
     mCustomField: []
     fold: 0
   OverTimeEffectInterval: 1
@@ -181,4 +235,8 @@ MonoBehaviour:
       key: zszs.bleed
     - id: 5
       key: zszs.slow
+    - id: 6
+      key: zszs.ranmu.burning
+    - id: 7
+      key: zszs.canglang.slow
     uiFold: 0

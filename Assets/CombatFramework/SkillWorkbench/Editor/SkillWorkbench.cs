@@ -573,6 +573,27 @@ namespace SoftKitty
                 }));
                 AddActionChoices(menu, (key, stage) => Change(() =>
                     selection = AddConfiguredAction(root, key, stage, cursor).Uid));
+                var cooldown = GameSkillPaths.Current?.cooldownCatalog;
+                if (cooldown)
+                    foreach (var rule in cooldown.eventRules)
+                    {
+                        if (rule == null || !rule.AppliesTo(graph) || string.IsNullOrEmpty(rule.eventUid) || rule.amountSeconds <= 0) continue;
+                        var eventRule = rule;
+                        var item = new GUIContent("施放时冷却事件/" + eventRule.eventUid);
+                        if (root.Actions.Any(a => a.ClassName == "Event" && a.StringValues.ElementAtOrDefault(0) == eventRule.eventUid))
+                            menu.AddDisabledItem(item);
+                        else menu.AddItem(item, false, () => Change(() =>
+                        {
+                            var action = AddConfiguredAction(root, "Event", 0, 0f);
+                            action.StringValues[0] = eventRule.eventUid;
+                            action.BoolValues[0] = true;
+                            var receiver = root.Entities.Find(e => action.inputPort[1].uid.Contains(e.Uid + "#0"));
+                            if (receiver != null) receiver.Type = EntityType.Dealer;
+                            var seconds = root.Variables.Find(v => action.inputPort[2].uid.Contains(v.Uid + "#0"));
+                            if (seconds != null) seconds.Constant = eventRule.amountSeconds;
+                            selection = action.Uid;
+                        }));
+                    }
                 menu.ShowAsContext();
             }
             if (!EditorApplication.isPlaying && GUILayout.Button(new GUIContent("清理游离节点",

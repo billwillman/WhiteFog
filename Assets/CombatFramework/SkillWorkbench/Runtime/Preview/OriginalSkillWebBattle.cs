@@ -118,11 +118,15 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
             a.Type == ActionType.For_X_Seconds ? a.KeepTime : 0)).DefaultIfEmpty(0).Max());
         host.OriginalProjectileImpact = (source, victim) => SkillPlayback.ApplyIncomingDamage(source, victim, Mathf.Max(0, request.fallbackDamage));
         int sequence = ++previewCast;
-        bool started = damage.TryCastSkill(previewCaster.mData, previewTarget.mData, (index, victim, loss, shield) => {
+        bool started = SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, damage, previewCaster.mData, previewTarget.mData, (index, victim, loss, shield) => {
             if (previewCast == sequence) Report("hit", victim.CombatRandomId, index, loss, shield);
         });
         if (started) Report("cast", skill.name);
-        else Report("blocked", "本次试放未满足施法条件");
+        else
+        {
+            float remaining = SkillCooldownService.Remaining(GameSkillPaths.Current?.cooldownCatalog, previewCaster.mData, skill);
+            Report("blocked", remaining > 0 ? $"技能冷却中，还需 {remaining:0.0} 秒" : "本次试放未满足施法条件");
+        }
     }
 
     [Preserve]
@@ -215,7 +219,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         foreach (var action in skill.RootSet.Actions) last = Mathf.Max(last, action.WaitTime);
         playback.RetireAfter(1 + last);
         playback.OriginalProjectileImpact = (source, victim) => SkillPlayback.ApplyIncomingDamage(source, victim, 1f);
-        if (damage.TryCastSkill(caster.mData, target.mData))
+        if (SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, damage, caster.mData, target.mData))
             Debug.Log("Skill cast " + sourceId);
     }
 

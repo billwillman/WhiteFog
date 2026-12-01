@@ -340,10 +340,19 @@ namespace SoftKitty
             _ => filter?.Label ?? "缺失筛选条件"
         };
 
-        private void DrawCastTargetRulePicker(SkillTargetRule current, System.Action<SkillTargetRule> select)
+        // Choosing a source is an editor-only draft until an asset has been assigned.
+        private Action pendingSharedTargetRule;
+        private const string SharedTargetRuleLabel = "共用规则 Asset";
+
+        private void DrawTargetRulePicker(SkillTargetRule current, System.Action<SkillTargetRule> select, Action node)
         {
-            const string label = "施法选目标规则";
-            using (new SkillFieldHelp.Row(label, "施法前按此规则筛选目标并排序。通用默认从近到远选存活敌人，人数上限在本技能填写。选用其他共用规则时，人数上限取自规则资产。"))
+            var label = node == null ? "施法选目标规则" : "规则来源";
+            var local = node == null ? BattleTargetDefault : "本节点规则";
+            bool shared = node != null && (current || pendingSharedTargetRule == node);
+            string caption = node == null && current ? current.name : shared ? SharedTargetRuleLabel : local;
+            var help = node == null ? "施法前筛选目标并排序。使用默认规则时，人数上限在本技能填写。" :
+                "动作执行时使用此规则选人。选用共用资源会保留节点内的设置，切回本节点规则后继续生效。";
+            using (new SkillFieldHelp.Row(label, help))
             {
                 var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
                 var evt = Event.current;
@@ -358,10 +367,21 @@ namespace SoftKitty
                     }
                     evt.Use();
                 }
-                if (EditorGUI.DropdownButton(field, new GUIContent(current ? current.name : BattleTargetDefault), FocusType.Keyboard))
+                if (EditorGUI.DropdownButton(field, new GUIContent(caption), FocusType.Keyboard))
                 {
                     var menu = new GenericMenu();
-                    menu.AddItem(new GUIContent(BattleTargetDefault), !current, () => select(null));
+                    menu.AddItem(new GUIContent(local), !current && !shared, () =>
+                    {
+                        pendingSharedTargetRule = null;
+                        if (current) select(null);
+                        Repaint();
+                    });
+                    if (node != null)
+                        menu.AddItem(new GUIContent(SharedTargetRuleLabel), shared, () =>
+                        {
+                            pendingSharedTargetRule = current ? null : node;
+                            Repaint();
+                        });
                     menu.AddSeparator("");
                     var rules = GameSkillPaths.FindContent("t:SkillTargetRule")
                         .Select(AssetDatabase.GUIDToAssetPath).OrderBy(path => path, StringComparer.Ordinal)
@@ -372,11 +392,18 @@ namespace SoftKitty
                         foreach (var rule in group)
                         {
                             string item = duplicate ? AssetDatabase.GetAssetPath(rule) : rule.name;
+                            if (node != null) item = "快速引用/" + item;
                             menu.AddItem(new GUIContent(item), rule == current, () => select(rule));
                         }
                     }
                     menu.DropDown(field);
                 }
+            }
+            if (shared)
+            {
+                var picked = (SkillTargetRule)SkillFieldHelp.ObjectField("选目标规则 Asset", current, typeof(SkillTargetRule), false,
+                    "拖入规则，或点右侧圆点选择已有的 SkillTargetRule。绑定后可查看生效的筛选和排序。");
+                if (picked != current) select(picked);
             }
         }
 
@@ -387,15 +414,18 @@ namespace SoftKitty
             void BindRule(SkillTargetRule value) => Change(() =>
             {
                 if (entry) graph.primaryTargetRule = value;
-                else node.selectionRuleAsset = value;
+                else
+                {
+                    pendingSharedTargetRule = null;
+                    node.selectionRuleAsset = value;
+                }
             });
-            if (entry)
-                DrawCastTargetRulePicker(current, BindRule);
-            else
+            DrawTargetRulePicker(current, BindRule, node);
+            current = entry ? graph.primaryTargetRule : node.selectionRuleAsset;
+            if (!entry && !current && pendingSharedTargetRule == node)
             {
-                var picked = (SkillTargetRule)SkillFieldHelp.ObjectField("共用选目标规则", current, typeof(SkillTargetRule), false,
-                    "这个动作执行时按引用的规则重新挑人。清空后使用节点原有的规则。");
-                if (picked != current) { BindRule(picked); current = picked; }
+                EditorGUILayout.HelpBox("请选择共用规则。绑定前仍按节点原有配置执行。", MessageType.Info);
+                return;
             }
             var ruleAsset = entry ? graph.EffectiveTargetRule : current;
             if (entry && ruleAsset && ruleAsset.settings != null)
@@ -440,7 +470,7 @@ namespace SoftKitty
         {
             EditorGUILayout.LabelField("选目标规则", EditorStyles.boldLabel);
             DrawRuleReference(action);
-            if (action.selectionRuleAsset) return;
+            if (action.selectionRuleAsset || pendingSharedTargetRule == action) return;
             var rules = action.selectionRules;
             if (rules == null)
             {

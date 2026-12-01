@@ -30,7 +30,7 @@ MonoBehaviour:
   - id: 9e6cd0d5e017407588d5b9ae517749a2
     title: "\u5206\u5305\u89C4\u5219"
     kind: 2
-    position: {x: 280, y: 60}
+    position: {x: 278.66666, y: 60.666656}
     sourceGuids: []
     recursive: 1
     extensions: 

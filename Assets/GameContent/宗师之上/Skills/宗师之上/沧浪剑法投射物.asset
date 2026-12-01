@@ -1,0 +1,58 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fead20ef971451f9156121c8580af59, type: 3}
+  m_Name: "\u6CA7\u6D6A\u5251\u6CD5\u6295\u5C04\u7269"
+  m_EditorClassIdentifier: 
+  settings:
+    launchDirection: 0
+    maxDistance: 10
+    pierce: 0
+    repeatHits: 0
+    maxHitActors: 3
+    hitsPerActor: 2
+    repeatInterval: 0.5
+    trajectory: 0
+    progressMode: 1
+    flightSeconds: 0.35
+    sineAmplitude: {x: 0, y: 1, z: 0}
+    sineHalfWaves: 1
+    pathPoints: []
+    castTargetIndex: 0
+    rosterShortfall: 0
+    aimRule: {fileID: 0}
+    aimSource: 0
+    aimConditions: []
+    hitRecipients: 0
+    hitTags: []
+    hitTagMode: 0
+    hitRelation: 0
+    hitTagConditions: []
+    prefab: {fileID: 6683947165555958209, guid: 57ac9ee14a57a8f40a6849758d595aa4, type: 3}
+    trail: {fileID: 0}
+    impact: {fileID: 0}
+    launchBone: weapon_r
+    targetBone: vfx_p_hit
+    launchOffset: {x: 0, y: 0, z: 0}
+    impactOffset: {x: 0, y: 0, z: 0}
+    path: 0
+    speed: 15
+    acceleration: 0
+    trailSeconds: 0
+    impactScale: 1
+    trackingTimeout: 10
+    hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
+    hitBoxOffset: {x: 0, y: 0, z: 0}
+    hitLayers:
+      serializedVersion: 2
+      m_Bits: 4294967295
+    hitBoxStart: 0
+    hitBoxSeconds: 0

@@ -1,0 +1,138 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5e63498fb97145b88b58a1c76bf844eb, type: 3}
+  m_Name: "\u6280\u80FD\u51B7\u5374\u914D\u7F6E"
+  m_EditorClassIdentifier: 
+  skills:
+  - graph: {fileID: 0}
+    sourceId: 21010
+    baseSeconds: 4
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 21020
+    baseSeconds: 4
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 21030
+    baseSeconds: 4
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 22010
+    baseSeconds: 5
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 22020
+    baseSeconds: 5
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 22030
+    baseSeconds: 5
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 22040
+    baseSeconds: 5
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 22050
+    baseSeconds: 5
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 22060
+    baseSeconds: 5
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 23010
+    baseSeconds: 7
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 23020
+    baseSeconds: 7
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 23030
+    baseSeconds: 7
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 23040
+    baseSeconds: 7
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 23050
+    baseSeconds: 7
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 23060
+    baseSeconds: 7
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 24010
+    baseSeconds: 9
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 24020
+    baseSeconds: 9
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 24080
+    baseSeconds: 9
+    tags:
+    - quality.purple
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 24090
+    baseSeconds: 9
+    tags:
+    - quality.purple
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 24100
+    baseSeconds: 9
+    tags:
+    - quality.purple
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 24110
+    baseSeconds: 9
+    tags:
+    - quality.purple
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 24120
+    baseSeconds: 9
+    tags:
+    - quality.purple
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 25090
+    baseSeconds: 10
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 25100
+    baseSeconds: 10
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 25110
+    baseSeconds: 10
+    tags: []
+  - graph: {fileID: 0}
+    sourceId: 25120
+    baseSeconds: 10
+    tags: []
+  eventRules:
+  - emitterGraph: {fileID: 0}
+    emitterSourceId: 24120
+    eventUid: zszs.skill.24120.reduce_other_purple_jian
+    amountSeconds: 1
+    excludeSourceId: 24120
+    requiredTags:
+    - quality.purple
+    - school.jian

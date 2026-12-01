@@ -300,6 +300,8 @@ namespace SoftKitty
             }
         }
 
+        private bool useOriginalPreviewMotion = true;
+
         private void DrawQuickPreview()
         {
             if (!(graph is OriginalSkillGraph))
@@ -308,6 +310,8 @@ namespace SoftKitty
 
             }
             else EditorGUILayout.LabelField("来源", "原始版本 " + ((OriginalSkillGraph)graph).sourceVersion + " · " + ((OriginalSkillGraph)graph).sourceId);
+            if (SkillBundleMotionPreview.Find(graph))
+                useOriginalPreviewMotion = EditorGUILayout.Toggle("原包动作与 Avatar", useOriginalPreviewMotion);
             if (!(graph is OriginalSkillGraph)) previewDirection = SkillFieldHelp.Popup("本次施放方向", previewDirection,
                 new[] { graph.previewAsOpponent ? "按技能默认（怪物 → 主角）" : "按技能默认（主角 → 怪物）", "主角 → 怪物", "怪物 → 主角" }, "在快速试放中指定谁出招、谁受击。也可以让试放沿用技能的默认施放方。");
             bool reverse = PreviewAsOpponent;
@@ -350,6 +354,15 @@ namespace SoftKitty
                 if (lastCaster)
                 {
                     EditorGUILayout.LabelField("施放者生命", PreviewActorName(lastCaster) + "  " + lastCaster.GetAttributeFloat("chp").ToString("0.##"));
+                    var cooldowns = GameSkillPaths.Current?.cooldownCatalog;
+                    var cooldown = cooldowns ? cooldowns.Find(graph) : null;
+                    if (cooldown != null)
+                    {
+                        float remaining = SkillCooldownService.Remaining(cooldowns, lastCaster.mData, graph);
+                        EditorGUILayout.LabelField("技能冷却", remaining > 0
+                            ? $"剩余 {remaining:0.0} 秒 / 基础 {cooldown.baseSeconds:0.0} 秒"
+                            : $"已就绪 / 基础 {cooldown.baseSeconds:0.0} 秒");
+                    }
                     if (observed) EditorGUILayout.LabelField("对手生命", PreviewActorName(observed) + "  " + healthBefore.ToString("0.##") + " → " + observed.GetAttributeFloat("chp").ToString("0.##"));
                     EditorGUILayout.LabelField("施放者状态", BuffReadout(lastCaster), EditorStyles.wordWrappedLabel);
                     if (quickSecondTarget) EditorGUILayout.LabelField("目标 B 生命", quickSecondTarget.GetAttributeFloat("chp").ToString("0.##"));
@@ -515,7 +528,18 @@ namespace SoftKitty
             var extraTargets = previewMode == 0
                 ? (quickSecondTarget ? new[] { quickSecondTarget } : System.Array.Empty<EntityComponent>())
                 : sceneExtraTargets.Where(actor => actor && actor.gameObject.scene == caster.gameObject.scene).ToArray();
-            var targets = SkillCastTargets.Resolve(graph, caster.mData, receiver ? receiver.mData : null, extraTargets.Select(actor => actor.mData).ToArray());
+            GraphObject playbackGraph = graph;
+            if (previewMode == 0 && !damage)
+            {
+                SkillBundleMotionPreview.EndTrial();
+                var profile = useOriginalPreviewMotion ? SkillBundleMotionPreview.Find(graph) : null;
+                if (profile)
+                {
+                    try { playbackGraph = profile.Begin((OriginalSkillGraph)graph,caster.SkillAnimator); }
+                    catch (System.Exception error) { result = error.Message; return; }
+                }
+            }
+            var targets = SkillCastTargets.Resolve(playbackGraph, caster.mData, receiver ? receiver.mData : null, extraTargets.Select(actor => actor.mData).ToArray());
             lastCaster = caster;
             lastReceiver = SkillPlayback.FindActor(targets.Primary);
             var observed = graph.castWithoutTarget && previewMode == 0 ? quickOpponent : lastReceiver;
@@ -523,7 +547,7 @@ namespace SoftKitty
             trialOpening = lastReceiver ? "施放者 " + OpeningStats(caster) + "\n主目标 " + OpeningStats(lastReceiver) : null;
             var trace = new SkillCastTrace();
             timelineTrialSkill = null;
-            if (CastActors(graph, caster, lastReceiver, targets, demoSkillLevel, out result, damage, previewHitDamage,
+            if (CastActors(playbackGraph, caster, lastReceiver, targets, demoSkillLevel, out result, damage, previewHitDamage,
                 (index, target, loss, shield) => hits.Add((index, target.CombatRandomId, loss, shield)), trace))
             {
                 timelineTrial = trace;
@@ -531,6 +555,7 @@ namespace SoftKitty
                 string primary = lastReceiver ? PreviewActorName(lastReceiver) + " · " + lastReceiver.mData.CombatRandomId : "无";
                 trialContext = $"{PreviewModes[previewMode]} · {caster.gameObject.scene.name}　主目标：{primary}";
             }
+            else if (playbackGraph != graph) SkillBundleMotionPreview.EndTrial();
         }
 
         private static bool ValidatePreviewLevel(GraphObject skill, int level, out string info)
@@ -630,13 +655,14 @@ namespace SoftKitty
                 var playback = SkillPlayback.On(damage);
                 var previousImpact = playback.OriginalProjectileImpact;
                 playback.OriginalProjectileImpact = (source, victim) => SkillPlayback.ApplyIncomingDamage(source, victim, previewHitDamage);
-                try { started = damage.TryCastSkill(targets, onSettled, trace); }
+                try { started = SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, damage, targets, onSettled, trace); }
                 finally { playback.OriginalProjectileImpact = previousImpact; }
             }
-            else started = damage.TryCastSkill(targets, onSettled, trace);
+            else started = SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, damage, targets, onSettled, trace);
             if (!started)
             {
-                info = "本次试放未满足施法条件。";
+                float remaining = SkillCooldownService.Remaining(GameSkillPaths.Current?.cooldownCatalog, targets.Dealer, skill);
+                info = remaining > 0 ? $"技能冷却中，还需 {remaining:0.0} 秒。" : "本次试放未满足施法条件。";
                 return false;
             }
             var description = original ? "原作表现 " + original.sourceId

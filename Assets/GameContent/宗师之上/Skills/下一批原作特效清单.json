@@ -1,0 +1,276 @@
+{
+  "sourceRoot": "E:/zszs_restore/CombatRestore_1.3.0/Bundles",
+  "shaders": [
+    {
+      "original": "RhinoX/Effect/FX_Standard",
+      "asset": "Assets/GameContent/宗师之上/Art/OriginalParticle.shader"
+    },
+    {
+      "original": "Star03/Character/Character_InBattle_Particle",
+      "asset": "Assets/GameContent/宗师之上/Art/SourceCombat/补录/OriginalMeshParticle.shader"
+    },
+    {
+      "original": "Star03/Character/Character_InBattle_Outline_Particle",
+      "asset": "Assets/GameContent/宗师之上/Art/SourceCombat/补录/OriginalMeshParticle.shader"
+    }
+  ],
+  "entries": [
+    {
+      "bundle": "resourcesab/prefabs/effect/character/ranmudaofa.ab",
+      "dependencies": [
+        "artres/model/weapon/textures.ab",
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/ranmudaofa/ranmudaofa_shifa.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/ranmudaofa_shifa.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/ranmudaofa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/ranmudaofa/ranmudaofa_trail.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/ranmudaofa_trail.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/ranmudaofa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/ranmudaofa/ranmudaofa_hit.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/ranmudaofa_hit.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/ranmudaofa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/ranmudaofa/ranmudaofa_dao.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/ranmudaofa_dao.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/canglangjianfa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/canglangjianfa/eff_chr_canglangjianfashifa.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/eff_chr_canglangjianfashifa.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/canglangjianfa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/canglangjianfa/eff_chr_canglangjianfatrail.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/eff_chr_canglangjianfatrail.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/canglangjianfa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/canglangjianfa/eff_chr_canglangjianfahit.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/eff_chr_canglangjianfahit.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huanyingjianfa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huanyingjianfa/eff_chr_huanyingjianfashifa.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/eff_chr_huanyingjianfashifa.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huanyingjianfa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huanyingjianfa/eff_chr_huanyingjianfatrail.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/eff_chr_huanyingjianfatrail.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huanyingjianfa.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huanyingjianfa/eff_chr_huanyingjianfahit01.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/eff_chr_huanyingjianfahit01.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huifengfuliujian.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huifengfuliujian/vfx_huifengfuliujian_shifa02.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/vfx_huifengfuliujian_shifa02.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huifengfuliujian.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huifengfuliujian/vfx_huifengfuliujian_shifa03.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/vfx_huifengfuliujian_shifa03.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huifengfuliujian.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huifengfuliujian/vfx_huifengfuliujian_hit.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/vfx_huifengfuliujian_hit.prefab"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/jinganglieyanquan.ab",
+      "asset": "assets/resourcesab/prefabs/effect/character/jinganglieyanquan/jinganglieyan_shifa02_l.prefab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "artres/art_vfx/vfx_mesh.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/model/weapon/textures.ab",
+        "artres/shader/testure.ab",
+        "packages/com.unity.render-pipelines.universal.ab",
+        "resourcesab/shaders.ab"
+      ],
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/jinganglieyan_shifa02_l.prefab",
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/jinganglieyanquan.ab",
+      "asset": "assets/resourcesab/prefabs/effect/character/jinganglieyanquan/jinganglieyan_trail01.prefab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "artres/art_vfx/vfx_mesh.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/model/weapon/textures.ab",
+        "artres/shader/testure.ab",
+        "packages/com.unity.render-pipelines.universal.ab",
+        "resourcesab/shaders.ab"
+      ],
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/jinganglieyan_trail01.prefab",
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/jinganglieyanquan.ab",
+      "asset": "assets/resourcesab/prefabs/effect/character/jinganglieyanquan/jinganglieyan_shifa01.prefab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "artres/art_vfx/vfx_mesh.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/model/weapon/textures.ab",
+        "artres/shader/testure.ab",
+        "packages/com.unity.render-pipelines.universal.ab",
+        "resourcesab/shaders.ab"
+      ],
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/jinganglieyan_shifa01.prefab",
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/jinganglieyanquan.ab",
+      "asset": "assets/resourcesab/prefabs/effect/character/jinganglieyanquan/jinganglieyan_hit.prefab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "artres/art_vfx/vfx_mesh.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/model/weapon/textures.ab",
+        "artres/shader/testure.ab",
+        "packages/com.unity.render-pipelines.universal.ab",
+        "resourcesab/shaders.ab"
+      ],
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/jinganglieyan_hit.prefab",
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/jinganglieyanquan.ab",
+      "asset": "assets/resourcesab/prefabs/effect/character/jinganglieyanquan/jinganglieyan_shifa02_r.prefab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "artres/art_vfx/vfx_mesh.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/model/weapon/textures.ab",
+        "artres/shader/testure.ab",
+        "packages/com.unity.render-pipelines.universal.ab",
+        "resourcesab/shaders.ab"
+      ],
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/jinganglieyan_shifa02_r.prefab",
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huifengfuliujian.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huifengfuliujian/vfx_huifengfuliujian_shifa01.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/vfx_huifengfuliujian_shifa01.prefab",
+      "singleStateClip": "vfx_a_huifengfuliujian"
+    },
+    {
+      "bundle": "resourcesab/prefabs/effect/character/huifengfuliujian.ab",
+      "dependencies": [
+        "artres/art_vfx/vfx_material.ab",
+        "resourcesab/shaders.ab",
+        "artres/art_vfx/vfx_texture.ab",
+        "artres/art_vfx/vfx_mesh.ab"
+      ],
+      "textureFolder": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效贴图",
+      "asset": "assets/resourcesab/prefabs/effect/character/huifengfuliujian/vfx_huifengfuliujian_shifa_04.prefab",
+      "output": "Assets/GameContent/宗师之上/Art/SourceCombat/下一批武学/特效/vfx_huifengfuliujian_shifa_04.prefab"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "assetGuid": "30f58cc5fd2b4a18a205711f4b066158",
+  "plannedSkills": [24010, 24020, 24110, 24120, 25110],
+  "tags": {
+    "24080": ["quality.purple", "school.jian"],
+    "24090": ["quality.purple", "school.jian"],
+    "24100": ["quality.purple", "school.jian"],
+    "24110": ["quality.purple", "school.jian"],
+    "24120": ["quality.purple", "school.jian"]
+  },
+  "events": [
+    {
+      "emitterSourceId": 24120,
+      "eventUid": "zszs.skill.24120.reduce_other_purple_jian",
+      "amountSeconds": 1,
+      "excludeSourceId": 24120,
+      "requiredTags": ["quality.purple", "school.jian"]
+    }
+  ]
+}
