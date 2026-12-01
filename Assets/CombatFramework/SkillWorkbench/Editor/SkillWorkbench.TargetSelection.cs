@@ -336,6 +336,7 @@ namespace SoftKitty
 
         private static string FilterDescription(TargetFilter filter) => filter switch {
             TargetInRadius radius => $"距离 {radius.radius:0.##} 米以内",
+            TargetInSector sector => sector.Description,
             TargetLowHealth health => $"生命比例 ≤ {health.percent:0.##}%",
             _ => filter?.Label ?? "缺失筛选条件"
         };

@@ -34,7 +34,7 @@ public static class LocalBattleSkillExport
         public Criterion[] filters;
         public string[] priorities;
     }
-    [Serializable] private class Criterion { public string kind; public float threshold; public UnitTagQuery tag; }
+    [Serializable] private class Criterion { public string kind; public float threshold, yawOffset, angle; public UnitTagQuery tag; }
     [Serializable] private class AimGate { public TargetQuery rule; public Criterion filter; }
     [Serializable] private class TagTemplate { public string uid; public string[] tags, models; }
     [Serializable] private class ActorFile { public string model, file, binding; }
@@ -155,14 +155,16 @@ public static class LocalBattleSkillExport
     private static string ExportRule(TargetRule rule)
     {
         if (rule is TargetUnitTag || rule is TargetAlive || rule is TargetUnhit || rule is TargetUnhitDuringCast || rule is TargetInRadius ||
-            rule is TargetLowHealth || rule is TargetListOrder || rule is TargetNearest || rule is TargetLeastHealth ||
+            rule is TargetInSector || rule is TargetLowHealth || rule is TargetListOrder || rule is TargetNearest || rule is TargetLeastHealth ||
             rule is TargetLeastHealthPercent) return rule.GetType().Name;
         throw new InvalidDataException("H5 尚未实现选目标规则：" + (rule?.Label ?? "缺失规则"));
     }
 
     private static Criterion ExportFilter(TargetFilter rule) => new Criterion {
         kind = ExportRule(rule), tag = rule is TargetUnitTag tag ? tag.query : default,
-        threshold = rule is TargetInRadius radius ? radius.radius : rule is TargetLowHealth hp ? hp.percent : 0
+        threshold = rule is TargetInRadius radius ? radius.radius : rule is TargetInSector sector ? sector.radius : rule is TargetLowHealth hp ? hp.percent : 0,
+        yawOffset = rule is TargetInSector facing ? facing.yawOffset : 0,
+        angle = rule is TargetInSector arc ? arc.angle : 0
     };
 
     private static TargetQuery ExportQuery(SkillTargetSelection rules, int limit) => new TargetQuery {

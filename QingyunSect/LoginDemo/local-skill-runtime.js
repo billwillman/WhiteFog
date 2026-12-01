@@ -138,6 +138,17 @@ function create(pkg, actors, notify=()=>{}) {
       case 'TargetUnhit':return !c.contact?.flight.visited.has(actor);
       case 'TargetUnhitDuringCast':return !c.castHits?.has(actor);
       case 'TargetInRadius':return distance<=filter.threshold*filter.threshold;
+      case 'TargetInSector':{
+        const dx=actor.position[0]-c.caster.position[0], dz=actor.position[2]-c.caster.position[2];
+        const squared=dx*dx+dz*dz;
+        if(filter.threshold<0 || squared>filter.threshold*filter.threshold)return false;
+        if(!squared || filter.angle>=360)return true;
+        const [fx,,fz]=c.caster.forward;
+        if(fx*fx+fz*fz<1e-10)return false;
+        const bearing=Math.atan2(fz*dx-fx*dz,fx*dx+fz*dz)*180/Math.PI;
+        const offset=((bearing-filter.yawOffset)%360+540)%360-180;
+        return Math.abs(offset)<=Math.max(0,filter.angle)*.5+.0001;
+      }
       case 'TargetLowHealth':return percent<=filter.threshold;
       default:throw Error('未知选目标筛选条件 '+filter.kind);
     }

@@ -23,6 +23,7 @@ namespace SoftKitty
     public struct TargetCandidate
     {
         public EntityComponent Actor;
+        public Transform Caster;
         public float DistanceSquared;
         public int ListIndex;
         internal int encounterOrder;
@@ -60,6 +61,31 @@ namespace SoftKitty
         public override string Label => "在指定半径内";
         public override bool Matches(TargetCandidate c) => c.DistanceSquared <= radius * radius;
     }
+    [Serializable] public sealed class TargetInSector : TargetFilter
+    {
+        [Min(0), InspectorName("水平半径（米）")] public float radius = 8;
+        [Range(-180, 180), InspectorName("朝向偏角（度）"), Tooltip("相对施法者当前正前方，正数向右，负数向左。")]
+        public float yawOffset;
+        [Range(0, 360), InspectorName("总张角（度）"), Tooltip("以配置朝向为中心，左右各占一半。")]
+        public float angle = 90;
+        public override string Label => "在扇形范围内";
+        public string Description => $"以施法者为圆心，水平半径 {radius:0.##} 米，朝向偏角 {yawOffset:0.##}°，总张角 {angle:0.##}°";
+
+        public override bool Matches(TargetCandidate c)
+        {
+            if (!c.Caster || !c.Actor) return false;
+            var delta = c.Actor.transform.position - c.Caster.position;
+            float distanceSquared = delta.x * delta.x + delta.z * delta.z;
+            if (radius < 0 || distanceSquared > radius * radius) return false;
+            if (distanceSquared == 0 || angle >= 360) return true;
+            var forward = c.Caster.forward;
+            if (forward.x * forward.x + forward.z * forward.z < 1e-10f) return false;
+            float bearing = Mathf.Atan2(forward.z * delta.x - forward.x * delta.z,
+                forward.x * delta.x + forward.z * delta.z) * Mathf.Rad2Deg;
+            return Mathf.Abs(Mathf.DeltaAngle(yawOffset, bearing)) <= Mathf.Max(0, angle) * 0.5f + 0.0001f;
+        }
+    }
+
     [Serializable] public sealed class TargetLowHealth : TargetFilter
     {
         [Range(0,100), InspectorName("生命比例上限（%）")] public float percent = 50;
@@ -129,15 +155,16 @@ namespace SoftKitty
         {
             var caster = SkillPlayback.FindActor(dealer);
             if (!caster) return null;
+            var casterTransform = caster.transform;
             var origin = state.projectileContact && state.RootState.RootInstance
-                ? state.RootState.RootInstance.transform.position : caster.transform.position;
+                ? state.RootState.RootInstance.transform.position : casterTransform.position;
             var seen = matches == null ? null : new HashSet<Entity>();
             TargetCandidate best = default;
             void Consider(EntityComponent actor, int index)
             {
                 if (!actor || !actor.isActiveAndEnabled || actor.mData == null || actor.gameObject.scene != caster.gameObject.scene) return;
                 var candidate = new TargetCandidate {
-                    Actor = actor, ListIndex = index, DistanceSquared = (actor.transform.position - origin).sqrMagnitude,
+                    Actor = actor, Caster = casterTransform, ListIndex = index, DistanceSquared = (actor.transform.position - origin).sqrMagnitude,
                     AlreadyHit = state.projectileHit?.HasHit(actor.mData) == true,
                     HitDuringCast = state.castProjectileHits?.Contains(actor.mData) == true
                 };

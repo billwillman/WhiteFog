@@ -67,14 +67,14 @@ public static class OriginalSkillEditorExport
         }
         if (node.projectileHitNumber > 0) Add("仅在本发第几次命中时执行", node.projectileHitNumber);
         var original = graph as OriginalSkillGraph;
-        if (node.ClassName == "SelectTarget" && node.selectionRules is SkillTargetSelection rules)
+        if (node.ClassName == "SelectTarget" && node.EffectiveSelection is SkillTargetSelection rules)
         {
             Add("最多获取目标数", rules.Limit.ToString());
             Add("候选范围", rules.sceneEnemies ? "当前场景敌方实体" : "本次施法目标名单");
             foreach (var filter in rules.filters)
             {
                 string text = filter is TargetInRadius radius ? radius.radius + " 米" :
-                    filter is TargetLowHealth hp ? hp.percent + "%" : "必须满足";
+                    filter is TargetInSector sector ? sector.Description : filter is TargetLowHealth hp ? hp.percent + "%" : "必须满足";
                 Add("AND · " + filter?.Label, text);
             }
             for (int i = 0; i < rules.priorities.Count; i++) Add("排序 " + (i + 1), rules.priorities[i]?.Label);
