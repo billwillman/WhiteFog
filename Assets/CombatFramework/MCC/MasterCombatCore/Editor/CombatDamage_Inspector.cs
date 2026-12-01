@@ -51,7 +51,7 @@ namespace SoftKitty
 "Double-click it to design your damage formula,\n" +
 "then drag the graph object into the field above.\n" +
 "You can also find preset graph objects at:\n" +
-"<color=#3388FF>Assets/CombatFramework/MCC/MasterCombatCore/Presets/</color>", 20);
+"<color=#3388FF>Assets/Resources/\u903b\u8f91\u8d44\u6e90/Common/Presets/</color>", 20);
             }
 
             EditorGUILayout.Separator();

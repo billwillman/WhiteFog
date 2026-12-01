@@ -17,7 +17,7 @@ MonoBehaviour:
   tags: {fileID: 11400000, guid: 18e91cbf78f7bea43bb8b1178cda71d6, type: 2}
   defaultTargetRule: {fileID: 11400000, guid: f57748da71d467943b9203668d4a5249, type: 2}
   cooldownCatalog: {fileID: 11400000, guid: 30f58cc5fd2b4a18a205711f4b066158, type: 2}
-  contentFolder: {fileID: 102900000, guid: 9ac3c3400ffa4787acfb50b128802789, type: 3}
+  contentFolder: {fileID: 102900000, guid: d99d19fde1714daa9750665d422430ea, type: 3}
   skillFolder: {fileID: 102900000, guid: 9370f46243df4409ba4f00a936b49485, type: 3}
   legacySkillFolder: {fileID: 0}
   roleFolder: {fileID: 102900000, guid: cda999ecf0774c89813f4ebf166b9a64, type: 3}

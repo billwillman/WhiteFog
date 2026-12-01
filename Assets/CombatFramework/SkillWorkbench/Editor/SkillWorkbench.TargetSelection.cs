@@ -520,7 +520,7 @@ namespace SoftKitty
             {
                 if (!current && GUILayout.Button(entry || node.selectionRules == null ? "新建选目标规则" : "将节点规则另存为共用规则"))
                 {
-                    string path = EditorUtility.SaveFilePanelInProject("新建选目标规则", "选目标规则", "asset", "选择共用规则的保存位置。");
+                    string path = GameSkillContentEditor.SaveAssetPath("新建选目标规则", "选目标规则", "asset", "选择共用规则的保存位置。");
                     if (!string.IsNullOrEmpty(path))
                     {
                         var created = CreateInstance<SkillTargetRule>();

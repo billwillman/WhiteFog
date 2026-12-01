@@ -101,7 +101,7 @@ namespace SoftKitty
         {
             graphObject.NodeIconSprites.Clear();
             Dictionary<int, Sprite> _spriteDic = new Dictionary<int, Sprite>();
-            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath("Assets/CombatFramework/MCC/Shared/Sprites/GraphInterface.png"))
+            foreach (var obj in AssetDatabase.LoadAllAssetsAtPath("Assets/Resources/表现资源/Common/Sprites/GraphInterface.png"))
             {
                 if (obj.name == "root")
                     _spriteDic.Add(0, (Sprite)obj);

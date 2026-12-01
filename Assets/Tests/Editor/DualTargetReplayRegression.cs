@@ -78,7 +78,7 @@ namespace WhiteFog.Tests
             });
             try
             {
-                string path = "Assets/CombatFramework/MCC/Shared/Resources/SoftKittyShared/HintManager.prefab";
+                string path = "Assets/Resources/逻辑资源/Common/SoftKittyShared/HintManager.prefab";
                 Require(ResourceMgr.Instance.LoadPrefabAsync(path, (_, done, prefab) => { if (done) loaded = prefab; },
                     ResourceCacheType.rctRefAdd), "Preview resource request was rejected.");
                 double deadline = EditorApplication.timeSinceStartup + 10;
@@ -88,9 +88,10 @@ namespace WhiteFog.Tests
                 var sceneLoaders = UnityEngine.Object.FindObjectsOfType<SoftKitty.AssetLoader>(true);
                 Require(sceneLoaders.Length == 1 && sceneLoaders[0] == loader && loader is NsLibSkillAssetLoader,
                     "Expected exactly one NsLib loader in Preview and zero legacy nodes.");
-                Require(loader is NsLibSkillAssetLoader && loader.LoadResource<GameObject>("SoftKittyShared/HintManager") == loaded,
+                Require(loader is NsLibSkillAssetLoader && loader.LoadResource<GameObject>(path) == loaded,
                     "Preview MCC and NsLib resolved different HintManager prefabs.");
                 loader.ReleaseAsset(path);
+                CheckSharedManagers();
                 Time.timeScale = 0;
                 while (!unscaledDuringPause && EditorApplication.timeSinceStartup < deadline) await Task.Yield();
                 Require(unscaledDuringPause && !duplicate, "Preview timers stalled or advanced twice in one frame.");
@@ -102,6 +103,27 @@ namespace WhiteFog.Tests
                 scaled.Dispose();
                 unscaled.Dispose();
                 if (loaded) ResourceMgr.Instance.DestroyObject(loaded);
+            }
+        }
+
+        private static void CheckSharedManagers()
+        {
+            var canvas = new GameObject("Hint fixture", typeof(Canvas), typeof(CanvasScaler), typeof(HintText));
+            var clip = AudioClip.Create("Manager fixture", 4410, 1, 44100, false);
+            try
+            {
+                HintManager.ShowHint("Shared manager", canvas.GetComponent<HintText>());
+                var hints = UnityEngine.Object.FindObjectOfType<HintManager>();
+                Require(hints && hints.TextContent.text == "Shared manager", "HintManager could not show the hint.");
+                SoundManager.Play2D(clip);
+                var sound = UnityEngine.Object.FindObjectOfType<SoundManager>();
+                Require(sound && sound.SoundPlayer, "SoundManager could not create its playback source.");
+                Debug.Log("SHARED_LOGIC_MANAGERS PASS hint=shown sound=source");
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(canvas);
+                UnityEngine.Object.Destroy(clip);
             }
         }
 

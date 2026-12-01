@@ -43,6 +43,8 @@ namespace SoftKitty
             if (!root.StartsWith("Assets/", StringComparison.Ordinal) || !AssetDatabase.IsValidFolder(root) ||
                 root.Split('/').Any(p => string.Equals(p, "Editor", StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("请在游戏技能路径总配置中绑定有效的游戏内容根目录。");
+            if (root.StartsWith("Assets/Resources/", StringComparison.Ordinal))
+                root = "Assets/GameContent/" + root.Substring("Assets/Resources/".Length);
             return root + "/" + OutputSubfolder;
         }
 

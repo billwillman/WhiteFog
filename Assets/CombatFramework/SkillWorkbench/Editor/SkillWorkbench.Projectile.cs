@@ -324,7 +324,7 @@ namespace SoftKitty
                 save = GUILayout.Button(saveLabel);
             if (save)
             {
-                string path = EditorUtility.SaveFilePanelInProject("保存投射物配置", "投射物配置", "asset", "选择投射物配置的保存位置。");
+                string path = GameSkillContentEditor.SaveAssetPath("保存投射物配置", "投射物配置", "asset", "选择投射物配置的保存位置。");
                 if (!string.IsNullOrEmpty(path))
                 {
                     SaveProjectileConfig(node, impactNode, path);

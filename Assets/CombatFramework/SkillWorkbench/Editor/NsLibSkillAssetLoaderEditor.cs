@@ -10,8 +10,8 @@ namespace SoftKitty
         public override void OnInspectorGUI()
         {
             EditorGUILayout.HelpBox("仅供战斗逻辑模块读取技能图、伤害公式、选目标规则等共享配置。\n" +
-                "工作台特效使用 Prefab 直接引用，音效由播放节点读取。\n" +
-                "每次成功加载逻辑资产，调用方用完即调用一次 ReleaseAsset。其他模块持有的引用继续有效。",
+                "加载和释放使用同一文件地址，保留目录和扩展名，例如 Assets/Resources/逻辑资源/Common/选目标规则/最近的存活敌人.asset。\n" +
+                "运行时每次取得非文本逻辑资产后，用完调用一次 ReleaseAsset。普通文本读取无需归还。整包预加载由 ReleaseAllBundles 统一释放。",
                 MessageType.Info);
             DrawDefaultInspector();
             var records = ((NsLibSkillAssetLoader)target).PreloadedAssets;

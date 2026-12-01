@@ -12,7 +12,7 @@ namespace SoftKitty
     public partial class SkillWorkbench
     {
         private const string EnvironmentMenu = "Tools/技能工作台/一键搭建技能环境";
-        private const string FrameworkSettings = "Assets/CombatFramework/MCC/Data/SGD_Settings.asset";
+        private const string FrameworkSettings = "Assets/Resources/逻辑资源/Common/MCC/SGD_Settings.asset";
 
         [MenuItem(EnvironmentMenu, false, 0)]
         internal static void SetUpSkillEnvironment()
@@ -46,25 +46,28 @@ namespace SoftKitty
                 {
                     var game = string.Concat(PlayerSettings.productName.Split(Path.GetInvalidFileNameChars())).Trim().TrimEnd('.');
                     if (game.Length == 0) game = "新游戏";
-                    string root = EnsureFolder(EnsureFolder("Assets", "GameContent"), game);
+                    string root = EnsureFolder(EnsureFolder("Assets", "Resources"), game);
                     profile = GameSkillContentEditor.CreateProjectConfiguration(root + "/游戏技能路径总配置.asset", false);
                 }
             }
 
             string content = GameSkillPaths.PathOf(profile.contentFolder);
             if (string.IsNullOrEmpty(content)) content = Path.GetDirectoryName(AssetDatabase.GetAssetPath(profile)).Replace('\\', '/');
+            if (!GameSkillContentEditor.IsResourcePath(content))
+                throw new InvalidOperationException("请在游戏技能路径总配置中选择 Assets/Resources/ 下的游戏内容根目录。");
             string before = EditorJsonUtility.ToJson(profile);
             try
             {
                 if (!profile.contentFolder) profile.contentFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(content);
-                DefaultAsset Folder(string name) => AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(content, name));
-                if (!profile.skillFolder) profile.skillFolder = Folder("Skills");
-                if (!profile.roleFolder) profile.roleFolder = Folder("Characters");
-                if (!profile.formulaFolder) profile.formulaFolder = Folder("Formulas");
-                if (!profile.artFolder) profile.artFolder = Folder("Art");
+                string logic = EnsureFolder(content, "逻辑资源");
+                DefaultAsset Folder(string name) => AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(logic, name));
+                if (!profile.skillFolder) profile.skillFolder = Folder("技能");
+                if (!profile.roleFolder) profile.roleFolder = Folder("角色");
+                if (!profile.formulaFolder) profile.formulaFolder = Folder("公式");
+                if (!profile.artFolder) profile.artFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(content, "表现资源"));
                 if (!profile.tags)
-                    profile.tags = EnsureAsset(content + "/GameplayTagData.asset", GameplayTagData.CreateWithMccDefaults);
-                EnsureCombatData(profile, content);
+                    profile.tags = EnsureAsset(logic + "/GameplayTagData.asset", GameplayTagData.CreateWithMccDefaults);
+                EnsureCombatData(profile, logic);
                 if (!profile.defaultTargetRule)
                     profile.defaultTargetRule = EnsureAsset(GameSkillPaths.PathOf(profile.skillFolder) + "/默认选目标规则.asset", CreateInstance<SkillTargetRule>);
                 if (!profile.defaultDamageFlow) EnsureStarterFlow(profile);
@@ -187,7 +190,10 @@ namespace SoftKitty
             var enemy = Actor(profile.enemyUid, "hostile");
             if (string.IsNullOrEmpty(friendly) || string.IsNullOrEmpty(enemy) || friendly == enemy)
                 throw new InvalidOperationException("创建试放场景需要两个不同的实体，请在实体库中配置友方和敌方，或在总配置中指定双方 UID。");
-            string path = EnsureFolder(content, "Preview") + "/技能试放.unity";
+            string projectFolder = EnsureFolder("Assets", "GameContent");
+            foreach (string part in content.Substring("Assets/Resources/".Length).Split('/'))
+                projectFolder = EnsureFolder(projectFolder, part);
+            string path = EnsureFolder(projectFolder, "Preview") + "/技能试放.unity";
             const string template = "Assets/CombatFramework/SkillWorkbench/Editor/SkillPreviewTemplate.unity";
             var asset = ExistingAsset<SceneAsset>(path);
             bool created = !asset;

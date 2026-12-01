@@ -19,7 +19,7 @@
 
 同一个 Prefab 同时带命中盒和粒子时，需让逻辑宿主及有效碰撞体在发射时就绪，异步加载的外观只挂到该实例上。投射物已经命中、宿主已回池复用或场景已退出时，迟到的回调应丢弃。验收用相同初始状态和随机种子分别模拟表现正常、晚到、失败，逐次核对实际受击者、接触时刻、命中次数、护盾和生命变化。
 
-**NsLibSkillAssetLoader 仅供技能逻辑模块使用。** 调用方每成功取得一次非文本逻辑配置，就负责调用一次 `ReleaseAsset`。A、B 各调用一次 `Load` 时，NsLib 增加两份引用；A 用完就可归还，B 的配置继续有效，B 用完再归还。普通加载由 NsLib 负责缓存和计数。工作台适配器解析短地址后调用 `ResourceMgr.DestroyObjectFromPath`，只查已加载对象并归还一份引用。调用方应成对调用；路径标识资源，无法判断传入路径的调用方是否已经归还过。预加载单独持有，统一清理预加载后，调用方自己取得的逻辑配置仍需自行归还。同一个命中音允许叠播，背景音乐只使用一个通道；命中音在实际受击者身上播放，可持续到剑身退场之后。
+**NsLibSkillAssetLoader 仅供技能逻辑模块使用。** 调用方每成功取得一次非文本逻辑配置，就负责调用一次 `ReleaseAsset`。A、B 各调用一次 `Load` 时，NsLib 增加两份引用；A 用完就可归还，B 的配置继续有效，B 用完再归还。普通加载由 NsLib 负责缓存和计数。工作台使用顶层 Resources 下带目录和扩展名的文件地址。适配器仅去除项目路径开头的 `Assets/`，归还时调用 `ResourceMgr.DestroyObjectFromPath`，只查已加载对象并归还一份引用。调用方应成对调用；路径标识资源，无法判断传入路径的调用方是否已经归还过。预加载单独持有，统一清理预加载后，调用方自己取得的逻辑配置仍需自行归还。同一个命中音允许叠播，背景音乐只使用一个通道；命中音在实际受击者身上播放，可持续到剑身退场之后。
 
 同步或异步决定何时拿到资源，缓存策略决定由谁持有、何时释放。普通读取 `TextAsset` 使用 `rctNone`。显式整包预加载由 `NsLibSkillAssetLoader.PreloadBundle` 记录并逐项强持有成功的资源，重复预加载同一地址只持有一份。当前整包预加载仍逐项同步读取。首批异步验收聚焦粒子，声音、材质、贴图及表现 Prefab 将来更换加载方式时需分别验收。[MCC 适配器](../Assets/CombatFramework/SkillWorkbench/Runtime/NsLibSkillAssetLoader.cs) · [组件同步接口](../Assets/3rd/ResLib/BaseResLoader.cs) · [组件异步接口](../Assets/3rd/ResLib/BaseResLoaderAsyncMono.cs) · [NsLib 音效加载接口](../Assets/3rd/ResLib/ResourceMgr.cs)
 

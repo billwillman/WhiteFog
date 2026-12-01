@@ -160,7 +160,7 @@ namespace SoftKitty
             if (table != config.levels) Change(() => config.levels = table);
             if (!config.levels && GUILayout.Button("新建本技能等级表"))
             {
-                string path = EditorUtility.SaveFilePanelInProject("新建技能等级表", graph.name + "_等级表", "asset", "选择保存位置");
+                string path = GameSkillContentEditor.SaveAssetPath("新建技能等级表", graph.name + "_等级表", "asset", "选择保存位置");
                 if (!string.IsNullOrEmpty(path))
                 {
                     table = CreateInstance<SkillLevelTable>();
@@ -259,7 +259,7 @@ namespace SoftKitty
                     }
                     else
                     {
-                        string path = EditorUtility.SaveFilePanelInProject("新建数值公式", owner.name + "_公式", "asset", "选择保存位置");
+                        string path = GameSkillContentEditor.SaveAssetPath("新建数值公式", owner.name + "_公式", "asset", "选择保存位置");
                         if (!string.IsNullOrEmpty(path)) created = CreateFormulaAsset(path);
                     }
                     if (created)
@@ -286,7 +286,7 @@ namespace SoftKitty
                             Bind(copy);
                             return;
                         }
-                        string path = EditorUtility.SaveFilePanelInProject("保存公式副本", owner.name + "_" + current.name, "asset", "选择保存位置");
+                        string path = GameSkillContentEditor.SaveAssetPath("保存公式副本", owner.name + "_" + current.name, "asset", "选择保存位置");
                         if (string.IsNullOrEmpty(path)) return;
                         MasterGraphWindow.CloseIfEditing(current);
                         AssetDatabase.SaveAssetIfDirty(current);

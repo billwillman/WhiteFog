@@ -6,7 +6,9 @@ namespace SoftKitty
     [CreateAssetMenu(fileName = "选目标规则", menuName = "Soft Kitty/选目标规则")]
     public sealed class SkillTargetRule : ScriptableObject
     {
-        private const string DefaultPath = "选目标规则/最近的存活敌人";
+        private const string DefaultKey = "逻辑资源/Common/选目标规则/最近的存活敌人";
+        private static string DefaultPath(AssetLoader owner) =>
+            owner is NsLibSkillAssetLoader ? "Resources/" + DefaultKey + ".asset" : DefaultKey;
         private static SkillTargetRule distanceDefault;
         private static AssetLoader defaultOwner;
 
@@ -15,7 +17,7 @@ namespace SoftKitty
             if (!owner || defaultOwner != owner) return;
             defaultOwner = null;
             distanceDefault = null;
-            owner.ReleaseAsset(DefaultPath);
+            owner.ReleaseAsset(DefaultPath(owner));
         }
 
         public static SkillTargetRule DistanceDefault
@@ -29,11 +31,11 @@ namespace SoftKitty
                     return profile.defaultTargetRule;
                 }
                 var owner = AssetLoader.instance;
-                if (!Application.isPlaying) return owner.LoadResource<SkillTargetRule>(DefaultPath);
+                if (!Application.isPlaying) return owner.LoadResource<SkillTargetRule>(DefaultPath(owner));
                 if (owner != defaultOwner || !distanceDefault)
                 {
                     ReleaseDefault(defaultOwner);
-                    distanceDefault = owner.LoadResource<SkillTargetRule>(DefaultPath);
+                    distanceDefault = owner.LoadResource<SkillTargetRule>(DefaultPath(owner));
                     defaultOwner = distanceDefault ? owner : null;
                 }
                 return distanceDefault;

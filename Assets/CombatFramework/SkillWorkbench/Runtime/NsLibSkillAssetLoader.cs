@@ -9,13 +9,10 @@ namespace SoftKitty
     /// 仅供战斗逻辑模块同步读取共享配置，例如技能图、伤害公式和选目标规则。
     /// 表现资源由播放或显示它们的对象持有。
     /// </summary>
-    /// <remarks>每次成功取得一份逻辑资产引用，调用方用完即调用 ReleaseAsset 归还自己的这一份。</remarks>
+    /// <remarks>Load 和 ReleaseAsset 均使用 Assets/Resources/ 或 Resources/ 开头、带扩展名的文件路径。
+    /// 运行时每次取得非文本资产后，调用方用完即归还自己的这一份引用。</remarks>
     public sealed class NsLibSkillAssetLoader : AssetLoader
     {
-        // MCC stores extensionless Resources keys. NsLib's bundle index uses full filenames.
-        [SerializeField, HideInInspector] private string[] resourcePaths = Array.Empty<string>();
-        private SkillResourceAddresses addresses;
-        internal SkillResourceAddresses AddressCatalog => addresses ??= new SkillResourceAddresses(resourcePaths);
         private readonly Dictionary<string, PreloadedAsset> preloadedAssets = new(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyCollection<PreloadedAsset> PreloadedAssets => preloadedAssets.Values;
@@ -37,17 +34,13 @@ namespace SoftKitty
         private void Awake() => SkillPreviewResources.EnsureInitialized();
 
 #if UNITY_EDITOR
-        public static string[] CollectResourcePaths() => SkillResourceAddresses.CollectResourcePaths();
-        private void OnEnable() => UnityEditor.EditorApplication.projectChanged += InvalidateAddresses;
         private void OnDisable()
         {
-            UnityEditor.EditorApplication.projectChanged -= InvalidateAddresses;
             if (!Application.isPlaying) ReleaseAllBundles(false);
         }
-        private void InvalidateAddresses() => addresses = null;
 #endif
 
-        /// <summary>按 Resources 地址取得逻辑配置，与 Load 共用 NsLib 引用计数。每次持有对应一次 ReleaseAsset。</summary>
+        /// <summary>按顶层 Resources 下的完整文件地址读取逻辑配置，加载与释放规则同 Load。</summary>
         public override T LoadResource<T>(string path) => Load<T>(path);
 
         private static class LoadPolicy<T> where T : Object
@@ -59,8 +52,7 @@ namespace SoftKitty
         /// <summary>同步取得逻辑配置。每次成功获取均由 NsLib 增加一份引用，调用方用完即归还。普通文本读取采用 rctNone。</summary>
         public override T Load<T>(string path)
         {
-            string address = AddressCatalog.Resolve(path);
-            if (address == null) return null;
+            if (!SkillResourceAddresses.TryGetFileName(path, out var address)) return null;
             if (!Application.isPlaying)
                 return ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);
 
@@ -90,8 +82,7 @@ namespace SoftKitty
         /// <summary>归还调用方对该地址的一次持有。其他调用方和预加载的引用继续有效。</summary>
         public override void ReleaseAsset(string path)
         {
-            var address = AddressCatalog.Resolve(path);
-            if (address == null || !Application.isPlaying) return;
+            if (!Application.isPlaying || !SkillResourceAddresses.TryGetFileName(path, out var address)) return;
             var manager = ResourceMgr.Instance;
             if (manager.FindLoadedObjectFromPath(address) is TextAsset) return;
             manager.DestroyObjectFromPath(address);

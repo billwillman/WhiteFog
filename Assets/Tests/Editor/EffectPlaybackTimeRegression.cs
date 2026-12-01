@@ -42,7 +42,7 @@ namespace WhiteFog.Tests
                 var enemies = GameManager.EntityManagerData.EntityList.Where(e => e.hasMatchingTag("hostile"))
                     .Take(2).Select(e => Enemy(e.uid)).ToArray();
                 Require(enemies.Length == 2, "The fixture needs two distinct hostile entities.");
-                var action = new InstantiateAction { ClassName = "Instantiate", path = "SoftKittyShared/HintManager", asChild = true };
+                var action = new InstantiateAction { ClassName = "Instantiate", path = "逻辑资源/Common/SoftKittyShared/HintManager", asChild = true };
                 action.BoolValues.Add(true);
                 SkillPresentationTargets.SetRuleMode(action, true);
                 action.selectionRules.sceneEnemies = true;

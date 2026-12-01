@@ -206,7 +206,7 @@ namespace SoftKitty
             }
             if (graph && GUILayout.Button("复制技能", EditorStyles.toolbarButton))
             {
-                string path = EditorUtility.SaveFilePanelInProject("复制技能", graph.name + "_Copy", "asset", "选择副本位置", GameSkillPaths.PathOf(GameSkillPaths.Current?.skillFolder));
+                string path = GameSkillContentEditor.SaveAssetPath("复制技能", graph.name + "_Copy", "asset", "选择副本位置", GameSkillPaths.PathOf(GameSkillPaths.Current?.skillFolder));
                 if (!string.IsNullOrEmpty(path))
                 {
                     MasterGraphWindow.CloseIfEditing(graph);
@@ -441,7 +441,7 @@ namespace SoftKitty
 
         private void NewSkill(string nameHint, int count, bool healing, string requiredStatus = null)
         {
-            string path = EditorUtility.SaveFilePanelInProject("新建技能", nameHint, "asset", "选择新技能的位置", GameSkillPaths.PathOf(GameSkillPaths.Current?.skillFolder));
+            string path = GameSkillContentEditor.SaveAssetPath("新建技能", nameHint, "asset", "选择新技能的位置", GameSkillPaths.PathOf(GameSkillPaths.Current?.skillFolder));
             if (string.IsNullOrEmpty(path)) return;
             path = AssetDatabase.GenerateUniqueAssetPath(path);
             var asset = CreateInstance<GraphObject>();

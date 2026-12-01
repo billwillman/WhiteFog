@@ -4,7 +4,7 @@
 
 ## 工作台在哪里找资源
 
-[游戏技能路径总配置](../Assets/GameContent/宗师之上/游戏技能路径总配置.asset) 继续使用原 Asset。配置中的「技能目录」「角色目录」「公式目录」「美术资源目录」分别指向以下目录。
+[游戏技能路径总配置](../Assets/Resources/宗师之上/游戏技能路径总配置.asset) 继续使用原 Asset。配置中的「技能目录」「角色目录」「公式目录」「美术资源目录」分别指向以下目录。
 
 | 配置项 | Unity 目录 | 内容 |
 | --- | --- | --- |
@@ -91,9 +91,11 @@
 
 旧版 `SoftKitty.AssetLoader` 已标记为弃用，并从「添加组件」菜单隐藏。打开《宗师之上》的 Preview 或进入实际战斗后，首次请求资源会创建一个 `NsLibSkillAssetLoader` 场景实例，后续请求复用它。运行时清空 `CustomLoader` 会在首次请求时报告缺少配置。原版 MCC Demo 显式绑定旧 Prefab 时直接调用该资源上的兼容方法，Hierarchy 中不会出现旧加载器节点。
 
-《宗师之上》的 [SGD_Settings](../Assets/GameContent/宗师之上/Data/SGD_Settings.asset) 通过 `CustomLoader` 绑定 [NsLib 加载器预制体](../Assets/GameContent/宗师之上/Data/NsLibSkillAssetLoader.prefab)。[加载器子类](../Assets/CombatFramework/SkillWorkbench/Runtime/NsLibSkillAssetLoader.cs) 继承 MCC 的 `SoftKitty.AssetLoader`，接管 `LoadResource<T>` 和 `Load<T>`。Preview 和正式战斗读取同一配置。Unity 内置字体继续由引擎提供，已经直接绑定的对象沿用原引用。
+《宗师之上》的 [SGD_Settings](../Assets/Resources/宗师之上/逻辑资源/Data/SGD_Settings.asset) 通过 `CustomLoader` 绑定[共享 NsLib 加载器预制体](../Assets/Resources/逻辑资源/Common/NsLibSkillAssetLoader.prefab)。[加载器子类](../Assets/CombatFramework/SkillWorkbench/Runtime/NsLibSkillAssetLoader.cs) 继承 MCC 的 `SoftKitty.AssetLoader`，接管 `LoadResource<T>` 和 `Load<T>`。Preview 和正式战斗读取同一配置。Unity 内置字体继续由引擎提供，已经直接绑定的对象沿用原引用。
 
-MCC 短地址通过地址表还原文件名。编辑器读取当前工程，构建 Player 前刷新预制体中的地址表。完整的 Unity 路径会转换为 NsLib 的索引键，例如 `Assets/Resources/宗师之上/逻辑资源/技能/破空剑法/破空剑法.asset` 去掉首段 `Assets/` 后传给 [ResourceMgr.Load<T>](../Assets/3rd/ResLib/ResourceMgr.cs)。运行时使用 `ResourceCacheType.rctRefAdd` 持有资源。同一对象的短地址和完整地址共用加载器持有的引用，释放时只归还本加载器取得的计数。
+当前技能加载器使用顶层 Resources 下带扩展名的文件地址。例如 `Assets/Resources/宗师之上/逻辑资源/技能/破空剑法/破空剑法.asset` 对应 NsLib 的索引键 `Resources/宗师之上/逻辑资源/技能/破空剑法/破空剑法.asset`。工程路径和索引键指向同一文件，每次成功加载非文本配置的调用都要配对释放。构建前检查技能配置的存放位置；运行时按明确地址读取。
+
+以下是此前采用短地址表时的历史实测记录。
 
 - 团结编辑器快速试放 37 招，逐招事件序列与原验收基线一致。少阳指双目标试放两轮，均为左侧 80 → 72、右侧 80。异步加载所得的提示预制体与 MCC 通过短地址取得的对象一致。
 - Windows 独立 Player 在无 AB 索引时通过 Resources 读回技能图和 Buff 图标。验证了短地址和完整地址重复读取、单项释放、再次加载、清空缓存及保留其他使用者的引用，破空剑法七轮运行时回归通过。

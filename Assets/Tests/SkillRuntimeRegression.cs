@@ -199,7 +199,7 @@ namespace WhiteFog.Tests
                 Require(legacyLoaderPrefab, "Missing stock MCC loader test fixture.");
                 var legacy = legacyLoaderPrefab.GetComponent<AssetLoader>();
                 settings.CustomLoader = legacy;
-                Require(legacy && AssetLoader.instance == legacy && legacy.LoadResource<GameObject>("SoftKittyShared/HintManager"),
+                Require(legacy && AssetLoader.instance == legacy && legacy.LoadResource<GameObject>("逻辑资源/Common/SoftKittyShared/HintManager"),
                     "Stock Demo must use the existing prefab without cloning its component.");
                 Require(!FindObjectsOfType<AssetLoader>(true).Any(loader => loader.GetType() == typeof(AssetLoader)),
                     "MCC created a legacy loader scene object.");
@@ -232,20 +232,26 @@ namespace WhiteFog.Tests
             await Until(() => !test, "The test loader was not destroyed.");
             var restored = AssetLoader.instance;
             Require(restored.GetType() == (original ? original.GetType() : typeof(AssetLoader)), "MCC did not restore the configured loader.");
-            Require(Resources.Load<GameObject>("SoftKittyShared/SoundManager") &&
+            Require(Resources.Load<GameObject>("逻辑资源/Common/SoftKittyShared/SoundManager") &&
                 restored.LoadBuiltinResource<Font>("LegacyRuntime.ttf"), "Default resource loading failed.");
             Require(restored is NsLibSkillAssetLoader, "Player did not bind the NsLib loader.");
+            var sharedLoaderPrefab = Resources.Load<GameObject>("逻辑资源/Common/NsLibSkillAssetLoader");
+            Require(sharedLoaderPrefab && sharedLoaderPrefab.GetComponent<NsLibSkillAssetLoader>() == original,
+                "The configured NsLib loader must come from the shared logic prefab.");
             Require(AssetLoader.instance == restored && FindObjectsOfType<NsLibSkillAssetLoader>(true).Length == 1,
                 "Repeated lookups must reuse the single NsLib scene instance.");
             Debug.Log("SKILL_REGRESSION missingConfig=reported stockPrefab=reused legacyNodes=0 nsLibNodes=1");
-            string shortKey = System.IO.Path.ChangeExtension(skillAddress.Split(new[] { "/Resources/" }, StringSplitOptions.None)[1], null);
+            string key = skillAddress.Substring("Assets/".Length);
+            string oldKey = System.IO.Path.ChangeExtension(key.Substring("Resources/".Length), null);
+            Require(!restored.LoadResource<OriginalSkillGraph>(oldKey), "An extensionless key must not resolve by scanning.");
+            Require(!restored.Load<OriginalSkillGraph>("Assets/GameContent/invalid.asset"), "Only top-level skill Resources addresses are valid.");
             var external = ResourceMgr.Instance.Load<OriginalSkillGraph>(skillAddress, ResourceCacheType.rctRefAdd);
             Require(external == skill, "NsLib could not resolve the skill address.");
             var cache = AssetCacheManager.Instance.FindOrgObjCache(external);
             int before = cache.RefCount;
-            Require(restored.LoadResource<OriginalSkillGraph>(shortKey) == skill && restored.Load<OriginalSkillGraph>(skillAddress) == skill &&
+            Require(restored.LoadResource<OriginalSkillGraph>(key) == skill && restored.Load<OriginalSkillGraph>(skillAddress) == skill &&
                 cache.RefCount == before + 2, "Two logic acquisitions must reach NsLib even through address aliases.");
-            restored.ReleaseAsset(shortKey);
+            restored.ReleaseAsset(key);
             AssetCacheManager.Instance.ClearUnUsed();
             Require(skill && cache.RefCount == before + 1, "One caller released another caller's skill.");
             restored.ReleaseAsset(skillAddress);
@@ -259,7 +265,7 @@ namespace WhiteFog.Tests
             Require(cache.RefCount == before, "Caller release affected the external reference.");
             Require(!ResourceMgr.Instance.DestroyObjectFromPath("missing/never-loaded.asset"), "Releasing a missing address succeeded.");
             ResourceMgr.Instance.DestroyObject(external);
-            Debug.Log("SKILL_REGRESSION loader=NsLib shortAndFull=ok independentLogicOwners=ok release=ok buffIcon=ok");
+            Debug.Log("SKILL_REGRESSION loader=NsLib resourceFilenameAndProjectPath=ok independentLogicOwners=ok release=ok buffIcon=ok");
             var args = Environment.GetCommandLineArgs();
             int probe = Array.IndexOf(args, "-regressionBundleText");
             if (probe >= 0) CheckPublishedText(restored, args[probe + 1]);
@@ -323,12 +329,12 @@ namespace WhiteFog.Tests
             var text = loader.Load<TextAsset>(projectPath);
             Require(text && text.bytes.Length > 0, "Cannot read text from published bundle.");
             string legacy = bundle + "#" + System.IO.Path.ChangeExtension(key, null);
-            Require(loader.Load<TextAsset>(legacy) == text, "Bundle#object lookup returned a different asset.");
+            Require(!loader.Load<TextAsset>(legacy), "Bundle#object must not be guessed by the skill loader.");
             Require(loader.Load<UnityEngine.Object>(projectPath) == text, "Untyped lookup must return the text asset.");
             Require(info.Cache.RefCount == 0, "Reading a TextAsset must not create a caller reference.");
             int perAsset = BundleFileCount(info);
             loader.PreloadBundle(bundle);
-            loader.ReleaseAsset(legacy);
+            loader.ReleaseAsset(key);
             Require(info.Cache.RefCount == perAsset && loader.Load<TextAsset>(projectPath) == text &&
                 info.Cache.RefCount == perAsset, "Reading or releasing text must preserve the preload references.");
             loader.ReleaseAllBundles(false);

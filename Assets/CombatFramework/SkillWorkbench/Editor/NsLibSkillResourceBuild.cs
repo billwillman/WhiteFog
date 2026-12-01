@@ -11,18 +11,14 @@ namespace SoftKitty
 
         public void OnPreprocessBuild(BuildReport report)
         {
-            var settings = SGD_Settings.Instance;
-            if (!settings || !(settings.CustomLoader is NsLibSkillAssetLoader loader)) return;
-            var serialized = new SerializedObject(loader);
-            var list = serialized.FindProperty("resourcePaths");
-            var paths = NsLibSkillAssetLoader.CollectResourcePaths();
-            if (list.arraySize == paths.Length && paths.Select((path, i) =>
-                list.GetArrayElementAtIndex(i).stringValue == path).All(equal => equal)) return;
-            list.arraySize = paths.Length;
-            for (int i = 0; i < paths.Length; i++) list.GetArrayElementAtIndex(i).stringValue = paths[i];
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-            PrefabUtility.SavePrefabAsset(loader.gameObject, out bool saved);
-            if (!saved) throw new BuildFailedException("无法保存 NsLib 技能资源地址表。");
+            string[] types = { "GraphObject", "DataObject", "SGD_Settings", "GameSkillPaths", "SkillTargetRule",
+                "SkillLevelTable", "SkillDamageFlow", "SkillProjectileSnap", "SkillLibraryCharacter", "GameplayTagData" };
+            var misplaced = types.SelectMany(type => AssetDatabase.FindAssets("t:" + type, new[] { "Assets" }))
+                .Distinct().Select(AssetDatabase.GUIDToAssetPath)
+                .Where(path => path.EndsWith(".asset", System.StringComparison.OrdinalIgnoreCase) && !GameSkillContentEditor.IsResourcePath(path))
+                .OrderBy(path => path, System.StringComparer.Ordinal).ToArray();
+            if (misplaced.Length > 0)
+                throw new BuildFailedException("请将以下技能资产连同 .meta 移到 Assets/Resources/ 下：\n" + string.Join("\n", misplaced));
         }
     }
 }

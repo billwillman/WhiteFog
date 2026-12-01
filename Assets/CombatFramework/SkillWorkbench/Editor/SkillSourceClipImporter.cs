@@ -672,14 +672,20 @@ namespace SoftKitty
             var manifest = JsonUtility.FromJson<Manifest>(File.ReadAllText(arg.Substring(prefix.Length)));
             if (manifest?.entries == null || string.IsNullOrEmpty(manifest.sourceRoot))
                 throw new InvalidDataException("动作清单缺少来源目录或条目");
+            foreach (var entry in manifest.entries)
+            {
+                foreach (var output in new[] { entry.output, entry.graphOutput, entry.statusGraphPath, entry.tickLevelTable, entry.bonusLevelTable })
+                    if (!string.IsNullOrEmpty(output) && !GameSkillContentEditor.IsResourcePath(output))
+                        throw new InvalidDataException("技能资源输出须位于 Assets/Resources/：" + output);
+            }
             return manifest;
         }
 
         private static void CreateMotionGraph(Entry entry, AnimationClip clip)
         {
             string path = entry.graphOutput.Replace('\\', '/');
-            if (!path.StartsWith("Assets/", StringComparison.Ordinal) || path.Contains("../"))
-                throw new InvalidDataException("技能图输出必须位于 Assets 内：" + path);
+            if (!GameSkillContentEditor.IsResourcePath(path))
+                throw new InvalidDataException("技能图输出必须位于 Assets/Resources/ 内：" + path);
             if (AssetDatabase.LoadMainAssetAtPath(path)) throw new IOException("技能图已存在，未覆盖：" + path);
             var role = AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(entry.libraryCharacter);
             if (!role) throw new InvalidDataException("技能库角色不存在：" + entry.libraryCharacter);

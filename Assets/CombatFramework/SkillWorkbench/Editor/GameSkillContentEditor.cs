@@ -12,6 +12,23 @@ namespace SoftKitty
     {
         internal static event System.Action ConfigurationChanged;
 
+        internal static bool IsResourcePath(string path) =>
+            path != null && path.StartsWith("Assets/Resources/", StringComparison.Ordinal) &&
+            !path.Contains("/../") && !path.Contains("/./") && !path.Contains('\\');
+
+        internal static string SaveAssetPath(string title, string name, string extension, string message, string folder = null)
+        {
+            const string root = "Assets/Resources";
+            if (!AssetDatabase.IsValidFolder(root)) AssetDatabase.CreateFolder("Assets", "Resources");
+            if (!IsResourcePath(folder) || !AssetDatabase.IsValidFolder(folder))
+                folder = GameSkillPaths.PathOf(GameSkillPaths.Current?.skillFolder);
+            if (!IsResourcePath(folder) || !AssetDatabase.IsValidFolder(folder)) folder = root;
+            string path = EditorUtility.SaveFilePanelInProject(title, name, extension, message, folder);
+            if (string.IsNullOrEmpty(path) || IsResourcePath(path)) return path;
+            EditorUtility.DisplayDialog(title, "技能资产必须保存在 Assets/Resources/ 下。", "确定");
+            return null;
+        }
+
         [InitializeOnLoadMethod]
         private static void Initialize()
         {
@@ -62,7 +79,7 @@ namespace SoftKitty
             string folder = AssetDatabase.GetAssetPath(Selection.activeObject);
             if (!string.IsNullOrEmpty(folder) && !AssetDatabase.IsValidFolder(folder)) folder = Path.GetDirectoryName(folder);
             if (string.IsNullOrEmpty(folder)) folder = "Assets";
-            string path = EditorUtility.SaveFilePanelInProject("新建并绑定游戏技能路径总配置", "游戏技能路径总配置", "asset", "选择游戏内容目录。保存后使用新配置。", folder);
+            string path = SaveAssetPath("新建并绑定游戏技能路径总配置", "游戏技能路径总配置", "asset", "选择游戏内容目录。保存后使用新配置。", folder);
             if (string.IsNullOrEmpty(path)) return;
             var profile = CreateProjectConfiguration(path);
             Selection.activeObject = profile;
@@ -72,7 +89,7 @@ namespace SoftKitty
         internal static GameSkillPaths CreateProjectConfiguration(string path, bool configureManually = true)
         {
             string folder = Path.GetDirectoryName(path)?.Replace('\\', '/');
-            if (!AssetDatabase.IsValidFolder(folder)) throw new ArgumentException("请选择已存在的游戏内容目录。", nameof(path));
+            if (!IsResourcePath(path) || !AssetDatabase.IsValidFolder(folder)) throw new ArgumentException("请选择已存在的游戏内容目录。", nameof(path));
             var profile = ScriptableObject.CreateInstance<GameSkillPaths>();
             profile.contentFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(folder);
             profile.gameName = Path.GetFileName(folder);

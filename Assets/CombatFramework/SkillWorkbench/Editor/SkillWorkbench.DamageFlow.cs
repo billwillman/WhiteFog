@@ -133,7 +133,7 @@ namespace SoftKitty
                 }
                 if (GUILayout.Button("新建图", GUILayout.Width(58)))
                 {
-                    string path = EditorUtility.SaveFilePanelInProject("新建 MCC 伤害图", graph.name + "_伤害图", "asset", "选择保存位置");
+                    string path = GameSkillContentEditor.SaveAssetPath("新建 MCC 伤害图", graph.name + "_伤害图", "asset", "选择保存位置");
                     if (!string.IsNullOrEmpty(path))
                     {
                         var created = CreateInstance<GraphObject>();
@@ -217,7 +217,7 @@ namespace SoftKitty
                 }
                 if (GUILayout.Button("新建公共流程", GUILayout.Width(98)))
                 {
-                    string path = EditorUtility.SaveFilePanelInProject("新建共享伤害流程", graph.name + "_伤害流程", "asset", "选择保存位置");
+                    string path = GameSkillContentEditor.SaveAssetPath("新建共享伤害流程", graph.name + "_伤害流程", "asset", "选择保存位置");
                     if (!string.IsNullOrEmpty(path))
                     {
                         var created = CreateDamageFlowAsset(path);
@@ -226,7 +226,7 @@ namespace SoftKitty
                 }
                 if ((config.ActiveFlow || config.UsesLinkedAssets) && GUILayout.Button("制作本招专用流程", GUILayout.Width(124)))
                 {
-                    string path = EditorUtility.SaveFilePanelInProject("保存本招专用流程及公式",
+                    string path = GameSkillContentEditor.SaveAssetPath("保存本招专用流程及公式",
                         graph.name + "_专用流程", "asset", "选择保存位置");
                     if (!string.IsNullOrEmpty(path))
                     {

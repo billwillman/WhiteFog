@@ -24,7 +24,7 @@
 }
 
 .unity-base-popup-field__input {
-    background-image: url("project://database/Assets/CombatFramework/MCC/Shared/Sprites/Shared_ui.png?fileID=72042407&guid=cec9663a2fad9b64abe1c9eb3d3def57&type=3#Bar");
+    background-image: url("project://database/Assets/Resources/表现资源/Common/Sprites/Shared_ui.png?fileID=72042407&guid=cec9663a2fad9b64abe1c9eb3d3def57&type=3#Bar");
     border-top-width: 0;
     border-right-width: 0;
     border-bottom-width: 0;
@@ -69,7 +69,7 @@
 }
 
 .unity-base-text-field__input--single-line {
-    background-image: url("project://database/Assets/CombatFramework/MCC/Shared/Sprites/Shared_ui.png?fileID=72042407&guid=cec9663a2fad9b64abe1c9eb3d3def57&type=3#Bar");
+    background-image: url("project://database/Assets/Resources/表现资源/Common/Sprites/Shared_ui.png?fileID=72042407&guid=cec9663a2fad9b64abe1c9eb3d3def57&type=3#Bar");
     -unity-background-image-tint-color: rgb(21, 21, 21);
     background-color: rgba(0, 0, 0, 0);
     border-top-width: 0;

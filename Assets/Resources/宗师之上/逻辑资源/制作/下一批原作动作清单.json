@@ -33,7 +33,7 @@
       "burnTickRatio": 0.8,
       "statusGraphPath": "Assets/Resources/宗师之上/逻辑资源/公式/宗师之上数值/燃木灼烧状态标记.asset",
       "tickLevelTable": "Assets/Resources/宗师之上/逻辑资源/技能/燃木刀法/数值/燃木灼烧每跳等级.asset",
-      "statusDb": "Assets/GameContent/宗师之上/Data/OverTimeEffectObject.asset",
+      "statusDb": "Assets/Resources/宗师之上/逻辑资源/Data/OverTimeEffectObject.asset",
       "recordedFlight": {
         "prefab": "Assets/Resources/宗师之上/表现资源/技能/燃木刀法/特效/ranmudaofa_trail.prefab",
         "configuration": "Assets/Resources/宗师之上/逻辑资源/技能/燃木刀法/投射物/燃木刀法投射物.asset",
@@ -126,7 +126,7 @@
       "previewCastEffect": "Assets/Resources/宗师之上/表现资源/技能/沧浪剑法/特效/eff_chr_canglangjianfashifa.prefab",
       "previewTrailEffect": "Assets/Resources/宗师之上/表现资源/技能/沧浪剑法/特效/eff_chr_canglangjianfatrail.prefab",
       "previewHitEffect": "Assets/Resources/宗师之上/表现资源/技能/沧浪剑法/特效/eff_chr_canglangjianfahit.prefab",
-      "statusDb": "Assets/GameContent/宗师之上/Data/OverTimeEffectObject.asset",
+      "statusDb": "Assets/Resources/宗师之上/逻辑资源/Data/OverTimeEffectObject.asset",
       "slowStatusUid": "zszs.canglang.slow",
       "slowTemplateUid": "zszs.slow",
       "slowSeconds": 4,

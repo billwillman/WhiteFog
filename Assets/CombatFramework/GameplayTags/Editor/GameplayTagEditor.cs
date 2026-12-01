@@ -15,7 +15,7 @@ namespace SoftKitty
         {
             if (!config) throw new InvalidOperationException("请先在技能工作台绑定本工程的游戏技能路径总配置。");
             if (config.tags) return config.tags;
-            string path = EditorUtility.SaveFilePanelInProject("新建当前游戏的标签库", "GameplayTagData", "asset", "选择游戏内容目录",
+            string path = GameSkillContentEditor.SaveAssetPath("新建当前游戏的标签库", "GameplayTagData", "asset", "选择游戏内容目录",
                 System.IO.Path.GetDirectoryName(AssetDatabase.GetAssetPath(config)));
             return string.IsNullOrEmpty(path) ? null : CreateLibrary(config, path);
         }

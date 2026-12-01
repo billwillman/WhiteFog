@@ -14,7 +14,7 @@ namespace SoftKitty
         private bool showBuffCreation;
         private string newBuffUid = "", newBuffName = "";
         private static readonly string[] BuffTypes = { "属性增减", "持续伤害", "持续治疗", "吸收护盾", "行为控制" };
-        private const string Presets = "Assets/CombatFramework/MCC/MasterCombatCore/Presets/";
+        private const string Presets = "Assets/Resources/逻辑资源/Common/Presets/";
         internal static string RegenPath => GameSkillPaths.PathOf(GameSkillPaths.Current?.healTemplate);
         private static string[] BuffPaths => new[] { Presets + "Buff_Berserker.asset", Presets + "DoT_Damage.asset",
             RegenPath, Presets + "GeneralDamageAdvanced.asset", Presets + "DoT_Frost.asset" };
@@ -196,7 +196,7 @@ namespace SoftKitty
                 if (GUILayout.Button("查看公式与数值")) { OpenFormulas(effectGraph, true); }
                 if (!EditorApplication.isPlaying && GUILayout.Button("复制成此状态的专用图"))
                 {
-                    string path = EditorUtility.SaveFilePanelInProject("保存独立效果图", effect.uid + "_Effect", "asset", "选择新图的目录");
+                    string path = GameSkillContentEditor.SaveAssetPath("保存独立效果图", effect.uid + "_Effect", "asset", "选择新图的目录");
                     if (path.Length != 0)
                     {
                         MasterGraphWindow.CloseIfEditing(effectGraph);

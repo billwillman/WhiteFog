@@ -20,7 +20,7 @@ namespace SoftKitty
         private static SoundManager GetOrCreate()
         {
             if (instance) return instance;
-            var prefab = Resources.Load<GameObject>("SoftKittyShared/SoundManager");
+            var prefab = Resources.Load<GameObject>("逻辑资源/Common/SoftKittyShared/SoundManager");
             if (!prefab) return null;
             var newObj = Instantiate(prefab);
             newObj.transform.position = Vector3.zero;

@@ -98,7 +98,7 @@ namespace SoftKitty
             {
                 if (!EditorApplication.isPlaying && GUILayout.Button("新建数值公式"))
                 {
-                    string path = EditorUtility.SaveFilePanelInProject("新建数值公式", "数值公式", "asset", "选择公式的保存位置");
+                    string path = GameSkillContentEditor.SaveAssetPath("新建数值公式", "数值公式", "asset", "选择公式的保存位置");
                     if (!string.IsNullOrEmpty(path))
                     {
                         OpenFormulas(CreateFormulaAsset(path), false);

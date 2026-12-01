@@ -69,7 +69,7 @@ namespace SoftKitty
         {
             if (instance == null)
             {
-                var prefab = Resources.Load<GameObject>("SoftKittyShared/HintManager");
+                var prefab = Resources.Load<GameObject>("逻辑资源/Common/SoftKittyShared/HintManager");
                 if (!prefab) return;
                 var newObj = Instantiate(prefab, _hintScript.GetComponentInParent<CanvasScaler>().transform);
                 newObj.transform.SetAsLastSibling();
