@@ -48,31 +48,14 @@ namespace SoftKitty
         ///o Addressable system
         ///o Or custom loading methods.
         /// </summary>
-        public Texture icon
-        {
-            get
-            {
-                if (iconLoadMethod == LoadMethod.DirectReference)
-                {
-                    return directRefIcon;
-                }
-                if (mIcon == null)
-                {
-                    if (iconLoadMethod == LoadMethod.Resources)
-                    {
-                        mIcon = AssetLoader.instance.LoadResource<Texture>(iconPath);
-                    }
-                    else if (iconLoadMethod == LoadMethod.Custom)
-                    {
-                        mIcon = AssetLoader.instance.Load<Texture>(iconPath);
-                    }
-                }
-                return mIcon;
-            }
-        }
+        public Texture icon => iconLoadMethod == LoadMethod.DirectReference ? directRefIcon :
+            SkillPresentationResources.Read<Texture>(iconPath, iconLoadMethod);
         public Texture directRefIcon;
         public LoadMethod iconLoadMethod;
-        private Texture mIcon;
+
+        internal Texture LoadIcon(BaseResLoaderAsyncMono owner) => iconLoadMethod == LoadMethod.DirectReference ?
+            directRefIcon : SkillPresentationResources.TextureFor(owner, iconPath, iconLoadMethod);
+
         public bool permanent = false;
         /// <summary>
         /// The total duration of the effect in seconds. This determines how long the effect lasts before it is removed.

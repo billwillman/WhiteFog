@@ -69,7 +69,8 @@ namespace SoftKitty
         {
             if (instance == null)
             {
-                GameObject newObj = Instantiate(AssetLoader.instance.LoadResource<GameObject>("SoftKittyShared/HintManager"), _hintScript.GetComponentInParent<CanvasScaler>().transform);
+                GameObject newObj = SkillPresentationResources.Spawn("SoftKittyShared/HintManager", _hintScript.GetComponentInParent<CanvasScaler>().transform);
+                if (!newObj) return;
                 newObj.transform.SetAsLastSibling();
                 newObj.transform.localPosition = Vector3.zero;
                 newObj.transform.localScale = Vector3.one;

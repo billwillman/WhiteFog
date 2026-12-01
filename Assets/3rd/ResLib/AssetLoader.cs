@@ -1384,6 +1384,14 @@ public sealed class AssetLoader : IResourceLoader
         return PreloadAllType(abFileName, tt, onEnd);
     }
 
+    internal UnityEngine.Object FindLoadedObjectFromPath(string fileName) {
+#if USE_LOWERCHAR
+        fileName = fileName.ToLower();
+#endif
+        var info = FindAssetInfo(fileName);
+        return info == null ? null : info.GetOrgAsset(fileName);
+    }
+
     public AssetInfo FindAssetInfo(string fileName) {
         if (string.IsNullOrEmpty(fileName))
             return null;

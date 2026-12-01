@@ -48,29 +48,26 @@ namespace SoftKitty{
  
         public override void Execute(GraphRuntimeState _runtime){ //Execute this action once
             double startedAt = CombatClock.Now();
-            GameObject _source = AssetLoader.instance.LoadResource<GameObject>(path);
-            if (_source != null)
+            if (SkillPresentationTargets.UsesRule(this))
             {
-                if (SkillPresentationTargets.UsesRule(this))
-                {
-                    foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, _source, actor.transform, startedAt);
-                }
-                else
-                {
-                    var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
-                    var actor = bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
-                    if (!asChild || actor) Spawn(_runtime, _source, actor ? actor.transform : null, startedAt);
-                }
+                foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, actor.transform, startedAt);
             }
-            else if (SGD_Settings.Instance.DebugLevel >= 1)
+            else
             {
-                Debug.LogError("<InstantiateAction> [Node:" + Uid + "] failed to Execute(), because the path does not exist:" + path);
+                var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
+                var actor = bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
+                if (!asChild || actor) Spawn(_runtime, actor ? actor.transform : null, startedAt);
             }
         }
 
-        private void Spawn(GraphRuntimeState _runtime, GameObject _source, Transform parent, double startedAt)
+        private void Spawn(GraphRuntimeState _runtime, Transform parent, double startedAt)
         {
-            var _newObj = GameManager.InstantiateGameObject(_source, parent);
+            var _newObj = SkillPresentationResources.Spawn(path, parent);
+            if (!_newObj)
+            {
+                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError($"InstantiateAction {Uid} 找不到表现 Prefab：{path}");
+                return;
+            }
             SkillEffectPlaybackTime.Bind(_newObj, startedAt);
             SkillPlayback.EnsureResourceLoader(_newObj);
             SkillPlayback.TrackTemporaryObject(_newObj);
@@ -78,9 +75,9 @@ namespace SoftKitty{
             {
                 if (setPos) _newObj.transform.localPosition = new Vector3(posX, posY, posZ);
             }
-            else _newObj.transform.position = setPos ? new Vector3(posX, posY, posZ) : _source.transform.position;
+            else if (setPos) _newObj.transform.position = new Vector3(posX, posY, posZ);
             if (setAngle) _newObj.transform.localEulerAngles = new Vector3(angleX, angleY, angleZ);
-            _newObj.transform.localScale = _source.transform.localScale * (setScale ? scale_multiplier(_runtime) : 1F);
+            if (setScale) _newObj.transform.localScale *= scale_multiplier(_runtime);
             if (set_active) _newObj.SetActive(true);
             if (send_msg) _newObj.SendMessage(msg, SendMessageOptions.DontRequireReceiver);
         }

@@ -102,7 +102,7 @@ namespace SoftKitty
                 var go = new GameObject("伤害数值", typeof(RectTransform), typeof(Text), typeof(Outline));
                 go.transform.SetParent(canvas.transform, false);
                 var text = go.GetComponent<Text>();
-                text.font = AssetLoader.instance.LoadBuiltinResource<Font>("LegacyRuntime.ttf");
+                text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 text.fontSize = 36;
                 text.fontStyle = FontStyle.Bold;
                 text.alignment = TextAnchor.MiddleCenter;

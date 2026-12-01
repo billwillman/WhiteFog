@@ -87,14 +87,14 @@ namespace SoftKitty
             {
                 return (T)value;
             }
-            else if (loadMethod == LoadMethod.Resources)
-            {
-                return AssetLoader.instance.LoadResource<T>(loadPath);
-            }
-            else
-            {
-                return AssetLoader.instance.Load<T>(loadPath);
-            }
+            return SkillPresentationResources.Read<T>(loadPath, loadMethod);
+        }
+
+        internal GameObject Spawn(Transform parent)
+        {
+            if (loadMethod == LoadMethod.DirectReference)
+                return value is GameObject prefab && prefab ? Object.Instantiate(prefab, parent) : null;
+            return SkillPresentationResources.Spawn(loadPath, parent, loadMethod);
         }
     }
 

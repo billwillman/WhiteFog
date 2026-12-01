@@ -6,13 +6,36 @@ namespace SoftKitty
     [CreateAssetMenu(fileName = "选目标规则", menuName = "Soft Kitty/选目标规则")]
     public sealed class SkillTargetRule : ScriptableObject
     {
+        private const string DefaultPath = "选目标规则/最近的存活敌人";
         private static SkillTargetRule distanceDefault;
+        private static AssetLoader defaultOwner;
+
+        internal static void ReleaseDefault(AssetLoader owner)
+        {
+            if (!owner || defaultOwner != owner) return;
+            defaultOwner = null;
+            distanceDefault = null;
+            owner.ReleaseAsset(DefaultPath);
+        }
+
         public static SkillTargetRule DistanceDefault
         {
             get
             {
-                if (GameSkillPaths.Current && GameSkillPaths.Current.defaultTargetRule) return GameSkillPaths.Current.defaultTargetRule;
-                if (!distanceDefault) distanceDefault = AssetLoader.instance.LoadResource<SkillTargetRule>("选目标规则/最近的存活敌人");
+                var profile = GameSkillPaths.Current;
+                if (profile && profile.defaultTargetRule)
+                {
+                    ReleaseDefault(defaultOwner);
+                    return profile.defaultTargetRule;
+                }
+                var owner = AssetLoader.instance;
+                if (!Application.isPlaying) return owner.LoadResource<SkillTargetRule>(DefaultPath);
+                if (owner != defaultOwner || !distanceDefault)
+                {
+                    ReleaseDefault(defaultOwner);
+                    distanceDefault = owner.LoadResource<SkillTargetRule>(DefaultPath);
+                    defaultOwner = distanceDefault ? owner : null;
+                }
                 return distanceDefault;
             }
         }

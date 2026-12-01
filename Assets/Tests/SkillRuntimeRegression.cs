@@ -33,6 +33,7 @@ namespace WhiteFog.Tests
                     await CheckFlight(round, exitDuringFlight: true);
                 await CheckFlight(6, exitDuringFlight: false);
                 await CheckFlight(7, exitDuringFlight: false, interrupt: true);
+                await CheckFlight(8, exitDuringFlight: false, exitOnHit: true);
                 await CheckTemporaryAttributes();
                 CheckEmptyBuffTick();
                 Debug.Log("SKILL_REGRESSION PASS");
@@ -45,7 +46,7 @@ namespace WhiteFog.Tests
             }
         }
 
-        private async Task CheckFlight(int round, bool exitDuringFlight, bool interrupt = false)
+        private async Task CheckFlight(int round, bool exitDuringFlight, bool interrupt = false, bool exitOnHit = false)
         {
             var boltName = projectile.settings.prefab.name + "(Clone)";
             var trailName = projectile.settings.trail.name + "(Clone)";
@@ -60,13 +61,15 @@ namespace WhiteFog.Tests
             SceneManager.MoveGameObjectToScene(emitterObject, battle);
             var emitter = emitterObject.AddComponent<CombatDamage>();
             emitter.mGraph = skill;
-            await Task.Yield();
+            await Until(() => emitter.inited && caster.mData != null && target.mData != null, "Battle graph or actors did not initialize");
             int losses = 0;
             var victim = target.mData;
+            // Single-instance MCC entities can carry HP across scene changes; every test battle starts at full HP.
+            victim.SetAttributeValue("chp", victim.GetAttributeFloat("hp"));
             Require(emitter.TryCastSkill(caster.mData, victim, (segment, struck, hp, shield) =>
             {
                 if (struck == victim && hp > 0) losses++;
-            }), "Skill did not start");
+            }), $"Skill did not start in round {round} (graph={emitter.inited}, caster={caster.mData.AvailableForInteraction}, target={target.mData.AvailableForInteraction}, selection={SkillCastTargets.Resolve(skill, caster.mData, victim, null).PrimaryId})");
 
             await Until(() =>
             {
@@ -92,9 +95,17 @@ namespace WhiteFog.Tests
                     Require(impact && impact.TryGetComponent<SkillEffectPlaybackTime>(out var hitTime)
                         && hitTime.StartedAt > launchTime, "Impact effect did not record its own later playback start");
                 }
-                float finish = Time.time + 3f;
-                await Until(() => Time.time >= finish, "Timeline did not finish");
-                Require(CountInstances(boltName) == 0 && CountInstances(trailName) == 0, "Visuals lingered after normal completion");
+                if (exitOnHit && projectile.settings.impact)
+                {
+                    var hit = GameObject.Find(projectile.settings.impact.name + "(Clone)");
+                    Require(hit && hit.scene == battle, "Impact belongs to the wrong battle scene");
+                }
+                if (!exitOnHit)
+                {
+                    float finish = Time.time + 3f;
+                    await Until(() => Time.time >= finish, "Timeline did not finish");
+                    Require(CountInstances(boltName) == 0 && CountInstances(trailName) == 0, "Visuals lingered after normal completion");
+                }
             }
 
             var unload = SceneManager.UnloadSceneAsync(battle);
@@ -104,6 +115,11 @@ namespace WhiteFog.Tests
             int trails = CountInstances(trailName);
             Debug.Log($"SKILL_REGRESSION round={round} exitInFlight={exitDuringFlight} interrupted={interrupt} damageEvents={losses} bolts={bolts} trails={trails}");
             Require(bolts == 0 && trails == 0, "Projectile visuals survived battle unload");
+            if (exitOnHit && projectile.settings.impact)
+            {
+                Require(CountInstances(projectile.settings.impact.name + "(Clone)") == 0, "Impact survived battle unload");
+                Debug.Log("SKILL_REGRESSION exitAfterContact impact=0");
+            }
         }
 
         private static EntityComponent CreateActor(Scene battle, string uid, float z)
@@ -220,16 +236,37 @@ namespace WhiteFog.Tests
             var cache = AssetCacheManager.Instance.FindOrgObjCache(external);
             int before = cache.RefCount;
             Require(restored.LoadResource<OriginalSkillGraph>(shortKey) == skill && restored.Load<OriginalSkillGraph>(skillAddress) == skill &&
-                cache.RefCount == before + 1, "Short and full addresses must share one loader reference.");
+                cache.RefCount == before + 2, "Two logic acquisitions must reach NsLib even through address aliases.");
             restored.ReleaseAsset(shortKey);
-            Require(cache.RefCount == before, "Releasing the short address affected an external reference.");
+            AssetCacheManager.Instance.ClearUnUsed();
+            Require(skill && cache.RefCount == before + 1, "One caller released another caller's skill.");
+            restored.ReleaseAsset(skillAddress);
+            Require(cache.RefCount == before, "The two callers must return exactly their two references.");
             var realBuff = new OverTimeEffect { iconLoadMethod = LoadMethod.Custom, iconPath = iconAddress };
-            Require(realBuff.icon && realBuff.icon == restored.Load<Texture>(iconAddress), "NsLib Buff icon lookup failed.");
+            var iconA = new GameObject("Buff icon A").AddComponent<BaseResLoaderAsyncMono>();
+            var iconB = new GameObject("Buff icon B").AddComponent<BaseResLoaderAsyncMono>();
+            var a = realBuff.LoadIcon(iconA);
+            Require(a, "NsLib Buff icon lookup failed.");
+            var iconCache = AssetCacheManager.Instance.FindOrgObjCache(a);
+            int withA = iconCache.RefCount;
+            var b = realBuff.LoadIcon(iconB);
+            Require(b == a && iconCache.RefCount == withA + 1, "Each buff display must own the icon independently.");
+            iconA.ClearTexture(ref a);
+            AssetCacheManager.Instance.ClearUnUsed();
+            Require(b && iconCache.RefCount == withA, "Returning one icon to the pool affected another.");
+            iconB.ClearTexture(ref b);
+            Require(iconCache.RefCount == withA - 1, "Buff icon return left a reference.");
+            Destroy(iconA.gameObject);
+            Destroy(iconB.gameObject);
+            Debug.Log("SKILL_REGRESSION buffIcon owners=2 poolReturn=balanced");
             Require(restored.Load<OriginalSkillGraph>(skillAddress) == skill, "NsLib failed to reacquire the skill.");
             restored.ReleaseAllLoadedAsset();
-            Require(cache.RefCount == before, "Releasing the loader cache affected an external reference.");
+            Require(cache.RefCount == before + 1, "Bulk release consumed a caller-owned skill.");
+            restored.ReleaseAsset(skillAddress);
+            Require(cache.RefCount == before, "Caller release affected the external reference.");
+            Require(!ResourceMgr.Instance.DestroyObjectFromPath("missing/never-loaded.asset"), "Releasing a missing address succeeded.");
             ResourceMgr.Instance.DestroyObject(external);
-            Debug.Log("SKILL_REGRESSION loader=NsLib shortAndFull=ok retainedOnce=ok release=ok buffIcon=ok");
+            Debug.Log("SKILL_REGRESSION loader=NsLib shortAndFull=ok independentLogicOwners=ok release=ok buffIcon=ok");
             var args = Environment.GetCommandLineArgs();
             int probe = Array.IndexOf(args, "-regressionBundleText");
             if (probe >= 0) CheckPublishedText(restored, args[probe + 1]);
@@ -295,7 +332,9 @@ namespace WhiteFog.Tests
             Require(held == perAsset + 1 && !ResourceMgr.Instance.Load<AudioClip>(key, ResourceCacheType.rctRefAdd) &&
                 cache.RefCount == held, "Wrong type affected the external material reference.");
             Require(loader.Load<Material>(projectPath) == material && loader.Load<Material>(projectPath) == material &&
-                cache.RefCount == held + 1, "Expected one adapter reference for repeated loads.");
+                cache.RefCount == held + 2, "Expected two independent NsLib references.");
+            loader.ReleaseAsset(projectPath.ToUpperInvariant());
+            Require(cache.RefCount == held + 1, "First release consumed both references.");
             loader.ReleaseAsset(projectPath);
             Require(cache.RefCount == held && records.Count == perAsset,
                 "Ordinary release affected an external reference or the preload records.");
@@ -305,6 +344,39 @@ namespace WhiteFog.Tests
                 "Bundle release must clear its records and preserve the external material reference.");
             ResourceMgr.Instance.DestroyObject(material);
             Require(cache.RefCount == 0, "Final material release did not clear the reference.");
+            AssetCacheManager.Instance.ClearUnUsed();
+            var a = new GameObject("Material owner A").AddComponent<MeshRenderer>();
+            var b = new GameObject("Material owner B").AddComponent<MeshRenderer>();
+            try
+            {
+                a.sharedMaterial = loader.Load<Material>(projectPath);
+                Require(a.sharedMaterial && info.Cache.RefCount == 1, "First acquisition must own one reference.");
+                b.sharedMaterial = loader.Load<Material>(projectPath);
+                var shared = b.sharedMaterial;
+                Require(shared && a.sharedMaterial == shared && info.Cache.RefCount == 2, "Cold A/B acquisition must count twice.");
+                loader.ReleaseAsset(projectPath);
+                a.sharedMaterial = null;
+                AssetCacheManager.Instance.ClearUnUsed();
+                Require(shared && b.sharedMaterial == shared && info.Cache.RefCount == 1, "B lost its material after A released.");
+                b.sharedMaterial = null;
+                loader.ReleaseAsset(projectPath);
+                Require(info.Cache.RefCount == 0, "B did not return the final reference.");
+                Require(info.GetOrgAsset(key.ToLowerInvariant()) == shared && shared,
+                    "The default path release must leave the material cached until cleanup.");
+                AssetCacheManager.Instance.ClearUnUsed();
+                Require(!ResourceMgr.Instance.DestroyObjectFromPath(key), "Already unloaded material was released again.");
+                Debug.Log("SKILL_REGRESSION sharedMaterial=0,1,2,1,0 BSurvivesCleanup=ok");
+            }
+            finally
+            {
+                Destroy(a.gameObject);
+                Destroy(b.gameObject);
+            }
+            var manager = ResourceMgr.Instance;
+            Require(manager.Load<Material>(key, ResourceCacheType.rctRefAdd), "Could not acquire the material for explicit unload.");
+            Require(manager.DestroyObjectFromPath(key, isUnloadAsset: true) && !info.GetOrgAsset(key.ToLowerInvariant()),
+                "The explicit path unload must remove the material from the loaded-object index.");
+            Debug.Log("SKILL_REGRESSION destroyFromPath default=retainedUntilCleanup explicitUnload=removed");
             Debug.Log($"SKILL_REGRESSION publishedMaterial=ok repeatedPreload={perAsset} records={perAsset}->0 survivedCleanup=ok externalAfterRelease=1 final=0");
         }
 

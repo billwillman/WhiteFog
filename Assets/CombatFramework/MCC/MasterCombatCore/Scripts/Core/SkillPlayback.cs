@@ -31,7 +31,6 @@ namespace SoftKitty
         public enum Style { Direct = 0, Sword = 1, Orb = 2, Mist = 3, Projectile = 4 }
         private int running;
         private float retireAt = float.PositiveInfinity;
-        private static Material traceMaterial;
         private List<IEnumerator> afterAnimation;
         public bool Busy => running > 0 || afterAnimation?.Count > 0;
 
@@ -158,8 +157,7 @@ namespace SoftKitty
             line.useWorldSpace = false;
             line.loop = loop;
             line.widthMultiplier = width;
-            if (!traceMaterial) traceMaterial = AssetLoader.instance.LoadResource<Material>("MccSkillTrace");
-            line.sharedMaterial = traceMaterial;
+            line.sharedMaterial = SkillPresentationResources.MaterialFor(go.GetComponent<BaseResLoaderAsyncMono>(), "MccSkillTrace");
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", color);
             line.SetPropertyBlock(properties);

@@ -1,17 +1,21 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace SoftKitty
 {
+    /// <summary>
+    /// 仅供战斗逻辑模块同步读取共享配置，例如技能图、伤害公式和选目标规则。
+    /// 表现资源由播放或显示它们的对象持有；旧音效入口保留现有播放行为。
+    /// </summary>
+    /// <remarks>每次成功取得一份逻辑资产引用，调用方用完即调用 ReleaseAsset 归还自己的这一份。</remarks>
     public sealed class NsLibSkillAssetLoader : AssetLoader
     {
         // MCC stores extensionless Resources keys. NsLib's bundle index uses full filenames.
         [SerializeField, HideInInspector] private string[] resourcePaths = Array.Empty<string>();
-        private Dictionary<string, string> addresses;
-        private readonly Dictionary<string, List<Object>> retained = new(StringComparer.OrdinalIgnoreCase);
+        private SkillResourceAddresses addresses;
+        internal SkillResourceAddresses AddressCatalog => addresses ??= new SkillResourceAddresses(resourcePaths);
         private readonly Dictionary<string, PreloadedAsset> preloadedAssets = new(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyCollection<PreloadedAsset> PreloadedAssets => preloadedAssets.Values;
@@ -32,68 +36,8 @@ namespace SoftKitty
 
         private void Awake() => SkillPreviewResources.EnsureInitialized();
 
-        private string Resolve(string path)
-        {
-            if (string.IsNullOrWhiteSpace(path)) return null;
-            path = path.Replace('\\', '/');
-            int separator = path.IndexOf('#');
-            if (separator >= 0)
-            {
-                var bundle = Bundle(path.Substring(0, separator));
-                if (bundle == null || !bundle.HasChildFiles()) return null;
-                string key = path.Substring(separator + 1);
-                string match = null;
-                var files = bundle.GetSubFilesIter();
-                while (files.MoveNext())
-                {
-                    string file = files.Current;
-                    string stem = Path.ChangeExtension(file, null);
-                    if (!file.Equals(key, StringComparison.OrdinalIgnoreCase) &&
-                        !file.EndsWith("/" + key, StringComparison.OrdinalIgnoreCase) &&
-                        !stem.Equals(key, StringComparison.OrdinalIgnoreCase) &&
-                        !stem.EndsWith("/" + key, StringComparison.OrdinalIgnoreCase)) continue;
-                    if (match != null) return null;
-                    match = file;
-                }
-                return match;
-            }
-            // NsLib's published index stores Assets-relative filenames including the extension.
-            if (path.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase)) return path.Substring("Assets/".Length);
-            if (path.StartsWith("Packages/", StringComparison.OrdinalIgnoreCase)) return path;
-            if (addresses == null)
-            {
-                addresses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 #if UNITY_EDITOR
-                var paths = CollectResourcePaths();
-#else
-                var paths = resourcePaths;
-#endif
-                foreach (string file in paths)
-                {
-                    const string marker = "/Resources/";
-                    int start = file.LastIndexOf(marker, StringComparison.OrdinalIgnoreCase) + marker.Length;
-                    string key = Path.ChangeExtension(file.Substring(start), null);
-                    // Conflicting short keys must use a full address.
-                    if (addresses.ContainsKey(key)) addresses[key] = null;
-                    else addresses.Add(key, file.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) ? file.Substring(7) : file);
-                }
-            }
-            if (addresses.TryGetValue(path, out var result)) return result;
-            return !string.IsNullOrEmpty(ResourceMgr.Instance.GetAssetBundleFileName(path)) ? path : null;
-        }
-
-#if UNITY_EDITOR
-        public static string[] CollectResourcePaths()
-        {
-            var paths = Array.FindAll(UnityEditor.AssetDatabase.GetAllAssetPaths(), path =>
-                path.IndexOf("/Resources/", StringComparison.OrdinalIgnoreCase) >= 0 &&
-                path.IndexOf("/Editor/", StringComparison.OrdinalIgnoreCase) < 0 &&
-                !UnityEditor.AssetDatabase.IsValidFolder(path) &&
-                UnityEditor.AssetDatabase.GetMainAssetTypeAtPath(path) != typeof(UnityEditor.MonoScript));
-            Array.Sort(paths, StringComparer.Ordinal);
-            return paths;
-        }
-
+        public static string[] CollectResourcePaths() => SkillResourceAddresses.CollectResourcePaths();
         private void OnEnable() => UnityEditor.EditorApplication.projectChanged += InvalidateAddresses;
         private void OnDisable()
         {
@@ -103,17 +47,21 @@ namespace SoftKitty
         private void InvalidateAddresses() => addresses = null;
 #endif
 
-        private static AssetInfo Bundle(string path)
+        /// <summary>按 Resources 地址取得逻辑配置，与 Load 共用 NsLib 引用计数。每次持有对应一次 ReleaseAsset。</summary>
+        public override T LoadResource<T>(string path)
         {
-            if (string.IsNullOrEmpty(path)) return null;
-            var loader = (NsLib.ResMgr.AssetLoader)ResourceMgr.Instance.AssetLoader;
-            path = path.Replace('\\', '/');
-            return loader.FindAssetInfo(path) ??
-                loader.FindAssetInfo(Utils.FilePathMgr.Instance.WritePath + "/" + path) ??
-                loader.FindAssetInfo(WWWFileLoadTask.GetStreamingAssetsPath(true, true) + "/" + path);
+            // 旧 MCC 音效节点会在每次 PlayOneShot 前借用音频，没有逐次归还协议。
+            // 保留旧入口原有的一份持有；重读仍由 NsLib 自己解析缓存。
+            if (typeof(T) == typeof(AudioClip) && Application.isPlaying)
+            {
+                var audioAddress = AddressCatalog.Resolve(path);
+                if (audioAddress == null) return null;
+                if (!TryGetComponent<SkillPresentationResources>(out var compatibility))
+                    compatibility = gameObject.AddComponent<SkillPresentationResources>();
+                return compatibility.ReadHeld<T>(audioAddress);
+            }
+            return Load<T>(path);
         }
-
-        public override T LoadResource<T>(string path) => Load<T>(path);
 
         private static class LoadPolicy<T> where T : Object
         {
@@ -121,31 +69,26 @@ namespace SoftKitty
             internal static readonly bool CanReturnTextAsset = typeof(T).IsAssignableFrom(typeof(TextAsset));
         }
 
+        /// <summary>同步取得逻辑配置。每次成功获取均由 NsLib 增加一份引用，调用方用完即归还。普通文本读取采用 rctNone。</summary>
         public override T Load<T>(string path)
         {
-            string address = Resolve(path);
+            string address = AddressCatalog.Resolve(path);
             if (address == null) return null;
             if (!Application.isPlaying)
                 return ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);
-            if (retained.TryGetValue(address, out var assets))
-                foreach (var item in assets)
-                    if (item is T existing && existing) return existing;
 
             if (LoadPolicy<T>.CanReturnTextAsset)
             {
                 var candidate = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);
                 if (!candidate || candidate is TextAsset) return candidate;
             }
-            var asset = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctRefAdd);
-            if (!asset) return null;
-            if (assets == null) retained[address] = assets = new List<Object>();
-            assets.Add(asset);
-            return asset;
+            return ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctRefAdd);
         }
 
+        /// <summary>预加载逻辑资源包。每份成功加载的资源由预加载记录独立持有，使用 ReleaseAllBundles 释放。</summary>
         public override void PreloadBundle(string path)
         {
-            var info = Bundle(path);
+            var info = SkillResourceAddresses.Bundle(path);
             if (info == null || !info.HasChildFiles()) return;
             var files = info.GetSubFilesIter();
             while (files.MoveNext())
@@ -157,12 +100,15 @@ namespace SoftKitty
             }
         }
 
+        /// <summary>归还调用方对该地址的一次持有。其他调用方和预加载的引用继续有效。</summary>
         public override void ReleaseAsset(string path)
         {
-            var address = Resolve(path);
-            if (address == null || !retained.TryGetValue(address, out var assets)) return;
-            retained.Remove(address);
-            foreach (var asset in assets) Release(asset);
+            var address = AddressCatalog.Resolve(path);
+            if (address == null || !Application.isPlaying) return;
+            var manager = ResourceMgr.Instance;
+            if (manager.FindLoadedObjectFromPath(address) is TextAsset) return;
+            if (TryGetComponent<SkillPresentationResources>(out var compatibility) && compatibility.ReleaseAudio(address)) return;
+            manager.DestroyObjectFromPath(address);
         }
 
         private static void Release(Object asset)
@@ -173,9 +119,8 @@ namespace SoftKitty
 
         public override void ReleaseAllLoadedAsset()
         {
-            foreach (var assets in retained.Values)
-                foreach (var asset in assets) Release(asset);
-            retained.Clear();
+            SkillTargetRule.ReleaseDefault(this);
+            if (TryGetComponent<SkillPresentationResources>(out var compatibility)) compatibility.ClearAllResources();
             ReleaseAllBundles(false);
             base.ReleaseAllLoadedAsset();
         }

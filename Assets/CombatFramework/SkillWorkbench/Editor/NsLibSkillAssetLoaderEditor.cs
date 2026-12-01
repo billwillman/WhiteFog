@@ -9,6 +9,10 @@ namespace SoftKitty
     {
         public override void OnInspectorGUI()
         {
+            EditorGUILayout.HelpBox("仅供战斗逻辑模块读取技能图、伤害公式、选目标规则等共享配置。\n" +
+                "材质、贴图和特效由显示对象通过 BaseResLoaderAsyncMono 同步持有。音效沿用现有播放入口。\n" +
+                "每次成功加载逻辑资产，调用方用完即调用一次 ReleaseAsset。其他模块持有的引用继续有效。",
+                MessageType.Info);
             DrawDefaultInspector();
             var records = ((NsLibSkillAssetLoader)target).PreloadedAssets;
             EditorGUILayout.LabelField($"当前预加载资源（{records.Count}）", EditorStyles.boldLabel);

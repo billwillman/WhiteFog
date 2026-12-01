@@ -347,7 +347,7 @@ namespace SoftKitty
             {
                 visited.Add(actor.mData.RuntimeId);
                 castHits?.Add(actor.mData.RuntimeId);
-                var effect = OriginalSkillVisualAction.Spawn(shot.impact, at, Quaternion.identity);
+                var effect = OriginalSkillVisualAction.Spawn(shot.impact, at, Quaternion.identity, flightHost);
                 if (effect) effect.transform.localScale *= shot.impactScale;
             }
             var piercing = shot.pierce ? new PierceContacts(shot, (actor, at, number) =>
