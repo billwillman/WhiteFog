@@ -201,7 +201,18 @@ namespace SoftKitty
         [SerializeReference, System.NonSerialized] protected Entity _data = null;
         [HideInInspector]
         public Entity _multipleInstanceData = null;
-        internal ulong RegisteredRuntimeId { get; set; }
+        private ulong registeredRuntimeId;
+        internal event System.Action<ulong> RuntimeEntityChanged;
+        internal ulong RegisteredRuntimeId
+        {
+            get => registeredRuntimeId;
+            set
+            {
+                if (registeredRuntimeId == value) return;
+                registeredRuntimeId = value;
+                RuntimeEntityChanged?.Invoke(value);
+            }
+        }
         private int id = -1;
         private CharacterController mControler;
         private Rigidbody mRigidbody;

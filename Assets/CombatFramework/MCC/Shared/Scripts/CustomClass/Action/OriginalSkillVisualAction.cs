@@ -80,11 +80,17 @@ namespace SoftKitty
             var anchor = Anchor(actor, cue.bone);
             var point = CuePoint(actor, anchor, cue.bone);
             var facing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
+            var hitTarget = new SkillEntityHandle(recipient);
+            var anchorOwner = new SkillEntityHandle(actor);
             void TestHit()
             {
-                var target = SkillPlayback.FindActor(recipient);
-                var center = cue.followBone && anchor ? anchor.position : point;
-                if (SkillProjectile.OverlapsTarget(target, center, facing, cue.hitBoxSize, ~0)) impact(recipient, center);
+                var target = hitTarget.Actor;
+                if (!target) return;
+                var center = point;
+                var owner = cue.followBone ? anchorOwner.Actor : null;
+                if (owner) center = Anchor(owner, cue.bone).position;
+                if (SkillProjectile.OverlapsTarget(target, center, facing, cue.hitBoxSize, ~0))
+                    impact(target.mData, center);
             }
             if (cue.hitDelay > 0) host.ProjectileHost().Schedule(DelayedHit(cue.hitDelay, TestHit));
             else TestHit();

@@ -23,16 +23,45 @@ namespace SoftKitty.MasterCombatCore.Demo
         public Color CriticalDamageColor;
         public Color HealColor;
         public CanvasGroup Group;
-        public EntityComponent mEntity;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("mEntity")]
+        private EntityComponent initialEntity;
+        private SkillEntityHandle target;
+        private System.WeakReference<Entity> publisher;
+        public EntityComponent mEntity
+        {
+            get
+            {
+                if (!Application.isPlaying) return initialEntity;
+                if (initialEntity)
+                {
+                    target = new SkillEntityHandle(initialEntity);
+                    initialEntity = null;
+                }
+                return target.Actor;
+            }
+            set
+            {
+                if (!Application.isPlaying)
+                {
+                    initialEntity = value;
+                    return;
+                }
+                target = new SkillEntityHandle(value);
+                initialEntity = null;
+            }
+        }
         private Dictionary<string, OteUi> mOteDic = new Dictionary<string, OteUi>();
         private bool inited = false;
         private bool outView = true;
         public void Init(EntityComponent _entity)
         {
+            Unsubscribe();
             mEntity = _entity;
             uid = _entity.uid;
-            mEntity.RegisterEntityEventCallback(OnEntityEvent);
-            mEntity.RegisterOverTimeChangeCallback(OnOverTimeChange);
+            var data = _entity.mData;
+            publisher = new System.WeakReference<Entity>(data);
+            data.RegisterEntityEventCallback(OnEntityEvent);
+            data.RegisterOverTimeChangeCallback(OnOverTimeChange);
             StateUpdate(true);
             PositionUpdate();
             inited = true;
@@ -40,7 +69,7 @@ namespace SoftKitty.MasterCombatCore.Demo
 
         public void OnEntityEvent(string _eventName, float _floatArg, Entity _entityArg, bool _boolArg)
         {
-            if (!inited  || Mathf.RoundToInt(_floatArg)==0) return;
+            if (!inited || target.Value == null || Mathf.RoundToInt(_floatArg)==0) return;
             if (_eventName == "Damage")
             {
                 HealthBarManager.CreateDamage(Mathf.RoundToInt(-_floatArg),this, _boolArg?CriticalDamageColor:DamageColor, _boolArg);
@@ -53,6 +82,7 @@ namespace SoftKitty.MasterCombatCore.Demo
 
         public void OnOverTimeChange(string _uid, OverTimeEffectData _data, OverTimeEffectEventType _eventType)
         {
+            if (target.Value == null) return;
             if (_eventType == OverTimeEffectEventType.Add || _eventType == OverTimeEffectEventType.Update)
             {
                 if (!mOteDic.ContainsKey(_uid))
@@ -85,10 +115,25 @@ namespace SoftKitty.MasterCombatCore.Demo
             HealthBarManager.ReturnBarToPool(this);
         }
 
+        private void Unsubscribe()
+        {
+            if (publisher != null && publisher.TryGetTarget(out var previous))
+            {
+                previous.UnRegisterEntityEventCallback(OnEntityEvent);
+                previous.UnRegisterOverTimeChangeCallback(OnOverTimeChange);
+            }
+            publisher = null;
+        }
+
+        private void OnDestroy()
+        {
+            Unsubscribe();
+            HealthBarManager.ForgetBar(this);
+        }
+
         private void ResetBar()
         {
-            mEntity.UnRegisterEntityEventCallback(OnEntityEvent);
-            mEntity.UnRegisterOverTimeChangeCallback(OnOverTimeChange);
+            Unsubscribe();
             mEntity = null;
             inited = false;
             outView = true;
@@ -124,7 +169,8 @@ namespace SoftKitty.MasterCombatCore.Demo
 
         void StateUpdate(bool _instance)
         {
-            if (mEntity == null)
+            var actor = mEntity;
+            if (!actor)
             {
                 if (inited) {
                     if (StaticBar)
@@ -139,7 +185,7 @@ namespace SoftKitty.MasterCombatCore.Demo
                 }
                 return;
             }
-            if (!mEntity.AvailableForInteraction || mEntity.GetAttributeFloat("chp") <= 0F)
+            if (!actor.AvailableForInteraction || actor.GetAttributeFloat("chp") <= 0F)
             {
                 if (!StaticBar) ReturnToPool();
                 return;
@@ -150,9 +196,9 @@ namespace SoftKitty.MasterCombatCore.Demo
                 if (outView) return;
             }
             
-            string _level = mEntity.GetAttributeInt("lvl").ToString();
-            float _hp = mEntity.GetAttributeFloat("chp");
-            float _maxhp = mEntity.GetAttributeFloat("hp");
+            string _level = actor.GetAttributeInt("lvl").ToString();
+            float _hp = actor.GetAttributeFloat("chp");
+            float _maxhp = actor.GetAttributeFloat("hp");
             float _width = fullWidth * Mathf.Clamp01(_hp / _maxhp);
 
             Vector2 _barSize = bar.rectTransform.sizeDelta;
@@ -185,7 +231,7 @@ namespace SoftKitty.MasterCombatCore.Demo
 
             if (XpBar)
             {
-                float _xpWidth = fullWidth * Mathf.Clamp01(mEntity.GetAttributeFloat("xp") / mEntity.GetAttributeFloat("mxp"));
+                float _xpWidth = fullWidth * Mathf.Clamp01(actor.GetAttributeFloat("xp") / actor.GetAttributeFloat("mxp"));
                 XpBar.rectTransform.sizeDelta = new Vector2(
                     Mathf.Lerp(XpBar.rectTransform.sizeDelta.x, _xpWidth,Time.deltaTime*5F),
                     XpBar.rectTransform.sizeDelta.y
@@ -197,14 +243,15 @@ namespace SoftKitty.MasterCombatCore.Demo
         void PositionUpdate()
         {
             if (StaticBar) return;
-            if (mEntity == null) return;
-            Vector3 _pos = GetScreenPos(mEntity.transform.position, 2.05F);
+            var actor = mEntity;
+            if (!actor) return;
+            Vector3 _pos = GetScreenPos(actor.transform.position, 2.05F);
             if (_pos == Vector3.zero)
             {
                 outView = true;
                 return;
             }
-            float _dis = Vector3.Distance(mEntity.Position, Camera.main.transform.position);
+            float _dis = Vector3.Distance(actor.Position, Camera.main.transform.position);
             outView = _dis>30F;
             transform.localPosition = _pos;
         }

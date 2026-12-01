@@ -15,7 +15,7 @@ namespace SoftKitty.MasterCombatCore.Demo
         public GameObject DamageObj;
         public GameObject OteObj;
         public static HealthBarManager instance;
-        private static Dictionary<string, HealthBarUi> ActiveBars = new Dictionary<string, HealthBarUi>();
+        private readonly Dictionary<string, HealthBarUi> activeBars = new Dictionary<string, HealthBarUi>();
         public List<HealthBarUi> BarInPool = new List<HealthBarUi>();
         public List<DamageUi> DamageInPool = new List<DamageUi>();
         public List<OteUi> OteInPool = new List<OteUi>();
@@ -23,9 +23,8 @@ namespace SoftKitty.MasterCombatCore.Demo
         void Awake()
         {
             instance = this;
-            ActiveBars.Clear();
             foreach (var obj in StaticBarList) { //Add static bars into the active list.
-                ActiveBars.Add(obj.uid, obj);
+                activeBars.Add(obj.uid, obj);
             }
 
             BarInPool.Clear();
@@ -41,12 +40,25 @@ namespace SoftKitty.MasterCombatCore.Demo
             }
         }
 
+        private void OnDestroy()
+        {
+            activeBars.Clear();
+            if (ReferenceEquals(instance, this)) instance = null;
+        }
+
+        internal static bool ForgetBar(HealthBarUi bar)
+        {
+            return instance && instance.activeBars.TryGetValue(bar.uid, out var current) &&
+                ReferenceEquals(current, bar) && instance.activeBars.Remove(bar.uid);
+        }
+
         public static void CreateBar(EntityComponent _entity)
         {
-            if (ActiveBars.ContainsKey(_entity.uid))
+            if (!instance || !_entity) return;
+            if (instance.activeBars.TryGetValue(_entity.uid, out var existing) && existing)
             {
-                ActiveBars[_entity.uid].Init(_entity);
-                ActiveBars[_entity.uid].gameObject.SetActive(true);
+                existing.Init(_entity);
+                existing.gameObject.SetActive(true);
                 return;
             }
             if (instance.BarInPool.Count > 0)
@@ -56,20 +68,20 @@ namespace SoftKitty.MasterCombatCore.Demo
                 _newBar.transform.SetParent(instance.FloatingBarRoot);
                 _newBar.Init(_entity);
                 _newBar.gameObject.SetActive(true);
-                ActiveBars.Add(_entity.uid, _newBar);
+                instance.activeBars[_entity.uid] = _newBar;
             }
             else
             {
                 HealthBarUi _newBar = Instantiate(instance.BarObj, instance.FloatingBarRoot).GetComponent<HealthBarUi>();
                 _newBar.Init(_entity);
                 _newBar.gameObject.SetActive(true);
-                ActiveBars.Add(_entity.uid, _newBar);
+                instance.activeBars[_entity.uid] = _newBar;
             }
         }
 
         public static void ReturnBarToPool(HealthBarUi _bar)
         {
-            if(ActiveBars.ContainsKey(_bar.uid)) ActiveBars.Remove(_bar.uid);
+            if (!ForgetBar(_bar)) return;
             _bar.uid = "";
             _bar.gameObject.SetActive(false);
             _bar.transform.SetParent(instance.PoolRoot);

@@ -13,7 +13,9 @@ namespace SoftKitty
         private const float Lifetime = .85f;
         private const int Capacity = 8;
         private readonly List<Label> labels = new List<Label>(Capacity);
-        private Entity observed;
+        private ulong observedId;
+        // Allows unsubscribing even if the publisher's ID has already been retired.
+        private System.WeakReference<Entity> publisher;
         [SerializeField, HideInInspector] private Canvas canvas;
         private int next;
 
@@ -29,7 +31,7 @@ namespace SoftKitty
         {
             if (!actor.TryGetComponent<SkillDamageNumbers>(out var numbers))
                 numbers = actor.gameObject.AddComponent<SkillDamageNumbers>();
-            numbers.Bind(actor.mData);
+            if (numbers.isActiveAndEnabled) numbers.Bind(actor.RegisteredRuntimeId);
         }
 
         private void Awake()
@@ -45,12 +47,15 @@ namespace SoftKitty
             }
         }
 
-        private void Bind(Entity data)
+        private void Bind(ulong id)
         {
-            if (observed == data) return;
-            observed?.UnRegisterAttributeChangeCallback(OnAttributeChange);
-            observed = data;
-            observed?.RegisterAttributeChangeCallback(OnAttributeChange);
+            if (observedId == id) return;
+            if (publisher != null && publisher.TryGetTarget(out var previous))
+                previous.UnRegisterAttributeChangeCallback(OnAttributeChange);
+            observedId = id;
+            var data = GameManager.GetEntityByRuntimeId(id);
+            publisher = data == null ? null : new System.WeakReference<Entity>(data);
+            data?.RegisterAttributeChangeCallback(OnAttributeChange);
             next = 0;
             if (canvas) canvas.enabled = false;
             foreach (var label in labels)
@@ -62,21 +67,25 @@ namespace SoftKitty
 
         private void OnEnable()
         {
-            Bind(GetComponent<EntityComponent>().mData);
+            var actor = GetComponent<EntityComponent>();
+            actor.RuntimeEntityChanged += Bind;
+            Bind(actor.RegisteredRuntimeId);
             RenderPipelineManager.beginCameraRendering += BeforeRender;
             Camera.onPreCull += FaceCamera;
         }
 
         private void OnDisable()
         {
-            Bind(null);
+            var actor = GetComponent<EntityComponent>();
+            if (actor) actor.RuntimeEntityChanged -= Bind;
+            Bind(0);
             RenderPipelineManager.beginCameraRendering -= BeforeRender;
             Camera.onPreCull -= FaceCamera;
         }
 
         private void OnAttributeChange(string attribute, float delta, Entity dealer)
         {
-            if (attribute != "chp" || delta >= 0f) return;
+            if (attribute != "chp" || delta >= 0f || GameManager.GetEntityByRuntimeId(observedId) == null) return;
             if (!canvas)
             {
                 var root = new GameObject("伤害飘字", typeof(RectTransform), typeof(Canvas));
