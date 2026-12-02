@@ -606,7 +606,7 @@ namespace SoftKitty
                 selection = rows.FirstOrDefault(row => !IsSourceTime(row.data.action))?.data.action.Uid ?? root.Uid;
             var timed = rows.Where(row => row.data.start == root).Select(row => row.data.action).Distinct().ToArray();
             var motions = timed.ToDictionary(a => a, MotionTimeline);
-            float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds ?? 0)).DefaultIfEmpty(0).Max();
+            float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds ?? (SkillAudioClipField.TimelineInfo(a, out _, out var clipSeconds) ? clipSeconds : 0f))).DefaultIfEmpty(0).Max();
             float horizon = Mathf.Max(2, end + .4f);
             cursor = SkillFieldHelp.Slider("时间游标（秒）", cursor, 0, horizon, "所有轨道共用施法时间刻度。拖动标尺移动游标，点击轨道选择动作并定位时间。");
             var ruler = TimelineLane(EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight));
@@ -636,7 +636,11 @@ namespace SoftKitty
                     (parent == null ? "" : "↳ ") + HitActionLabel(action);
                 if (!string.IsNullOrEmpty(branch)) label = branch + " → " + label;
                 var timing = absolute ? motions[action] : null;
+                string audioName = "";
+                float audioSeconds = 0f;
+                bool hasAudioBand = absolute && timing == null && SkillAudioClipField.TimelineInfo(action, out audioName, out audioSeconds);
                 if (timing != null) label += " · " + TimingLabel(timing);
+                else if (hasAudioBand) label += " · " + audioSeconds.ToString("0.00") + " 秒";
                 if (reference)
                 {
                     label = $"原作参考　{action.WaitTime:0.###} s　" + (action.IntValues[0] == 5 ? "位移时点" : "收招时点");
@@ -659,6 +663,7 @@ namespace SoftKitty
                 if (absolute)
                 {
                     if (timing != null) DrawMotionBands(lane, horizon, action, timing);
+                    else if (hasAudioBand) DrawAudioBand(lane, horizon, action, audioName, audioSeconds, selection == action.Uid);
                     else
                     {
                         Color color = reference ? Color.gray : selection == action.Uid ? new Color(.32f,.83f,.66f) : new Color(.35f,.55f,.63f);
@@ -681,6 +686,8 @@ namespace SoftKitty
 
         private static string TimelineEventDetail(Root root, Action action)
         {
+            if (action.ClassName == "PlaySound" && SkillAudioClipField.TimelineInfo(action, out var audioName, out var audioSeconds))
+                return $"　·　{audioName} · {audioSeconds:0.00} 秒";
             if (action.ClassName == "FormulaImpact") return "　·　" + CalculationSource(action);
             if (action.ClassName == "SelectTarget" && action.EffectiveSelection != null)
             {
@@ -1059,9 +1066,9 @@ namespace SoftKitty
                         DrawBinding(action, i + offset, label, help);
                         break;
                     case NodeInterfaceElementType.String_Variable:
-                        if (action.ClassName == "PlaySound" && field.Uid == "path")
+                        if (action.ClassName == "PlaySound" && field.Uid == "path" && action is Action soundAction)
                         {
-                            EditValue(action.StringValues, i, "", SkillAudioClipField.Draw);
+                            SkillAudioClipField.Draw(soundAction, Change);
                             break;
                         }
                         if (action.ClassName == "Tag")

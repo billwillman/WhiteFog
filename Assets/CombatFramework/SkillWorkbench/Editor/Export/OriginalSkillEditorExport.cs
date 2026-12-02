@@ -124,6 +124,13 @@ public static class OriginalSkillEditorExport
             Add("每次播放时长", t.complete ? t.seconds.ToString("0.00") + " 秒" : "时长待定");
             Add("动画状态顺序", t.Description);
         }
+        if (SkillAudioClipField.TimelineInfo(node, out var soundName, out var soundSeconds))
+        {
+            info.complete = true;
+            info.duration = soundSeconds;
+            info.bands = new[] { new Band { name = soundName, start = 0f, blend = false } };
+            Add("音频时长", soundSeconds.ToString("0.000") + " 秒");
+        }
         if (SkillProjectile.IsLaunch(node) || ((node.ClassName == "SkillImpact" || node.ClassName == "FormulaImpact") && node.IntValues.ElementAtOrDefault(0) != 0))
         {
             Add("投射物配置", node.projectileSnap);

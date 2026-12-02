@@ -923,6 +923,13 @@ public class BaseResLoader: CachedMonoBehaviour
 		target = null;
 	}
 
+	public void ClearAudioClip(ICustomLoaderEvent target, string resName = "", string resTag = "")
+	{
+		if (target == null || target.CustomLoaderBehaviour == null)
+			return;
+		SetResource(target.CustomLoaderBehaviour.GetInstanceID(), null, typeof(AudioClip), resName, resTag);
+	}
+
 	public bool LoadAudioClip(ref AudioClip target, string fileName)
 	{
 		if (string.IsNullOrEmpty(fileName))

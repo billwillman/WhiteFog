@@ -19,6 +19,7 @@ namespace WhiteFog.Tests
         public string skillAddress;
         public string iconAddress;
         public string soundAddress;
+        public string lateSoundAddress;
         public SkillProjectileSnap projectile;
         public string casterUid;
         public string targetUid;
@@ -273,6 +274,14 @@ namespace WhiteFog.Tests
             if (material >= 0) await CheckPublishedMaterial(restored, args[material + 1]);
         }
 
+        private static AssetCache FindAudioCache(string projectPath)
+        {
+            const string prefix = "Assets/Resources/";
+            string key = System.IO.Path.ChangeExtension(projectPath.Substring(prefix.Length), null);
+            var clip = Resources.Load<AudioClip>(key);
+            return clip ? AssetCacheManager.Instance.FindOrgObjCache(clip) : null;
+        }
+
         private async Task CheckSoundAction(TestAssetLoader logicLoader)
         {
             var scene = SceneManager.GetActiveScene();
@@ -282,33 +291,98 @@ namespace WhiteFog.Tests
             {
                 await Until(() => caster.mData?.RuntimeId > 0 && victim.mData?.RuntimeId > 0,
                     "Sound actors did not register.");
+                SkillSoundPlayback.ResetDiagnostics();
                 var state = new GraphRuntimeState { projectileContact = true };
                 state.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
                 state.RootState.SetInvolvedEntity("Dealer", caster.mData);
                 state.RootState.SetInvolvedEntity("Target", victim.mData);
-                var sound = new PlaySoundAction { ClassName = "PlaySound", path = soundAddress, is3d = true };
+                var sound = new PlaySoundAction
+                {
+                    ClassName = "PlaySound",
+                    path = soundAddress,
+                    is3d = true,
+                    audioBinding = new SkillAudioBinding { path = soundAddress, clipLength = 1.5f }
+                };
                 sound.inputPort.AddRange(new[] { new PortSetting(), new PortSetting() });
                 sound.inputPort[1].connectedNodes.Add(new EntityClass { Type = EntityType.Target });
 
+                // 1) Trigger twice on victim and immediately destroy victim during cold async load; both must still play at victim's position.
+                Vector3 victimPoint = victim.transform.position;
                 sound.Execute(state);
                 sound.Execute(state);
-                Require(victim.GetComponents<AudioSource>().Single().spatialBlend == 1f &&
-                    !caster.GetComponent<SkillSoundPlayback>(),
-                    "Repeated hits must use the victim's spatial source.");
                 Destroy(victim.gameObject);
-                await Until(() => !victim, "Sound victim did not leave.");
+                await Until(() => !victim && SkillSoundPlayback.TotalPlayedCount == 2,
+                    "Async hit sounds did not play after victim exited during loading.");
 
+                var activeNodes = FindObjectsOfType<SkillSoundPlayback>().Where(n => n.IsPlaying).ToArray();
+                Require(!caster.GetComponent<AudioSource>() && activeNodes.Length == 2 &&
+                    activeNodes.All(n => n.IsSpatial && Vector3.Distance(n.transform.position, victimPoint) < 0.01f &&
+                        n.GetComponent<AudioSource>().spatialBlend == 1f),
+                    "Pooled 3D sound nodes must play at the departed victim's position without attaching AudioSources to actors.");
+                var hitCache = FindAudioCache(soundAddress);
+                Require(hitCache != null && hitCache.RefCount == 2,
+                    "Each playing pooled sound node must hold one NsLib AudioClip reference while playing.");
+
+                // 2) Wait for natural playback end; ClearAudioClip must return all references to 0 without unloading the scene.
+                await Until(() => FindObjectsOfType<SkillSoundPlayback>().All(n => !n.IsPlaying),
+                    "Pooled sound nodes did not finish playing.");
+                Require(hitCache.RefCount == 0,
+                    $"Expected RefCount 0 after sound finished playing via ClearAudioClip, saw {hitCache.RefCount}.");
+                int pooledCount = FindObjectsOfType<SkillSoundPlayback>(true).Length;
+                Require(pooledCount == 2, $"Expected 2 pooled nodes ready for reuse, saw {pooledCount}.");
+
+                // 3) Cold async load exceeding stored clipLength must skip Play() and return RefCount to 0 immediately.
+                if (!string.IsNullOrEmpty(lateSoundAddress))
+                {
+                    var lateSound = new PlaySoundAction
+                    {
+                        ClassName = "PlaySound",
+                        path = lateSoundAddress,
+                        is3d = false,
+                        audioBinding = new SkillAudioBinding { path = lateSoundAddress, clipLength = 0.00001f }
+                    };
+                    lateSound.Execute(state);
+                    await Until(() => SkillSoundPlayback.TotalSkippedCount == 1,
+                        "Cold async audio load exceeding clipLength did not skip playback.");
+                    Require(SkillSoundPlayback.TotalPlayedCount == 2,
+                        "Timed-out cold audio load must not invoke AudioSource.Play.");
+                    var lateCache = FindAudioCache(lateSoundAddress);
+                    Require(lateCache != null && lateCache.RefCount == 0,
+                        "Timed-out audio load must return its NsLib reference immediately.");
+
+                    // Warm retry within clipLength plays immediately and returns RefCount to 0 when done.
+                    lateSound.audioBinding.clipLength = 1.5f;
+                    lateSound.Execute(state);
+                    await Until(() => SkillSoundPlayback.TotalPlayedCount == 3,
+                        "Subsequent trigger within clipLength did not play.");
+                    await Until(() => FindObjectsOfType<SkillSoundPlayback>().All(n => !n.IsPlaying),
+                        "Warm retry sound did not finish.");
+                    Require(lateCache.RefCount == 0, "Warm retry sound did not clear its reference after finishing.");
+                }
+
+                // 4) Victim already absent before Execute falls back to caster; pooled nodes reuse without growing; 2D works.
                 sound.Execute(state);
-                Require(caster.GetComponents<AudioSource>().Single().spatialBlend == 1f, "Missing victim did not fall back to the caster.");
+                await Until(() => SkillSoundPlayback.TotalPlayedCount == (string.IsNullOrEmpty(lateSoundAddress) ? 3 : 4),
+                    "Missing victim fallback sound did not play.");
+                Require(FindObjectsOfType<SkillSoundPlayback>(true).Length == pooledCount,
+                    "Pooled sound nodes were not reused.");
                 sound.is3d = false;
                 sound.Execute(state);
-                Require(caster.GetComponents<AudioSource>().Count(source => source.spatialBlend == 0f) == 1,
-                    "2D playback must use the owner's flat source.");
+                await Until(() => FindObjectsOfType<SkillSoundPlayback>().Any(n => n.IsPlaying && !n.IsSpatial &&
+                    n.GetComponent<AudioSource>().spatialBlend == 0f),
+                    "2D playback must configure pooled node with flat spatialBlend.");
+                await Until(() => FindObjectsOfType<SkillSoundPlayback>().All(n => !n.IsPlaying),
+                    "Fallback and 2D sounds did not finish.");
+                Require(hitCache.RefCount == 0, "Final sounds did not return all references.");
+
                 Destroy(caster.gameObject);
                 await Until(() => !caster, "Sound caster did not leave.");
+                int beforeNoOwner = SkillSoundPlayback.TotalPlayedCount;
                 sound.Execute(state);
-                Require(logicLoader.soundRequests == 0, "Playback used the logic loader.");
-                Debug.Log("SKILL_REGRESSION hitSound victim=ok repeated=2 fallback=caster 2d=ok logicLoads=0");
+                await Task.Yield();
+                Require(SkillSoundPlayback.TotalPlayedCount == beforeNoOwner && logicLoader.soundRequests == 0,
+                    "Orphaned trigger played or playback touched the logic loader.");
+                Debug.Log("SKILL_REGRESSION hitSound asyncPool=ok victimExitPlayed=2 clearOnFinish=0 lateSkipped=1 reuse=ok fallback=caster 2d=ok logicLoads=0");
             }
             finally
             {
