@@ -46,8 +46,9 @@ namespace SoftKitty{
                     var graph = _runtime.RootState.RootInstance.GetComponent<GraphInstance>().mGraph;
                     var binding = motion ?? SkillMotion.For(this, graph as OriginalSkillGraph);
                     _runtime.RecordSocketMotion(actor.mData, Uid);
-                    if (!binding.Play(actor.SkillAnimator, _runtime, out var error) && error != null)
-                        Debug.LogWarning(graph.name + " · " + Uid + " · " + error, actor);
+                    string context = graph.name + " · " + Uid;
+                    if (!actor.PlaySkillMotion(binding, _runtime, out var error, context) && error != null)
+                        Debug.LogWarning(context + " · " + error, actor);
                 }
                 return;
             }
@@ -56,10 +57,17 @@ namespace SoftKitty{
                 if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError("<AnimationAction> [" + Uid + "] 找不到播放角色。");
                 return;
             }
-            if (AnimType == AnimTypes.Legacy && actor.TryGetComponent<Animation>(out var legacy))
+            if (AnimType == AnimTypes.Legacy && actor.GetComponentInChildren<Animation>() is Animation legacy)
                 legacy.Play(clipName);
-            else if (AnimType == AnimTypes.Mecanim && actor.TryGetComponent<Animator>(out var animator))
-                animator.Play(stateName);
+            else if (AnimType == AnimTypes.Mecanim)
+            {
+                if (actor.SkillAnimator is Animator animator)
+                    animator.Play(stateName);
+                else if (actor.IsModelLoading && !string.IsNullOrEmpty(stateName))
+                    actor.PlaySkillMotion(new SkillMotion { source = SkillMotion.Source.AnimatorState, state = stateName, transitionSeconds = 0f }, _runtime, out _, "<AnimationAction> [" + Uid + "]");
+                else if (SGD_Settings.Instance.DebugLevel >= 1)
+                    Debug.LogError("<AnimationAction> [" + Uid + "] 找不到相应的动画组件。", actor);
+            }
             else if (SGD_Settings.Instance.DebugLevel >= 1)
                 Debug.LogError("<AnimationAction> [" + Uid + "] 找不到相应的动画组件。", actor);
         }

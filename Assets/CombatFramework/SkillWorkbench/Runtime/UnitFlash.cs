@@ -27,6 +27,8 @@ namespace SoftKitty
 
         private void Awake() => working = new MaterialPropertyBlock();
 
+        internal int ActiveSlotCount => activeSlots;
+
         internal void Play(EntityComponent owner, float seconds)
         {
             if (unit != owner.mData) Restore();
@@ -35,7 +37,24 @@ namespace SoftKitty
             endsAt = Time.timeAsDouble + seconds;
             enabled = true;
             if (activeSlots > 0) return;
+            CaptureAndApplyRenderers(owner);
+        }
 
+        internal void RefreshPendingRenderers()
+        {
+            if (!enabled || activeSlots > 0 || !actor || !actor.isActiveAndEnabled || actor.mData != unit)
+                return;
+            if (Time.timeAsDouble + 0.000001 >= endsAt)
+            {
+                enabled = false;
+                return;
+            }
+            CaptureAndApplyRenderers(actor);
+        }
+
+        private void CaptureAndApplyRenderers(EntityComponent owner)
+        {
+            if (working == null) working = new MaterialPropertyBlock();
             owner.GetComponentsInChildren(false, renderers);
             foreach (var renderer in renderers)
             {

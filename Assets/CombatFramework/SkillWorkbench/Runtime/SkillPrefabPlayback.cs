@@ -58,6 +58,20 @@ namespace SoftKitty
                     maxSeconds = anim.clip.length;
             }
 
+            foreach (var animator in prefab.GetComponentsInChildren<Animator>(true))
+            {
+                var controller = animator ? animator.runtimeAnimatorController : null;
+                if (!controller) continue;
+                var clips = controller.animationClips;
+                if (clips == null) continue;
+                for (int i = 0; i < clips.Length; i++)
+                {
+                    var clip = clips[i];
+                    if (clip && !clip.isLooping && clip.length > maxSeconds)
+                        maxSeconds = clip.length;
+                }
+            }
+
             foreach (var trail in prefab.GetComponentsInChildren<TrailRenderer>(true))
             {
                 if (trail.time > maxSeconds)
@@ -114,7 +128,26 @@ namespace SoftKitty
                     continue;
                 }
                 ps.Simulate(catchUp, withChildren: true, restart: true, fixedTimeStep: false);
-                ps.Play(withChildren: true);
+                foreach (var child in ps.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    if (!child) continue;
+                    bool isRegisteredSub = subEmitters != null && subEmitters.Contains(child);
+                    var childMain = child.main;
+                    if (!childMain.playOnAwake && !isRegisteredSub)
+                    {
+                        child.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+                        continue;
+                    }
+                    if (!isRegisteredSub && !childMain.loop &&
+                        catchUp >= childMain.startDelay.constantMax + childMain.duration &&
+                        child.particleCount == 0)
+                    {
+                        child.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                        continue;
+                    }
+                    if (child.isPaused)
+                        child.Play(withChildren: false);
+                }
             }
 
             foreach (var anim in instance.GetComponentsInChildren<Animation>(true))
@@ -158,7 +191,7 @@ namespace SoftKitty
     [DisallowMultipleComponent]
     public sealed class SkillOwnedPrefabSlot : MonoBehaviour, ICustomLoaderEvent
     {
-        private enum SlotState { Idle, Loading, Active, Disposing }
+        private enum SlotState { Idle, Loading, Delivering, Active, Disposing }
 
         private BaseResLoaderAsyncMono ownerLoader;
         private string slotKey;
@@ -168,17 +201,28 @@ namespace SoftKitty
         private float configuredDuration;
         private bool applyCatchUp;
         private bool movingWorldTrail;
+        private bool activateOnSpawn = true;
+        private float loadingTimeoutSeconds = 30f;
         private Vector3 instanceScale = Vector3.one;
         private Action<GameObject> onSpawned;
+        private System.Action onFailed;
         private SlotState state;
         private bool hasLoadedRef;
         private GameObject instance;
         private double expireAt;
         private float loadingElapsed;
+        private bool hasActorFollow;
+        private SkillEntityHandle followActor;
+        private string followBoneName;
+        private string attachedBoneName;
+        private HumanBodyBones? attachedHumanBone;
 
         public MonoBehaviour CustomLoaderBehaviour => this;
         internal GameObject Instance => instance;
-        internal bool IsLoading => state == SlotState.Loading;
+        internal bool IsLoading => state == SlotState.Loading || state == SlotState.Delivering;
+        internal bool IsDisposed => state == SlotState.Disposing;
+        internal string AttachedBoneName => attachedBoneName;
+        internal HumanBodyBones? AttachedHumanBone => attachedHumanBone;
 
         public static int TotalSpawnedCount { get; private set; }
         public static int TotalSkippedCount { get; private set; }
@@ -187,6 +231,24 @@ namespace SoftKitty
         {
             TotalSpawnedCount = 0;
             TotalSkippedCount = 0;
+        }
+
+        internal void BindBoneParent(string boneName)
+        {
+            attachedBoneName = boneName;
+        }
+
+        internal void BindHumanoidBoneParent(HumanBodyBones bone)
+        {
+            attachedHumanBone = bone;
+        }
+
+        internal void BindActorFollow(SkillEntityHandle actorHandle, string boneName)
+        {
+            hasActorFollow = true;
+            followActor = actorHandle;
+            followBoneName = boneName ?? "";
+            enabled = true;
         }
 
         internal static SkillOwnedPrefabSlot Create(
@@ -200,7 +262,12 @@ namespace SoftKitty
             bool applyCatchUp = true,
             bool movingWorldTrail = false,
             Vector3? scale = null,
-            Action<GameObject> onSpawned = null)
+            Action<GameObject> onSpawned = null,
+            bool activateOnSpawn = true,
+            float loadingTimeoutSeconds = 30f,
+            bool trackTemporary = true,
+            System.Action onFailed = null,
+            Action<SkillOwnedPrefabSlot> beforeBegin = null)
         {
             if (!loader || string.IsNullOrEmpty(address)) return null;
             SkillPreviewResources.EnsureInitialized();
@@ -211,10 +278,13 @@ namespace SoftKitty
             else if (loader.gameObject.scene.IsValid())
                 SceneManager.MoveGameObjectToScene(go, loader.gameObject.scene);
 
-            SkillPlayback.TrackTemporaryObject(go);
+            if (trackTemporary)
+                SkillPlayback.TrackTemporaryObject(go);
             var slot = go.AddComponent<SkillOwnedPrefabSlot>();
-            slot.Begin(loader, address, startedAt, timed, configuredDuration, applyCatchUp, movingWorldTrail, scale ?? Vector3.one, onSpawned);
-            return slot ? slot : null;
+            beforeBegin?.Invoke(slot);
+            slot.Begin(loader, address, startedAt, timed, configuredDuration, applyCatchUp, movingWorldTrail,
+                scale ?? Vector3.one, onSpawned, onFailed, activateOnSpawn, loadingTimeoutSeconds);
+            return slot && !slot.IsDisposed ? slot : null;
         }
 
         internal static SkillOwnedPrefabSlot CreateStandalone(
@@ -222,7 +292,10 @@ namespace SoftKitty
             string label,
             string address,
             double startedAt,
-            Action<GameObject> onSpawned = null)
+            Action<GameObject> onSpawned = null,
+            bool activateOnSpawn = true,
+            float loadingTimeoutSeconds = 30f,
+            System.Action onFailed = null)
         {
             if (string.IsNullOrEmpty(address)) return null;
             SkillPreviewResources.EnsureInitialized();
@@ -234,8 +307,9 @@ namespace SoftKitty
             SkillPlayback.TrackTemporaryObject(host);
             var hostLoader = host.GetComponent<BaseResLoaderAsyncMono>();
             var slot = host.AddComponent<SkillOwnedPrefabSlot>();
-            slot.Begin(hostLoader, address, startedAt, isTimed: false, duration: 0f, catchUp: true, worldTrail: false, scale: Vector3.one, callback: onSpawned);
-            return slot ? slot : null;
+            slot.Begin(hostLoader, address, startedAt, isTimed: false, duration: 0f, catchUp: true, worldTrail: false,
+                scale: Vector3.one, callback: onSpawned, failCallback: onFailed, activateInstance: activateOnSpawn, timeoutSeconds: loadingTimeoutSeconds);
+            return slot && !slot.IsDisposed ? slot : null;
         }
 
         private void Begin(
@@ -247,7 +321,10 @@ namespace SoftKitty
             bool catchUp,
             bool worldTrail,
             Vector3 scale,
-            Action<GameObject> callback)
+            Action<GameObject> callback,
+            System.Action failCallback,
+            bool activateInstance,
+            float timeoutSeconds)
         {
             ownerLoader = loader;
             slotKey = "slot_" + GetInstanceID().ToString();
@@ -259,6 +336,9 @@ namespace SoftKitty
             movingWorldTrail = worldTrail;
             instanceScale = scale;
             onSpawned = callback;
+            onFailed = failCallback;
+            activateOnSpawn = activateInstance;
+            loadingTimeoutSeconds = timeoutSeconds;
             loadingElapsed = 0f;
 
             if (GameSkillPaths.UseAsyncPresentation)
@@ -268,6 +348,7 @@ namespace SoftKitty
                 if (!ownerLoader.LoadPrefabAsync(address, this, slotKey))
                 {
                     Debug.LogWarning("技能表现 Prefab 异步加载失败：" + address, ownerLoader);
+                    NotifyFailedOnce();
                     DisposeImmediate();
                 }
                 return;
@@ -277,11 +358,21 @@ namespace SoftKitty
             if (!prefab)
             {
                 Debug.LogWarning("技能表现 Prefab 同步加载失败：" + address, ownerLoader);
+                NotifyFailedOnce();
                 DisposeImmediate();
                 return;
             }
             hasLoadedRef = true;
+            state = SlotState.Delivering;
             Deliver(prefab, isAsyncCallback: false);
+        }
+
+        private void NotifyFailedOnce()
+        {
+            var cb = onFailed;
+            onFailed = null;
+            onSpawned = null;
+            cb?.Invoke();
         }
 
         public bool OnLoaded(UnityEngine.Object targetRes, BaseResLoaderAsyncType asyncType, string resName, string tag)
@@ -289,54 +380,94 @@ namespace SoftKitty
             if (state != SlotState.Loading || asyncType != BaseResLoaderAsyncType.PrefabAsset || !(targetRes is GameObject prefab) || !ownerLoader)
                 return false;
 
+            state = SlotState.Delivering;
             return Deliver(prefab, isAsyncCallback: true);
+        }
+
+        private bool SyncActorFollow()
+        {
+            if (!hasActorFollow) return true;
+            var actor = followActor.Actor;
+            if (!actor || !actor.isActiveAndEnabled)
+            {
+                DisposeSlot();
+                return false;
+            }
+            var anchor = OriginalSkillVisualAction.Anchor(actor, followBoneName);
+            transform.position = OriginalSkillVisualAction.CuePoint(actor, anchor, followBoneName);
+            return true;
         }
 
         private bool Deliver(GameObject prefab, bool isAsyncCallback)
         {
+            if (!SyncActorFollow())
+            {
+                NotifyFailedOnce();
+                return false;
+            }
+
             double elapsed = isAsyncCallback ? Math.Max(0d, CombatClock.Now() - startedAt) : 0d;
             float total = timed ? SkillEffectCatchUp.ResolveRuntimeDuration(prefab, configuredDuration) : 0f;
 
             if (timed && isAsyncCallback && elapsed >= total)
             {
                 TotalSkippedCount++;
+                NotifyFailedOnce();
                 state = SlotState.Disposing;
                 Destroy(gameObject);
                 return false;
             }
 
-            hasLoadedRef = true;
-            instance = ResourceMgr.Instance.InstantiateGameObj(prefab);
-            if (!instance)
+            try
             {
+                instance = ResourceMgr.Instance.InstantiateGameObj(prefab);
+                if (!instance)
+                {
+                    NotifyFailedOnce();
+                    DisposeSlot();
+                    return false;
+                }
+                instance.transform.SetParent(transform, false);
+                instance.transform.localScale = Vector3.Scale(instance.transform.localScale, instanceScale);
+                SkillEffectPlaybackTime.Bind(instance, startedAt);
+
+                if (timed)
+                    expireAt = CombatClock.Now() + Math.Max(0.001d, total - elapsed);
+
+                if (activateOnSpawn && !instance.activeSelf)
+                    instance.SetActive(true);
+
+                var callback = onSpawned;
+                onSpawned = null;
+                onFailed = null;
+                callback?.Invoke(instance);
+
+                if (state == SlotState.Disposing || !this || !ownerLoader || !instance)
+                {
+                    DisposeSlot();
+                    return false;
+                }
+
+                foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
+                    tr.Clear();
+
+                if (isAsyncCallback && applyCatchUp && instance.activeInHierarchy)
+                    SkillEffectCatchUp.Advance(instance, elapsed, movingWorldTrail);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex, this);
+                NotifyFailedOnce();
                 DisposeSlot();
                 return false;
             }
-            instance.transform.SetParent(transform, false);
-            instance.transform.localScale = Vector3.Scale(instance.transform.localScale, instanceScale);
-            foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
-                tr.Clear();
-            SkillEffectPlaybackTime.Bind(instance, startedAt);
-            instance.SetActive(true);
-            onSpawned?.Invoke(instance);
-            onSpawned = null;
 
-            if (isAsyncCallback && applyCatchUp && instance)
-                SkillEffectCatchUp.Advance(instance, elapsed, movingWorldTrail);
+            if (isAsyncCallback)
+                hasLoadedRef = true;
 
             TotalSpawnedCount++;
-
-            if (timed)
-            {
-                expireAt = CombatClock.Now() + Math.Max(0.001d, total - elapsed);
-                state = SlotState.Active;
-                enabled = true;
-            }
-            else
-            {
-                state = SlotState.Active;
-                enabled = true;
-            }
+            state = SlotState.Active;
+            enabled = true;
             return true;
         }
 
@@ -344,9 +475,28 @@ namespace SoftKitty
         {
             if (state == SlotState.Loading)
             {
-                loadingElapsed += Time.unscaledDeltaTime;
-                if (loadingElapsed > 30f)
+                if (!SyncActorFollow())
+                {
+                    NotifyFailedOnce();
+                    return;
+                }
+                if (!ownerLoader || !ownerLoader.HasLoadingAsync(this, BaseResLoaderAsyncType.PrefabAsset, slotKey))
+                {
+                    Debug.LogWarning($"技能表现 Prefab 异步加载中途失败，已取消：{address}", ownerLoader);
+                    NotifyFailedOnce();
                     DisposeSlot();
+                    return;
+                }
+                if (loadingTimeoutSeconds > 0f)
+                {
+                    loadingElapsed += Time.unscaledDeltaTime;
+                    if (loadingElapsed > loadingTimeoutSeconds)
+                    {
+                        Debug.LogWarning($"技能表现 Prefab 异步加载超时（>{loadingTimeoutSeconds:0.#}s），已取消：{address}", ownerLoader);
+                        NotifyFailedOnce();
+                        DisposeSlot();
+                    }
+                }
                 return;
             }
 
@@ -361,6 +511,8 @@ namespace SoftKitty
                 DisposeSlot();
                 return;
             }
+
+            if (!SyncActorFollow()) return;
 
             if (timed && CombatClock.Now() >= expireAt)
                 DisposeSlot();
@@ -401,6 +553,7 @@ namespace SoftKitty
         private void ReleaseResources()
         {
             onSpawned = null;
+            onFailed = null;
             if (state == SlotState.Loading && ownerLoader)
                 ownerLoader.OnDestroyObj(this);
 
@@ -615,24 +768,41 @@ namespace SoftKitty
                 return false;
             }
 
-            hasLoadedRef = true;
-            instance = ResourceMgr.Instance.InstantiateGameObj(prefab, spawnPosition, spawnRotation);
-            if (!instance)
+            try
             {
-                Recycle(clearLoaded: true);
+                instance = ResourceMgr.Instance.InstantiateGameObj(prefab, spawnPosition, spawnRotation);
+                if (!instance)
+                {
+                    Recycle(clearLoaded: !isAsyncCallback);
+                    return false;
+                }
+                if (pool && pool.PoolScene.IsValid() && instance.scene != pool.PoolScene)
+                    SceneManager.MoveGameObjectToScene(instance, pool.PoolScene);
+                instance.transform.localScale = Vector3.Scale(instance.transform.localScale, effectScale);
+                foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
+                    tr.Clear();
+                SkillEffectPlaybackTime.Bind(instance, startedAt);
+                SkillPlayback.TrackTemporaryObject(instance);
+                instance.SetActive(true);
+
+                if (!this || !instance)
+                {
+                    Recycle(clearLoaded: !isAsyncCallback);
+                    return false;
+                }
+
+                if (isAsyncCallback && instance.activeInHierarchy)
+                    SkillEffectCatchUp.Advance(instance, elapsed, movingWorldTrail: false);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex, this);
+                Recycle(clearLoaded: !isAsyncCallback);
                 return false;
             }
-            if (pool && pool.PoolScene.IsValid() && instance.scene != pool.PoolScene)
-                SceneManager.MoveGameObjectToScene(instance, pool.PoolScene);
-            instance.transform.localScale = Vector3.Scale(instance.transform.localScale, effectScale);
-            foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
-                tr.Clear();
-            SkillEffectPlaybackTime.Bind(instance, startedAt);
-            SkillPlayback.TrackTemporaryObject(instance);
-            instance.SetActive(true);
 
             if (isAsyncCallback)
-                SkillEffectCatchUp.Advance(instance, elapsed, movingWorldTrail: false);
+                hasLoadedRef = true;
 
             expireAt = CombatClock.Now() + Math.Max(0.001d, total - elapsed);
             state = NodeState.Playing;
@@ -645,9 +815,16 @@ namespace SoftKitty
         {
             if (state == NodeState.Loading)
             {
+                if (!loader || !loader.HasLoadingAsync(this, BaseResLoaderAsyncType.PrefabAsset, address))
+                {
+                    Debug.LogWarning("技能世界特效异步加载中途失败，已取消：" + address, this);
+                    Recycle(clearLoaded: false);
+                    return;
+                }
                 loadingElapsed += Time.unscaledDeltaTime;
                 if (loadingElapsed > 30f)
                 {
+                    Debug.LogWarning("技能世界特效异步加载超时（>30s），已取消：" + address, this);
                     loader.OnDestroyObj(this);
                     Recycle(clearLoaded: false);
                 }

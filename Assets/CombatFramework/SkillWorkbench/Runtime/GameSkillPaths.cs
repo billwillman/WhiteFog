@@ -28,6 +28,10 @@ namespace SoftKitty
             (overrideLoadMode ?? (Current ? Current.presentationLoadMode : SkillPresentationLoadMode.Sync)) == SkillPresentationLoadMode.Async;
 
         internal static void SetPresentationLoadModeOverride(SkillPresentationLoadMode? mode) => overrideLoadMode = mode;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticOverrides() => overrideLoadMode = null;
+
         private static GameSkillPaths active;
         public static GameSkillPaths Current
         {

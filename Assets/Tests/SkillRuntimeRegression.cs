@@ -18,6 +18,9 @@ namespace WhiteFog.Tests
     {
         public OriginalSkillGraph skill;
         public OriginalSkillGraph meleeSkill;
+        public AnimationClip slashClip;
+        public string modelRigPath;
+        public string modelRigGuid;
         public GameObject legacyLoaderPrefab;
         public string skillAddress;
         public string iconAddress;
@@ -88,6 +91,9 @@ namespace WhiteFog.Tests
                     await CheckPresentationResidue(SkillPresentationLoadMode.Sync);
                     await CheckPresentationResidue(SkillPresentationLoadMode.Async);
                 }
+
+                // 5) Hardening verification (PreloadedAssets, SkillPreviewResources state, late sound seek + pause + OnDestroy, model timeout + motion/flash catch-up, AssetLoader.LoadObjectAsync fail)
+                await CheckHardeningSuite();
 
                 await CheckTemporaryAttributes();
                 CheckEmptyBuffTick();
@@ -800,6 +806,45 @@ namespace WhiteFog.Tests
                     Require(LoaderEntryCount(caster.ResourceLoader) == 0,
                         $"[{mode}] Actor ResourceLoader retained entry after ClearModelPrefab.");
                     RequireRefZero(residuePrefabBPath, $"[{mode}] Cleared model B leaked RefCount");
+
+                    // Re-entrant ClearModelPrefab inside onLoaded callback must not leak m_ResMap or RefCount
+                    bool reentrantCallbackRan = false;
+                    caster.LoadModelPrefab(bindingA, "ReentrantModelSlot", _ =>
+                    {
+                        reentrantCallbackRan = true;
+                        caster.ClearModelPrefab();
+                    });
+                    await Until(() => reentrantCallbackRan && PendingAsyncTargetCount() == 0 &&
+                        caster.GetComponentsInChildren<SkillOwnedPrefabSlot>(true).Length == 0 &&
+                        CountInstances(nameA) == 0,
+                        $"[{mode}] Re-entrant ClearModelPrefab in onLoaded left model slot or instance.");
+                    await Task.Yield();
+                    Require(LoaderEntryCount(caster.ResourceLoader) == 0,
+                        $"[{mode}] Re-entrant ClearModelPrefab in onLoaded leaked entry in caster.ResourceLoader.");
+                    RequireRefZero(residuePrefabAPath, $"[{mode}] Re-entrant ClearModelPrefab in onLoaded leaked RefCount");
+
+                    // Actor SetActive(false) must immediately dispose world-root followSlot (followBone && !followRotation)
+                    if (bindingB.TryGetAddress(out string followAddr))
+                    {
+                        var followSlot = SkillOwnedPrefabSlot.Create(
+                            caster.ResourceLoader,
+                            null,
+                            "FollowDeactivateProbe",
+                            followAddr,
+                            CombatClock.Now(),
+                            timed: true,
+                            configuredDuration: 10f,
+                            applyCatchUp: true);
+                        followSlot.BindActorFollow(new SkillEntityHandle(caster), "root");
+                        await Until(() => !followSlot.IsLoading, $"[{mode}] FollowDeactivateProbe did not finish loading.");
+                        caster.gameObject.SetActive(false);
+                        await Until(() => !followSlot && CountInstances(nameB) == 0,
+                            $"[{mode}] Deactivating actor did not dispose world-root followSlot.");
+                        caster.gameObject.SetActive(true);
+                        Require(LoaderEntryCount(caster.ResourceLoader) == 0,
+                            $"[{mode}] Actor deactivation left followSlot entry in caster.ResourceLoader.");
+                        RequireRefZero(residuePrefabBPath, $"[{mode}] Actor deactivation followSlot leaked RefCount");
+                    }
                 }
 
                 // --- Vector 7: Burst Sound Playback (20 > MaxIdleNodes 16) & Clip Release ---
@@ -1174,17 +1219,19 @@ namespace WhiteFog.Tests
             Debug.unityLogger.logEnabled = false;
             Texture legacyIconResult;
             Texture legacyFieldResult;
+            UnityEngine.Object untypedFieldResult;
             try
             {
                 legacyIconResult = realBuff.icon;
                 legacyFieldResult = legacyVisualField.GetObject<Texture>();
+                untypedFieldResult = legacyVisualField.GetObject<UnityEngine.Object>();
             }
             finally
             {
                 Debug.unityLogger.logEnabled = prevLogFlag;
             }
-            Require(legacyIconResult == null && legacyFieldResult == null,
-                "Legacy sync presentation getters (OverTimeEffect.icon / CustomField.GetObject<Texture>) must be blocked when NsLibSkillAssetLoader is active.");
+            Require(legacyIconResult == null && legacyFieldResult == null && untypedFieldResult == null,
+                "Legacy sync presentation getters (including untyped CustomField.GetObject<Object>) must be blocked when NsLibSkillAssetLoader is active.");
 
             SkillResourceAddresses.TryGetFileName(iconAddress, out string resolvedIconAddr);
             var probeIcon = ResourceMgr.Instance.LoadTexture(resolvedIconAddr, ResourceCacheType.rctRefAdd);
@@ -1283,9 +1330,18 @@ namespace WhiteFog.Tests
                 Destroy(hoverGo);
             }
 
+            var logicCustomField = new CustomField { loadMethod = LoadMethod.Custom, loadPath = skillAddress };
+            var logicCustomFieldCopy = logicCustomField.Copy();
+            Require(logicCustomField.GetObject<OriginalSkillGraph>() == skill &&
+                logicCustomField.GetObject<OriginalSkillGraph>() == skill &&
+                logicCustomFieldCopy.GetObject<UnityEngine.Object>() == skill &&
+                cache.RefCount == before + 1,
+                "Repeated CustomField.GetObject calls (and copies) on a logic asset must share a single deduplicated NsLib reference.");
+
             Require(restored.Load<OriginalSkillGraph>(skillAddress) == skill, "NsLib failed to reacquire the skill.");
+            Require(cache.RefCount == before + 2, "Explicit Load + shared CustomField should hold two references.");
             restored.ReleaseAllLoadedAsset();
-            Require(cache.RefCount == before + 1, "Bulk release consumed a caller-owned skill.");
+            Require(cache.RefCount == before + 1, "Bulk release must return shared CustomField reference while preserving caller-owned skill.");
             restored.ReleaseAsset(skillAddress);
             Require(cache.RefCount == before, "Caller release affected the external reference.");
             Require(!ResourceMgr.Instance.DestroyObjectFromPath("missing/never-loaded.asset"), "Releasing a missing address succeeded.");
@@ -1532,6 +1588,311 @@ namespace WhiteFog.Tests
                 "The explicit path unload must remove the material from the loaded-object index.");
             Debug.Log("SKILL_REGRESSION destroyFromPath default=retainedUntilCleanup explicitUnload=removed");
             Debug.Log($"SKILL_REGRESSION publishedMaterial=ok repeatedPreload={perAsset} records={perAsset}->0 survivedCleanup=ok externalAfterRelease=1 final=0");
+        }
+
+        private async Task CheckHardeningSuite()
+        {
+            // 1) PreloadedAssets + SkillPreviewResources state machine
+            Require(GameSkillPaths.Current != null,
+                "Player failed to bind GameSkillPaths.Current from PlayerSettings.PreloadedAssets.");
+            SkillPreviewResources.EnsureInitialized();
+            Require(SkillPreviewResources.IsReady && !SkillPreviewResources.IsLoading,
+                $"Expected SkillPreviewResources.IsReady after initialization, got {SkillPreviewResources.State}.");
+
+            var main = SceneManager.GetActiveScene();
+            var battle = SceneManager.CreateScene("HardeningSuite");
+            GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+            try
+            {
+                // 2) SkillSoundPlayback: late arrival seek_time + AudioListener.pause non-leak + OnDestroy cleanup
+                if (!string.IsNullOrEmpty(soundAddress) && SkillResourceAddresses.TryGetFileName(soundAddress, out string soundAddr))
+                {
+                    var probeClip = ResourceMgr.Instance.LoadAudioClip(soundAddr, ResourceCacheType.rctRefAdd);
+                    Require(probeClip && probeClip.length > 0.06f, "Expected swordHit_1.wav length > 0.06s.");
+                    float fullClipLen = probeClip.length;
+                    ResourceMgr.Instance.DestroyObject(probeClip);
+
+                    float targetOffset = Mathf.Clamp(fullClipLen * 0.4f, 0.03f, 0.25f);
+                    SkillSoundPlayback.Play2D(battle, soundAddr, CombatClock.Now() - targetOffset, fullClipLen, 1f);
+                    await Until(() => FindObjectsOfType<SkillSoundPlayback>().Any(n => n.gameObject.scene == battle && n.IsPlaying),
+                        "Late-arriving async sound did not start seeking playback.");
+                    var seekNode = FindObjectsOfType<SkillSoundPlayback>().First(n => n.gameObject.scene == battle && n.IsPlaying);
+                    Require(seekNode.LastStartOffset >= targetOffset - 0.02f &&
+                        seekNode.CurrentPlayDuration <= (fullClipLen - seekNode.LastStartOffset) + 0.03f,
+                        $"Expected late sound seek >= {targetOffset - 0.02f:0.000}s, got offset={seekNode.LastStartOffset:0.000}s duration={seekNode.CurrentPlayDuration:0.000}s (clip={fullClipLen:0.000}s).");
+                    await Until(() => SkillSoundPlayback.ActiveNodeCount(battle) == 0,
+                        "Seeked late sound did not finish playing.");
+                    var audioCache = FindAudioCache(soundAddress);
+                    Require(audioCache == null || audioCache.RefCount == 0,
+                        "Seeked late sound did not release AudioClip RefCount.");
+
+                    // AudioListener.pause == true while combat advances (Time.deltaTime > 0) must still recycle nodes & release RefCount
+                    bool prevPause = AudioListener.pause;
+                    AudioListener.pause = true;
+                    try
+                    {
+                        for (int i = 0; i < 6; i++)
+                            SkillSoundPlayback.Play2D(battle, soundAddr, CombatClock.Now(), fullClipLen, 1f);
+                        await Until(() => SkillSoundPlayback.ActiveNodeCount(battle) > 0,
+                            "Paused-listener burst sounds did not enter Playing state.");
+                        await Until(() => SkillSoundPlayback.ActiveNodeCount(battle) == 0 && PendingAsyncTargetCount() == 0,
+                            "SkillSoundPlayback accumulated indefinitely while AudioListener.pause == true during active combat frames.");
+                        Require(audioCache == null || audioCache.RefCount == 0,
+                            "Paused-listener burst sounds leaked AudioClip RefCount.");
+                    }
+                    finally
+                    {
+                        AudioListener.pause = prevPause;
+                    }
+
+                    // OnDestroy while actively playing must release AudioClip RefCount and leave 0 pending async entries
+                    SkillSoundPlayback.Play2D(battle, soundAddr, CombatClock.Now(), fullClipLen, 1f);
+                    await Until(() => SkillSoundPlayback.ActiveNodeCount(battle) > 0,
+                        "Sound did not start before OnDestroy check.");
+                    var poolRoot = battle.GetRootGameObjects().FirstOrDefault(go => go.name == "技能音效池");
+                    Require(poolRoot, "Missing scene sound pool root.");
+                    Destroy(poolRoot);
+                    await Until(() => !poolRoot && PendingAsyncTargetCount() == 0,
+                        "Destroying active sound pool left pending async targets.");
+                    await Task.Yield();
+                    Require(audioCache == null || audioCache.RefCount == 0,
+                        $"Destroying active sound pool leaked AudioClip RefCount ({audioCache?.RefCount ?? -1}).");
+                }
+
+                // 3) EntityComponent: async model load pending motion & pending flash catch-up + interrupt + timeout
+                if (!string.IsNullOrEmpty(modelRigPath) && slashClip)
+                {
+                    var actor = CreateActor(battle, casterUid, 0, withAnimator: false);
+                    await Until(() => actor.mData?.RuntimeId > 0, "Hardening actor did not register.");
+                    var rigBinding = new SkillPrefabBinding { path = modelRigPath, guid = modelRigGuid };
+                    string rigCloneName = System.IO.Path.GetFileNameWithoutExtension(modelRigPath) + "(Clone)";
+
+                    // 3a) Motion + Flash triggered while IsModelLoading == true must catch up automatically on spawn
+                    actor.LoadModelPrefab(rigBinding, "CatchupHeroModel");
+                    Require(actor.IsModelLoading && !actor.SkillAnimator,
+                        "Expected actor model to be in async loading state with no Animator yet.");
+
+                    var baseCast = new GraphRuntimeState();
+                    baseCast.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
+                    baseCast.RootState.DynamicVariableDic = new Dictionary<string, float>();
+                    var castState = baseCast.ForCast(actor.mData);
+                    var motionBinding = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = slashClip };
+                    bool accepted = actor.PlaySkillMotion(motionBinding, castState, out string motionErr, "HardeningMotion");
+                    Require(accepted && motionErr == null && actor.HasPendingMotion,
+                        $"PlaySkillMotion during IsModelLoading failed: err={motionErr}");
+
+                    var flash = actor.gameObject.AddComponent<UnitFlash>();
+                    flash.Play(actor, 0.4f);
+                    Require(flash.enabled && flash.ActiveSlotCount == 0,
+                        "UnitFlash before model spawn should stay pending with 0 active renderer slots.");
+
+                    await Until(() => actor.ActiveModelInstance && !actor.IsModelLoading,
+                        "CatchupHeroModel did not finish spawning.");
+                    var clipPlayer = actor.SkillAnimator ? actor.SkillAnimator.GetComponent<SkillClipPlayer>() : null;
+                    Require(!actor.HasPendingMotion && clipPlayer && clipPlayer.enabled,
+                        "Pending SkillMotion did not automatically replay on model spawn.");
+                    if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                    {
+                        Require(flash.enabled && flash.ActiveSlotCount > 0,
+                            "Pending UnitFlash did not automatically bind to newly spawned model renderers.");
+                    }
+
+                    await Until(() => !flash.enabled && !clipPlayer.enabled,
+                        "Replayed motion or flash did not finish naturally.");
+                    actor.ClearModelPrefab();
+                    await Until(() => !actor.ActiveModelInstance && CountInstances(rigCloneName) == 0,
+                        "ClearModelPrefab did not destroy CatchupHeroModel.");
+                    RequireRefZero(modelRigPath, "CatchupHeroModel leaked RefCount after ClearModelPrefab");
+
+                    // 3b) InterruptCast during IsModelLoading must cancel pending motion before spawn
+                    AssetCacheManager.Instance.ClearUnUsed();
+                    actor.LoadModelPrefab(rigBinding, "InterruptedHeroModel");
+                    Require(actor.IsModelLoading && !actor.SkillAnimator,
+                        "Expected cold InterruptedHeroModel load after ClearUnUsed.");
+                    var interruptedCast = baseCast.ForCast(actor.mData);
+                    Require(actor.PlaySkillMotion(motionBinding, interruptedCast, out _) && actor.HasPendingMotion,
+                        "Failed to queue pending motion before interrupt.");
+                    actor.InterruptCast();
+                    Require(!actor.HasPendingMotion, "InterruptCast did not clear pending motion.");
+                    await Until(() => actor.ActiveModelInstance && !actor.IsModelLoading,
+                        "InterruptedHeroModel did not finish spawning.");
+                    var interruptedPlayer = actor.SkillAnimator ? actor.SkillAnimator.GetComponent<SkillClipPlayer>() : null;
+                    Require(!interruptedPlayer || !interruptedPlayer.enabled,
+                        "Interrupted pending motion still played after model spawned.");
+                    actor.ClearModelPrefab();
+                    await Until(() => !actor.ActiveModelInstance && CountInstances(rigCloneName) == 0,
+                        "ClearModelPrefab did not destroy InterruptedHeroModel.");
+                    RequireRefZero(modelRigPath, "InterruptedHeroModel leaked RefCount");
+
+                    // 3c) Configurable LoadModelPrefab timeout prevents infinite hang if model loading stalls, and late completion still cleans up RefCount
+                    AssetCacheManager.Instance.ClearUnUsed();
+                    var framePump = Resources.FindObjectsOfTypeAll<ResourceManagerFramePump>().FirstOrDefault();
+                    Require(framePump, "Missing ResourceManagerFramePump singleton.");
+                    framePump.enabled = false;
+                    try
+                    {
+                        actor.LoadModelPrefab(rigBinding, "TimedOutHeroModel", loadingTimeoutSeconds: 0.0001f);
+                        Require(actor.IsModelLoading, "Expected TimedOutHeroModel to enter IsModelLoading while pump is paused.");
+                        await Until(() => !actor.IsModelLoading && PendingAsyncTargetCount() == 0,
+                            "LoadModelPrefab with short timeout remained stuck in IsModelLoading.");
+                        Require(!actor.ActiveModelInstance && CountInstances(rigCloneName) == 0,
+                            "Timed-out LoadModelPrefab should cancel before spawning an instance.");
+                    }
+                    finally
+                    {
+                        if (framePump) framePump.enabled = true;
+                    }
+                    await Until(() => (FindPrefabCache(modelRigPath)?.RefCount ?? 0) == 0,
+                        "Timed-out LoadModelPrefab did not return RefCount to 0 after background load drained.");
+                    Require(!actor.ActiveModelInstance && CountInstances(rigCloneName) == 0 && LoaderEntryCount(actor.ResourceLoader) == 0,
+                        "Timed-out LoadModelPrefab retained instance or ResourceLoader entry after background load drained.");
+                    RequireRefZero(modelRigPath, "Timed-out LoadModelPrefab leaked RefCount");
+
+                    Destroy(actor.gameObject);
+                }
+
+                // 4) Isolated NsLib.ResMgr.AssetLoader.LoadObjectAsync<GameObject> failure callback & return-value contract
+                {
+                    var tempLoader = new NsLib.ResMgr.AssetLoader();
+                    var mapField = typeof(NsLib.ResMgr.AssetLoader).GetField("mAssetFileNameMap", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Require(mapField != null, "Missing mAssetFileNameMap on NsLib.ResMgr.AssetLoader.");
+                    var map = (Dictionary<string, AssetInfo>)mapField.GetValue(tempLoader);
+
+                    // 4a) Empty bundle filename fails synchronously -> must return false without firing spurious callback
+                    const string syncFailKey = "__sync_fail_probe__.prefab";
+                    map[syncFailKey] = new AssetInfo("");
+                    bool spuriousCallback = false;
+                    bool syncStarted = tempLoader.LoadObjectAsync<GameObject>(syncFailKey, ResourceCacheType.rctRefAdd, 0,
+                        (_, _, _) => spuriousCallback = true);
+                    Require(!syncStarted && !spuriousCallback,
+                        "Synchronous LoadObjectAsync failure returned true or invoked spurious callback.");
+
+                    // 4b) Non-existent AB file fails asynchronously on TaskList tick -> must invoke onProcess(1f, true, null)
+                    const string asyncFailKey = "__async_fail_probe__.prefab";
+                    map[asyncFailKey] = new AssetInfo("__nonexistent_regression_bundle_404__.ab");
+                    bool asyncDone = false;
+                    GameObject asyncResult = new GameObject("Sentinel");
+                    try
+                    {
+                        bool queued = tempLoader.LoadObjectAsync<GameObject>(asyncFailKey, ResourceCacheType.rctRefAdd, 0,
+                            (_, isDone, obj) =>
+                            {
+                                if (isDone)
+                                {
+                                    asyncDone = true;
+                                    asyncResult = obj;
+                                }
+                            });
+                        Require(queued, "Expected async bundle failure probe to queue TaskList.");
+                        await Until(() => asyncDone,
+                            "AssetLoader.LoadObjectAsync did not invoke onProcess(isDone: true, null) when bundle async load failed.");
+                        Require(asyncResult == null, "Expected null object on failed bundle async load.");
+                    }
+                    finally
+                    {
+                        if (asyncResult) Destroy(asyncResult);
+                    }
+                }
+
+                // 5) Slot/Effect/Sound fast recovery on mid-flight _OnLoadFail (<1s vs 30s) + compound ParticleSystem catch-up + CustomField pre-block
+                {
+                    var failActor = CreateActor(battle, casterUid, 0, withAnimator: false);
+                    bool modelFailedCallback = false;
+                    var missingModelBinding = new SkillPrefabBinding { path = "Assets/Resources/__missing_async_model_404__.prefab" };
+                    try
+                    {
+                        double failStart = Time.realtimeSinceStartupAsDouble;
+                        failActor.LoadModelPrefab(missingModelBinding, "MissingHeroModel", onFailed: () => modelFailedCallback = true);
+                        SkillWorldEffectPlayback.Spawn(battle, "Assets/Resources/__missing_async_world_vfx_404__.prefab",
+                            Vector3.zero, Quaternion.identity, Vector3.one, 1f, CombatClock.Now());
+                        SkillSoundPlayback.Play2D(battle, "Assets/Resources/__missing_async_sfx_404__.wav",
+                            CombatClock.Now(), 1f, 1f);
+
+                        await Until(() =>
+                            !failActor.IsModelLoading &&
+                            modelFailedCallback &&
+                            SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
+                            SkillSoundPlayback.ActiveNodeCount(battle) == 0,
+                            "Slots or pools stayed stuck in Loading after mid-flight _OnLoadFail.");
+                        double failElapsed = Time.realtimeSinceStartupAsDouble - failStart;
+                        Require(failElapsed < 2.0,
+                            $"Expected fast _OnLoadFail slot recovery (<2s), took {failElapsed:0.00}s.");
+                    }
+                    finally
+                    {
+                        if (failActor) Destroy(failActor.gameObject);
+                    }
+
+                    // Compound ParticleSystem catch-up: finished short child & playOnAwake=false child must NOT restart
+                    var compoundRoot = new GameObject("CompoundCatchUpProbe");
+                    SceneManager.MoveGameObjectToScene(compoundRoot, battle);
+                    try
+                    {
+                        var rootPs = compoundRoot.AddComponent<ParticleSystem>();
+                        var rootMain = rootPs.main;
+                        rootMain.duration = 1.0f;
+                        rootMain.loop = false;
+                        rootMain.startLifetime = 0.5f;
+                        rootMain.playOnAwake = true;
+
+                        var shortGo = new GameObject("ShortBurstChild");
+                        shortGo.transform.SetParent(compoundRoot.transform, false);
+                        var shortPs = shortGo.AddComponent<ParticleSystem>();
+                        var shortMain = shortPs.main;
+                        shortMain.loop = false;
+                        shortMain.startDelay = 0f;
+                        shortMain.duration = 0.05f;
+                        shortMain.startLifetime = 0.04f;
+                        shortMain.playOnAwake = true;
+                        var shortEmission = shortPs.emission;
+                        shortEmission.rateOverTime = 0f;
+                        shortEmission.SetBursts(new[] { new ParticleSystem.Burst(0f, 5) });
+
+                        var offGo = new GameObject("DisabledAwakeChild");
+                        offGo.transform.SetParent(compoundRoot.transform, false);
+                        var offPs = offGo.AddComponent<ParticleSystem>();
+                        offPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                        var offMain = offPs.main;
+                        offMain.playOnAwake = false;
+                        offMain.loop = true;
+
+                        SkillEffectCatchUp.Advance(compoundRoot, 0.30d);
+                        Require(rootPs.isPlaying, "Expected active root ParticleSystem to resume playing after catch-up.");
+                        Require(!shortPs.isPlaying && shortPs.particleCount == 0,
+                            $"Finished short child ParticleSystem restarted during catch-up (isPlaying={shortPs.isPlaying}, count={shortPs.particleCount}).");
+                        Require(!offPs.isPlaying && offPs.particleCount == 0,
+                            "playOnAwake=false child ParticleSystem was unexpectedly started during catch-up.");
+                    }
+                    finally
+                    {
+                        if (compoundRoot) Destroy(compoundRoot);
+                    }
+
+                    if (SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader skillLoader)
+                    {
+                        var blocked = skillLoader.LoadSharedForCustomField<UnityEngine.Object>(
+                            "Assets/Resources/表现资源/__should_not_sync_load__.prefab", out bool blockedPresentation);
+                        Require(blocked == null && blockedPresentation,
+                            "LoadSharedForCustomField<Object> did not pre-block presentation extension before sync load.");
+                    }
+                }
+
+                Debug.Log("SKILL_REGRESSION hardening preloaded=ok previewState=Ready lateSoundSeek=ok pauseDrain=ok soundOnDestroy=ok modelMotionFlashCatchUp=ok modelInterrupt=ok modelTimeout=ok assetLoaderAsyncFail=ok fastLoadFailRecovery=ok compoundCatchUp=ok");
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                SceneManager.SetActiveScene(main);
+                if (battle.IsValid())
+                    await AsyncSceneUnload(battle);
+            }
+        }
+
+        private static async Task AsyncSceneUnload(Scene scene)
+        {
+            var op = SceneManager.UnloadSceneAsync(scene);
+            if (op == null) return;
+            while (!op.isDone) await Task.Yield();
         }
 
         private static async Task CheckTemporaryAttributes()

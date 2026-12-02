@@ -55,7 +55,7 @@ namespace SoftKitty
                 if (iconLoadMethod == LoadMethod.DirectReference) return directRefIcon;
                 if (Application.isPlaying && SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader)
                 {
-                    Debug.LogError($"[OverTimeEffect] ??????? OverTimeEffect.icon ??????????{uid}: {iconPath}??????? BaseResLoaderAsyncMono ???");
+                    Debug.LogError($"[OverTimeEffect] ????????? OverTimeEffect.icon?{uid}: {iconPath}????? BaseResLoaderAsyncMono ???");
                     return null;
                 }
                 return CustomField.ReadVisual<Texture>(iconPath, iconLoadMethod);

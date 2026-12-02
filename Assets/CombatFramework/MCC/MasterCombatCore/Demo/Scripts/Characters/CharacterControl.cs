@@ -335,8 +335,9 @@ namespace SoftKitty.MasterCombatCore.Demo
                     double startedAt = CombatClock.Now();
                     var effectDef = GameManager.GetOverTimeEffect(_uid);
                     if (effectDef == null) return;
-                    var chest = mAnimator && mAnimator.avatar && mAnimator.isHuman
-                        ? mAnimator.GetBoneTransform(HumanBodyBones.UpperChest)
+                    var anim = EntityInstance && EntityInstance.SkillAnimator ? EntityInstance.SkillAnimator : mAnimator;
+                    var chest = anim && anim.avatar && anim.isHuman
+                        ? anim.GetBoneTransform(HumanBodyBones.UpperChest)
                         : null;
                     if (!chest) chest = transform;
 
@@ -351,6 +352,7 @@ namespace SoftKitty.MasterCombatCore.Demo
                                 Debug.LogError($"[CharacterControl] Buff {effectDef.uid} 特效地址无效：{vfxField.loadPath}", this);
                             return;
                         }
+                        var ownerHandle = new SkillEntityHandle(EntityInstance);
                         var slot = SkillOwnedPrefabSlot.Create(
                             EntityInstance.ResourceLoader,
                             chest,
@@ -361,10 +363,21 @@ namespace SoftKitty.MasterCombatCore.Demo
                             applyCatchUp: true,
                             onSpawned: spawned =>
                             {
+                                var liveActor = ownerHandle.Actor;
+                                if (liveActor && spawned && spawned.transform.parent)
+                                {
+                                    var liveAnim = liveActor.SkillAnimator;
+                                    var liveChest = liveAnim && liveAnim.avatar && liveAnim.isHuman
+                                        ? liveAnim.GetBoneTransform(HumanBodyBones.UpperChest)
+                                        : null;
+                                    if (liveChest && spawned.transform.parent.parent != liveChest)
+                                        spawned.transform.parent.SetParent(liveChest, false);
+                                }
                                 spawned.transform.localPosition = Vector3.zero;
                                 spawned.transform.localEulerAngles = Vector3.zero;
                                 spawned.transform.localScale = Vector3.one;
-                            });
+                            },
+                            beforeBegin: s => s.BindHumanoidBoneParent(HumanBodyBones.UpperChest));
                         if (slot) mOteSlots[_uid] = slot;
                         return;
                     }

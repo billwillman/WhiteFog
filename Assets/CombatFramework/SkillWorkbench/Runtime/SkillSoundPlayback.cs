@@ -118,6 +118,8 @@ namespace SoftKitty
         internal bool IsPlaying => state == NodeState.Playing;
         internal bool IsSpatial => spatial;
         internal string CurrentAddress => address;
+        internal float LastStartOffset { get; private set; }
+        internal float CurrentPlayDuration => playDuration;
 
         private void Awake()
         {
@@ -188,7 +190,7 @@ namespace SoftKitty
                 Recycle(clearLoaded: false);
                 return;
             }
-            StartPlayback(syncClip);
+            StartPlayback(syncClip, 0f);
         }
 
         public bool OnLoaded(UnityEngine.Object targetRes, BaseResLoaderAsyncType asyncType, string resName, string tag)
@@ -197,19 +199,28 @@ namespace SoftKitty
                 return false;
 
             double elapsed = Math.Max(0d, CombatClock.Now() - startedAt);
-            float limit = duration > 0f ? duration : clip.length;
-            if (elapsed > limit)
+            float limit = duration > 0f ? Mathf.Min(duration, clip.length) : clip.length;
+            if (elapsed >= limit || elapsed >= clip.length - 0.01f)
             {
                 TotalSkippedCount++;
                 Recycle(clearLoaded: false);
                 return false;
             }
 
-            StartPlayback(clip);
+            try
+            {
+                StartPlayback(clip, elapsed > 0.02d ? (float)elapsed : 0f);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex, this);
+                Recycle(clearLoaded: false);
+                return false;
+            }
             return true;
         }
 
-        private void StartPlayback(AudioClip clip)
+        private void StartPlayback(AudioClip clip, float startOffset)
         {
             if (spatial)
             {
@@ -218,17 +229,40 @@ namespace SoftKitty
                 transform.position = lastPosition;
             }
 
+            var settings = SGD_Settings.Instance;
             source.Stop();
             source.clip = clip;
             source.loop = false;
             source.spatialBlend = spatial ? 1f : 0f;
-            source.priority = SGD_Settings.Instance.AudioPriority;
-            source.volume = Mathf.Clamp01(volume * SGD_Settings.Instance.VolumeMultiplier);
+            source.priority = settings ? settings.AudioPriority : 128;
+            source.volume = Mathf.Clamp01(volume * (settings ? settings.VolumeMultiplier : 1f));
+
+            float appliedOffset = 0f;
+            if (startOffset > 0.02f && clip.length > 0.04f && startOffset < clip.length - 0.01f &&
+                (clip.loadType != AudioClipLoadType.Streaming || clip.loadState == AudioDataLoadState.Loaded))
+            {
+                appliedOffset = Mathf.Clamp(startOffset, 0f, Mathf.Max(0f, clip.length - 0.01f));
+                try
+                {
+                    source.time = appliedOffset;
+                }
+                catch
+                {
+                    appliedOffset = 0f;
+                    source.time = 0f;
+                }
+            }
+            else
+            {
+                source.time = 0f;
+            }
+            LastStartOffset = appliedOffset;
             source.Play();
 
             engineStartedPlaying = source.isPlaying;
             playElapsed = 0f;
-            playDuration = Mathf.Max(0.01f, clip.length / Mathf.Max(0.01f, Mathf.Abs(source.pitch)));
+            float remainingLength = Mathf.Max(0.01f, clip.length - appliedOffset);
+            playDuration = Mathf.Max(0.01f, remainingLength / Mathf.Max(0.01f, Mathf.Abs(source.pitch)));
             state = NodeState.Playing;
             enabled = true;
             TotalPlayedCount++;
@@ -238,9 +272,16 @@ namespace SoftKitty
         {
             if (state == NodeState.Loading)
             {
+                if (!loader || !loader.HasLoadingAsync(this, BaseResLoaderAsyncType.AudioClipAsset, address))
+                {
+                    Debug.LogWarning("技能音效异步加载中途失败，已取消：" + address, this);
+                    Recycle(clearLoaded: false);
+                    return;
+                }
                 loadingElapsed += Time.unscaledDeltaTime;
                 if (loadingElapsed > 30f)
                 {
+                    Debug.LogWarning("技能音效异步加载超时（>30s），已取消：" + address, this);
                     loader.OnDestroyObj(this);
                     Recycle(clearLoaded: false);
                 }
@@ -260,7 +301,14 @@ namespace SoftKitty
                 transform.position = lastPosition;
             }
 
-            if (AudioListener.pause) return;
+            if (AudioListener.pause)
+            {
+                if (Time.deltaTime <= 0f) return;
+                playElapsed += Time.deltaTime;
+                if (playElapsed >= playDuration + 0.25f)
+                    Recycle(clearLoaded: true);
+                return;
+            }
             playElapsed += Time.unscaledDeltaTime;
 
             bool finished = engineStartedPlaying
@@ -268,6 +316,28 @@ namespace SoftKitty
                 : playElapsed >= playDuration;
 
             if (finished) Recycle(clearLoaded: true);
+        }
+
+        private void OnDestroy()
+        {
+            if (state == NodeState.Loading && loader)
+                loader.OnDestroyObj(this);
+            else if (state == NodeState.Playing && loader)
+            {
+                if (loadedViaAsync && !string.IsNullOrEmpty(address))
+                    loader.ClearAudioClip(this, address);
+                else if (syncClip)
+                    loader.ClearAudioClip(ref syncClip);
+            }
+            if (source)
+            {
+                source.Stop();
+                source.clip = null;
+            }
+            address = null;
+            syncClip = null;
+            pool = null;
+            state = NodeState.Idle;
         }
 
         private void Recycle(bool clearLoaded)

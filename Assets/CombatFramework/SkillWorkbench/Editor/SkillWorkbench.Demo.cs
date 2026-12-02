@@ -504,20 +504,41 @@ namespace SoftKitty
                         CastPreviewActors(lastCaster, lastReceiver, out demoResult);
                         Repaint();
                     }
+                    int loadToken = ++quickPreviewLoadToken;
+                    bool previewCompleted = false;
+                    void CompleteQuickPreviewOnce()
+                    {
+                        if (previewCompleted || loadToken != quickPreviewLoadToken) return;
+                        previewCompleted = true;
+                        FinishQuickPreview();
+                    }
                     if (hasEnemyModel)
                     {
-                        if (activeTrialModelPath != enemyBinding.path || !monster.ActiveModelInstance)
+                        if (activeTrialModelPath != enemyBinding.path ||
+                            !monster.ActiveModelInstance ||
+                            !monster.ActiveModelInstance.activeInHierarchy)
                         {
                             activeTrialModelPath = enemyBinding.path;
-                            monster.LoadModelPrefab(enemyBinding, EnemyModelSlot, _ => FinishQuickPreview());
+                            var slot = monster.LoadModelPrefab(
+                                enemyBinding,
+                                EnemyModelSlot,
+                                onLoaded: _ => CompleteQuickPreviewOnce(),
+                                onFailed: () =>
+                                {
+                                    if (loadToken != quickPreviewLoadToken) return;
+                                    activeTrialModelPath = "";
+                                    if (birdModel) birdModel.gameObject.SetActive(true);
+                                    CompleteQuickPreviewOnce();
+                                });
+                            if (!slot) CompleteQuickPreviewOnce();
                         }
-                        else FinishQuickPreview();
+                        else CompleteQuickPreviewOnce();
                     }
                     else
                     {
                         activeTrialModelPath = "";
                         monster.ClearModelPrefab();
-                        FinishQuickPreview();
+                        CompleteQuickPreviewOnce();
                     }
                 }
                 Repaint();

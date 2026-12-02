@@ -109,7 +109,7 @@ namespace SoftKitty
             else TestHit();
         }
 
-        private static Vector3 CuePoint(EntityComponent actor, Transform anchor, string bone) =>
+        internal static Vector3 CuePoint(EntityComponent actor, Transform anchor, string bone) =>
             bone == "vfx_p_hit" && anchor.name != bone ? SkillPlayback.Position(actor.mData, actor) : anchor.position;
 
         private static void ShowCue(SkillPlayback host, OriginalSkillGraph.EffectCue cue, EntityComponent actor)
@@ -135,9 +135,12 @@ namespace SoftKitty
                 return;
             }
 
+            var actorHandle = new SkillEntityHandle(actor);
+            string boneName = cue.bone ?? "";
+
             if (cue.followRotation)
             {
-                var slot = SkillOwnedPrefabSlot.Create(
+                SkillOwnedPrefabSlot.Create(
                     actor.ResourceLoader,
                     anchor,
                     "技能挂点特效",
@@ -145,16 +148,30 @@ namespace SoftKitty
                     startedAt,
                     timed: true,
                     configuredDuration: cue.duration,
-                    applyCatchUp: true);
-                if (slot)
-                {
-                    slot.transform.position = point;
-                    slot.transform.rotation = facing;
-                }
+                    applyCatchUp: true,
+                    onSpawned: spawned =>
+                    {
+                        var liveActor = actorHandle.Actor;
+                        if (!liveActor || !spawned || !spawned.transform.parent) return;
+                        var slotRoot = spawned.transform.parent;
+                        var liveAnchor = Anchor(liveActor, boneName);
+                        if (liveAnchor && slotRoot.parent != liveAnchor)
+                            slotRoot.SetParent(liveAnchor, false);
+                        if (liveAnchor)
+                        {
+                            slotRoot.position = CuePoint(liveActor, liveAnchor, boneName);
+                            slotRoot.rotation = liveAnchor.rotation;
+                        }
+                    },
+                    beforeBegin: s =>
+                    {
+                        s.BindBoneParent(boneName);
+                        s.transform.SetPositionAndRotation(point, facing);
+                    });
                 return;
             }
 
-            var followSlot = SkillOwnedPrefabSlot.Create(
+            SkillOwnedPrefabSlot.Create(
                 actor.ResourceLoader,
                 null,
                 "技能跟随特效",
@@ -162,12 +179,12 @@ namespace SoftKitty
                 startedAt,
                 timed: true,
                 configuredDuration: cue.duration,
-                applyCatchUp: true);
-            if (followSlot)
-            {
-                followSlot.transform.SetPositionAndRotation(point, facing);
-                host.ProjectileHost().Schedule(FollowPosition(followSlot, anchor));
-            }
+                applyCatchUp: true,
+                beforeBegin: s =>
+                {
+                    s.transform.SetPositionAndRotation(point, facing);
+                    s.BindActorFollow(actorHandle, boneName);
+                });
         }
 
         private static IEnumerator DelayedHit(float delay, System.Action test)
@@ -195,8 +212,9 @@ namespace SoftKitty
                 void PlayMotion(EntityComponent actor)
                 {
                     state.RecordSocketMotion(actor.mData, Uid);
-                    if (!binding.Play(actor.SkillAnimator, state, out var error) && error != null)
-                        Debug.LogWarning(instance.mGraph.name + " · " + Uid + " · " + error, actor);
+                    string context = instance.mGraph.name + " · " + Uid;
+                    if (!actor.PlaySkillMotion(binding, state, out var error, context) && error != null)
+                        Debug.LogWarning(context + " · " + error, actor);
                 }
                 if (SkillPresentationTargets.UsesRule(this))
                 {
@@ -242,20 +260,6 @@ namespace SoftKitty
             if (!animator) return actor;
             var root = animator.transform.Find("root");
             return root ? root : actor;
-        }
-
-        private static IEnumerator FollowPosition(SkillOwnedPrefabSlot slot, Transform anchor)
-        {
-            while (slot)
-            {
-                if (!anchor)
-                {
-                    slot.DisposeSlot();
-                    yield break;
-                }
-                slot.transform.position = anchor.position;
-                yield return null;
-            }
         }
 
     }

@@ -83,7 +83,7 @@ namespace SoftKitty
             return _newObj;
         }
 
-        private static bool IsPresentationType(System.Type type) =>
+        internal static bool IsPresentationType(System.Type type) =>
             type == typeof(GameObject) || typeof(Texture).IsAssignableFrom(type) ||
             type == typeof(AudioClip) || type == typeof(Material) || type == typeof(Sprite) ||
             type == typeof(Mesh) || type == typeof(AnimationClip) || type == typeof(Shader) ||
@@ -95,14 +95,25 @@ namespace SoftKitty
             {
                 return (T)value;
             }
+            bool nsLibRuntime = Application.isPlaying && SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader;
             if (IsPresentationType(typeof(T)))
             {
-                if (Application.isPlaying && SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader)
+                if (nsLibRuntime)
                 {
                     Debug.LogError($"[CustomField] 运行时禁止通过 GetObject<{typeof(T).Name}> 旧接口加载表现资源（{loadPath}），请通过宿主 BaseResLoaderAsyncMono 加载。");
                     return null;
                 }
                 return ReadVisual<T>(loadPath, loadMethod);
+            }
+            if (nsLibRuntime && AssetLoader.instance is NsLibSkillAssetLoader nsLoader)
+            {
+                var shared = nsLoader.LoadSharedForCustomField<T>(loadPath, out bool blockedPresentation);
+                if (blockedPresentation)
+                {
+                    Debug.LogError($"[CustomField] 运行时禁止通过 GetObject<{typeof(T).Name}> 旧接口加载表现资源（{loadPath}），请通过宿主 BaseResLoaderAsyncMono 加载。");
+                    return null;
+                }
+                return shared;
             }
             return loadMethod == LoadMethod.Custom ? AssetLoader.instance.Load<T>(loadPath) :
                 AssetLoader.instance.LoadResource<T>(loadPath);

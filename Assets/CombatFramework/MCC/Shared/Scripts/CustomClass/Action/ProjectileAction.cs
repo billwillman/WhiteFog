@@ -322,6 +322,12 @@ namespace SoftKitty
             {
                 var anchor = string.IsNullOrEmpty(shot.launchBone) ? OriginalSkillVisualAction.ActorRoot(caster.transform)
                     : OriginalSkillVisualAction.Anchor(caster, shot.launchBone);
+                if (!string.IsNullOrEmpty(shot.launchBone) && anchor.name != shot.launchBone &&
+                    !(shot.launchBone == "weapon_r" && anchor.name == "Bip01 R Hand") &&
+                    GameSkillPaths.UseAsyncPresentation && !caster.SkillAnimator)
+                {
+                    Debug.LogWarning(node.Uid + " 角色骨骼尚未加载就绪，找不到发射挂点 " + shot.launchBone + "，建议为该投射物节点勾选挂点烘焙（Bake）。", caster);
+                }
                 pose = new Pose(anchor.position, anchor.rotation);
             }
             return true;

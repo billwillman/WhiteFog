@@ -105,7 +105,8 @@ namespace SoftKitty
                     startedAt,
                     timed: false,
                     applyCatchUp: true,
-                    onSpawned: spawned => ConfigureSpawned(spawned, hasParent: true, scaleMul));
+                    onSpawned: spawned => ConfigureSpawned(spawned, hasParent: true, scaleMul),
+                    activateOnSpawn: false);
                 return;
             }
 
@@ -115,7 +116,8 @@ namespace SoftKitty
                 "Instantiate_" + Uid,
                 address,
                 startedAt,
-                onSpawned: spawned => ConfigureSpawned(spawned, hasParent: false, scaleMul));
+                onSpawned: spawned => ConfigureSpawned(spawned, hasParent: false, scaleMul),
+                activateOnSpawn: false);
         }
 
         private void SpawnLegacy(GraphRuntimeState _runtime, GameObject prefab, double startedAt, float scaleMul)

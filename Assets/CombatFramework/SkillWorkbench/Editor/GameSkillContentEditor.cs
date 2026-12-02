@@ -41,7 +41,30 @@ namespace SoftKitty
             var current = GameSkillPaths.Current;
             if (!current) return;
             EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings registered);
-            if (registered != current.mccSettings) Activate(current);
+            if (registered != current.mccSettings || !HasMatchingPreloadedAssets(current)) Activate(current);
+        }
+
+        internal static bool HasMatchingPreloadedAssets(GameSkillPaths profile)
+        {
+            var currentPreloads = PlayerSettings.GetPreloadedAssets();
+            if (!profile) return !currentPreloads.OfType<GameSkillPaths>().Any();
+            return currentPreloads.OfType<GameSkillPaths>().SequenceEqual(new[] { profile }) &&
+                currentPreloads.OfType<SGD_Settings>().SequenceEqual(profile.mccSettings ? new[] { profile.mccSettings } : Array.Empty<SGD_Settings>());
+        }
+
+        internal static void SyncBuildPreloadedAssets(GameSkillPaths profile)
+        {
+            if (!profile) return;
+            EditorBuildSettings.AddConfigObject(GameSkillPaths.SettingsKey, profile, true);
+            var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => !(o is GameSkillPaths) && !(o is SGD_Settings)).ToList();
+            if (profile.mccSettings)
+            {
+                EditorBuildSettings.AddConfigObject(SGD_Settings.CONFIG_NAME, profile.mccSettings, true);
+                preloaded.Add(profile.mccSettings);
+            }
+            else EditorBuildSettings.RemoveConfigObject(SGD_Settings.CONFIG_NAME);
+            preloaded.Add(profile);
+            PlayerSettings.SetPreloadedAssets(preloaded.ToArray());
         }
 
         internal static void Activate(GameSkillPaths profile)
@@ -49,11 +72,8 @@ namespace SoftKitty
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var previous = GameSkillPaths.Current;
             EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings previousData);
-            var currentPreloads = PlayerSettings.GetPreloadedAssets();
-            if (previous == profile && (!profile || previousData == profile.mccSettings &&
-                currentPreloads.OfType<GameSkillPaths>().SequenceEqual(new[] { profile }) &&
-                currentPreloads.OfType<SGD_Settings>().SequenceEqual(profile.mccSettings ? new[] { profile.mccSettings } : Array.Empty<SGD_Settings>()))) return;
-            var preloaded = currentPreloads.Where(o => !(o is GameSkillPaths)).ToList();
+            if (previous == profile && (!profile || previousData == profile.mccSettings) && HasMatchingPreloadedAssets(profile)) return;
+            var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => !(o is GameSkillPaths)).ToList();
             if (profile)
             {
                 EditorBuildSettings.AddConfigObject(GameSkillPaths.SettingsKey, profile, true);

@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SoftKitty
 {
@@ -517,11 +519,39 @@ namespace SoftKitty
                         else QueueSave(prefab);
                     }
                 }
+
+                for (int i = 0; i < SceneManager.sceneCount; i++)
+                {
+                    var loadedScene = SceneManager.GetSceneAt(i);
+                    if (!loadedScene.IsValid() || !loadedScene.isLoaded) continue;
+                    if (SyncSceneCombatDamages(loadedScene) && saveImmediately && !Application.isPlaying)
+                        EditorSceneManager.SaveScene(loadedScene);
+                }
             }
             finally
             {
                 syncing = false;
             }
+        }
+
+        private static bool SyncSceneCombatDamages(Scene scene)
+        {
+            bool changed = false;
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                foreach (var damage in root.GetComponentsInChildren<CombatDamage>(true))
+                {
+                    bool itemChanged = false;
+                    itemChanged |= SyncBinding(ref damage.ExhaustedPrefabBinding);
+                    itemChanged |= SyncBinding(ref damage.HitGroundEffectPrefabBinding);
+                    itemChanged |= SyncBinding(ref damage.HitTargetEffectPrefabBinding);
+                    if (!itemChanged) continue;
+                    EditorUtility.SetDirty(damage);
+                    changed = true;
+                }
+            }
+            if (changed) EditorSceneManager.MarkSceneDirty(scene);
+            return changed;
         }
 
         private static void MarkModified(UnityEngine.Object asset, bool saveImmediately)
@@ -571,8 +601,8 @@ namespace SoftKitty
                         errors.Add($"{ownerLabel} 引用的预制体已缺失或 GUID 不匹配（GUID: {binding.guid}，记录路径: {binding.path}）");
                         return;
                     }
-                    if (!IsValidRuntimePrefabPath(resolvedPath))
-                        errors.Add($"{ownerLabel} 引用的预制体不在顶层 Assets/Resources/ 下：{resolvedPath}");
+                    if (!IsValidRuntimePrefabPath(resolvedPath) || !string.Equals(binding.path, resolvedPath, StringComparison.Ordinal))
+                        errors.Add($"{ownerLabel} 引用的预制体不在顶层 Assets/Resources/ 下或路径未同步（记录: {binding.path}，实际: {resolvedPath}）");
                     return;
                 }
                 if (!IsValidRuntimePrefabPath(binding.path) || !AssetDatabase.LoadAssetAtPath<GameObject>(binding.path))
@@ -645,6 +675,15 @@ namespace SoftKitty
                 if (!db) continue;
                 foreach (var effect in db.overTimeEffects)
                 {
+                    if (effect != null && effect.iconLoadMethod != LoadMethod.DirectReference && !string.IsNullOrWhiteSpace(effect.iconPath))
+                    {
+                        string iconAssetPath = effect.iconPath.Replace('\\', '/');
+                        if (iconAssetPath.StartsWith("Resources/", StringComparison.OrdinalIgnoreCase))
+                            iconAssetPath = "Assets/" + iconAssetPath;
+                        if (!effect.TryGetIconAddress(out _) || !AssetDatabase.LoadAssetAtPath<Texture>(iconAssetPath))
+                            errors.Add($"{dbPath} · {effect.uid} · icon 使用了无效或缺失的贴图路径：{effect.iconPath}");
+                    }
+
                     var field = effect?.FindCustomField("vfx");
                     if (field == null) continue;
                     if (field.loadMethod == LoadMethod.DirectReference && field.value != null)
@@ -655,6 +694,68 @@ namespace SoftKitty
                     if (!string.IsNullOrEmpty(field.assetGuid) || !string.IsNullOrWhiteSpace(field.loadPath))
                         ValidateRuntimeBinding($"{dbPath} · {effect.uid} · vfx",
                             new SkillPrefabBinding { path = field.loadPath, guid = field.assetGuid });
+                }
+            }
+
+            foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }))
+            {
+                string prefabPath = AssetDatabase.GUIDToAssetPath(guid);
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+                if (!prefab) continue;
+                foreach (var damage in prefab.GetComponentsInChildren<CombatDamage>(true))
+                {
+                    string dmgLabel = $"{prefabPath} · {damage.name}";
+                    ValidateRuntimeBinding(dmgLabel + " · ExhaustedPrefab", damage.ExhaustedPrefabBinding);
+                    ValidateRuntimeBinding(dmgLabel + " · HitGroundEffectPrefab", damage.HitGroundEffectPrefabBinding);
+                    ValidateRuntimeBinding(dmgLabel + " · HitTargetEffectPrefab", damage.HitTargetEffectPrefabBinding);
+                }
+            }
+
+            void ValidateSceneCombatDamages(Scene scene, string scenePath)
+            {
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    foreach (var damage in root.GetComponentsInChildren<CombatDamage>(true))
+                    {
+                        string dmgLabel = $"{scenePath} · {damage.name}";
+                        ValidateRuntimeBinding(dmgLabel + " · ExhaustedPrefab", damage.ExhaustedPrefabBinding);
+                        ValidateRuntimeBinding(dmgLabel + " · HitGroundEffectPrefab", damage.HitGroundEffectPrefabBinding);
+                        ValidateRuntimeBinding(dmgLabel + " · HitTargetEffectPrefab", damage.HitTargetEffectPrefabBinding);
+                    }
+                }
+            }
+
+            var scenePathsToCheck = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var buildScene in EditorBuildSettings.scenes)
+                if (buildScene != null && buildScene.enabled && !string.IsNullOrEmpty(buildScene.path))
+                    scenePathsToCheck.Add(buildScene.path);
+            if (GameSkillPaths.Current && GameSkillPaths.Current.previewScene)
+            {
+                string previewPath = AssetDatabase.GetAssetPath(GameSkillPaths.Current.previewScene);
+                if (!string.IsNullOrEmpty(previewPath))
+                    scenePathsToCheck.Add(previewPath);
+            }
+
+            foreach (string scenePath in scenePathsToCheck)
+            {
+                if (!File.Exists(scenePath)) continue;
+                var existing = SceneManager.GetSceneByPath(scenePath);
+                if (existing.IsValid() && existing.isLoaded)
+                {
+                    ValidateSceneCombatDamages(existing, scenePath);
+                    continue;
+                }
+                if (EditorApplication.isPlayingOrWillChangePlaymode) continue;
+                var opened = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Additive);
+                try
+                {
+                    if (SyncSceneCombatDamages(opened))
+                        EditorSceneManager.SaveScene(opened);
+                    ValidateSceneCombatDamages(opened, scenePath);
+                }
+                finally
+                {
+                    EditorSceneManager.CloseScene(opened, true);
                 }
             }
 

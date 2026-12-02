@@ -14,6 +14,7 @@ namespace SoftKitty
     public sealed class NsLibSkillAssetLoader : AssetLoader
     {
         private readonly Dictionary<string, PreloadedAsset> preloadedAssets = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Object> sharedCustomFieldAssets = new(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyCollection<PreloadedAsset> PreloadedAssets => preloadedAssets.Values;
 
@@ -88,15 +89,91 @@ namespace SoftKitty
             manager.DestroyObjectFromPath(address);
         }
 
+        private static readonly HashSet<string> PresentationExtensions = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+        {
+            ".prefab", ".fbx", ".obj", ".dae",
+            ".png", ".jpg", ".jpeg", ".tga", ".psd", ".webp", ".exr", ".hdr", ".dds", ".bmp", ".gif", ".rendertexture", ".cubemap",
+            ".wav", ".mp3", ".ogg", ".aif", ".aiff", ".xm", ".mod", ".it", ".s3m",
+            ".mat", ".anim", ".controller", ".overridecontroller", ".shader", ".compute"
+        };
+
+        private static bool HasPresentationExtension(string address)
+        {
+            if (string.IsNullOrEmpty(address)) return false;
+            string ext = System.IO.Path.GetExtension(address);
+            return !string.IsNullOrEmpty(ext) && PresentationExtensions.Contains(ext);
+        }
+
+        internal T LoadSharedForCustomField<T>(string path, out bool blockedPresentation) where T : Object
+        {
+            blockedPresentation = false;
+            if (!SkillResourceAddresses.TryGetFileName(path, out var address)) return null;
+            if (HasPresentationExtension(address))
+            {
+                blockedPresentation = true;
+                return null;
+            }
+            if (!Application.isPlaying)
+            {
+                var editorAsset = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);
+                if (editorAsset && CustomField.IsPresentationType(editorAsset.GetType()))
+                {
+                    blockedPresentation = true;
+                    return null;
+                }
+                return editorAsset;
+            }
+
+            if (sharedCustomFieldAssets.TryGetValue(address, out var cached) && cached)
+            {
+                if (CustomField.IsPresentationType(cached.GetType()))
+                {
+                    blockedPresentation = true;
+                    return null;
+                }
+                return cached as T;
+            }
+
+            if (LoadPolicy<T>.CanReturnTextAsset)
+            {
+                var candidate = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);
+                if (!candidate) return null;
+                if (candidate is TextAsset) return candidate;
+                if (CustomField.IsPresentationType(candidate.GetType()))
+                {
+                    blockedPresentation = true;
+                    return null;
+                }
+            }
+
+            var loaded = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctRefAdd);
+            if (!loaded) return null;
+            if (CustomField.IsPresentationType(loaded.GetType()))
+            {
+                Release(loaded);
+                blockedPresentation = true;
+                return null;
+            }
+            sharedCustomFieldAssets[address] = loaded;
+            return loaded;
+        }
+
         private static void Release(Object asset)
         {
             if (asset && AssetCacheManager.Instance.FindOrgObjCache(asset) != null)
                 ResourceMgr.Instance.DestroyObject(asset);
         }
 
+        private void ReleaseSharedCustomFieldAssets()
+        {
+            foreach (var asset in sharedCustomFieldAssets.Values) Release(asset);
+            sharedCustomFieldAssets.Clear();
+        }
+
         public override void ReleaseAllLoadedAsset()
         {
             SkillTargetRule.ReleaseDefault(this);
+            ReleaseSharedCustomFieldAssets();
             ReleaseAllBundles(false);
             base.ReleaseAllLoadedAsset();
         }

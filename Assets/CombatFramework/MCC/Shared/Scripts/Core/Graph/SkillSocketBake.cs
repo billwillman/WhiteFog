@@ -108,13 +108,21 @@ namespace SoftKitty
                 if (item.useStateClock)
                 {
                     var animator = actor.SkillAnimator;
-                    if (!animator || !animator.runtimeAnimatorController) continue;
-                    int index = animator.GetLayerIndex(item.layer);
-                    if (index < 0) continue;
-                    var info = animator.GetCurrentAnimatorStateInfo(index);
-                    if (!info.IsName(item.statePath)) continue;
-                    time = info.normalizedTime * item.duration;
-                    speed = animator.speed * info.speed * info.speedMultiplier;
+                    if (!animator || !animator.runtimeAnimatorController)
+                    {
+                        if (!GameSkillPaths.UseAsyncPresentation) continue;
+                        time = Time.time - played.started;
+                        if (!item.loop && time > item.duration) continue;
+                    }
+                    else
+                    {
+                        int index = animator.GetLayerIndex(item.layer);
+                        if (index < 0) continue;
+                        var info = animator.GetCurrentAnimatorStateInfo(index);
+                        if (!info.IsName(item.statePath)) continue;
+                        time = info.normalizedTime * item.duration;
+                        speed = animator.speed * info.speed * info.speedMultiplier;
+                    }
                 }
                 else time = item.useMotionClock ? Time.time - played.started : item.start;
                 if (item.useMotionClock && !item.useStateClock && !item.loop && time > item.duration) return false;

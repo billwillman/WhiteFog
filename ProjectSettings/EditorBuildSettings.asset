@@ -13,8 +13,8 @@ EditorBuildSettings:
     guid: 205658f27c534b82acb3ab83a73ad549
   m_BuildProfiles: []
   m_configObjects:
-    com.softkitty.skillworkbench.content: {fileID: 11400000, guid: 828a07ffcc93435b8dc05c34b5b7ae50, type: 2}
     com.SoftKitty.settings: {fileID: 11400000, guid: 167271498f7b6ec469c40c692f3aff46, type: 2}
+    com.softkitty.skillworkbench.content: {fileID: 11400000, guid: 828a07ffcc93435b8dc05c34b5b7ae50, type: 2}
   m_SlimFeaturesWeixinMiniGame:
     ACLDecompression: 0
     AllocateOverhead: 1
@@ -22,6 +22,7 @@ EditorBuildSettings:
     DecompressDXT: 0
     DecompressETC: 1
     FreeTypeSfntPng: 1
+    JobWorker: 2
     LightProbe: 2
     RootMotion: 0
     UseStringInternPool: 2

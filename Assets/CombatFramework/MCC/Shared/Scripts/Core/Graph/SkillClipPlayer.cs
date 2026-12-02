@@ -12,13 +12,20 @@ namespace SoftKitty
         private GraphRuntimeState cast;
         private Animator target;
 
-        public void Play(Animator animator, AnimationClip clip, GraphRuntimeState owner)
+        public double CurrentTime => playback.IsValid() ? motion.GetTime() : 0d;
+
+        public void Play(Animator animator, AnimationClip clip, GraphRuntimeState owner, double initialTime = 0d)
         {
             StopClip();
             target = animator;
             cast = owner;
             motion = AnimationPlayableUtilities.PlayClip(animator, clip, out playback);
             motion.SetDuration(clip.length);
+            if (initialTime > 0d)
+            {
+                motion.SetTime(initialTime);
+                playback.Evaluate(0f);
+            }
             enabled = true;
         }
 

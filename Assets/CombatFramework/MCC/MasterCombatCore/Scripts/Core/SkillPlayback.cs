@@ -164,6 +164,7 @@ namespace SoftKitty
                 loader.LoadMaterialAsync(TraceMaterialAddress, line);
             else
                 loader.LoadMaterial(line, TraceMaterialAddress);
+            line.enabled = line.sharedMaterial != null;
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", color);
             line.SetPropertyBlock(properties);
@@ -196,6 +197,7 @@ namespace SoftKitty
             line.SetPositions(shape);
             for (float t = 0; t < seconds; t += Time.deltaTime)
             {
+                if (!line.enabled && line.sharedMaterial) line.enabled = true;
                 line.transform.position = SignalPosition(owner.Actor, point, shield);
                 line.transform.localScale = Vector3.one * (shield ? 1 : .65f + t / seconds);
                 if (shield) line.transform.rotation = Quaternion.Euler(0, t * 170, 0);
@@ -259,6 +261,7 @@ namespace SoftKitty
                     var facing = direction.sqrMagnitude > .000001f ? Quaternion.LookRotation(direction) : line.transform.rotation;
                     contact = hitBox.Contact(query, point, next, facing, time, nextTime, out var hitPoint);
                     point = contact ? hitPoint : next;
+                    if (!line.enabled && line.sharedMaterial) line.enabled = true;
                     line.transform.SetPositionAndRotation(point, facing);
                     if (style != Style.Sword && style != Style.Projectile)
                         line.transform.Rotate(Vector3.up, nextTime * 260, Space.Self);

@@ -97,6 +97,9 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         bool hasEnemyModel = original && original.previewEnemyBinding != null && original.previewEnemyBinding.HasValue;
         SelectOpponent(hasEnemyModel ? original.previewEnemyBinding : null);
         Camera.main.orthographicSize = Mathf.Max(hasEnemyModel ? 5.9f : 3.75f, distance * .32f + 2.3f);
+        while ((hero && hero.IsModelLoading) || (enemy && enemy.IsModelLoading))
+            yield return null;
+        if (!hero || !enemy || hero.mData == null || enemy.mData == null) yield break;
         hero.UpdateData();
         enemy.UpdateData();
         Physics.SyncTransforms();
@@ -220,7 +223,15 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         if (!int.TryParse(sourceId, out var id)) return;
         var skill = System.Array.Find(skills, item => item && item.sourceId == id);
         if (!skill || hero.mData == null || enemy.mData == null) return;
+        StartCoroutine(CastWhenReady(skill, sourceId));
+    }
+
+    private IEnumerator CastWhenReady(OriginalSkillGraph skill, string sourceId)
+    {
         SelectOpponent(skill.previewEnemyBinding);
+        while ((hero && hero.IsModelLoading) || (enemy && enemy.IsModelLoading))
+            yield return null;
+        if (!skill || !hero || !enemy || hero.mData == null || enemy.mData == null) yield break;
         var caster = skill.previewAsOpponent ? enemy : hero;
         var target = skill.previewAsOpponent ? hero : enemy;
         // Encounter previews repeat. Restore the dummy before the next cast so it stays targetable.
@@ -230,7 +241,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         damage.PhysicsDetection = false;
         damage.mGraph = skill;
         damage.Init();
-        if (!damage.inited) { Destroy(go); return; }
+        if (!damage.inited) { Destroy(go); yield break; }
         var playback = SkillPlayback.On(damage);
         float last = 0;
         foreach (var action in skill.RootSet.Actions) last = Mathf.Max(last, action.WaitTime);

@@ -24,6 +24,7 @@ namespace WhiteFog.Tests
                 .FirstOrDefault(snap => snap && snap.settings?.prefabBinding?.HasValue == true && snap.settings?.trailBinding?.HasValue == true);
             if (!shot) throw new InvalidOperationException("The test skill needs a projectile with both a flight effect and a trail.");
 
+            VerifyPreloadedAssetsCheck(profile);
             VerifyAudioEditorPipeline();
             VerifyPrefabEditorPipeline();
             VerifyZeroPresentationDependencies();
@@ -53,6 +54,7 @@ namespace WhiteFog.Tests
             string meleeSkillPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionMelee.asset");
             string meleeClipPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionMeleeSlash.anim");
             string meleeRigPath = AssetDatabase.GenerateUniqueAssetPath("Assets/SkillRegressionMeleeRig.prefab");
+            string modelRigPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionModelRig.prefab");
             string hitSound = AssetDatabase.GUIDToAssetPath("52040f88281710544afda0111f66a70c");
             string sourcePrefabA = shot.settings.prefabBinding.path;
             string sourcePrefabB = shot.settings.trailBinding.path;
@@ -74,6 +76,16 @@ namespace WhiteFog.Tests
                 rigBox.enabled = false;
                 rigBox.size = new Vector3(2f, 2f, 4f);
                 var rigPrefab = PrefabUtility.SaveAsPrefabAsset(rigObj, meleeRigPath);
+
+                var meshChild = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                meshChild.name = "BodyMesh";
+                meshChild.transform.SetParent(rigObj.transform, false);
+                var traceMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Resources/表现资源/Common/MccSkillTrace.mat");
+                if (traceMat && meshChild.TryGetComponent<MeshRenderer>(out var meshRenderer))
+                    meshRenderer.sharedMaterial = traceMat;
+                var meshCol = meshChild.GetComponent<Collider>();
+                if (meshCol) UnityEngine.Object.DestroyImmediate(meshCol);
+                PrefabUtility.SaveAsPrefabAsset(rigObj, modelRigPath);
                 UnityEngine.Object.DestroyImmediate(rigObj);
 
                 var slashClip = new AnimationClip { name = "MeleeSlash" };
@@ -110,6 +122,9 @@ namespace WhiteFog.Tests
                 AssetDatabase.SaveAssets();
 
                 test.meleeSkill = melee;
+                test.slashClip = slashClip;
+                test.modelRigPath = modelRigPath;
+                test.modelRigGuid = AssetDatabase.AssetPathToGUID(modelRigPath);
                 test.soundAddress = soundPath;
                 test.lateSoundAddress = lateSoundPath;
                 test.residuePrefabAPath = prefabAPath;
@@ -139,6 +154,28 @@ namespace WhiteFog.Tests
                 AssetDatabase.DeleteAsset(meleeSkillPath);
                 AssetDatabase.DeleteAsset(meleeClipPath);
                 AssetDatabase.DeleteAsset(meleeRigPath);
+                AssetDatabase.DeleteAsset(modelRigPath);
+            }
+        }
+
+        private static void VerifyPreloadedAssetsCheck(GameSkillPaths profile)
+        {
+            var originalPreloads = PlayerSettings.GetPreloadedAssets();
+            try
+            {
+                var stripped = originalPreloads.Where(o => !(o is GameSkillPaths)).ToArray();
+                PlayerSettings.SetPreloadedAssets(stripped);
+                if (GameSkillContentEditor.HasMatchingPreloadedAssets(profile))
+                    throw new InvalidOperationException("HasMatchingPreloadedAssets did not detect missing GameSkillPaths in PreloadedAssets.");
+                NsLibSkillResourceBuild.CheckPreloadedConfiguration();
+                if (!GameSkillContentEditor.HasMatchingPreloadedAssets(profile))
+                    throw new InvalidOperationException("NsLibSkillResourceBuild.CheckPreloadedConfiguration failed to restore GameSkillPaths into PreloadedAssets.");
+                Debug.Log("PRELOADED_ASSETS_BUILD_CHECK PASS");
+            }
+            finally
+            {
+                if (!GameSkillContentEditor.HasMatchingPreloadedAssets(profile))
+                    PlayerSettings.SetPreloadedAssets(originalPreloads);
             }
         }
 

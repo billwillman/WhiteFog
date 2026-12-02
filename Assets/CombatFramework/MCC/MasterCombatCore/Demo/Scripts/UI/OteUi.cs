@@ -33,10 +33,12 @@ namespace SoftKitty.MasterCombatCore.Demo
             {
                 iconOwner.OnDestroyObj(icon);
                 iconOwner.ClearMainTexture(icon);
+                icon.enabled = false;
             }
             else if (icon)
             {
                 icon.texture = null;
+                icon.enabled = false;
             }
         }
 
@@ -47,6 +49,7 @@ namespace SoftKitty.MasterCombatCore.Demo
             if (_setting.iconLoadMethod == LoadMethod.DirectReference)
             {
                 icon.texture = _setting.directRefIcon;
+                icon.enabled = icon.texture != null;
                 return;
             }
 
@@ -59,10 +62,12 @@ namespace SoftKitty.MasterCombatCore.Demo
                     {
                         if (!loader.LoadTextureAsync(address, icon))
                             loader.OnDestroyObj(icon);
+                        icon.enabled = icon.texture != null;
                     }
                     else
                     {
                         loader.LoadMainTexture(icon, address);
+                        icon.enabled = icon.texture != null;
                     }
                 }
                 else if (!string.IsNullOrWhiteSpace(_setting.iconPath))
@@ -73,6 +78,7 @@ namespace SoftKitty.MasterCombatCore.Demo
             }
 
             icon.texture = _setting.icon;
+            icon.enabled = icon.texture != null;
         }
 
         public void Init(OverTimeEffectData _oteData)
@@ -110,6 +116,8 @@ namespace SoftKitty.MasterCombatCore.Demo
         private void Update()
         {
             if (!inited) return;
+            if (icon && icon.enabled != (icon.texture != null))
+                icon.enabled = icon.texture != null;
             timeMask.fillAmount = Mathf.MoveTowards(timeMask.fillAmount, targetFill, Time.deltaTime/ duration);
         }
 

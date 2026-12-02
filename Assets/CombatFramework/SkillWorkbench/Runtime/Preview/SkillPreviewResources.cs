@@ -5,10 +5,29 @@ namespace SoftKitty
     [DefaultExecutionOrder(-10000)]
     public sealed class SkillPreviewResources : MonoBehaviour
     {
-        private static bool loadingOrLoaded;
+        public enum ConfigLoadState
+        {
+            Uninitialized = 0,
+            Loading = 1,
+            Ready = 2,
+        }
+
+        [AddComponentMenu("")]
+        private sealed class WebConfigCoroutineHost : MonoBehaviour { }
+
+        private static ConfigLoadState state;
+        private static WebConfigCoroutineHost webHost;
+
+        public static ConfigLoadState State => state;
+        public static bool IsReady => state == ConfigLoadState.Ready;
+        public static bool IsLoading => state == ConfigLoadState.Loading;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetSession() => loadingOrLoaded = false;
+        private static void ResetSession()
+        {
+            state = ConfigLoadState.Uninitialized;
+            webHost = null;
+        }
 
         private void Awake() => EnsureInitialized();
 
@@ -16,25 +35,55 @@ namespace SoftKitty
         {
             ResourceManagerFramePump.EnsureRunning();
             var manager = ResourceMgr.Instance;
-            if (loadingOrLoaded) return;
+            if (state == ConfigLoadState.Loading || state == ConfigLoadState.Ready) return;
+
+            if (!(manager.AssetLoader is NsLib.ResMgr.AssetLoader abLoader) || abLoader.LoadConfigProcess >= 1f)
+            {
+                state = ConfigLoadState.Ready;
+                return;
+            }
+
 #if UNITY_EDITOR || UNITY_STANDALONE
             const string index = "AssetBundles.xml";
             string packaged = System.IO.Path.Combine(WWWFileLoadTask.GetStreamingAssetsPath(true, true), index);
             string downloaded = System.IO.Path.Combine(Utils.FilePathMgr.Instance.WritePath, index);
             if (!System.IO.File.Exists(downloaded) && !System.IO.File.Exists(packaged))
             {
-                loadingOrLoaded = true;
+                state = ConfigLoadState.Ready;
                 Debug.Log($"[技能资源] 未部署 AB 索引，使用 Resources 和场景绑定资源。索引位置：{downloaded} 或 {packaged}");
                 return;
             }
 #endif
-            loadingOrLoaded = true;
-            manager.LoadConfigs(ok =>
+            state = ConfigLoadState.Loading;
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+            var host = GetOrCreateWebHost();
+            if (!host)
             {
-                loadingOrLoaded = ok;
-                if (ok) Debug.Log("[技能 Preview] 已加载 AB 资源索引。");
-                else Debug.LogWarning("[技能 Preview] AB 资源索引加载失败，请检查资源包；场景绑定资源仍可试放。");
-            });
+                state = ConfigLoadState.Uninitialized;
+                Debug.LogWarning("[技能 Preview] 无法创建小游戏 AB 索引加载协程宿主。");
+                return;
+            }
+            manager.WebLoadConfigs(OnConfigsLoaded, host);
+#else
+            manager.LoadConfigs(OnConfigsLoaded);
+#endif
+        }
+
+        private static void OnConfigsLoaded(bool ok)
+        {
+            state = ok ? ConfigLoadState.Ready : ConfigLoadState.Uninitialized;
+            if (ok) Debug.Log("[技能 Preview] 已加载 AB 资源索引。");
+            else Debug.LogWarning("[技能 Preview] AB 资源索引加载失败，请检查资源包；场景绑定资源仍可试放。");
+        }
+
+        private static WebConfigCoroutineHost GetOrCreateWebHost()
+        {
+            if (!Application.isPlaying) return null;
+            if (webHost) return webHost;
+            var go = new GameObject("SkillConfigLoaderHost") { hideFlags = HideFlags.HideInHierarchy | HideFlags.DontSave };
+            DontDestroyOnLoad(go);
+            webHost = go.AddComponent<WebConfigCoroutineHost>();
+            return webHost;
         }
     }
 }

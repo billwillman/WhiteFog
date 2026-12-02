@@ -57,6 +57,7 @@ namespace SoftKitty
         [SerializeField] private TrialRole friendlyTrial = new TrialRole(), enemyTrial = new TrialRole();
         private string trialOpening;
         private string activeTrialModelPath = "";
+        private int quickPreviewLoadToken;
 
         private SkillLibraryCharacter TrialCharacter(bool enemy)
         {
