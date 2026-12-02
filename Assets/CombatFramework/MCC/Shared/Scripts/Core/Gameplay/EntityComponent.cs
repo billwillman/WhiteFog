@@ -14,10 +14,183 @@ namespace SoftKitty
         // Also callable from animation events and gameplay state transitions.
         public void InterruptCast()
         {
+            ClearPendingMotion();
             mData?.InterruptCast();
         }
 
+        private struct PendingMotion
+        {
+            public SkillMotion binding;
+            public GraphRuntimeState cast;
+            public ulong unitRuntimeId;
+            public double startedAt;
+            public string contextLabel;
+        }
+
         private Animator skillAnimator;
+        private BaseResLoaderAsyncMono resourceLoader;
+        private SkillOwnedPrefabSlot modelSlot;
+        private bool hasPendingMotion;
+        private PendingMotion pendingMotion;
+
+        public BaseResLoaderAsyncMono ResourceLoader =>
+            resourceLoader ? resourceLoader : (resourceLoader = GetComponent<BaseResLoaderAsyncMono>());
+
+        public GameObject ActiveModelInstance => modelSlot ? modelSlot.Instance : null;
+        public bool IsModelLoading => modelSlot && modelSlot.IsLoading;
+        internal bool HasPendingMotion => hasPendingMotion;
+
+        public void ClearPendingMotion()
+        {
+            hasPendingMotion = false;
+            pendingMotion = default;
+        }
+
+        public bool PlaySkillMotion(SkillMotion binding, GraphRuntimeState cast, out string error, string contextLabel = null)
+        {
+            if (binding == null)
+            {
+                error = "未配置角色动作";
+                return false;
+            }
+            var animator = SkillAnimator;
+            if (!animator && IsModelLoading)
+            {
+                error = binding.CheckConfigOnly();
+                if (error != null || cast.CastInterrupted) return false;
+                hasPendingMotion = true;
+                pendingMotion = new PendingMotion
+                {
+                    binding = binding.Copy(),
+                    cast = cast,
+                    unitRuntimeId = mData != null ? mData.RuntimeId : 0UL,
+                    startedAt = CombatClock.Now(),
+                    contextLabel = contextLabel,
+                };
+                return true;
+            }
+
+            ClearPendingMotion();
+            return binding.Play(animator, cast, out error);
+        }
+
+        private void ReplayPendingMotion()
+        {
+            if (!hasPendingMotion) return;
+            var pending = pendingMotion;
+            ClearPendingMotion();
+
+            if (pending.binding == null || pending.cast.CastInterrupted)
+                return;
+            if (pending.unitRuntimeId != 0UL && (mData == null || mData.RuntimeId != pending.unitRuntimeId))
+                return;
+
+            var animator = SkillAnimator;
+            if (!animator) return;
+
+            double elapsed = System.Math.Max(0d, CombatClock.Now() - pending.startedAt);
+            if (!pending.binding.PlayAtTime(animator, pending.cast, elapsed, out var error) && error != null)
+            {
+                string prefix = !string.IsNullOrEmpty(pending.contextLabel) ? pending.contextLabel + " · " : "";
+                Debug.LogWarning(prefix + error, this);
+            }
+        }
+
+        public SkillOwnedPrefabSlot LoadModelPrefab(
+            SkillPrefabBinding binding,
+            string slotName = "角色外观",
+            System.Action<GameObject> onLoaded = null,
+            float loadingTimeoutSeconds = 30f,
+            System.Action onFailed = null)
+        {
+            ClearModelPrefab();
+            if (binding == null || !binding.TryGetAddress(out string address))
+            {
+                onFailed?.Invoke();
+                return null;
+            }
+
+            var selfHandle = new SkillEntityHandle(this);
+            bool callbackInvoked = false;
+            var createdSlot = SkillOwnedPrefabSlot.Create(
+                ResourceLoader,
+                transform,
+                slotName,
+                address,
+                CombatClock.Now(),
+                timed: false,
+                applyCatchUp: false,
+                onSpawned: instance =>
+                {
+                    callbackInvoked = true;
+                    var actor = selfHandle.Actor
+                        ? selfHandle.Actor
+                        : (instance ? instance.GetComponentInParent<EntityComponent>() : null);
+                    if (actor)
+                    {
+                        if (instance && !instance.activeSelf)
+                            instance.SetActive(true);
+                        if (!actor.modelSlot && instance)
+                            actor.modelSlot = instance.GetComponentInParent<SkillOwnedPrefabSlot>();
+                        actor.skillAnimator = null;
+                        actor.RebindBoneSlots();
+                        if (actor.TryGetComponent<UnitFlash>(out var flash))
+                            flash.RefreshPendingRenderers();
+                        actor.ReplayPendingMotion();
+                    }
+                    onLoaded?.Invoke(instance);
+                },
+                loadingTimeoutSeconds: loadingTimeoutSeconds,
+                trackTemporary: false,
+                onFailed: () =>
+                {
+                    callbackInvoked = true;
+                    var actor = selfHandle.Actor;
+                    if (actor && actor.modelSlot && actor.modelSlot.IsDisposed)
+                        actor.modelSlot = null;
+                    onFailed?.Invoke();
+                });
+            if (!callbackInvoked)
+                modelSlot = createdSlot;
+            return modelSlot;
+        }
+
+        private void RebindBoneSlots()
+        {
+            var anim = SkillAnimator;
+            foreach (var childSlot in GetComponentsInChildren<SkillOwnedPrefabSlot>(true))
+            {
+                if (!childSlot || childSlot == modelSlot) continue;
+                if (childSlot.AttachedHumanBone.HasValue)
+                {
+                    var humanAnchor = anim && anim.avatar && anim.isHuman
+                        ? anim.GetBoneTransform(childSlot.AttachedHumanBone.Value)
+                        : null;
+                    if (humanAnchor && childSlot.transform.parent != humanAnchor)
+                    {
+                        childSlot.transform.SetParent(humanAnchor, false);
+                        childSlot.transform.localPosition = Vector3.zero;
+                        childSlot.transform.localRotation = Quaternion.identity;
+                    }
+                    continue;
+                }
+                if (childSlot.AttachedBoneName == null) continue;
+                var anchor = OriginalSkillVisualAction.Anchor(this, childSlot.AttachedBoneName);
+                if (!anchor || childSlot.transform.parent == anchor) continue;
+                childSlot.transform.SetParent(anchor, false);
+                childSlot.transform.position = OriginalSkillVisualAction.CuePoint(this, anchor, childSlot.AttachedBoneName);
+                childSlot.transform.rotation = anchor.rotation;
+            }
+        }
+
+        public void ClearModelPrefab()
+        {
+            ClearPendingMotion();
+            if (!modelSlot) return;
+            modelSlot.DisposeSlot();
+            modelSlot = null;
+            skillAnimator = null;
+        }
 
         public Animator SkillAnimator
         {
@@ -168,6 +341,7 @@ namespace SoftKitty
         #region MonoBehaviour
         public virtual void OnDestroy()
         {
+            ClearPendingMotion();
             GameManager.RemoveEntityInstance(uid, this);
         }
         public virtual void Awake()

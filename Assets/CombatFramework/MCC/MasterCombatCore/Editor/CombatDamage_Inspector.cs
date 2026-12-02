@@ -978,32 +978,32 @@ namespace SoftKitty
 
                     using (new SkillFieldHelp.Row("存活时长", "从发射开始算起的最长存活秒数，时间到达后投射物被回收。"))
                         EditorUtils.FloatSlider(ref myTarget.ProjectileLife, 0.5F, 30F, EditorUtils.TextHint("Lifetime:", "Lifetime in seconds. The projectile is destroyed when time expires."), "sec", 30, 170);
-                    EditorUtils.Pre(EditorUtils.TextHint("Exhausted Prefab (Optional):", "Prefab instantiated when the projectile lifetime expires."), 50,170);
-                    GUI.backgroundColor = EditorUtils._black;
-                    myTarget.ExhaustedPrefab = (GameObject)EditorGUILayout.ObjectField(myTarget.ExhaustedPrefab, typeof(GameObject),true );
-                    SkillFieldHelp.Button("耗尽特效", "选择存活时间结束时，在投射物当前位置生成的特效。");
-                    EditorUtils.ResetColor();
-                    EditorUtils.End(20);
+                    DrawDamageEffectBinding(
+                        myTarget,
+                        "耗尽特效 (Exhausted Prefab)",
+                        "选择存活时间结束时，在投射物当前位置生成的特效。",
+                        ref myTarget.ExhaustedPrefabBinding,
+                        ref myTarget.ExhaustedDuration);
                     using (new SkillFieldHelp.Row("碰到地面时销毁", "启用后，判定为地面碰撞时结束并销毁投射物。"))
                         EditorUtils.Toggle(ref myTarget.DestroyOnHitGround, EditorUtils.TextHint("Destroy when hit ground:", "Destroy the projectile when it hits the ground."), 30, 170);
                     if (myTarget.DestroyOnHitGround) {
-                        EditorUtils.Pre(EditorUtils.TextHint("Hit Ground Prefab (Optional):", "Prefab instantiated when the projectile hits the ground."), 50, 170);
-                        GUI.backgroundColor = EditorUtils._black;
-                        myTarget.HitGroundEffectPrefab = (GameObject)EditorGUILayout.ObjectField(myTarget.HitGroundEffectPrefab, typeof(GameObject), true);
-                        SkillFieldHelp.Button("地面命中特效", "选择碰到地面时在碰撞点生成的特效预制体。");
-                        EditorUtils.ResetColor();
-                        EditorUtils.End(20);
+                        DrawDamageEffectBinding(
+                            myTarget,
+                            "地面命中特效 (Hit Ground Prefab)",
+                            "选择碰到地面时在碰撞点生成的特效预制体。",
+                            ref myTarget.HitGroundEffectPrefabBinding,
+                            ref myTarget.HitGroundDuration);
                     }
                     using (new SkillFieldHelp.Row("命中实体时销毁", "启用后，投射物击中有效目标时结束飞行并销毁。"))
                         EditorUtils.Toggle(ref myTarget.DestroyOnHitTarget, EditorUtils.TextHint("Destroy when hit enemy:", "Destroy the projectile when it hits the enemy."), 30, 170);
                     if (myTarget.DestroyOnHitTarget)
                     {
-                        EditorUtils.Pre(EditorUtils.TextHint("Hit Enemy Prefab (Optional):", "Prefab instantiated when the projectile hits the enemy."), 50, 170);
-                        GUI.backgroundColor = EditorUtils._black;
-                        myTarget.HitTargetEffectPrefab = (GameObject)EditorGUILayout.ObjectField(myTarget.HitTargetEffectPrefab, typeof(GameObject), true);
-                        SkillFieldHelp.Button("实体命中特效", "选择投射物命中有效实体时生成的特效预制体。");
-                        EditorUtils.ResetColor();
-                        EditorUtils.End(20);
+                        DrawDamageEffectBinding(
+                            myTarget,
+                            "实体命中特效 (Hit Enemy Prefab)",
+                            "选择投射物命中有效实体时生成的特效预制体。",
+                            ref myTarget.HitTargetEffectPrefabBinding,
+                            ref myTarget.HitTargetDuration);
                     }
                     using (new SkillFieldHelp.Row("自动寻敌", "飞行时搜索附近目标，并根据追踪设置调整飞行方向。"))
                         EditorUtils.Toggle(ref myTarget.AutoSeekingTarget, EditorUtils.TextHint("Auto-seeking Targets:", "Whether the projectile automatically seeks targets while in flight."), 30, 170);
@@ -1025,6 +1025,40 @@ namespace SoftKitty
             EditorGUILayout.Separator();
             EditorUtils.Document("master-combat-core/damage-component/combat-damage");
             if(GUI.changed) UnityEditor.EditorUtility.SetDirty(myTarget);
+        }
+
+        private static void DrawDamageEffectBinding(
+            CombatDamage owner,
+            string label,
+            string help,
+            ref SkillPrefabBinding binding,
+            ref float duration)
+        {
+            using (new EditorGUI.IndentLevelScope(2))
+            {
+                var nextBinding = SkillPrefabField.Draw(label, binding, help, out bool prefabChanged, out var pickedPrefab);
+                if (prefabChanged)
+                {
+                    Undo.RecordObject(owner, "修改伤害组件特效");
+                    binding = nextBinding;
+                    duration = SkillPrefabField.DefaultDuration(pickedPrefab);
+                    EditorUtility.SetDirty(owner);
+                }
+                if ((binding != null && binding.HasValue) || duration > 0f)
+                {
+                    float nextDuration = SkillPrefabField.DrawDurationWithReset(
+                        label + " 辅助时间（秒）",
+                        duration,
+                        binding,
+                        "拖入特效时自动计算默认销毁时长，可手动调整；点击右侧「重置辅助时间」可按当前特效 Prefab 重新计算。");
+                    if (!Mathf.Approximately(nextDuration, duration))
+                    {
+                        Undo.RecordObject(owner, "修改伤害组件特效辅助时间");
+                        duration = nextDuration;
+                        EditorUtility.SetDirty(owner);
+                    }
+                }
+            }
         }
 
         private int GetDynamicFloatIndex(CombatDamage _script,string _uid) {

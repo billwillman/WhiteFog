@@ -82,8 +82,9 @@ namespace WhiteFog.Tests
                 var motion = SkillWorkbench.AddConfiguredAction(melee.RootSet, "Animation", 0, 0);
                 motion.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = clip };
                 var window = SkillWorkbench.AddConfiguredAction(melee.RootSet, "BoneHitbox", 0, .1f);
-                window.boneHitbox = new SkillBoneHitbox { prefab = rig, box = rig.GetComponentInChildren<BoxCollider>(), seconds = .8f };
-                window.socketBake = new SkillSocketBake { enabled = true, referenceRig = rig, rate = 5 };
+                window.boneHitbox = new SkillBoneHitbox { seconds = .8f };
+                SkillPrefabField.ConfigureBoneHitbox(window.boneHitbox, rig, rig.GetComponentInChildren<BoxCollider>());
+                window.socketBake = new SkillSocketBake { enabled = true, referenceRigBinding = SkillPrefabField.FromPrefab(rig, requireResources: false), rate = 5 };
                 Bake(melee, window);
                 var track = window.socketBake.tracks.Single();
                 Require(track.samples.Length == 5 && Mathf.Abs(track.Read(.1f).position.x + 1.6f) < .001f &&
@@ -228,7 +229,7 @@ namespace WhiteFog.Tests
                 var hit = melee.RootSet.Actions.Single(a=>a.ClassName=="BoneHitbox");
                 var visual = hero.SkillAnimator.gameObject;
                 visual.SetActive(false);
-                var instance = Object.Instantiate(hit.boneHitbox.prefab,hero.transform,false);
+                var instance = Object.Instantiate(SkillPrefabField.Resolve(hit.boneHitbox.prefabBinding),hero.transform,false);
                 hero.transform.rotation = Quaternion.identity;
                 enemy.SetPosition(hero.transform.position + Vector3.forward * 2,false);
                 Physics.SyncTransforms();

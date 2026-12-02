@@ -15,4 +15,6 @@ MonoBehaviour:
   camp: 1
   entityUid: GoldenJadeRabbit
   defaultForPreview: 0
-  enemyPreviewModel: {fileID: 8447129661785946667, guid: a41524e454a183f42bb3ca841f8e176e, type: 3}
+  enemyPreviewModelBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u91D1\u83B2\u7389\u5154-\u666E\u653B/\u6A21\u578B/\u91D1\u83B2\u7389\u5154.prefab"
+    guid: a41524e454a183f42bb3ca841f8e176e

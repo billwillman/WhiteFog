@@ -64,11 +64,20 @@ namespace SoftKitty
             Init();
         }
 
-        private static void PlayButtonSound(string address)
+        private void PlayButtonSound(string address)
         {
             if (string.IsNullOrWhiteSpace(address)) return;
-            var clip = CustomField.ReadVisual<AudioClip>(address);
-            if (!clip && !address.Contains("/")) clip = Resources.Load<AudioClip>("Sounds/" + address);
+            if (SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader)
+            {
+                if (SkillResourceAddresses.TryGetFileName(address, out string resolved))
+                    SkillSoundPlayback.Play2D(gameObject.scene, resolved, CombatClock.Now(), 0f, 1f);
+                else
+                    Debug.LogWarning($"[HoverEffect] 按钮音效地址必须位于顶层 Resources 且带扩展名：{address}", this);
+                return;
+            }
+
+            var clip = AssetLoader.instance.LoadResource<AudioClip>(address);
+            if (!clip && !address.Contains("/")) clip = AssetLoader.instance.LoadResource<AudioClip>("Sounds/" + address);
             SoundManager.Play2D(clip);
         }
 

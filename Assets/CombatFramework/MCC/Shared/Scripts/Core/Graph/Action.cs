@@ -35,6 +35,8 @@ namespace SoftKitty
         [SerializeReference] public SkillProjectile projectileOverrides;
 
         [SerializeReference] public OriginalSkillGraph.EffectCue visualEffect;
+        [SerializeReference] public SkillAudioBinding audioBinding;
+        [SerializeReference] public SkillPrefabBinding prefabBinding;
 
        
         public Action()
@@ -95,6 +97,8 @@ namespace SoftKitty
             projectileOverrides = _source.projectileOverrides?.Copy();
             requiresProjectileSnap = _source.requiresProjectileSnap;
             visualEffect = _source.visualEffect?.Copy();
+            audioBinding = _source.audioBinding?.Copy();
+            prefabBinding = _source.prefabBinding?.Copy();
         }
 
         public bool OverridesProjectileField(SkillProjectile.Field field) =>

@@ -9,6 +9,9 @@ namespace SoftKitty
     public class HintManager : MonoBehaviour
     {
         #region Variables
+        private const string DefaultKey = "逻辑资源/Common/SoftKittyShared/HintManager";
+        private static string DefaultPath(AssetLoader owner) =>
+            owner is NsLibSkillAssetLoader ? "Resources/" + DefaultKey + ".prefab" : DefaultKey;
         private static HintManager instance;
         public RectTransform Rect;
         public Text TextContent;
@@ -18,6 +21,11 @@ namespace SoftKitty
         #endregion
 
         #region Internal Methods
+        private void OnDestroy()
+        {
+            if (instance == this) instance = null;
+        }
+
         public void _showHint(string _text, HintText _hintScript)
         {
             TextContent.text = _text;
@@ -69,9 +77,22 @@ namespace SoftKitty
         {
             if (instance == null)
             {
-                var prefab = Resources.Load<GameObject>("逻辑资源/Common/SoftKittyShared/HintManager");
+                var owner = AssetLoader.instance;
+                string address = DefaultPath(owner);
+                var prefab = owner.LoadResource<GameObject>(address);
                 if (!prefab) return;
-                var newObj = Instantiate(prefab, _hintScript.GetComponentInParent<CanvasScaler>().transform);
+                GameObject newObj;
+                if (owner is NsLibSkillAssetLoader)
+                {
+                    newObj = ResourceMgr.Instance.InstantiateGameObj(prefab);
+                    owner.ReleaseAsset(address);
+                }
+                else
+                {
+                    newObj = Instantiate(prefab);
+                }
+                if (!newObj) return;
+                newObj.transform.SetParent(_hintScript.GetComponentInParent<CanvasScaler>().transform, false);
                 newObj.transform.SetAsLastSibling();
                 newObj.transform.localPosition = Vector3.zero;
                 newObj.transform.localScale = Vector3.one;

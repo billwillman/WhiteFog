@@ -164,6 +164,7 @@ namespace SoftKitty
                 effect.DesignGraph = effectGraph;
                 MarkBuffDirty(db);
             }
+            SkillPrefabField.DrawBuffVfx(db, effect);
             var declared = effectGraph && effectGraph.RootSet != null ? effectGraph.RootSet.Variables
                 .Where(v => v.Type == VariableType.DynamicVariable && v.VariableUid != "Layer").Select(v => v.VariableUid).ToHashSet() : null;
             foreach (var saved in effect.DynamicVariables.Where(v => declared == null || !declared.Contains(v.uid)))

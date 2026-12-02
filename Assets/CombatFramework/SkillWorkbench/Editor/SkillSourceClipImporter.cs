@@ -203,7 +203,11 @@ namespace SoftKitty
                     if (!prefab) throw new InvalidDataException("找不到施法特效：" + entry.previewCastEffect);
                     var visual = SkillWorkbench.AddAction(graph.RootSet, "OriginalSkillVisual", 0);
                     visual.IntValues[0] = 1;
-                    visual.visualEffect = new OriginalSkillGraph.EffectCue { prefab = prefab, bone = "root", followBone = true };
+                    visual.visualEffect = new OriginalSkillGraph.EffectCue {
+                        prefabBinding = SkillPrefabField.FromPrefab(prefab),
+                        duration = SkillPrefabField.DefaultDuration(prefab),
+                        bone = "root", followBone = true
+                    };
                 }
                 var note = graph.RootSet.Notes.Find(n => n.Uid == "source-motion-status");
                 if (note != null) note.Text = "已接原作动作、等级表和通用命中/防御/护盾结算。出手时点为本工程 Preview 调校值，尚非原作逐帧配置；附加状态和特效仍需逐项验收。";
@@ -229,7 +233,7 @@ namespace SoftKitty
                     if (string.IsNullOrEmpty(path)) return;
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                     if (!prefab) throw new FileNotFoundException("原作特效未导入：" + path);
-                    var existing = graph.RootSet.Actions.FirstOrDefault(a => a.visualEffect?.prefab == prefab);
+                    var existing = graph.RootSet.Actions.FirstOrDefault(a => SkillPrefabField.Resolve(a.visualEffect?.prefabBinding) == prefab);
                     if (existing != null)
                     {
                         if (onTarget && after != null)
@@ -238,7 +242,9 @@ namespace SoftKitty
                     }
                     var visual = SkillWorkbench.AddConfiguredAction(graph.RootSet, "OriginalSkillVisual", 1, time, after);
                     visual.visualEffect = new OriginalSkillGraph.EffectCue {
-                        prefab = prefab, bone = bone, onTarget = onTarget,
+                        prefabBinding = SkillPrefabField.FromPrefab(prefab),
+                        duration = SkillPrefabField.DefaultDuration(prefab),
+                        bone = bone, onTarget = onTarget,
                         followBone = !onTarget, followRotation = !onTarget
                     };
                     if (onTarget && after != null)
@@ -250,11 +256,13 @@ namespace SoftKitty
                 foreach (var cue in entry.castCues ?? Array.Empty<HandCue>())
                 {
                     var prefab = RequiredEffect(cue.prefab);
-                    var visual = graph.RootSet.Actions.FirstOrDefault(a => a.visualEffect?.prefab == prefab);
+                    var visual = graph.RootSet.Actions.FirstOrDefault(a => SkillPrefabField.Resolve(a.visualEffect?.prefabBinding) == prefab);
                     if (visual == null) visual = SkillWorkbench.AddConfiguredAction(graph.RootSet,"OriginalSkillVisual",1,cue.start);
                     visual.WaitTime = cue.start;
-                    visual.visualEffect = new OriginalSkillGraph.EffectCue { prefab = prefab, bone = cue.bone,
-                        duration = cue.duration, followBone = true, followRotation = true };
+                    visual.visualEffect = new OriginalSkillGraph.EffectCue {
+                        prefabBinding = SkillPrefabField.FromPrefab(prefab), bone = cue.bone,
+                        duration = cue.duration > 0 ? cue.duration : SkillPrefabField.DefaultDuration(prefab),
+                        followBone = true, followRotation = true };
                     SkillWorkbench.BindEntityRole(graph.RootSet,visual,1,EntityType.Dealer);
                 }
                 Add(entry.previewHitEffect, 0, true, "vfx_p_hit", impact);
@@ -281,7 +289,7 @@ namespace SoftKitty
                 {
                     snap = ScriptableObject.CreateInstance<SkillProjectileSnap>();
                     snap.settings = new SkillProjectile {
-                        prefab = RequiredEffect(flight.prefab), launchBone = flight.muzzle, targetBone = flight.targetBone,
+                        prefabBinding = SkillPrefabField.FromPrefab(RequiredEffect(flight.prefab)), launchBone = flight.muzzle, targetBone = flight.targetBone,
                         progressMode = SkillProjectile.ProgressMode.Duration, flightSeconds = flight.flightSeconds
                     };
                     AssetDatabase.CreateAsset(snap,flight.configuration);
@@ -292,7 +300,7 @@ namespace SoftKitty
                     if (!selector.outputPort[0].uid.Contains(impact.Uid + "#0"))
                         throw new InvalidDataException("技能已有不同的选目标分支：" + entry.graphOutput);
                     if (flight.convertAttachedTrail)
-                        shot = root.Actions.SingleOrDefault(a => a.visualEffect?.prefab == snap.settings.prefab);
+                        shot = root.Actions.SingleOrDefault(a => SkillPrefabField.Resolve(a.visualEffect?.prefabBinding) == SkillPrefabField.Resolve(snap.settings.prefabBinding));
                     if (shot != null)
                     {
                         if (!shot.inputPort[0].uid.SequenceEqual(new[]{root.Uid + "#0"}))
@@ -322,16 +330,17 @@ namespace SoftKitty
                 foreach (var cue in flight.handCues ?? Array.Empty<HandCue>())
                 {
                     var prefab = RequiredEffect(cue.prefab);
-                    var hand = root.Actions.FirstOrDefault(a => a.visualEffect?.prefab == prefab);
+                    var hand = root.Actions.FirstOrDefault(a => SkillPrefabField.Resolve(a.visualEffect?.prefabBinding) == prefab);
                     if (hand == null && !string.IsNullOrEmpty(cue.replaces))
                     {
                         var previous = RequiredEffect(cue.replaces);
-                        hand = root.Actions.FirstOrDefault(a => a.visualEffect?.prefab == previous);
+                        hand = root.Actions.FirstOrDefault(a => SkillPrefabField.Resolve(a.visualEffect?.prefabBinding) == previous);
                     }
                     if (hand == null) hand = SkillWorkbench.AddConfiguredAction(root,"OriginalSkillVisual",1,0);
                     hand.WaitTime = 0;
                     hand.visualEffect = new OriginalSkillGraph.EffectCue {
-                        prefab = prefab, bone = cue.bone, followBone = true, followRotation = true, duration = cue.duration
+                        prefabBinding = SkillPrefabField.FromPrefab(prefab), bone = cue.bone, followBone = true, followRotation = true,
+                        duration = cue.duration > 0 ? cue.duration : SkillPrefabField.DefaultDuration(prefab)
                     };
                     SkillWorkbench.BindEntityRole(root,hand,1,EntityType.Dealer);
                 }
@@ -377,7 +386,7 @@ namespace SoftKitty
                 if (!string.IsNullOrEmpty(entry.recordedFlight?.prefab))
                 {
                     recipient = graph.RootSet.Actions.SingleOrDefault(a => SkillProjectile.IsLaunch(a) &&
-                        a.projectileSnap && a.projectileSnap.settings.prefab == RequiredEffect(entry.recordedFlight.prefab) &&
+                        a.projectileSnap && SkillPrefabField.Resolve(a.projectileSnap.settings.prefabBinding) == RequiredEffect(entry.recordedFlight.prefab) &&
                         a.outputPort.Any(p => p.uid.Contains(impact.Uid + "#0")));
                     if (recipient == null) throw new InvalidDataException("缺少投射物到实际受击结算的连线：" + entry.skillName);
                 }
@@ -402,15 +411,19 @@ namespace SoftKitty
                 if (entry.critSeconds > 0 && !graph.RootSet.Actions.Any(a => a.ClassName == "TempAttributeChange" &&
                     a.StringValues.FirstOrDefault() == "crit"))
                     throw new InvalidDataException("会心临时属性缺失：" + entry.skillName);
-                foreach (var action in graph.RootSet.Actions.Where(a => a.visualEffect?.prefab))
-                    foreach (var renderer in action.visualEffect.prefab.GetComponentsInChildren<Renderer>(true))
+                foreach (var action in graph.RootSet.Actions)
+                {
+                    var cuePrefab = SkillPrefabField.Resolve(action.visualEffect?.prefabBinding);
+                    if (!cuePrefab) continue;
+                    foreach (var renderer in cuePrefab.GetComponentsInChildren<Renderer>(true))
                         if (renderer.sharedMaterials.Any(m => !m || !m.shader || !m.shader.isSupported))
                             throw new InvalidDataException("特效材质缺失或 Shader 不支持：" + entry.skillName + " · " + renderer.name);
+                }
                 var compiled = new CombatRoot().InitRoot(graph.RootSet);
                 if (compiled == null || compiled.NodeDic.Count == 0)
                     throw new InvalidDataException("MCC 运行图编译失败：" + entry.skillName);
                 Debug.Log("五招技能图引用通过：" + entry.skillName + " · 目标上限 " + selector.EffectiveSelection.Limit +
-                    " · 结算节点 " + impacts.Length + " · 特效节点 " + graph.RootSet.Actions.Count(a => a.visualEffect?.prefab));
+                    " · 结算节点 " + impacts.Length + " · 特效节点 " + graph.RootSet.Actions.Count(a => SkillPrefabField.Resolve(a.visualEffect?.prefabBinding)));
             }
         }
 

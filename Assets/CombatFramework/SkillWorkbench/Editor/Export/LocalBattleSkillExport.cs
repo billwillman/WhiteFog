@@ -107,7 +107,7 @@ public static class LocalBattleSkillExport
         if (string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput)) throw new InvalidDataException("请在总配置中选择战斗包输出目录。");
         if (!source || source.sourceId <= 0) throw new InvalidDataException("请选择有原作 ID 的技能图。");
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
-            enemyModel = source.previewEnemy ? source.previewEnemy.name : "", randomId = source.CombatRandomId };
+            enemyModel = SkillPrefabField.NameOf(source.previewEnemyBinding), randomId = source.CombatRandomId };
         if (source.CastSelection is SkillTargetSelection castRule)
             pkg.castRule = ExportQuery(castRule, source.CastTargetLimit);
         Compile(pkg, source);
@@ -129,8 +129,8 @@ public static class LocalBattleSkillExport
         var catalog = Taco.Gameplay.GameplayTagData.Shared;
         var models = GameSkillPaths.Find("t:SkillLibraryCharacter", GameSkillPaths.Current?.roleFolder)
             .Select(guid => AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(AssetDatabase.GUIDToAssetPath(guid)))
-            .Where(role => role && role.enemyPreviewModel && !string.IsNullOrEmpty(role.entityUid))
-            .ToLookup(role => role.entityUid, role => role.enemyPreviewModel.name);
+            .Where(role => role && role.enemyPreviewModelBinding != null && role.enemyPreviewModelBinding.HasValue && !string.IsNullOrEmpty(role.entityUid))
+            .ToLookup(role => role.entityUid, role => SkillPrefabField.NameOf(role.enemyPreviewModelBinding));
         var tags = new SharedTags {
             definitions = catalog ? catalog.Definitions.ToList() : new List<Taco.Gameplay.GameplayTagInfo>(),
             units = GameManager.EntityManagerData.EntityData.EntityList.Select(e => new TagTemplate {
@@ -246,7 +246,7 @@ public static class LocalBattleSkillExport
                 case "OriginalSkillVisual":
                     if (SkillWorkbench.IsSourceTime(x)) { n.op = "Reference"; break; }
                     var cue = OriginalSkillVisualAction.EffectFor(x, asset as OriginalSkillGraph);
-                    if (cue?.prefab == null) throw new InvalidDataException("未支持的表现节点 " + x.Uid);
+                    if (SkillPrefabField.Resolve(cue?.prefabBinding) == null) throw new InvalidDataException("未支持的表现节点 " + x.Uid);
                     n.op = "Effect"; n.fx = LocalBattleEffectExport.EffectKey(asset as OriginalSkillGraph, x, cue); n.bone = cue.bone; n.follow = cue.followBone;
                     n.onTarget = cue.onTarget; n.value = cue.duration; n.followRotation = cue.followRotation;
                     n.triggerHit = cue.triggerHit; n.hitDelay = cue.hitDelay; n.size = cue.hitBoxSize;
@@ -275,8 +275,8 @@ public static class LocalBattleSkillExport
                     if (shot.castTargetIndex > 1) n.rosterShortfall = shot.rosterShortfall;
                     n.amplitude = shot.sineAmplitude; n.halfWaves = shot.sineHalfWaves; n.pathPoints = shot.pathPoints;
                     n.bone = shot.launchBone; n.targetBone = shot.targetBone;
-                    n.fx = shot.prefab ? shot.prefab.name : ""; n.trail = shot.trail ? shot.trail.name : "";
-                    n.impact = shot.impact ? shot.impact.name : ""; n.impactScale = shot.impactScale; n.trailSeconds = shot.trailSeconds;
+                    n.fx = SkillPrefabField.NameOf(shot.prefabBinding); n.trail = SkillPrefabField.NameOf(shot.trailBinding);
+                    n.impact = SkillPrefabField.NameOf(shot.impactBinding); n.impactScale = shot.impactScale; n.trailSeconds = shot.trailSeconds;
                     n.speed = shot.speed; n.acceleration = shot.acceleration; n.from = shot.launchOffset; n.to = shot.impactOffset;
                     n.size = shot.hitBoxSize; n.offset = shot.hitBoxOffset; n.open = shot.hitBoxStart; n.window = shot.hitBoxSeconds;
                     n.mask = shot.hitLayers.value; n.recipients = (int)shot.hitRecipients; n.tags = shot.hitTags.ToArray();

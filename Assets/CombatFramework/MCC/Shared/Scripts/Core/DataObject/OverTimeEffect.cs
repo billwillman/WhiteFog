@@ -48,10 +48,24 @@ namespace SoftKitty
         ///o Addressable system
         ///o Or custom loading methods.
         /// </summary>
-        public Texture icon => iconLoadMethod == LoadMethod.DirectReference ? directRefIcon :
-            CustomField.ReadVisual<Texture>(iconPath, iconLoadMethod);
+        public Texture icon
+        {
+            get
+            {
+                if (iconLoadMethod == LoadMethod.DirectReference) return directRefIcon;
+                if (Application.isPlaying && SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader)
+                {
+                    Debug.LogError($"[OverTimeEffect] Runtime sync access to OverTimeEffect.icon ({uid}: {iconPath}) is blocked; load via host BaseResLoaderAsyncMono instead.");
+                    return null;
+                }
+                return CustomField.ReadVisual<Texture>(iconPath, iconLoadMethod);
+            }
+        }
         public Texture directRefIcon;
         public LoadMethod iconLoadMethod;
+
+        public bool TryGetIconAddress(out string address) =>
+            SkillResourceAddresses.TryGetFileName(iconPath, out address);
 
         public bool permanent = false;
         /// <summary>
@@ -137,6 +151,13 @@ namespace SoftKitty
             foreach (var obj in mCustomField) {
                 if (obj.key == key) return obj.GetObject<T>();
             }
+            return null;
+        }
+
+        public CustomField FindCustomField(string key)
+        {
+            foreach (var obj in mCustomField)
+                if (obj != null && obj.key == key) return obj;
             return null;
         }
         #endregion

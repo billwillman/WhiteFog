@@ -1,5 +1,5 @@
 %YAML 1.1
-%TAG !u! tag:unity3d.com,2011:
+%TAG !u! tag:yousandi.cn,2023:
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12,16 +12,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: 238e7415ba88713e98ba465aa9b26f7a
+  Hash: 5006a3e34f20c2d23987b4d7ba9779e2
   overTimeEffects:
   - uid: burn
     name: Burn
+    chineseDescription: 
     iconPath: 
     category: DoT
     directRefIcon: {fileID: 2800000, guid: b9cbaa1ca01616346a5bb05252441bfe, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 5
+    interruptCastOnEnter: 0
     layered: 0
     maxLayer: 1
     canBeExtended: 0
@@ -37,19 +39,22 @@ MonoBehaviour:
       value: 0
     mCustomField:
     - key: vfx
-      loadMethod: 0
-      loadPath: 
-      value: {fileID: 4575691168282359981, guid: fffb8a1d80f06e9478ffe4e831f4c692, type: 3}
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u8868\u73B0\u8D44\u6E90/Demo/Prefabs/OTE/Flame.prefab"
+      assetGuid: fffb8a1d80f06e9478ffe4e831f4c692
+      value: {fileID: 0}
       fold: 0
     fold: 0
   - uid: poison
     name: Poison
+    chineseDescription: 
     iconPath: 
     category: DoT
     directRefIcon: {fileID: 2800000, guid: 31c6e3a0a78eb0443a533934b83ec309, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 10
+    interruptCastOnEnter: 0
     layered: 1
     maxLayer: 99
     canBeExtended: 0
@@ -65,19 +70,22 @@ MonoBehaviour:
       value: 0
     mCustomField:
     - key: vfx
-      loadMethod: 0
-      loadPath: 
-      value: {fileID: 6681602249235014028, guid: f8823a78de6923c41a0787a45e4d482c, type: 3}
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u8868\u73B0\u8D44\u6E90/Demo/Prefabs/OTE/Poison.prefab"
+      assetGuid: f8823a78de6923c41a0787a45e4d482c
+      value: {fileID: 0}
       fold: 1
     fold: 0
   - uid: frost
     name: Frost
+    chineseDescription: 
     iconPath: 
     category: DoT
     directRefIcon: {fileID: 2800000, guid: 1062297078715dc4fb8e7690aaa9a11f, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 5
+    interruptCastOnEnter: 0
     layered: 1
     maxLayer: 3
     canBeExtended: 0
@@ -91,19 +99,22 @@ MonoBehaviour:
       value: 0
     mCustomField:
     - key: vfx
-      loadMethod: 0
-      loadPath: 
-      value: {fileID: 5119334301805261912, guid: 7d679057975b67e48b53b7f39f40465a, type: 3}
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u8868\u73B0\u8D44\u6E90/Demo/Prefabs/OTE/Ice.prefab"
+      assetGuid: 7d679057975b67e48b53b7f39f40465a
+      value: {fileID: 0}
       fold: 1
     fold: 0
   - uid: berserker
     name: Berserker
+    chineseDescription: 
     iconPath: 
     category: Buff
     directRefIcon: {fileID: 2800000, guid: 5034657c6f5b0cd4db0a25033fed7014, type: 3}
     iconLoadMethod: 0
     permanent: 0
     duration: 3
+    interruptCastOnEnter: 0
     layered: 1
     maxLayer: 50
     canBeExtended: 0

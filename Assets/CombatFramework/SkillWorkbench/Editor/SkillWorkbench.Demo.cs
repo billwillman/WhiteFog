@@ -461,58 +461,85 @@ namespace SoftKitty
                     // The extracted bird faces local -Z. Keep the entity forward available for skill targeting.
                     var birdModel = string.IsNullOrEmpty(GameSkillPaths.Current?.enemyVisual) ? null : monster.transform.Find(GameSkillPaths.Current.enemyVisual);
                     if (birdModel && GameSkillPaths.Current.reverseEnemyVisual) birdModel.rotation = Quaternion.LookRotation(-monster.transform.forward, monster.transform.up);
-                    var enemyPrefab = TrialEnemyModel();
-                    if (birdModel) birdModel.gameObject.SetActive(!enemyPrefab);
-                    const string enemySlot = EnemyModelSlot;
-                    var previous = monster.transform.Find(enemySlot);
-                    if (previous && (!enemyPrefab || activeTrialPrefab != enemyPrefab))
+                    var enemyBinding = TrialEnemyModelBinding();
+                    bool hasEnemyModel = enemyBinding != null && enemyBinding.HasValue;
+                    if (birdModel) birdModel.gameObject.SetActive(!hasEnemyModel);
+                    void FinishQuickPreview()
                     {
-                        previous.gameObject.SetActive(false);
-                        previous.name = enemySlot + "（退出）";
-                        Destroy(previous.gameObject);
-                        previous = null;
-                    }
-                    if (enemyPrefab && !previous)
-                    {
-                        var view = Instantiate(enemyPrefab, monster.transform, false);
-                        view.name = enemySlot;
-                    }
-                    activeTrialPrefab = enemyPrefab;
-                    hero.UpdateData();
-                    monster.UpdateData();
-                    Physics.SyncTransforms();
-                    FrameStageCamera();
-                    if (!showGamePreview) Focus();
-                    lastCaster = PreviewAsOpponent ? monster : hero;
-                    lastReceiver = PreviewAsOpponent ? hero : monster;
-                    if (previewTargetPair && !PreviewAsOpponent && !(graph.castWithoutTarget && previewEmpty))
-                    {
-                        // BeginQuickPreview has just created the runtime entity copy for this trial.
-                        GameManager.GetEntity(monster.uid).MultipleInstances = true;
-                        monster.RefreshData();
-                        monster.ApplyData();
-                        quickSecondTarget = Instantiate(monster);
-                        quickSecondTarget.name = "试放目标 B";
-                        SkillPlayback.TrackTemporaryObject(quickSecondTarget.gameObject);
-                        var center = monster.transform.position;
-                        monster.SetPosition(center + Vector3.left * 1.5f, false);
-                        quickSecondTarget.SetPosition(center + Vector3.right * 1.5f, false);
+                        if (!hero || !monster || !Application.isPlaying) return;
+                        hero.UpdateData();
+                        monster.UpdateData();
                         Physics.SyncTransforms();
+                        FrameStageCamera();
+                        if (!showGamePreview) Focus();
+                        lastCaster = PreviewAsOpponent ? monster : hero;
+                        lastReceiver = PreviewAsOpponent ? hero : monster;
+                        if (previewTargetPair && !PreviewAsOpponent && !(graph.castWithoutTarget && previewEmpty))
+                        {
+                            // BeginQuickPreview has just created the runtime entity copy for this trial.
+                            GameManager.GetEntity(monster.uid).MultipleInstances = true;
+                            monster.RefreshData();
+                            monster.ApplyData();
+                            quickSecondTarget = Instantiate(monster);
+                            quickSecondTarget.name = "试放目标 B";
+                            SkillPlayback.TrackTemporaryObject(quickSecondTarget.gameObject);
+                            var center = monster.transform.position;
+                            monster.SetPosition(center + Vector3.left * 1.5f, false);
+                            quickSecondTarget.SetPosition(center + Vector3.right * 1.5f, false);
+                            Physics.SyncTransforms();
+                        }
+                        friendlyTrial.Apply(hero.mData);
+                        enemyTrial.Apply(monster.mData);
+                        if (quickSecondTarget)
+                        {
+                            enemyTrial.Apply(quickSecondTarget.mData);
+                            GameManager.SetPreviewPlayer(hero);
+                        }
+                        if (graph.castWithoutTarget && previewEmpty)
+                        {
+                            lastReceiver.gameObject.SetActive(false);
+                            lastReceiver = null;
+                        }
+                        quickOpponent = lastReceiver;
+                        CastPreviewActors(lastCaster, lastReceiver, out demoResult);
+                        Repaint();
                     }
-                    friendlyTrial.Apply(hero.mData);
-                    enemyTrial.Apply(monster.mData);
-                    if (quickSecondTarget)
+                    int loadToken = ++quickPreviewLoadToken;
+                    bool previewCompleted = false;
+                    void CompleteQuickPreviewOnce()
                     {
-                        enemyTrial.Apply(quickSecondTarget.mData);
-                        GameManager.SetPreviewPlayer(hero);
+                        if (previewCompleted || loadToken != quickPreviewLoadToken) return;
+                        previewCompleted = true;
+                        FinishQuickPreview();
                     }
-                    if (graph.castWithoutTarget && previewEmpty)
+                    if (hasEnemyModel)
                     {
-                        lastReceiver.gameObject.SetActive(false);
-                        lastReceiver = null;
+                        if (activeTrialModelPath != enemyBinding.path ||
+                            !monster.ActiveModelInstance ||
+                            !monster.ActiveModelInstance.activeInHierarchy)
+                        {
+                            activeTrialModelPath = enemyBinding.path;
+                            var slot = monster.LoadModelPrefab(
+                                enemyBinding,
+                                EnemyModelSlot,
+                                onLoaded: _ => CompleteQuickPreviewOnce(),
+                                onFailed: () =>
+                                {
+                                    if (loadToken != quickPreviewLoadToken) return;
+                                    activeTrialModelPath = "";
+                                    if (birdModel) birdModel.gameObject.SetActive(true);
+                                    CompleteQuickPreviewOnce();
+                                });
+                            if (!slot) CompleteQuickPreviewOnce();
+                        }
+                        else CompleteQuickPreviewOnce();
                     }
-                    quickOpponent = lastReceiver;
-                    CastPreviewActors(lastCaster, lastReceiver, out demoResult);
+                    else
+                    {
+                        activeTrialModelPath = "";
+                        monster.ClearModelPrefab();
+                        CompleteQuickPreviewOnce();
+                    }
                 }
                 Repaint();
             }

@@ -81,6 +81,8 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
 
     private IEnumerator Preview(GraphObject skill, EditorRequest request)
     {
+        SkillPreviewResources.EnsureInitialized();
+        while (SkillPreviewResources.IsLoading) yield return null;
         while (hero.mData == null || enemy.mData == null) yield return null;
         SkillPreviewTrial.Begin(hero);
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -94,8 +96,12 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         enemy.transform.forward = Vector3.back;
         if (bird && reverseEnemyVisual) bird.rotation = Quaternion.LookRotation(-enemy.transform.forward);
         var original = skill as OriginalSkillGraph;
-        SelectOpponent(original ? original.previewEnemy : null);
-        Camera.main.orthographicSize = Mathf.Max(original && original.previewEnemy ? 5.9f : 3.75f, distance * .32f + 2.3f);
+        bool hasEnemyModel = original && original.previewEnemyBinding != null && original.previewEnemyBinding.HasValue;
+        SelectOpponent(hasEnemyModel ? original.previewEnemyBinding : null);
+        Camera.main.orthographicSize = Mathf.Max(hasEnemyModel ? 5.9f : 3.75f, distance * .32f + 2.3f);
+        while ((hero && hero.IsModelLoading) || (enemy && enemy.IsModelLoading))
+            yield return null;
+        if (!hero || !enemy || hero.mData == null || enemy.mData == null) yield break;
         hero.UpdateData();
         enemy.UpdateData();
         Physics.SyncTransforms();
@@ -148,6 +154,8 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
 
     private IEnumerator Prepare()
     {
+        SkillPreviewResources.EnsureInitialized();
+        while (SkillPreviewResources.IsLoading) yield return null;
         while (hero.mData == null || enemy.mData == null) yield return null;
         hero.SetAttributeValue("chp", 50f);
         enemy.SetAttributeValue("chp", 50f);
@@ -188,13 +196,29 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         SelectOpponent(null);
     }
 
-    private void SelectOpponent(GameObject model)
+    private string activeOpponentPath = "";
+
+    private void SelectOpponent(SkillPrefabBinding modelBinding)
     {
-        if (model && !boss) boss = Instantiate(model, enemy.transform, false);
-        if (boss) boss.SetActive(model != null);
-        if (bird) bird.gameObject.SetActive(!model && !birdSprite);
-        if (birdSprite) birdSprite.gameObject.SetActive(!model);
-        Camera.main.orthographicSize = model ? 5.9f : 4.86f;
+        bool hasModel = modelBinding != null && modelBinding.HasValue;
+        string path = hasModel ? modelBinding.path : "";
+        if (hasModel)
+        {
+            if (activeOpponentPath != path || !enemy.ActiveModelInstance)
+            {
+                activeOpponentPath = path;
+                enemy.LoadModelPrefab(modelBinding, "试放敌位模型", spawned => boss = spawned);
+            }
+        }
+        else
+        {
+            activeOpponentPath = "";
+            boss = null;
+            enemy.ClearModelPrefab();
+        }
+        if (bird) bird.gameObject.SetActive(!hasModel && !birdSprite);
+        if (birdSprite) birdSprite.gameObject.SetActive(!hasModel);
+        Camera.main.orthographicSize = hasModel ? 5.9f : 4.86f;
     }
 
     [Preserve]
@@ -203,7 +227,17 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         if (!int.TryParse(sourceId, out var id)) return;
         var skill = System.Array.Find(skills, item => item && item.sourceId == id);
         if (!skill || hero.mData == null || enemy.mData == null) return;
-        SelectOpponent(skill.previewEnemy);
+        StartCoroutine(CastWhenReady(skill, sourceId));
+    }
+
+    private IEnumerator CastWhenReady(OriginalSkillGraph skill, string sourceId)
+    {
+        SkillPreviewResources.EnsureInitialized();
+        while (SkillPreviewResources.IsLoading) yield return null;
+        SelectOpponent(skill.previewEnemyBinding);
+        while ((hero && hero.IsModelLoading) || (enemy && enemy.IsModelLoading))
+            yield return null;
+        if (!skill || !hero || !enemy || hero.mData == null || enemy.mData == null) yield break;
         var caster = skill.previewAsOpponent ? enemy : hero;
         var target = skill.previewAsOpponent ? hero : enemy;
         // Encounter previews repeat. Restore the dummy before the next cast so it stays targetable.
@@ -213,7 +247,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         damage.PhysicsDetection = false;
         damage.mGraph = skill;
         damage.Init();
-        if (!damage.inited) { Destroy(go); return; }
+        if (!damage.inited) { Destroy(go); yield break; }
         var playback = SkillPlayback.On(damage);
         float last = 0;
         foreach (var action in skill.RootSet.Actions) last = Mathf.Max(last, action.WaitTime);

@@ -10,7 +10,7 @@ namespace SoftKitty
         public bool enabled;
         public int rate = 60;
 #if UNITY_EDITOR
-        public GameObject referenceRig;
+        public SkillPrefabBinding referenceRigBinding;
         public string sourceHash;
 #endif
         [Serializable]
@@ -72,7 +72,14 @@ namespace SoftKitty
 
         public Track[] tracks = Array.Empty<Track>();
         // Replaced atomically on rebake. Compiled actions share the immutable sample arrays.
-        public SkillSocketBake Copy() => (SkillSocketBake)MemberwiseClone();
+        public SkillSocketBake Copy()
+        {
+            var copy = (SkillSocketBake)MemberwiseClone();
+#if UNITY_EDITOR
+            copy.referenceRigBinding = referenceRigBinding?.Copy();
+#endif
+            return copy;
+        }
 
         public readonly struct Playback
         {
@@ -101,13 +108,21 @@ namespace SoftKitty
                 if (item.useStateClock)
                 {
                     var animator = actor.SkillAnimator;
-                    if (!animator || !animator.runtimeAnimatorController) continue;
-                    int index = animator.GetLayerIndex(item.layer);
-                    if (index < 0) continue;
-                    var info = animator.GetCurrentAnimatorStateInfo(index);
-                    if (!info.IsName(item.statePath)) continue;
-                    time = info.normalizedTime * item.duration;
-                    speed = animator.speed * info.speed * info.speedMultiplier;
+                    if (!animator || !animator.runtimeAnimatorController)
+                    {
+                        if (!GameSkillPaths.UseAsyncPresentation) continue;
+                        time = Time.time - played.started;
+                        if (!item.loop && time > item.duration) continue;
+                    }
+                    else
+                    {
+                        int index = animator.GetLayerIndex(item.layer);
+                        if (index < 0) continue;
+                        var info = animator.GetCurrentAnimatorStateInfo(index);
+                        if (!info.IsName(item.statePath)) continue;
+                        time = info.normalizedTime * item.duration;
+                        speed = animator.speed * info.speed * info.speedMultiplier;
+                    }
                 }
                 else time = item.useMotionClock ? Time.time - played.started : item.start;
                 if (item.useMotionClock && !item.useStateClock && !item.loop && time > item.duration) return false;

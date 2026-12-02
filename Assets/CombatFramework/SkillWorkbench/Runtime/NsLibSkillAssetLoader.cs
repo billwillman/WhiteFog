@@ -13,9 +13,32 @@ namespace SoftKitty
     /// 运行时每次取得非文本资产后，调用方用完即归还自己的这一份引用。</remarks>
     public sealed class NsLibSkillAssetLoader : AssetLoader
     {
+        private static NsLibSkillAssetLoader activeInstance;
         private readonly Dictionary<string, PreloadedAsset> preloadedAssets = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Object> sharedCustomFieldAssets = new(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyCollection<PreloadedAsset> PreloadedAssets => preloadedAssets.Values;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => activeInstance = null;
+
+        /// <summary>
+        /// 释放当前存活逻辑加载器持有的全部共享配置、兜底选目标规则与整包预加载引用。
+        /// 若当前尚未创建加载器实例则直接返回，不会触发实例化。
+        /// </summary>
+        public static void ReleaseAll()
+        {
+            if (activeInstance) activeInstance.ReleaseAllLoadedAsset();
+        }
+
+        /// <summary>
+        /// 仅释放当前存活逻辑加载器通过 PreloadBundle 持有的整包预加载引用，保留共享字段与兜底规则。
+        /// 若当前尚未创建加载器实例则直接返回，不会触发实例化。
+        /// </summary>
+        public static void ReleasePreloadedBundles()
+        {
+            if (activeInstance) activeInstance.ReleaseAllBundles(false);
+        }
 
         public readonly struct PreloadedAsset
         {
@@ -31,7 +54,16 @@ namespace SoftKitty
             }
         }
 
-        private void Awake() => SkillPreviewResources.EnsureInitialized();
+        private void Awake()
+        {
+            if (Application.isPlaying)
+            {
+                activeInstance = this;
+                if (GameSkillPaths.PersistLogicLoaderAcrossScenes && !transform.parent)
+                    DontDestroyOnLoad(gameObject);
+            }
+            SkillPreviewResources.EnsureInitialized();
+        }
 
 #if UNITY_EDITOR
         private void OnDisable()
@@ -88,15 +120,91 @@ namespace SoftKitty
             manager.DestroyObjectFromPath(address);
         }
 
+        private static readonly HashSet<string> PresentationExtensions = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase)
+        {
+            ".prefab", ".fbx", ".obj", ".dae",
+            ".png", ".jpg", ".jpeg", ".tga", ".psd", ".webp", ".exr", ".hdr", ".dds", ".bmp", ".gif", ".rendertexture", ".cubemap",
+            ".wav", ".mp3", ".ogg", ".aif", ".aiff", ".xm", ".mod", ".it", ".s3m",
+            ".mat", ".anim", ".controller", ".overridecontroller", ".shader", ".compute"
+        };
+
+        private static bool HasPresentationExtension(string address)
+        {
+            if (string.IsNullOrEmpty(address)) return false;
+            string ext = System.IO.Path.GetExtension(address);
+            return !string.IsNullOrEmpty(ext) && PresentationExtensions.Contains(ext);
+        }
+
+        internal T LoadSharedForCustomField<T>(string path, out bool blockedPresentation) where T : Object
+        {
+            blockedPresentation = false;
+            if (!SkillResourceAddresses.TryGetFileName(path, out var address)) return null;
+            if (HasPresentationExtension(address))
+            {
+                blockedPresentation = true;
+                return null;
+            }
+            if (!Application.isPlaying)
+            {
+                var editorAsset = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);
+                if (editorAsset && CustomField.IsPresentationType(editorAsset.GetType()))
+                {
+                    blockedPresentation = true;
+                    return null;
+                }
+                return editorAsset;
+            }
+
+            if (sharedCustomFieldAssets.TryGetValue(address, out var cached) && cached)
+            {
+                if (CustomField.IsPresentationType(cached.GetType()))
+                {
+                    blockedPresentation = true;
+                    return null;
+                }
+                return cached as T;
+            }
+
+            if (LoadPolicy<T>.CanReturnTextAsset)
+            {
+                var candidate = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctNone);
+                if (!candidate) return null;
+                if (candidate is TextAsset) return candidate;
+                if (CustomField.IsPresentationType(candidate.GetType()))
+                {
+                    blockedPresentation = true;
+                    return null;
+                }
+            }
+
+            var loaded = ResourceMgr.Instance.Load<T>(address, ResourceCacheType.rctRefAdd);
+            if (!loaded) return null;
+            if (CustomField.IsPresentationType(loaded.GetType()))
+            {
+                Release(loaded);
+                blockedPresentation = true;
+                return null;
+            }
+            sharedCustomFieldAssets[address] = loaded;
+            return loaded;
+        }
+
         private static void Release(Object asset)
         {
             if (asset && AssetCacheManager.Instance.FindOrgObjCache(asset) != null)
                 ResourceMgr.Instance.DestroyObject(asset);
         }
 
+        private void ReleaseSharedCustomFieldAssets()
+        {
+            foreach (var asset in sharedCustomFieldAssets.Values) Release(asset);
+            sharedCustomFieldAssets.Clear();
+        }
+
         public override void ReleaseAllLoadedAsset()
         {
             SkillTargetRule.ReleaseDefault(this);
+            ReleaseSharedCustomFieldAssets();
             ReleaseAllBundles(false);
             base.ReleaseAllLoadedAsset();
         }
@@ -106,6 +214,10 @@ namespace SoftKitty
             foreach (var entry in preloadedAssets.Values) Release(entry.Asset);
             preloadedAssets.Clear();
         }
-        private void OnDestroy() => ReleaseAllLoadedAsset();
+        private void OnDestroy()
+        {
+            if (activeInstance == this) activeInstance = null;
+            ReleaseAllLoadedAsset();
+        }
     }
 }

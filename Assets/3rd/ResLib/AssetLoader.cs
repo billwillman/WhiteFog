@@ -1653,12 +1653,30 @@ public sealed class AssetLoader : IResourceLoader
             asset.CompressType == AssetCompressType.astNone
             ) {
 #if USE_ABFILE_ASYNC
-            return LoadAsyncAssetInfo(asset, null, ref addCount, priority, fileName,
+            bool isSync = true;
+            bool syncHandled = false;
+            bool syncOk = false;
+            bool queued = LoadAsyncAssetInfo(asset, null, ref addCount, priority, fileName,
                 delegate (bool isOk) {
                     if (isOk) {
-                        DoLoadObjectAsync<T>(asset, fileName, cacheType, priority, onProcess);
+                        bool started = DoLoadObjectAsync<T>(asset, fileName, cacheType, priority, onProcess);
+                        if (isSync) {
+                            syncHandled = true;
+                            syncOk = started;
+                        } else if (!started && onProcess != null) {
+                            onProcess(1.0f, true, null);
+                        }
+                    } else {
+                        if (isSync) {
+                            syncHandled = true;
+                            syncOk = false;
+                        } else if (onProcess != null) {
+                            onProcess(1.0f, true, null);
+                        }
                     }
                 });
+            isSync = false;
+            return syncHandled ? syncOk : queued;
 #else
 		if (!LoadAssetInfo (asset, ref addCount, fileName))
 			return false;
@@ -1672,12 +1690,30 @@ public sealed class AssetLoader : IResourceLoader
 #endif
             asset.CompressType == AssetCompressType.astUnityZip
             ) {
-            return LoadWWWAsseetInfo(asset, null, ref addCount, fileName,
+            bool isSync = true;
+            bool syncHandled = false;
+            bool syncOk = false;
+            bool queued = LoadWWWAsseetInfo(asset, null, ref addCount, fileName,
                           delegate (bool isOk) {
                               if (isOk) {
-                                  DoLoadObjectAsync<T>(asset, fileName, cacheType, priority, onProcess);
+                                  bool started = DoLoadObjectAsync<T>(asset, fileName, cacheType, priority, onProcess);
+                                  if (isSync) {
+                                      syncHandled = true;
+                                      syncOk = started;
+                                  } else if (!started && onProcess != null) {
+                                      onProcess(1.0f, true, null);
+                                  }
+                              } else {
+                                  if (isSync) {
+                                      syncHandled = true;
+                                      syncOk = false;
+                                  } else if (onProcess != null) {
+                                      onProcess(1.0f, true, null);
+                                  }
                               }
                           });
+            isSync = false;
+            return syncHandled ? syncOk : queued;
         } else {
             if (!LoadAssetInfo(asset, ref addCount, fileName))
                 return false;

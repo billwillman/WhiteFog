@@ -148,11 +148,11 @@ namespace SoftKitty
             }
             return all;
         }
-        public GameObject prefab, trail, impact;
+        public SkillPrefabBinding prefabBinding, trailBinding, impactBinding;
         public string launchBone, targetBone;
         public Vector3 launchOffset, impactOffset;
         public FlightPath path;
-        public float speed = 15f, acceleration, trailSeconds, impactScale = 1f;
+        public float speed = 15f, acceleration, trailSeconds, impactScale = 1f, impactDuration;
         public float trackingTimeout = 10f;
         public Vector3 hitBoxSize = new Vector3(1.3f, 1.3f, 1.3f), hitBoxOffset;
         public LayerMask hitLayers = ~0;
@@ -326,6 +326,7 @@ namespace SoftKitty
             HitsPerActor = 1L << 36,
             AimSource = 1L << 37,
             RosterShortfall = 1L << 38,
+            ImpactDuration = 1L << 39,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -357,8 +358,8 @@ namespace SoftKitty
             if ((fields & Field.AimSource) != 0) aimSource = source.aimSource;
             if ((fields & Field.AimConditions) != 0) aimConditions = source.CopyAimConditions();
             if ((fields & Field.PathPoints) != 0) pathPoints = source.CopyPathPoints();
-            if ((fields & Field.Prefab) != 0) prefab = source.prefab;
-            if ((fields & Field.Trail) != 0) trail = source.trail;
+            if ((fields & Field.Prefab) != 0) prefabBinding = source.prefabBinding?.Copy();
+            if ((fields & Field.Trail) != 0) trailBinding = source.trailBinding?.Copy();
             if ((fields & Field.TrailSeconds) != 0) trailSeconds = source.trailSeconds;
             if ((fields & Field.LaunchBone) != 0) launchBone = source.launchBone;
             if ((fields & Field.LaunchOffset) != 0) launchOffset = source.launchOffset;
@@ -375,8 +376,9 @@ namespace SoftKitty
             if ((fields & Field.HitBoxSeconds) != 0) hitBoxSeconds = source.hitBoxSeconds;
             if ((fields & Field.HitBoxOffset) != 0) hitBoxOffset = source.hitBoxOffset;
             if ((fields & Field.HitLayers) != 0) hitLayers = source.hitLayers;
-            if ((fields & Field.Impact) != 0) impact = source.impact;
+            if ((fields & Field.Impact) != 0) impactBinding = source.impactBinding?.Copy();
             if ((fields & Field.ImpactScale) != 0) impactScale = source.impactScale;
+            if ((fields & Field.ImpactDuration) != 0) impactDuration = source.impactDuration;
         }
 
         public float LaunchSpeed(Action node) =>
@@ -391,6 +393,9 @@ namespace SoftKitty
         public SkillProjectile Copy()
         {
             var copy = (SkillProjectile)MemberwiseClone();
+            copy.prefabBinding = prefabBinding?.Copy();
+            copy.trailBinding = trailBinding?.Copy();
+            copy.impactBinding = impactBinding?.Copy();
             copy.pathPoints = CopyPathPoints();
             copy.aimConditions = CopyAimConditions();
             copy.CopyHitTags(this);
@@ -447,7 +452,10 @@ namespace SoftKitty
             if (node.projectile != null) return node.projectile;
             if (node.ClassName == "OriginalSkillVisual" && skill is OriginalSkillGraph original)
                 return new SkillProjectile {
-                    prefab = original.projectile, trail = original.tail, impact = original.impact,
+                    prefabBinding = original.projectileBinding?.Copy(),
+                    trailBinding = original.tailBinding?.Copy(),
+                    impactBinding = original.impactBinding?.Copy(),
+                    impactDuration = original.impactDuration,
                     launchBone = original.projectileBone, launchOffset = original.launchOffset, impactOffset = original.impactOffset,
                     speed = original.projectileSpeed, acceleration = original.projectileAcceleration,
                     trailSeconds = original.tailSeconds, impactScale = original.impactScale

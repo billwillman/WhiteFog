@@ -606,7 +606,9 @@ namespace SoftKitty
                 selection = rows.FirstOrDefault(row => !IsSourceTime(row.data.action))?.data.action.Uid ?? root.Uid;
             var timed = rows.Where(row => row.data.start == root).Select(row => row.data.action).Distinct().ToArray();
             var motions = timed.ToDictionary(a => a, MotionTimeline);
-            float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds ?? 0)).DefaultIfEmpty(0).Max();
+            float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds
+                ?? (SkillAudioClipField.TimelineInfo(a, out _, out var clipSeconds) ? clipSeconds
+                    : SkillPrefabField.TimelineInfo(a, graph, out _, out var vfxSeconds) ? vfxSeconds : 0f))).DefaultIfEmpty(0).Max();
             float horizon = Mathf.Max(2, end + .4f);
             cursor = SkillFieldHelp.Slider("时间游标（秒）", cursor, 0, horizon, "所有轨道共用施法时间刻度。拖动标尺移动游标，点击轨道选择动作并定位时间。");
             var ruler = TimelineLane(EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight));
@@ -636,7 +638,13 @@ namespace SoftKitty
                     (parent == null ? "" : "↳ ") + HitActionLabel(action);
                 if (!string.IsNullOrEmpty(branch)) label = branch + " → " + label;
                 var timing = absolute ? motions[action] : null;
+                string clipName = "";
+                float clipSeconds = 0f;
+                bool hasClipBand = absolute && timing == null &&
+                    (SkillAudioClipField.TimelineInfo(action, out clipName, out clipSeconds) ||
+                     SkillPrefabField.TimelineInfo(action, graph, out clipName, out clipSeconds));
                 if (timing != null) label += " · " + TimingLabel(timing);
+                else if (hasClipBand) label += " · " + clipSeconds.ToString("0.00") + " 秒";
                 if (reference)
                 {
                     label = $"原作参考　{action.WaitTime:0.###} s　" + (action.IntValues[0] == 5 ? "位移时点" : "收招时点");
@@ -659,6 +667,7 @@ namespace SoftKitty
                 if (absolute)
                 {
                     if (timing != null) DrawMotionBands(lane, horizon, action, timing);
+                    else if (hasClipBand) DrawAudioBand(lane, horizon, action, clipName, clipSeconds, selection == action.Uid);
                     else
                     {
                         Color color = reference ? Color.gray : selection == action.Uid ? new Color(.32f,.83f,.66f) : new Color(.35f,.55f,.63f);
@@ -679,8 +688,12 @@ namespace SoftKitty
             if (rows.Count == 0 && branches.Count == 0) EditorGUILayout.HelpBox("将游标移到起始时间，点击「添加动作」。", MessageType.Info);
         }
 
-        private static string TimelineEventDetail(Root root, Action action)
+        private string TimelineEventDetail(Root root, Action action)
         {
+            if (action.ClassName == "PlaySound" && SkillAudioClipField.TimelineInfo(action, out var audioName, out var audioSeconds))
+                return $"　·　{audioName} · {audioSeconds:0.00} 秒";
+            if (action.ClassName == "OriginalSkillVisual" && SkillPrefabField.TimelineInfo(action, graph, out var vfxName, out var vfxSeconds))
+                return $"　·　{vfxName} · {vfxSeconds:0.00} 秒";
             if (action.ClassName == "FormulaImpact") return "　·　" + CalculationSource(action);
             if (action.ClassName == "SelectTarget" && action.EffectiveSelection != null)
             {
@@ -1059,9 +1072,14 @@ namespace SoftKitty
                         DrawBinding(action, i + offset, label, help);
                         break;
                     case NodeInterfaceElementType.String_Variable:
-                        if (action.ClassName == "PlaySound" && field.Uid == "path")
+                        if (action.ClassName == "PlaySound" && field.Uid == "path" && action is Action soundAction)
                         {
-                            EditValue(action.StringValues, i, "", SkillAudioClipField.Draw);
+                            SkillAudioClipField.Draw(soundAction, Change);
+                            break;
+                        }
+                        if (action.ClassName == "Instantiate" && field.Uid == "path" && action is Action instAction)
+                        {
+                            SkillPrefabField.DrawInstantiate(instAction, Change);
                             break;
                         }
                         if (action.ClassName == "Tag")
@@ -1078,8 +1096,6 @@ namespace SoftKitty
                         if (i == 0 && SkillAttributeEdits.UsesAttributeField(action) && GameManager.AttributeData &&
                             GameManager.AttributeData.IndexOfAttributes(action.StringValues.ElementAtOrDefault(i)) < 0)
                             EditorGUILayout.HelpBox("缺少属性 " + action.StringValues.ElementAtOrDefault(i), MessageType.Error);
-                        if (field.Uid == "path" && action.ClassName == "Instantiate")
-                            DrawResourcesAsset<GameObject>(action, i, "Prefab", "选择 Resources 目录下要实例化的预制体。选择后会写入节点使用的资源路径。");
                         break;
                     case NodeInterfaceElementType.Float_Variable:
                         EditValue(action.FloatValues, i, 0f, v => SkillFieldHelp.DelayedFloatField(label, v, help)); break;

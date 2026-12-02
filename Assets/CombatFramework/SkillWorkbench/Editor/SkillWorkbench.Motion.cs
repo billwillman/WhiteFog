@@ -27,7 +27,7 @@ namespace SoftKitty
             if (entity == EntityType.Player || entity == EntityType.Dealer || entity == EntityType.Target)
             {
                 bool opponent = entity == EntityType.Target ? !skill.previewAsOpponent : entity == EntityType.Dealer && skill.previewAsOpponent;
-                actor = opponent ? (skill as OriginalSkillGraph)?.previewEnemy : GameSkillPaths.Current?.previewHero;
+                actor = opponent ? SkillPrefabField.Resolve((skill as OriginalSkillGraph)?.previewEnemyBinding) : GameSkillPaths.Current?.previewHero;
             }
             return actor ? actor.GetComponentInChildren<Animator>()?.runtimeAnimatorController : null;
         }

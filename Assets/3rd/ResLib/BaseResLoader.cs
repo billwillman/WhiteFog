@@ -598,6 +598,40 @@ public class BaseResLoader: CachedMonoBehaviour
 		sprite.sharedMaterial = null;
 		sprite.material = null;
 	}
+
+	public bool LoadMaterial(LineRenderer line, string fileName)
+	{
+		Material mat;
+		int result = SetMaterialResource(line, fileName, out mat);
+		if (result == 0) {
+			if (line != null)
+				line.sharedMaterial = null;
+			ClearInstanceMaterialMap(line);
+			return false;
+		}
+
+		if (result == 2) {
+			line.sharedMaterial = mat;
+			ClearInstanceMaterialMap(line);
+		}
+		else if (result == 1) {
+			if (line.sharedMaterial == null) {
+				line.sharedMaterial = mat;
+				ClearInstanceMaterialMap(line);
+			}
+		}
+
+		return mat != null;
+	}
+
+	public void ClearMaterial(LineRenderer line)
+	{
+		if (line == null)
+			return;
+		ClearResource<Material>(line);
+		line.sharedMaterial = null;
+		line.material = null;
+	}
 	
 	public static GameObject InstantiateGameObj(GameObject orgObj)
     {
@@ -827,6 +861,23 @@ public class BaseResLoader: CachedMonoBehaviour
         target = null;
     }
 
+    public GameObject LoadPrefab(ICustomLoaderEvent target, string fileName, string resName = "", string resTag = "")
+    {
+        if (string.IsNullOrEmpty(fileName) || target == null || target.CustomLoaderBehaviour == null)
+            return null;
+        GameObject prefab = ResourceMgr.Instance.LoadPrefab(fileName, ResourceCacheType.rctRefAdd);
+        if (prefab != null)
+            SetResource(target.CustomLoaderBehaviour.GetInstanceID(), prefab, typeof(GameObject), resName, resTag);
+        return prefab;
+    }
+
+    public void ClearPrefab(ICustomLoaderEvent target, string resName = "", string resTag = "")
+    {
+        if (target == null || target.CustomLoaderBehaviour == null)
+            return;
+        SetResource(target.CustomLoaderBehaviour.GetInstanceID(), null, typeof(GameObject), resName, resTag);
+    }
+
 	public void ClearMaterail(ref Material target)
 	{
 		if (target == null)
@@ -921,6 +972,13 @@ public class BaseResLoader: CachedMonoBehaviour
 			return;
 		SetResource(target.GetInstanceID(), null, typeof(AudioClip));
 		target = null;
+	}
+
+	public void ClearAudioClip(ICustomLoaderEvent target, string resName = "", string resTag = "")
+	{
+		if (target == null || target.CustomLoaderBehaviour == null)
+			return;
+		SetResource(target.CustomLoaderBehaviour.GetInstanceID(), null, typeof(AudioClip), resName, resTag);
 	}
 
 	public bool LoadAudioClip(ref AudioClip target, string fileName)
@@ -1075,6 +1133,26 @@ public class BaseResLoader: CachedMonoBehaviour
 			SetResource(renderer, tex, typeof(Texture), _cMainTex);
             var mat = GetRealMaterial(renderer, isMatInst);
             mat.mainTexture = tex;
+			return tex != null;
+		}
+
+		public void ClearMainTexture(RawImage rawImage)
+		{
+			if (rawImage == null)
+				return;
+			ClearResource<Texture>(rawImage, _cMainTex);
+			rawImage.texture = null;
+		}
+
+		public bool LoadMainTexture(RawImage rawImage, string fileName)
+		{
+			if (rawImage == null || string.IsNullOrEmpty(fileName))
+				return false;
+			ClearMainTexture(rawImage);
+			Texture tex = ResourceMgr.Instance.LoadTexture(fileName, ResourceCacheType.rctRefAdd);
+			if (tex != null)
+				SetResource(rawImage, tex, typeof(Texture), _cMainTex);
+			rawImage.texture = tex;
 			return tex != null;
 		}
 

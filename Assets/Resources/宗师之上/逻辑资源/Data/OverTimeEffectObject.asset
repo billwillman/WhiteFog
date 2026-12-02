@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: 83566a1679df6bdd85d224546f8550c4
+  Hash: 0d8bc53db8c2164ef17785c83f6dcf6e
   overTimeEffects:
   - uid: burn
     name: Burn
@@ -39,9 +39,10 @@ MonoBehaviour:
       value: 0
     mCustomField:
     - key: vfx
-      loadMethod: 0
-      loadPath: 
-      value: {fileID: 4575691168282359981, guid: fffb8a1d80f06e9478ffe4e831f4c692, type: 3}
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u8868\u73B0\u8D44\u6E90/Demo/Prefabs/OTE/Flame.prefab"
+      assetGuid: fffb8a1d80f06e9478ffe4e831f4c692
+      value: {fileID: 0}
       fold: 0
     fold: 0
   - uid: poison
@@ -69,9 +70,10 @@ MonoBehaviour:
       value: 0
     mCustomField:
     - key: vfx
-      loadMethod: 0
-      loadPath: 
-      value: {fileID: 6681602249235014028, guid: f8823a78de6923c41a0787a45e4d482c, type: 3}
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u8868\u73B0\u8D44\u6E90/Demo/Prefabs/OTE/Poison.prefab"
+      assetGuid: f8823a78de6923c41a0787a45e4d482c
+      value: {fileID: 0}
       fold: 1
     fold: 0
   - uid: frost
@@ -97,9 +99,10 @@ MonoBehaviour:
       value: 0
     mCustomField:
     - key: vfx
-      loadMethod: 0
-      loadPath: 
-      value: {fileID: 5119334301805261912, guid: 7d679057975b67e48b53b7f39f40465a, type: 3}
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u8868\u73B0\u8D44\u6E90/Demo/Prefabs/OTE/Ice.prefab"
+      assetGuid: 7d679057975b67e48b53b7f39f40465a
+      value: {fileID: 0}
       fold: 1
     fold: 0
   - uid: berserker
@@ -152,7 +155,7 @@ MonoBehaviour:
   - uid: zszs.slow
     name: "\u51CF\u901F"
     chineseDescription: "\u51CF\u901F\uFF08\u6BCF\u5C42\u79FB\u901F\u500D\u7387\uFF09"
-    iconPath:
+    iconPath: 
     category: Debuff
     directRefIcon: {fileID: 0}
     iconLoadMethod: 0
@@ -175,7 +178,7 @@ MonoBehaviour:
   - uid: zszs.ranmu.burning
     name: "\u707C\u70E7"
     chineseDescription: "\u71C3\u6728\u5200\u6CD5\u547D\u4E2D\u540E\u6301\u7EED\u4E24\u8DF3\uFF1B\u6BCF\u8DF3\u6309\u653B\u51FB\u500D\u7387\u53E6\u884C\u7ED3\u7B97"
-    iconPath:
+    iconPath: 
     category: DoT
     directRefIcon: {fileID: 0}
     iconLoadMethod: 0
@@ -197,7 +200,7 @@ MonoBehaviour:
     name: "\u6CA7\u6D6A\u51CF\u901F"
     chineseDescription: "\u76EE\u6807\u79FB\u901F\u964D\u4F4E 15%\uFF0C\u6301\u7EED
       4 \u79D2"
-    iconPath:
+    iconPath: 
     category: Debuff
     directRefIcon: {fileID: 0}
     iconLoadMethod: 0

@@ -13,6 +13,13 @@ MonoBehaviour:
   m_Name: "\u6885\u82B1\u9556-\u526F\u9556"
   m_EditorClassIdentifier: 
   settings:
+    launchDirection: 0
+    maxDistance: 10
+    pierce: 0
+    repeatHits: 0
+    maxHitActors: 3
+    hitsPerActor: 2
+    repeatInterval: 0.5
     trajectory: 2
     progressMode: 1
     flightSeconds: 0.2
@@ -22,11 +29,24 @@ MonoBehaviour:
     - progress: 0.1
       offset: {x: -1.2, y: 1.5, z: 0}
     castTargetIndex: 0
+    rosterShortfall: 0
+    aimRule: {fileID: 0}
+    aimSource: 0
+    aimConditions: []
     hitRecipients: 0
     hitTags: []
-    prefab: {fileID: 4977957120348083235, guid: eb88f1b987969ba45ae59a34ea0dd109, type: 3}
-    trail: {fileID: 0}
-    impact: {fileID: 0}
+    hitTagMode: 0
+    hitRelation: 0
+    hitTagConditions: []
+    prefabBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6885\u82B1\u9556/\u7279\u6548/eff_chr_meihuabiaotrail01.prefab"
+      guid: eb88f1b987969ba45ae59a34ea0dd109
+    trailBinding:
+      path: 
+      guid: 
+    impactBinding:
+      path: 
+      guid: 
     launchBone: root
     targetBone: vfx_p_hit
     launchOffset: {x: 0, y: 1.4, z: 1}
@@ -36,6 +56,7 @@ MonoBehaviour:
     acceleration: 20
     trailSeconds: 0
     impactScale: 1
+    impactDuration: 0
     trackingTimeout: 10
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     hitBoxOffset: {x: 0, y: 0, z: 0}

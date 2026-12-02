@@ -515,8 +515,8 @@ namespace SoftKitty
             });
             if (!directional) Row(ProjectileField.AimConditions, DrawAimConditions);
 
-            Row(ProjectileField.Prefab, shot => shot.prefab = PrefabField("飞行特效 Prefab", shot.prefab, "飞行中的投射物外观。拖入飞剑、法球等预制体；飞行速度和命中范围分别由下方设置控制。"));
-            Row(ProjectileField.Trail, shot => shot.trail = PrefabField("拖尾特效 Prefab", shot.trail, "投射物飞行时跟随的尾迹预制体。留空会省略尾迹。"));
+            Row(ProjectileField.Prefab, shot => shot.prefabBinding = SkillPrefabField.Draw("飞行特效 Prefab", shot.prefabBinding, "飞行中的投射物外观。拖入飞剑、法球等预制体；飞行速度和命中范围分别由下方设置控制。", out _, out _));
+            Row(ProjectileField.Trail, shot => shot.trailBinding = SkillPrefabField.Draw("拖尾特效 Prefab", shot.trailBinding, "投射物飞行时跟随的尾迹预制体。留空会省略尾迹。", out _, out _));
             Row(ProjectileField.TrailSeconds, shot => shot.trailSeconds = Mathf.Max(0, SkillFieldHelp.FloatField("拖尾消散（秒）", shot.trailSeconds, "飞行结束后停止发射尾迹粒子，并在这里指定的秒数后移除拖尾对象。")));
             Row(ProjectileField.LaunchBone, shot => shot.launchBone = SkillFieldHelp.TextField("发射挂点", shot.launchBone ?? "", "在施法者模型中查找这个名字的骨骼或子物体，将其作为投射物起点。留空时使用角色根部。"));
             Row(ProjectileField.LaunchOffset, shot => shot.launchOffset = SkillFieldHelp.Vector3Field("发射偏移（角色局部）", shot.launchOffset, "在发射挂点上，按施法者自身朝向移动起点。X、Y、Z 分别对应角色的右方、上方、前方，单位为米。"));
@@ -597,7 +597,22 @@ namespace SoftKitty
                 int picked = SkillFieldHelp.MaskField("受击层", mask, UnityEditorInternal.InternalEditorUtility.layers, "选择参与接触检测的 Unity 物理层。");
                 if (picked != mask) shot.hitLayers = UnityEditorInternal.InternalEditorUtility.ConcatenatedLayersMaskToLayerMask(picked);
             });
-            Row(ProjectileField.Impact, shot => shot.impact = PrefabField("命中特效 Prefab", shot.impact, "投射物接触有效受击体时，在接触点生成的特效预制体。"));
+            Row(ProjectileField.Impact, shot =>
+            {
+                shot.impactBinding = SkillPrefabField.Draw("命中特效 Prefab", shot.impactBinding, "投射物接触有效受击体时，在接触点生成的特效预制体。", out bool impactChanged, out var impactPrefab);
+                if (impactChanged && drawField == null)
+                    shot.impactDuration = SkillPrefabField.DefaultDuration(impactPrefab);
+            });
+            var activeImpact = (effective ?? settings).impactBinding;
+            if ((activeImpact != null && activeImpact.HasValue) || (settings.impactBinding != null && settings.impactBinding.HasValue) || settings.impactDuration > 0f)
+            {
+                Row(ProjectileField.ImpactDuration, shot =>
+                    shot.impactDuration = SkillPrefabField.DrawDurationWithReset(
+                        "命中特效辅助时间（秒）",
+                        shot.impactDuration,
+                        (effective ?? shot).impactBinding,
+                        "拖入命中特效时自动按粒子时长填充，可手动修改；点击右侧「重置辅助时间」可按当前 Prefab 重新计算。运行时按此时长回收特效并归还引用。"));
+            }
             Row(ProjectileField.ImpactScale, shot => shot.impactScale = Mathf.Max(0, SkillFieldHelp.FloatField("命中特效缩放", shot.impactScale, "按比例缩放命中特效的外观。1 为原尺寸，2 为两倍；碰撞范围由命中盒尺寸控制。")));
         }
 
@@ -753,23 +768,41 @@ namespace SoftKitty
             var settings = node.boneHitbox;
             if (settings == null) return;
             EditorGUILayout.LabelField("角色或武器上的命中盒", EditorStyles.boldLabel);
-            var prefab = (GameObject)SkillFieldHelp.ObjectField("角色或武器 Prefab", settings.prefab, typeof(GameObject), false,
-                "拖入带有命中盒的角色或装备 Prefab。剑刃等挂点下的 BoxCollider 请取消勾选组件，让技能在挥击期间读取它的形状。");
-            if (prefab != settings.prefab) Change(() => { settings.prefab = prefab; settings.box = null; });
+            var nextBinding = SkillPrefabField.Draw("角色或武器 Prefab", settings.prefabBinding,
+                "拖入带有命中盒的角色或装备 Prefab。剑刃等挂点下的 BoxCollider 请取消勾选组件，让技能在挥击期间读取它的形状。",
+                out bool prefabChanged, out var prefab, requireResources: false);
+            if (prefabChanged) Change(() =>
+            {
+                settings.prefabBinding = nextBinding;
+                SkillPrefabField.ConfigureBoneHitbox(settings, prefab, null);
+            });
+            var currentBox = SkillPrefabField.ResolveBoneHitboxCollider(settings, out prefab);
             if (prefab)
             {
                 var boxes = prefab.GetComponentsInChildren<BoxCollider>(true).Where(box => !box.enabled).ToArray();
                 var labels = new[] { "请选择命中盒" }.Concat(boxes.Select(box =>
                     box.transform == prefab.transform ? prefab.name : SkillBoneHitbox.RelativePath(prefab.transform, box.transform))).ToArray();
-                int index = System.Array.IndexOf(boxes, settings.box) + 1;
+                int index = System.Array.IndexOf(boxes, currentBox) + 1;
                 int chosen = SkillFieldHelp.Popup("命中盒挂点", index, labels, "选择运行时随骨骼移动的盒子。挂点路径须能在施法者身上唯一匹配。");
-                if (chosen != index) Change(() => settings.box = chosen > 0 ? boxes[chosen - 1] : null);
-                if (settings.box) EditorGUILayout.LabelField("盒子尺寸（局部）", settings.box.size.ToString("0.###"));
+                if (chosen != index)
+                {
+                    Change(() => SkillPrefabField.ConfigureBoneHitbox(settings, prefab, chosen > 0 ? boxes[chosen - 1] : null));
+                    currentBox = SkillPrefabField.ResolveBoneHitboxCollider(settings, out prefab);
+                }
+                if (currentBox) EditorGUILayout.LabelField("盒子尺寸（局部）", currentBox.size.ToString("0.###"));
                 if (boxes.Length == 0) EditorGUILayout.HelpBox("请先在武器或角色 Prefab 的挂点下添加 BoxCollider，设置尺寸和中心，并取消勾选这个组件。", MessageType.Info);
                 if (GUILayout.Button("打开角色或武器 Prefab")) AssetDatabase.OpenAsset(prefab);
             }
+            else if (settings.hasBox)
+            {
+                EditorGUILayout.LabelField("已存命中盒路径", string.IsNullOrEmpty(settings.boxRelativePath) ? settings.prefabRootName : settings.boxRelativePath);
+                EditorGUILayout.LabelField("盒子尺寸（局部）", settings.boxSize.ToString("0.###"));
+            }
             Edit("开启时长（秒）", settings.seconds, x => settings.seconds = Mathf.Max(.001f, x), "从动作开始执行起，持续检查武器扫过的区域。施法被打断时立即关闭。");
-            DrawSocketBake(node, settings.prefab && settings.box && !settings.box.enabled);
+            bool boxReady = (prefab && currentBox && !currentBox.enabled) || (!prefab && settings.hasBox);
+            if (GameSkillPaths.UseAsyncPresentation && (node.socketBake == null || !node.socketBake.enabled))
+                EditorGUILayout.HelpBox("当前总配置为「异步加载」模式：运行时不会为骨骼命中盒触发预制体加载，请勾选下方「烘焙命中盒轨迹」并完成烘焙。", MessageType.Warning);
+            DrawSocketBake(node, boxReady);
             int limit = Mathf.Max(0, SkillFieldHelp.DelayedIntField("最多命中几人（0 为不限）", settings.limit, "每次挥击单独计数。同一敌人有多个受击盒或一直与剑刃重叠，本次也只触发一次。"));
             if (limit != settings.limit) Change(() => settings.limit = limit);
             EditorGUILayout.LabelField("可命中对象", "实际接触的敌方受击体");
@@ -795,8 +828,9 @@ namespace SoftKitty
             if (node.ClassName == "BoneHitbox")
             {
                 var box = node.boneHitbox;
-                if (box == null || !box.prefab || !box.box || box.box.enabled || box.seconds <= 0 ||
-                    SkillBoneHitbox.RelativePath(box.prefab.transform, box.box.transform) == null)
+                var boxCol = SkillPrefabField.ResolveBoneHitboxCollider(box, out var boxPrefab);
+                if (box == null || !box.hasBox || box.seconds <= 0 ||
+                    (boxPrefab && (!boxCol || boxCol.enabled || SkillBoneHitbox.RelativePath(boxPrefab.transform, boxCol.transform) == null)))
                     return "请先选择角色或武器上的已禁用 BoxCollider，并设置正的开启时长。";
             }
             if (node.ClassName == "RedirectProjectile" && !CanContinueProjectile(skill.RootSet, node))
@@ -894,15 +928,20 @@ namespace SoftKitty
             if (stage != 1 && stage != 2 && stage != 6) return;
             var fx = OriginalSkillVisualAction.EffectFor(node, graph as OriginalSkillGraph)?.Copy() ?? new OriginalSkillGraph.EffectCue();
             EditorGUI.BeginChangeCheck();
-            fx.prefab = PrefabField("特效 Prefab", fx.prefab, "这个动作播放的特效预制体。比如剑雨落地的粒子效果；落在哪里由「挂接对象」和「挂点」决定。");
+            fx.prefabBinding = SkillPrefabField.Draw("特效 Prefab", fx.prefabBinding,
+                "这个动作播放的特效预制体。比如剑雨落地的粒子效果；落在哪里由「挂接对象」和「挂点」决定。",
+                out bool fxChanged, out var fxPrefab);
+            if (fxChanged)
+                fx.duration = SkillPrefabField.DefaultDuration(fxPrefab);
             fx.onTarget = SkillFieldHelp.Popup("挂接对象", fx.onTarget ? 1 : 0, new[] { "施法者", "目标" }, "决定去哪个角色身上找挂点。选「施法者」，从出招角色取位置；选「目标」，从表现目标取位置。") == 1;
             fx.bone = SkillFieldHelp.TextField("挂点", fx.bone ?? "", "填写模型中骨骼或子物体的名字，例如 vfx_p_hit。特效从这个位置出现。留空时使用角色物体的位置。");
             fx.followBone = SkillFieldHelp.Toggle("跟随位置", fx.followBone, "开启后，特效跟着挂点移动，延迟判定也取挂点当时的位置。关闭后，特效和判定中心使用特效出现时记录的位置。");
             fx.followRotation = SkillFieldHelp.Toggle("使用挂点旋转", fx.followRotation, "开启后用挂点的朝向生成特效，同时跟随位置时还会跟着挂点转动。关闭时使用角色朝向生成特效。");
-            string autoDuration = fx.prefab && fx.prefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime)
+            string autoDuration = fxPrefab && fxPrefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime)
                 ? $"这个预制体的原作回收时长为 {lifetime.seconds:0.###} 秒。"
-                : "工作台会按粒子系统的启动延迟、发射时长和粒子寿命估算回收时间。";
-            fx.duration = Mathf.Max(0, SkillFieldHelp.FloatField("显示时长（0 自动）", fx.duration, "填写正数可指定特效显示的秒数。填 0 时，" + autoDuration + "命中判定有独立的延迟设置。"));
+                : "拖入预制体时会自动估算默认时长；也可手动修改或点击右侧「重置辅助时间」重新计算。";
+            fx.duration = SkillPrefabField.DrawDurationWithReset("辅助销毁时长（秒）", fx.duration, fx.prefabBinding,
+                "控制特效播放完毕销毁并归还资源引用的时间。" + autoDuration + "命中判定有独立的延迟设置。");
             if (stage == 6) fx.triggerHit = SkillFieldHelp.Toggle("触发目标命中", fx.triggerHit, "开启后，这道轨道特效会检查表现目标的碰撞器是否与判定盒重叠。重叠时执行本节点「命中后执行」端口连接的动作。关闭后只播放表现。");
             if (stage == 6 && fx.triggerHit)
             {

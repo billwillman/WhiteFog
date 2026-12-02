@@ -278,5 +278,19 @@ namespace SoftKitty
             if (!timing.complete)
                 EditorGUI.DrawRect(new Rect(start + scale * timing.seconds, lane.y + 1, 4, lane.height - 2), new Color(.96f,.7f,.34f));
         }
+
+        private static void DrawAudioBand(Rect lane, float horizon, Action action, string clipName, float seconds, bool selected)
+        {
+            float scale = lane.width / horizon;
+            float start = lane.x + action.WaitTime * scale;
+            float repeats = Span(action);
+            if (repeats > 0)
+            {
+                EditorGUI.DrawRect(new Rect(start, lane.yMax - 3, scale * (repeats + seconds), 2), new Color(.47f, .58f, .66f));
+            }
+            var rect = new Rect(start, lane.y + 2, Mathf.Max(3, seconds * scale), lane.height - 5);
+            EditorGUI.DrawRect(rect, selected ? new Color(.32f, .83f, .66f) : new Color(.31f, .72f, .62f));
+            GUI.Label(rect, new GUIContent("", clipName + "  0.00–" + seconds.ToString("0.00") + " 秒"), GUIStyle.none);
+        }
     }
 }

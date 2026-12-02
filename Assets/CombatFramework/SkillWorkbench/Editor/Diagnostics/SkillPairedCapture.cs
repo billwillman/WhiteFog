@@ -171,27 +171,27 @@ internal sealed class SkillPairedCapture
         if (!Direct) graph.castMotion=activeClip;
         foreach (var action in graph.RootSet.Actions)
         {
+            var cuePrefab = SkillPrefabField.Resolve(action.visualEffect?.prefabBinding);
+            var projPrefab = SkillPrefabField.Resolve(action.projectileSnap?.settings?.prefabBinding);
             if (Direct)
             {
-                foreach (var fx in new[]{action.visualEffect?.prefab,action.projectileSnap?.settings?.prefab})
+                foreach (var fx in new[]{cuePrefab,projPrefab})
                     if (fx) names[fx.name+"(Clone)"]=fx.name;
                 continue;
             }
             if (SkillMotion.UsesBinding(action)) action.motion.clip=activeClip;
-            if (action.visualEffect?.prefab) action.visualEffect.prefab=Template(action.visualEffect.prefab);
+            if (cuePrefab) Template(cuePrefab);
             if (action.projectileSnap)
             {
-                var snap=Object.Instantiate(action.projectileSnap);
-                snap.settings.prefab=Template(snap.settings.prefab);
-                snap.settings.trail=Template(snap.settings.trail);
-                snap.settings.impact=Template(snap.settings.impact);
-                action.projectileSnap=snap;
+                Template(projPrefab);
+                Template(SkillPrefabField.Resolve(action.projectileSnap.settings?.trailBinding));
+                Template(SkillPrefabField.Resolve(action.projectileSnap.settings?.impactBinding));
             }
         }
         var shot=graph.RootSet.Actions.Select(a=>a.projectileSnap).FirstOrDefault(s=>s);
         Transform Find(EntityComponent entity,string name) => entity.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==name);
         muzzle=shot ? Find(caster,shot.settings.launchBone) : null;
-        var hit=graph.RootSet.Actions.Select(a=>a.visualEffect).FirstOrDefault(c=>c!=null && c.onTarget && c.prefab);
+        var hit=graph.RootSet.Actions.Select(a=>a.visualEffect).FirstOrDefault(c=>c!=null && c.onTarget && SkillPrefabField.Resolve(c.prefabBinding));
         targetBone=hit!=null ? Find(victim,hit.bone) : null;
         trialDirectory=Path.Combine(directory,graph.sourceId.ToString());
         Directory.CreateDirectory(trialDirectory);

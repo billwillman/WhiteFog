@@ -141,8 +141,10 @@ internal static class SkillPreviewSequenceCheck
                 float priorLeft = SkillCooldownService.Remaining(config.cooldownCatalog, hero.mData, graphs[steps[0].Split('@')[0]]);
                 Debug.Log($"[SEQ] {elapsed:F2}s firstCD={priorLeft:F3} " + Stats(first) + " / " + Stats(second));
                 var skill = graphs[steps[0].Split('@')[0]];
-                var controllers = skill.RootSet.Actions.Where(a => a.visualEffect?.prefab)
-                    .SelectMany(a => a.visualEffect.prefab.GetComponentsInChildren<Animator>(true))
+                var controllers = skill.RootSet.Actions
+                    .Select(a => SkillPrefabField.Resolve(a.visualEffect?.prefabBinding))
+                    .Where(p => p)
+                    .SelectMany(p => p.GetComponentsInChildren<Animator>(true))
                     .Select(a => a.runtimeAnimatorController).Where(c => c).ToArray();
                 if (controllers.Length > 0)
                     foreach (var rig in UnityEngine.Object.FindObjectsOfType<Animator>())

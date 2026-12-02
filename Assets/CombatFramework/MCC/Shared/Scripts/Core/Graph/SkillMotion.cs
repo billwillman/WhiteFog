@@ -55,12 +55,19 @@ namespace SoftKitty
             };
         }
 
+        public string CheckConfigOnly()
+        {
+            if (source == Source.AnimationClip)
+                return !clip ? "请选择 Animation Clip" : clip.legacy ? "Animator 无法播放 Legacy 片段 " + clip.name : null;
+            return string.IsNullOrEmpty(state) ? "请选择 Animator State" : null;
+        }
+
         public string Check(Animator animator)
         {
             if (!animator) return "角色缺少 Animator";
-            if (source == Source.AnimationClip)
-                return !clip ? "请选择 Animation Clip" : clip.legacy ? "Animator 无法播放 Legacy 片段 " + clip.name : null;
-            if (string.IsNullOrEmpty(state)) return "请选择 Animator State";
+            string configError = CheckConfigOnly();
+            if (configError != null) return configError;
+            if (source == Source.AnimationClip) return null;
             var controller = animator.runtimeAnimatorController;
             if (!controller) return "角色的 Animator 缺少 Controller";
             PrepareStatePath();
@@ -72,20 +79,47 @@ namespace SoftKitty
             return layerIndex >= 0 && animator.HasState(layerIndex, stateHash) ? null : "角色缺少 Animator State " + cachedPath;
         }
 
-        public bool Play(Animator animator, GraphRuntimeState cast, out string error)
+        public bool Play(Animator animator, GraphRuntimeState cast, out string error) =>
+            PlayAtTime(animator, cast, 0d, out error);
+
+        public bool PlayAtTime(Animator animator, GraphRuntimeState cast, double initialTime, out string error)
         {
             error = Check(animator);
             if (error != null || cast.CastInterrupted) return false;
             var player = animator.GetComponent<SkillClipPlayer>();
             if (source == Source.AnimationClip)
             {
+                if (initialTime > 0d)
+                {
+                    if (!clip.isLooping && initialTime >= clip.length)
+                    {
+                        if (player) player.StopClip();
+                        return true;
+                    }
+                    if (clip.isLooping && clip.length > 0.0001f)
+                        initialTime %= clip.length;
+                }
                 if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
-                player.Play(animator, clip, cast);
+                player.Play(animator, clip, cast, initialTime);
             }
             else
             {
                 if (player) player.StopClip();
-                animator.CrossFadeInFixedTime(stateHash, Mathf.Max(0f, transitionSeconds), layerIndex, 0f);
+                if (initialTime > 0.0001d)
+                {
+                    animator.PlayInFixedTime(stateHash, layerIndex, (float)initialTime);
+                    animator.Update(0f);
+                    var stateInfo = animator.GetCurrentAnimatorStateInfo(layerIndex);
+                    if (!stateInfo.loop && stateInfo.length > 0f && initialTime >= stateInfo.length)
+                    {
+                        animator.Rebind();
+                        animator.Update(0f);
+                    }
+                }
+                else
+                {
+                    animator.CrossFadeInFixedTime(stateHash, Mathf.Max(0f, transitionSeconds), layerIndex, 0f);
+                }
             }
             return true;
         }
