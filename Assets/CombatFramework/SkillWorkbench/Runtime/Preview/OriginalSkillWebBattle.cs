@@ -81,6 +81,8 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
 
     private IEnumerator Preview(GraphObject skill, EditorRequest request)
     {
+        SkillPreviewResources.EnsureInitialized();
+        while (SkillPreviewResources.IsLoading) yield return null;
         while (hero.mData == null || enemy.mData == null) yield return null;
         SkillPreviewTrial.Begin(hero);
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -152,6 +154,8 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
 
     private IEnumerator Prepare()
     {
+        SkillPreviewResources.EnsureInitialized();
+        while (SkillPreviewResources.IsLoading) yield return null;
         while (hero.mData == null || enemy.mData == null) yield return null;
         hero.SetAttributeValue("chp", 50f);
         enemy.SetAttributeValue("chp", 50f);
@@ -228,6 +232,8 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
 
     private IEnumerator CastWhenReady(OriginalSkillGraph skill, string sourceId)
     {
+        SkillPreviewResources.EnsureInitialized();
+        while (SkillPreviewResources.IsLoading) yield return null;
         SelectOpponent(skill.previewEnemyBinding);
         while ((hero && hero.IsModelLoading) || (enemy && enemy.IsModelLoading))
             yield return null;

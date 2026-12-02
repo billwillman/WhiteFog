@@ -32,7 +32,12 @@ namespace SoftKitty
             }
         }
 
-        private void Awake() => SkillPreviewResources.EnsureInitialized();
+        private void Awake()
+        {
+            if (Application.isPlaying && GameSkillPaths.PersistLogicLoaderAcrossScenes && !transform.parent)
+                DontDestroyOnLoad(gameObject);
+            SkillPreviewResources.EnsureInitialized();
+        }
 
 #if UNITY_EDITOR
         private void OnDisable()

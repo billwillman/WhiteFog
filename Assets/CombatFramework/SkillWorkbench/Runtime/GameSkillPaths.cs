@@ -20,12 +20,31 @@ namespace SoftKitty
         [InspectorName("单位标签库"), Tooltip("拖入标签库资产。角色、选目标和碰撞筛选共用这份库。换库时，已有技能引用的自定义标签需要保留相同标识。")] public GameplayTagData tags;
         [InspectorName("默认选目标规则"), Tooltip("选择一份选目标规则。技能没有单独指定规则时，使用此处的规则生成施法目标名单。")] public SkillTargetRule defaultTargetRule;
         [InspectorName("技能冷却配置"), Tooltip("记录本游戏每招的基础冷却及事件筛选标签。施放入口和工作台 Preview 使用同一份配置。")] public SkillCooldownCatalog cooldownCatalog;
-        [Header("表现资源加载"), InspectorName("表现资源加载模式"), Tooltip("选择技能表现资源（Prefab 与 AudioClip）通过宿主 BaseResLoaderAsyncMono 调用同步接口还是异步接口。小游戏远程资源建议选择异步加载。")]
+        [Header("资源加载"), InspectorName("表现资源加载模式"), Tooltip("选择技能表现资源（Prefab 与 AudioClip）通过宿主 BaseResLoaderAsyncMono 调用同步接口还是异步接口。小游戏远程资源建议选择异步加载。")]
         public SkillPresentationLoadMode presentationLoadMode = SkillPresentationLoadMode.Sync;
+        /// <summary>
+        /// 控制运行时自动创建的 NsLibSkillAssetLoader 是否标记为 DontDestroyOnLoad。
+        /// 默认关闭（false）：随首次访问时所在的战斗场景卸载自动销毁并归还引用。
+        /// 开启（true）：在过渡 Loading 场景提前 PreloadBundle、多关卡连续切场景战斗复用逻辑包，或在 Additive 临时子场景激活期间首次访问加载器时使用；
+        /// 开启后退出战斗回大厅时须主动调用 AssetLoader.instance.ReleaseAllLoadedAsset()（或 ReleaseAllBundles(false)）。
+        /// </summary>
+        [InspectorName("逻辑加载器跨场景常驻"), Tooltip(
+            "控制运行时 NsLibSkillAssetLoader 是否调用 DontDestroyOnLoad（默认不开启）。\n\n" +
+            "【保持关闭（默认）】：\n" +
+            "进入战斗场景后才加载本场技能逻辑配置，退出战斗切场景或卸载战斗场景时由 Unity 自动销毁加载器并归还全部预加载与共享引用，业务无需手写清理。\n\n" +
+            "【何时需要勾选开启】：\n" +
+            "1. 在登录/大厅或独立 Loading 过渡场景提前调用 PreloadBundle 预热技能逻辑包，再 LoadScene 切入战斗场景；\n" +
+            "2. 闯关、爬塔等多场战斗连续切换场景，需要跨场景一直复用同一批已预加载的技能逻辑配置；\n" +
+            "3. 首次访问 AssetLoader.instance 时 Active Scene 是临时 Additive 子场景，子场景卸载后仍需保留预加载配置。\n\n" +
+            "【开启后的配套要求】：\n" +
+            "切场景不再自动释放逻辑配置；彻底退出战斗回大厅时，请主动调用 AssetLoader.instance.ReleaseAllLoadedAsset()（仅清预加载包可调用 ReleaseAllBundles(false)）。")]
+        public bool persistLogicLoaderAcrossScenes;
 
         private static SkillPresentationLoadMode? overrideLoadMode;
         public static bool UseAsyncPresentation =>
             (overrideLoadMode ?? (Current ? Current.presentationLoadMode : SkillPresentationLoadMode.Sync)) == SkillPresentationLoadMode.Async;
+        public static bool PersistLogicLoaderAcrossScenes =>
+            Current && Current.persistLogicLoaderAcrossScenes;
 
         internal static void SetPresentationLoadModeOverride(SkillPresentationLoadMode? mode) => overrideLoadMode = mode;
 

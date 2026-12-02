@@ -31,7 +31,7 @@ namespace SoftKitty
 
         private void Awake() => EnsureInitialized();
 
-        internal static void EnsureInitialized()
+        public static void EnsureInitialized()
         {
             ResourceManagerFramePump.EnsureRunning();
             var manager = ResourceMgr.Instance;
