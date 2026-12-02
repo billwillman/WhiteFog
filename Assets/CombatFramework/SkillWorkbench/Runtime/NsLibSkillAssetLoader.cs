@@ -13,10 +13,32 @@ namespace SoftKitty
     /// 运行时每次取得非文本资产后，调用方用完即归还自己的这一份引用。</remarks>
     public sealed class NsLibSkillAssetLoader : AssetLoader
     {
+        private static NsLibSkillAssetLoader activeInstance;
         private readonly Dictionary<string, PreloadedAsset> preloadedAssets = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Object> sharedCustomFieldAssets = new(StringComparer.OrdinalIgnoreCase);
 
         public IReadOnlyCollection<PreloadedAsset> PreloadedAssets => preloadedAssets.Values;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticInstance() => activeInstance = null;
+
+        /// <summary>
+        /// 释放当前存活逻辑加载器持有的全部共享配置、兜底选目标规则与整包预加载引用。
+        /// 若当前尚未创建加载器实例则直接返回，不会触发实例化。
+        /// </summary>
+        public static void ReleaseAll()
+        {
+            if (activeInstance) activeInstance.ReleaseAllLoadedAsset();
+        }
+
+        /// <summary>
+        /// 仅释放当前存活逻辑加载器通过 PreloadBundle 持有的整包预加载引用，保留共享字段与兜底规则。
+        /// 若当前尚未创建加载器实例则直接返回，不会触发实例化。
+        /// </summary>
+        public static void ReleasePreloadedBundles()
+        {
+            if (activeInstance) activeInstance.ReleaseAllBundles(false);
+        }
 
         public readonly struct PreloadedAsset
         {
@@ -34,8 +56,12 @@ namespace SoftKitty
 
         private void Awake()
         {
-            if (Application.isPlaying && GameSkillPaths.PersistLogicLoaderAcrossScenes && !transform.parent)
-                DontDestroyOnLoad(gameObject);
+            if (Application.isPlaying)
+            {
+                activeInstance = this;
+                if (GameSkillPaths.PersistLogicLoaderAcrossScenes && !transform.parent)
+                    DontDestroyOnLoad(gameObject);
+            }
             SkillPreviewResources.EnsureInitialized();
         }
 
@@ -188,6 +214,10 @@ namespace SoftKitty
             foreach (var entry in preloadedAssets.Values) Release(entry.Asset);
             preloadedAssets.Clear();
         }
-        private void OnDestroy() => ReleaseAllLoadedAsset();
+        private void OnDestroy()
+        {
+            if (activeInstance == this) activeInstance = null;
+            ReleaseAllLoadedAsset();
+        }
     }
 }

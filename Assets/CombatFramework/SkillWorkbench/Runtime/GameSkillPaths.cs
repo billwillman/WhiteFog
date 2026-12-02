@@ -26,7 +26,7 @@ namespace SoftKitty
         /// 控制运行时自动创建的 NsLibSkillAssetLoader 是否标记为 DontDestroyOnLoad。
         /// 默认关闭（false）：随首次访问时所在的战斗场景卸载自动销毁并归还引用。
         /// 开启（true）：在过渡 Loading 场景提前 PreloadBundle、多关卡连续切场景战斗复用逻辑包，或在 Additive 临时子场景激活期间首次访问加载器时使用；
-        /// 开启后退出战斗回大厅时须主动调用 AssetLoader.instance.ReleaseAllLoadedAsset()（或 ReleaseAllBundles(false)）。
+        /// 开启后退出战斗回大厅时须主动调用 NsLibSkillAssetLoader.ReleaseAll()（或 NsLibSkillAssetLoader.ReleasePreloadedBundles()）。
         /// </summary>
         [InspectorName("逻辑加载器跨场景常驻"), Tooltip(
             "控制运行时 NsLibSkillAssetLoader 是否调用 DontDestroyOnLoad（默认不开启）。\n\n" +
@@ -35,9 +35,9 @@ namespace SoftKitty
             "【何时需要勾选开启】：\n" +
             "1. 在登录/大厅或独立 Loading 过渡场景提前调用 PreloadBundle 预热技能逻辑包，再 LoadScene 切入战斗场景；\n" +
             "2. 闯关、爬塔等多场战斗连续切换场景，需要跨场景一直复用同一批已预加载的技能逻辑配置；\n" +
-            "3. 首次访问 AssetLoader.instance 时 Active Scene 是临时 Additive 子场景，子场景卸载后仍需保留预加载配置。\n\n" +
+            "3. 首次访问加载器时 Active Scene 是临时 Additive 子场景，子场景卸载后仍需保留预加载配置。\n\n" +
             "【开启后的配套要求】：\n" +
-            "切场景不再自动释放逻辑配置；彻底退出战斗回大厅时，请主动调用 AssetLoader.instance.ReleaseAllLoadedAsset()（仅清预加载包可调用 ReleaseAllBundles(false)）。")]
+            "切场景不再自动释放逻辑配置；彻底退出战斗回大厅时，请主动调用 NsLibSkillAssetLoader.ReleaseAll()（仅清预加载包可调用 NsLibSkillAssetLoader.ReleasePreloadedBundles()）。")]
         public bool persistLogicLoaderAcrossScenes;
 
         private static SkillPresentationLoadMode? overrideLoadMode;
