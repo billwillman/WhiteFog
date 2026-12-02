@@ -1319,8 +1319,8 @@ MonoBehaviour:
   summaryNoteId: 
   effects:
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7384\u94C1\u5251\u6CD5-\u4E0B/\u7279\u6548/vfx_dubimuxia_skill02_shifa02.prefab"
+      guid: c549c03877f79974cbee6028072ed5d2
     bone: 
     onTarget: 0
     followBone: 0
@@ -1330,8 +1330,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7384\u94C1\u5251\u6CD5-\u4E0B/\u7279\u6548/vfx_dubimuxia_skill02_shifa.prefab"
+      guid: 35312a2d15010674a9cb4252a70a5eb7
     bone: 
     onTarget: 0
     followBone: 0
@@ -1341,8 +1341,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7384\u94C1\u5251\u6CD5-\u4E0B/\u7279\u6548/vfx_dubimuxia_skill02_hit.prefab"
+      guid: 1b7d95627cdfbcf469af4fb885d5c541
     bone: vfx_p_hit
     onTarget: 1
     followBone: 0

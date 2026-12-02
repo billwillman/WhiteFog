@@ -42,13 +42,41 @@ namespace SoftKitty
             float maxSeconds = 0f;
             foreach (var ps in prefab.GetComponentsInChildren<ParticleSystem>(true))
             {
+                var emission = ps.emission;
+                if (!emission.enabled) continue;
+
                 var main = ps.main;
                 if (main.loop)
                 {
                     hasLoopingParticles = true;
                     continue;
                 }
-                float end = main.startDelay.constantMax + main.duration + main.startLifetime.constantMax;
+
+                float emitSpan;
+                if (emission.rateOverTime.constantMax > 0f || emission.rateOverDistance.constantMax > 0f)
+                {
+                    emitSpan = main.duration;
+                }
+                else
+                {
+                    int burstCount = emission.burstCount;
+                    if (burstCount <= 0) continue;
+                    bool hasAnyBurst = false;
+                    emitSpan = 0f;
+                    for (int i = 0; i < burstCount; i++)
+                    {
+                        var burst = emission.GetBurst(i);
+                        if (burst.maxCount <= 0 && burst.count.constantMax <= 0f) continue;
+                        hasAnyBurst = true;
+                        float burstLast = burst.cycleCount == 0
+                            ? main.duration
+                            : Mathf.Min(main.duration, burst.time + Mathf.Max(0, burst.cycleCount - 1) * burst.repeatInterval);
+                        if (burstLast > emitSpan) emitSpan = burstLast;
+                    }
+                    if (!hasAnyBurst) continue;
+                }
+
+                float end = main.startDelay.constantMax + emitSpan + main.startLifetime.constantMax;
                 if (end > maxSeconds) maxSeconds = end;
             }
 
@@ -201,6 +229,7 @@ namespace SoftKitty
         private float configuredDuration;
         private bool applyCatchUp;
         private bool movingWorldTrail;
+        private bool resetRootPose;
         private bool activateOnSpawn = true;
         private float loadingTimeoutSeconds = 30f;
         private Vector3 instanceScale = Vector3.one;
@@ -267,7 +296,8 @@ namespace SoftKitty
             float loadingTimeoutSeconds = 30f,
             bool trackTemporary = true,
             System.Action onFailed = null,
-            Action<SkillOwnedPrefabSlot> beforeBegin = null)
+            Action<SkillOwnedPrefabSlot> beforeBegin = null,
+            bool resetRootPose = false)
         {
             if (!loader || string.IsNullOrEmpty(address)) return null;
             SkillPreviewResources.EnsureInitialized();
@@ -283,7 +313,7 @@ namespace SoftKitty
             var slot = go.AddComponent<SkillOwnedPrefabSlot>();
             beforeBegin?.Invoke(slot);
             slot.Begin(loader, address, startedAt, timed, configuredDuration, applyCatchUp, movingWorldTrail,
-                scale ?? Vector3.one, onSpawned, onFailed, activateOnSpawn, loadingTimeoutSeconds);
+                scale ?? Vector3.one, onSpawned, onFailed, activateOnSpawn, loadingTimeoutSeconds, resetRootPose);
             return slot && !slot.IsDisposed ? slot : null;
         }
 
@@ -308,7 +338,7 @@ namespace SoftKitty
             var hostLoader = host.GetComponent<BaseResLoaderAsyncMono>();
             var slot = host.AddComponent<SkillOwnedPrefabSlot>();
             slot.Begin(hostLoader, address, startedAt, isTimed: false, duration: 0f, catchUp: true, worldTrail: false,
-                scale: Vector3.one, callback: onSpawned, failCallback: onFailed, activateInstance: activateOnSpawn, timeoutSeconds: loadingTimeoutSeconds);
+                scale: Vector3.one, callback: onSpawned, failCallback: onFailed, activateInstance: activateOnSpawn, timeoutSeconds: loadingTimeoutSeconds, clearRootPose: false);
             return slot && !slot.IsDisposed ? slot : null;
         }
 
@@ -324,7 +354,8 @@ namespace SoftKitty
             Action<GameObject> callback,
             System.Action failCallback,
             bool activateInstance,
-            float timeoutSeconds)
+            float timeoutSeconds,
+            bool clearRootPose)
         {
             ownerLoader = loader;
             slotKey = "slot_" + GetInstanceID().ToString();
@@ -334,6 +365,7 @@ namespace SoftKitty
             configuredDuration = duration;
             applyCatchUp = catchUp;
             movingWorldTrail = worldTrail;
+            resetRootPose = clearRootPose;
             instanceScale = scale;
             onSpawned = callback;
             onFailed = failCallback;
@@ -390,6 +422,11 @@ namespace SoftKitty
             var actor = followActor.Actor;
             if (!actor || !actor.isActiveAndEnabled)
             {
+                if (state == SlotState.Active)
+                {
+                    hasActorFollow = false;
+                    return true;
+                }
                 DisposeSlot();
                 return false;
             }
@@ -414,6 +451,7 @@ namespace SoftKitty
                 TotalSkippedCount++;
                 NotifyFailedOnce();
                 state = SlotState.Disposing;
+                gameObject.SetActive(false);
                 Destroy(gameObject);
                 return false;
             }
@@ -428,6 +466,11 @@ namespace SoftKitty
                     return false;
                 }
                 instance.transform.SetParent(transform, false);
+                if (resetRootPose)
+                {
+                    instance.transform.localPosition = Vector3.zero;
+                    instance.transform.localRotation = Quaternion.identity;
+                }
                 instance.transform.localScale = Vector3.Scale(instance.transform.localScale, instanceScale);
                 SkillEffectPlaybackTime.Bind(instance, startedAt);
 
@@ -540,14 +583,22 @@ namespace SoftKitty
             if (state == SlotState.Disposing) return;
             ReleaseResources();
             state = SlotState.Disposing;
-            if (gameObject) Destroy(gameObject);
+            if (gameObject)
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+            }
         }
 
         private void DisposeImmediate()
         {
             ReleaseResources();
             state = SlotState.Disposing;
-            if (gameObject) Destroy(gameObject);
+            if (gameObject)
+            {
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+            }
         }
 
         private void ReleaseResources()
@@ -559,6 +610,7 @@ namespace SoftKitty
 
             if (instance)
             {
+                instance.SetActive(false);
                 Destroy(instance);
                 instance = null;
             }

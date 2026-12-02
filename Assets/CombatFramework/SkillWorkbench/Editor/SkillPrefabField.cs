@@ -405,6 +405,14 @@ namespace SoftKitty
                 changed |= SyncBinding(ref original.tailBinding);
                 changed |= SyncBinding(ref original.impactBinding);
                 changed |= SyncBinding(ref original.previewEnemyBinding);
+                if (original.effects != null)
+                {
+                    for (int i = 0; i < original.effects.Length; i++)
+                    {
+                        if (original.effects[i] != null)
+                            changed |= SyncBinding(ref original.effects[i].prefabBinding);
+                    }
+                }
             }
             if (graph.RootSet?.Actions != null)
             {
@@ -630,6 +638,14 @@ namespace SoftKitty
                     ValidateRuntimeBinding($"{graphPath} · tail", original.tailBinding);
                     ValidateRuntimeBinding($"{graphPath} · impact", original.impactBinding);
                     ValidateRuntimeBinding($"{graphPath} · previewEnemy", original.previewEnemyBinding);
+                    if (original.effects != null)
+                    {
+                        for (int i = 0; i < original.effects.Length; i++)
+                        {
+                            if (original.effects[i] != null)
+                                ValidateRuntimeBinding($"{graphPath} · effects[{i}]", original.effects[i].prefabBinding);
+                        }
+                    }
                 }
                 if (graph.RootSet?.Actions == null) continue;
                 foreach (var action in graph.RootSet.Actions)

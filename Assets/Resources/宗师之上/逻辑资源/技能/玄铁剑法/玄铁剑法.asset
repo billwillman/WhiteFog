@@ -1382,8 +1382,8 @@ MonoBehaviour:
   summaryNoteId: 
   effects:
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7384\u94C1\u5251\u6CD5/\u7279\u6548/eff_cha_xuantie_shifa01.prefab"
+      guid: 273af1130f103a0459bbf271a3efe45a
     bone: weapon_r
     onTarget: 0
     followBone: 1
@@ -1393,8 +1393,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7384\u94C1\u5251\u6CD5/\u7279\u6548/eff_cha_xuantie_shifa02.prefab"
+      guid: 884aef7baf69bca4da6799a022bc5144
     bone: 
     onTarget: 0
     followBone: 0

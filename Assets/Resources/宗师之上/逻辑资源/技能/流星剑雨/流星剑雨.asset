@@ -3069,8 +3069,8 @@ MonoBehaviour:
   summaryNoteId: 
   effects:
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6D41\u661F\u5251\u96E8/\u7279\u6548/vfx_liuxingjianyu_shifa.prefab"
+      guid: 3be7cf0148eab2846af9aa17e8d36ca9
     bone: root
     onTarget: 0
     followBone: 1
@@ -3080,8 +3080,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6D41\u661F\u5251\u96E8/\u7279\u6548/vfx_liuxingjianyu_trail.prefab"
+      guid: 65c7cb8ea3bb88842ab96438b19f2e38
     bone: root
     onTarget: 1
     followBone: 0
@@ -3091,8 +3091,8 @@ MonoBehaviour:
     hitDelay: 0.2
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6D41\u661F\u5251\u96E8/\u7279\u6548/vfx_liuxingjianyu_hit.prefab"
+      guid: 75ade664a95d9c646ab785afdd4566fe
     bone: vfx_p_hit
     onTarget: 1
     followBone: 0
@@ -3102,8 +3102,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6D41\u661F\u5251\u96E8/\u7279\u6548/vfx_liuxingjianyu_hit.prefab"
+      guid: 75ade664a95d9c646ab785afdd4566fe
     bone: vfx_p_hit
     onTarget: 1
     followBone: 0
@@ -3113,8 +3113,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6D41\u661F\u5251\u96E8/\u7279\u6548/vfx_liuxingjianyu_hit.prefab"
+      guid: 75ade664a95d9c646ab785afdd4566fe
     bone: vfx_p_hit
     onTarget: 1
     followBone: 0
@@ -3124,8 +3124,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6D41\u661F\u5251\u96E8/\u7279\u6548/vfx_liuxingjianyu_hit.prefab"
+      guid: 75ade664a95d9c646ab785afdd4566fe
     bone: vfx_p_hit
     onTarget: 1
     followBone: 0

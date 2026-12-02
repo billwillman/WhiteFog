@@ -376,7 +376,12 @@ namespace SoftKitty
             if ((fields & Field.HitBoxSeconds) != 0) hitBoxSeconds = source.hitBoxSeconds;
             if ((fields & Field.HitBoxOffset) != 0) hitBoxOffset = source.hitBoxOffset;
             if ((fields & Field.HitLayers) != 0) hitLayers = source.hitLayers;
-            if ((fields & Field.Impact) != 0) impactBinding = source.impactBinding?.Copy();
+            if ((fields & Field.Impact) != 0)
+            {
+                if (!SkillPrefabBinding.Same(impactBinding, source.impactBinding) && (fields & Field.ImpactDuration) == 0)
+                    impactDuration = 0f;
+                impactBinding = source.impactBinding?.Copy();
+            }
             if ((fields & Field.ImpactScale) != 0) impactScale = source.impactScale;
             if ((fields & Field.ImpactDuration) != 0) impactDuration = source.impactDuration;
         }

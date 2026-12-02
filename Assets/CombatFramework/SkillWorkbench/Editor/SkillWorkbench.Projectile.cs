@@ -456,6 +456,8 @@ namespace SoftKitty
         private void SaveProjectileConfig(Action node, bool impactNode, string path)
         {
             var settings = SkillProjectile.For(node, graph).WithOverrides(node);
+            if (settings.impactDuration <= 0f && settings.impactBinding != null && settings.impactBinding.HasValue)
+                settings.impactDuration = SkillPrefabField.DefaultDuration(settings.impactBinding);
             if (impactNode && !node.projectileSnap && !node.OverridesProjectileField(ProjectileField.Speed)
                 && node.IntValues[0] != (int)SkillPlayback.Style.Projectile && node.FloatValues.Count > 1 && node.FloatValues[1] > 0)
                 settings.speed = node.FloatValues[1];

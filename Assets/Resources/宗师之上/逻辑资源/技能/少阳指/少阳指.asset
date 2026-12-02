@@ -1257,8 +1257,8 @@ MonoBehaviour:
   summaryNoteId: 
   effects:
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5C11\u9633\u6307/\u7279\u6548/Chunyangzhi_shifa.prefab"
+      guid: 6c535c870212fcd41ba021ae6f7c6b50
     bone: Bip01 R Hand
     onTarget: 0
     followBone: 1
@@ -1272,7 +1272,7 @@ MonoBehaviour:
     guid: 
   projectileBone: weapon_r
   impactScale: 1
-  impactDuration: 5.6
+  impactDuration: 0
   castSeconds: 2.95
   sourceId: 22020
   sourceVersion: 1.3.0

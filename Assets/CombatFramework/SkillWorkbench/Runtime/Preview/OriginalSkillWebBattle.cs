@@ -202,6 +202,8 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
     {
         bool hasModel = modelBinding != null && modelBinding.HasValue;
         string path = hasModel ? modelBinding.path : "";
+        if (bird) bird.gameObject.SetActive(!hasModel && !birdSprite);
+        if (birdSprite) birdSprite.gameObject.SetActive(!hasModel);
         if (hasModel)
         {
             if (activeOpponentPath != path || !enemy.ActiveModelInstance)
@@ -216,8 +218,6 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
             boss = null;
             enemy.ClearModelPrefab();
         }
-        if (bird) bird.gameObject.SetActive(!hasModel && !birdSprite);
-        if (birdSprite) birdSprite.gameObject.SetActive(!hasModel);
         Camera.main.orthographicSize = hasModel ? 5.9f : 4.86f;
     }
 

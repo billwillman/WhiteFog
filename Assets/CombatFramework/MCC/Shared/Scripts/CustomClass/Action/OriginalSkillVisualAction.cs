@@ -149,6 +149,7 @@ namespace SoftKitty
                     timed: true,
                     configuredDuration: cue.duration,
                     applyCatchUp: true,
+                    resetRootPose: true,
                     onSpawned: spawned =>
                     {
                         var liveActor = actorHandle.Actor;
@@ -180,6 +181,7 @@ namespace SoftKitty
                 timed: true,
                 configuredDuration: cue.duration,
                 applyCatchUp: true,
+                resetRootPose: true,
                 beforeBegin: s =>
                 {
                     s.transform.SetPositionAndRotation(point, facing);

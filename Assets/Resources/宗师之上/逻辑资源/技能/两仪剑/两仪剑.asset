@@ -1335,8 +1335,8 @@ MonoBehaviour:
   summaryNoteId: 
   effects:
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u4E24\u4EEA\u5251/\u7279\u6548/Liangyijian_shifa.prefab"
+      guid: 51754b8924e061347a0737e91149c612
     bone: root
     onTarget: 0
     followBone: 1
@@ -1346,8 +1346,8 @@ MonoBehaviour:
     hitDelay: 0
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/eff_cha_JianPugong_Weapon.prefab"
+      guid: b199c541fea4db940a2e2c6edc0f4cdc
     bone: weapon_r
     onTarget: 0
     followBone: 1

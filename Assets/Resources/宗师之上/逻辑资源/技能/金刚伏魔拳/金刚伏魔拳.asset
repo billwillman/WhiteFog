@@ -4941,7 +4941,7 @@ MonoBehaviour:
         followBone: 0
         followRotation: 0
         triggerHit: 0
-        duration: 5.2
+        duration: 0
         hitDelay: 0
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6312276063272828928

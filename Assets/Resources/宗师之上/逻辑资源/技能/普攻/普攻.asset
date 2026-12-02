@@ -1165,8 +1165,8 @@ MonoBehaviour:
   summaryNoteId: 
   effects:
   - prefabBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u666E\u653B/\u7279\u6548/vfx_dubimuxia_attack_shifa.prefab"
+      guid: 49f927300be2cc743a6f8a99beb6f802
     bone: root
     onTarget: 0
     followBone: 0

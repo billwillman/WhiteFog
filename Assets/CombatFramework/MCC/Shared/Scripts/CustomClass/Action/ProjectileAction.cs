@@ -394,7 +394,8 @@ namespace SoftKitty
                     CombatClock.Now(),
                     timed: false,
                     applyCatchUp: true,
-                    movingWorldTrail: false);
+                    movingWorldTrail: false,
+                    resetRootPose: true);
             }
             if (shot.trailBinding != null && shot.trailBinding.TryGetAddress(out string trailAddress))
             {
@@ -406,7 +407,8 @@ namespace SoftKitty
                     CombatClock.Now(),
                     timed: false,
                     applyCatchUp: true,
-                    movingWorldTrail: true);
+                    movingWorldTrail: true,
+                    resetRootPose: true);
             }
             bool tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
             var trajectory = shot.IsDirectional ? StraightProjectileTrajectory.Instance : shot.CreateTrajectory();
