@@ -7,22 +7,30 @@ namespace SoftKitty
         [System.Serializable]
         public sealed class EffectCue
         {
-            public GameObject prefab;
+            public SkillPrefabBinding prefabBinding;
             public string bone;
             public bool onTarget, followBone, followRotation, triggerHit;
             public float duration, hitDelay;
             public Vector3 hitBoxSize = new Vector3(1.3f, 1.3f, 1.3f);
-            public EffectCue Copy() => (EffectCue)MemberwiseClone();
+
+            public EffectCue Copy()
+            {
+                var copy = (EffectCue)MemberwiseClone();
+                copy.prefabBinding = prefabBinding?.Copy();
+                return copy;
+            }
         }
 
         public EffectCue[] effects = new EffectCue[0];
-        public GameObject previewEnemy;
+        public SkillPrefabBinding previewEnemyBinding;
         public string projectileBone;
         public float impactScale = 1f;
+        public float impactDuration;
+        public float castSeconds;
         public int sourceId;
         public string sourceVersion;
         public AnimationClip castMotion;
-        public GameObject castEffect, weaponEffect, projectile, tail, impact;
+        public SkillPrefabBinding castEffectBinding, weaponEffectBinding, projectileBinding, tailBinding, impactBinding;
         public string weaponBone;
         public float weaponSeconds, projectileSpeed, projectileAcceleration, tailSeconds;
         public Vector3 launchOffset, impactOffset;

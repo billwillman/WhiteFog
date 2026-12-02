@@ -56,7 +56,7 @@ namespace SoftKitty
 
         [SerializeField] private TrialRole friendlyTrial = new TrialRole(), enemyTrial = new TrialRole();
         private string trialOpening;
-        private GameObject activeTrialPrefab;
+        private string activeTrialModelPath = "";
 
         private SkillLibraryCharacter TrialCharacter(bool enemy)
         {
@@ -73,13 +73,16 @@ namespace SoftKitty
             return Template(role ? role.entityUid : enemy ? GameSkillPaths.Current?.enemyUid : GameSkillPaths.Current?.friendlyUid);
         }
 
-        private GameObject TrialEnemyModel()
+        private SkillPrefabBinding TrialEnemyModelBinding()
         {
             var role = TrialCharacter(true);
-            if (role && role.enemyPreviewModel) return role.enemyPreviewModel;
+            if (role && role.enemyPreviewModelBinding != null && role.enemyPreviewModelBinding.HasValue)
+                return role.enemyPreviewModelBinding;
             bool useSkillModel = !enemyTrial.selected && (!graph.libraryCharacter || graph.libraryCharacter == role);
-            return useSkillModel ? (graph as OriginalSkillGraph)?.previewEnemy : null;
+            return useSkillModel ? (graph as OriginalSkillGraph)?.previewEnemyBinding : null;
         }
+
+        private GameObject TrialEnemyModel() => SkillPrefabField.Resolve(TrialEnemyModelBinding());
 
         private void DrawTrialRole(bool enemy, bool hiddenOpponent = false)
         {

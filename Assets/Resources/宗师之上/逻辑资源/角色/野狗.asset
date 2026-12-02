@@ -15,4 +15,6 @@ MonoBehaviour:
   camp: 1
   entityUid: WildDog
   defaultForPreview: 0
-  enemyPreviewModel: {fileID: 4312856637027976540, guid: 9feb79fb3998f824286f81f6377468ac, type: 3}
+  enemyPreviewModelBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6A21\u578B/\u91CE\u72D7.prefab"
+    guid: 9feb79fb3998f824286f81f6377468ac

@@ -28,6 +28,7 @@ using NsLib.ResMgr;
         LoadScene, // 可加载SCENE也可只加载SCENE的AB和依赖AB
         PrefabAsset,
         AudioClipAsset,
+        LineRenderMaterial,
     }
 
     //[XLua.LuaCallCSharp]
@@ -231,7 +232,7 @@ using NsLib.ResMgr;
         /*----------------------------------- 主动触发异步加载 -------------------------------------------------------------*/
 
         public bool LoadFairyGUIPackTextAssetAsync(string fileName, MonoBehaviour obj, int loadPriority = 0) {
-        if (obj == null)
+        if (string.IsNullOrEmpty(fileName) || obj == null)
             return false;
         var mgr = BaseResLoaderAsyncMgr.GetInstance();
         if (mgr != null) {
@@ -242,13 +243,15 @@ using NsLib.ResMgr;
             if (rk == 0)
                 return true;
 
-            return mgr.LoadTextAssetAsync(fileName, this, id, loadPriority);
+            if (mgr.LoadTextAssetAsync(fileName, this, id, loadPriority))
+                return true;
+            _OnLoadFail(id);
         }
         return false;
     }
 
         public bool LoadFontAsync(string fileName, TextMesh obj, int loadPriority = 0) {
-            if (obj == null)
+            if (string.IsNullOrEmpty(fileName) || obj == null)
                 return false;
             var mgr = BaseResLoaderAsyncMgr.GetInstance();
             if (mgr != null) {
@@ -259,14 +262,16 @@ using NsLib.ResMgr;
                 if (rk == 0)
                     return true;
 
-                return mgr.LoadFontAsync(fileName, this, id, loadPriority);
+                if (mgr.LoadFontAsync(fileName, this, id, loadPriority))
+                    return true;
+                _OnLoadFail(id);
             }
 
             return false;
         }
 
     public bool LoadFontAsync(string fileName, UnityEngine.UI.Text obj, int loadPriority = 0) {
-        if (obj == null)
+        if (string.IsNullOrEmpty(fileName) || obj == null)
             return false;
         var mgr = BaseResLoaderAsyncMgr.GetInstance();
         if (mgr != null) {
@@ -277,7 +282,9 @@ using NsLib.ResMgr;
             if (rk == 0)
                 return true;
 
-            return mgr.LoadFontAsync(fileName, this, id, loadPriority);
+            if (mgr.LoadFontAsync(fileName, this, id, loadPriority))
+                return true;
+            _OnLoadFail(id);
         }
 
         return false;
@@ -312,7 +319,7 @@ using NsLib.ResMgr;
     }
 
     public bool LoadScriptObjectAsync(string fileName, ICustomLoaderEvent obj, string resName = "", string tag = "", int loadPriority = 0) {
-        if (obj == null || obj.CustomLoaderBehaviour == null)
+        if (string.IsNullOrEmpty(fileName) || obj == null || obj.CustomLoaderBehaviour == null)
             return false;
         var mgr = BaseResLoaderAsyncMgr.GetInstance();
         if (mgr != null) {
@@ -322,13 +329,15 @@ using NsLib.ResMgr;
                 return false;
             if (rk == 0)
                 return true;
-            return mgr.LoadScriptObjectAsync(fileName, this, id, loadPriority);
+            if (mgr.LoadScriptObjectAsync(fileName, this, id, loadPriority))
+                return true;
+            _OnLoadFail(id);
         }
         return false;
     }
 
         public bool LoadAniControllerAsync(string fileName, Animator obj, int loadPriority = 0) {
-            if (obj == null)
+            if (string.IsNullOrEmpty(fileName) || obj == null)
                 return false;
             var mgr = BaseResLoaderAsyncMgr.GetInstance();
             if (mgr != null) {
@@ -339,7 +348,9 @@ using NsLib.ResMgr;
                 if (rk == 0)
                     return true;
 
-                return mgr.LoadAniControllerAsync(fileName, this, id, loadPriority);
+                if (mgr.LoadAniControllerAsync(fileName, this, id, loadPriority))
+                    return true;
+                _OnLoadFail(id);
             }
 
             return false;
@@ -365,15 +376,16 @@ using NsLib.ResMgr;
             if (ret) {
                 ClearMainSceneAB();
                 m_CurrentMainSceneAB = sceneName;
+                return true;
             }
-            return ret;
+            _OnLoadFail(id);
         }
         return false;
     }
 
     // 加载
     public bool LoadMainTextureAsync(string fileName, SpriteRenderer renderer, bool isMatInst = false, int loadPriority = 0) {
-            if (renderer == null)
+            if (renderer == null || string.IsNullOrEmpty(fileName))
                 return false;
 
             var mgr = BaseResLoaderAsyncMgr.GetInstance();
@@ -385,13 +397,15 @@ using NsLib.ResMgr;
 				if (rk == 0)
 					return true;
 				
-                return mgr.LoadTextureAsync(fileName, this, id, loadPriority);
+                if (mgr.LoadTextureAsync(fileName, this, id, loadPriority))
+                    return true;
+                _OnLoadFail(id);
             }
             return false;
         }
 
     public bool LoadTextureAsync(string fileName, UnityEngine.UI.RawImage renderer, int loadPriority = 0) {
-        if (renderer == null)
+        if (renderer == null || string.IsNullOrEmpty(fileName))
             return false;
 
         var mgr = BaseResLoaderAsyncMgr.GetInstance();
@@ -403,13 +417,15 @@ using NsLib.ResMgr;
             if (rk == 0)
                 return true;
 
-            return mgr.LoadTextureAsync(fileName, this, id, loadPriority);
+            if (mgr.LoadTextureAsync(fileName, this, id, loadPriority))
+                return true;
+            _OnLoadFail(id);
         }
         return false;
     }
 
     public bool LoadMainTextureAsync(string fileName, MeshRenderer renderer, bool isMatInst = false, int loadPriority = 0) {
-            if (renderer == null)
+            if (renderer == null || string.IsNullOrEmpty(fileName))
                 return false;
 
             var mgr = BaseResLoaderAsyncMgr.GetInstance();
@@ -421,14 +437,16 @@ using NsLib.ResMgr;
 				if (rk == 0)
 					return true;
 
-                return mgr.LoadTextureAsync(fileName, this, id, loadPriority);
+                if (mgr.LoadTextureAsync(fileName, this, id, loadPriority))
+                    return true;
+                _OnLoadFail(id);
             }
             return false;
         }
 
 		public bool LoadMaterialAsync(string fileName, SpriteRenderer renderer, int loadPriority = 0)
 		{
-			if (renderer == null)
+			if (renderer == null || string.IsNullOrEmpty(fileName))
 				return false;
 
 			var mgr = BaseResLoaderAsyncMgr.GetInstance();
@@ -450,14 +468,16 @@ using NsLib.ResMgr;
 				if (rk == 0)
 					return true;
 
-				return mgr.LoadMaterialAsync(fileName, this, id, loadPriority);
+				if (mgr.LoadMaterialAsync(fileName, this, id, loadPriority))
+					return true;
+				_OnLoadFail(id);
 			}
 			return false;
 		}
 
 		public bool LoadMaterialAsync(string fileName, MeshRenderer renderer, int loadPriority = 0)
 		{
-			if (renderer == null)
+			if (renderer == null || string.IsNullOrEmpty(fileName))
 				return false;
 
 			var mgr = BaseResLoaderAsyncMgr.GetInstance();
@@ -479,7 +499,40 @@ using NsLib.ResMgr;
 				if (rk == 0)
 					return true;
 
-				return mgr.LoadMaterialAsync(fileName, this, id, loadPriority);
+				if (mgr.LoadMaterialAsync(fileName, this, id, loadPriority))
+					return true;
+				_OnLoadFail(id);
+			}
+			return false;
+		}
+
+		public bool LoadMaterialAsync(string fileName, LineRenderer renderer, int loadPriority = 0)
+		{
+			if (renderer == null || string.IsNullOrEmpty(fileName))
+				return false;
+
+			var mgr = BaseResLoaderAsyncMgr.GetInstance();
+			if (mgr != null) {
+
+				Material target;
+				if (ExitsResKeyTag<Material>(renderer, fileName, out target)) {
+					if (renderer.sharedMaterial == null) {
+						renderer.sharedMaterial = target;
+						ClearInstanceMaterialMap(renderer);
+					}
+					return true;
+				}
+
+				ulong id;
+				int rk = ReMake(fileName, renderer, BaseResLoaderAsyncType.LineRenderMaterial, false, out id);
+				if (rk < 0)
+					return false;
+				if (rk == 0)
+					return true;
+
+				if (mgr.LoadMaterialAsync(fileName, this, id, loadPriority))
+					return true;
+				_OnLoadFail(id);
 			}
 			return false;
 		}
@@ -706,6 +759,11 @@ using NsLib.ResMgr;
 					SpriteRenderer o2 = obj as SpriteRenderer;
 					o2.sharedMaterial = target;
 					ClearInstanceMaterialMap (o2);
+					break;
+				case BaseResLoaderAsyncType.LineRenderMaterial:
+					LineRenderer o3 = obj as LineRenderer;
+					o3.sharedMaterial = target;
+					ClearInstanceMaterialMap (o3);
 					break;
 				default:
 					return false;

@@ -13,6 +13,13 @@ MonoBehaviour:
   m_Name: "\u7A7F\u5FC3\u9489-\u7B2C1\u6CE2"
   m_EditorClassIdentifier: 
   settings:
+    launchDirection: 0
+    maxDistance: 10
+    pierce: 0
+    repeatHits: 0
+    maxHitActors: 3
+    hitsPerActor: 2
+    repeatInterval: 0.5
     trajectory: 0
     progressMode: 0
     flightSeconds: 0.5
@@ -20,11 +27,24 @@ MonoBehaviour:
     sineHalfWaves: 1
     pathPoints: []
     castTargetIndex: 0
+    rosterShortfall: 0
+    aimRule: {fileID: 0}
+    aimSource: 0
+    aimConditions: []
     hitRecipients: 0
     hitTags: []
-    prefab: {fileID: 2714787052626083785, guid: 661709bab6ea7834c8a90bd28d4de694, type: 3}
-    trail: {fileID: 0}
-    impact: {fileID: 3536286690363292646, guid: 91b2ccb5b5825004e81bf26b214631c8, type: 3}
+    hitTagMode: 0
+    hitRelation: 0
+    hitTagConditions: []
+    prefabBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7A7F\u5FC3\u9489/\u7279\u6548/vfx_chuanxinding_trail01.prefab"
+      guid: 661709bab6ea7834c8a90bd28d4de694
+    trailBinding:
+      path: 
+      guid: 
+    impactBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7A7F\u5FC3\u9489/\u7279\u6548/vfx_chuanxinding_hit01.prefab"
+      guid: 91b2ccb5b5825004e81bf26b214631c8
     launchBone: root
     targetBone: vfx_p_hit
     launchOffset: {x: 0.3, y: 1, z: 0}
@@ -34,6 +54,7 @@ MonoBehaviour:
     acceleration: 20
     trailSeconds: 0
     impactScale: 1
+    impactDuration: 0.70000005
     trackingTimeout: 10
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     hitBoxOffset: {x: 0, y: 0, z: 0}

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using SoftKitty;
 using UnityEditor;
@@ -19,10 +20,13 @@ namespace WhiteFog.Tests
             var profile = GameSkillPaths.Current;
             if (!skill || !profile) throw new InvalidOperationException("Missing skill or active game profile.");
             var shot = skill.RootSet.Actions.Where(node => node.ClassName == "Projectile")
-                .Select(node => node.projectileSnap).FirstOrDefault(snap => snap && snap.settings.prefab && snap.settings.trail);
+                .Select(node => node.projectileSnap)
+                .FirstOrDefault(snap => snap && snap.settings?.prefabBinding?.HasValue == true && snap.settings?.trailBinding?.HasValue == true);
             if (!shot) throw new InvalidOperationException("The test skill needs a projectile with both a flight effect and a trail.");
 
             VerifyAudioEditorPipeline();
+            VerifyPrefabEditorPipeline();
+            VerifyZeroPresentationDependencies();
 
             string playerPath = RegressionArguments.Get("-regressionPlayer");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -34,19 +38,85 @@ namespace WhiteFog.Tests
             test.iconAddress = AssetDatabase.GetDependencies(test.skillAddress, true).First(path =>
                 path.Contains("/Resources/") && AssetDatabase.GetMainAssetTypeAtPath(path) == typeof(Texture2D));
             test.projectile = shot;
+            test.boltPrefabName = SkillPrefabField.NameOf(shot.settings.prefabBinding);
+            test.trailPrefabName = SkillPrefabField.NameOf(shot.settings.trailBinding);
+            test.impactPrefabName = SkillPrefabField.NameOf(shot.settings.impactBinding);
             test.casterUid = profile.friendlyUid;
             test.targetUid = profile.enemyUid;
 
             string scenePath = AssetDatabase.GenerateUniqueAssetPath("Assets/SkillRuntimeRegressionScene.unity");
             string soundPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionHitSound.wav");
             string lateSoundPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionLateSound.wav");
+            string prefabAPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionResidueA.prefab");
+            string prefabBPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionResidueB.prefab");
+            string coldPrefabPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionColdTimeout.prefab");
+            string meleeSkillPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionMelee.asset");
+            string meleeClipPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionMeleeSlash.anim");
+            string meleeRigPath = AssetDatabase.GenerateUniqueAssetPath("Assets/SkillRegressionMeleeRig.prefab");
             string hitSound = AssetDatabase.GUIDToAssetPath("52040f88281710544afda0111f66a70c");
+            string sourcePrefabA = shot.settings.prefabBinding.path;
+            string sourcePrefabB = shot.settings.trailBinding.path;
             if (!AssetDatabase.CopyAsset(hitSound, soundPath) || !AssetDatabase.CopyAsset(hitSound, lateSoundPath))
                 throw new InvalidOperationException("Could not stage the MCC hit sounds for the Player regression.");
+            if (!AssetDatabase.CopyAsset(sourcePrefabA, prefabAPath) ||
+                !AssetDatabase.CopyAsset(sourcePrefabB, prefabBPath) ||
+                !AssetDatabase.CopyAsset(sourcePrefabA, coldPrefabPath))
+                throw new InvalidOperationException("Could not stage residue test prefabs for the Player regression.");
             try
             {
+                var rigObj = new GameObject(profile.friendlyUid, typeof(Animator));
+                var weaponTf = new GameObject("Weapon").transform;
+                weaponTf.SetParent(rigObj.transform, false);
+                var bladeTf = new GameObject("BladeBox").transform;
+                bladeTf.SetParent(weaponTf, false);
+                bladeTf.localPosition = new Vector3(0, 1f, 1.5f);
+                var rigBox = bladeTf.gameObject.AddComponent<BoxCollider>();
+                rigBox.enabled = false;
+                rigBox.size = new Vector3(2f, 2f, 4f);
+                var rigPrefab = PrefabUtility.SaveAsPrefabAsset(rigObj, meleeRigPath);
+                UnityEngine.Object.DestroyImmediate(rigObj);
+
+                var slashClip = new AnimationClip { name = "MeleeSlash" };
+                AnimationUtility.SetEditorCurve(slashClip, EditorCurveBinding.FloatCurve("Weapon/BladeBox", typeof(Transform), "m_LocalPosition.x"), AnimationCurve.Linear(0f, -0.5f, 0.3f, 0.5f));
+                AnimationUtility.SetEditorCurve(slashClip, EditorCurveBinding.FloatCurve("Weapon/BladeBox", typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Linear(0f, 1f, 0.3f, 1f));
+                AnimationUtility.SetEditorCurve(slashClip, EditorCurveBinding.FloatCurve("Weapon/BladeBox", typeof(Transform), "m_LocalPosition.z"), AnimationCurve.Linear(0f, 1.5f, 0.3f, 1.5f));
+                AssetDatabase.CreateAsset(slashClip, meleeClipPath);
+
+                var melee = ScriptableObject.CreateInstance<OriginalSkillGraph>();
+                melee.castWithoutTarget = true;
+                melee.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                AssetDatabase.CreateAsset(melee, meleeSkillPath);
+
+                var motionNode = SkillWorkbench.AddConfiguredAction(melee.RootSet, "Animation", 0, 0f);
+                motionNode.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = slashClip };
+
+                var hitboxNode = SkillWorkbench.AddConfiguredAction(melee.RootSet, "BoneHitbox", 0, 0.02f);
+                hitboxNode.boneHitbox = new SkillBoneHitbox { seconds = 0.2f };
+                SkillPrefabField.ConfigureBoneHitbox(hitboxNode.boneHitbox, rigPrefab, rigPrefab.GetComponentInChildren<BoxCollider>(true));
+                hitboxNode.socketBake = new SkillSocketBake
+                {
+                    enabled = false,
+                    referenceRigBinding = SkillPrefabField.FromPrefab(rigPrefab, requireResources: false),
+                    rate = 20
+                };
+                hitboxNode.socketBake.sourceHash = SkillWorkbench.SocketStamp(melee, hitboxNode);
+                hitboxNode.socketBake.tracks = SkillWorkbench.BakeSockets(melee, hitboxNode);
+
+                var subHp = SkillWorkbench.AddConfiguredAction(melee.RootSet, "AttributeChange", 0, 0f, hitboxNode);
+                subHp.StringValues[0] = "chp";
+                subHp.IntValues[0] = (int)AttributeChangeAction.operations.Substract;
+                melee.RootSet.Variables.Last().Constant = 9f;
+                EditorUtility.SetDirty(melee);
+                AssetDatabase.SaveAssets();
+
+                test.meleeSkill = melee;
                 test.soundAddress = soundPath;
                 test.lateSoundAddress = lateSoundPath;
+                test.residuePrefabAPath = prefabAPath;
+                test.residuePrefabAGuid = AssetDatabase.AssetPathToGUID(prefabAPath);
+                test.residuePrefabBPath = prefabBPath;
+                test.residuePrefabBGuid = AssetDatabase.AssetPathToGUID(prefabBPath);
+                test.coldTimeoutPrefabPath = coldPrefabPath;
                 if (!EditorSceneManager.SaveScene(scene, scenePath)) throw new InvalidOperationException("Failed to save test scene.");
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions {
                     scenes = new[] { scenePath },
@@ -63,6 +133,186 @@ namespace WhiteFog.Tests
                 AssetDatabase.DeleteAsset(scenePath);
                 AssetDatabase.DeleteAsset(soundPath);
                 AssetDatabase.DeleteAsset(lateSoundPath);
+                AssetDatabase.DeleteAsset(prefabAPath);
+                AssetDatabase.DeleteAsset(prefabBPath);
+                AssetDatabase.DeleteAsset(coldPrefabPath);
+                AssetDatabase.DeleteAsset(meleeSkillPath);
+                AssetDatabase.DeleteAsset(meleeClipPath);
+                AssetDatabase.DeleteAsset(meleeRigPath);
+            }
+        }
+
+        public static void VerifyZeroPresentationDependencies()
+        {
+            string[] logicRoots = { "Assets/Resources/宗师之上/逻辑资源", "Assets/Resources/逻辑资源" };
+            var activeRoots = logicRoots.Where(AssetDatabase.IsValidFolder).ToArray();
+            var violations = new System.Collections.Generic.List<string>();
+
+            foreach (var guid in AssetDatabase.FindAssets("t:ScriptableObject", activeRoots))
+            {
+                string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+                var obj = AssetDatabase.LoadMainAssetAtPath(assetPath);
+                if (!(obj is GraphObject || obj is SkillProjectileSnap || obj is SkillLibraryCharacter || obj is OverTimeEffectObject))
+                    continue;
+                foreach (var dep in AssetDatabase.GetDependencies(assetPath, false))
+                {
+                    if (dep == assetPath) continue;
+                    if (dep.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase) &&
+                        dep.IndexOf("/表现资源/", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        violations.Add($"{assetPath} -> {dep}");
+                    }
+                }
+            }
+
+            if (violations.Count > 0)
+                throw new InvalidOperationException("Logic assets still hold direct serialized presentation Prefab dependencies:\n" + string.Join("\n", violations));
+
+            Debug.Log("ZERO_PRESENTATION_PREFAB_DEPS PASS");
+        }
+
+        public static void VerifyPrefabEditorPipeline()
+        {
+            const string tempRoot = "Assets/Resources/_SkillPrefabPipelineCheck";
+            AssetDatabase.DeleteAsset(tempRoot);
+            AssetDatabase.CreateFolder("Assets/Resources", "_SkillPrefabPipelineCheck");
+            AssetDatabase.CreateFolder(tempRoot, "Sub");
+            try
+            {
+                var sampleSnap = AssetDatabase.FindAssets("t:SkillProjectileSnap", new[] { "Assets/Resources" })
+                    .Select(g => AssetDatabase.LoadAssetAtPath<SkillProjectileSnap>(AssetDatabase.GUIDToAssetPath(g)))
+                    .FirstOrDefault(s => s && s.settings?.prefabBinding?.HasValue == true && s.settings?.trailBinding?.HasValue == true);
+                if (!sampleSnap) throw new InvalidOperationException("No SkillProjectileSnap found for prefab pipeline test.");
+
+                string prefabAPath = tempRoot + "/Sub/PrefabA.prefab";
+                string prefabBPath = tempRoot + "/PrefabB.prefab";
+                if (!AssetDatabase.CopyAsset(sampleSnap.settings.prefabBinding.path, prefabAPath) ||
+                    !AssetDatabase.CopyAsset(sampleSnap.settings.trailBinding.path, prefabBPath))
+                    throw new InvalidOperationException("Failed to stage temporary prefabs.");
+
+                var prefabA = AssetDatabase.LoadAssetAtPath<GameObject>(prefabAPath);
+                if (!prefabA) throw new InvalidOperationException("Failed to load staged PrefabA.");
+                if (!SkillPrefabField.TryBuildBinding(prefabA, out var bindingA, out var buildErr))
+                    throw new InvalidOperationException("TryBuildBinding failed: " + buildErr);
+
+                float defaultSec = SkillPrefabField.DefaultDuration(prefabA);
+                if (defaultSec <= 0f)
+                    throw new InvalidOperationException("Expected positive default helper duration for PrefabA.");
+
+                // 1) Create GraphObject (VisualEffect + Instantiate), SkillProjectileSnap, SkillLibraryCharacter, OverTimeEffectObject.
+                var tempGraph = ScriptableObject.CreateInstance<OriginalSkillGraph>();
+                tempGraph.RootSet = new Root { Uid = "Node0", ClassName = "Combat" };
+                tempGraph.previewEnemyBinding = bindingA.Copy();
+
+                var fxAction = new SoftKitty.Action(tempGraph.RootSet) { ClassName = "OriginalSkillVisual", WaitTime = 0.1f };
+                fxAction.IntValues.Add(1);
+                fxAction.visualEffect = new OriginalSkillGraph.EffectCue
+                {
+                    prefabBinding = bindingA.Copy(),
+                    duration = 3.75f // Manual edit over auto duration
+                };
+                tempGraph.RootSet.Actions.Add(fxAction);
+
+                var instAction = new SoftKitty.Action(tempGraph.RootSet) { ClassName = "Instantiate", WaitTime = 0.2f };
+                instAction.ResetInputPortSetting();
+                SkillPrefabField.ApplyInstantiateBinding(instAction, bindingA);
+                tempGraph.RootSet.Actions.Add(instAction);
+
+                string graphPath = tempRoot + "/TempPrefabSkill.asset";
+                AssetDatabase.CreateAsset(tempGraph, graphPath);
+
+                var tempSnap = ScriptableObject.CreateInstance<SkillProjectileSnap>();
+                tempSnap.settings = new SkillProjectile
+                {
+                    prefabBinding = bindingA.Copy(),
+                    impactBinding = bindingA.Copy(),
+                    impactDuration = defaultSec
+                };
+                string snapPath = tempRoot + "/TempSnap.asset";
+                AssetDatabase.CreateAsset(tempSnap, snapPath);
+
+                var tempRole = ScriptableObject.CreateInstance<SkillLibraryCharacter>();
+                tempRole.enemyPreviewModelBinding = bindingA.Copy();
+                string rolePath = tempRoot + "/TempRole.asset";
+                AssetDatabase.CreateAsset(tempRole, rolePath);
+
+                var tempBuffDb = ScriptableObject.CreateInstance<OverTimeEffectObject>();
+                var buff = new OverTimeEffect { uid = "temp_vfx_buff", name = "Temp" };
+                buff.mCustomField.Add(new CustomField
+                {
+                    key = "vfx",
+                    loadMethod = LoadMethod.Custom,
+                    loadPath = bindingA.path,
+                    assetGuid = bindingA.guid
+                });
+                tempBuffDb.overTimeEffects.Add(buff);
+                string buffDbPath = tempRoot + "/TempBuffDb.asset";
+                AssetDatabase.CreateAsset(tempBuffDb, buffDbPath);
+                AssetDatabase.SaveAssets();
+
+                // Verify TimelineInfo respects manual duration (3.75s) and DefaultDuration resets to estimated duration.
+                if (!SkillPrefabField.TimelineInfo(fxAction, tempGraph, out string tlName, out float tlSec) ||
+                    tlName != "PrefabA" || Mathf.Abs(tlSec - 3.75f) > 0.0001f)
+                    throw new InvalidOperationException($"Expected manual duration 3.75s in TimelineInfo, got {tlSec}.");
+                float resetSec = SkillPrefabField.DefaultDuration(fxAction.visualEffect.prefabBinding);
+                if (Mathf.Abs(resetSec - defaultSec) > 0.0001f)
+                    throw new InvalidOperationException("Helper duration reset did not match PrefabA default duration.");
+
+                // 2) Rename PrefabA and move its parent folder; verify unopened assets update paths while preserving GUIDs & manual durations.
+                Resources.UnloadAsset(tempGraph);
+                Resources.UnloadAsset(tempSnap);
+                Resources.UnloadAsset(tempRole);
+                Resources.UnloadAsset(tempBuffDb);
+
+                string renamedPath = tempRoot + "/Sub/PrefabA_Renamed.prefab";
+                if (!string.IsNullOrEmpty(AssetDatabase.MoveAsset(prefabAPath, renamedPath)))
+                    throw new InvalidOperationException("Failed to rename PrefabA.");
+                string movedFolder = tempRoot + "/MovedSub";
+                if (!string.IsNullOrEmpty(AssetDatabase.MoveAsset(tempRoot + "/Sub", movedFolder)))
+                    throw new InvalidOperationException("Failed to move parent prefab folder.");
+                SkillPrefabField.SyncAllBindings(saveImmediately: true);
+
+                string expectedMovedPath = movedFolder + "/PrefabA_Renamed.prefab";
+                var g2 = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(graphPath);
+                var s2 = AssetDatabase.LoadAssetAtPath<SkillProjectileSnap>(snapPath);
+                var r2 = AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(rolePath);
+                var b2 = AssetDatabase.LoadAssetAtPath<OverTimeEffectObject>(buffDbPath);
+
+                if (g2.previewEnemyBinding.path != expectedMovedPath ||
+                    g2.RootSet.Actions[0].visualEffect.prefabBinding.path != expectedMovedPath ||
+                    Mathf.Abs(g2.RootSet.Actions[0].visualEffect.duration - 3.75f) > 0.0001f ||
+                    g2.RootSet.Actions[1].prefabBinding.path != expectedMovedPath ||
+                    g2.RootSet.Actions[1].StringValues[0] != expectedMovedPath ||
+                    s2.settings.prefabBinding.path != expectedMovedPath ||
+                    s2.settings.impactBinding.path != expectedMovedPath ||
+                    r2.enemyPreviewModelBinding.path != expectedMovedPath ||
+                    b2.overTimeEffects[0].FindCustomField("vfx").loadPath != expectedMovedPath)
+                {
+                    throw new InvalidOperationException("Moving prefab file/folder did not update all unopened asset paths.");
+                }
+
+                SkillPrefabField.CheckBuild();
+
+                // 3) Delete original prefab and place imposter with different GUID at the exact old path.
+                AssetDatabase.DeleteAsset(expectedMovedPath);
+                if (!AssetDatabase.CopyAsset(prefabBPath, expectedMovedPath))
+                    throw new InvalidOperationException("Failed to stage imposter prefab at old path.");
+
+                var resolvedImposter = SkillPrefabField.Resolve(g2.RootSet.Actions[0].visualEffect.prefabBinding, out bool missingImposter, out _);
+                if (resolvedImposter != null || !missingImposter)
+                    throw new InvalidOperationException("Broken GUID mistakenly bound to same-path imposter Prefab.");
+
+                bool blockedInvalidGuid = false;
+                try { SkillPrefabField.CheckBuild(); }
+                catch (BuildFailedException) { blockedInvalidGuid = true; }
+                if (!blockedInvalidGuid)
+                    throw new InvalidOperationException("SkillPrefabField.CheckBuild did not reject broken GUID with imposter file.");
+
+                Debug.Log($"PREFAB_EDITOR_PIPELINE PASS guid={bindingA.guid} defaultDuration={defaultSec:0.000} movedPath={expectedMovedPath} imposterRejected=true");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(tempRoot);
             }
         }
 

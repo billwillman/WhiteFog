@@ -6,6 +6,12 @@ using System.Linq;
 
 namespace SoftKitty
 {
+    public enum SkillPresentationLoadMode
+    {
+        [InspectorName("同步加载（BaseResLoader 同步接口）")] Sync = 0,
+        [InspectorName("异步加载（BaseResLoaderAsyncMono 异步接口）")] Async = 1,
+    }
+
     public sealed class GameSkillPaths : ScriptableObject
     {
         public const string SettingsKey = "com.softkitty.skillworkbench.content";
@@ -14,6 +20,14 @@ namespace SoftKitty
         [InspectorName("单位标签库"), Tooltip("拖入标签库资产。角色、选目标和碰撞筛选共用这份库。换库时，已有技能引用的自定义标签需要保留相同标识。")] public GameplayTagData tags;
         [InspectorName("默认选目标规则"), Tooltip("选择一份选目标规则。技能没有单独指定规则时，使用此处的规则生成施法目标名单。")] public SkillTargetRule defaultTargetRule;
         [InspectorName("技能冷却配置"), Tooltip("记录本游戏每招的基础冷却及事件筛选标签。施放入口和工作台 Preview 使用同一份配置。")] public SkillCooldownCatalog cooldownCatalog;
+        [Header("表现资源加载"), InspectorName("表现资源加载模式"), Tooltip("选择技能表现资源（Prefab 与 AudioClip）通过宿主 BaseResLoaderAsyncMono 调用同步接口还是异步接口。小游戏远程资源建议选择异步加载。")]
+        public SkillPresentationLoadMode presentationLoadMode = SkillPresentationLoadMode.Sync;
+
+        private static SkillPresentationLoadMode? overrideLoadMode;
+        public static bool UseAsyncPresentation =>
+            (overrideLoadMode ?? (Current ? Current.presentationLoadMode : SkillPresentationLoadMode.Sync)) == SkillPresentationLoadMode.Async;
+
+        internal static void SetPresentationLoadModeOverride(SkillPresentationLoadMode? mode) => overrideLoadMode = mode;
         private static GameSkillPaths active;
         public static GameSkillPaths Current
         {

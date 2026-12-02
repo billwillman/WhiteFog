@@ -8,11 +8,27 @@ namespace SoftKitty
     [System.Serializable]
     public sealed class SkillBoneHitbox
     {
-        public GameObject prefab;
-        public BoxCollider box;
+        public SkillPrefabBinding prefabBinding;
+        public string prefabRootName = "";
+        public string boxRelativePath = "";
+        public Vector3 boxSize;
+        public bool hasBox;
         public float seconds = .15f;
         public int limit;
-        public SkillBoneHitbox Copy() => (SkillBoneHitbox)MemberwiseClone();
+
+        public void ClearBox()
+        {
+            boxRelativePath = "";
+            boxSize = Vector3.zero;
+            hasBox = false;
+        }
+
+        public SkillBoneHitbox Copy()
+        {
+            var copy = (SkillBoneHitbox)MemberwiseClone();
+            copy.prefabBinding = prefabBinding?.Copy();
+            return copy;
+        }
 
         public static string RelativePath(Transform root, Transform child)
         {
@@ -27,9 +43,9 @@ namespace SoftKitty
 
         public BoxCollider Resolve(Transform caster)
         {
-            if (!box || !prefab || box.enabled) return null;
-            string path = RelativePath(prefab.transform, box.transform);
-            if (path == null) return null;
+            if (!caster || !hasBox) return null;
+            string path = boxRelativePath ?? "";
+            string rootName = prefabRootName ?? "";
             // Prefer the complete prefab path; an actor model can also be renamed when equipped.
             BoxCollider best = null;
             int highest = 0, matches = 0;
@@ -38,8 +54,8 @@ namespace SoftKitty
                 if (candidate.enabled || !candidate.gameObject.activeInHierarchy) continue;
                 string actual = RelativePath(caster.transform, candidate.transform);
                 string full = (caster.name + "/" + actual).TrimEnd('/').Replace("(Clone)", "");
-                string asset = path.Length == 0 ? prefab.name : prefab.name + "/" + path;
-                int rank = full == asset || full.EndsWith("/" + asset, System.StringComparison.Ordinal) ? 2 :
+                string asset = path.Length == 0 ? rootName : (rootName.Length == 0 ? path : rootName + "/" + path);
+                int rank = asset.Length > 0 && (full == asset || full.EndsWith("/" + asset, System.StringComparison.Ordinal)) ? 2 :
                     path.Length > 0 && (actual == path || actual.EndsWith("/" + path, System.StringComparison.Ordinal)) ? 1 : 0;
                 if (rank == 0 || rank < highest) continue;
                 if (rank > highest) { highest = rank; matches = 0; }
@@ -83,7 +99,10 @@ namespace SoftKitty
             var box = baked ? null : boneHitbox.Resolve(caster.transform);
             if (!baked && !box)
             {
-                Debug.LogWarning(Uid + " 找不到唯一的骨骼命中盒，请检查装备、挂点路径和 BoxCollider 是否已禁用。", caster);
+                if (GameSkillPaths.UseAsyncPresentation)
+                    Debug.LogError(Uid + " 角色或武器骨骼尚未加载就绪，不会在施法时触发加载，请为该骨骼命中盒节点勾选挂点烘焙（Bake）。", caster);
+                else
+                    Debug.LogWarning(Uid + " 找不到唯一的骨骼命中盒，请检查装备、挂点路径和 BoxCollider 是否已禁用。", caster);
                 return;
             }
             var instance = state.RootState.RootInstance.GetComponent<GraphInstance>();

@@ -141,7 +141,9 @@ public static class OriginalSkillEditorExport
                 if (SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node))
                 {
                     info.onContact = SkillProjectile.IsLaunch(node);
-                    Add("飞行道具", shot.prefab); Add("拖尾", shot.trail); Add("命中特效", shot.impact);
+                    Add("飞行道具", SkillPrefabField.Resolve(shot.prefabBinding));
+                    Add("拖尾", SkillPrefabField.Resolve(shot.trailBinding));
+                    Add("命中特效", SkillPrefabField.Resolve(shot.impactBinding));
                     Add("发射挂点", shot.launchBone); Add("目标挂点", shot.targetBone); Add("发射偏移", shot.launchOffset);
                     Add("命中偏移", shot.impactOffset); Add("瞄准方式", shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget ? "持续瞄准目标" : "出手时锁点");
                     Add("瞄准名单序号", shot.castTargetIndex);
@@ -177,11 +179,12 @@ public static class OriginalSkillEditorExport
             var cue = OriginalSkillVisualAction.EffectFor(node, original);
             if (cue != null)
             {
-                Add("特效 Prefab", cue.prefab); Add("挂接对象", cue.onTarget ? "目标" : "施法者"); Add("挂点", cue.bone);
+                var cuePrefab = SkillPrefabField.Resolve(cue.prefabBinding);
+                Add("特效 Prefab", cuePrefab); Add("挂接对象", cue.onTarget ? "目标" : "施法者"); Add("挂点", cue.bone);
                 Add("跟随位置", cue.followBone); Add("使用挂点旋转", cue.followRotation);
                 string duration = "按粒子自身时长";
                 if (cue.duration > 0) duration = cue.duration + " 秒";
-                else if (cue.prefab && cue.prefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime))
+                else if (cuePrefab && cuePrefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime))
                     duration = $"原作预制体 {lifetime.seconds:0.###} 秒";
                 Add("显示时长", duration);
                 info.onContact = node.IntValues[0] == 6 && cue.triggerHit;
@@ -223,7 +226,7 @@ public static class OriginalSkillEditorExport
         var actions = graph.RootSet.Actions.Select(a => Describe(graph, a)).ToArray();
         var db = GameManager.OverTimeEffectData;
         var info = new AssetInfo {
-            guid = guid, path = path, name = graph.name, original = original, enemy = original ? AssetPath(original.previewEnemy) : "",
+            guid = guid, path = path, name = graph.name, original = original, enemy = original ? SkillPrefabField.AssetPathOf(original.previewEnemyBinding) : "",
             character = graph.libraryCharacter ? graph.libraryCharacter.name : "",
             camp = graph.libraryCharacter ? (graph.libraryCharacter.camp == SkillLibraryCharacter.Camp.Friendly ? "友方" : "敌方") : "未归属角色",
             actions = actions, unwiredHit = graph.RootSet.Actions.Where((a, i) => actions[i].onContact)

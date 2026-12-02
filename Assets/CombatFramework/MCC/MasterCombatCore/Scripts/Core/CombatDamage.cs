@@ -98,9 +98,12 @@ namespace SoftKitty
         public float ProjectileLife = 8F;
         public bool DestroyOnHitGround = true;
         public bool DestroyOnHitTarget = true;
-        public GameObject ExhaustedPrefab;
-        public GameObject HitGroundEffectPrefab;
-        public GameObject HitTargetEffectPrefab;
+        public SkillPrefabBinding ExhaustedPrefabBinding;
+        public float ExhaustedDuration;
+        public SkillPrefabBinding HitGroundEffectPrefabBinding;
+        public float HitGroundDuration;
+        public SkillPrefabBinding HitTargetEffectPrefabBinding;
+        public float HitTargetDuration;
         public bool AutoSeekingTarget=false;
         public float SeekingRadius = 20F;
         public float SeekingAngularVelocity = 150F;
@@ -398,7 +401,7 @@ namespace SoftKitty
 
                 if (life >= ProjectileLife)
                 {
-                    SpawnProjectileEffect(ExhaustedPrefab, transform.position);
+                    SpawnProjectileEffect(ExhaustedPrefabBinding, ExhaustedDuration, transform.position);
                     Destroy(gameObject);
                 }
                 else if (ProjectileMode == ProjectileModes.ScriptDrive)
@@ -425,7 +428,7 @@ namespace SoftKitty
                         transform.forward = projectileDir.normalized;
                     }
                 }
-                if (DestroyOnHitGround || HitGroundEffectPrefab)
+                if (DestroyOnHitGround || HasHitGroundEffect)
                 {
                     if (is2D)
                     {
@@ -452,11 +455,13 @@ namespace SoftKitty
             }
         }
 
+        private bool HasHitGroundEffect => HitGroundEffectPrefabBinding != null && HitGroundEffectPrefabBinding.HasValue;
+
         private void CheckingGround(GameObject _obj, Vector3 _point)
         {
             if ((SGD_Settings.Instance.GroundLayer & (1 << _obj.layer)) != 0)
             {
-                SpawnProjectileEffect(HitGroundEffectPrefab, _point);
+                SpawnProjectileEffect(HitGroundEffectPrefabBinding, HitGroundDuration, _point);
                 if (DestroyOnHitGround) Destroy(gameObject, Mathf.Clamp(DamageCoolDown * 0.8F, Time.fixedDeltaTime * 2F, 0.3F));
             }
         }
@@ -464,7 +469,7 @@ namespace SoftKitty
         public virtual void OnCollisionEnter(Collision collision)
         {
             if (is2D) return;
-            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HitGroundEffectPrefab)) CheckingGround(collision.collider.gameObject, collision.contacts[0].point);
+            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HasHitGroundEffect)) CheckingGround(collision.collider.gameObject, collision.contacts[0].point);
             if (!PhysicsDetection || PhysicsType != PhysicsTypes.Rigidbody_Collider || !Enable) return;
             if (collision.collider != null && (!collision.collider.isTrigger || !IgnoreTriggerColliders) && (PhysicsLayerMask & (1 << collision.collider.gameObject.layer)) != 0) VerifyObject(collision.collider.gameObject);
         }
@@ -472,7 +477,7 @@ namespace SoftKitty
         public virtual void OnTriggerEnter(Collider other)
         {
             if (is2D) return;
-            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HitGroundEffectPrefab)) CheckingGround(other.gameObject, transform.position);
+            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HasHitGroundEffect)) CheckingGround(other.gameObject, transform.position);
             if (!PhysicsDetection || PhysicsType != PhysicsTypes.Trigger_Collider || !Enable) return;
             if ((!other.isTrigger || !IgnoreTriggerColliders) && (PhysicsLayerMask & (1 << other.gameObject.layer)) != 0) VerifyObject(other.gameObject);
            
@@ -481,7 +486,7 @@ namespace SoftKitty
         public virtual void OnCollisionEnter2D(Collision2D collision)
         {
             if (!is2D) return;
-            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HitGroundEffectPrefab)) CheckingGround(collision.collider.gameObject, collision.contacts[0].point);
+            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HasHitGroundEffect)) CheckingGround(collision.collider.gameObject, collision.contacts[0].point);
             if (!PhysicsDetection || PhysicsType != PhysicsTypes.Rigidbody_Collider || !Enable) return;
             if (collision.collider != null && (!collision.collider.isTrigger || !IgnoreTriggerColliders) && (PhysicsLayerMask & (1 << collision.collider.gameObject.layer)) != 0) VerifyObject(collision.collider.gameObject);
         }
@@ -489,7 +494,7 @@ namespace SoftKitty
         public void OnTriggerEnter2D(Collider2D other)
         {
             if (!is2D) return;
-            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HitGroundEffectPrefab)) CheckingGround(other.gameObject, transform.position);
+            if (projectileLaunched && ProjectileMode != ProjectileModes.Disable && (DestroyOnHitGround || HasHitGroundEffect)) CheckingGround(other.gameObject, transform.position);
             if (!PhysicsDetection || PhysicsType != PhysicsTypes.Trigger_Collider || !Enable) return;
             if ((!other.isTrigger || !IgnoreTriggerColliders) && (PhysicsLayerMask & (1 << other.gameObject.layer)) != 0) VerifyObject(other.gameObject);
         }
@@ -732,21 +737,24 @@ namespace SoftKitty
             foreach (var obj in DynamicFloatList) SetDynamicValue(obj.uid, obj.value);
             if (projectileLaunched && ProjectileMode != ProjectileModes.Disable)
             {
-                SpawnProjectileEffect(HitTargetEffectPrefab, transform.position);
+                SpawnProjectileEffect(HitTargetEffectPrefabBinding, HitTargetDuration, transform.position);
                 if(DestroyOnHitTarget) Destroy(gameObject,Mathf.Clamp(DamageCoolDown*0.8F,Time.fixedDeltaTime*2F,0.3F));
             }
             bool _success = IfTriggerThenPerformAction(eventId, onSettled, replay, snapshot, targets, trace);
             if (SGD_Settings.Instance.DebugLevel >= 2) Debug.Log("<CombatDamage> -> DealDamage() > isTriggered:" + _success);
             return _success;
         }
-        private static void SpawnProjectileEffect(GameObject prefab, Vector3 position)
+        private void SpawnProjectileEffect(SkillPrefabBinding binding, float duration, Vector3 position)
         {
-            if (!prefab) return;
-            double startedAt = CombatClock.Now();
-            var effect = Instantiate(prefab, position, Quaternion.identity);
-            SkillEffectPlaybackTime.Bind(effect, startedAt);
-            SkillPlayback.EnsureResourceLoader(effect);
-            effect.SetActive(true);
+            if (binding == null || !binding.TryGetAddress(out string address)) return;
+            SkillWorldEffectPlayback.Spawn(
+                gameObject.scene,
+                address,
+                position,
+                Quaternion.identity,
+                Vector3.one,
+                duration,
+                CombatClock.Now());
         }
 
         /// <summary>

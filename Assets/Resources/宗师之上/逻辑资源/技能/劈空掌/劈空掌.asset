@@ -165,15 +165,25 @@ MonoBehaviour:
         rid: 6312275993797328904
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -278,16 +288,26 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
         rid: 6312275993797328905
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node6
@@ -378,15 +398,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -563,15 +593,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -748,15 +788,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -848,15 +898,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideFields: 67108864
+      projectileOverrideMask: 67108864
+      projectileHitNumber: 0
       projectileOverrides:
         rid: 6312275993797328908
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -1033,15 +1093,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -1218,15 +1288,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -1331,15 +1411,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -1444,15 +1534,25 @@ MonoBehaviour:
         rid: -2
       selectionRules:
         rid: -2
+      selectionRuleAsset: {fileID: 0}
       projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
         rid: -2
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
-      projectileOverrideFields: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     Triggers: []
     ConditionGroups: []
@@ -2049,6 +2149,11 @@ MonoBehaviour:
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   previewAsOpponent: 0
   castTargetLimit: 2
+  primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
+  localCastRule:
+    rid: -2
+  castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites:
   - {fileID: 580834057, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
@@ -2096,17 +2201,31 @@ MonoBehaviour:
   pendingSave: 0
   summaryNoteId: 
   effects: []
-  previewEnemy: {fileID: 0}
+  previewEnemyBinding:
+    path: 
+    guid: 
   projectileBone: 
   impactScale: 1
+  impactDuration: 0
+  castSeconds: 0
   sourceId: 23040
   sourceVersion: 1.3.0
   castMotion: {fileID: 7400000, guid: 5c6670fc3d325dc469b09e6d1d0367ba, type: 2}
-  castEffect: {fileID: 0}
-  weaponEffect: {fileID: 0}
-  projectile: {fileID: 0}
-  tail: {fileID: 0}
-  impact: {fileID: 0}
+  castEffectBinding:
+    path: 
+    guid: 
+  weaponEffectBinding:
+    path: 
+    guid: 
+  projectileBinding:
+    path: 
+    guid: 
+  tailBinding:
+    path: 
+    guid: 
+  impactBinding:
+    path: 
+    guid: 
   weaponBone: 
   weaponSeconds: 0
   projectileSpeed: 0
@@ -2274,15 +2393,25 @@ MonoBehaviour:
             rid: 6312275993797328904
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -2387,16 +2516,26 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
             rid: 6312275993797328905
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node6
@@ -2487,15 +2626,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -2663,15 +2812,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -2839,15 +2998,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -2939,15 +3108,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideFields: 67108864
+          projectileOverrideMask: 67108864
+          projectileHitNumber: 0
           projectileOverrides:
             rid: 6312275993797328908
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -3115,15 +3294,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -3291,15 +3480,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -3404,15 +3603,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -3517,15 +3726,25 @@ MonoBehaviour:
             rid: -2
           selectionRules:
             rid: -2
+          selectionRuleAsset: {fileID: 0}
           projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
             rid: -2
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
-          projectileOverrideFields: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         Triggers: []
         ConditionGroups: []
@@ -4129,7 +4348,9 @@ MonoBehaviour:
     - rid: 6312275993797328905
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
-        prefab: {fileID: 37783190797395452, guid: 5acbfdafb53388e4884d084722b9c4b3, type: 3}
+        prefabBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5288\u7A7A\u638C/\u7279\u6548/eff_chr_pikongzhang_shifa.prefab"
+          guid: 5acbfdafb53388e4884d084722b9c4b3
         bone: root
         onTarget: 0
         followBone: 1
@@ -4179,6 +4400,13 @@ MonoBehaviour:
     - rid: 6312275993797328908
       type: {class: SkillProjectile, ns: SoftKitty, asm: Assembly-CSharp}
       data:
+        launchDirection: 0
+        maxDistance: 10
+        pierce: 0
+        repeatHits: 0
+        maxHitActors: 3
+        hitsPerActor: 2
+        repeatInterval: 0.5
         trajectory: 0
         progressMode: 0
         flightSeconds: 0.5
@@ -4186,11 +4414,24 @@ MonoBehaviour:
         sineHalfWaves: 1
         pathPoints: []
         castTargetIndex: 2
+        rosterShortfall: 0
+        aimRule: {fileID: 0}
+        aimSource: 0
+        aimConditions: []
         hitRecipients: 0
         hitTags: []
-        prefab: {fileID: 0}
-        trail: {fileID: 0}
-        impact: {fileID: 0}
+        hitTagMode: 0
+        hitRelation: 0
+        hitTagConditions: []
+        prefabBinding:
+          path: 
+          guid: 
+        trailBinding:
+          path: 
+          guid: 
+        impactBinding:
+          path: 
+          guid: 
         launchBone: 
         targetBone: 
         launchOffset: {x: 0, y: 0, z: 0}
@@ -4200,6 +4441,7 @@ MonoBehaviour:
         acceleration: 0
         trailSeconds: 0
         impactScale: 1
+        impactDuration: 0
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}

@@ -180,6 +180,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node3
@@ -373,6 +377,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node7
@@ -446,6 +454,10 @@ MonoBehaviour:
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -630,6 +642,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node14
@@ -749,6 +765,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: 6312276063253954561
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node17
@@ -868,6 +888,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: 6312276063253954562
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node20
@@ -997,6 +1021,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node23
@@ -1116,6 +1144,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: 6312276063396560899
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node26
@@ -1235,6 +1267,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: 6312276063396560900
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     Triggers: []
     ConditionGroups: []
     Handlers:
@@ -1780,6 +1816,9 @@ MonoBehaviour:
   previewAsOpponent: 0
   castTargetLimit: 2
   primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
+  localCastRule:
+    rid: -2
   castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites: []
@@ -1789,17 +1828,31 @@ MonoBehaviour:
   pendingSave: 0
   summaryNoteId: source-motion-status
   effects: []
-  previewEnemy: {fileID: 0}
+  previewEnemyBinding:
+    path: 
+    guid: 
   projectileBone: 
   impactScale: 1
+  impactDuration: 0
+  castSeconds: 0
   sourceId: 24020
   sourceVersion: 1.3.0
   castMotion: {fileID: 7400000, guid: 16ac97902203b9e489f031da9d8e93a9, type: 2}
-  castEffect: {fileID: 0}
-  weaponEffect: {fileID: 0}
-  projectile: {fileID: 0}
-  tail: {fileID: 0}
-  impact: {fileID: 0}
+  castEffectBinding:
+    path: 
+    guid: 
+  weaponEffectBinding:
+    path: 
+    guid: 
+  projectileBinding:
+    path: 
+    guid: 
+  tailBinding:
+    path: 
+    guid: 
+  impactBinding:
+    path: 
+    guid: 
   weaponBone: 
   weaponSeconds: 0
   projectileSpeed: 0
@@ -1977,6 +2030,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         Triggers: []
         ConditionGroups: []
@@ -2186,6 +2243,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node3
@@ -2368,6 +2429,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node7
@@ -2441,6 +2506,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         Triggers: []
         ConditionGroups: []
@@ -2770,6 +2839,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node3
@@ -2962,6 +3035,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node7
@@ -3035,6 +3112,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -3218,6 +3299,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         Triggers: []
         ConditionGroups: []
@@ -3717,6 +3802,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node3
@@ -3910,6 +3999,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node7
@@ -3983,6 +4076,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -4167,6 +4264,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node14
@@ -4286,6 +4387,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: 6312276063253954561
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node17
@@ -4405,6 +4510,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: 6312276063253954562
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         Triggers: []
         ConditionGroups: []
         Handlers:
@@ -4810,25 +4919,29 @@ MonoBehaviour:
     - rid: 6312276063253954561
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
-        prefab: {fileID: 3160444307507314234, guid: 2bd4be85fbafba646be737b35252f5a0, type: 3}
+        prefabBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u91D1\u521A\u4F0F\u9B54\u62F3/\u7279\u6548/jinganglieyan_shifa01.prefab"
+          guid: 2bd4be85fbafba646be737b35252f5a0
         bone: root
         onTarget: 0
         followBone: 1
         followRotation: 1
         triggerHit: 0
-        duration: 0
+        duration: 6
         hitDelay: 0
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6312276063253954562
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
-        prefab: {fileID: 2567103414542880152, guid: e983f79092989c5418ddfda16751722b, type: 3}
+        prefabBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u91D1\u521A\u4F0F\u9B54\u62F3/\u7279\u6548/jinganglieyan_hit.prefab"
+          guid: e983f79092989c5418ddfda16751722b
         bone: vfx_p_hit
         onTarget: 1
         followBone: 0
         followRotation: 0
         triggerHit: 0
-        duration: 0
+        duration: 5.2
         hitDelay: 0
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6312276063272828928
@@ -5000,6 +5113,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -5194,6 +5311,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node7
@@ -5267,6 +5388,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -5451,6 +5576,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node14
@@ -5570,6 +5699,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: 6312276063253954561
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node17
@@ -5689,6 +5822,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: 6312276063253954562
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node20
@@ -5818,6 +5955,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node23
@@ -5937,6 +6078,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: 6312276063272828929
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node26
@@ -6056,6 +6201,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: 6312276063272828930
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         Triggers: []
         ConditionGroups: []
         Handlers:
@@ -6599,7 +6748,9 @@ MonoBehaviour:
     - rid: 6312276063272828929
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
-        prefab: {fileID: 3068976102275086289, guid: 21ef70aac20d42844a93bb0b273bd6d8, type: 3}
+        prefabBinding:
+          path: 
+          guid: 
         bone: weapon_l
         onTarget: 0
         followBone: 1
@@ -6611,7 +6762,9 @@ MonoBehaviour:
     - rid: 6312276063272828930
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
-        prefab: {fileID: 6659983511644442858, guid: 7ff5b38564cdac9469d79a6bb9c6571f, type: 3}
+        prefabBinding:
+          path: 
+          guid: 
         bone: weapon_r
         onTarget: 0
         followBone: 1
@@ -6623,7 +6776,9 @@ MonoBehaviour:
     - rid: 6312276063396560899
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
-        prefab: {fileID: 3068976102275086289, guid: 21ef70aac20d42844a93bb0b273bd6d8, type: 3}
+        prefabBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u91D1\u521A\u4F0F\u9B54\u62F3/\u7279\u6548/jinganglieyan_shifa02_l.prefab"
+          guid: 21ef70aac20d42844a93bb0b273bd6d8
         bone: weapon_l
         onTarget: 0
         followBone: 1
@@ -6635,7 +6790,9 @@ MonoBehaviour:
     - rid: 6312276063396560900
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
-        prefab: {fileID: 6659983511644442858, guid: 7ff5b38564cdac9469d79a6bb9c6571f, type: 3}
+        prefabBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u91D1\u521A\u4F0F\u9B54\u62F3/\u7279\u6548/jinganglieyan_shifa02_r.prefab"
+          guid: 7ff5b38564cdac9469d79a6bb9c6571f
         bone: weapon_r
         onTarget: 0
         followBone: 1

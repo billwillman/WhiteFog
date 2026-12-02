@@ -15,4 +15,6 @@ MonoBehaviour:
   camp: 1
   entityUid: BoarKingBoss
   defaultForPreview: 0
-  enemyPreviewModel: {fileID: 3989573766209532653, guid: a1b0de7ac5d29d24cbec3c07e578016a, type: 3}
+  enemyPreviewModelBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6A21\u578B/\u91CE\u732A\u738B\u9996\u9886.prefab"
+    guid: a1b0de7ac5d29d24cbec3c07e578016a

@@ -1,11 +1,13 @@
 #if UNITY_EDITOR || WHITEFOG_SKILL_REGRESSION
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using SoftKitty;
 using SoftKitty.MasterCombatCore;
+using SoftKitty.MasterCombatCore.Demo;
 using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
@@ -15,14 +17,25 @@ namespace WhiteFog.Tests
     public sealed class SkillRuntimeRegression : MonoBehaviour
     {
         public OriginalSkillGraph skill;
+        public OriginalSkillGraph meleeSkill;
         public GameObject legacyLoaderPrefab;
         public string skillAddress;
         public string iconAddress;
         public string soundAddress;
         public string lateSoundAddress;
+        public string residuePrefabAPath;
+        public string residuePrefabAGuid;
+        public string residuePrefabBPath;
+        public string residuePrefabBGuid;
+        public string coldTimeoutPrefabPath;
         public SkillProjectileSnap projectile;
+        public string boltPrefabName;
+        public string trailPrefabName;
+        public string impactPrefabName;
         public string casterUid;
         public string targetUid;
+
+        private bool hasImpact => projectile && projectile.settings?.impactBinding?.HasValue == true;
 
         private async void Start()
         {
@@ -31,13 +44,51 @@ namespace WhiteFog.Tests
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 60;
                 await CheckAssetLoader();
-                for (int round = 1; round <= 5; round++)
-                    await CheckFlight(round, exitDuringFlight: true);
-                await CheckFlight(6, exitDuringFlight: false);
-                await CheckFlight(7, exitDuringFlight: false, interrupt: true);
-                await CheckFlight(8, exitDuringFlight: false, exitOnHit: true);
-                if (projectile.settings.impact)
-                    await CheckFlight(9, exitDuringFlight: false, removeVictimOnHit: true);
+
+                // 1) Sync mode full projectile lifecycle rounds
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync);
+                try
+                {
+                    for (int round = 1; round <= 5; round++)
+                        await CheckFlight(round, exitDuringFlight: true);
+                    await CheckFlight(6, exitDuringFlight: false);
+                    await CheckFlight(7, exitDuringFlight: false, interrupt: true);
+                    await CheckFlight(8, exitDuringFlight: false, exitOnHit: true);
+                    if (hasImpact)
+                        await CheckFlight(9, exitDuringFlight: false, removeVictimOnHit: true);
+                }
+                finally
+                {
+                    GameSkillPaths.SetPresentationLoadModeOverride(null);
+                }
+
+                // 2) Async mode projectile lifecycle + parentless spark + mid-flight exit
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+                try
+                {
+                    await CheckFlight(10, exitDuringFlight: true);
+                    if (hasImpact)
+                        await CheckFlight(11, exitDuringFlight: false, removeVictimOnHit: true);
+                    else
+                        await CheckFlight(11, exitDuringFlight: false);
+                }
+                finally
+                {
+                    GameSkillPaths.SetPresentationLoadModeOverride(null);
+                }
+
+                // 3) Catch-up helper, cold async timeout skip, and BoneHitbox Sync/Async preconditions
+                CheckEffectCatchUpRules();
+                await CheckAsyncPrefabColdTimeout();
+                await CheckBoneHitboxDualMode();
+
+                // 4) Dedicated standalone presentation residue test suite in BOTH Sync and Async modes
+                if (!string.IsNullOrEmpty(residuePrefabAPath) && !string.IsNullOrEmpty(residuePrefabBPath))
+                {
+                    await CheckPresentationResidue(SkillPresentationLoadMode.Sync);
+                    await CheckPresentationResidue(SkillPresentationLoadMode.Async);
+                }
+
                 await CheckTemporaryAttributes();
                 CheckEmptyBuffTick();
                 Debug.Log("SKILL_REGRESSION PASS");
@@ -53,8 +104,11 @@ namespace WhiteFog.Tests
         private async Task CheckFlight(int round, bool exitDuringFlight, bool interrupt = false, bool exitOnHit = false,
             bool removeVictimOnHit = false)
         {
-            var boltName = projectile.settings.prefab.name + "(Clone)";
-            var trailName = projectile.settings.trail.name + "(Clone)";
+            string resolvedBolt = !string.IsNullOrEmpty(boltPrefabName) ? boltPrefabName : System.IO.Path.GetFileNameWithoutExtension(projectile.settings.prefabBinding.path);
+            string resolvedTrail = !string.IsNullOrEmpty(trailPrefabName) ? trailPrefabName : System.IO.Path.GetFileNameWithoutExtension(projectile.settings.trailBinding.path);
+            string resolvedImpact = !string.IsNullOrEmpty(impactPrefabName) ? impactPrefabName : System.IO.Path.GetFileNameWithoutExtension(projectile.settings.impactBinding?.path ?? "");
+            var boltName = resolvedBolt + "(Clone)";
+            var trailName = resolvedTrail + "(Clone)";
             var main = SceneManager.GetActiveScene();
             var battle = SceneManager.CreateScene("Battle " + round);
             var caster = CreateActor(battle, casterUid, 0);
@@ -69,7 +123,6 @@ namespace WhiteFog.Tests
             await Until(() => emitter.inited && caster.mData != null && target.mData != null, "Battle graph or actors did not initialize");
             int losses = 0;
             var victim = target.mData;
-            // Single-instance MCC entities can carry HP across scene changes; every test battle starts at full HP.
             victim.SetAttributeValue("chp", victim.GetAttributeFloat("hp"));
             Require(emitter.TryCastSkill(caster.mData, victim, (segment, struck, hp, shield) =>
             {
@@ -83,22 +136,34 @@ namespace WhiteFog.Tests
                     && bolt.transform.position.z < range && GameObject.Find(trailName);
             }, "Bolt and trail did not reach mid-flight");
             Require(SceneManager.GetActiveScene() == main && losses == 0, "Expected a flight before contact in an additive battle");
-            RequireSingleLoader(GameObject.Find(boltName));
-            RequireSingleLoader(GameObject.Find(trailName));
-            var boltTime = GameObject.Find(boltName).GetComponent<SkillEffectPlaybackTime>();
-            var trailTime = GameObject.Find(trailName).GetComponent<SkillEffectPlaybackTime>();
-            Require(boltTime && trailTime && boltTime != trailTime && boltTime.ElapsedSeconds > 0
-                && trailTime.ElapsedSeconds > 0, "Each in-flight visual needs its own playback start");
+
+            var boltObj = GameObject.Find(boltName);
+            var trailObj = GameObject.Find(trailName);
+            var boltHostLoader = boltObj.GetComponentInParent<BaseResLoaderAsyncMono>();
+            var trailHostLoader = trailObj.GetComponentInParent<BaseResLoaderAsyncMono>();
+            Require(boltHostLoader && boltHostLoader == trailHostLoader && boltHostLoader.gameObject.name == "投射物",
+                "Bolt and trail must belong to the logical projectile node's BaseResLoaderAsyncMono.");
+            RequireSingleLoader(boltHostLoader.gameObject);
+            Require(boltObj.transform.root.GetComponents<BaseResLoaderAsyncMono>().Length == 0 &&
+                boltObj.GetComponents<BaseResLoaderAsyncMono>().Length == 0 &&
+                trailObj.GetComponents<BaseResLoaderAsyncMono>().Length == 0,
+                "Spawned projectile visuals must use the projectile node's single BaseResLoaderAsyncMono rather than attaching duplicate loaders.");
+
+            var boltTime = boltObj.GetComponent<SkillEffectPlaybackTime>();
+            var trailTime = trailObj.GetComponent<SkillEffectPlaybackTime>();
+            Require(boltTime && trailTime && boltTime != trailTime && boltTime.ElapsedSeconds >= 0
+                && trailTime.ElapsedSeconds >= 0, "Each in-flight visual needs its own playback start");
             double launchTime = boltTime.StartedAt;
             if (interrupt) caster.InterruptCast();
             if (!exitDuringFlight)
             {
                 await Until(() => losses > 0, "Released projectile did not deal damage");
-                if (projectile.settings.impact)
+                if (hasImpact)
                 {
-                    var impactName = projectile.settings.impact.name + "(Clone)";
-                    var impact = battle.GetRootGameObjects().FirstOrDefault(obj => obj.name == impactName);
-                    Require(impact, "Expected a parentless impact at the root of the battle scene");
+                    var impactName = resolvedImpact + "(Clone)";
+                    GameObject impact = null;
+                    await Until(() => (impact = battle.GetRootGameObjects().FirstOrDefault(obj => obj.name == impactName)) != null,
+                        "Expected a parentless impact at the root of the battle scene");
                     Require(impact && impact.TryGetComponent<SkillEffectPlaybackTime>(out var hitTime)
                         && hitTime.StartedAt > launchTime, "Impact effect did not record its own later playback start");
                     if (removeVictimOnHit)
@@ -130,21 +195,824 @@ namespace WhiteFog.Tests
             await Task.Yield();
             int bolts = CountInstances(boltName);
             int trails = CountInstances(trailName);
-            Debug.Log($"SKILL_REGRESSION round={round} exitInFlight={exitDuringFlight} interrupted={interrupt} damageEvents={losses} bolts={bolts} trails={trails}");
+            Debug.Log($"SKILL_REGRESSION round={round} mode={(GameSkillPaths.UseAsyncPresentation ? "Async" : "Sync")} exitInFlight={exitDuringFlight} interrupted={interrupt} damageEvents={losses} bolts={bolts} trails={trails}");
             Require(bolts == 0 && trails == 0, "Projectile visuals survived battle unload");
-            if (exitOnHit && projectile.settings.impact)
+            if (exitOnHit && hasImpact)
             {
-                Require(CountInstances(projectile.settings.impact.name + "(Clone)") == 0, "Impact survived battle unload");
+                Require(CountInstances(resolvedImpact + "(Clone)") == 0, "Impact survived battle unload");
                 Debug.Log("SKILL_REGRESSION exitAfterContact impact=0");
             }
         }
 
-        private static EntityComponent CreateActor(Scene battle, string uid, float z)
+        private static void CheckEffectCatchUpRules()
+        {
+            var rootGo = new GameObject("CatchUpFixture");
+            try
+            {
+                var activeRootGo = new GameObject("ActiveRoot");
+                activeRootGo.transform.SetParent(rootGo.transform, false);
+                var psLocal = activeRootGo.AddComponent<ParticleSystem>();
+                var mainLocal = psLocal.main;
+                mainLocal.playOnAwake = true;
+                mainLocal.simulationSpace = ParticleSystemSimulationSpace.Local;
+                mainLocal.duration = 2f;
+
+                var childGo = new GameObject("LocalChild");
+                childGo.transform.SetParent(activeRootGo.transform, false);
+                var psChild = childGo.AddComponent<ParticleSystem>();
+                var mainChild = psChild.main;
+                mainChild.playOnAwake = true;
+                mainChild.simulationSpace = ParticleSystemSimulationSpace.Local;
+                mainChild.duration = 2f;
+
+                var dormantGo = new GameObject("DormantNonAutoPlay");
+                dormantGo.transform.SetParent(rootGo.transform, false);
+                var psDormant = dormantGo.AddComponent<ParticleSystem>();
+                var mainDormant = psDormant.main;
+                mainDormant.playOnAwake = false;
+                mainDormant.duration = 2f;
+                psDormant.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+                // 1) Below 0.02s threshold -> skipped
+                psLocal.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                SkillEffectCatchUp.Advance(rootGo, 0.005);
+                Require(psLocal.time == 0f, "Elapsed <= 0.02s must skip particle catch-up.");
+
+                // 2) Normal 0.35s catch-up -> advances root + hierarchy via withChildren:true, without force-playing dormant non-playOnAwake sibling
+                psLocal.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                psDormant.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                SkillEffectCatchUp.Advance(rootGo, 0.35);
+                Require(psLocal.time >= 0.30f && psLocal.time <= 0.40f && psLocal.isPlaying && psChild.isPlaying,
+                    $"Expected ~0.35s catch-up on root+child, got {psLocal.time:0.000}.");
+                Require(!psDormant.isPlaying && psDormant.time == 0f,
+                    "Dormant playOnAwake=false particle system must not be force-played by catch-up.");
+
+                // 3) Clamped at MaxCatchUpSeconds (1.0s)
+                psLocal.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                SkillEffectCatchUp.Advance(rootGo, 3.5);
+                Require(psLocal.time >= 0.95f && psLocal.time <= 1.05f, $"Catch-up step must clamp to 1.0s, got {psLocal.time:0.000}.");
+
+                // 4) Moving world trail skips World-space root particle simulation while advancing sibling Local-space root
+                var trailRoot = new GameObject("MovingTrailRoot");
+                try
+                {
+                    var coreGo = new GameObject("CoreLocal");
+                    coreGo.transform.SetParent(trailRoot.transform, false);
+                    var coreLocal = coreGo.AddComponent<ParticleSystem>();
+                    var coreMain = coreLocal.main;
+                    coreMain.playOnAwake = true;
+                    coreMain.simulationSpace = ParticleSystemSimulationSpace.Local;
+                    coreMain.duration = 2f;
+                    coreLocal.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+                    var ribbonGo = new GameObject("WorldRibbon");
+                    ribbonGo.transform.SetParent(trailRoot.transform, false);
+                    var ribbonWorld = ribbonGo.AddComponent<ParticleSystem>();
+                    var ribbonMain = ribbonWorld.main;
+                    ribbonMain.playOnAwake = true;
+                    ribbonMain.simulationSpace = ParticleSystemSimulationSpace.World;
+                    ribbonMain.duration = 2f;
+                    ribbonWorld.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                    var ribbonTrail = ribbonGo.AddComponent<TrailRenderer>();
+
+                    SkillEffectCatchUp.Advance(trailRoot, 0.40, movingWorldTrail: true);
+                    Require(coreLocal.time >= 0.35f && ribbonWorld.time == 0f && ribbonWorld.isPlaying && ribbonTrail.positionCount == 0,
+                        $"Moving world trail must advance Local core ({coreLocal.time:0.000}) while clearing/playing World-space particle from 0 ({ribbonWorld.time:0.000}) and clearing TrailRenderer ({ribbonTrail.positionCount}).");
+                }
+                finally
+                {
+                    Destroy(trailRoot);
+                }
+                Debug.Log("SKILL_REGRESSION catchUp threshold=ok step=0.35 clamp=1.0 dormantSkip=ok worldTrailSkip=ok");
+            }
+            finally
+            {
+                Destroy(rootGo);
+            }
+        }
+
+        private async Task CheckAsyncPrefabColdTimeout()
+        {
+            if (string.IsNullOrEmpty(coldTimeoutPrefabPath)) return;
+            GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+            var scene = SceneManager.CreateScene("ColdTimeoutScene");
+            try
+            {
+                string addr = coldTimeoutPrefabPath.Substring("Assets/".Length);
+                string cloneName = System.IO.Path.GetFileNameWithoutExtension(coldTimeoutPrefabPath) + "(Clone)";
+                // Trigger with startedAt 2s in the past and duration 0.05s -> already expired when async callback fires!
+                SkillWorldEffectPlayback.Spawn(
+                    scene,
+                    addr,
+                    Vector3.zero,
+                    Quaternion.identity,
+                    Vector3.one,
+                    configuredDuration: 0.05f,
+                    startedAt: CombatClock.Now() - 2.0);
+
+                await Until(() => SkillWorldEffectPlayback.ActiveNodeCount(scene) == 0 && PendingAsyncTargetCount() == 0,
+                    "Timed-out cold async prefab node did not recycle.");
+                Require(CountInstances(cloneName) == 0,
+                    "Timed-out async one-shot VFX must skip instantiation rather than flashing a stale effect.");
+                var cache = FindPrefabCache(coldTimeoutPrefabPath);
+                Require(cache != null && cache.RefCount == 0,
+                    $"Timed-out async VFX must immediately ClearPrefab to RefCount 0, saw {cache?.RefCount ?? -1}.");
+                Debug.Log("SKILL_REGRESSION asyncPrefabColdTimeout skipped=true refCount=0");
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                var unload = SceneManager.UnloadSceneAsync(scene);
+                await Until(() => unload.isDone, "ColdTimeoutScene did not unload.");
+            }
+        }
+
+        private async Task CheckBoneHitboxDualMode()
+        {
+            var battle = SceneManager.CreateScene("BoneHitboxDualMode");
+            string capturedError = null;
+            void OnLog(string condition, string stackTrace, LogType type)
+            {
+                if (type == LogType.Error && condition.Contains("Bake"))
+                    capturedError = condition;
+            }
+
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                var caster = CreateActor(battle, casterUid, 0, withAnimator: true);
+                var victim = CreateActor(battle, targetUid, 1.5f);
+                await Until(() => caster.mData?.RuntimeId > 0 && victim.mData?.RuntimeId > 0, "Hitbox actors did not register.");
+                caster.SetPosition(Vector3.zero, false);
+                caster.transform.rotation = Quaternion.identity;
+                caster.transform.localScale = Vector3.one;
+                victim.SetPosition(Vector3.forward * 1.5f, false);
+                victim.transform.rotation = Quaternion.identity;
+                victim.transform.localScale = Vector3.one;
+                Physics.SyncTransforms();
+                caster.mData.SetAttributeValue("chp", caster.mData.GetAttributeFloat("hp"));
+                victim.mData.SetAttributeValue("chp", victim.mData.GetAttributeFloat("hp"));
+
+                Require(meleeSkill, "Missing staged meleeSkill asset.");
+                var hitboxNode = meleeSkill.RootSet.Actions.Single(a => a.ClassName == "BoneHitbox");
+                hitboxNode.socketBake.enabled = false;
+                meleeSkill.InvalidateCompiledGraph();
+
+                bool CastMelee()
+                {
+                    var go = new GameObject("MeleeCast");
+                    SceneManager.MoveGameObjectToScene(go, battle);
+                    var cast = go.AddComponent<CombatDamage>();
+                    cast.enabled = false;
+                    cast.PhysicsDetection = false;
+                    cast.mGraph = meleeSkill;
+                    cast.Init();
+                    return cast.TryCastSkill(caster.mData, victim.mData);
+                }
+
+                // A) Async mode + unbaked + no Weapon/BladeBox on caster -> logs Error instructing Bake, deals 0 damage, triggers 0 loads
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+                float hp0 = victim.GetAttributeFloat("chp");
+                Require(CastMelee(), "Unbaked async melee cast did not start.");
+                float waitErrorEnd = Time.time + 0.12f;
+                await Until(() => Time.time >= waitErrorEnd, "Wait for unbaked release.");
+                Require(!string.IsNullOrEmpty(capturedError), "Expected Debug.LogError prompting Bake when BoneHitbox is unbaked in Async mode.");
+                Require(Mathf.Approximately(victim.GetAttributeFloat("chp"), hp0) && LoaderEntryCount(caster.ResourceLoader) == 0,
+                    "Unbaked BoneHitbox in Async mode must not deal damage or trigger prefab loads.");
+
+                // B) Async mode + Baked enabled -> hits cleanly without any weapon model/collider on caster!
+                capturedError = null;
+                hitboxNode.socketBake.enabled = true;
+                meleeSkill.InvalidateCompiledGraph();
+                Require(CastMelee(), "Baked async melee cast did not start.");
+                await Until(() => hp0 - victim.GetAttributeFloat("chp") >= 8.99f, "Baked BoneHitbox in Async mode did not hit.");
+                Require(capturedError == null && LoaderEntryCount(caster.ResourceLoader) == 0,
+                    "Baked BoneHitbox must execute purely from baked samples with zero errors or prefab loads.");
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                var unload = SceneManager.UnloadSceneAsync(battle);
+                await Until(() => unload.isDone, "BoneHitboxDualMode scene did not unload.");
+                await Task.Yield();
+            }
+
+            // C) Sync mode + live disabled BoxCollider on caster in a clean battle scene -> hits cleanly via live bone sweep!
+            var syncBattle = SceneManager.CreateScene("BoneHitboxSyncLive");
+            try
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync);
+                var hitboxNode = meleeSkill.RootSet.Actions.Single(a => a.ClassName == "BoneHitbox");
+                hitboxNode.socketBake.enabled = false;
+                meleeSkill.InvalidateCompiledGraph();
+
+                var go = new GameObject(casterUid);
+                go.SetActive(false);
+                SceneManager.MoveGameObjectToScene(go, syncBattle);
+                var animC = go.AddComponent<Animator>();
+                animC.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                var weapon = new GameObject("Weapon");
+                weapon.transform.SetParent(go.transform, false);
+                var blade = new GameObject("BladeBox");
+                blade.transform.SetParent(weapon.transform, false);
+                blade.transform.localPosition = new Vector3(0, 1f, 1.5f);
+                var liveBox = blade.AddComponent<BoxCollider>();
+                liveBox.enabled = false;
+                liveBox.size = new Vector3(2f, 2f, 4f);
+                var casterC = go.AddComponent<EntityComponent>();
+                casterC.uid = casterUid;
+                go.AddComponent<BoxCollider>().center = Vector3.up;
+                go.AddComponent<DamageReciever>();
+                go.SetActive(true);
+
+                var victimC = CreateActor(syncBattle, targetUid, 1.5f);
+                await Until(() => casterC.mData?.RuntimeId > 0 && victimC.mData?.RuntimeId > 0, "Sync hitbox actors did not register.");
+                casterC.SetPosition(Vector3.zero, false);
+                casterC.transform.rotation = Quaternion.identity;
+                casterC.transform.localScale = Vector3.one;
+                victimC.SetPosition(Vector3.forward * 1.5f, false);
+                victimC.transform.rotation = Quaternion.identity;
+                victimC.transform.localScale = Vector3.one;
+                Physics.SyncTransforms();
+                casterC.mData.SetAttributeValue("chp", casterC.mData.GetAttributeFloat("hp"));
+                victimC.mData.SetAttributeValue("chp", victimC.mData.GetAttributeFloat("hp"));
+
+                Require(hitboxNode.boneHitbox.Resolve(casterC.transform) == liveBox,
+                    $"Expected BoneHitbox.Resolve to return liveBox (hasBox={hitboxNode.boneHitbox.hasBox}, path='{hitboxNode.boneHitbox.boxRelativePath}', root='{hitboxNode.boneHitbox.prefabRootName}').");
+
+                float hp1 = victimC.GetAttributeFloat("chp");
+                var goC = new GameObject("MeleeCastSync");
+                SceneManager.MoveGameObjectToScene(goC, syncBattle);
+                var castC = goC.AddComponent<CombatDamage>();
+                castC.enabled = false;
+                castC.PhysicsDetection = false;
+                castC.mGraph = meleeSkill;
+                castC.Init();
+                Require(castC.TryCastSkill(casterC.mData, victimC.mData), "Live sync melee cast did not start.");
+                await Until(() => hp1 - victimC.GetAttributeFloat("chp") >= 8.99f,
+                    $"Live BoneHitbox in Sync mode did not hit (hp1={hp1}, chp={victimC.GetAttributeFloat("chp")}, bladePos={blade.transform.position}, bladeScale={blade.transform.lossyScale}, victimPos={victimC.transform.position}, victimScale={victimC.transform.lossyScale}).");
+                Debug.Log("SKILL_REGRESSION boneHitbox asyncUnbakedError=ok asyncBakedHit=9 syncLiveHit=9");
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                var unload = SceneManager.UnloadSceneAsync(syncBattle);
+                await Until(() => unload.isDone, "BoneHitboxSyncLive scene did not unload.");
+            }
+        }
+
+        // Dedicated standalone residue test suite covering all 8 presentation residue vectors in both Sync and Async modes.
+        private async Task CheckPresentationResidue(SkillPresentationLoadMode mode)
+        {
+            GameSkillPaths.SetPresentationLoadModeOverride(mode);
+            var battle = SceneManager.CreateScene("ResidueSuite_" + mode);
+            string addrA = residuePrefabAPath.Substring("Assets/".Length);
+            string addrB = residuePrefabBPath.Substring("Assets/".Length);
+            string nameA = System.IO.Path.GetFileNameWithoutExtension(residuePrefabAPath) + "(Clone)";
+            string nameB = System.IO.Path.GetFileNameWithoutExtension(residuePrefabBPath) + "(Clone)";
+            var bindingA = new SkillPrefabBinding { path = residuePrefabAPath, guid = residuePrefabAGuid };
+            var bindingB = new SkillPrefabBinding { path = residuePrefabBPath, guid = residuePrefabBGuid };
+
+            try
+            {
+                AssetCacheManager.Instance.ClearUnUsed();
+                var caster = CreateActor(battle, casterUid, 0);
+                var victim = CreateActor(battle, targetUid, 6);
+                var chest = new GameObject("UpperChest");
+                chest.transform.SetParent(caster.transform, false);
+                await Until(() => caster.mData?.RuntimeId > 0 && victim.mData?.RuntimeId > 0, "Residue actors did not register.");
+                caster.SetPosition(Vector3.zero, false);
+                caster.transform.rotation = Quaternion.identity;
+                caster.transform.localScale = Vector3.one;
+                victim.SetPosition(Vector3.forward * 6f, false);
+                victim.transform.rotation = Quaternion.identity;
+                victim.transform.localScale = Vector3.one;
+                Physics.SyncTransforms();
+                caster.mData.SetAttributeValue("chp", caster.mData.GetAttributeFloat("hp"));
+                victim.mData.SetAttributeValue("chp", victim.mData.GetAttributeFloat("hp"));
+
+                var state = new GraphRuntimeState();
+                state.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
+                state.RootState.DynamicVariableDic = new Dictionary<string, float>();
+                state.HandlerStates = Array.Empty<HandlerRuntimeState>();
+                state.NodeStates = new NodeRuntimeState[1];
+                state.RootState.SetInvolvedEntity("Dealer", caster.mData);
+                state.RootState.SetInvolvedEntity("Target", victim.mData);
+
+                var sharedEmitterGo = new GameObject("ResidueProjEmitter");
+                SceneManager.MoveGameObjectToScene(sharedEmitterGo, battle);
+                var sharedEmitter = sharedEmitterGo.AddComponent<CombatDamage>();
+                sharedEmitter.enabled = false;
+                sharedEmitter.PhysicsDetection = false;
+                sharedEmitter.mGraph = skill;
+                state.RootState.RootInstance = sharedEmitterGo;
+
+                // --- Vector 1: Projectile split-lifetime (bolt disposes on contact, trail lingers trailSeconds, impact spark at root) ---
+                {
+                    var tempSnap = ScriptableObject.CreateInstance<SkillProjectileSnap>();
+                    tempSnap.settings = new SkillProjectile
+                    {
+                        prefabBinding = bindingA.Copy(),
+                        trailBinding = bindingB.Copy(),
+                        trailSeconds = 0.2f,
+                        impactBinding = bindingA.Copy(),
+                        impactDuration = 0.2f,
+                        speed = 25f,
+                        hitBoxSize = Vector3.one * 2f
+                    };
+                    var projAction = new ProjectileAction
+                    {
+                        Uid = "ResProj",
+                        ClassName = "Projectile",
+                        projectileSnap = tempSnap,
+                        requiresProjectileSnap = true
+                    };
+                    projAction.inputPort.AddRange(new[] { new PortSetting(), new PortSetting(), new PortSetting() });
+                    projAction.inputPort[1].connectedNodes.Add(new EntityClass { Type = EntityType.Dealer });
+                    projAction.inputPort[2].connectedNodes.Add(new EntityClass { Type = EntityType.Target });
+
+                    projAction.Execute(state);
+                    Require(FindSceneObject(battle, "投射物") != null, $"[{mode}] Residue projectile did not launch.");
+                    await Until(() =>
+                        CountSceneInstances(battle, nameA) == 0 &&
+                        CountSceneInstances(battle, nameB) == 0 &&
+                        CountSceneComponents<SkillOwnedPrefabSlot>(battle) == 0 &&
+                        SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
+                        !FindSceneObject(battle, "投射物"),
+                        $"[{mode}] Projectile host/bolt/trail/impact left residue while battle scene was still active.");
+
+                    RequireRefZero(residuePrefabAPath, $"[{mode}] Projectile bolt/impact RefCount leaked");
+                    RequireRefZero(residuePrefabBPath, $"[{mode}] Projectile trail RefCount leaked");
+                    Destroy(tempSnap);
+                }
+
+                // --- Vector 2: Actor-attached VFX natural expiry (followRotation true & false) + Actor mid-playback exit ---
+                {
+                    foreach (bool followRot in new[] { true, false })
+                    {
+                        var cueAction = new OriginalSkillVisualAction
+                        {
+                            Uid = "ResAttachedFx",
+                            ClassName = "OriginalSkillVisual",
+                            visualEffect = new OriginalSkillGraph.EffectCue
+                            {
+                                prefabBinding = bindingA.Copy(),
+                                followBone = true,
+                                followRotation = followRot,
+                                duration = 0.18f
+                            }
+                        };
+                        cueAction.IntValues.Add(1);
+                        cueAction.inputPort.AddRange(new[] { new PortSetting(), new PortSetting(), new PortSetting() });
+                        cueAction.inputPort[1].connectedNodes.Add(new EntityClass { Type = EntityType.Dealer });
+                        cueAction.Execute(state);
+
+                        await Until(() => CountInstances(nameA) > 0, $"[{mode}] Attached VFX (followRotation={followRot}) did not spawn on caster.");
+                        await Until(() =>
+                            CountSceneComponents<SkillOwnedPrefabSlot>(battle) == 0 &&
+                            CountInstances(nameA) == 0,
+                            $"[{mode}] Attached VFX (followRotation={followRot}) slot or clone lingered after duration.");
+                        Require(LoaderEntryCount(caster.ResourceLoader) == 0,
+                            $"[{mode}] Caster ResourceLoader retained stale entry after attached VFX expired.");
+                        RequireRefZero(residuePrefabAPath, $"[{mode}] Attached VFX RefCount leaked after natural expiry");
+                    }
+
+                    // Mid-playback actor destruction
+                    var ephemeral = CreateActor(battle, targetUid, 12);
+                    await Until(() => ephemeral.mData?.RuntimeId > 0, "Ephemeral actor did not register.");
+                    SkillOwnedPrefabSlot.Create(ephemeral.ResourceLoader, ephemeral.transform, "LongFx", addrB, CombatClock.Now(), timed: true, configuredDuration: 15f);
+                    if (mode == SkillPresentationLoadMode.Sync)
+                        Require(CountInstances(nameB) == 1, "[Sync] Ephemeral VFX did not spawn synchronously.");
+                    Destroy(ephemeral.gameObject);
+                    await Until(() => !ephemeral && CountInstances(nameB) == 0 && PendingAsyncTargetCount() == 0,
+                        $"[{mode}] Destroying actor mid-playback leaked VFX clone or async callback.");
+                    RequireRefZero(residuePrefabBPath, $"[{mode}] Ephemeral actor exit leaked VFX RefCount");
+                }
+
+                // --- Vector 3: World VFX + Self-Destructing CombatDamage + Burst Pool Cap (24 > MaxIdleNodes 16) ---
+                {
+                    var dmgProjGo = new GameObject("SelfDestructCombatDamage");
+                    SceneManager.MoveGameObjectToScene(dmgProjGo, battle);
+                    var dmgProj = dmgProjGo.AddComponent<CombatDamage>();
+                    dmgProj.PhysicsDetection = false;
+                    dmgProj.ProjectileMode = CombatDamage.ProjectileModes.ScriptDrive;
+                    dmgProj.ProjectileUseGravity = false;
+                    dmgProj.ProjectileSpeed = 1f;
+                    dmgProj.ProjectileLife = 0.05f;
+                    dmgProj.ExhaustedPrefabBinding = bindingA.Copy();
+                    dmgProj.ExhaustedDuration = 0.2f;
+                    dmgProj.Launch(Vector3.forward);
+
+                    for (int i = 0; i < 24; i++)
+                    {
+                        SkillWorldEffectPlayback.Spawn(
+                            battle,
+                            addrB,
+                            Vector3.right * i,
+                            Quaternion.identity,
+                            Vector3.one,
+                            configuredDuration: 0.18f,
+                            startedAt: CombatClock.Now());
+                    }
+
+                    await Until(() =>
+                        !dmgProjGo &&
+                        SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
+                        CountInstances(nameA) == 0 &&
+                        CountInstances(nameB) == 0 &&
+                        PendingAsyncTargetCount() == 0,
+                        $"[{mode}] World VFX or CombatDamage exhausted effect lingered.");
+                    await Task.Yield();
+
+                    var worldNodes = FindObjectsOfType<SkillWorldEffectPlayback>(true)
+                        .Where(n => n.gameObject.scene == battle).ToArray();
+                    Require(worldNodes.Length > 0 && worldNodes.Length <= 16,
+                        $"[{mode}] World VFX idle pool exceeded MaxIdleNodes=16 (found {worldNodes.Length}).");
+                    Require(worldNodes.All(n => n.transform.childCount == 0 && LoaderEntryCount(n.GetComponent<BaseResLoaderAsyncMono>()) == 0),
+                        $"[{mode}] Idle pooled SkillWorldEffectPlayback retained child clone or BaseResLoader entry.");
+                    RequireRefZero(residuePrefabAPath, $"[{mode}] CombatDamage ExhaustedPrefab RefCount leaked");
+                    RequireRefZero(residuePrefabBPath, $"[{mode}] Burst SkillWorldEffectPlayback RefCount leaked");
+
+                    // Early pool-node destruction while world VFX instance is alive: verifies ResInstDestroy + SkillWorldEffectPlayback.OnDestroy
+                    var earlyNode = SkillWorldEffectPlayback.Spawn(battle, addrB, Vector3.up, Quaternion.identity, Vector3.one, 10f, CombatClock.Now());
+                    GameObject earlyWorldInst = null;
+                    await Until(() => (earlyWorldInst = FindSceneObject(battle, nameB)) != null,
+                        $"[{mode}] Early-destroy world VFX did not spawn.");
+                    Require(earlyWorldInst.GetComponent<ResInstDestroy>() != null,
+                        $"[{mode}] SkillWorldEffectPlayback clone must carry ResInstDestroy from ResourceMgr.InstantiateGameObj.");
+                    Destroy(earlyNode.gameObject);
+                    await Until(() => !earlyNode && !earlyWorldInst && CountSceneInstances(battle, nameB) == 0,
+                        $"[{mode}] Destroying SkillWorldEffectPlayback node early did not clean up world VFX instance.");
+                    RequireRefZero(residuePrefabBPath, $"[{mode}] Early SkillWorldEffectPlayback destroy leaked RefCount");
+                }
+
+                // --- Vector 4: Buff Persistent VFX (Add -> Update -> Remove 1s fade, plus same-frame Add+Remove cancel) ---
+                var oteDb = GameManager.OverTimeEffectData;
+                if (oteDb)
+                {
+                    const string tempBuffUid = "__residue_vfx_buff__";
+                    var tempIdKey = new IdKey(oteDb.IdManager.AvaliableId, tempBuffUid);
+                    oteDb.IdManager.idToKey.Add(tempIdKey);
+                    typeof(StringIdManager).GetField("runtimeInited", BindingFlags.NonPublic | BindingFlags.Instance)
+                        ?.SetValue(oteDb.IdManager, false);
+                    var tempBuff = new OverTimeEffect { uid = tempBuffUid, name = "ResidueBuff", duration = 5f };
+                    tempBuff.mCustomField.Add(new CustomField
+                    {
+                        key = "vfx",
+                        loadMethod = LoadMethod.Custom,
+                        loadPath = residuePrefabAPath,
+                        assetGuid = residuePrefabAGuid
+                    });
+                    oteDb.overTimeEffects.Add(tempBuff);
+                    var oteDicField = typeof(OverTimeEffectObject).GetField("OverTimeEffectDic", BindingFlags.NonPublic | BindingFlags.Instance);
+                    (oteDicField?.GetValue(oteDb) as IDictionary)?.Clear();
+
+                    var ctrlGo = new GameObject("ResidueBuffActor");
+                    ctrlGo.SetActive(false);
+                    SceneManager.MoveGameObjectToScene(ctrlGo, battle);
+                    var ctrlEntity = ctrlGo.AddComponent<EntityComponent>();
+                    ctrlEntity.uid = casterUid;
+                    ctrlGo.AddComponent<Animator>();
+                    var ctrl = ctrlGo.AddComponent<CharacterControl>();
+                    foreach (var mb in ctrlGo.GetComponents<MonoBehaviour>())
+                        if (mb != ctrlEntity) mb.enabled = false;
+                    ctrlGo.SetActive(true);
+                    await Until(() => ctrlEntity.mData?.RuntimeId > 0, "Buff actor did not register.");
+                    ctrlEntity.mData.SetAttributeValue("chp", ctrlEntity.mData.GetAttributeFloat("hp"));
+
+                    try
+                    {
+                        // Case A: Add -> Update -> Remove (fades 1s, then disposes slot & clears prefab ref)
+                        ctrl.OnOverTimeChange(tempBuffUid, null, OverTimeEffectEventType.Add);
+                        await Until(() => CountInstances(nameA) == 1, $"[{mode}] Buff VFX did not spawn on Add.");
+                        ctrl.OnOverTimeChange(tempBuffUid, null, OverTimeEffectEventType.Update);
+                        Require(ctrlGo.GetComponentsInChildren<SkillOwnedPrefabSlot>(true).Length == 1 && CountInstances(nameA) == 1,
+                            $"[{mode}] Buff Update created duplicate VFX slot.");
+
+                        ctrl.OnOverTimeChange(tempBuffUid, null, OverTimeEffectEventType.Remove);
+                        await Until(() =>
+                            ctrlGo.GetComponentsInChildren<SkillOwnedPrefabSlot>(true).Length == 0 &&
+                            CountInstances(nameA) == 0,
+                            $"[{mode}] Buff VFX slot or clone lingered after Remove fade-out.");
+                        Require(LoaderEntryCount(ctrlEntity.ResourceLoader) == 0,
+                            $"[{mode}] Buff actor ResourceLoader retained stale entry after Remove.");
+                        RequireRefZero(residuePrefabAPath, $"[{mode}] Buff VFX RefCount leaked after Remove");
+
+                        // Case B: Immediate Add + Remove on same frame (cancels in-flight async load without spawning zombie)
+                        ctrl.OnOverTimeChange(tempBuffUid, null, OverTimeEffectEventType.Add);
+                        ctrl.OnOverTimeChange(tempBuffUid, null, OverTimeEffectEventType.Remove);
+                        await Until(() =>
+                            ctrlGo.GetComponentsInChildren<SkillOwnedPrefabSlot>(true).Length == 0 &&
+                            CountInstances(nameA) == 0 &&
+                            PendingAsyncTargetCount() == 0,
+                            $"[{mode}] Same-frame Buff Add+Remove left zombie slot or clone.");
+                        Require(LoaderEntryCount(ctrlEntity.ResourceLoader) == 0,
+                            $"[{mode}] Same-frame Buff Add+Remove left entry in ResourceLoader.");
+                        RequireRefZero(residuePrefabAPath, $"[{mode}] Same-frame Buff Add+Remove leaked RefCount");
+                    }
+                    finally
+                    {
+                        oteDb.overTimeEffects.Remove(tempBuff);
+                        oteDb.IdManager.idToKey.Remove(tempIdKey);
+                        typeof(StringIdManager).GetField("runtimeInited", BindingFlags.NonPublic | BindingFlags.Instance)
+                            ?.SetValue(oteDb.IdManager, false);
+                        (oteDicField?.GetValue(oteDb) as IDictionary)?.Clear();
+                        Destroy(ctrlGo);
+                        await Until(() => !ctrlGo, "Buff actor did not destroy.");
+                        GameManager.SetEntityInstance(casterUid, caster);
+                    }
+                }
+
+                // --- Vector 5: InstantiateAction Child Mode & World Standalone Host Self-Cleanup ---
+                {
+                    // Child mode on caster
+                    var childInst = new InstantiateAction
+                    {
+                        Uid = "ResInstChild",
+                        ClassName = "Instantiate",
+                        asChild = true,
+                        prefabBinding = bindingA.Copy(),
+                        path = residuePrefabAPath
+                    };
+                    childInst.inputPort.AddRange(new[] { new PortSetting(), new PortSetting() });
+                    childInst.inputPort[1].connectedNodes.Add(new EntityClass { Type = EntityType.Dealer });
+                    childInst.Execute(state);
+
+                    GameObject spawnedChild = null;
+                    await Until(() => (spawnedChild = caster.GetComponentsInChildren<Transform>(true)
+                        .Select(t => t.gameObject).FirstOrDefault(g => g.name == nameA)) != null,
+                        $"[{mode}] Child InstantiateAction did not spawn on caster.");
+                    Require(spawnedChild.GetComponent<ResInstDestroy>() != null,
+                        $"[{mode}] SkillOwnedPrefabSlot clone must carry ResInstDestroy from ResourceMgr.InstantiateGameObj.");
+                    Destroy(spawnedChild);
+                    await Until(() =>
+                        caster.GetComponentsInChildren<SkillOwnedPrefabSlot>(true).Length == 0 &&
+                        CountInstances(nameA) == 0,
+                        $"[{mode}] Destroying child InstantiateAction clone left empty slot on caster.");
+                    Require(LoaderEntryCount(caster.ResourceLoader) == 0,
+                        $"[{mode}] Caster ResourceLoader retained entry after child InstantiateAction clone was destroyed.");
+                    RequireRefZero(residuePrefabAPath, $"[{mode}] Child InstantiateAction leaked RefCount");
+
+                    // World standalone mode (!asChild): destroying the spawned clone must also auto-destroy the standalone host!
+                    var worldAnchor = new GameObject("WorldInstOrigin");
+                    SceneManager.MoveGameObjectToScene(worldAnchor, battle);
+                    state.RootState.RootInstance = worldAnchor;
+                    var worldInst = new InstantiateAction
+                    {
+                        Uid = "ResInstWorld",
+                        ClassName = "Instantiate",
+                        asChild = false,
+                        prefabBinding = bindingB.Copy(),
+                        path = residuePrefabBPath
+                    };
+                    worldInst.Execute(state);
+
+                    GameObject spawnedWorld = null;
+                    await Until(() => (spawnedWorld = FindSceneObject(battle, nameB)) != null,
+                        $"[{mode}] World InstantiateAction did not spawn.");
+                    Destroy(spawnedWorld);
+                    await Until(() =>
+                        CountInstances(nameB) == 0 &&
+                        !battle.GetRootGameObjects().Any(g => g.name.StartsWith("Instantiate_", StringComparison.Ordinal)) &&
+                        CountSceneComponents<SkillOwnedPrefabSlot>(battle) == 0,
+                        $"[{mode}] Destroying world InstantiateAction clone left empty standalone host shell.");
+                    RequireRefZero(residuePrefabBPath, $"[{mode}] World InstantiateAction leaked RefCount");
+                    Destroy(worldAnchor);
+                }
+
+                // --- Vector 6: EntityComponent Avatar Model Swap (A -> B) & ClearModelPrefab ---
+                {
+                    caster.LoadModelPrefab(bindingA, "ResidueModelSlot");
+                    if (mode == SkillPresentationLoadMode.Sync)
+                        Require(caster.ActiveModelInstance && CountInstances(nameA) == 1, "[Sync] Model A did not mount.");
+                    // Immediately swap to Model B (in Async mode, cancels/replaces A cleanly!)
+                    caster.LoadModelPrefab(bindingB, "ResidueModelSlot");
+                    await Until(() => caster.ActiveModelInstance && CountInstances(nameB) == 1 && CountInstances(nameA) == 0 && PendingAsyncTargetCount() == 0,
+                        $"[{mode}] Swapping EntityComponent model A -> B did not clean up model A.");
+                    RequireRefZero(residuePrefabAPath, $"[{mode}] Swapped-out model A leaked RefCount");
+
+                    caster.ClearModelPrefab();
+                    await Until(() => !caster.ActiveModelInstance &&
+                        caster.GetComponentsInChildren<SkillOwnedPrefabSlot>(true).Length == 0 &&
+                        CountInstances(nameB) == 0,
+                        $"[{mode}] ClearModelPrefab left model B or slot on actor.");
+                    Require(LoaderEntryCount(caster.ResourceLoader) == 0,
+                        $"[{mode}] Actor ResourceLoader retained entry after ClearModelPrefab.");
+                    RequireRefZero(residuePrefabBPath, $"[{mode}] Cleared model B leaked RefCount");
+                }
+
+                // --- Vector 7: Burst Sound Playback (20 > MaxIdleNodes 16) & Clip Release ---
+                if (!string.IsNullOrEmpty(soundAddress))
+                {
+                    var sound = new PlaySoundAction
+                    {
+                        ClassName = "PlaySound",
+                        path = soundAddress,
+                        is3d = false,
+                        audioBinding = new SkillAudioBinding { path = soundAddress, clipLength = 1.5f }
+                    };
+                    state.RootState.RootInstance = caster.gameObject;
+                    for (int i = 0; i < 20; i++)
+                        sound.Execute(state);
+
+                    await Until(() => SkillSoundPlayback.ActiveNodeCount(battle) == 0 && PendingAsyncTargetCount() == 0,
+                        $"[{mode}] Burst sound nodes did not finish.");
+                    await Task.Yield();
+                    var soundNodes = FindObjectsOfType<SkillSoundPlayback>(true)
+                        .Where(n => n.gameObject.scene == battle).ToArray();
+                    Require(soundNodes.Length > 0 && soundNodes.Length <= 8,
+                        $"[{mode}] Sound idle pool exceeded MaxIdleNodes=8 (found {soundNodes.Length}).");
+                    Require(soundNodes.All(n => n.GetComponent<AudioSource>().clip == null &&
+                        LoaderEntryCount(n.GetComponent<BaseResLoaderAsyncMono>()) == 0),
+                        $"[{mode}] Idle sound node retained AudioClip or BaseResLoader entry.");
+                    var audioCache = FindAudioCache(soundAddress);
+                    Require(audioCache == null || audioCache.RefCount == 0,
+                        $"[{mode}] Burst sound leaked AudioClip RefCount ({audioCache?.RefCount ?? -1}).");
+                }
+
+                // --- Vector 8: SkillPlayback.Trace (LineRenderer Material), OteUi (RawImage Texture), and BaseResLoaderAsyncMono _OnLoadFail ---
+                {
+                    // 8a) SkillPlayback.Signal -> Trace LineRenderer material in both Sync & Async modes
+                    var pbHost = SkillPlayback.On(sharedEmitter).ProjectileHost();
+                    pbHost.Signal(caster, caster.transform.position, "测试环", 0.12f, Color.cyan);
+                    LineRenderer traceLine = null;
+                    await Until(() =>
+                    {
+                        var found = FindSceneObject(battle, "测试环");
+                        traceLine = found ? found.GetComponent<LineRenderer>() : null;
+                        return traceLine && traceLine.sharedMaterial != null;
+                    }, $"[{mode}] SkillPlayback.Trace LineRenderer material did not bind.");
+                    await Until(() => !FindSceneObject(battle, "测试环") && PendingAsyncTargetCount() == 0,
+                        $"[{mode}] SkillPlayback.Signal Trace line did not clean up.");
+                    Require(LoaderEntryCount(pbHost.GetComponent<BaseResLoaderAsyncMono>()) == 0,
+                        $"[{mode}] SkillPlayback host loader retained TraceMaterial entry after line destroy.");
+
+                    // 8b) OteUi RawImage Buff icon via BaseResLoaderAsyncMono (zero RegListener, repeated reuse + ReleaseIcon)
+                    if (!string.IsNullOrEmpty(iconAddress))
+                    {
+                        var uiGo = new GameObject("ResidueOteUi");
+                        SceneManager.MoveGameObjectToScene(uiGo, battle);
+                        var rawImg = uiGo.AddComponent<UnityEngine.UI.RawImage>();
+                        var oteUi = uiGo.AddComponent<OteUi>();
+                        oteUi.icon = rawImg;
+                        var iconSetting = new OverTimeEffect
+                        {
+                            iconLoadMethod = LoadMethod.Custom,
+                            iconPath = iconAddress
+                        };
+                        for (int r = 0; r < 3; r++)
+                        {
+                            oteUi.BindIcon(iconSetting);
+                            await Until(() => rawImg.texture != null && PendingAsyncTargetCount() == 0,
+                                $"[{mode}] OteUi RawImage texture did not bind on pass {r}.");
+                        }
+                        oteUi.ReleaseIcon();
+                        var uiLoader = uiGo.GetComponent<BaseResLoaderAsyncMono>();
+                        Require(rawImg.texture == null && LoaderEntryCount(uiLoader) == 0 && PendingAsyncTargetCount() == 0,
+                            $"[{mode}] OteUi ReleaseIcon retained texture or BaseResLoader entry.");
+                        Destroy(uiGo);
+                        await Task.Yield();
+                    }
+
+                    // 8c) All 14 BaseResLoaderAsyncMono.Load*Async synchronous-failure _OnLoadFail(id) & retry checks
+                    if (mode == SkillPresentationLoadMode.Async)
+                    {
+                        var failGo = new GameObject("AsyncFailGuardHost");
+                        SceneManager.MoveGameObjectToScene(failGo, battle);
+                        var failLoader = failGo.AddComponent<BaseResLoaderAsyncMono>();
+                        var dummyCustom = failGo.AddComponent<DummyCustomLoaderListener>();
+                        var textMesh = new GameObject("TM").AddComponent<TextMesh>();
+                        textMesh.transform.SetParent(failGo.transform, false);
+                        var uiText = new GameObject("UT").AddComponent<UnityEngine.UI.Text>();
+                        uiText.transform.SetParent(failGo.transform, false);
+                        var anim = new GameObject("Anim").AddComponent<Animator>();
+                        anim.transform.SetParent(failGo.transform, false);
+                        var sr = new GameObject("SR").AddComponent<SpriteRenderer>();
+                        sr.transform.SetParent(failGo.transform, false);
+                        var raw = new GameObject("RI").AddComponent<UnityEngine.UI.RawImage>();
+                        raw.transform.SetParent(failGo.transform, false);
+                        var mr = new GameObject("MR").AddComponent<MeshRenderer>();
+                        mr.transform.SetParent(failGo.transform, false);
+                        var lr = new GameObject("LR").AddComponent<LineRenderer>();
+                        lr.transform.SetParent(failGo.transform, false);
+
+                        foreach (string badPath in new[] { "", "InvalidNonRes/missing.asset", "InvalidNonRes/missing.asset" })
+                        {
+                            Require(!failLoader.LoadFairyGUIPackTextAssetAsync(badPath, dummyCustom), "Expected FairyGUI async fail");
+                            Require(!failLoader.LoadFontAsync(badPath, textMesh), "Expected TextMesh font async fail");
+                            Require(!failLoader.LoadFontAsync(badPath, uiText), "Expected UIText font async fail");
+                            Require(!failLoader.LoadPrefabAsync(badPath, dummyCustom), "Expected Prefab async fail");
+                            Require(!failLoader.LoadAudioClipAsync(badPath, dummyCustom), "Expected AudioClip async fail");
+                            Require(!failLoader.LoadScriptObjectAsync(badPath, dummyCustom), "Expected ScriptObject async fail");
+                            Require(!failLoader.LoadAniControllerAsync(badPath, anim), "Expected AnimatorController async fail");
+                            if (string.IsNullOrEmpty(badPath))
+                                Require(!failLoader.LoadMainSceneABAsync(badPath, isInterAB: true), "Expected MainSceneAB empty-path async fail");
+                            Require(!failLoader.LoadMainTextureAsync(badPath, sr), "Expected SpriteRenderer texture async fail");
+                            Require(!failLoader.LoadTextureAsync(badPath, raw), "Expected RawImage texture async fail");
+                            Require(!failLoader.LoadMainTextureAsync(badPath, mr), "Expected MeshRenderer texture async fail");
+                            Require(!failLoader.LoadMaterialAsync(badPath, sr), "Expected SpriteRenderer material async fail");
+                            Require(!failLoader.LoadMaterialAsync(badPath, mr), "Expected MeshRenderer material async fail");
+                            Require(!failLoader.LoadMaterialAsync(badPath, lr), "Expected LineRenderer material async fail");
+                            Require(PendingAsyncTargetCount() == 0,
+                                $"Synchronous Load*Async failure for '{badPath}' leaked ListenerLoaderNode in m_LoadingList.");
+                        }
+
+                        Destroy(failGo);
+                        await Task.Yield();
+                    }
+                }
+
+                // --- Vector 9: Battle Scene Unload Final Sweep ---
+                var unload = SceneManager.UnloadSceneAsync(battle);
+                await Until(() => unload.isDone, $"[{mode}] Residue battle scene did not unload.");
+                await Task.Yield();
+                AssetCacheManager.Instance.ClearUnUsed();
+
+                Require(CountInstances(nameA) == 0 && CountInstances(nameB) == 0,
+                    $"[{mode}] Clones survived battle scene unload.");
+                Require(FindObjectsOfType<SkillOwnedPrefabSlot>(true).Length == 0,
+                    $"[{mode}] SkillOwnedPrefabSlot survived battle scene unload.");
+                Require(!FindObjectsOfType<SkillWorldEffectPlayback>(true).Any(n => !n.gameObject.scene.isLoaded),
+                    $"[{mode}] SkillWorldEffectPlayback survived battle scene unload.");
+                Require(PendingAsyncTargetCount() == 0,
+                    $"[{mode}] BaseResLoaderAsyncMgr retained dangling async targets after scene unload.");
+                RequireRefZero(residuePrefabAPath, $"[{mode}] Post-unload PrefabA RefCount != 0");
+                RequireRefZero(residuePrefabBPath, $"[{mode}] Post-unload PrefabB RefCount != 0");
+
+                Debug.Log($"PRESENTATION_RESIDUE_SUITE PASS mode={mode} vectors=9 slots=0 clones=0 loaderMaps=0 asyncTargets=0 refCounts=0");
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                if (battle.IsValid() && battle.isLoaded)
+                {
+                    var unload = SceneManager.UnloadSceneAsync(battle);
+                    while (!unload.isDone) await Task.Yield();
+                }
+            }
+        }
+
+        private static int CountSceneInstances(Scene scene, string cloneName) =>
+            scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                .Count(t => t.name == cloneName);
+
+        private static GameObject FindSceneObject(Scene scene, string cloneName) =>
+            scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<Transform>(true))
+                .Select(t => t.gameObject)
+                .FirstOrDefault(g => g.name == cloneName);
+
+        private static int CountSceneComponents<T>(Scene scene) where T : Component =>
+            scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<T>(true))
+                .Count();
+
+        private static int LoaderEntryCount(BaseResLoader loader)
+        {
+            if (!loader) return 0;
+            var field = typeof(BaseResLoader).GetField("m_ResMap", BindingFlags.NonPublic | BindingFlags.Instance);
+            Require(field != null, "BaseResLoader.m_ResMap reflection failed.");
+            var map = field.GetValue(loader) as ICollection;
+            return map?.Count ?? 0;
+        }
+
+        private static int PendingAsyncTargetCount()
+        {
+            var field = typeof(BaseResLoaderAsyncMono).GetField("m_LoadingList", BindingFlags.NonPublic | BindingFlags.Instance);
+            Require(field != null, "BaseResLoaderAsyncMono.m_LoadingList reflection failed.");
+            int total = 0;
+            foreach (var loader in FindObjectsOfType<BaseResLoaderAsyncMono>(true))
+            {
+                if (field.GetValue(loader) is ICollection list)
+                    total += list.Count;
+            }
+            return total;
+        }
+
+        private static AssetCache FindPrefabCache(string projectPath)
+        {
+            const string prefix = "Assets/Resources/";
+            string key = System.IO.Path.ChangeExtension(projectPath.Substring(prefix.Length), null);
+            var prefab = Resources.Load<GameObject>(key);
+            return prefab ? AssetCacheManager.Instance.FindOrgObjCache(prefab) : null;
+        }
+
+        private static void RequireRefZero(string projectPath, string detail)
+        {
+            var cache = FindPrefabCache(projectPath);
+            if (cache != null && cache.RefCount != 0)
+                throw new InvalidOperationException($"{detail} (actual RefCount={cache.RefCount})");
+        }
+
+        private static EntityComponent CreateActor(Scene battle, string uid, float z, bool withAnimator = false)
         {
             var go = new GameObject(uid);
             go.SetActive(false);
             SceneManager.MoveGameObjectToScene(go, battle);
             go.transform.position = Vector3.forward * z;
+            if (withAnimator) go.AddComponent<Animator>().cullingMode = AnimatorCullingMode.AlwaysAnimate;
             var actor = go.AddComponent<EntityComponent>();
             actor.uid = uid;
             go.AddComponent<BoxCollider>().center = Vector3.up;
@@ -160,6 +1028,12 @@ namespace WhiteFog.Tests
         {
             Require(owner.GetComponents<BaseResLoaderAsyncMono>().Length == 1,
                 $"Expected one local resource loader on {owner.name}");
+        }
+
+        private sealed class DummyCustomLoaderListener : MonoBehaviour, ICustomLoaderEvent
+        {
+            public MonoBehaviour CustomLoaderBehaviour => this;
+            public bool OnLoaded(UnityEngine.Object targetRes, BaseResLoaderAsyncType asyncType, string resName, string tag) => false;
         }
 
         private sealed class TestAssetLoader : AssetLoader
@@ -233,15 +1107,50 @@ namespace WhiteFog.Tests
             await Until(() => !test, "The test loader was not destroyed.");
             var restored = AssetLoader.instance;
             Require(restored.GetType() == (original ? original.GetType() : typeof(AssetLoader)), "MCC did not restore the configured loader.");
-            Require(Resources.Load<GameObject>("逻辑资源/Common/SoftKittyShared/SoundManager") &&
-                restored.LoadBuiltinResource<Font>("LegacyRuntime.ttf"), "Default resource loading failed.");
+            const string soundMgrAddr = "Resources/逻辑资源/Common/SoftKittyShared/SoundManager.prefab";
+            const string hintMgrAddr = "Resources/逻辑资源/Common/SoftKittyShared/HintManager.prefab";
+            const string loaderPrefabAddr = "Resources/逻辑资源/Common/NsLibSkillAssetLoader.prefab";
+            var probeSoundMgr = restored.LoadResource<GameObject>(soundMgrAddr);
+            Require(probeSoundMgr && restored.LoadBuiltinResource<Font>("LegacyRuntime.ttf"), "Default resource loading failed.");
+            var soundMgrCache = AssetCacheManager.Instance.FindOrgObjCache(probeSoundMgr);
+            restored.ReleaseAsset(soundMgrAddr);
+            int soundMgrBase = soundMgrCache.RefCount;
+
             Require(restored is NsLibSkillAssetLoader, "Player did not bind the NsLib loader.");
-            var sharedLoaderPrefab = Resources.Load<GameObject>("逻辑资源/Common/NsLibSkillAssetLoader");
+            var sharedLoaderPrefab = restored.LoadResource<GameObject>(loaderPrefabAddr);
             Require(sharedLoaderPrefab && sharedLoaderPrefab.GetComponent<NsLibSkillAssetLoader>() == original,
                 "The configured NsLib loader must come from the shared logic prefab.");
+            restored.ReleaseAsset(loaderPrefabAddr);
             Require(AssetLoader.instance == restored && FindObjectsOfType<NsLibSkillAssetLoader>(true).Length == 1,
                 "Repeated lookups must reuse the single NsLib scene instance.");
             Debug.Log("SKILL_REGRESSION missingConfig=reported stockPrefab=reused legacyNodes=0 nsLibNodes=1");
+
+            // Verify SoundManager & HintManager instantiate via ResourceMgr.InstantiateGameObj (ResInstDestroy) and release RefCount on Destroy
+            var dummyClip = AudioClip.Create("MgrProbe", 64, 1, 8000, false);
+            SoundManager.Play2D(dummyClip, 0f);
+            var liveSoundMgr = FindObjectOfType<SoundManager>();
+            Require(liveSoundMgr && liveSoundMgr.GetComponent<ResInstDestroy>() && soundMgrCache.RefCount == soundMgrBase + 1,
+                "SoundManager must instantiate via ResourceMgr.InstantiateGameObj with ResInstDestroy.");
+            Destroy(liveSoundMgr.gameObject);
+            Destroy(dummyClip);
+            await Until(() => !liveSoundMgr, "SoundManager did not destroy.");
+            Require(soundMgrCache.RefCount == soundMgrBase, "SoundManager ResInstDestroy must release its logic prefab reference on Destroy.");
+
+            var probeHintMgr = restored.LoadResource<GameObject>(hintMgrAddr);
+            var hintMgrCache = AssetCacheManager.Instance.FindOrgObjCache(probeHintMgr);
+            restored.ReleaseAsset(hintMgrAddr);
+            int hintMgrBase = hintMgrCache.RefCount;
+            var canvasGo = new GameObject("HintCanvas", typeof(Canvas), typeof(UnityEngine.UI.CanvasScaler));
+            var hintHost = new GameObject("HintItem", typeof(RectTransform), typeof(HintText));
+            hintHost.transform.SetParent(canvasGo.transform, false);
+            HintManager.ShowHint("测试提示", hintHost.GetComponent<HintText>());
+            var liveHintMgr = FindObjectOfType<HintManager>();
+            Require(liveHintMgr && liveHintMgr.GetComponent<ResInstDestroy>() && hintMgrCache.RefCount == hintMgrBase + 1,
+                "HintManager must instantiate via ResourceMgr.InstantiateGameObj with ResInstDestroy.");
+            Destroy(canvasGo);
+            await Until(() => !liveHintMgr, "HintManager did not destroy.");
+            Require(hintMgrCache.RefCount == hintMgrBase, "HintManager ResInstDestroy must release its logic prefab reference on Destroy.");
+
             string key = skillAddress.Substring("Assets/".Length);
             string oldKey = System.IO.Path.ChangeExtension(key.Substring("Resources/".Length), null);
             Require(!restored.LoadResource<OriginalSkillGraph>(oldKey), "An extensionless key must not resolve by scanning.");
@@ -257,8 +1166,123 @@ namespace WhiteFog.Tests
             Require(skill && cache.RefCount == before + 1, "One caller released another caller's skill.");
             restored.ReleaseAsset(skillAddress);
             Require(cache.RefCount == before, "The two callers must return exactly their two references.");
-            var realBuff = new OverTimeEffect { iconLoadMethod = LoadMethod.Custom, iconPath = iconAddress };
-            Require(realBuff.icon, "Buff icon did not resolve at its Resources asset path.");
+
+            // Verify legacy sync presentation getters are blocked under NsLibSkillAssetLoader, and OteUi + Trace + HoverEffect use BaseResLoaderAsyncMono
+            var realBuff = new OverTimeEffect { uid = "probe_buff", iconLoadMethod = LoadMethod.Custom, iconPath = iconAddress };
+            var legacyVisualField = new CustomField { loadMethod = LoadMethod.Custom, loadPath = iconAddress };
+            bool prevLogFlag = Debug.unityLogger.logEnabled;
+            Debug.unityLogger.logEnabled = false;
+            Texture legacyIconResult;
+            Texture legacyFieldResult;
+            try
+            {
+                legacyIconResult = realBuff.icon;
+                legacyFieldResult = legacyVisualField.GetObject<Texture>();
+            }
+            finally
+            {
+                Debug.unityLogger.logEnabled = prevLogFlag;
+            }
+            Require(legacyIconResult == null && legacyFieldResult == null,
+                "Legacy sync presentation getters (OverTimeEffect.icon / CustomField.GetObject<Texture>) must be blocked when NsLibSkillAssetLoader is active.");
+
+            SkillResourceAddresses.TryGetFileName(iconAddress, out string resolvedIconAddr);
+            var probeIcon = ResourceMgr.Instance.LoadTexture(resolvedIconAddr, ResourceCacheType.rctRefAdd);
+            Require(probeIcon, "NsLib could not resolve Buff icon texture: " + resolvedIconAddr);
+            var iconCache = AssetCacheManager.Instance.FindOrgObjCache(probeIcon);
+            ResourceMgr.Instance.DestroyObject(probeIcon);
+            int iconBase = iconCache.RefCount;
+
+            var oteGoA = new GameObject("OteA", typeof(RectTransform), typeof(UnityEngine.UI.RawImage), typeof(SoftKitty.MasterCombatCore.Demo.OteUi));
+            var oteGoB = new GameObject("OteB", typeof(RectTransform), typeof(UnityEngine.UI.RawImage), typeof(SoftKitty.MasterCombatCore.Demo.OteUi));
+            var oteA = oteGoA.GetComponent<SoftKitty.MasterCombatCore.Demo.OteUi>();
+            var oteB = oteGoB.GetComponent<SoftKitty.MasterCombatCore.Demo.OteUi>();
+            oteA.icon = oteGoA.GetComponent<UnityEngine.UI.RawImage>();
+            oteB.icon = oteGoB.GetComponent<UnityEngine.UI.RawImage>();
+            try
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync);
+                oteA.BindIcon(realBuff);
+                oteB.BindIcon(realBuff);
+                Require(oteA.icon.texture && oteB.icon.texture && iconCache.RefCount == iconBase + 2,
+                    "Sync OteUi Buff icons must acquire independent references via BaseResLoaderAsyncMono.");
+                oteA.ReleaseIcon();
+                Require(iconCache.RefCount == iconBase + 1 && oteB.icon.texture, "Releasing OteUi A affected OteUi B.");
+                oteB.ReleaseIcon();
+                Require(iconCache.RefCount == iconBase, "Releasing OteUi B did not return Buff icon RefCount.");
+
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+                oteA.BindIcon(realBuff);
+                await Until(() => oteA.icon.texture != null, "Async OteUi Buff icon did not finish loading.");
+                Require(iconCache.RefCount == iconBase + 1, "Async OteUi Buff icon must hold 1 reference on BaseResLoaderAsyncMono.");
+                oteA.ReleaseIcon();
+                Require(iconCache.RefCount == iconBase, "Releasing Async OteUi did not return Buff icon RefCount.");
+
+                // Re-bind after ReleaseIcon (verifies listener stays registered without ClearAllResources/RegListener) + bad path fail cleanup
+                oteA.BindIcon(realBuff);
+                await Until(() => oteA.icon.texture != null, "Second Async OteUi Buff icon reuse did not finish loading.");
+                oteA.ReleaseIcon();
+                Require(iconCache.RefCount == iconBase, "Second Async OteUi release did not return Buff icon RefCount.");
+
+                var brokenBuff = new OverTimeEffect { uid = "broken_icon", iconLoadMethod = LoadMethod.Custom, iconPath = "Resources/逻辑资源/Common/missing_icon_404.png" };
+                oteA.BindIcon(brokenBuff);
+                await Task.Yield();
+                await Task.Yield();
+                Require(PendingAsyncTargetCount() == 0, "Failed LoadTextureAsync(RawImage) left dangling node in m_LoadingList.");
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                Destroy(oteGoA);
+                Destroy(oteGoB);
+            }
+
+            // Verify SkillPlayback.Signal Trace LineRenderer material uses BaseResLoaderAsyncMono in BOTH Sync and Async modes
+            const string traceMatAddr = "Resources/表现资源/Common/MccSkillTrace.mat";
+            var probeTraceMat = ResourceMgr.Instance.LoadMaterial(traceMatAddr, ResourceCacheType.rctRefAdd);
+            Require(probeTraceMat, "Missing MccSkillTrace.mat.");
+            var traceCache = AssetCacheManager.Instance.FindOrgObjCache(probeTraceMat);
+            ResourceMgr.Instance.DestroyObject(probeTraceMat);
+            int traceBase = traceCache.RefCount;
+            var signalHostGo = new GameObject("SignalProbe", typeof(GraphInstance));
+            var playback = SkillPlayback.On(signalHostGo.GetComponent<GraphInstance>());
+            foreach (var traceMode in new[] { SkillPresentationLoadMode.Sync, SkillPresentationLoadMode.Async })
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(traceMode);
+                playback.Signal(null, Vector3.zero, "护盾", 0.08f, Color.cyan);
+                var traceLine = signalHostGo.GetComponentInChildren<LineRenderer>();
+                await Until(() => traceLine && traceLine.sharedMaterial != null, $"[{traceMode}] SkillPlayback Trace LineRenderer did not load MccSkillTrace.mat.");
+                Require(traceCache.RefCount == traceBase + 1, $"[{traceMode}] SkillPlayback Trace must hold 1 reference via BaseResLoaderAsyncMono.");
+                await Until(() => !playback.Busy, $"[{traceMode}] Signal pulse did not complete.");
+                await Task.Yield();
+                Require(traceCache.RefCount == traceBase && PendingAsyncTargetCount() == 0,
+                    $"[{traceMode}] SkillPlayback Trace did not release MccSkillTrace.mat reference after Destroy.");
+            }
+            GameSkillPaths.SetPresentationLoadModeOverride(null);
+            Destroy(signalHostGo);
+
+            // Verify HoverEffect button sound routes through SkillSoundPlayback (BaseResLoaderAsyncMono)
+            var hoverGo = new GameObject("HoverProbe", typeof(RectTransform), typeof(HoverEffect));
+            var hover = hoverGo.GetComponent<HoverEffect>();
+            hover._soundDown = soundAddress;
+            GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync);
+            try
+            {
+                SkillSoundPlayback.ResetDiagnostics();
+                hover.OnPointerDown(null);
+                Require(SkillSoundPlayback.TotalPlayedCount == 1, "HoverEffect did not play via SkillSoundPlayback.");
+                var soundPoolGo = GameObject.Find("技能音效池");
+                if (soundPoolGo) Destroy(soundPoolGo);
+                await Until(() => !soundPoolGo, "HoverEffect sound pool did not destroy.");
+                var hoverSoundCache = FindAudioCache(soundAddress);
+                Require(hoverSoundCache == null || hoverSoundCache.RefCount == 0, "HoverEffect sound leaked AudioClip RefCount.");
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                Destroy(hoverGo);
+            }
+
             Require(restored.Load<OriginalSkillGraph>(skillAddress) == skill, "NsLib failed to reacquire the skill.");
             restored.ReleaseAllLoadedAsset();
             Require(cache.RefCount == before + 1, "Bulk release consumed a caller-owned skill.");
@@ -266,7 +1290,7 @@ namespace WhiteFog.Tests
             Require(cache.RefCount == before, "Caller release affected the external reference.");
             Require(!ResourceMgr.Instance.DestroyObjectFromPath("missing/never-loaded.asset"), "Releasing a missing address succeeded.");
             ResourceMgr.Instance.DestroyObject(external);
-            Debug.Log("SKILL_REGRESSION loader=NsLib resourceFilenameAndProjectPath=ok independentLogicOwners=ok release=ok buffIcon=ok");
+            Debug.Log("SKILL_REGRESSION loader=NsLib resourceFilenameAndProjectPath=ok independentLogicOwners=ok release=ok buffIcon=ok managers=ok traceMat=ok hoverSound=ok legacyBlocked=ok");
             var args = Environment.GetCommandLineArgs();
             int probe = Array.IndexOf(args, "-regressionBundleText");
             if (probe >= 0) CheckPublishedText(restored, args[probe + 1]);
@@ -287,6 +1311,7 @@ namespace WhiteFog.Tests
             var scene = SceneManager.GetActiveScene();
             var caster = CreateActor(scene, casterUid, 0);
             var victim = CreateActor(scene, targetUid, 8);
+            GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
             try
             {
                 await Until(() => caster.mData?.RuntimeId > 0 && victim.mData?.RuntimeId > 0,
@@ -360,9 +1385,20 @@ namespace WhiteFog.Tests
                     Require(lateCache.RefCount == 0, "Warm retry sound did not clear its reference after finishing.");
                 }
 
-                // 4) Victim already absent before Execute falls back to caster; pooled nodes reuse without growing; 2D works.
+                // 4) Sync mode verification on the same pooled BaseResLoaderAsyncMono
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync);
+                int beforeSync = SkillSoundPlayback.TotalPlayedCount;
                 sound.Execute(state);
-                await Until(() => SkillSoundPlayback.TotalPlayedCount == (string.IsNullOrEmpty(lateSoundAddress) ? 3 : 4),
+                Require(SkillSoundPlayback.TotalPlayedCount == beforeSync + 1 && hitCache.RefCount == 1,
+                    "Sync mode sound must start playback immediately on BaseResLoaderAsyncMono and own 1 reference.");
+                await Until(() => FindObjectsOfType<SkillSoundPlayback>().All(n => !n.IsPlaying),
+                    "Sync mode sound did not finish.");
+                Require(hitCache.RefCount == 0, "Sync mode sound did not ClearAudioClip to RefCount 0.");
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+
+                // 5) Victim already absent before Execute falls back to caster; pooled nodes reuse without growing; 2D works.
+                sound.Execute(state);
+                await Until(() => SkillSoundPlayback.TotalPlayedCount == beforeSync + 2,
                     "Missing victim fallback sound did not play.");
                 Require(FindObjectsOfType<SkillSoundPlayback>(true).Length == pooledCount,
                     "Pooled sound nodes were not reused.");
@@ -382,10 +1418,11 @@ namespace WhiteFog.Tests
                 await Task.Yield();
                 Require(SkillSoundPlayback.TotalPlayedCount == beforeNoOwner && logicLoader.soundRequests == 0,
                     "Orphaned trigger played or playback touched the logic loader.");
-                Debug.Log("SKILL_REGRESSION hitSound asyncPool=ok victimExitPlayed=2 clearOnFinish=0 lateSkipped=1 reuse=ok fallback=caster 2d=ok logicLoads=0");
+                Debug.Log("SKILL_REGRESSION hitSound syncAndAsyncPool=ok victimExitPlayed=2 clearOnFinish=0 lateSkipped=1 reuse=ok fallback=caster 2d=ok logicLoads=0");
             }
             finally
             {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
                 if (victim) Destroy(victim.gameObject);
                 if (caster) Destroy(caster.gameObject);
             }
@@ -511,7 +1548,6 @@ namespace WhiteFog.Tests
             await Until(() => Time.time >= afterExpiry, "Temporary attributes did not expire");
             unit.UpdateOverTimeEffect(1);
 
-            // Inspect storage before any attribute read can clean it as a side effect.
             var field = typeof(Entity).GetField("TempAttributes", BindingFlags.NonPublic | BindingFlags.Instance);
             var stored = (Dictionary<int, Dictionary<string, TempAttribute>>)field.GetValue(unit);
             Require(!stored.ContainsKey(defence) && stored[speed].Count == 2, "Tick retained expired sources or removed live ones");

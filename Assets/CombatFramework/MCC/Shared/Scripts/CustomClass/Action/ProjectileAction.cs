@@ -347,8 +347,17 @@ namespace SoftKitty
             {
                 visited.Add(actor.mData.RuntimeId);
                 castHits?.Add(actor.mData.RuntimeId);
-                var effect = OriginalSkillVisualAction.Spawn(shot.impact, at, Quaternion.identity, scene: flightHost.gameObject.scene);
-                if (effect) effect.transform.localScale *= shot.impactScale;
+                if (shot.impactBinding != null && shot.impactBinding.TryGetAddress(out string impactAddress))
+                {
+                    SkillWorldEffectPlayback.Spawn(
+                        flightHost.gameObject.scene,
+                        impactAddress,
+                        at,
+                        Quaternion.identity,
+                        Vector3.one * shot.impactScale,
+                        shot.impactDuration,
+                        CombatClock.Now());
+                }
             }
             var piercing = shot.pierce ? new PierceContacts(shot, (actor, at, number) =>
             {
@@ -361,17 +370,38 @@ namespace SoftKitty
             Vector3 end = shot.IsDirectional ? point + forward * shot.maxDistance : TargetPoint(shot, aim.Actor);
             var delta = end - point;
             var facing = delta.sqrMagnitude > .000001f ? Quaternion.LookRotation(delta) : launchFacing;
-            // The battle scene owns in-flight visuals, including the fading trail after impact.
-            var bolt = OriginalSkillVisualAction.Spawn(shot.prefab, point, facing, flightHost, false);
-            if (!bolt)
+            // The projectile logic node owns in-flight visuals via its own BaseResLoaderAsyncMono.
+            var projectileNode = new GameObject("投射物", typeof(BaseResLoaderAsyncMono));
+            projectileNode.transform.SetParent(flightHost, false);
+            projectileNode.transform.SetPositionAndRotation(point, facing);
+            SkillPlayback.TrackTemporaryObject(projectileNode);
+            var projectileLoader = projectileNode.GetComponent<BaseResLoaderAsyncMono>();
+            SkillOwnedPrefabSlot boltSlot = null;
+            SkillOwnedPrefabSlot trailSlot = null;
+            if (shot.prefabBinding != null && shot.prefabBinding.TryGetAddress(out string boltAddress))
             {
-                // A projectile without a loaded flight visual still owns its resources for the whole flight.
-                bolt = new GameObject("投射物", typeof(BaseResLoaderAsyncMono));
-                bolt.transform.SetParent(flightHost, false);
-                bolt.transform.SetPositionAndRotation(point, facing);
-                SkillPlayback.TrackTemporaryObject(bolt);
+                boltSlot = SkillOwnedPrefabSlot.Create(
+                    projectileLoader,
+                    projectileNode.transform,
+                    "剑身",
+                    boltAddress,
+                    CombatClock.Now(),
+                    timed: false,
+                    applyCatchUp: true,
+                    movingWorldTrail: false);
             }
-            var trail = OriginalSkillVisualAction.Spawn(shot.trail, point, facing, flightHost, false);
+            if (shot.trailBinding != null && shot.trailBinding.TryGetAddress(out string trailAddress))
+            {
+                trailSlot = SkillOwnedPrefabSlot.Create(
+                    projectileLoader,
+                    projectileNode.transform,
+                    "拖尾",
+                    trailAddress,
+                    CombatClock.Now(),
+                    timed: false,
+                    applyCatchUp: true,
+                    movingWorldTrail: true);
+            }
             bool tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
             var trajectory = shot.IsDirectional ? StraightProjectileTrajectory.Instance : shot.CreateTrajectory();
             bool fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
@@ -447,14 +477,12 @@ namespace SoftKitty
                             progress = pursue && nextProgress < 1 ? 0 : nextProgress;
                             speed = Mathf.Max(0, speed + shot.acceleration * dt);
                         }
-                        if (bolt) bolt.transform.SetPositionAndRotation(point, facing);
-                        if (trail) trail.transform.SetPositionAndRotation(point, facing);
+                        if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
                         if (tracking && elapsed >= shot.trackingTimeout - .000001f) break;
                     }
                     if (!contact || piercing != null) break;
                     point = contactPoint;
-                    if (bolt) bolt.transform.SetPositionAndRotation(point, facing);
-                    if (trail) trail.transform.SetPositionAndRotation(point, facing);
+                    if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
                     RecordContact(contact, point);
                     hitNumber++;
                     ulong nextTarget = targets != null && ++cursor < targets.Count ? targets.IdAt(cursor) : 0;
@@ -480,19 +508,30 @@ namespace SoftKitty
                     end = TargetPoint(shot, aim.Actor);
                     if ((end - point).sqrMagnitude > .000001f) facing = Quaternion.LookRotation(end - point);
                 }
-                if (trail)
+                if (boltSlot)
                 {
-                    trail.transform.position = point;
-                    foreach (var particles in trail.GetComponentsInChildren<ParticleSystem>(true))
+                    boltSlot.DisposeSlot();
+                    boltSlot = null;
+                }
+                if (trailSlot && trailSlot.Instance && shot.trailSeconds > 0f && projectileNode)
+                {
+                    projectileNode.transform.position = point;
+                    foreach (var particles in trailSlot.Instance.GetComponentsInChildren<ParticleSystem>(true))
                         particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-                    Object.Destroy(trail, shot.trailSeconds);
-                    trail = null;
+                    Object.Destroy(projectileNode, shot.trailSeconds);
+                    projectileNode = null;
+                }
+                else if (trailSlot)
+                {
+                    trailSlot.DisposeSlot();
+                    trailSlot = null;
                 }
             }
             finally
             {
-                if (bolt) Object.Destroy(bolt);
-                if (trail) Object.Destroy(trail);
+                if (boltSlot) boltSlot.DisposeSlot();
+                if (trailSlot && projectileNode) trailSlot.DisposeSlot();
+                if (projectileNode) Object.Destroy(projectileNode);
             }
         }
     }

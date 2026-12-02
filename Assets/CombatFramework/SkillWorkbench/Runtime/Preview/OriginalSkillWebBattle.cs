@@ -94,8 +94,9 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         enemy.transform.forward = Vector3.back;
         if (bird && reverseEnemyVisual) bird.rotation = Quaternion.LookRotation(-enemy.transform.forward);
         var original = skill as OriginalSkillGraph;
-        SelectOpponent(original ? original.previewEnemy : null);
-        Camera.main.orthographicSize = Mathf.Max(original && original.previewEnemy ? 5.9f : 3.75f, distance * .32f + 2.3f);
+        bool hasEnemyModel = original && original.previewEnemyBinding != null && original.previewEnemyBinding.HasValue;
+        SelectOpponent(hasEnemyModel ? original.previewEnemyBinding : null);
+        Camera.main.orthographicSize = Mathf.Max(hasEnemyModel ? 5.9f : 3.75f, distance * .32f + 2.3f);
         hero.UpdateData();
         enemy.UpdateData();
         Physics.SyncTransforms();
@@ -188,13 +189,29 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         SelectOpponent(null);
     }
 
-    private void SelectOpponent(GameObject model)
+    private string activeOpponentPath = "";
+
+    private void SelectOpponent(SkillPrefabBinding modelBinding)
     {
-        if (model && !boss) boss = Instantiate(model, enemy.transform, false);
-        if (boss) boss.SetActive(model != null);
-        if (bird) bird.gameObject.SetActive(!model && !birdSprite);
-        if (birdSprite) birdSprite.gameObject.SetActive(!model);
-        Camera.main.orthographicSize = model ? 5.9f : 4.86f;
+        bool hasModel = modelBinding != null && modelBinding.HasValue;
+        string path = hasModel ? modelBinding.path : "";
+        if (hasModel)
+        {
+            if (activeOpponentPath != path || !enemy.ActiveModelInstance)
+            {
+                activeOpponentPath = path;
+                enemy.LoadModelPrefab(modelBinding, "试放敌位模型", spawned => boss = spawned);
+            }
+        }
+        else
+        {
+            activeOpponentPath = "";
+            boss = null;
+            enemy.ClearModelPrefab();
+        }
+        if (bird) bird.gameObject.SetActive(!hasModel && !birdSprite);
+        if (birdSprite) birdSprite.gameObject.SetActive(!hasModel);
+        Camera.main.orthographicSize = hasModel ? 5.9f : 4.86f;
     }
 
     [Preserve]
@@ -203,7 +220,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         if (!int.TryParse(sourceId, out var id)) return;
         var skill = System.Array.Find(skills, item => item && item.sourceId == id);
         if (!skill || hero.mData == null || enemy.mData == null) return;
-        SelectOpponent(skill.previewEnemy);
+        SelectOpponent(skill.previewEnemyBinding);
         var caster = skill.previewAsOpponent ? enemy : hero;
         var target = skill.previewAsOpponent ? hero : enemy;
         // Encounter previews repeat. Restore the dummy before the next cast so it stays targetable.

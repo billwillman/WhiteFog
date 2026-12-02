@@ -10,8 +10,11 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5bb02b15d92b47378162f23b91f68548, type: 3}
-  m_Name: "\u72ec\u81c2\u6728\u4fa0"
-  m_EditorClassIdentifier:
+  m_Name: "\u72EC\u81C2\u6728\u4FA0"
+  m_EditorClassIdentifier: 
   camp: 1
   entityUid: DubiMuxia
-  enemyPreviewModel: {fileID: 7655099464299141099, guid: 3b2dc3c0d5072b24eaff891765bbafe4, type: 3}
+  defaultForPreview: 0
+  enemyPreviewModelBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6A21\u578B/\u72EC\u81C2\u6728\u4FA0.prefab"
+    guid: 3b2dc3c0d5072b24eaff891765bbafe4

@@ -40,7 +40,8 @@ namespace SoftKitty
             if (!db)
             {
                 EditorGUILayout.LabelField("角色实体 UID", string.IsNullOrEmpty(role.entityUid) ? "未绑定" : role.entityUid);
-                if (role.enemyPreviewModel) EditorGUILayout.LabelField("已存敌位模型", role.enemyPreviewModel.name);
+                string savedModel = SkillPrefabField.NameOf(role.enemyPreviewModelBinding);
+                if (!string.IsNullOrEmpty(savedModel)) EditorGUILayout.LabelField("已存敌位模型", savedModel);
                 EditorGUILayout.HelpBox("请在 MCC 数据设置中绑定实体库后查看角色的初始属性。", MessageType.Warning);
                 if (GUILayout.Button("打开数据设置")) SettingsService.OpenProjectSettings("Project/SoftKitty/Data Settings");
                 return;
@@ -61,11 +62,16 @@ namespace SoftKitty
 
                 if (role.camp == SkillLibraryCharacter.Camp.Enemy)
                 {
-                    var model = (GameObject)EditorGUILayout.ObjectField("敌位预览模型", role.enemyPreviewModel, typeof(GameObject), false);
-                    if (model != role.enemyPreviewModel) EditRoleData(role, "修改试放模型", () => role.enemyPreviewModel = model);
+                    var nextModel = SkillPrefabField.Draw("敌位预览模型", role.enemyPreviewModelBinding,
+                        "敌方角色在快速试放与网页预览中使用的模型预制体。", out bool modelChanged, out _);
+                    if (modelChanged) EditRoleData(role, "修改试放模型", () => role.enemyPreviewModelBinding = nextModel);
                 }
-                else if (role.enemyPreviewModel)
-                    EditorGUILayout.LabelField("已存敌位模型", role.enemyPreviewModel.name + "（角色位于敌方时使用）");
+                else
+                {
+                    string savedModel = SkillPrefabField.NameOf(role.enemyPreviewModelBinding);
+                    if (!string.IsNullOrEmpty(savedModel))
+                        EditorGUILayout.LabelField("已存敌位模型", savedModel + "（角色位于敌方时使用）");
+                }
                 var entity = Template(role.entityUid);
                 if (!defs)
                 {

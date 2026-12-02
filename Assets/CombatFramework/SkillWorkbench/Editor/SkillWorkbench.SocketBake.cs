@@ -24,18 +24,27 @@ namespace SoftKitty
 
         private static GameObject BakeRig(GraphObject skill, Action node)
         {
-            if (node.socketBake.referenceRig) return node.socketBake.referenceRig;
+            var customRig = SkillPrefabField.Resolve(node.socketBake?.referenceRigBinding);
+            if (customRig) return customRig;
             bool enemy = skill.previewAsOpponent;
             if (MotionEntity(skill, node) == EntityType.Target) enemy = !enemy;
             if (!enemy) return GameSkillPaths.Current?.previewHero;
             var role = skill.libraryCharacter;
-            return role && role.enemyPreviewModel ? role.enemyPreviewModel : (skill as OriginalSkillGraph)?.previewEnemy;
+            var roleModel = role ? SkillPrefabField.Resolve(role.enemyPreviewModelBinding) : null;
+            return roleModel ? roleModel : SkillPrefabField.Resolve((skill as OriginalSkillGraph)?.previewEnemyBinding);
         }
 
         private static bool IsBox(Action n) => n.ClassName == "BoneHitbox";
-        private static string BakeBone(Action n) => IsBox(n)
-            ? n.boneHitbox?.box && n.boneHitbox.prefab ? SkillBoneHitbox.RelativePath(n.boneHitbox.prefab.transform, n.boneHitbox.box.transform) : null
-            : n.projectileSnap && n.projectileSnap.settings != null ? n.projectileSnap.settings.WithOverrides(n).launchBone ?? "" : null;
+        private static string BakeBone(Action n)
+        {
+            if (IsBox(n))
+            {
+                var box = SkillPrefabField.ResolveBoneHitboxCollider(n.boneHitbox, out var boxPrefab);
+                if (box && boxPrefab) return SkillBoneHitbox.RelativePath(boxPrefab.transform, box.transform);
+                return n.boneHitbox != null && n.boneHitbox.hasBox ? n.boneHitbox.boxRelativePath : null;
+            }
+            return n.projectileSnap && n.projectileSnap.settings != null ? n.projectileSnap.settings.WithOverrides(n).launchBone ?? "" : null;
+        }
 
         private sealed class BakeSource
         {
@@ -138,9 +147,10 @@ namespace SoftKitty
                 ReleaseCount(node).ToString(), node.Interval.ToString("R", CultureInfo.InvariantCulture), node.socketBake.rate.ToString() };
             if (IsBox(node))
             {
-                if (node.boneHitbox.seconds <= 0 || node.boneHitbox.box.enabled)
+                var boxCol = SkillPrefabField.ResolveBoneHitboxCollider(node.boneHitbox, out _);
+                if (node.boneHitbox == null || node.boneHitbox.seconds <= 0 || !boxCol || boxCol.enabled)
                     throw new InvalidOperationException("请使用禁用的 BoxCollider 并填写大于零的命中时长。");
-                stamps.Add(AssetStamp(node.boneHitbox.box));
+                stamps.Add(AssetStamp(boxCol));
                 stamps.Add(node.boneHitbox.seconds.ToString("R", CultureInfo.InvariantCulture));
             }
             var sources = BakeSources(skill, node, rig).ToArray();
@@ -244,7 +254,7 @@ namespace SoftKitty
             if (!ready) { EditorGUILayout.HelpBox("请先绑定有效配置。已有采样保留。", MessageType.Warning); return; }
             var rig = BakeRig(graph, n);
             var picked = (GameObject)EditorGUILayout.ObjectField("采样角色 Prefab", rig, typeof(GameObject), false);
-            if (picked != rig) Change(() => bake.referenceRig = picked);
+            if (picked != rig) Change(() => bake.referenceRigBinding = SkillPrefabField.FromPrefab(picked, requireResources: false));
             if (box)
             {
                 EditorGUILayout.LabelField("轨迹插值", "位置 Catmull-Rom，朝向四元数球面插值");

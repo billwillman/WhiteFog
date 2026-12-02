@@ -10,7 +10,7 @@ namespace SoftKitty
         public bool enabled;
         public int rate = 60;
 #if UNITY_EDITOR
-        public GameObject referenceRig;
+        public SkillPrefabBinding referenceRigBinding;
         public string sourceHash;
 #endif
         [Serializable]
@@ -72,7 +72,14 @@ namespace SoftKitty
 
         public Track[] tracks = Array.Empty<Track>();
         // Replaced atomically on rebake. Compiled actions share the immutable sample arrays.
-        public SkillSocketBake Copy() => (SkillSocketBake)MemberwiseClone();
+        public SkillSocketBake Copy()
+        {
+            var copy = (SkillSocketBake)MemberwiseClone();
+#if UNITY_EDITOR
+            copy.referenceRigBinding = referenceRigBinding?.Copy();
+#endif
+            return copy;
+        }
 
         public readonly struct Playback
         {

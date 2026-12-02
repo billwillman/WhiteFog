@@ -31,7 +31,7 @@ public static class LocalBattleActorExport
     }
 
     private static bool UsesRig(OriginalSkillGraph skill, GameSkillPaths.ActorBake rig) =>
-        rig.opponent == skill.previewAsOpponent && (!rig.opponent || rig.model == skill.previewEnemy);
+        rig.opponent == skill.previewAsOpponent && (!rig.opponent || rig.model == SkillPrefabField.Resolve(skill.previewEnemyBinding));
 
     internal static string MotionAsset(AnimationClip clip, OriginalSkillGraph skill)
     {

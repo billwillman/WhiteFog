@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2fe0be65fc07ae641aa26c8a82c52614, type: 3}
-  m_Name: 移动速度倍率
+  m_Name: "\u79FB\u52A8\u901F\u5EA6\u500D\u7387"
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.GraphObject
   RootSet:
     mType: 0
@@ -199,6 +199,32 @@ MonoBehaviour:
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      calculation:
+        rid: -2
+      motion:
+        rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
+      projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
+        rid: -2
+      projectileSnap: {fileID: 0}
+      requiresProjectileSnap: 0
+      projectileSpeedOverride: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
+      projectileOverrides:
+        rid: -2
+      visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     Triggers: []
     ConditionGroups: []
     Handlers: []
@@ -288,7 +314,7 @@ MonoBehaviour:
       Type: 2
       Constant: 0.8
       AttributeKey: Attack
-      VariableUid: 每层移速倍率
+      VariableUid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
       Max: 1
     - mType: 0
       Name: Variable (DynamicVariable)
@@ -353,7 +379,7 @@ MonoBehaviour:
     Notes:
     - Uid: 846157
       Name: Summary
-      Text: 每层移速倍率按当前层数连乘。持续时间、叠层和重复命中刷新由状态库设置。
+      Text: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387\u6309\u5F53\u524D\u5C42\u6570\u8FDE\u4E58\u3002\u6301\u7EED\u65F6\u95F4\u3001\u53E0\u5C42\u548C\u91CD\u590D\u547D\u4E2D\u5237\u65B0\u7531\u72B6\u6001\u5E93\u8BBE\u7F6E\u3002"
       Position: {x: 5.142857, y: -472.5714}
       Size: {x: 764, y: 181.14285}
       FontSize: 1
@@ -361,6 +387,15 @@ MonoBehaviour:
     Groups: []
     Branchs: []
     ActiveTriggers: []
+  combatRandomId: 
+  libraryCharacter: {fileID: 0}
+  previewAsOpponent: 0
+  castTargetLimit: 1
+  primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
+  localCastRule:
+    rid: -2
+  castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites:
   - {fileID: 580834057, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
@@ -592,6 +627,32 @@ MonoBehaviour:
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          calculation:
+            rid: -2
+          motion:
+            rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
+          projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
+            rid: -2
+          projectileSnap: {fileID: 0}
+          requiresProjectileSnap: 0
+          projectileSpeedOverride: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
+          projectileOverrides:
+            rid: -2
+          visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         Triggers: []
         ConditionGroups: []
         Handlers: []
@@ -681,7 +742,7 @@ MonoBehaviour:
           Type: 2
           Constant: 0.8
           AttributeKey: Attack
-          VariableUid: 每层移速倍率
+          VariableUid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
           Max: 1
         - mType: 0
           Name: Variable (DynamicVariable)
@@ -746,7 +807,7 @@ MonoBehaviour:
         Notes:
         - Uid: 846157
           Name: Summary
-          Text: 每层移速倍率按当前层数连乘。持续时间、叠层和重复命中刷新由状态库设置。
+          Text: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387\u6309\u5F53\u524D\u5C42\u6570\u8FDE\u4E58\u3002\u6301\u7EED\u65F6\u95F4\u3001\u53E0\u5C42\u548C\u91CD\u590D\u547D\u4E2D\u5237\u65B0\u7531\u72B6\u6001\u5E93\u8BBE\u7F6E\u3002"
           Position: {x: 5.142857, y: -472.5714}
           Size: {x: 764, y: 181.14285}
           FontSize: 1

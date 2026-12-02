@@ -49,6 +49,11 @@ namespace SoftKitty
                 return pool;
             }
 
+            internal static ScenePool TryGet(Scene scene) =>
+                pools.TryGetValue(scene, out var existing) && existing && existing.gameObject ? existing : null;
+
+            internal int IdleCount => idle.Count;
+
             internal SkillSoundPlayback Rent()
             {
                 while (idle.Count > 0)
@@ -95,6 +100,8 @@ namespace SoftKitty
         private ScenePool pool;
         private NodeState state;
         private string address;
+        private AudioClip syncClip;
+        private bool loadedViaAsync;
         private double startedAt;
         private float duration;
         private bool spatial;
@@ -136,6 +143,12 @@ namespace SoftKitty
             ownerPool.Rent().Begin(ownerPool, address, startedAt, duration, true, target, fallbackPosition, volume);
         }
 
+        internal static int ActiveNodeCount(Scene scene)
+        {
+            var ownerPool = ScenePool.TryGet(scene);
+            return ownerPool ? ownerPool.transform.childCount - ownerPool.IdleCount : 0;
+        }
+
         private void Begin(ScenePool ownerPool, string clipAddress, double triggerTime, float configuredDuration,
             bool is3d, SkillEntityHandle target, Vector3 fallbackPos, float soundVolume)
         {
@@ -148,8 +161,7 @@ namespace SoftKitty
             lastPosition = fallbackPos;
             volume = soundVolume;
             loadingElapsed = 0f;
-            state = NodeState.Loading;
-            enabled = true;
+            loadedViaAsync = GameSkillPaths.UseAsyncPresentation;
 
             if (spatial)
             {
@@ -158,11 +170,25 @@ namespace SoftKitty
                 transform.position = lastPosition;
             }
 
-            if (!loader.LoadAudioClipAsync(address, this, address))
+            if (loadedViaAsync)
             {
-                Debug.LogWarning("技能音效加载失败：" + address, this);
-                Recycle(clearLoaded: false);
+                state = NodeState.Loading;
+                enabled = true;
+                if (!loader.LoadAudioClipAsync(address, this, address))
+                {
+                    Debug.LogWarning("技能音效异步加载失败：" + address, this);
+                    Recycle(clearLoaded: false);
+                }
+                return;
             }
+
+            if (!loader.LoadAudioClip(ref syncClip, address) || !syncClip)
+            {
+                Debug.LogWarning("技能音效同步加载失败：" + address, this);
+                Recycle(clearLoaded: false);
+                return;
+            }
+            StartPlayback(syncClip);
         }
 
         public bool OnLoaded(UnityEngine.Object targetRes, BaseResLoaderAsyncType asyncType, string resName, string tag)
@@ -179,6 +205,12 @@ namespace SoftKitty
                 return false;
             }
 
+            StartPlayback(clip);
+            return true;
+        }
+
+        private void StartPlayback(AudioClip clip)
+        {
             if (spatial)
             {
                 var actor = targetHandle.Actor;
@@ -200,7 +232,6 @@ namespace SoftKitty
             state = NodeState.Playing;
             enabled = true;
             TotalPlayedCount++;
-            return true;
         }
 
         private void Update()
@@ -253,8 +284,14 @@ namespace SoftKitty
                 source.clip = null;
             }
 
-            if (clearLoaded && loader && !string.IsNullOrEmpty(loadedAddress))
-                loader.ClearAudioClip(this, loadedAddress);
+            if (clearLoaded && loader)
+            {
+                if (loadedViaAsync && !string.IsNullOrEmpty(loadedAddress))
+                    loader.ClearAudioClip(this, loadedAddress);
+                else if (syncClip)
+                    loader.ClearAudioClip(ref syncClip);
+            }
+            syncClip = null;
 
             var ownerPool = pool;
             pool = null;

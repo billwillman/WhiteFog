@@ -1,34 +1,40 @@
 ﻿using UnityEngine;
-namespace SoftKitty{
-    public class InstantiateAction : Action{
-        public string path; //The path of the prefab to instantiate from Resources folder.
-        public bool asChild; //Whether load the prefab as the child transform
-        public Entity entity(GraphRuntimeState _runtime) { //The entity transform to set as parent.
-            return GetEntity(inputPort[1].connectedNodes[0],_runtime);
+using UnityEngine.SceneManagement;
+
+namespace SoftKitty
+{
+    public class InstantiateAction : Action
+    {
+        public string path; // The path of the prefab to instantiate from Resources folder.
+        public bool asChild; // Whether load the prefab as the child transform
+        public Entity entity(GraphRuntimeState _runtime)
+        {
+            return GetEntity(inputPort[1].connectedNodes[0], _runtime);
         }
-        public bool setPos; //Whether override the position of the prefab.
-        public float posX; //Position X
-        public float posY; //Position Y
-        public float posZ; //Position Z
-        public bool setAngle; //Whether override the euler angles of the prefab.
-        public float angleX; //Euler Angle X
-        public float angleY; //Euler Angle Y
-        public float angleZ; //Euler Angle Z
-        public bool setScale; //Whether override the local scale of the prefab.
+        public bool setPos;
+        public float posX;
+        public float posY;
+        public float posZ;
+        public bool setAngle;
+        public float angleX;
+        public float angleY;
+        public float angleZ;
+        public bool setScale;
         public float scale_multiplier(GraphRuntimeState _runtime)
-        { //Local Scale Multiplier
+        {
             return GetVariableValue(inputPort[2].connectedNodes[0], _runtime);
         }
-        public bool set_active; //After instantiate gameObject, whether set it to active.
-        public bool send_msg; //After instantiate gameObject, whether SendMessage to it.
-        public string msg; //The message send to the instantiated gameObject.
- 
-        public InstantiateAction(){}
- 
-        public InstantiateAction(Action _baseClass) : base(_baseClass){}
- 
-        public InstantiateAction InitAction(Action _baseClass){
-            InstantiateAction  _newObj =new InstantiateAction(_baseClass);
+        public bool set_active;
+        public bool send_msg;
+        public string msg;
+
+        public InstantiateAction() { }
+
+        public InstantiateAction(Action _baseClass) : base(_baseClass) { }
+
+        public InstantiateAction InitAction(Action _baseClass)
+        {
+            InstantiateAction _newObj = new InstantiateAction(_baseClass);
             _newObj.path = _baseClass.StringValues[0];
             _newObj.asChild = _baseClass.BoolValues[0];
             _newObj.setPos = _baseClass.BoolValues[1];
@@ -45,45 +51,115 @@ namespace SoftKitty{
             _newObj.msg = _baseClass.StringValues[1];
             return _newObj;
         }
- 
-        public override void Execute(GraphRuntimeState _runtime){ //Execute this action once
+
+        public override void Execute(GraphRuntimeState _runtime)
+        {
             double startedAt = CombatClock.Now();
+            float scaleMul = setScale ? scale_multiplier(_runtime) : 1f;
+            string effectivePath = prefabBinding != null && !string.IsNullOrWhiteSpace(prefabBinding.path)
+                ? prefabBinding.path
+                : path;
+
             var loader = SGD_Settings.Instance.CustomLoader;
-            var prefab = loader && loader is not NsLibSkillAssetLoader
-                ? AssetLoader.instance.LoadResource<GameObject>(path) : CustomField.ReadVisual<GameObject>(path);
-            if (!prefab)
+            if (loader && loader is not NsLibSkillAssetLoader)
             {
-                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError($"InstantiateAction {Uid} 找不到表现 Prefab：{path}");
+                var customPrefab = AssetLoader.instance.LoadResource<GameObject>(effectivePath);
+                if (!customPrefab)
+                {
+                    if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError($"InstantiateAction {Uid} 找不到表现 Prefab：{effectivePath}");
+                    return;
+                }
+                SpawnLegacy(_runtime, customPrefab, startedAt, scaleMul);
                 return;
             }
+
+            if (!SkillResourceAddresses.TryGetFileName(effectivePath, out string address))
+            {
+                if (SGD_Settings.Instance.DebugLevel >= 1)
+                    Debug.LogError($"InstantiateAction {Uid} 找不到有效的表现 Prefab 地址：{effectivePath}");
+                return;
+            }
+
             if (SkillPresentationTargets.UsesRule(this))
             {
-                foreach (var actor in SkillPresentationTargets.Select(this, _runtime)) Spawn(_runtime, prefab, actor.transform, startedAt);
+                foreach (var actor in SkillPresentationTargets.Select(this, _runtime))
+                    SpawnOwned(actor, address, startedAt, scaleMul, _runtime);
+                return;
             }
-            else
-            {
-                var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
-                var actor = bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
-                if (!asChild || actor) Spawn(_runtime, prefab, actor ? actor.transform : null, startedAt);
-            }
+
+            var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
+            var parentActor = bound != null ? GameManager.FindEntityInstance(bound) : null;
+            if (asChild && !parentActor) return;
+            SpawnOwned(parentActor, address, startedAt, scaleMul, _runtime);
         }
 
-        private void Spawn(GraphRuntimeState _runtime, GameObject prefab, Transform parent, double startedAt)
+        private void SpawnOwned(EntityComponent parentActor, string address, double startedAt, float scaleMul, GraphRuntimeState runtime)
         {
-            var _newObj = UnityEngine.Object.Instantiate(prefab, parent);
+            if (parentActor)
+            {
+                SkillOwnedPrefabSlot.Create(
+                    parentActor.ResourceLoader,
+                    parentActor.transform,
+                    "Instantiate_" + Uid,
+                    address,
+                    startedAt,
+                    timed: false,
+                    applyCatchUp: true,
+                    onSpawned: spawned => ConfigureSpawned(spawned, hasParent: true, scaleMul));
+                return;
+            }
+
+            var targetScene = runtime.RootState.RootInstance ? runtime.RootState.RootInstance.scene : SceneManager.GetActiveScene();
+            SkillOwnedPrefabSlot.CreateStandalone(
+                targetScene,
+                "Instantiate_" + Uid,
+                address,
+                startedAt,
+                onSpawned: spawned => ConfigureSpawned(spawned, hasParent: false, scaleMul));
+        }
+
+        private void SpawnLegacy(GraphRuntimeState _runtime, GameObject prefab, double startedAt, float scaleMul)
+        {
+            if (SkillPresentationTargets.UsesRule(this))
+            {
+                foreach (var actor in SkillPresentationTargets.Select(this, _runtime))
+                    SpawnDirect(prefab, actor.transform, startedAt, scaleMul);
+                return;
+            }
+
+            var bound = asChild ? SkillPlayback.ReadEntity(this, 1, _runtime) : null;
+            var parentActor = bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
+            if (!asChild || parentActor)
+                SpawnDirect(prefab, parentActor ? parentActor.transform : null, startedAt, scaleMul);
+        }
+
+        private void SpawnDirect(GameObject prefab, Transform parent, double startedAt, float scaleMul)
+        {
+            var _newObj = Object.Instantiate(prefab, parent);
             SkillEffectPlaybackTime.Bind(_newObj, startedAt);
             SkillPlayback.EnsureResourceLoader(_newObj);
             SkillPlayback.TrackTemporaryObject(_newObj);
-            if (parent)
+            ConfigureSpawned(_newObj, parent != null, scaleMul);
+        }
+
+        private void ConfigureSpawned(GameObject _newObj, bool hasParent, float scaleMul)
+        {
+            if (hasParent)
             {
                 if (setPos) _newObj.transform.localPosition = new Vector3(posX, posY, posZ);
             }
-            else if (setPos) _newObj.transform.position = new Vector3(posX, posY, posZ);
+            else if (setPos)
+            {
+                if (_newObj.transform.parent)
+                    _newObj.transform.parent.position = new Vector3(posX, posY, posZ);
+                else
+                    _newObj.transform.position = new Vector3(posX, posY, posZ);
+            }
+
             if (setAngle) _newObj.transform.localEulerAngles = new Vector3(angleX, angleY, angleZ);
-            if (setScale) _newObj.transform.localScale *= scale_multiplier(_runtime);
+            if (setScale) _newObj.transform.localScale *= scaleMul;
             if (set_active) _newObj.SetActive(true);
-            if (send_msg) _newObj.SendMessage(msg, SendMessageOptions.DontRequireReceiver);
+            if (send_msg && !string.IsNullOrEmpty(msg)) _newObj.SendMessage(msg, SendMessageOptions.DontRequireReceiver);
         }
- 
     }
 }

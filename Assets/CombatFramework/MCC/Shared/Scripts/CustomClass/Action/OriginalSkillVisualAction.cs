@@ -46,9 +46,21 @@ namespace SoftKitty
             if (node.visualEffect != null) return node.visualEffect;
             int stage = node.IntValues.Count > 0 ? node.IntValues[0] : 0;
             if (!graph) return new OriginalSkillGraph.EffectCue();
-            if (stage == 1) return new OriginalSkillGraph.EffectCue { prefab = graph.castEffect, bone = "root", followBone = true };
-            if (stage == 2) return new OriginalSkillGraph.EffectCue { prefab = graph.weaponEffect, bone = graph.weaponBone,
-                followBone = true, followRotation = true, duration = graph.weaponSeconds };
+            if (stage == 1) return new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = graph.castEffectBinding?.Copy(),
+                bone = "root",
+                followBone = true,
+                duration = graph.castSeconds
+            };
+            if (stage == 2) return new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = graph.weaponEffectBinding?.Copy(),
+                bone = graph.weaponBone,
+                followBone = true,
+                followRotation = true,
+                duration = graph.weaponSeconds
+            };
             int index = node.IntValues.Count > 1 ? node.IntValues[1] : -1;
             if (index < 0 || index >= graph.effects.Length || graph.effects[index] == null) return null;
             var cue = graph.effects[index].Copy();
@@ -102,13 +114,60 @@ namespace SoftKitty
 
         private static void ShowCue(SkillPlayback host, OriginalSkillGraph.EffectCue cue, EntityComponent actor)
         {
+            if (cue?.prefabBinding == null || !cue.prefabBinding.TryGetAddress(out string address) || !actor)
+                return;
+
             var anchor = Anchor(actor, cue.bone);
             var point = CuePoint(actor, anchor, cue.bone);
-            var fx = Spawn(cue.prefab, point, cue.followRotation ? anchor.rotation : actor.transform.rotation,
-                cue.followBone && cue.followRotation ? anchor : null, cue.duration <= 0, actor.gameObject.scene);
-            if (fx && cue.duration > 0) Object.Destroy(fx, cue.duration);
-            if (fx && cue.followBone && !cue.followRotation)
-                host.ProjectileHost().Schedule(FollowPosition(fx.transform, anchor));
+            var facing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
+            double startedAt = CombatClock.Now();
+
+            if (!cue.followBone)
+            {
+                SkillWorldEffectPlayback.Spawn(
+                    actor.gameObject.scene,
+                    address,
+                    point,
+                    facing,
+                    Vector3.one,
+                    cue.duration,
+                    startedAt);
+                return;
+            }
+
+            if (cue.followRotation)
+            {
+                var slot = SkillOwnedPrefabSlot.Create(
+                    actor.ResourceLoader,
+                    anchor,
+                    "技能挂点特效",
+                    address,
+                    startedAt,
+                    timed: true,
+                    configuredDuration: cue.duration,
+                    applyCatchUp: true);
+                if (slot)
+                {
+                    slot.transform.position = point;
+                    slot.transform.rotation = facing;
+                }
+                return;
+            }
+
+            var followSlot = SkillOwnedPrefabSlot.Create(
+                actor.ResourceLoader,
+                null,
+                "技能跟随特效",
+                address,
+                startedAt,
+                timed: true,
+                configuredDuration: cue.duration,
+                applyCatchUp: true);
+            if (followSlot)
+            {
+                followSlot.transform.SetPositionAndRotation(point, facing);
+                host.ProjectileHost().Schedule(FollowPosition(followSlot, anchor));
+            }
         }
 
         private static IEnumerator DelayedHit(float delay, System.Action test)
@@ -157,23 +216,10 @@ namespace SoftKitty
             switch (IntValues[0])
             {
                 case 1:
-                    var castRoot = ActorRoot(caster.transform);
-                    var cast = Spawn(graph.castEffect, castRoot.position, castRoot.rotation, scene: caster.gameObject.scene);
-                    if (cast) SkillPlayback.On(instance).ProjectileHost().Schedule(FollowPosition(cast.transform, castRoot));
-                    break;
                 case 2:
-                    var bones = caster.GetComponentsInChildren<Transform>(true);
-                    var hand = System.Array.Find(bones, bone => bone.name == graph.weaponBone);
-                    if (hand && graph.weaponEffect)
-                    {
-                        double startedAt = CombatClock.Now();
-                        var weapon = Object.Instantiate(graph.weaponEffect, hand, false);
-                        SkillEffectPlaybackTime.Bind(weapon, startedAt);
-                        SkillPlayback.EnsureResourceLoader(weapon);
-                        SkillPlayback.TrackTemporaryObject(weapon);
-                        weapon.SetActive(true);
-                        Object.Destroy(weapon, graph.weaponSeconds);
-                    }
+                    var legacyCue = EffectFor(this, graph);
+                    if (legacyCue != null)
+                        PlayCue(SkillPlayback.On(instance), legacyCue, caster.mData, target ? target.mData : null, null, state);
                     break;
                 case 3:
                     ProjectileAction.LaunchNow(this, state);
@@ -190,37 +236,6 @@ namespace SoftKitty
             }
         }
 
-        internal static GameObject Spawn(GameObject prefab, Vector3 at, Quaternion facing, Transform parent = null,
-            bool timed = true, Scene scene = default)
-        {
-            if (!prefab) return null;
-            double startedAt = CombatClock.Now();
-            var effect = Object.Instantiate(prefab, at, facing, parent);
-            if (!parent && scene.IsValid() && effect.scene != scene)
-                SceneManager.MoveGameObjectToScene(effect, scene);
-            SkillEffectPlaybackTime.Bind(effect, startedAt);
-            SkillPlayback.EnsureResourceLoader(effect);
-            SkillPlayback.TrackTemporaryObject(effect);
-            effect.SetActive(true);
-            if (timed)
-            {
-                // 原作轨道未指定时长时，BaseEffect 按预制体的 mMaxTime 回收。
-                if (prefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime))
-                {
-                    Object.Destroy(effect, lifetime.seconds);
-                    return effect;
-                }
-                float seconds = .1f;
-                foreach (var system in effect.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    var settings = system.main;
-                    seconds = Mathf.Max(seconds, settings.startDelay.constantMax + settings.duration + settings.startLifetime.constantMax);
-                }
-                Object.Destroy(effect, seconds);
-            }
-            return effect;
-        }
-
         internal static Transform ActorRoot(Transform actor)
         {
             var animator = actor.GetComponentInChildren<Animator>();
@@ -229,11 +244,16 @@ namespace SoftKitty
             return root ? root : actor;
         }
 
-        private static IEnumerator FollowPosition(Transform effect, Transform anchor)
+        private static IEnumerator FollowPosition(SkillOwnedPrefabSlot slot, Transform anchor)
         {
-            while (effect && anchor)
+            while (slot)
             {
-                effect.position = anchor.position;
+                if (!anchor)
+                {
+                    slot.DisposeSlot();
+                    yield break;
+                }
+                slot.transform.position = anchor.position;
                 yield return null;
             }
         }

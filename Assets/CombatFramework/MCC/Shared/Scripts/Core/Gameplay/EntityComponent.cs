@@ -18,6 +18,43 @@ namespace SoftKitty
         }
 
         private Animator skillAnimator;
+        private BaseResLoaderAsyncMono resourceLoader;
+        private SkillOwnedPrefabSlot modelSlot;
+
+        public BaseResLoaderAsyncMono ResourceLoader =>
+            resourceLoader ? resourceLoader : (resourceLoader = GetComponent<BaseResLoaderAsyncMono>());
+
+        public GameObject ActiveModelInstance => modelSlot ? modelSlot.Instance : null;
+
+        public SkillOwnedPrefabSlot LoadModelPrefab(SkillPrefabBinding binding, string slotName = "角色外观", System.Action<GameObject> onLoaded = null)
+        {
+            ClearModelPrefab();
+            if (binding == null || !binding.TryGetAddress(out string address))
+                return null;
+
+            modelSlot = SkillOwnedPrefabSlot.Create(
+                ResourceLoader,
+                transform,
+                slotName,
+                address,
+                CombatClock.Now(),
+                timed: false,
+                applyCatchUp: false,
+                onSpawned: instance =>
+                {
+                    skillAnimator = null;
+                    onLoaded?.Invoke(instance);
+                });
+            return modelSlot;
+        }
+
+        public void ClearModelPrefab()
+        {
+            if (!modelSlot) return;
+            modelSlot.DisposeSlot();
+            modelSlot = null;
+            skillAnimator = null;
+        }
 
         public Animator SkillAnimator
         {

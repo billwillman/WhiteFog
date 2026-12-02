@@ -179,6 +179,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node3
@@ -283,6 +287,10 @@ MonoBehaviour:
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     - mType: 0
       Name: Action
@@ -475,6 +483,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node10
@@ -594,6 +606,10 @@ MonoBehaviour:
         rid: -2
       visualEffect:
         rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
     - mType: 0
       Name: Action
       Uid: Node13
@@ -712,6 +728,10 @@ MonoBehaviour:
       projectileOverrides:
         rid: -2
       visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
         rid: -2
     Triggers: []
     ConditionGroups: []
@@ -1028,6 +1048,9 @@ MonoBehaviour:
   previewAsOpponent: 0
   castTargetLimit: 1
   primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
+  localCastRule:
+    rid: -2
   castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites: []
@@ -1037,17 +1060,31 @@ MonoBehaviour:
   pendingSave: 0
   summaryNoteId: 
   effects: []
-  previewEnemy: {fileID: 0}
+  previewEnemyBinding:
+    path: 
+    guid: 
   projectileBone: 
   impactScale: 1
+  impactDuration: 0
+  castSeconds: 0
   sourceId: 21010
   sourceVersion: 1.3.0
   castMotion: {fileID: 7400000, guid: a9f7badce6c29a1448d58b7d3e5e63c4, type: 2}
-  castEffect: {fileID: 0}
-  weaponEffect: {fileID: 0}
-  projectile: {fileID: 0}
-  tail: {fileID: 0}
-  impact: {fileID: 0}
+  castEffectBinding:
+    path: 
+    guid: 
+  weaponEffectBinding:
+    path: 
+    guid: 
+  projectileBinding:
+    path: 
+    guid: 
+  tailBinding:
+    path: 
+    guid: 
+  impactBinding:
+    path: 
+    guid: 
   weaponBone: 
   weaponSeconds: 0
   projectileSpeed: 0
@@ -1229,6 +1266,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node3
@@ -1333,6 +1374,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -1525,6 +1570,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node10
@@ -1644,6 +1693,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node13
@@ -1762,6 +1815,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         Triggers: []
         ConditionGroups: []
@@ -2242,6 +2299,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node3
@@ -2346,6 +2407,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         - mType: 0
           Name: Action
@@ -2529,6 +2594,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node10
@@ -2648,6 +2717,10 @@ MonoBehaviour:
             rid: -2
           visualEffect:
             rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
         - mType: 0
           Name: Action
           Uid: Node13
@@ -2766,6 +2839,10 @@ MonoBehaviour:
           projectileOverrides:
             rid: -2
           visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
             rid: -2
         Triggers: []
         ConditionGroups: []

@@ -36,9 +36,15 @@ MonoBehaviour:
     hitTagMode: 0
     hitRelation: 0
     hitTagConditions: []
-    prefab: {fileID: 5715002067626699751, guid: b78a7e8356a76df4da115e09bbaa8368, type: 3}
-    trail: {fileID: 0}
-    impact: {fileID: 0}
+    prefabBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u71C3\u6728\u5200\u6CD5/\u7279\u6548/ranmudaofa_trail.prefab"
+      guid: b78a7e8356a76df4da115e09bbaa8368
+    trailBinding:
+      path: 
+      guid: 
+    impactBinding:
+      path: 
+      guid: 
     launchBone: weapon_r
     targetBone: vfx_p_hit
     launchOffset: {x: 0, y: 0, z: 0}
@@ -48,6 +54,7 @@ MonoBehaviour:
     acceleration: 0
     trailSeconds: 0
     impactScale: 1
+    impactDuration: 0
     trackingTimeout: 10
     hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     hitBoxOffset: {x: 0, y: 0, z: 0}

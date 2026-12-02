@@ -570,7 +570,14 @@ MonoBehaviour:
     Branchs: []
     ActiveTriggers: []
   combatRandomId: 
+  libraryCharacter: {fileID: 0}
   previewAsOpponent: 0
+  castTargetLimit: 1
+  primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
+  localCastRule:
+    rid: -2
+  castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites: []
   ActionClassNames: []

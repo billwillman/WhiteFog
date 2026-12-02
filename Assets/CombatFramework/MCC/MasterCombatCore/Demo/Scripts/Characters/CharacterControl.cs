@@ -85,6 +85,7 @@ namespace SoftKitty.MasterCombatCore.Demo
         protected bool Chaos = false;
         protected bool Stun = false;
         private Dictionary<string, GameObject> mOteDic = new Dictionary<string, GameObject>();
+        private readonly Dictionary<string, SkillOwnedPrefabSlot> mOteSlots = new Dictionary<string, SkillOwnedPrefabSlot>();
         public Transform SpineBone
         {
             get
@@ -327,13 +328,53 @@ namespace SoftKitty.MasterCombatCore.Demo
             if (!EntityInstance.AvailableForInteraction) return;
             if (_eventType == OverTimeEffectEventType.Add || _eventType == OverTimeEffectEventType.Update)
             {
+                if (mOteSlots.TryGetValue(_uid, out var activeSlot) && activeSlot) return;
+                mOteSlots.Remove(_uid);
                 if (!mOteDic.ContainsKey(_uid))
                 {
                     double startedAt = CombatClock.Now();
-                    GameObject _prefab = GameManager.GetOverTimeEffect(_uid).GetCustomObject<GameObject>("vfx");
+                    var effectDef = GameManager.GetOverTimeEffect(_uid);
+                    if (effectDef == null) return;
+                    var chest = mAnimator && mAnimator.avatar && mAnimator.isHuman
+                        ? mAnimator.GetBoneTransform(HumanBodyBones.UpperChest)
+                        : null;
+                    if (!chest) chest = transform;
+
+                    var vfxField = effectDef.FindCustomField("vfx");
+                    if (vfxField == null) return;
+                    if (SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader &&
+                        vfxField.loadMethod != LoadMethod.DirectReference)
+                    {
+                        if (!SkillResourceAddresses.TryGetFileName(vfxField.loadPath, out string address))
+                        {
+                            if (!string.IsNullOrWhiteSpace(vfxField.loadPath))
+                                Debug.LogError($"[CharacterControl] Buff {effectDef.uid} 特效地址无效：{vfxField.loadPath}", this);
+                            return;
+                        }
+                        var slot = SkillOwnedPrefabSlot.Create(
+                            EntityInstance.ResourceLoader,
+                            chest,
+                            "Buff_" + _uid,
+                            address,
+                            startedAt,
+                            timed: false,
+                            applyCatchUp: true,
+                            onSpawned: spawned =>
+                            {
+                                spawned.transform.localPosition = Vector3.zero;
+                                spawned.transform.localEulerAngles = Vector3.zero;
+                                spawned.transform.localScale = Vector3.one;
+                            });
+                        if (slot) mOteSlots[_uid] = slot;
+                        return;
+                    }
+
+                    GameObject _prefab = vfxField.loadMethod == LoadMethod.DirectReference
+                        ? vfxField.value as GameObject
+                        : effectDef.GetCustomObject<GameObject>("vfx");
                     if (_prefab != null)
                     {
-                        GameObject _newOte = Instantiate(_prefab, mAnimator.GetBoneTransform(HumanBodyBones.UpperChest).transform);
+                        GameObject _newOte = Instantiate(_prefab, chest);
                         SkillEffectPlaybackTime.Bind(_newOte, startedAt);
                         SkillPlayback.EnsureResourceLoader(_newOte);
                         _newOte.transform.localPosition = Vector3.zero;
@@ -345,11 +386,17 @@ namespace SoftKitty.MasterCombatCore.Demo
             }
             else
             {
+                if (mOteSlots.TryGetValue(_uid, out var slot))
+                {
+                    mOteSlots.Remove(_uid);
+                    if (slot) slot.StopParticlesAndDispose(1F);
+                }
+
                 GameObject _ote = null;
                 mOteDic.TryGetValue(_uid, out _ote);
                 if (_ote != null)
                 {
-                    _ote.GetComponent<ParticleSystem>().Stop();
+                    if (_ote.TryGetComponent<ParticleSystem>(out var ps)) ps.Stop();
                     Destroy(_ote,1F);
                     mOteDic.Remove(_uid);
                 }

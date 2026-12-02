@@ -149,15 +149,21 @@ namespace SoftKitty
             finally { running--; }
         }
 
+        private const string TraceMaterialAddress = "Resources/表现资源/Common/MccSkillTrace.mat";
+
         private LineRenderer Trace(string label, Color color, float width, bool loop)
         {
             var go = new GameObject(label, typeof(BaseResLoaderAsyncMono));
             go.transform.SetParent(transform, false);
+            var loader = go.GetComponent<BaseResLoaderAsyncMono>();
             var line = go.AddComponent<LineRenderer>();
             line.useWorldSpace = false;
             line.loop = loop;
             line.widthMultiplier = width;
-            line.sharedMaterial = Resources.Load<Material>("表现资源/Common/MccSkillTrace");
+            if (GameSkillPaths.UseAsyncPresentation)
+                loader.LoadMaterialAsync(TraceMaterialAddress, line);
+            else
+                loader.LoadMaterial(line, TraceMaterialAddress);
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", color);
             line.SetPropertyBlock(properties);

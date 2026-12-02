@@ -16,11 +16,69 @@ namespace SoftKitty.MasterCombatCore.Demo
         private bool inited = false;
         private float duration = 1F;
         private float targetFill = 1F;
+        private BaseResLoaderAsyncMono iconOwner;
+
+        private BaseResLoaderAsyncMono EnsureIconLoader()
+        {
+            if (iconOwner) return iconOwner;
+            var host = icon ? icon.gameObject : gameObject;
+            if (!host.TryGetComponent(out iconOwner))
+                iconOwner = host.AddComponent<BaseResLoaderAsyncMono>();
+            return iconOwner;
+        }
+
+        public void ReleaseIcon()
+        {
+            if (iconOwner && icon)
+            {
+                iconOwner.OnDestroyObj(icon);
+                iconOwner.ClearMainTexture(icon);
+            }
+            else if (icon)
+            {
+                icon.texture = null;
+            }
+        }
+
+        public void BindIcon(OverTimeEffect _setting)
+        {
+            ReleaseIcon();
+            if (_setting == null || !icon) return;
+            if (_setting.iconLoadMethod == LoadMethod.DirectReference)
+            {
+                icon.texture = _setting.directRefIcon;
+                return;
+            }
+
+            if (SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader)
+            {
+                if (_setting.TryGetIconAddress(out string address))
+                {
+                    var loader = EnsureIconLoader();
+                    if (GameSkillPaths.UseAsyncPresentation)
+                    {
+                        if (!loader.LoadTextureAsync(address, icon))
+                            loader.OnDestroyObj(icon);
+                    }
+                    else
+                    {
+                        loader.LoadMainTexture(icon, address);
+                    }
+                }
+                else if (!string.IsNullOrWhiteSpace(_setting.iconPath))
+                {
+                    Debug.LogWarning($"[OteUi] Buff 图标地址无效：{_setting.iconPath}", this);
+                }
+                return;
+            }
+
+            icon.texture = _setting.icon;
+        }
 
         public void Init(OverTimeEffectData _oteData)
         {
             OverTimeEffect _setting = GameManager.GetOverTimeEffect(_oteData.uid);
-            icon.texture = _setting != null ? _setting.icon : null;
+            BindIcon(_setting);
             if (_setting != null)
             {
                 duration = Mathf.Max(_oteData.timer, _setting.duration);
@@ -57,10 +115,15 @@ namespace SoftKitty.MasterCombatCore.Demo
 
         public void ReturnToPool()
         {
-            icon.texture = null;
+            ReleaseIcon();
             inited = false;
             timeMask.fillAmount = 0F;
             HealthBarManager.ReturnOteToPool(this);
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseIcon();
         }
          
     }

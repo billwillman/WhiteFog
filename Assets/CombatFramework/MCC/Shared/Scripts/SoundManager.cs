@@ -7,6 +7,9 @@ namespace SoftKitty
     public class SoundManager : MonoBehaviour
     {
         #region Variables
+        private const string DefaultKey = "逻辑资源/Common/SoftKittyShared/SoundManager";
+        private static string DefaultPath(AssetLoader owner) =>
+            owner is NsLibSkillAssetLoader ? "Resources/" + DefaultKey + ".prefab" : DefaultKey;
         private static SoundManager instance;
         public AudioSource SoundPlayer;
         #endregion
@@ -17,12 +20,29 @@ namespace SoftKitty
             instance = this;
         }
 
+        private void OnDestroy()
+        {
+            if (instance == this) instance = null;
+        }
+
         private static SoundManager GetOrCreate()
         {
             if (instance) return instance;
-            var prefab = Resources.Load<GameObject>("逻辑资源/Common/SoftKittyShared/SoundManager");
+            var owner = AssetLoader.instance;
+            string address = DefaultPath(owner);
+            var prefab = owner.LoadResource<GameObject>(address);
             if (!prefab) return null;
-            var newObj = Instantiate(prefab);
+            GameObject newObj;
+            if (owner is NsLibSkillAssetLoader)
+            {
+                newObj = ResourceMgr.Instance.InstantiateGameObj(prefab);
+                owner.ReleaseAsset(address);
+            }
+            else
+            {
+                newObj = Instantiate(prefab);
+            }
+            if (!newObj) return null;
             newObj.transform.position = Vector3.zero;
             newObj.transform.localScale = Vector3.one;
             instance = newObj.GetComponent<SoundManager>();

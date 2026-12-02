@@ -1,0 +1,703 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace SoftKitty
+{
+    [Serializable]
+    public sealed class SkillPrefabBinding
+    {
+        public string path = "";
+        public string guid = "";
+
+        public bool HasValue => !string.IsNullOrEmpty(path) || !string.IsNullOrEmpty(guid);
+
+        public SkillPrefabBinding Copy() => new SkillPrefabBinding
+        {
+            path = path,
+            guid = guid
+        };
+
+        public static bool Same(SkillPrefabBinding a, SkillPrefabBinding b) =>
+            (a?.guid ?? "") == (b?.guid ?? "") && (a?.path ?? "") == (b?.path ?? "");
+
+        internal bool TryGetAddress(out string address) =>
+            SkillResourceAddresses.TryGetFileName(path, out address);
+    }
+
+    public static class SkillEffectCatchUp
+    {
+        private const double MinCatchUpSeconds = 0.02d;
+        private const float MaxCatchUpSeconds = 1.0f;
+
+        public static float EstimateDuration(GameObject prefab, out bool hasLoopingParticles)
+        {
+            hasLoopingParticles = false;
+            if (!prefab) return 0f;
+
+            if (prefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime) && lifetime.seconds > 0f)
+                return lifetime.seconds;
+
+            float maxSeconds = 0f;
+            foreach (var ps in prefab.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                if (main.loop)
+                {
+                    hasLoopingParticles = true;
+                    continue;
+                }
+                float end = main.startDelay.constantMax + main.duration + main.startLifetime.constantMax;
+                if (end > maxSeconds) maxSeconds = end;
+            }
+
+            foreach (var anim in prefab.GetComponentsInChildren<Animation>(true))
+            {
+                if (anim.clip && !anim.clip.isLooping && anim.clip.length > maxSeconds)
+                    maxSeconds = anim.clip.length;
+            }
+
+            foreach (var trail in prefab.GetComponentsInChildren<TrailRenderer>(true))
+            {
+                if (trail.time > maxSeconds)
+                    maxSeconds = trail.time;
+            }
+
+            return maxSeconds;
+        }
+
+        public static float ResolveRuntimeDuration(GameObject prefab, float configuredDuration)
+        {
+            if (configuredDuration > 0f) return configuredDuration;
+            float estimated = EstimateDuration(prefab, out _);
+            return estimated > 0f ? estimated : 0.1f;
+        }
+
+        public static void Advance(GameObject instance, double elapsedSeconds, bool movingWorldTrail = false)
+        {
+            if (!instance || elapsedSeconds <= MinCatchUpSeconds) return;
+            float catchUp = Mathf.Min((float)elapsedSeconds, MaxCatchUpSeconds);
+
+            if (movingWorldTrail)
+            {
+                foreach (var trail in instance.GetComponentsInChildren<TrailRenderer>(true))
+                    trail.Clear();
+            }
+
+            var systems = instance.GetComponentsInChildren<ParticleSystem>(true);
+            HashSet<ParticleSystem> subEmitters = null;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var ps = systems[i];
+                if (!ps) continue;
+                var sub = ps.subEmitters;
+                if (!sub.enabled) continue;
+                for (int k = 0; k < sub.subEmittersCount; k++)
+                {
+                    var subPs = sub.GetSubEmitterSystem(k);
+                    if (subPs) (subEmitters ??= new HashSet<ParticleSystem>()).Add(subPs);
+                }
+            }
+
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var ps = systems[i];
+                if (!ps || HasAncestorParticleSystem(ps.transform, instance.transform)) continue;
+                if (subEmitters != null && subEmitters.Contains(ps)) continue;
+                if (!ps.main.playOnAwake) continue;
+
+                if (movingWorldTrail && ContainsWorldSpaceSimulation(ps))
+                {
+                    ps.Clear(withChildren: true);
+                    ps.Play(withChildren: true);
+                    continue;
+                }
+                ps.Simulate(catchUp, withChildren: true, restart: true, fixedTimeStep: false);
+                ps.Play(withChildren: true);
+            }
+
+            foreach (var anim in instance.GetComponentsInChildren<Animation>(true))
+            {
+                if (!anim || !anim.playAutomatically || !anim.clip) continue;
+                var state = anim[anim.clip.name];
+                if (state == null) continue;
+                if (!anim.isPlaying) anim.Play(anim.clip.name);
+                state.time = anim.clip.isLooping && state.length > 0f
+                    ? Mathf.Repeat(catchUp, state.length)
+                    : Mathf.Min(catchUp, state.length);
+                anim.Sample();
+            }
+
+            foreach (var animator in instance.GetComponentsInChildren<Animator>(true))
+            {
+                if (animator && animator.isActiveAndEnabled && animator.runtimeAnimatorController)
+                    animator.Update(catchUp);
+            }
+        }
+
+        private static bool HasAncestorParticleSystem(Transform current, Transform stopAt)
+        {
+            for (var p = current.parent; p && p != stopAt.parent; p = p.parent)
+            {
+                if (p.TryGetComponent<ParticleSystem>(out _)) return true;
+                if (p == stopAt) break;
+            }
+            return false;
+        }
+
+        private static bool ContainsWorldSpaceSimulation(ParticleSystem root)
+        {
+            foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true))
+                if (ps.main.simulationSpace == ParticleSystemSimulationSpace.World)
+                    return true;
+            return false;
+        }
+    }
+
+    [DisallowMultipleComponent]
+    public sealed class SkillOwnedPrefabSlot : MonoBehaviour, ICustomLoaderEvent
+    {
+        private enum SlotState { Idle, Loading, Active, Disposing }
+
+        private BaseResLoaderAsyncMono ownerLoader;
+        private string slotKey;
+        private string address;
+        private double startedAt;
+        private bool timed;
+        private float configuredDuration;
+        private bool applyCatchUp;
+        private bool movingWorldTrail;
+        private Vector3 instanceScale = Vector3.one;
+        private Action<GameObject> onSpawned;
+        private SlotState state;
+        private bool hasLoadedRef;
+        private GameObject instance;
+        private double expireAt;
+        private float loadingElapsed;
+
+        public MonoBehaviour CustomLoaderBehaviour => this;
+        internal GameObject Instance => instance;
+        internal bool IsLoading => state == SlotState.Loading;
+
+        public static int TotalSpawnedCount { get; private set; }
+        public static int TotalSkippedCount { get; private set; }
+
+        public static void ResetDiagnostics()
+        {
+            TotalSpawnedCount = 0;
+            TotalSkippedCount = 0;
+        }
+
+        internal static SkillOwnedPrefabSlot Create(
+            BaseResLoaderAsyncMono loader,
+            Transform parent,
+            string label,
+            string address,
+            double startedAt,
+            bool timed,
+            float configuredDuration = 0f,
+            bool applyCatchUp = true,
+            bool movingWorldTrail = false,
+            Vector3? scale = null,
+            Action<GameObject> onSpawned = null)
+        {
+            if (!loader || string.IsNullOrEmpty(address)) return null;
+            SkillPreviewResources.EnsureInitialized();
+
+            var go = new GameObject(label);
+            if (parent)
+                go.transform.SetParent(parent, false);
+            else if (loader.gameObject.scene.IsValid())
+                SceneManager.MoveGameObjectToScene(go, loader.gameObject.scene);
+
+            SkillPlayback.TrackTemporaryObject(go);
+            var slot = go.AddComponent<SkillOwnedPrefabSlot>();
+            slot.Begin(loader, address, startedAt, timed, configuredDuration, applyCatchUp, movingWorldTrail, scale ?? Vector3.one, onSpawned);
+            return slot ? slot : null;
+        }
+
+        internal static SkillOwnedPrefabSlot CreateStandalone(
+            UnityEngine.SceneManagement.Scene scene,
+            string label,
+            string address,
+            double startedAt,
+            Action<GameObject> onSpawned = null)
+        {
+            if (string.IsNullOrEmpty(address)) return null;
+            SkillPreviewResources.EnsureInitialized();
+            if (!scene.IsValid() || !scene.isLoaded) scene = SceneManager.GetActiveScene();
+
+            var host = new GameObject(label, typeof(BaseResLoaderAsyncMono));
+            if (scene.IsValid() && host.scene != scene)
+                SceneManager.MoveGameObjectToScene(host, scene);
+            SkillPlayback.TrackTemporaryObject(host);
+            var hostLoader = host.GetComponent<BaseResLoaderAsyncMono>();
+            var slot = host.AddComponent<SkillOwnedPrefabSlot>();
+            slot.Begin(hostLoader, address, startedAt, isTimed: false, duration: 0f, catchUp: true, worldTrail: false, scale: Vector3.one, callback: onSpawned);
+            return slot ? slot : null;
+        }
+
+        private void Begin(
+            BaseResLoaderAsyncMono loader,
+            string prefabAddress,
+            double triggerTime,
+            bool isTimed,
+            float duration,
+            bool catchUp,
+            bool worldTrail,
+            Vector3 scale,
+            Action<GameObject> callback)
+        {
+            ownerLoader = loader;
+            slotKey = "slot_" + GetInstanceID().ToString();
+            address = prefabAddress;
+            startedAt = triggerTime;
+            timed = isTimed;
+            configuredDuration = duration;
+            applyCatchUp = catchUp;
+            movingWorldTrail = worldTrail;
+            instanceScale = scale;
+            onSpawned = callback;
+            loadingElapsed = 0f;
+
+            if (GameSkillPaths.UseAsyncPresentation)
+            {
+                state = SlotState.Loading;
+                enabled = true;
+                if (!ownerLoader.LoadPrefabAsync(address, this, slotKey))
+                {
+                    Debug.LogWarning("技能表现 Prefab 异步加载失败：" + address, ownerLoader);
+                    DisposeImmediate();
+                }
+                return;
+            }
+
+            var prefab = ownerLoader.LoadPrefab(this, address, slotKey);
+            if (!prefab)
+            {
+                Debug.LogWarning("技能表现 Prefab 同步加载失败：" + address, ownerLoader);
+                DisposeImmediate();
+                return;
+            }
+            hasLoadedRef = true;
+            Deliver(prefab, isAsyncCallback: false);
+        }
+
+        public bool OnLoaded(UnityEngine.Object targetRes, BaseResLoaderAsyncType asyncType, string resName, string tag)
+        {
+            if (state != SlotState.Loading || asyncType != BaseResLoaderAsyncType.PrefabAsset || !(targetRes is GameObject prefab) || !ownerLoader)
+                return false;
+
+            return Deliver(prefab, isAsyncCallback: true);
+        }
+
+        private bool Deliver(GameObject prefab, bool isAsyncCallback)
+        {
+            double elapsed = isAsyncCallback ? Math.Max(0d, CombatClock.Now() - startedAt) : 0d;
+            float total = timed ? SkillEffectCatchUp.ResolveRuntimeDuration(prefab, configuredDuration) : 0f;
+
+            if (timed && isAsyncCallback && elapsed >= total)
+            {
+                TotalSkippedCount++;
+                state = SlotState.Disposing;
+                Destroy(gameObject);
+                return false;
+            }
+
+            hasLoadedRef = true;
+            instance = ResourceMgr.Instance.InstantiateGameObj(prefab);
+            if (!instance)
+            {
+                DisposeSlot();
+                return false;
+            }
+            instance.transform.SetParent(transform, false);
+            instance.transform.localScale = Vector3.Scale(instance.transform.localScale, instanceScale);
+            foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
+                tr.Clear();
+            SkillEffectPlaybackTime.Bind(instance, startedAt);
+            instance.SetActive(true);
+            onSpawned?.Invoke(instance);
+            onSpawned = null;
+
+            if (isAsyncCallback && applyCatchUp && instance)
+                SkillEffectCatchUp.Advance(instance, elapsed, movingWorldTrail);
+
+            TotalSpawnedCount++;
+
+            if (timed)
+            {
+                expireAt = CombatClock.Now() + Math.Max(0.001d, total - elapsed);
+                state = SlotState.Active;
+                enabled = true;
+            }
+            else
+            {
+                state = SlotState.Active;
+                enabled = true;
+            }
+            return true;
+        }
+
+        private void Update()
+        {
+            if (state == SlotState.Loading)
+            {
+                loadingElapsed += Time.unscaledDeltaTime;
+                if (loadingElapsed > 30f)
+                    DisposeSlot();
+                return;
+            }
+
+            if (state != SlotState.Active)
+            {
+                enabled = false;
+                return;
+            }
+
+            if (!instance)
+            {
+                DisposeSlot();
+                return;
+            }
+
+            if (timed && CombatClock.Now() >= expireAt)
+                DisposeSlot();
+        }
+
+        public void StopParticlesAndDispose(float fadeSeconds)
+        {
+            if (state == SlotState.Disposing) return;
+            if (state == SlotState.Loading || !instance || fadeSeconds <= 0f)
+            {
+                DisposeSlot();
+                return;
+            }
+
+            foreach (var ps in instance.GetComponentsInChildren<ParticleSystem>(true))
+                ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+
+            timed = true;
+            expireAt = CombatClock.Now() + fadeSeconds;
+            enabled = true;
+        }
+
+        public void DisposeSlot()
+        {
+            if (state == SlotState.Disposing) return;
+            ReleaseResources();
+            state = SlotState.Disposing;
+            if (gameObject) Destroy(gameObject);
+        }
+
+        private void DisposeImmediate()
+        {
+            ReleaseResources();
+            state = SlotState.Disposing;
+            if (gameObject) Destroy(gameObject);
+        }
+
+        private void ReleaseResources()
+        {
+            onSpawned = null;
+            if (state == SlotState.Loading && ownerLoader)
+                ownerLoader.OnDestroyObj(this);
+
+            if (instance)
+            {
+                Destroy(instance);
+                instance = null;
+            }
+
+            if (hasLoadedRef && ownerLoader)
+            {
+                ownerLoader.ClearPrefab(this, slotKey);
+                hasLoadedRef = false;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseResources();
+            state = SlotState.Disposing;
+        }
+    }
+
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(BaseResLoaderAsyncMono))]
+    public sealed class SkillWorldEffectPlayback : MonoBehaviour, ICustomLoaderEvent
+    {
+        private enum NodeState { Idle, Loading, Playing }
+
+        private sealed class ScenePool : MonoBehaviour
+        {
+            private const int MaxIdleNodes = 16;
+            private static readonly Dictionary<Scene, ScenePool> pools = new Dictionary<Scene, ScenePool>();
+            private readonly Stack<SkillWorldEffectPlayback> idle = new Stack<SkillWorldEffectPlayback>();
+            private Scene poolScene;
+
+            internal int IdleCount => idle.Count;
+            internal Scene PoolScene => poolScene;
+
+            internal static ScenePool For(Scene scene)
+            {
+                if (!scene.IsValid() || !scene.isLoaded) return null;
+                SkillPreviewResources.EnsureInitialized();
+                if (pools.TryGetValue(scene, out var existing) && existing && existing.gameObject)
+                    return existing;
+
+                var root = new GameObject("技能特效池");
+                SceneManager.MoveGameObjectToScene(root, scene);
+                var pool = root.AddComponent<ScenePool>();
+                pool.poolScene = scene;
+                pools[scene] = pool;
+                SkillPlayback.TrackTemporaryObject(root);
+                return pool;
+            }
+
+            internal static ScenePool TryGet(Scene scene) =>
+                pools.TryGetValue(scene, out var existing) && existing && existing.gameObject ? existing : null;
+
+            internal SkillWorldEffectPlayback Rent()
+            {
+                while (idle.Count > 0)
+                {
+                    var cached = idle.Pop();
+                    if (cached && cached.gameObject) return cached;
+                }
+
+                var go = new GameObject("技能世界特效节点", typeof(BaseResLoaderAsyncMono), typeof(SkillWorldEffectPlayback));
+                go.transform.SetParent(transform, false);
+                return go.GetComponent<SkillWorldEffectPlayback>();
+            }
+
+            internal void Return(SkillWorldEffectPlayback node)
+            {
+                if (!node || !node.gameObject) return;
+                if (!this || !gameObject || idle.Count >= MaxIdleNodes)
+                {
+                    Destroy(node.gameObject);
+                    return;
+                }
+                node.transform.SetParent(transform, false);
+                idle.Push(node);
+            }
+
+            private void OnDestroy()
+            {
+                if (pools.TryGetValue(poolScene, out var registered) && registered == this)
+                    pools.Remove(poolScene);
+                idle.Clear();
+            }
+        }
+
+        public static int TotalPlayedCount { get; private set; }
+        public static int TotalSkippedCount { get; private set; }
+
+        public static void ResetDiagnostics()
+        {
+            TotalPlayedCount = 0;
+            TotalSkippedCount = 0;
+        }
+
+        internal static int ActiveNodeCount(Scene scene)
+        {
+            var ownerPool = ScenePool.TryGet(scene);
+            return ownerPool ? ownerPool.transform.childCount - ownerPool.IdleCount : 0;
+        }
+
+        internal static int IdleNodeCount(Scene scene)
+        {
+            var ownerPool = ScenePool.TryGet(scene);
+            return ownerPool ? ownerPool.IdleCount : 0;
+        }
+
+        private BaseResLoaderAsyncMono loader;
+        private ScenePool pool;
+        private NodeState state;
+        private string address;
+        private double startedAt;
+        private float configuredDuration;
+        private Vector3 spawnPosition;
+        private Quaternion spawnRotation = Quaternion.identity;
+        private Vector3 effectScale = Vector3.one;
+        private GameObject instance;
+        private bool hasLoadedRef;
+        private double expireAt;
+        private float loadingElapsed;
+
+        public MonoBehaviour CustomLoaderBehaviour => this;
+
+        private void Awake()
+        {
+            loader = GetComponent<BaseResLoaderAsyncMono>();
+            enabled = false;
+        }
+
+        internal static SkillWorldEffectPlayback Spawn(
+            Scene scene,
+            string address,
+            Vector3 position,
+            Quaternion rotation,
+            Vector3 scale,
+            float configuredDuration,
+            double startedAt)
+        {
+            if (string.IsNullOrEmpty(address)) return null;
+            if (!scene.IsValid() || !scene.isLoaded) scene = SceneManager.GetActiveScene();
+            var ownerPool = ScenePool.For(scene);
+            if (!ownerPool) return null;
+            var node = ownerPool.Rent();
+            node.Begin(ownerPool, address, position, rotation, scale, configuredDuration, startedAt);
+            return node;
+        }
+
+        private void Begin(
+            ScenePool ownerPool,
+            string prefabAddress,
+            Vector3 position,
+            Quaternion rotation,
+            Vector3 scale,
+            float duration,
+            double triggerTime)
+        {
+            pool = ownerPool;
+            address = prefabAddress;
+            startedAt = triggerTime;
+            configuredDuration = duration;
+            spawnPosition = position;
+            spawnRotation = rotation;
+            effectScale = scale;
+            loadingElapsed = 0f;
+            transform.SetPositionAndRotation(position, rotation);
+            transform.localScale = Vector3.one;
+
+            if (GameSkillPaths.UseAsyncPresentation)
+            {
+                state = NodeState.Loading;
+                enabled = true;
+                if (!loader.LoadPrefabAsync(address, this, address))
+                {
+                    Debug.LogWarning("技能世界特效异步加载失败：" + address, this);
+                    Recycle(clearLoaded: false);
+                }
+                return;
+            }
+
+            var prefab = loader.LoadPrefab(this, address, address);
+            if (!prefab)
+            {
+                Debug.LogWarning("技能世界特效同步加载失败：" + address, this);
+                Recycle(clearLoaded: false);
+                return;
+            }
+            hasLoadedRef = true;
+            Deliver(prefab, isAsyncCallback: false);
+        }
+
+        public bool OnLoaded(UnityEngine.Object targetRes, BaseResLoaderAsyncType asyncType, string resName, string tag)
+        {
+            if (state != NodeState.Loading || asyncType != BaseResLoaderAsyncType.PrefabAsset || !(targetRes is GameObject prefab))
+                return false;
+
+            return Deliver(prefab, isAsyncCallback: true);
+        }
+
+        private bool Deliver(GameObject prefab, bool isAsyncCallback)
+        {
+            double elapsed = isAsyncCallback ? Math.Max(0d, CombatClock.Now() - startedAt) : 0d;
+            float total = SkillEffectCatchUp.ResolveRuntimeDuration(prefab, configuredDuration);
+            if (isAsyncCallback && elapsed >= total)
+            {
+                TotalSkippedCount++;
+                Recycle(clearLoaded: false);
+                return false;
+            }
+
+            hasLoadedRef = true;
+            instance = ResourceMgr.Instance.InstantiateGameObj(prefab, spawnPosition, spawnRotation);
+            if (!instance)
+            {
+                Recycle(clearLoaded: true);
+                return false;
+            }
+            if (pool && pool.PoolScene.IsValid() && instance.scene != pool.PoolScene)
+                SceneManager.MoveGameObjectToScene(instance, pool.PoolScene);
+            instance.transform.localScale = Vector3.Scale(instance.transform.localScale, effectScale);
+            foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
+                tr.Clear();
+            SkillEffectPlaybackTime.Bind(instance, startedAt);
+            SkillPlayback.TrackTemporaryObject(instance);
+            instance.SetActive(true);
+
+            if (isAsyncCallback)
+                SkillEffectCatchUp.Advance(instance, elapsed, movingWorldTrail: false);
+
+            expireAt = CombatClock.Now() + Math.Max(0.001d, total - elapsed);
+            state = NodeState.Playing;
+            enabled = true;
+            TotalPlayedCount++;
+            return true;
+        }
+
+        private void Update()
+        {
+            if (state == NodeState.Loading)
+            {
+                loadingElapsed += Time.unscaledDeltaTime;
+                if (loadingElapsed > 30f)
+                {
+                    loader.OnDestroyObj(this);
+                    Recycle(clearLoaded: false);
+                }
+                return;
+            }
+
+            if (state != NodeState.Playing)
+            {
+                enabled = false;
+                return;
+            }
+
+            if (!instance || CombatClock.Now() >= expireAt)
+                Recycle(clearLoaded: true);
+        }
+
+        private void Recycle(bool clearLoaded)
+        {
+            string loadedAddress = address;
+            state = NodeState.Idle;
+            enabled = false;
+            address = null;
+
+            if (instance)
+            {
+                Destroy(instance);
+                instance = null;
+            }
+
+            if (clearLoaded && hasLoadedRef && loader && !string.IsNullOrEmpty(loadedAddress))
+                loader.ClearPrefab(this, loadedAddress);
+            hasLoadedRef = false;
+
+            var ownerPool = pool;
+            pool = null;
+            if (ownerPool) ownerPool.Return(this);
+            else if (gameObject) Destroy(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            if (state == NodeState.Loading && loader)
+                loader.OnDestroyObj(this);
+            if (instance)
+            {
+                Destroy(instance);
+                instance = null;
+            }
+            state = NodeState.Idle;
+            hasLoadedRef = false;
+        }
+    }
+}

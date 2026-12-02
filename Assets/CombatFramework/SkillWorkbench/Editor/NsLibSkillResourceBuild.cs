@@ -20,6 +20,7 @@ namespace SoftKitty
             if (misplaced.Length > 0)
                 throw new BuildFailedException("请将以下技能资产连同 .meta 移到 Assets/Resources/ 下：\n" + string.Join("\n", misplaced));
             SkillAudioClipField.CheckBuild();
+            SkillPrefabField.CheckBuild();
         }
     }
 }

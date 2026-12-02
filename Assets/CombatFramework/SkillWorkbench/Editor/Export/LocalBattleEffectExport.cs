@@ -89,19 +89,20 @@ public static class LocalBattleEffectExport
                 foreach (var action in graph.RootSet.Actions) {
                     if (action.ClassName == "OriginalSkillVisual" && !SoftKitty.SkillProjectile.IsLaunch(action) && !SoftKitty.SkillWorkbench.IsSourceTime(action)) {
                         var cue = SoftKitty.OriginalSkillVisualAction.EffectFor(action,graph);
-                        if (cue?.prefab) {
+                        var cuePrefab = SkillPrefabField.Resolve(cue?.prefabBinding);
+                        if (cuePrefab) {
                             var effectKey = EffectKey(graph, action, cue);
-                            using var boneMotion = effectKey == cue.prefab.name ? null : new BoneMotion(graph, action, cue, scene);
-                            Capture(cue.prefab, graph.previewAsOpponent != cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
+                            using var boneMotion = effectKey == cuePrefab.name ? null : new BoneMotion(graph, action, cue, scene);
+                            Capture(cuePrefab, graph.previewAsOpponent != cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
                             if (SoftKitty.SkillPresentationTargets.UsesRule(action))
-                                Capture(cue.prefab, graph.previewAsOpponent == cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
+                                Capture(cuePrefab, graph.previewAsOpponent == cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
                         }
                     } else if (SoftKitty.SkillProjectile.IsLaunch(action)) {
                         var shot = SoftKitty.SkillProjectile.For(action, graph)?.WithOverrides(action);
                         if (shot == null) throw new InvalidDataException(action.Uid + " 缺少投射物配置。");
-                        Capture(shot.prefab,graph.previewAsOpponent,shot.speed);
-                        Capture(shot.trail,graph.previewAsOpponent,shot.speed);
-                        Capture(shot.impact,false);
+                        Capture(SkillPrefabField.Resolve(shot.prefabBinding),graph.previewAsOpponent,shot.speed);
+                        Capture(SkillPrefabField.Resolve(shot.trailBinding),graph.previewAsOpponent,shot.speed);
+                        Capture(SkillPrefabField.Resolve(shot.impactBinding),false);
                     }
                 }
                 void Capture(GameObject prefab,bool reversed,float speed=0,string effectKey=null,BoneMotion boneMotion=null) {
@@ -120,11 +121,13 @@ public static class LocalBattleEffectExport
     // A world-space particle trail attached to an animated bone needs the caster's pose during capture.
     internal static string EffectKey(OriginalSkillGraph graph, SoftKitty.Action node, OriginalSkillGraph.EffectCue cue)
     {
-        if (!cue.followBone || cue.onTarget || string.IsNullOrEmpty(cue.bone) || !graph) return cue.prefab.name;
-        var systems = cue.prefab.GetComponentsInChildren<ParticleSystem>(true);
+        var cuePrefab = SkillPrefabField.Resolve(cue?.prefabBinding);
+        string baseName = cuePrefab ? cuePrefab.name : SkillPrefabField.NameOf(cue?.prefabBinding);
+        if (!cuePrefab || !cue.followBone || cue.onTarget || string.IsNullOrEmpty(cue.bone) || !graph) return baseName;
+        var systems = cuePrefab.GetComponentsInChildren<ParticleSystem>(true);
         if (!systems.Any(p => p.trails.enabled && p.trails.worldSpace &&
-            p.GetComponent<ParticleSystemRenderer>()?.renderMode == ParticleSystemRenderMode.None)) return cue.prefab.name;
-        return cue.prefab.name + "-" + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(graph)) + "-" + node.Uid;
+            p.GetComponent<ParticleSystemRenderer>()?.renderMode == ParticleSystemRenderMode.None)) return baseName;
+        return baseName + "-" + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(graph)) + "-" + node.Uid;
     }
 
     private sealed class BoneMotion : IDisposable
@@ -140,8 +143,9 @@ public static class LocalBattleEffectExport
             var motion = graph.RootSet.Actions.Where(a => a.ClassName == "Animation" && a.WaitTime <= action.WaitTime)
                 .OrderByDescending(a => a.WaitTime).FirstOrDefault();
             clip = motion == null ? null : SkillMotion.For(motion, graph).clip;
+            var enemyPrefab = SkillPrefabField.Resolve(graph.previewEnemyBinding);
             var rig = GameSkillPaths.Current.actorBakes.FirstOrDefault(r => r.opponent == graph.previewAsOpponent &&
-                (!r.opponent || r.model == graph.previewEnemy));
+                (!r.opponent || r.model == enemyPrefab));
             if (!clip || rig == null || !rig.model) throw new InvalidDataException("跟随挂点的拖尾缺少角色动作 " + graph.name);
             actor = UnityEngine.Object.Instantiate(rig.model);
             SceneManager.MoveGameObjectToScene(actor, scene);
