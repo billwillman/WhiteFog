@@ -31,9 +31,9 @@ namespace SoftKitty
         private float cursor;
         private string message = "";
         private static readonly string[] Modes = { "单次", "执行多次", "持续执行" };
-        private const int SkillPage = 0, BuffPage = 1, FormulaPage = 2, PreviewPage = 3,
-            AttributePage = 4, RolePage = 5, TagPage = 6, HitReactionPage = 7;
-        private static readonly string[] Pages = { "技能编辑", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag", "受击处理" };
+        internal const int SkillPage = 0, HitReactionPage = 1, BuffPage = 2, FormulaPage = 3,
+            PreviewPage = 4, AttributePage = 5, RolePage = 6, TagPage = 7;
+        private static readonly string[] Pages = { "技能编辑", "受击处理", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag" };
 
         [MenuItem("Window/Soft Kitty/技能工作台")]
         private static void FromMenu() => Open(Selection.activeObject as GraphObject);

@@ -184,7 +184,7 @@ const skillInventory=(()=>{
   }
   const idleBiomes={
     qi:{name:'悟道参玄',place:'云松剑坪',encounter:'idleHidden'},
-    mine:{name:'寻脉采矿',place:'星铁古涧',encounter:'idleCart'},
+    mine:{name:'寻脉采矿',place:'星铁古涧',encounter:'idleStore'},
     herb:{name:'搜山觅种',place:'药溪古道',encounter:'idleCart'}
   };
   const specialties={adept:'qi',blade:'mine',ward:'herb'};

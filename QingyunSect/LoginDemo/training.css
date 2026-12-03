@@ -209,6 +209,40 @@
 .tower-progress::before{content:"";grid-row:span 2;width:4px;height:20px;border-radius:1px;background:#9b4735}
 .tower-progress h3{font-size:14px;line-height:1.2}
 .tower-progress span{color:#67563d;font-size:10px;font-weight:650}
+.tower-chapters{
+  position:absolute;z-index:2;top:52px;left:4.5%;right:4.5%;width:max-content;max-width:91%;
+  display:flex;align-items:center;gap:3px;padding:3px;border:1px solid #a88b59;border-radius:7px;
+  background:#262f28ee;box-shadow:0 2px 8px #211e1a66
+}
+#activities-panel .tower-chapters button{
+  min-height:28px;padding:2px clamp(3px,1.2cqw,8px);border:1px solid #8a7856;border-radius:5px;
+  background:#344039;color:#f4e4bb;font:600 clamp(10px,3cqw,14px)/1.15 system-ui;white-space:nowrap
+}
+#activities-panel .tower-chapters .is-locked{color:#d0c1a4;background:#30342e;border-color:#695f4b}
+#activities-panel .tower-chapters [aria-pressed=true]{color:#301f17;background:#ead19a;border-color:#ffe8a7}
+#activities-panel .tower-chapters .tower-locate{margin-left:2px;border-color:#d2b171;color:#ffe6ac}
+#activities-panel .tower-chapters button:focus-visible,
+#activities-panel .tower-boon-action:focus-visible{outline:2px solid #ffe4a5;outline-offset:2px}
+.tower-boss-badge{
+  position:absolute;right:4px;top:-8px;padding:1px 5px;border:1px solid #d8a168;border-radius:3px;
+  color:#ffe6b5;background:linear-gradient(#84463a,#55231f);font:650 10px/1.2 system-ui;
+  box-shadow:0 1px 4px #452a22a0
+}
+.tower-pick[data-boss=major] .tower-boss-badge{background:linear-gradient(#935238,#6b3021)}
+.tower-pick[data-boss=apex] .tower-boss-badge{border-color:#ffe19f;box-shadow:0 0 6px #ffc373a0}
+.tower-boons{position:relative;display:grid;gap:5px;margin-bottom:9px}
+.tower-boon{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;
+  border:1px solid #a386575e;border-radius:5px 10px;color:#f0deba;background:linear-gradient(100deg,#2c3028,#3c3127)
+}
+.tower-boon h4{margin:0;color:#ffe3a6;font:700 12px/1.35 system-ui}
+.tower-boon p{margin:2px 0 0;font:11px/1.4 system-ui}
+#activities-panel .tower-boon-action{
+  min-height:32px;padding:3px 7px;border:1px solid #d7a864;border-radius:5px;color:#2e2118;
+  background:linear-gradient(#ffdf9a,#d9a762);font:700 11px/1.2 system-ui;white-space:nowrap;
+  box-shadow:0 0 8px #ffe1a04a
+}
+#activities-panel .tower-boon-action:disabled{background:#443e33;color:#dfd3ba;border-color:#847454;box-shadow:none}
 .tower-stair{position:relative;width:100%;margin:0;padding:0;list-style:none}
 .tower-step{
   position:absolute;left:50%;width:min(100%,calc(var(--tower-used-height,var(--tower-height))*.8));transform:translateX(-50%);

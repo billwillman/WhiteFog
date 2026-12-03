@@ -434,7 +434,7 @@ namespace WhiteFog.Tests
 
             SkillWorkbench.Open(skill);
             workbench = EditorWindow.GetWindow<SkillWorkbench>();
-            SetField(workbench, "page", 3); // Preview tab
+            SetField(workbench, "page", SkillWorkbench.PreviewPage); // Preview tab
             SetField(workbench, "previewMode", 0);
             SetField(workbench, "previewEmpty", false);
             SetField(workbench, "previewTargetPair", true);

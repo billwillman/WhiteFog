@@ -22,7 +22,40 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   let previewAutomatic=true, readyAt=0, party=null, nextAutoPoll=0;
   const cooldowns=new Map(),feedback=byId('battle-feedback'),escortStatus=byId('escort-status');
   const challenge=byId('battle-next'),speedButton=byId('battle-speed');
-  let battleSpeed=1;
+  let battleSpeed=1,autoNextTimer=0;
+  const autoNextLabel=document.createElement('label'),autoNext=document.createElement('input');
+  const autoNextText=document.createElement('span');
+  autoNextLabel.className='battle-auto-next';autoNextLabel.hidden=true;
+  autoNext.type='checkbox';autoNextText.textContent='连战自动下一层';
+  autoNextLabel.append(autoNext,autoNextText);
+  result.insertBefore(autoNextLabel,byId('battle-return'));
+  function clearAutoNext(){
+    clearInterval(autoNextTimer);autoNextTimer=0;
+    autoNextLabel.hidden=true;autoNext.onchange=null;
+  }
+  for(const button of [byId('battle-return'),byId('battle-map'),challenge])
+    button.addEventListener('click',clearAutoNext,true);
+  function offerAutoNext(nextLabel,key,seconds,version){
+    autoNext.checked=localStorage.getItem(key)!=='0';
+    autoNextLabel.hidden=false;
+    const restart=()=>{
+      clearInterval(autoNextTimer);autoNextTimer=0;
+      setChallengeLabel(nextLabel);
+      if(!autoNext.checked)return;
+      let left=seconds;
+      setChallengeLabel(nextLabel+' ('+left+'s)');
+      autoNextTimer=setInterval(()=>{
+        if(result.hidden||scene.hidden||version!==requestVersion){clearAutoNext();return;}
+        setChallengeLabel(nextLabel+' ('+--left+'s)');
+        if(!left)challenge.click();
+      },1000);
+    };
+    autoNext.onchange=()=>{
+      localStorage.setItem(key,autoNext.checked?'1':'0');
+      restart();
+    };
+    restart();
+  }
   let realmCombat=false,realmToken,saveRealm;
   function bindRealm(token,save){realmToken=token;saveRealm=save;}
   function retreatRealm(){
@@ -163,13 +196,14 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     if(version!==requestVersion)return;
     returnButton.disabled=mapButton.disabled=challenge.disabled=false;
     if(reward&&typeof reward==='object'){
-      const {nextLabel,onNext}=reward;
+      const {nextLabel,onNext,autoNextSeconds,autoNextKey}=reward;
       reward=reward.reward;
       if(won&&onNext){
         setChallengeLabel(nextLabel);
         challenge.onclick=onNext;
         result.insertBefore(challenge,returnButton);
         challenge.hidden=false;
+        if(autoNextKey&&autoNextSeconds>0)offerAutoNext(nextLabel,autoNextKey,autoNextSeconds,version);
       }
     }
     trainingReport.textContent=[reward,...trainingEvents.values()].filter(Boolean).join('\n');
@@ -206,6 +240,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   let frame, ready, preparedKey, entryCancel, stageComplete, defeated=false;
   const input=(action,key)=>frame?.contentWindow?.postMessage({type:'qingyun-local-input',action,skill:key?sourceMoves[key].id:undefined,rate:battleSpeed},'*');
   async function prepare(which,key,training){
+    clearAutoNext();
     const version=++requestVersion;
     canTrain=training?.canTrain===true;
     const arts=training?.learnedArts||[];
@@ -384,6 +419,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     raf=requestAnimationFrame(tick);
   }
   function stop(){
+    clearAutoNext();
     delete scene.dataset.realmCombat;
     for(const id of ['battle-bar','battle-bag-toggle','battle-speed'])byId(id).inert=false;
     realmCombat=false;realmToken=null;saveRealm=null;
@@ -423,6 +459,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     });
   }
   function show(which,skillKey,{onResult:settle,farm,returnLabel}={}){
+    clearAutoNext();
     realmCombat=false;
     if(which==='thunderGlen')scene.dataset.realmCombat='false';
     else delete scene.dataset.realmCombat;
@@ -473,5 +510,5 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   window.addEventListener('keydown',event=>{
     if(mode==='thunderGlen'&&!victory&&!event.repeat&&event.key.toLowerCase()==='k')input('realmBag');
   });
-  return {prepare,show,stage,start,stop,keyForMove,bindRealm,retreatRealm};
+  return {prepare,show,stage,start,stop,keyForMove,bindRealm,retreatRealm,clearAutoNext};
 }

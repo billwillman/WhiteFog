@@ -1,4 +1,4 @@
-function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=false){
+function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=true,roadTint=[1,1,1]){
   const road=mode==='escortRoad',cavern=mode==='secretCavern',tau=2*Math.PI;
   const program=makeProgram(gl,`
     attribute vec3 point, normal, color;
@@ -150,7 +150,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=fa
   }
   const shadow=ellipse(.73,.54,[.11,.075,.061],2);
   const cartX=1.70,cartZ=-1.48,cartScale=.74;
-  const cartShadow=road&&!diorama?ellipse(1.5,2.3,[.13,.09,.06],2):null;
+  const cartShadow=road&&hasWagon?ellipse(1.5,2.3,[.13,.09,.06],2):null;
   const decode=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
   const render=road?buildRoad():cavern?buildCavern():buildTower();
   function uploadRoadMesh(name,asset,kind=0,art=window.escortRoadArt){
@@ -316,8 +316,11 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=fa
     const upload=uploadRoadMesh;
     const terrain=texture('shulin_terrain.jpg');
     const land={shulin_flat:upload('shulin_flat',terrain),shulin_hill:upload('shulin_hill',terrain)};
+    const meadow=new Mesh();
+    meadow.ground(-95,-24,95,72,-.08,[.68,.76,.58],14);
+    const meadowSurface=meadow.upload(terrain);
     const lane=new Mesh();
-    lane.ground(-3.25,0,3.25,stride,0,[.90,.91,.86],2.625);
+    lane.ground(-3.25,0,3.25,stride,0,[.96,.91,.81],2.625);
     const surface=lane.upload(texture('road_001.jpg'));
     const boulder=upload('stone_003',texture('stone_003.jpg'));
     const trunk=upload('tree_001',texture('tree_001.png'),1);
@@ -344,6 +347,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=fa
         draw(mountain,[-22,3,34],0,0,.25,6);
         draw(mountain,[10,3.4,35],0,0,.16,5.8);
       }
+      draw(meadowSurface);
       for(const block of blocks){
         const z=((block.offset-scroll+stride+14)%cycle+cycle)%cycle-stride-14;
         if(z>45)continue;
@@ -351,13 +355,15 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=fa
         draw(surface,[0,0,z]);
         for(const side of [-1,1])for(let i=0;i<7;i++){
           const depth=z+1.4+i*4.35+(side>0?1.55:0);
-          const x=side*((side>0?8.7:5.7)+((i+block.offset/stride)%3)*1.35);
-          if(i%2===0)draw(boulder,[side*((side>0?8.2:5.9)+i*.66),.1,depth+1.3],0,0,0,.22);
+          const treeEdge=hasWagon?(side>0?8.7:5.7):(side>0?6.0:5.7);
+          const boulderEdge=hasWagon?(side>0?8.2:5.9):(side>0?6.0:5.9);
+          const x=side*(treeEdge+((i+block.offset/stride)%3)*1.35);
+          if(i%2===0)draw(boulder,[side*(boulderEdge+i*.66),.1,depth+1.3],0,0,0,.22);
           if(trunk.asset.ready)draw(trunk,[x,-.05,depth],0,0,0,.37+i%3*.045);
           if(leaves.asset.ready)draw(leaves,[x,2.15,depth],0,0,.12,.83+i%3*.13);
         }
       }
-      if(diorama)return;
+      if(!hasWagon)return;
       const phase=scroll/(wheelRadii[0]*cartScale),bounce=.028*Math.sin(phase*2)**2;
       gl.enable(gl.CULL_FACE);
       draw(wagon,[cartX,bounce,cartZ],0,0,.43,cartScale);
@@ -451,10 +457,13 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=fa
   return (matrix,time,scroll,actors,realm)=>{
     gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.depthFunc(gl.LESS);gl.useProgram(program);
     gl.uniformMatrix4fv(loc.clipFromWorld,false,matrix);gl.uniform1f(loc.mist,road?1:0);gl.uniform1i(loc.tex,0);
-    gl.uniform3fv(loc.cavernTint,cavern?[[.74,.80,.90],[.80,.71,.92],[.66,.82,.90]][realm.floor]:[1,1,1]);
+    gl.uniform3fv(loc.cavernTint,cavern?[[.74,.80,.90],[.80,.71,.92],[.66,.82,.90]][realm.floor]:road?roadTint:[1,1,1]);
     render(time,scroll,realm);
     translucent(()=>{
-      for(const actor of actors)draw(shadow,[actor.position[0],0,actor.position[2]]);
+      for(const actor of actors){
+        const lift=Math.max(0,actor.position[1]||0);
+        draw(shadow,[actor.position[0],0,actor.position[2]],0,0,0,Math.max(.48,1-lift*.15));
+      }
       if(cartShadow)draw(cartShadow,[cartX,0,cartZ+.42]);
     });
   };

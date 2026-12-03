@@ -15,7 +15,7 @@ const trainingRules=(()=>{
     {name:'炼气圆满',attack:2,hp:20,cost:50,milestone:'innerEntered',requirement:'正式入门'},
     {name:'筑基初期',attack:4,hp:40,cost:50,activity:'tower3',requirement:'领取历练塔第三层首通奖励'}
   ];
-  const activityMaterials={cultivation:'修为',pages:'伙伴心得',sand:'灵砂',marrow:'云髓',iron:'玄铁精矿',starstone:'星纹石'};
+  const activityMaterials={cultivation:'修为',pages:'伙伴心得',tickets:'招募帖',sand:'灵砂',marrow:'云髓',iron:'玄铁精矿',starstone:'星纹石'};
   const seedKey=key=>key.startsWith('seed_')?key.slice(5):null;
   const rewardName=key=>activityMaterials[key]??leisureRules.herbs[seedKey(key)]?.seed??key;
   const realmRewardKey=key=>key==='seed_lotus'?'seed_moon':key==='seed_zhi'?'seed_lotus':key;
@@ -28,6 +28,121 @@ const trainingRules=(()=>{
     }
   }
   const activities=window.qingyunActivities??{};
+  const towerChapters=[
+    {id:1,short:'一重',name:'一重 · 青云试剑塔',start:1,end:50,apexBoss:'青云镇阁剑尊'},
+    {id:2,short:'二重',name:'二重 · 栖霞伏妖塔',start:51,end:100,apexBoss:'栖霞伏妖兽皇'},
+    {id:3,short:'三重',name:'三重 · 雷云破阵塔',start:101,end:150,apexBoss:'惊雷荡魔剑魁'},
+    {id:4,short:'四重',name:'四重 · 紫府玄傀塔',start:151,end:200,apexBoss:'紫府玄甲宗师'},
+    {id:5,short:'五重',name:'五重 · 九劫问心塔',start:201,end:250,apexBoss:'九劫斩妄真君'},
+    {id:6,short:'六重',name:'六重 · 凌霄通天塔',start:251,end:300,apexBoss:'凌霄问鼎祖傀'}
+  ];
+  const towerMax=towerChapters.at(-1).end;
+  const towerChapterId=floor=>Math.ceil(floor/50);
+  const towerBossKind=floor=>floor%50===0?'apex':floor%10===0?'major':floor%5===0?'elite':'';
+  const towerMajor=['玄铁剑魁','裂岳雷彘王','镇狱铜兽王','断水狂剑傀'];
+  const towerElite=['赤鬃镇塔兽','守塔重剑傀','寒玉护法兽'];
+  const towerRoster={
+    dog:{enemyModel:'野狗',enemySkills:[200121,200120]},
+    rabbit:{enemyModel:'金莲玉兔',enemySkills:[206260]},
+    boar:{enemyModel:'野猪王',enemySkills:[201011,201010]},
+    boarBoss:{enemyModel:'野猪王首领',enemySkills:[202041,202040]},
+    swordsman:{enemyModel:'独臂木侠',enemySkills:[102412]}
+  };
+  const towerFormations=[
+    {detail:'击退迎面合围的巡塔灵犬与金莲剑侍。',waves:[['dog','dog'],['dog','rabbit','dog']]},
+    {detail:'击破覆甲重兽的前排冲锋阵。',waves:[['boar','boar'],['boar','dog','boar']]},
+    {detail:'闯过守阁木侠与玉莲阵灵的剑阵。',waves:[['swordsman','rabbit'],['rabbit','swordsman','rabbit']]},
+    {detail:'击退镇关影兽与覆甲重兽的双排夹击。',waves:[['dog','boar','dog'],['boar','dog','boar']]}
+  ];
+  const generatedTowerFloors=[];
+  let majorIndex=0,eliteIndex=0,formationIndex=0;
+  for(let f=21;f<=towerMax;f++){
+    const chapter=towerChapters[towerChapterId(f)-1],k=f-20,id='tower'+f;
+    const formation=towerFormations[formationIndex%towerFormations.length];
+    const bossKind=towerBossKind(f)||'normal';
+    let bossName,bossModel,detail,reward;
+    if(bossKind==='apex'){
+      bossName=chapter.apexBoss;bossModel='swordsman';
+      detail='闯过护阁剑阵，击破云盾并抵御震地，击败镇阁总首领「'+bossName+'」。';
+      reward={cultivation:420+k*14,tickets:2+Math.floor(f/100),sand:4+Math.floor(f/50),
+        marrow:14+Math.floor(k/2),iron:28+k,starstone:12+Math.floor(k/4),seed_lotus:4,seed_zhi:2+Math.floor(f/50)};
+    }else if(bossKind==='major'){
+      bossName=towerMajor[majorIndex++%towerMajor.length];bossModel='swordsman';
+      detail='击破云盾并抵御震地，击败十层镇关首领「'+bossName+'」。';
+      reward={cultivation:240+k*10,tickets:1+Math.floor(f/100),sand:2+Math.floor(f/60),
+        marrow:8+Math.floor(k/3),iron:18+Math.floor(k/2),starstone:6+Math.floor(k/6),seed_lotus:3,
+        ...(f>=30?{seed_zhi:1+Math.floor((f-30)/60)}:{})};
+    }else if(bossKind==='elite'){
+      bossName=towerElite[eliteIndex%towerElite.length];bossModel=eliteIndex++%2?'swordsman':'boarBoss';
+      detail='击破云盾，抵御震地，击败本层镇守首领「'+bossName+'」。';
+      reward={cultivation:180+k*8,marrow:6+Math.floor(k/4),iron:15+Math.floor(k/2),
+        starstone:4+Math.floor(k/8),seed_crimson:2,seed_lotus:2+Math.floor(k/50)};
+    }else{
+      formationIndex++;
+      detail=formation.detail;
+      reward={cultivation:140+k*6,iron:12+Math.floor(k/3),marrow:4+Math.floor(k/6),seed_crimson:1+Math.floor(k/70)};
+    }
+    activities[id]={previous:'tower'+(f-1),encounter:id,requirement:'领取第 '+(f-1)+' 层首通奖励后开放。',
+      title:'历练塔 · 第 '+f+' 层',bossKind,detail,reward};
+    generatedTowerFloors.push({f,id,k,chapter,formation,bossKind,bossName,bossModel});
+  }
+  function ensureTowerEncounters(parties){
+    for(const {f,id,k,chapter,formation,bossKind,bossName,bossModel} of generatedTowerFloors){
+      if(Object.hasOwn(parties,id))continue;
+      const hpMul=1+k*.065+k*k*.00045,atkMul=1+k*.042+k*k*.0002;
+      const member=(model,health,attack)=>({...towerRoster[model],enemySkills:[...towerRoster[model].enemySkills],
+        health:Math.round(health*hpMul),attack:Math.round(attack*atkMul)});
+      const waves=formation.waves.map(wave=>({members:wave.map(model=>member(model,52,13))}));
+      const party={heading:chapter.name,title:'第 '+f+' 层'+(bossName?' · '+bossName:''),world:1,
+        player:[{book:21020,advance:1,level:0}],scene:'towerHall',waves};
+      if(bossName){
+        const apex=bossKind==='apex',major=bossKind==='major';
+        waves.push({...member(bossModel,apex?235:major?195:165,apex?25:major?23:20),enemyName:bossName,
+          slam:{first:4.3,windup:1.1,interval:apex?6.8:7.5}});
+        party.escort={label:'镇塔阵眼',hp:100,invincible:true,shield:Math.round((apex?130:major?108:92)*(1+k*.04)),shieldWave:3};
+      }
+      parties[id]=party;
+    }
+  }
+  if(window.qingyunBattleParties)ensureTowerEncounters(window.qingyunBattleParties);
+  const towerMilestones=[
+    {floor:5,reward:{cultivation:60,marrow:3,starstone:2}},
+    {floor:10,reward:{cultivation:120,tickets:1,sand:1,starstone:3}},
+    {floor:20,reward:{cultivation:240,tickets:1,sand:2,starstone:5,seed_lotus:2},gearQuality:3,gearSlot:'weapon'},
+    {floor:35,reward:{cultivation:380,tickets:1,sand:2,starstone:7,seed_zhi:1},gearQuality:3,gearSlot:'robe'},
+    {floor:50,reward:{cultivation:600,tickets:2,sand:3,starstone:10,seed_zhi:2},gearQuality:4,gearSlot:'weapon'},
+    {floor:75,reward:{cultivation:850,tickets:2,sand:4,starstone:14,seed_zhi:2},gearQuality:4,gearSlot:'ring'},
+    {floor:100,reward:{cultivation:1200,tickets:3,sand:5,starstone:20,seed_zhi:3},gearQuality:4,gearSlot:'helm'},
+    {floor:150,reward:{cultivation:1800,tickets:3,sand:6,starstone:28,seed_zhi:4},gearQuality:5,gearSlot:'weapon'},
+    {floor:200,reward:{cultivation:2500,tickets:4,sand:8,starstone:36,seed_zhi:5},gearQuality:5,gearSlot:'robe'},
+    {floor:250,reward:{cultivation:3400,tickets:4,sand:10,starstone:46,seed_zhi:6},gearQuality:5,gearSlot:'pendant'},
+    {floor:300,reward:{cultivation:5000,tickets:6,sand:12,starstone:60,seed_zhi:8},gearQuality:5,gearSlot:'boots'}
+  ];
+  function towerClearedFloor(s){
+    for(let floor=towerMax;floor>0;floor--){
+      const record=s.activities?.['tower'+floor];
+      if(record?.paidDay!=null||record?.earnedDay!=null)return floor;
+    }
+    return 0;
+  }
+  function nextTowerMilestone(s){
+    const cleared=towerClearedFloor(s),milestone=towerMilestones.find(m=>!s.towerChests?.includes(m.floor));
+    return milestone?{...milestone,cleared,ready:cleared>=milestone.floor}:{allClaimed:true,cleared};
+  }
+  const tributeStep=5*60000,tributeCap=288;
+  function previewTowerTribute(s,now=Date.now()){
+    const floor=towerClearedFloor(s);
+    if(!floor)return null;
+    const elapsed=Math.max(0,now-(s.towerTributeAt||now));
+    const ticks=Math.min(tributeCap,Math.floor(elapsed/tributeStep));
+    const cultivation=2+Math.floor(floor*.65),iron=1+Math.floor(floor/12);
+    const marrow=floor>=5?1+Math.floor(floor/25):0;
+    const hourly={cultivation:cultivation*12,iron:iron*12,...(marrow?{marrow:marrow*6}:{})};
+    const reward=ticks?{cultivation:ticks*cultivation,iron:ticks*iron,
+      ...(marrow?{marrow:Math.max(1,Math.floor(ticks*marrow*.5))}:{}),
+      ...(floor>=30&&ticks>=12?{starstone:Math.floor(ticks/12)*(1+Math.floor(floor/80))}:{})}:null;
+    return {floor,ticks,maxTicks:tributeCap,hourly,reward,nextSeconds:Math.ceil((tributeStep-elapsed%tributeStep)/1000)};
+  }
   const realmInfo=s=>realms[s.realm-1];
   const breakthrough=s=>{
     const next=realms[s.realm];
@@ -90,14 +205,16 @@ const trainingRules=(()=>{
     if(id==='thunderGlen'||activityStatus(s,id,now)!=='available')return false;
     const records=s.activities??={};
     (records[id]??={}).earnedDay=activityDay(now);
+    if(id==='tower1'&&!s.towerTributeAt)s.towerTributeAt=now-tributeStep;
     return true;
   }
-  function claimActivity(s,id){
+  function claimActivity(s,id,now=Date.now()){
     const record=s.activities?.[id];
     requireState(id!=='thunderGlen'&&Object.hasOwn(activities,id)&&record?.earnedDay!=null,'没有可交差的活动奖励');
     const reward=id==='marrowEscort'?escortReward(escortLevel(s)):activities[id].reward;
     grantReward(s,reward);
     if(id==='marrowEscort')s.escortLevel=escortLevel(s)+1;
+    if(id==='tower1'&&!s.towerTributeAt)s.towerTributeAt=now-tributeStep;
     record.paidDay=record.earnedDay;
     delete record.earnedDay;
     return reward;
@@ -114,7 +231,7 @@ const trainingRules=(()=>{
     return {claimed:[],cultivation:0,pages:0,tickets:0,sand:0,marrow:0,iron:0,starstone:0,gearBag:[],gearEquipped:{},gearGrowth:{},dualTreasure:false,realm:1,breath:0,
       recruit:'',ally:'',allyRank:0,bead:false,beadRank:0,swordRank:0,art:'',meditatingSince:0,
       triedPaths:[],borrowedPath:'',mainPath:'',deliveryCleared:false,mirrorEquipped:false,mirrorRank:0,rune:false,gateRoute:'',activities:{},escortLevel:1,
-      realmRuns:{day:0,used:0},activeRealmRuns:[]};
+      realmRuns:{day:0,used:0},activeRealmRuns:[],towerTributeAt:0,towerChests:[]};
   }
   const count=value=>Number.isSafeInteger(value)&&value>=0?value:0;
   const rank=s=>s.claimed.includes('deaconPromoted')?2:s.claimed.includes('innerEntered')?1:0;
@@ -124,6 +241,9 @@ const trainingRules=(()=>{
     return Math.min(12,count(record.banked)+Math.floor((now-updatedAt)/45000));
   }
   function sanitize(s,now){
+    s.towerChests=Array.isArray(s.towerChests)?[...new Set(s.towerChests.filter(n=>Number.isSafeInteger(n)&&n>0))]:[];
+    if(towerClearedFloor(s)>0&&(!Number.isSafeInteger(s.towerTributeAt)||s.towerTributeAt<=0||s.towerTributeAt>now))
+      s.towerTributeAt=now-tributeStep;
     s.realmRuns={day:activityDay(now),used:realmQuota-realmRemaining(s,now)};
     s.activeRealmRuns=Array.isArray(s.activeRealmRuns)?
       [...new Set(s.activeRealmRuns.filter(id=>typeof id==='string'&&/^[\da-f-]{36}$/i.test(id)))]:[];
@@ -327,6 +447,26 @@ const trainingRules=(()=>{
     if(workshopActions.has(action))return workshop(s,action,pick,now);
     const has=k=>s.claimed.includes(k);
     switch(action){
+      case 'claimTowerTribute':{
+        const info=previewTowerTribute(s,now);
+        requireState(info?.ticks>0,'镇塔供奉尚在凝聚，每 5 分钟结算一次');
+        grantReward(s,info.reward);
+        s.towerTributeAt=info.ticks===info.maxTicks?now:now-(now-s.towerTributeAt)%tributeStep;
+        return '已领镇塔供奉 · '+rewardText(info.reward);
+      }
+      case 'claimTowerChest':{
+        const m=nextTowerMilestone(s);
+        requireState(m.ready,'尚未达成该层登塔秘匣条件');
+        grantReward(s,m.reward);
+        let gearText='';
+        if(m.gearQuality){
+          const slot=m.gearSlot==='robe'?'armor':m.gearSlot;
+          const created=bagItem(s,slot,m.gearQuality);
+          gearText='、'+gearQuality[m.gearQuality]+gearSlots[created.slot].name;
+        }
+        (s.towerChests??=[]).push(m.floor);
+        return '开启第 '+m.floor+' 层镇塔秘匣 · '+rewardText(m.reward)+gearText;
+      }
       case 'resetRealmRuns':
         s.realmRuns={day:activityDay(now),used:0};
         s.activeRealmRuns=[];
@@ -399,14 +539,14 @@ const trainingRules=(()=>{
   }
   function addHerbBeastEncounter(parties){
     const {world,player,waves}=parties.idleCart;
-    const beast=waves.find(wave=>wave.enemyModel==='金莲玉兔');
+    const beast=waves.flatMap(w=>w.members??[w]).find(m=>m.enemyModel==='金莲玉兔');
     parties.herbBoss={heading:'秘谷灵株',title:'拔剑夺株 · 护药灵兽',world,player,scene:'escortRoad',
-      waves:[{...beast,enemyName:'护药灵兽 · 金莲玉兔',health:52}]};
+      waves:[{...beast,enemyName:'护药灵兽 · 金莲玉兔',health:52,attack:10}]};
   }
   return {storeKey,initial,award,change,snapshot,unlocks,canStartPathTrial,companions,arts,paths,gateRoutes,learnedGateArt,erosion,runeCut,runeCost,mirrorStrength,meditation,realmInfo,breakthrough,swordCost,lessonCost,
     count,rank,title,sanitize,legacyPatrolShares,meditationText,meditationRate,
     gearSlots,gearQuality,spiritAffixes,gearBonus,bagItem,forgeCost,enhanceCost,refineCost,canPay,costText,spareGear,
-    addHerbBeastEncounter,
+    addHerbBeastEncounter,ensureTowerEncounters,towerChapters,towerChapterId,towerBossKind,towerMilestones,towerClearedFloor,previewTowerTribute,nextTowerMilestone,
     idleReceiptText:r=>rewardText({cultivation:r.cultivation,iron:r.iron,...(r.starstone?{starstone:r.starstone}:{}),...(r.seed_mist?{seed_mist:r.seed_mist}:{}),...(r.seed_dew?{seed_dew:r.seed_dew}:{})})+
       ' · 武学书 +'+r.books+' · 经验珠 +'+r.orbs,
     activities,escortReward,activityStatus,finishActivity,claimActivity,rewardItems,rewardText,grantReward,

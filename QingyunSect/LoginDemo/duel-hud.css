@@ -47,7 +47,7 @@
 :is(#battle-bar,#battle-books) .martial-book-grade strong{color:#ffdc79;letter-spacing:-.04em}
 #story #battle-entry.formal-battle #battle-map{background:transparent url(battle-art/duel-ui/back.webp) center/contain no-repeat;border:0;color:transparent;width:9cqw;height:9cqw;padding:0}
 #battle-entry.formal-battle .court-chapter{display:none}
-#story #battle-entry[data-encounter="thunderGlen"] #battle-map{left:3.5%;top:max(10px,env(safe-area-inset-top))}
+#story #battle-entry.formal-battle #battle-map{left:3.5%;top:max(10px,env(safe-area-inset-top))}
 .world-cast-tip{
   position:absolute;transform:translate(-50%,-45%);width:3.52cqw;height:25.74cqw;padding-top:2cqw;box-sizing:border-box;
   writing-mode:vertical-rl;text-orientation:upright;text-align:start;font:600 3.33cqw/1 "Microsoft YaHei",sans-serif;
@@ -148,6 +148,16 @@
 #battle-next img{width:16cqw;margin-bottom:-2cqw;pointer-events:none}
 #story #battle-result #battle-next:not([hidden]){
   left:73%;bottom:calc(8.15cqw + env(safe-area-inset-bottom));width:43%;font-size:3.33cqw
+}
+#battle-result .battle-auto-next:not([hidden]){
+  position:absolute;left:50%;bottom:calc(8.15cqw + 52px + env(safe-area-inset-bottom));
+  transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;min-height:30px;
+  padding:0 9px;border:1px solid #98805a;border-radius:6px;background:#232e25;color:#fff4da;
+  font:600 clamp(11px,3cqw,16px)/1.2 system-ui;cursor:pointer
+}
+.battle-auto-next input{margin:0;accent-color:#ebbc71}
+#battle-result:has(.battle-auto-next:not([hidden])) .duel-report{
+  bottom:calc(8.15cqw + 90px + env(safe-area-inset-bottom))
 }
 #story #battle-result[data-outcome] :is(#battle-return,#battle-next){
   min-height:44px;padding:.45em .75em;border:1px solid #98805a;border-radius:6px 14px;

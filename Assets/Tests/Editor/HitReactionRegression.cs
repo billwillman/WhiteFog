@@ -413,7 +413,7 @@ namespace WhiteFog.Tests
             var workbench = EditorWindow.GetWindow<SkillWorkbench>();
             try
             {
-                Check(Field<int>(workbench, "page") == (int)typeof(SkillWorkbench).GetField("HitReactionPage", BindingFlags.Static | BindingFlags.NonPublic).GetRawConstantValue() &&
+                Check(Field<int>(workbench, "page") == SkillWorkbench.HitReactionPage &&
                     Field<HitReactionGraph>(workbench, "reactionGraph") == reaction, "双击受击图路由");
                 foreach (bool graphView in new[] { false, true })
                 {
