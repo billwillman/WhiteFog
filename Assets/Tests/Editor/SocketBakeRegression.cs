@@ -20,7 +20,8 @@ namespace WhiteFog.Tests
         public static void Run()
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("Batch mode required.");
-            var path = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets", "SocketFixture" + Guid.NewGuid().ToString("N")));
+            SkillAnimationClipField.SyncAllBindings(saveImmediately: true);
+            var path = AssetDatabase.GUIDToAssetPath(AssetDatabase.CreateFolder("Assets/Resources", "SocketFixture" + Guid.NewGuid().ToString("N")));
             try
             {
                 string source = RegressionArguments.Get("-regressionSkill");
@@ -36,7 +37,7 @@ namespace WhiteFog.Tests
                     var recorded = n.socketBake.tracks.Single();
                     Require(recorded.samples.Length == 1 && Mathf.Abs(recorded.start - n.WaitTime) < .0001f, "Wrong launch sample time");
                     var sourceMotion = flight.RootSet.Actions.Single(a=>a.Uid==recorded.sourceUid);
-                    var sourceClip = SkillMotion.For(sourceMotion,flight).clip;
+                    var sourceClip = SkillAnimationClipField.Resolve(SkillMotion.For(sourceMotion,flight));
                     var unit = Object.Instantiate(GameSkillPaths.Current.previewHero);
                     try
                     {
@@ -80,7 +81,7 @@ namespace WhiteFog.Tests
                 }
                 AssetDatabase.CreateAsset(clip, path + "/Slash.anim");
                 var motion = SkillWorkbench.AddConfiguredAction(melee.RootSet, "Animation", 0, 0);
-                motion.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = clip };
+                motion.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = SkillAnimationClipField.FromClip(clip) };
                 var window = SkillWorkbench.AddConfiguredAction(melee.RootSet, "BoneHitbox", 0, .1f);
                 window.boneHitbox = new SkillBoneHitbox { seconds = .8f };
                 SkillPrefabField.ConfigureBoneHitbox(window.boneHitbox, rig, rig.GetComponentInChildren<BoxCollider>());
@@ -163,7 +164,7 @@ namespace WhiteFog.Tests
                 EditorApplication.ExitPlaymode();
                 return;
             }
-            const string prefix = "Assets/SocketFixture";
+            const string prefix = "Assets/Resources/SocketFixture";
             if (!path.StartsWith(prefix,StringComparison.Ordinal) || !Guid.TryParseExact(path.Substring(prefix.Length),"N",out _) ||
                 !AssetDatabase.DeleteAsset(path)) result = 1;
             SessionState.EraseString(Session+".cleanup");

@@ -74,8 +74,9 @@ namespace SoftKitty
                 var motion = SkillMotion.For(a, skill as OriginalSkillGraph);
                 if (motion.source == SkillMotion.Source.AnimationClip)
                 {
-                    if (!motion.clip) throw new InvalidOperationException(a.Uid + " 缺少动画片段。");
-                    yield return new BakeSource { action = a, clip = motion.clip, motionClock = !fixedTime };
+                    var directClip = SkillAnimationClipField.Resolve(motion);
+                    if (!directClip) throw new InvalidOperationException(a.Uid + " 缺少动画片段。");
+                    yield return new BakeSource { action = a, clip = directClip, motionClock = !fixedTime };
                     continue;
                 }
                 var runtime = rig.GetComponentInChildren<Animator>(true)?.runtimeAnimatorController;

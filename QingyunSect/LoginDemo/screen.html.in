@@ -183,26 +183,18 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <dialog class="scroll-sheet" id="idle-panel" aria-labelledby="idle-title">
   <header class="diorama-heading"><h2 id="idle-title">匣中洞天 · 乾坤聚灵匣</h2><button class="diorama-close" type="button" aria-label="关闭洞天">×</button></header>
   <div class="diorama-viewport" hidden>
-    <div class="diorama-belt" aria-hidden="true"><i></i><i></i></div>
-    <div class="diorama-mist" aria-hidden="true"></div>
+    <iframe class="diorama-stage-frame" title="洞天三维实景巡山"></iframe>
     <div class="diorama-hud"><strong></strong><span></span><span></span></div>
     <div class="diorama-meter"><img src="ui-art/idle-chest.png" alt=""><span></span></div>
-    <img class="diorama-aura" src="ui-art/compose-array.png" alt="">
-    <div class="diorama-party">
-      <div class="diorama-walker diorama-ally" hidden><img class="diorama-companion" alt=""></div>
-      <div class="diorama-walker diorama-lead">
-        <img class="diorama-echo" src="ui-art/protagonist-standee.png" alt="">
-        <img class="diorama-hero" src="ui-art/protagonist-standee.png" alt="神游巡山的主角">
-      </div>
+    <div class="diorama-pills">
+      <button class="diorama-wisp" type="button" hidden></button>
+      <button class="diorama-stele" type="button" hidden>奇遇玉简</button>
     </div>
-    <div class="diorama-target" aria-hidden="true"></div>
-    <button class="diorama-crystal" type="button" hidden><img src="ui-art/diorama-crystal.png" alt=""><span><i></i><i></i><i></i></span></button>
-    <button class="diorama-wisp" type="button" aria-label="吸收先天紫气灵团" hidden></button>
-    <button class="diorama-stele" type="button" hidden><img src="ui-art/diorama-stele.png" alt=""><span>奇遇机缘 · 点击探查</span></button>
     <div class="diorama-encounter" role="group" aria-label="巡山奇遇" hidden></div>
   </div>
   <section class="diorama-controls" hidden>
     <div class="diorama-biomes" role="group" aria-label="巡山路线"></div>
+    <section class="diorama-specialty" aria-label="境域专精"></section>
     <div class="diorama-loot"></div>
     <div class="diorama-actions">
       <button class="diorama-claim" type="button"></button>
@@ -218,6 +210,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <script src="battle-art/skill-tables.js"></script><script src="battle-art/skill-icons.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
+<script src="secret-realm.js"></script>
 <script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="scroll-sheet.js"></script><script src="partners-panel.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="leisure-rules.js"></script><script src="leisure-panel.js"></script><script src="activity-panel.js"></script><script src="journey-panel.js"></script>
 <script>
 'use strict';

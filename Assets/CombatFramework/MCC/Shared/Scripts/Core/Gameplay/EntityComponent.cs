@@ -187,6 +187,10 @@ namespace SoftKitty
         {
             ClearPendingMotion();
             if (!modelSlot) return;
+            foreach (var clipPlayer in modelSlot.GetComponentsInChildren<SkillClipPlayer>(true))
+            {
+                if (clipPlayer) clipPlayer.StopClip();
+            }
             modelSlot.DisposeSlot();
             modelSlot = null;
             skillAnimator = null;

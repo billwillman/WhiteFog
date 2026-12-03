@@ -597,7 +597,8 @@
   },
   "thunderGlen": {
     "heading": "雷云秘境",
-    "title": "雷云采髓",
+    "title": "云窟寻幽",
+    "scene": "secretCavern",
     "world": 1,
     "player": [
       {
@@ -608,43 +609,43 @@
     ],
     "waves": [
       {
-        "enemyModel": "",
-        "enemySkills": [],
-        "flock": {
-          "name": "雾鸢",
-          "health": 36,
-          "attack": 15,
-          "diveInterval": 4.2,
-          "formation": [
-            {
-              "x": 0,
-              "z": 0,
-              "firstDive": 2.1
-            }
-          ]
-        }
+        "enemyModel": "野狗",
+        "enemySkills": [200121, 200120],
+        "health": 39,
+        "attack": 12
+      },
+      {
+        "enemyModel": "金莲玉兔",
+        "enemySkills": [206260],
+        "health": 43,
+        "attack": 13
+      },
+      {
+        "enemyModel": "野猪王",
+        "enemySkills": [201011, 201010],
+        "health": 68,
+        "attack": 14
+      },
+      {
+        "enemyModel": "独臂木侠",
+        "enemyName": "守窟木侠",
+        "enemySkills": [102412],
+        "health": 95,
+        "attack": 17
       },
       {
         "enemyModel": "野猪王首领",
         "enemyName": "雷云霸主",
         "enemySkills": [],
-        "health": 71,
-        "attack": 17,
+        "health": 140,
+        "attack": 21,
         "slam": {
           "first": 2.7,
           "windup": 1.1,
           "interval": 4.8
         }
       }
-    ],
-    "escort": {
-      "label": "采髓舟",
-      "hp": 50,
-      "shield": 36,
-      "shieldWave": 2,
-      "strikeDamage": 8,
-      "diveDamage": 6
-    }
+    ]
   },
   "idleFerry": {
     "heading": "章节挂机",

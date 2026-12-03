@@ -22,6 +22,7 @@ namespace SoftKitty
             CheckPreloadedConfiguration();
             SkillAudioClipField.CheckBuild();
             SkillPrefabField.CheckBuild();
+            SkillAnimationClipField.CheckBuild();
         }
 
         internal static void CheckPreloadedConfiguration()

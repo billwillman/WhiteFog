@@ -71,6 +71,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 .dialogue{position:absolute;z-index:2;bottom:max(3%,env(safe-area-inset-bottom));left:4%;right:4%}
 .speech{position:relative;z-index:2;padding:4% 4.8% 3%;border:1px solid #a49473;background:linear-gradient(120deg,#fcf4e1fa,#f3e9d1f7 58%,#e5d6baf7);box-shadow:0 4px 20px #30271929;display:grid;gap:1.5cqw}
 #region:not([hidden])~.dialogue{bottom:8.3%}
+main:has(.dialogue:not([hidden])) #idle-casket{opacity:0;pointer-events:none}
 .speaker{margin:0;font-size:clamp(15px,4cqw,41px);font-weight:650;letter-spacing:.12em;color:#823e2c}
 .words{margin:.45em 0 0;font-size:clamp(16px,4.4cqw,44px);line-height:1.6;letter-spacing:.035em}
 #story .advance{cursor:pointer;justify-self:end;min-height:40px;padding:.3em .8em;color:#fff3d8;background:#8d4230;border:1px solid #763723;font-size:clamp(14px,3.5cqw,36px)}
@@ -363,26 +364,18 @@ main:has(:is(#court,#dialogue):not([hidden])):not(:has(#region:not([hidden]))) #
 <dialog class="scroll-sheet" id="idle-panel" aria-labelledby="idle-title">
   <header class="diorama-heading"><h2 id="idle-title">匣中洞天 · 乾坤聚灵匣</h2><button class="diorama-close" type="button" aria-label="关闭洞天">×</button></header>
   <div class="diorama-viewport" hidden>
-    <div class="diorama-belt" aria-hidden="true"><i></i><i></i></div>
-    <div class="diorama-mist" aria-hidden="true"></div>
+    <iframe class="diorama-stage-frame" title="洞天三维实景巡山"></iframe>
     <div class="diorama-hud"><strong></strong><span></span><span></span></div>
     <div class="diorama-meter"><img src="ui-art/idle-chest.png" alt=""><span></span></div>
-    <img class="diorama-aura" src="ui-art/compose-array.png" alt="">
-    <div class="diorama-party">
-      <div class="diorama-walker diorama-ally" hidden><img class="diorama-companion" alt=""></div>
-      <div class="diorama-walker diorama-lead">
-        <img class="diorama-echo" src="ui-art/protagonist-standee.png" alt="">
-        <img class="diorama-hero" src="ui-art/protagonist-standee.png" alt="神游巡山的主角">
-      </div>
+    <div class="diorama-pills">
+      <button class="diorama-wisp" type="button" hidden></button>
+      <button class="diorama-stele" type="button" hidden>奇遇玉简</button>
     </div>
-    <div class="diorama-target" aria-hidden="true"></div>
-    <button class="diorama-crystal" type="button" hidden><img src="ui-art/diorama-crystal.png" alt=""><span><i></i><i></i><i></i></span></button>
-    <button class="diorama-wisp" type="button" aria-label="吸收先天紫气灵团" hidden></button>
-    <button class="diorama-stele" type="button" hidden><img src="ui-art/diorama-stele.png" alt=""><span>奇遇机缘 · 点击探查</span></button>
     <div class="diorama-encounter" role="group" aria-label="巡山奇遇" hidden></div>
   </div>
   <section class="diorama-controls" hidden>
     <div class="diorama-biomes" role="group" aria-label="巡山路线"></div>
+    <section class="diorama-specialty" aria-label="境域专精"></section>
     <div class="diorama-loot"></div>
     <div class="diorama-actions">
       <button class="diorama-claim" type="button"></button>
@@ -398,6 +391,7 @@ main:has(:is(#court,#dialogue):not([hidden])):not(:has(#region:not([hidden]))) #
 <script src="battle-art/skill-tables.js"></script><script src="battle-art/skill-icons.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
+<script src="secret-realm.js"></script>
 <script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="scroll-sheet.js"></script><script src="partners-panel.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="leisure-rules.js"></script><script src="leisure-panel.js"></script><script src="activity-panel.js"></script><script src="journey-panel.js"></script>
 <script>
 'use strict';
@@ -733,12 +727,21 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   const byId = id => document.getElementById(id);
   const scene=byId('battle-entry'),canvas=byId('battle-role'),bar=byId('battle-bar');
   const label=byId('battle-skill'),result=byId('battle-result');
+  const realmReceipt=document.createElement('div');
+  realmReceipt.className='realm-receipt';realmReceipt.hidden=true;
+  result.insertBefore(realmReceipt,byId('battle-return'));
   const controls=byId('battle-controls'),auto=byId('battle-auto');
   let raf=0,mode,plan,age=0,last=null,castIndex=0,active=null,victory=false;
   let previewAutomatic=true, readyAt=0, party=null, nextAutoPoll=0;
   const cooldowns=new Map(),feedback=byId('battle-feedback'),escortStatus=byId('escort-status');
   const challenge=byId('battle-next'),speedButton=byId('battle-speed');
   let battleSpeed=1;
+  let realmCombat=false,realmToken,saveRealm;
+  function bindRealm(token,save){realmToken=token;saveRealm=save;}
+  function retreatRealm(){
+    if(mode!=='thunderGlen'||victory)return false;
+    input('realmRetreat');return true;
+  }
   function setSpeed(rate){
     battleSpeed=rate;speedButton.textContent=rate+'×';
     speedButton.setAttribute('aria-pressed',String(rate===2));
@@ -757,12 +760,13 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   const loseAdvice=result.querySelector('.lose-advice'),loseJumps=result.querySelector('.lose-jumps');
   let remainingShield=0,currentWave=0,canTrain=false;
   function showDiagnosis(total){
-    const escortLost=trainingEvents.has('cargoLost'),timedOut=trainingEvents.has('gateClosed');
+    const escortLost=trainingEvents.has('cargoLost'),escortTimedOut=trainingEvents.has('escortTimeout');
+    const timedOut=escortTimedOut||trainingEvents.has('gateClosed');
     const shielded=remainingShield>0;
     const support=escortLost||(party.waves[currentWave]?.flock&&!trainingEvents.has('intercept'));
     loseAdvice.textContent=escortLost?'护送目标已失守，先补足同行护持与拦截。':
       shielded?'敌方云盾尚有余量，照隙镜与破盾武学可加快破盾。':
-      timedOut?'未能在合阵前取胜，可合书升重来提高输出。':
+      timedOut?(escortTimedOut?'护送时间已到，可合书升重来提高输出。':'未能在合阵前取胜，可合书升重来提高输出。'):
       !total?'本场尚未打出武学伤害，先装配可出战功法。':
       support?'雾鸢俯冲频繁，指点同行可分担战场压力。':
       '主角气血耗尽，可破境温养提升气血与攻击。';
@@ -775,6 +779,49 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
       button.type='button';button.textContent=label;button.onclick=()=>onProgressionJump(destination);
       return button;
     }));
+  }
+  function setChallengeLabel(text='挑战下一关'){
+    challenge.lastChild.nodeValue=text;
+  }
+  async function finishRealm({safe,kept,lost,grand}){
+    if(victory)return;
+    victory=true;feedback.hidden=speedButton.hidden=controls.hidden=true;board.close();
+    scene.classList.add('settled');
+    result.dataset.outcome=safe?'win':'lose';
+    result.querySelector('h2').textContent=safe?'满载归宗':'雷雾强遁';
+    const returnButton=byId('battle-return'),version=requestVersion;
+    realmReceipt.textContent='正在登记行囊…';realmReceipt.hidden=result.hidden=false;
+    returnButton.disabled=true;
+    const summary=document.createElement('p');
+    summary.className='realm-receipt-summary';
+    summary.textContent=safe?(grand?'镇渊秘藏 · 全数带出':'行囊全数带出'):'遗失 60% · 保底抢回 40%';
+    function section(title,bag){
+      const block=document.createElement('section'),heading=document.createElement('h3'),list=document.createElement('ul');
+      heading.textContent=title;
+      const rows=realmLootRows(bag);
+      for(const {name,quality} of rows.length?rows:[{name:'无'}]){
+        const li=document.createElement('li');li.textContent=name;
+        if(quality)li.dataset.quality=quality;
+        list.append(li);
+      }
+      block.append(heading,list);return block;
+    }
+    try{
+      await saveRealm({...kept,token:realmToken});
+      if(version!==requestVersion)return;
+      realmReceipt.replaceChildren(summary,section(safe?'带出行囊':'抢回四成',kept));
+      if(!safe)realmReceipt.append(section('遗落雷窟',lost));
+    }catch(error){
+      if(version!==requestVersion)return;
+      realmReceipt.textContent='行囊登记失败 · '+error.message;
+      const retry=document.createElement('button');
+      retry.type='button';retry.textContent='重试登记';
+      retry.onclick=()=>{victory=false;finishRealm({safe,kept,lost,grand});};
+      realmReceipt.append(retry);
+      retry.focus({preventScroll:true});return;
+    }
+    returnButton.disabled=false;
+    returnButton.focus({preventScroll:true});
   }
   async function finishBattle(won){
     if(!party||victory)return;
@@ -807,14 +854,24 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     try{
       reward=onResult?.(won);
       if(reward?.then){
-        returnButton.disabled=mapButton.disabled=true;
+        returnButton.disabled=mapButton.disabled=challenge.disabled=true;
         trainingReport.textContent='正在登记结算…';
         trainingReport.hidden=report.hidden=false;
         reward=await reward;
       }
     }catch(error){reward='结算未保存 · '+error.message;}
     if(version!==requestVersion)return;
-    returnButton.disabled=mapButton.disabled=false;
+    returnButton.disabled=mapButton.disabled=challenge.disabled=false;
+    if(reward&&typeof reward==='object'){
+      const {nextLabel,onNext}=reward;
+      reward=reward.reward;
+      if(won&&onNext){
+        setChallengeLabel(nextLabel);
+        challenge.onclick=onNext;
+        result.insertBefore(challenge,returnButton);
+        challenge.hidden=false;
+      }
+    }
     trainingReport.textContent=[reward,...trainingEvents.values()].filter(Boolean).join('\n');
     trainingReport.hidden=!trainingReport.textContent;
     if(!won)showDiagnosis(total);
@@ -913,11 +970,18 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
           remainingShield=shield;
           const route=trainingRules.paths[path]?.name;
           const ward=shield>0?'云盾 '+Number(shield.toFixed(1)):shieldOpened?'云盾已破':'';
-          const deadline=remaining==null?'':'距合阵 '+remaining+' 秒';
-          escortStatus.textContent=[summary??label+' '+hp+'/'+maxHp,route,ward,deadline].filter(Boolean).join(' · ');
+          const deadline=remaining==null?'':summary?remaining+'秒':'距合阵 '+remaining+' 秒';
+          escortStatus.textContent=(summary?[summary,deadline]:[label+' '+hp+'/'+maxHp,route,ward,deadline]).filter(Boolean).join(' · ');
           escortStatus.hidden=false;
         }
         if(mode&&data.data.kind==='battleEnd')finishBattle(data.data.winner==='player');
+        if(mode==='thunderGlen'&&data.data.kind==='realmPhase'){
+          realmCombat=data.data.combat;
+          if(realmCombat){active=null;cooldowns.clear();nextAutoPoll=age+.25;}
+        }
+        if(mode==='thunderGlen'&&data.data.kind==='realmEnd'&&!victory){
+          finishRealm(data.data);
+        }
         if(party&&mode&&data.data.kind==='training'){
           const event=data.data;
           trainingEvents.set(event.key,event.text);
@@ -990,7 +1054,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   function tick(now){
     if(last!==null&&!document.hidden)age+=Math.min(.1,(now-last)/1000)*battleSpeed;
     last=document.hidden?null:now;
-    if(party&&!victory&&age>=nextAutoPoll&&(!active||age>=active.time+sourceMoves[active.key].seconds)){
+    if(party&&!victory&&(mode!=='thunderGlen'||realmCombat)&&age>=nextAutoPoll&&(!active||age>=active.time+sourceMoves[active.key].seconds)){
       const key=plan.slots.find(k=>k&&age>=(cooldowns.get(k)||0));
       if(key)cast(key,age);
       nextAutoPoll=age+.15;
@@ -1014,6 +1078,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     raf=requestAnimationFrame(tick);
   }
   function stop(){
+    realmCombat=false;realmToken=null;saveRealm=null;
     challenge.hidden=true;challenge.onclick=null;
     board.close();
     cancelAnimationFrame(raf);scene.hidden=true;controls.hidden=true;last=null;
@@ -1052,7 +1117,9 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   function show(which,skillKey,{onResult:settle,farm,returnLabel}={}){
     onResult=settle;
     scene.insertBefore(challenge,result);
+    setChallengeLabel();
     challenge.hidden=!farm?.challengeNext;
+    challenge.disabled=false;
     challenge.onclick=farm?.challengeNext??null;
     cancelAnimationFrame(raf);last=null;mode=which;
     const single=mode==='skills' && sourceMoves[skillKey];
@@ -1063,10 +1130,13 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     age=0;castIndex=0;active=null;victory=false;cooldowns.clear();nextAutoPoll=.25;feedbackUntil=0;feedback.hidden=true;defeated=false;previewAutomatic=true;readyAt=0;
     setSpeed(1);speedButton.hidden=!party;
     trainingEvents.clear();trainingReport.hidden=true;escortStatus.hidden=true;
+    realmReceipt.hidden=true;
     damageBySkill.clear();remainingShield=0;currentWave=0;loseJumps.replaceChildren();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
     byId('battle-return').textContent=returnLabel??(mode==='pathTrial'?'返回试修':party?.practice?'返回修行':party&&!farm?'点击继续':'回到舆图');
     byId('battle-return').disabled=byId('battle-map').disabled=false;
     byId('battle-map').textContent=returnLabel?'‹ '+returnLabel.replace(/^返回/,''):party?.practice?'‹ 修行':'‹ 舆图';
+    if(which==='thunderGlen')byId('battle-map').setAttribute('aria-label','强退秘境');
+    else byId('battle-map').removeAttribute('aria-label');
     scene.dataset.encounter=mode;scene.classList.toggle('formal-battle',!!party);byId('skill-records').hidden=mode!=='skills';updateControls();
     result.hidden=label.hidden=true;scene.hidden=false;
     scene.querySelector('.court-chapter small').textContent=party?.heading??'功法试放';
@@ -1088,7 +1158,10 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     if(!frame?.isConnected)throw Error('云端战场已断开，请重试。');
     input('speed');input('begin');raf=requestAnimationFrame(tick);
   }
-  return {prepare,show,stage,start,stop,keyForMove};
+  window.addEventListener('keydown',event=>{
+    if(mode==='thunderGlen'&&!victory&&!event.repeat&&event.key.toLowerCase()==='k')input('realmBag');
+  });
+  return {prepare,show,stage,start,stop,keyForMove,bindRealm,retreatRealm};
 }
 
 const firstChapter=(()=>{
@@ -1176,6 +1249,7 @@ const firstChapter=(()=>{
   }catch(_){}
   function save(){if(!isolated)try{localStorage.setItem(storeKey,JSON.stringify({progress,line,ferryLine,sceneLine,firstClears}));}catch(_){}}
   const dialogue=createDialogue($('dialogue'),$('dialogue-template'),art.portraits,art.portraitsExtra);
+  trainingRules.addHerbBeastEncounter(battleParties);
   const battle=makeBattleEntry(assets.battle,(snapshot,trial)=>training.recordTrial({
     label:snapshot.baseline?'初始对照':'当前修行',attack:snapshot.attack,...trial
   }),destination=>returnFromBattle(null,destination));
@@ -1348,12 +1422,16 @@ const firstChapter=(()=>{
     const towerFloors=Object.keys(trainingRules.activities).filter(id=>/^tower\d+$/.test(id));
     const duties=Object.entries(trainingRules.activities).map(([id,entry])=>{
       const status=trainingRules.activityStatus(state,id),floor=towerFloors.indexOf(id);
+      const remaining=id==='thunderGlen'?trainingRules.realmRemaining(state):null;
       const group=entry.group??(floor!==-1?'tower':entry.stage?'duties':'realm');
       return {key:id,group,state:status,title:id==='marrowEscort'?entry.title+' · 第 '+state.escortLevel+' 阶':entry.title,
         floor:floor!==-1?entry.title.split(' · ').at(-1):null,floorNumber:floor+1,
-        detail:status==='locked'?entry.requirement:entry.detail,
-        reward:trainingRules.rewardItems(id==='marrowEscort'?trainingRules.escortReward(state.escortLevel):entry.reward),
-        label:status==='pending'?(group==='tower'?'领取本层奖励':'交差领赏'):
+        detail:status==='locked'&&remaining===null?entry.requirement:entry.detail,
+        stamp:remaining!==null?'今日剩余探索：'+remaining+' / 3 次':null,
+        requirement:remaining!==null&&status==='locked'?entry.requirement:null,
+        reward:trainingRules.rewardItems(id==='marrowEscort'?trainingRules.escortReward(state.escortLevel):
+          remaining!==null?trainingRules.realmReward(entry.reward):entry.reward),
+        label:status==='locked'?(entry.requirement||'暂未开放').replace(/。$/,''):remaining!==null?(remaining?'进入雷窟（余 '+remaining+'/3 次）':'今日探索已满'):status==='pending'?(group==='tower'?'领取本层奖励':'交差领赏'):
           group==='duties'?'接差并前往':group==='tower'?'挑战本层':'开始挑战',
         action:status==='pending'?id:null,run:status==='available'?()=>startDuty(id,entry):null};
     });
@@ -1369,11 +1447,28 @@ const firstChapter=(()=>{
     ];
   }
   function startDuty(id,entry){
+    if(id==='thunderGlen'){
+      openBattle(id,()=>battle.show(id,null,{returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
+      return;
+    }
     const stage=entry.stage&&battleStages.find(candidate=>candidate.stageId===entry.stage);
     const encounter=entry.encounter??replayEncounter(stage);
     if(!encounter){activities.open({resume:true});return;}
     const settle=async won=>{
       if(!won)return '本次未完成差事，可返回活动重试。';
+      if(/^tower\d+$/.test(id)){
+        let state=await trainingAccess('finishActivity',id);
+        if(trainingRules.activityStatus(state,id)==='pending'){
+          state=await trainingAccess('claimActivity',id);
+          updateMap(state);
+        }
+        const reward=state.activityReceipt?'首通奖励已入囊 · '+trainingRules.rewardText(state.activityReceipt):'本层首通奖励已登记。';
+        const nextId='tower'+(Number(id.slice(5))+1),nextEntry=trainingRules.activities[nextId];
+        if(nextEntry&&trainingRules.activityStatus(state,nextId)==='available'){
+          return {reward,nextLabel:'挑战下一层',onNext:()=>startDuty(nextId,nextEntry)};
+        }
+        return reward;
+      }
       const state=await trainingAccess('finishActivity',id);
       return state.activityReceipt?'差事已完成，返回活动交差领赏。':'此差事的奖励已登记。';
     };
@@ -1582,6 +1677,7 @@ const firstChapter=(()=>{
   function returnFromBattle(event,destination){
     if(enteringBattle)return;
     const encounter=$('battle-entry').dataset.encounter,previousPanel=returnPanel;
+    if(encounter==='thunderGlen'&&battle.retreatRealm())return;
     map();
     if(destination==='compose'){loadout.open('compose');return;}
     if(destination==='partners'){partners.open();return;}
@@ -1648,6 +1744,12 @@ const firstChapter=(()=>{
       if(onReady)onReady();else battle.show(encounter,key,{returnLabel:panel==='loadout'?'返回功法':undefined});
       await battle.stage();
       await entrance.reveal();
+      if(encounter==='thunderGlen'){
+        const state=await trainingAccess('enterSecretRealm');
+        battle.bindRealm(state.martial.receipt,async receipt=>{
+          updateMap(await trainingAccess('settleRealmRun',receipt));
+        });
+      }
       battle.start();
       returnPanel=panel;
       restore();
@@ -1663,7 +1765,18 @@ const firstChapter=(()=>{
   }
   const loadout=makeLoadoutPanel(trainingAccess,skill=>
     openBattle('skills',undefined,false,false,undefined,{panel:'loadout',skill}));
-  const idlePanel=makeIdleDiorama(trainingAccess,updateMap,tier=>{
+  const idlePanel=makeIdleDiorama(trainingAccess,updateMap,(tier,challenge)=>{
+    if(challenge){
+      openBattle('herbBoss',()=>battle.show('herbBoss',null,{returnLabel:'返回匣中洞天',onResult:async won=>{
+        if(!won)return '护药灵兽仍守着秘谷灵株，可回洞天再战。';
+        const saved=await trainingAccess('finishHerbBeast',challenge.id);
+        updateMap(saved);
+        const receipt='夺得灵株 · '+trainingRules.rewardText(saved.martial.receipt);
+        setTimeout(()=>{map();idlePanel.open(receipt);},0);
+        return receipt;
+      }}),false,false,undefined,{panel:'idle'});
+      return;
+    }
     const encounter=tier.encounter??tier.routeEncounters?.[firstClears[tier.stage]?.route];
     if(encounter)openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回匣中洞天'}),false,false,undefined,{panel:'idle'});
     else idlePanel.open();

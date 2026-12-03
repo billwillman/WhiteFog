@@ -34,7 +34,7 @@ namespace SoftKitty
         }
 
         Binding Match(GraphObject graph) => bindings?.FirstOrDefault(b=>b.graph==graph && b.authoredClip &&
-            graph.RootSet.Actions.Any(n=>SkillMotion.UsesBinding(n) && n.motion?.clip==b.authoredClip));
+            graph.RootSet.Actions.Any(n=>SkillMotion.UsesBinding(n) && SkillAnimationClipField.Resolve(SkillMotion.For(n, graph as OriginalSkillGraph))==b.authoredClip));
 
         static AssetBundle resident;
         static TextAsset residentSource;
@@ -89,9 +89,13 @@ namespace SoftKitty
             trial=Instantiate(graph);
             trial.hideFlags=HideFlags.DontSave;
             trial.name=graph.name;
-            if (trial.castMotion==binding.authoredClip) trial.castMotion=clip;
+            if (SkillAnimationClipField.ResolveCastMotion(trial, out _, out _)==binding.authoredClip) trial.transientCastMotion=clip;
             foreach (var action in trial.RootSet.Actions)
-                if (SkillMotion.UsesBinding(action) && action.motion?.clip==binding.authoredClip) action.motion.clip=clip;
+                if (SkillMotion.UsesBinding(action) && SkillAnimationClipField.Resolve(SkillMotion.For(action, trial))==binding.authoredClip)
+                {
+                    action.motion ??= SkillMotion.For(action, trial);
+                    action.motion.transientClip=clip;
+                }
             trial.InvalidateCompiledGraph();
             actor=animator;
             previousAvatar=actor.avatar;

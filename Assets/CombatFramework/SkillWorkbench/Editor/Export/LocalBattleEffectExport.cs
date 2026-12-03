@@ -142,7 +142,7 @@ public static class LocalBattleEffectExport
         {
             var motion = graph.RootSet.Actions.Where(a => a.ClassName == "Animation" && a.WaitTime <= action.WaitTime)
                 .OrderByDescending(a => a.WaitTime).FirstOrDefault();
-            clip = motion == null ? null : SkillMotion.For(motion, graph).clip;
+            clip = motion == null ? null : SkillAnimationClipField.Resolve(SkillMotion.For(motion, graph));
             var enemyPrefab = SkillPrefabField.Resolve(graph.previewEnemyBinding);
             var rig = GameSkillPaths.Current.actorBakes.FirstOrDefault(r => r.opponent == graph.previewAsOpponent &&
                 (!r.opponent || r.model == enemyPrefab));

@@ -87,7 +87,7 @@ public static class LocalBattleActorExport
                     weapons.Add(UnityEngine.Object.Instantiate(rig.weapon, bones.Single(b => b.name == bone), false));
             var clips = (rig.animations ?? Array.Empty<AnimationClip>()).Where(clip => clip)
                 .Concat(skills.SelectMany(graph => graph.RootSet.Actions.Where(action => action.ClassName == "Animation")
-                    .Select(action => SoftKitty.SkillMotion.For(action, graph).clip)).Where(clip => clip)).Distinct();
+                    .Select(action => SkillAnimationClipField.Resolve(SoftKitty.SkillMotion.For(action, graph)))).Where(clip => clip)).Distinct();
             WriteRig(root, hero, anchors, weapons, clips, rig.binding, 24, folder, files);
         } finally { UnityEngine.Object.DestroyImmediate(root); }
     }

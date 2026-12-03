@@ -79,6 +79,9 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice,openP
   }
   function renderEquipment(items,s){
     const rules=trainingRules,{gearSlots,gearQuality,spiritAffixes}=rules;
+    const visibleSlots=Object.entries(gearSlots).filter(([id,slot])=>
+      !slot.realmDrop||s.gearEquipped[id]||s.gearBag.some(item=>item.slot===id));
+    if(!visibleSlots.some(([id])=>id===gearPick))gearPick='weapon';
     const selected=gearSlots[gearPick];
     const treasure=s.mirrorEquipped&&items.some(item=>item.id==='mirror');
     const treasureName=s.dualTreasure?'混元镇海镜':treasure?'照隙镜':'定风珠';
@@ -86,9 +89,9 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice,openP
     const total=element('p','gear-totals','神兵总加成 · 气血 +'+gear.hp+' · 攻击 +'+(gear.attack+2*s.swordRank)+
       ' · 破盾 +'+(stats.rune+stats.mirror)+' · 减伤 +'+gear.directReduction);
     const hero=element('div','gear-showcase');
-    hero.setAttribute('role','group');hero.setAttribute('aria-label','六个装备槽位');
+    hero.setAttribute('role','group');hero.setAttribute('aria-label','装备槽位');
     hero.append(picture('ui-art/protagonist-standee.png','gear-standee'));
-    for(const [id,slot] of Object.entries(gearSlots)){
+    for(const [id,slot] of visibleSlots){
       const equipped=s.gearEquipped[id],level=s.gearGrowth[id]?.level??0;
       const name=id==='treasure'?treasureName:slot.name;
       const tile=button('',()=>{
@@ -119,7 +122,9 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice,openP
       rune:'提高破盾。佩戴照隙镜时，追加到开盾削减。其余情况下在首击云盾时生效。',
       treasure:'提高破盾。温养定风珠或照隙镜可增强各自的传承效果。',
       pendant:'提高攻击，强化至一定等级可加快吐纳并增加每份挂机修为。',
-      boots:'提高气血上限并缩短受冲击后的恢复时间。'
+      boots:'提高气血上限并缩短受冲击后的恢复时间。',
+      ring:'提高攻击，从雷云秘境带回。',
+      helm:'提高气血上限，从雷云秘境带回。'
     };
     const spendButton=(label,key,pick,cost)=>action(label+' · '+rules.costText(cost),key,pick,!rules.canPay(s,cost));
     const selection=element('h4','workbench-selection',selected.label+' · '+(gearPick==='treasure'?treasureName:selected.name));

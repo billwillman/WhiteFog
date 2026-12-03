@@ -56,19 +56,14 @@ namespace SoftKitty
             if (binding.source == SkillMotion.Source.AnimationClip)
             {
                 if (!string.IsNullOrEmpty(binding.state)) EditorGUILayout.LabelField("已存 Animator State", binding.StatePath + "（状态模式生效）");
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    var clip = (AnimationClip)SkillFieldHelp.ObjectField("Animation Clip", binding.clip, typeof(AnimationClip), false, "直接播放的动画片段。请选择可供 Animator 使用的非 Legacy 片段。");
-                    if (clip != binding.clip) Change(() => { binding.clip = clip; action.motion = binding; });
-                    if (clip && GUILayout.Button("定位动画", GUILayout.Width(80))) LocateMotion(clip);
-                }
+                SkillAnimationClipField.DrawMotionClip("Animation Clip", action, binding, Change);
                 DrawMotionResult(MotionTimeline(action));
-                if (binding.clip && binding.clip.legacy) EditorGUILayout.HelpBox("请选择供 Animator 播放的非 Legacy 动画。", MessageType.Warning);
                 return;
             }
 
             var runtime = MotionController(skill, action);
-            if (binding.clip) EditorGUILayout.LabelField("已存 Animation Clip", binding.clip.name + "（片段模式生效）");
+            string savedClipName = SkillAnimationClipField.NameOf(binding);
+            if (!string.IsNullOrEmpty(savedClipName)) EditorGUILayout.LabelField("已存 Animation Clip", savedClipName + "（片段模式生效）");
             var picked = (RuntimeAnimatorController)SkillFieldHelp.ObjectField(
                 "参考 Controller", runtime, typeof(RuntimeAnimatorController), false, "用于列出状态。播放时使用所连角色自己的 Animator。");
             if (picked != runtime) motionBrowserController = picked;

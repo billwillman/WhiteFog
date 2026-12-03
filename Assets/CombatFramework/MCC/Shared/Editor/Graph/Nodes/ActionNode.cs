@@ -109,6 +109,7 @@ namespace SoftKitty
         {
             if (uid == "stage" && SkillProjectile.IsLaunch(m_data)) m_data.requiresProjectileSnap = true;
             if ((uid == "stage" || uid == "cue") && m_data.ClassName == "OriginalSkillVisual" ||
+                uid == "AnimType" && m_data.ClassName == "Animation" ||
                 uid == "style" && (m_data.ClassName == "SkillImpact" || m_data.ClassName == "FormulaImpact"))
             {
                 RefreshProjectilePort();
@@ -221,6 +222,7 @@ namespace SoftKitty
                 aim.style.width = 250;
                 extensionContainer.Add(aim);
             }
+            extensionContainer.Q<IMGUIContainer>("motionSummary")?.RemoveFromHierarchy();
             extensionContainer.Q<VisualElement>("formulaLinks")?.RemoveFromHierarchy();
             if (SkillWorkbench.IsSourceTime(m_data))
             {
@@ -229,6 +231,23 @@ namespace SoftKitty
                 help.style.whiteSpace = WhiteSpace.Normal;
                 extensionContainer.Add(help);
                 return;
+            }
+            if (SkillMotion.UsesBinding(m_data))
+            {
+                var motionGui = new IMGUIContainer(() =>
+                {
+                    using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
+                        SkillAnimationClipField.DrawNodeMotionSummary(m_data, mainDataObject, write =>
+                        {
+                            Undo.RegisterCompleteObjectUndo(mainDataObject, "修改动作片段");
+                            write();
+                            mainDataObject.InvalidateCompiledGraph();
+                            EditorUtility.SetDirty(mainDataObject);
+                            if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
+                        });
+                }) { name = "motionSummary" };
+                motionGui.style.width = 250;
+                extensionContainer.Add(motionGui);
             }
             if (m_data.ClassName == "BoneHitbox" || m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || SkillPresentationTargets.Input(m_data) >= 0)
             {

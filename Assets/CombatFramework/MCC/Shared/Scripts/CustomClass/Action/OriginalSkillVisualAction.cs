@@ -206,8 +206,9 @@ namespace SoftKitty
                 var binding = motion;
                 if (binding == null)
                 {
-                    var clip = graph ? graph.castMotion : null;
-                    if (legacyMotion == null || !ReferenceEquals(legacyMotion.clip, clip))
+                    if (legacyMotion == null ||
+                        !SkillAnimationClipBinding.Same(legacyMotion.clipBinding, graph ? graph.castMotionBinding : null) ||
+                        !ReferenceEquals(legacyMotion.transientClip, graph ? graph.transientCastMotion : null))
                         legacyMotion = SkillMotion.For(this, graph);
                     binding = legacyMotion;
                 }

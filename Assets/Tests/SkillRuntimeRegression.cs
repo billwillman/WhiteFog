@@ -18,7 +18,12 @@ namespace WhiteFog.Tests
     {
         public OriginalSkillGraph skill;
         public OriginalSkillGraph meleeSkill;
-        public AnimationClip slashClip;
+        public string meleeClipAPath;
+        public string meleeClipAGuid;
+        public float meleeClipALength;
+        public string meleeClipBPath;
+        public string meleeClipBGuid;
+        public float meleeClipBLength;
         public string modelRigPath;
         public string modelRigGuid;
         public GameObject legacyLoaderPrefab;
@@ -90,6 +95,13 @@ namespace WhiteFog.Tests
                 {
                     await CheckPresentationResidue(SkillPresentationLoadMode.Sync);
                     await CheckPresentationResidue(SkillPresentationLoadMode.Async);
+                }
+
+                // 4b) Dedicated AnimationClip Sync/Async playback, catch-up, late skip, override & RefCount==0 suite
+                if (!string.IsNullOrEmpty(meleeClipAPath) && !string.IsNullOrEmpty(meleeClipBPath))
+                {
+                    await CheckAnimationClipDualModeAndRefCount(SkillPresentationLoadMode.Sync);
+                    await CheckAnimationClipDualModeAndRefCount(SkillPresentationLoadMode.Async);
                 }
 
                 // 5) Hardening verification (PreloadedAssets, SkillPreviewResources state, late sound seek + pause + OnDestroy, model timeout + motion/flash catch-up, AssetLoader.LoadObjectAsync fail)
@@ -949,6 +961,7 @@ namespace WhiteFog.Tests
                             Require(!failLoader.LoadFontAsync(badPath, uiText), "Expected UIText font async fail");
                             Require(!failLoader.LoadPrefabAsync(badPath, dummyCustom), "Expected Prefab async fail");
                             Require(!failLoader.LoadAudioClipAsync(badPath, dummyCustom), "Expected AudioClip async fail");
+                            Require(!failLoader.LoadAnimationClipAsync(badPath, dummyCustom), "Expected AnimationClip async fail");
                             Require(!failLoader.LoadScriptObjectAsync(badPath, dummyCustom), "Expected ScriptObject async fail");
                             Require(!failLoader.LoadAniControllerAsync(badPath, anim), "Expected AnimatorController async fail");
                             if (string.IsNullOrEmpty(badPath))
@@ -1049,6 +1062,258 @@ namespace WhiteFog.Tests
             var cache = FindPrefabCache(projectPath);
             if (cache != null && cache.RefCount != 0)
                 throw new InvalidOperationException($"{detail} (actual RefCount={cache.RefCount})");
+        }
+
+        private static AssetCache FindAnimationClipCache(string projectPath)
+        {
+            const string prefix = "Assets/Resources/";
+            string key = System.IO.Path.ChangeExtension(projectPath.Substring(prefix.Length), null);
+            var clip = Resources.Load<AnimationClip>(key);
+            return clip ? AssetCacheManager.Instance.FindOrgObjCache(clip) : null;
+        }
+
+        private static void RequireClipRefZero(string projectPath, string detail)
+        {
+            var cache = FindAnimationClipCache(projectPath);
+            if (cache != null && cache.RefCount != 0)
+                throw new InvalidOperationException($"{detail} (actual RefCount={cache.RefCount})");
+        }
+
+        private async Task CheckAnimationClipDualModeAndRefCount(SkillPresentationLoadMode mode)
+        {
+            var main = SceneManager.GetActiveScene();
+            var battle = SceneManager.CreateScene("AnimClipRefSuite_" + mode);
+            SceneManager.SetActiveScene(battle);
+            GameSkillPaths.SetPresentationLoadModeOverride(mode);
+            try
+            {
+                AssetCacheManager.Instance.ClearUnUsed();
+                SkillClipPlayer.ResetDiagnostics();
+
+                var bindingA = new SkillAnimationClipBinding
+                {
+                    path = meleeClipAPath,
+                    guid = meleeClipAGuid,
+                    clipLength = meleeClipALength > 0f ? meleeClipALength : 0.3f,
+                    isLooping = false,
+                    frameRate = 60f
+                };
+                var bindingB = new SkillAnimationClipBinding
+                {
+                    path = meleeClipBPath,
+                    guid = meleeClipBGuid,
+                    clipLength = meleeClipBLength > 0f ? meleeClipBLength : 0.8f,
+                    isLooping = false,
+                    frameRate = 60f
+                };
+                var motionA = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = bindingA };
+                var motionB = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = bindingB };
+
+                var actor1 = CreateActor(battle, casterUid, 0f, withAnimator: true);
+                var actor2 = CreateActor(battle, targetUid, 3f, withAnimator: true);
+                await Until(() => actor1.mData?.RuntimeId > 0 && actor2.mData?.RuntimeId > 0,
+                    $"[{mode}] AnimClipRefSuite actors did not register.");
+
+                GraphRuntimeState MakeCast(EntityComponent caster)
+                {
+                    var root = new GraphRuntimeState();
+                    root.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
+                    root.RootState.DynamicVariableDic = new Dictionary<string, float>();
+                    return root.ForCast(caster.mData);
+                }
+
+                // Vector 1: Normal playback -> active RefCount == 1 -> natural completion -> RefCount == 0
+                {
+                    var cast1 = MakeCast(actor1);
+                    Require(actor1.PlaySkillMotion(motionA, cast1, out string err1) && err1 == null,
+                        $"[{mode}] PlaySkillMotion(motionA) failed: {err1}");
+                    var player1 = actor1.SkillAnimator.GetComponent<SkillClipPlayer>();
+                    Require(player1 != null, $"[{mode}] Missing SkillClipPlayer on actor1.");
+
+                    if (mode == SkillPresentationLoadMode.Sync)
+                    {
+                        Require(!player1.IsLoadingClip && player1.enabled,
+                            "[Sync] Expected immediate Playing state.");
+                    }
+                    else
+                    {
+                        await Until(() => !player1.IsLoadingClip && player1.enabled,
+                            "[Async] ClipA did not enter Playing state.");
+                    }
+
+                    Require((FindAnimationClipCache(meleeClipAPath)?.RefCount ?? 0) == 1,
+                        $"[{mode}] Expected active ClipA RefCount == 1 while playing, got {FindAnimationClipCache(meleeClipAPath)?.RefCount ?? 0}.");
+                    Require(LoaderEntryCount(actor1.ResourceLoader) == 1,
+                        $"[{mode}] Expected 1 m_ResMap entry on actor1 while ClipA plays.");
+
+                    await Until(() => !player1.enabled, $"[{mode}] ClipA did not finish naturally.");
+                    Require(LoaderEntryCount(actor1.ResourceLoader) == 0 && PendingAsyncTargetCount() == 0,
+                        $"[{mode}] actor1 retained m_ResMap or pending async target after natural completion.");
+                    RequireClipRefZero(meleeClipAPath, $"[{mode}] ClipA leaked RefCount after natural completion");
+                }
+
+                // Vector 2: Mid-play InterruptCast -> immediate StopClip -> RefCount == 0
+                {
+                    var cast2 = MakeCast(actor1);
+                    Require(actor1.PlaySkillMotion(motionB, cast2, out _), $"[{mode}] PlaySkillMotion(motionB) failed.");
+                    var player1 = actor1.SkillAnimator.GetComponent<SkillClipPlayer>();
+                    await Until(() => !player1.IsLoadingClip && player1.enabled,
+                        $"[{mode}] ClipB did not enter Playing state before interrupt.");
+                    Require((FindAnimationClipCache(meleeClipBPath)?.RefCount ?? 0) == 1,
+                        $"[{mode}] Expected ClipB RefCount == 1 before interrupt.");
+
+                    actor1.InterruptCast();
+                    await Until(() => !player1.enabled && PendingAsyncTargetCount() == 0,
+                        $"[{mode}] ClipB did not stop after InterruptCast.");
+                    Require(LoaderEntryCount(actor1.ResourceLoader) == 0,
+                        $"[{mode}] actor1 retained m_ResMap entry after InterruptCast.");
+                    RequireClipRefZero(meleeClipBPath, $"[{mode}] ClipB leaked RefCount after InterruptCast");
+                }
+
+                // Vector 3: Concurrent multi-actor playback of same clip (RefCount 0 -> 2 -> 1 -> 0)
+                {
+                    var castA = MakeCast(actor1);
+                    var castB = MakeCast(actor2);
+                    Require(actor1.PlaySkillMotion(motionB, castA, out _) && actor2.PlaySkillMotion(motionB, castB, out _),
+                        $"[{mode}] Concurrent PlaySkillMotion(motionB) failed.");
+                    var p1 = actor1.SkillAnimator.GetComponent<SkillClipPlayer>();
+                    var p2 = actor2.SkillAnimator.GetComponent<SkillClipPlayer>();
+                    await Until(() => !p1.IsLoadingClip && p1.enabled && !p2.IsLoadingClip && p2.enabled,
+                        $"[{mode}] Concurrent ClipB players did not both enter Playing state.");
+
+                    Require((FindAnimationClipCache(meleeClipBPath)?.RefCount ?? 0) == 2,
+                        $"[{mode}] Expected shared ClipB RefCount == 2 across two actors, got {FindAnimationClipCache(meleeClipBPath)?.RefCount ?? 0}.");
+
+                    actor1.InterruptCast();
+                    await Until(() => !p1.enabled, $"[{mode}] actor1 ClipB did not stop on interrupt.");
+                    Require(p2.enabled && (FindAnimationClipCache(meleeClipBPath)?.RefCount ?? 0) == 1,
+                        $"[{mode}] Expected shared ClipB RefCount == 1 while actor2 continues playing, got {FindAnimationClipCache(meleeClipBPath)?.RefCount ?? 0}.");
+
+                    await Until(() => !p2.enabled, $"[{mode}] actor2 ClipB did not finish naturally.");
+                    Require(LoaderEntryCount(actor1.ResourceLoader) == 0 && LoaderEntryCount(actor2.ResourceLoader) == 0,
+                        $"[{mode}] Loader m_ResMap non-empty after concurrent ClipB finished.");
+                    RequireClipRefZero(meleeClipBPath, $"[{mode}] Shared ClipB leaked RefCount after both actors finished");
+                }
+
+                // Vector 4: InitialTime catch-up seek + Pre-expired skip
+                {
+                    Require(bindingB.TryGetAddress(out string addrB), "Missing runtime address for ClipB.");
+                    var p1 = actor1.SkillAnimator.GetComponent<SkillClipPlayer>();
+                    var seekCast = MakeCast(actor1);
+                    Require(p1.PlayAddress(actor1.SkillAnimator, actor1.ResourceLoader, addrB, seekCast, initialTime: 0.35d),
+                        $"[{mode}] PlayAddress with initialTime=0.35s failed.");
+                    await Until(() => !p1.IsLoadingClip && p1.enabled,
+                        $"[{mode}] Seeked ClipB did not enter Playing state.");
+                    Require(p1.CurrentTime >= 0.33d,
+                        $"[{mode}] Expected ClipB CurrentTime >= 0.33s after catch-up, got {p1.CurrentTime:0.000}s.");
+                    await Until(() => !p1.enabled, $"[{mode}] Seeked ClipB did not finish.");
+                    RequireClipRefZero(meleeClipBPath, $"[{mode}] Seeked ClipB leaked RefCount");
+
+                    int skippedBefore = SkillClipPlayer.TotalSkippedCount;
+                    var preExpiredCast = MakeCast(actor1);
+                    Require(motionA.PlayAtTime(actor1.SkillAnimator, preExpiredCast, bindingA.clipLength + 0.05d, out string skipErr) && skipErr == null,
+                        $"[{mode}] Pre-expired PlayAtTime returned error: {skipErr}");
+                    Require(!p1.enabled && SkillClipPlayer.TotalSkippedCount > skippedBefore,
+                        $"[{mode}] Pre-expired non-looping ClipA was not skipped cleanly.");
+                    RequireClipRefZero(meleeClipAPath, $"[{mode}] Pre-expired ClipA leaked RefCount");
+                }
+
+                // Vector 5 (Async-specific): In-flight override (A->B and A->A), in-flight InterruptCast, late-arrival OnLoaded skip, and actor OnDestroy mid-load
+                if (mode == SkillPresentationLoadMode.Async)
+                {
+                    var framePump = Resources.FindObjectsOfTypeAll<ResourceManagerFramePump>().FirstOrDefault();
+                    Require(framePump, "Missing ResourceManagerFramePump singleton.");
+                    var p1 = actor1.SkillAnimator.GetComponent<SkillClipPlayer>();
+
+                    // 5a) Rapid in-flight override ClipA -> ClipB & same-clip re-trigger ClipB -> ClipB while pump paused
+                    AssetCacheManager.Instance.ClearUnUsed();
+                    framePump.enabled = false;
+                    try
+                    {
+                        var castOverride = MakeCast(actor1);
+                        Require(actor1.PlaySkillMotion(motionA, castOverride, out _) && p1.IsLoadingClip,
+                            "[Async] Expected ClipA to enter IsLoadingClip while pump paused.");
+                        Require(actor1.PlaySkillMotion(motionB, castOverride, out _) && p1.IsLoadingClip,
+                            "[Async] Expected override ClipB to remain IsLoadingClip while pump paused.");
+                        Require(actor1.PlaySkillMotion(motionB, castOverride, out _) && p1.IsLoadingClip,
+                            "[Async] Expected same-clip re-trigger ClipB->ClipB to remain IsLoadingClip.");
+                    }
+                    finally
+                    {
+                        if (framePump) framePump.enabled = true;
+                    }
+                    await Until(() => !p1.IsLoadingClip && p1.enabled,
+                        "[Async] Overridden ClipB did not enter Playing state after pump resumed.");
+                    await Until(() => !p1.enabled && PendingAsyncTargetCount() == 0,
+                        "[Async] Overridden ClipB did not finish draining.");
+                    await Until(() => (FindAnimationClipCache(meleeClipAPath)?.RefCount ?? 0) == 0 &&
+                                      (FindAnimationClipCache(meleeClipBPath)?.RefCount ?? 0) == 0,
+                        "[Async] Rapid in-flight override leaked ClipA or ClipB RefCount.");
+                    Require(LoaderEntryCount(actor1.ResourceLoader) == 0,
+                        "[Async] Rapid in-flight override left m_ResMap entry.");
+
+                    // 5b) Late-arrival OnLoaded skip when async load completes AFTER non-looping clip window expired
+                    AssetCacheManager.Instance.ClearUnUsed();
+                    int skippedBeforeLate = SkillClipPlayer.TotalSkippedCount;
+                    framePump.enabled = false;
+                    try
+                    {
+                        var lateCast = MakeCast(actor1);
+                        Require(actor1.PlaySkillMotion(motionA, lateCast, out _) && p1.IsLoadingClip,
+                            "[Async] Expected ClipA to stay in IsLoadingClip during simulated stall.");
+                        double stallEnd = Time.realtimeSinceStartupAsDouble + bindingA.clipLength + 0.08d;
+                        while (Time.realtimeSinceStartupAsDouble < stallEnd)
+                            await Task.Yield();
+                    }
+                    finally
+                    {
+                        if (framePump) framePump.enabled = true;
+                    }
+                    await Until(() => !p1.IsLoadingClip && !p1.enabled && PendingAsyncTargetCount() == 0,
+                        "[Async] Expired late-arriving ClipA did not skip and stop.");
+                    Require(SkillClipPlayer.TotalSkippedCount > skippedBeforeLate,
+                        "[Async] Expired late-arriving ClipA did not increment TotalSkippedCount.");
+                    await Until(() => (FindAnimationClipCache(meleeClipAPath)?.RefCount ?? 0) == 0,
+                        "[Async] Expired late-arriving ClipA leaked RefCount.");
+                    Require(LoaderEntryCount(actor1.ResourceLoader) == 0,
+                        "[Async] Expired late-arriving ClipA left m_ResMap entry.");
+
+                    // 5c) Destroying actor while AnimationClip async load is still in flight
+                    AssetCacheManager.Instance.ClearUnUsed();
+                    var tempActor = CreateActor(battle, casterUid + "_TempDestroy", 6f, withAnimator: true);
+                    await Until(() => tempActor.mData?.RuntimeId > 0, "[Async] tempActor did not register.");
+                    framePump.enabled = false;
+                    try
+                    {
+                        var destroyCast = MakeCast(tempActor);
+                        Require(tempActor.PlaySkillMotion(motionA, destroyCast, out _),
+                            "[Async] tempActor PlaySkillMotion failed.");
+                        Destroy(tempActor.gameObject);
+                    }
+                    finally
+                    {
+                        if (framePump) framePump.enabled = true;
+                    }
+                    await Until(() => !tempActor && PendingAsyncTargetCount() == 0,
+                        "[Async] Destroying actor mid-clip-load left pending async targets.");
+                    await Until(() => (FindAnimationClipCache(meleeClipAPath)?.RefCount ?? 0) == 0,
+                        "[Async] Destroying actor mid-clip-load leaked ClipA RefCount.");
+                }
+
+                Destroy(actor1.gameObject);
+                Destroy(actor2.gameObject);
+                await Task.Yield();
+                RequireClipRefZero(meleeClipAPath, $"[{mode}] Final ClipA RefCount != 0");
+                RequireClipRefZero(meleeClipBPath, $"[{mode}] Final ClipB RefCount != 0");
+                Debug.Log($"ANIM_CLIP_REFCOUNT_SUITE PASS mode={mode} played={SkillClipPlayer.TotalPlayedCount} skipped={SkillClipPlayer.TotalSkippedCount} refCounts=0");
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                SceneManager.SetActiveScene(main);
+                if (battle.IsValid() && battle.isLoaded)
+                    await AsyncSceneUnload(battle);
+            }
         }
 
         private static EntityComponent CreateActor(Scene battle, string uid, float z, bool withAnimator = false)
@@ -1660,14 +1925,23 @@ namespace WhiteFog.Tests
                 }
 
                 // 3) EntityComponent: async model load pending motion & pending flash catch-up + interrupt + timeout
-                if (!string.IsNullOrEmpty(modelRigPath) && slashClip)
+                if (!string.IsNullOrEmpty(modelRigPath) && !string.IsNullOrEmpty(meleeClipBPath))
                 {
                     var actor = CreateActor(battle, casterUid, 0, withAnimator: false);
                     await Until(() => actor.mData?.RuntimeId > 0, "Hardening actor did not register.");
                     var rigBinding = new SkillPrefabBinding { path = modelRigPath, guid = modelRigGuid };
                     string rigCloneName = System.IO.Path.GetFileNameWithoutExtension(modelRigPath) + "(Clone)";
+                    var dualAsyncClipBinding = new SkillAnimationClipBinding
+                    {
+                        path = meleeClipBPath,
+                        guid = meleeClipBGuid,
+                        clipLength = meleeClipBLength > 0f ? meleeClipBLength : 0.8f,
+                        isLooping = false,
+                        frameRate = 60f
+                    };
 
-                    // 3a) Motion + Flash triggered while IsModelLoading == true must catch up automatically on spawn
+                    // 3a) Motion + Flash triggered while IsModelLoading == true must catch up automatically on spawn (dual async: model + clip)
+                    AssetCacheManager.Instance.ClearUnUsed();
                     actor.LoadModelPrefab(rigBinding, "CatchupHeroModel");
                     Require(actor.IsModelLoading && !actor.SkillAnimator,
                         "Expected actor model to be in async loading state with no Animator yet.");
@@ -1676,7 +1950,7 @@ namespace WhiteFog.Tests
                     baseCast.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
                     baseCast.RootState.DynamicVariableDic = new Dictionary<string, float>();
                     var castState = baseCast.ForCast(actor.mData);
-                    var motionBinding = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = slashClip };
+                    var motionBinding = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = dualAsyncClipBinding };
                     bool accepted = actor.PlaySkillMotion(motionBinding, castState, out string motionErr, "HardeningMotion");
                     Require(accepted && motionErr == null && actor.HasPendingMotion,
                         $"PlaySkillMotion during IsModelLoading failed: err={motionErr}");
@@ -1691,6 +1965,8 @@ namespace WhiteFog.Tests
                     var clipPlayer = actor.SkillAnimator ? actor.SkillAnimator.GetComponent<SkillClipPlayer>() : null;
                     Require(!actor.HasPendingMotion && clipPlayer && clipPlayer.enabled,
                         "Pending SkillMotion did not automatically replay on model spawn.");
+                    await Until(() => !clipPlayer.IsLoadingClip && clipPlayer.enabled,
+                        "Dual-async pending SkillMotion did not enter Playing state after model spawned.");
                     if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
                     {
                         Require(flash.enabled && flash.ActiveSlotCount > 0,
@@ -1699,10 +1975,30 @@ namespace WhiteFog.Tests
 
                     await Until(() => !flash.enabled && !clipPlayer.enabled,
                         "Replayed motion or flash did not finish naturally.");
+                    RequireClipRefZero(meleeClipBPath, "Dual-async pending SkillMotion leaked AnimationClip RefCount");
                     actor.ClearModelPrefab();
                     await Until(() => !actor.ActiveModelInstance && CountInstances(rigCloneName) == 0,
                         "ClearModelPrefab did not destroy CatchupHeroModel.");
                     RequireRefZero(modelRigPath, "CatchupHeroModel leaked RefCount after ClearModelPrefab");
+
+                    // 3a-bis) ClearModelPrefab called MID-PLAYBACK must immediately release both Model and AnimationClip RefCount
+                    actor.LoadModelPrefab(rigBinding, "MidPlayClearHeroModel");
+                    await Until(() => actor.ActiveModelInstance && !actor.IsModelLoading,
+                        "MidPlayClearHeroModel did not finish spawning.");
+                    var midPlayCast = baseCast.ForCast(actor.mData);
+                    Require(actor.PlaySkillMotion(motionBinding, midPlayCast, out _),
+                        "PlaySkillMotion on MidPlayClearHeroModel failed.");
+                    var midClipPlayer = actor.SkillAnimator ? actor.SkillAnimator.GetComponent<SkillClipPlayer>() : null;
+                    Require(midClipPlayer != null, "Missing SkillClipPlayer on MidPlayClearHeroModel.");
+                    await Until(() => !midClipPlayer.IsLoadingClip && midClipPlayer.enabled,
+                        "MidPlayClearHeroModel clip did not enter Playing state.");
+                    Require((FindAnimationClipCache(meleeClipBPath)?.RefCount ?? 0) == 1,
+                        "Expected active AnimationClip RefCount == 1 before mid-play ClearModelPrefab.");
+                    actor.ClearModelPrefab();
+                    RequireClipRefZero(meleeClipBPath, "Mid-play ClearModelPrefab did not immediately release AnimationClip RefCount");
+                    await Until(() => !actor.ActiveModelInstance && CountInstances(rigCloneName) == 0,
+                        "Mid-play ClearModelPrefab did not destroy model instance.");
+                    RequireRefZero(modelRigPath, "Mid-play ClearModelPrefab leaked Model RefCount");
 
                     // 3b) InterruptCast during IsModelLoading must cancel pending motion before spawn
                     AssetCacheManager.Instance.ClearUnUsed();

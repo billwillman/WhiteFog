@@ -240,8 +240,9 @@ public static class LocalBattleSkillExport
                 case "OriginalSkillVisual" when n.ints.FirstOrDefault() == 0:
                     n.op = "Animation";
                     var m = SkillMotion.For(x, asset as OriginalSkillGraph);
-                    if (m.clip) n.motionAsset = LocalBattleActorExport.MotionAsset(m.clip, asset as OriginalSkillGraph);
-                    n.motion = m.source == SkillMotion.Source.AnimationClip ? m.clip.name : m.state;
+                    var resolvedClip = SkillAnimationClipField.Resolve(m);
+                    if (resolvedClip) n.motionAsset = LocalBattleActorExport.MotionAsset(resolvedClip, asset as OriginalSkillGraph);
+                    n.motion = m.source == SkillMotion.Source.AnimationClip ? (resolvedClip ? resolvedClip.name : SkillAnimationClipField.NameOf(m)) : m.state;
                     break;
                 case "OriginalSkillVisual":
                     if (SkillWorkbench.IsSourceTime(x)) { n.op = "Reference"; break; }

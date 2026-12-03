@@ -24,9 +24,11 @@ namespace WhiteFog.Tests
                 .FirstOrDefault(snap => snap && snap.settings?.prefabBinding?.HasValue == true && snap.settings?.trailBinding?.HasValue == true);
             if (!shot) throw new InvalidOperationException("The test skill needs a projectile with both a flight effect and a trail.");
 
+            SkillAnimationClipField.SyncAllBindings(saveImmediately: true);
             VerifyPreloadedAssetsCheck(profile);
             VerifyAudioEditorPipeline();
             VerifyPrefabEditorPipeline();
+            VerifyAnimationClipEditorPipeline();
             VerifyZeroPresentationDependencies();
 
             string playerPath = RegressionArguments.Get("-regressionPlayer");
@@ -53,6 +55,7 @@ namespace WhiteFog.Tests
             string coldPrefabPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionColdTimeout.prefab");
             string meleeSkillPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionMelee.asset");
             string meleeClipPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionMeleeSlash.anim");
+            string meleeClipBPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionAltSlash.anim");
             string meleeRigPath = AssetDatabase.GenerateUniqueAssetPath("Assets/SkillRegressionMeleeRig.prefab");
             string modelRigPath = AssetDatabase.GenerateUniqueAssetPath("Assets/Resources/SkillRegressionModelRig.prefab");
             string hitSound = AssetDatabase.GUIDToAssetPath("52040f88281710544afda0111f66a70c");
@@ -94,13 +97,21 @@ namespace WhiteFog.Tests
                 AnimationUtility.SetEditorCurve(slashClip, EditorCurveBinding.FloatCurve("Weapon/BladeBox", typeof(Transform), "m_LocalPosition.z"), AnimationCurve.Linear(0f, 1.5f, 0.3f, 1.5f));
                 AssetDatabase.CreateAsset(slashClip, meleeClipPath);
 
+                var altSlashClip = new AnimationClip { name = "AltSlash" };
+                AnimationUtility.SetEditorCurve(altSlashClip, EditorCurveBinding.FloatCurve("Weapon/BladeBox", typeof(Transform), "m_LocalPosition.x"), AnimationCurve.Linear(0f, -0.8f, 0.8f, 0.8f));
+                AnimationUtility.SetEditorCurve(altSlashClip, EditorCurveBinding.FloatCurve("Weapon/BladeBox", typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Linear(0f, 1f, 0.8f, 1.2f));
+                AnimationUtility.SetEditorCurve(altSlashClip, EditorCurveBinding.FloatCurve("Weapon/BladeBox", typeof(Transform), "m_LocalPosition.z"), AnimationCurve.Linear(0f, 1.5f, 0.8f, 1.5f));
+                AssetDatabase.CreateAsset(altSlashClip, meleeClipBPath);
+
                 var melee = ScriptableObject.CreateInstance<OriginalSkillGraph>();
                 melee.castWithoutTarget = true;
                 melee.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
                 AssetDatabase.CreateAsset(melee, meleeSkillPath);
 
+                var slashBinding = SkillAnimationClipField.FromClip(slashClip);
+                var altSlashBinding = SkillAnimationClipField.FromClip(altSlashClip);
                 var motionNode = SkillWorkbench.AddConfiguredAction(melee.RootSet, "Animation", 0, 0f);
-                motionNode.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = slashClip };
+                motionNode.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = slashBinding.Copy() };
 
                 var hitboxNode = SkillWorkbench.AddConfiguredAction(melee.RootSet, "BoneHitbox", 0, 0.02f);
                 hitboxNode.boneHitbox = new SkillBoneHitbox { seconds = 0.2f };
@@ -122,7 +133,12 @@ namespace WhiteFog.Tests
                 AssetDatabase.SaveAssets();
 
                 test.meleeSkill = melee;
-                test.slashClip = slashClip;
+                test.meleeClipAPath = slashBinding.path;
+                test.meleeClipAGuid = slashBinding.guid;
+                test.meleeClipALength = slashBinding.clipLength;
+                test.meleeClipBPath = altSlashBinding.path;
+                test.meleeClipBGuid = altSlashBinding.guid;
+                test.meleeClipBLength = altSlashBinding.clipLength;
                 test.modelRigPath = modelRigPath;
                 test.modelRigGuid = AssetDatabase.AssetPathToGUID(modelRigPath);
                 test.soundAddress = soundPath;
@@ -153,6 +169,7 @@ namespace WhiteFog.Tests
                 AssetDatabase.DeleteAsset(coldPrefabPath);
                 AssetDatabase.DeleteAsset(meleeSkillPath);
                 AssetDatabase.DeleteAsset(meleeClipPath);
+                AssetDatabase.DeleteAsset(meleeClipBPath);
                 AssetDatabase.DeleteAsset(meleeRigPath);
                 AssetDatabase.DeleteAsset(modelRigPath);
             }
@@ -199,13 +216,113 @@ namespace WhiteFog.Tests
                     {
                         violations.Add($"{assetPath} -> {dep}");
                     }
+                    else if (dep.EndsWith(".anim", StringComparison.OrdinalIgnoreCase))
+                    {
+                        violations.Add($"{assetPath} -> {dep}");
+                    }
                 }
             }
 
             if (violations.Count > 0)
-                throw new InvalidOperationException("Logic assets still hold direct serialized presentation Prefab dependencies:\n" + string.Join("\n", violations));
+                throw new InvalidOperationException("Logic assets still hold direct serialized presentation Prefab/AnimationClip dependencies:\n" + string.Join("\n", violations));
 
-            Debug.Log("ZERO_PRESENTATION_PREFAB_DEPS PASS");
+            Debug.Log("ZERO_PRESENTATION_PREFAB_AND_CLIP_DEPS PASS");
+        }
+
+        public static void VerifyAnimationClipEditorPipeline()
+        {
+            const string tempRoot = "Assets/Resources/_SkillAnimClipPipelineCheck";
+            AssetDatabase.DeleteAsset(tempRoot);
+            AssetDatabase.CreateFolder("Assets/Resources", "_SkillAnimClipPipelineCheck");
+            AssetDatabase.CreateFolder(tempRoot, "Sub");
+            try
+            {
+                string clipAPath = tempRoot + "/Sub/ClipA.anim";
+                string clipBPath = tempRoot + "/ClipB.anim";
+
+                var rawA = new AnimationClip { name = "ClipA" };
+                AnimationUtility.SetEditorCurve(rawA, EditorCurveBinding.FloatCurve("", typeof(Transform), "m_LocalPosition.x"), AnimationCurve.Linear(0f, 0f, 0.42f, 1f));
+                AssetDatabase.CreateAsset(rawA, clipAPath);
+
+                var rawB = new AnimationClip { name = "ClipB" };
+                AnimationUtility.SetEditorCurve(rawB, EditorCurveBinding.FloatCurve("", typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Linear(0f, 0f, 0.65f, 2f));
+                AssetDatabase.CreateAsset(rawB, clipBPath);
+
+                var clipA = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipAPath);
+                if (!clipA || !SkillAnimationClipField.TryBuildBinding(clipA, out var bindingA, out string buildErr))
+                    throw new InvalidOperationException("SkillAnimationClipField.TryBuildBinding failed: " + buildErr);
+
+                var tempGraph = ScriptableObject.CreateInstance<OriginalSkillGraph>();
+                tempGraph.RootSet = new Root { Uid = "Node0", ClassName = "Combat" };
+                tempGraph.castMotionBinding = bindingA.Copy();
+
+                var animAction = new SoftKitty.Action(tempGraph.RootSet) { ClassName = "Animation", WaitTime = 0.05f };
+                animAction.IntValues.Add((int)AnimationAction.AnimTypes.SkillMotionBinding);
+                animAction.motion = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimationClip,
+                    clipBinding = bindingA.Copy()
+                };
+                tempGraph.RootSet.Actions.Add(animAction);
+
+                string graphPath = tempRoot + "/TempAnimClipSkill.asset";
+                AssetDatabase.CreateAsset(tempGraph, graphPath);
+                AssetDatabase.SaveAssets();
+
+                if (SkillAnimationClipField.Resolve(animAction.motion, out bool missing0, out _) != clipA || missing0 ||
+                    SkillAnimationClipField.ResolveCastMotion(tempGraph, out bool missingCast0, out _) != clipA || missingCast0 ||
+                    SkillAnimationClipField.NameOf(animAction.motion) != "ClipA" ||
+                    Mathf.Abs(animAction.motion.clipBinding.clipLength - clipA.length) > 0.0001f)
+                    throw new InvalidOperationException("Initial AnimationClip binding resolution failed.");
+
+                foreach (var dep in AssetDatabase.GetDependencies(graphPath, false))
+                {
+                    if (dep != graphPath && dep.EndsWith(".anim", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("GraphObject retained direct serialized .anim dependency: " + dep);
+                }
+
+                // 1) Rename ClipA and move its parent folder while graph is unloaded; verify automatic path sync.
+                Resources.UnloadAsset(tempGraph);
+                string renamedPath = tempRoot + "/Sub/ClipA_Renamed.anim";
+                if (!string.IsNullOrEmpty(AssetDatabase.MoveAsset(clipAPath, renamedPath)))
+                    throw new InvalidOperationException("Failed to rename ClipA.anim.");
+                string movedFolder = tempRoot + "/MovedSub";
+                if (!string.IsNullOrEmpty(AssetDatabase.MoveAsset(tempRoot + "/Sub", movedFolder)))
+                    throw new InvalidOperationException("Failed to move parent animation folder.");
+                SkillAnimationClipField.SyncAllBindings(saveImmediately: true);
+
+                string expectedMovedPath = movedFolder + "/ClipA_Renamed.anim";
+                var reloaded = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(graphPath);
+                var reloadedMotion = reloaded.RootSet.Actions[0].motion;
+                if (reloaded.castMotionBinding?.path != expectedMovedPath ||
+                    reloadedMotion?.clipBinding?.path != expectedMovedPath ||
+                    reloadedMotion.clipBinding.guid != bindingA.guid ||
+                    SkillAnimationClipField.Resolve(reloadedMotion, out bool missingAfterMove, out _) == null || missingAfterMove)
+                    throw new InvalidOperationException("Moving .anim file/folder did not update stored paths: " + reloadedMotion?.clipBinding?.path);
+
+                SkillAnimationClipField.CheckBuild();
+
+                // 2) Delete original clip and place imposter with different GUID at the exact old path.
+                AssetDatabase.DeleteAsset(expectedMovedPath);
+                if (!AssetDatabase.CopyAsset(clipBPath, expectedMovedPath))
+                    throw new InvalidOperationException("Failed to stage imposter .anim at old path.");
+
+                var resolvedImposter = SkillAnimationClipField.Resolve(reloadedMotion, out bool missingImposter, out _);
+                if (resolvedImposter != null || !missingImposter)
+                    throw new InvalidOperationException("Broken GUID mistakenly bound to same-path imposter AnimationClip.");
+
+                bool blockedInvalidGuid = false;
+                try { SkillAnimationClipField.CheckBuild(); }
+                catch (BuildFailedException) { blockedInvalidGuid = true; }
+                if (!blockedInvalidGuid)
+                    throw new InvalidOperationException("SkillAnimationClipField.CheckBuild did not reject broken GUID with imposter .anim.");
+
+                Debug.Log($"ANIM_CLIP_EDITOR_PIPELINE PASS guid={bindingA.guid} length={bindingA.clipLength:0.000} movedPath={expectedMovedPath} imposterRejected=true");
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(tempRoot);
+            }
         }
 
         public static void VerifyPrefabEditorPipeline()

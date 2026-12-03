@@ -14,12 +14,21 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   const byId = id => document.getElementById(id);
   const scene=byId('battle-entry'),canvas=byId('battle-role'),bar=byId('battle-bar');
   const label=byId('battle-skill'),result=byId('battle-result');
+  const realmReceipt=document.createElement('div');
+  realmReceipt.className='realm-receipt';realmReceipt.hidden=true;
+  result.insertBefore(realmReceipt,byId('battle-return'));
   const controls=byId('battle-controls'),auto=byId('battle-auto');
   let raf=0,mode,plan,age=0,last=null,castIndex=0,active=null,victory=false;
   let previewAutomatic=true, readyAt=0, party=null, nextAutoPoll=0;
   const cooldowns=new Map(),feedback=byId('battle-feedback'),escortStatus=byId('escort-status');
   const challenge=byId('battle-next'),speedButton=byId('battle-speed');
   let battleSpeed=1;
+  let realmCombat=false,realmToken,saveRealm;
+  function bindRealm(token,save){realmToken=token;saveRealm=save;}
+  function retreatRealm(){
+    if(mode!=='thunderGlen'||victory)return false;
+    input('realmRetreat');return true;
+  }
   function setSpeed(rate){
     battleSpeed=rate;speedButton.textContent=rate+'×';
     speedButton.setAttribute('aria-pressed',String(rate===2));
@@ -38,12 +47,13 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   const loseAdvice=result.querySelector('.lose-advice'),loseJumps=result.querySelector('.lose-jumps');
   let remainingShield=0,currentWave=0,canTrain=false;
   function showDiagnosis(total){
-    const escortLost=trainingEvents.has('cargoLost'),timedOut=trainingEvents.has('gateClosed');
+    const escortLost=trainingEvents.has('cargoLost'),escortTimedOut=trainingEvents.has('escortTimeout');
+    const timedOut=escortTimedOut||trainingEvents.has('gateClosed');
     const shielded=remainingShield>0;
     const support=escortLost||(party.waves[currentWave]?.flock&&!trainingEvents.has('intercept'));
     loseAdvice.textContent=escortLost?'护送目标已失守，先补足同行护持与拦截。':
       shielded?'敌方云盾尚有余量，照隙镜与破盾武学可加快破盾。':
-      timedOut?'未能在合阵前取胜，可合书升重来提高输出。':
+      timedOut?(escortTimedOut?'护送时间已到，可合书升重来提高输出。':'未能在合阵前取胜，可合书升重来提高输出。'):
       !total?'本场尚未打出武学伤害，先装配可出战功法。':
       support?'雾鸢俯冲频繁，指点同行可分担战场压力。':
       '主角气血耗尽，可破境温养提升气血与攻击。';
@@ -56,6 +66,49 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
       button.type='button';button.textContent=label;button.onclick=()=>onProgressionJump(destination);
       return button;
     }));
+  }
+  function setChallengeLabel(text='挑战下一关'){
+    challenge.lastChild.nodeValue=text;
+  }
+  async function finishRealm({safe,kept,lost,grand}){
+    if(victory)return;
+    victory=true;feedback.hidden=speedButton.hidden=controls.hidden=true;board.close();
+    scene.classList.add('settled');
+    result.dataset.outcome=safe?'win':'lose';
+    result.querySelector('h2').textContent=safe?'满载归宗':'雷雾强遁';
+    const returnButton=byId('battle-return'),version=requestVersion;
+    realmReceipt.textContent='正在登记行囊…';realmReceipt.hidden=result.hidden=false;
+    returnButton.disabled=true;
+    const summary=document.createElement('p');
+    summary.className='realm-receipt-summary';
+    summary.textContent=safe?(grand?'镇渊秘藏 · 全数带出':'行囊全数带出'):'遗失 60% · 保底抢回 40%';
+    function section(title,bag){
+      const block=document.createElement('section'),heading=document.createElement('h3'),list=document.createElement('ul');
+      heading.textContent=title;
+      const rows=realmLootRows(bag);
+      for(const {name,quality} of rows.length?rows:[{name:'无'}]){
+        const li=document.createElement('li');li.textContent=name;
+        if(quality)li.dataset.quality=quality;
+        list.append(li);
+      }
+      block.append(heading,list);return block;
+    }
+    try{
+      await saveRealm({...kept,token:realmToken});
+      if(version!==requestVersion)return;
+      realmReceipt.replaceChildren(summary,section(safe?'带出行囊':'抢回四成',kept));
+      if(!safe)realmReceipt.append(section('遗落雷窟',lost));
+    }catch(error){
+      if(version!==requestVersion)return;
+      realmReceipt.textContent='行囊登记失败 · '+error.message;
+      const retry=document.createElement('button');
+      retry.type='button';retry.textContent='重试登记';
+      retry.onclick=()=>{victory=false;finishRealm({safe,kept,lost,grand});};
+      realmReceipt.append(retry);
+      retry.focus({preventScroll:true});return;
+    }
+    returnButton.disabled=false;
+    returnButton.focus({preventScroll:true});
   }
   async function finishBattle(won){
     if(!party||victory)return;
@@ -88,14 +141,24 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     try{
       reward=onResult?.(won);
       if(reward?.then){
-        returnButton.disabled=mapButton.disabled=true;
+        returnButton.disabled=mapButton.disabled=challenge.disabled=true;
         trainingReport.textContent='正在登记结算…';
         trainingReport.hidden=report.hidden=false;
         reward=await reward;
       }
     }catch(error){reward='结算未保存 · '+error.message;}
     if(version!==requestVersion)return;
-    returnButton.disabled=mapButton.disabled=false;
+    returnButton.disabled=mapButton.disabled=challenge.disabled=false;
+    if(reward&&typeof reward==='object'){
+      const {nextLabel,onNext}=reward;
+      reward=reward.reward;
+      if(won&&onNext){
+        setChallengeLabel(nextLabel);
+        challenge.onclick=onNext;
+        result.insertBefore(challenge,returnButton);
+        challenge.hidden=false;
+      }
+    }
     trainingReport.textContent=[reward,...trainingEvents.values()].filter(Boolean).join('\n');
     trainingReport.hidden=!trainingReport.textContent;
     if(!won)showDiagnosis(total);
@@ -194,11 +257,18 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
           remainingShield=shield;
           const route=trainingRules.paths[path]?.name;
           const ward=shield>0?'云盾 '+Number(shield.toFixed(1)):shieldOpened?'云盾已破':'';
-          const deadline=remaining==null?'':'距合阵 '+remaining+' 秒';
-          escortStatus.textContent=[summary??label+' '+hp+'/'+maxHp,route,ward,deadline].filter(Boolean).join(' · ');
+          const deadline=remaining==null?'':summary?remaining+'秒':'距合阵 '+remaining+' 秒';
+          escortStatus.textContent=(summary?[summary,deadline]:[label+' '+hp+'/'+maxHp,route,ward,deadline]).filter(Boolean).join(' · ');
           escortStatus.hidden=false;
         }
         if(mode&&data.data.kind==='battleEnd')finishBattle(data.data.winner==='player');
+        if(mode==='thunderGlen'&&data.data.kind==='realmPhase'){
+          realmCombat=data.data.combat;
+          if(realmCombat){active=null;cooldowns.clear();nextAutoPoll=age+.25;}
+        }
+        if(mode==='thunderGlen'&&data.data.kind==='realmEnd'&&!victory){
+          finishRealm(data.data);
+        }
         if(party&&mode&&data.data.kind==='training'){
           const event=data.data;
           trainingEvents.set(event.key,event.text);
@@ -271,7 +341,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   function tick(now){
     if(last!==null&&!document.hidden)age+=Math.min(.1,(now-last)/1000)*battleSpeed;
     last=document.hidden?null:now;
-    if(party&&!victory&&age>=nextAutoPoll&&(!active||age>=active.time+sourceMoves[active.key].seconds)){
+    if(party&&!victory&&(mode!=='thunderGlen'||realmCombat)&&age>=nextAutoPoll&&(!active||age>=active.time+sourceMoves[active.key].seconds)){
       const key=plan.slots.find(k=>k&&age>=(cooldowns.get(k)||0));
       if(key)cast(key,age);
       nextAutoPoll=age+.15;
@@ -295,6 +365,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     raf=requestAnimationFrame(tick);
   }
   function stop(){
+    realmCombat=false;realmToken=null;saveRealm=null;
     challenge.hidden=true;challenge.onclick=null;
     board.close();
     cancelAnimationFrame(raf);scene.hidden=true;controls.hidden=true;last=null;
@@ -333,7 +404,9 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   function show(which,skillKey,{onResult:settle,farm,returnLabel}={}){
     onResult=settle;
     scene.insertBefore(challenge,result);
+    setChallengeLabel();
     challenge.hidden=!farm?.challengeNext;
+    challenge.disabled=false;
     challenge.onclick=farm?.challengeNext??null;
     cancelAnimationFrame(raf);last=null;mode=which;
     const single=mode==='skills' && sourceMoves[skillKey];
@@ -344,10 +417,13 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     age=0;castIndex=0;active=null;victory=false;cooldowns.clear();nextAutoPoll=.25;feedbackUntil=0;feedback.hidden=true;defeated=false;previewAutomatic=true;readyAt=0;
     setSpeed(1);speedButton.hidden=!party;
     trainingEvents.clear();trainingReport.hidden=true;escortStatus.hidden=true;
+    realmReceipt.hidden=true;
     damageBySkill.clear();remainingShield=0;currentWave=0;loseJumps.replaceChildren();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
     byId('battle-return').textContent=returnLabel??(mode==='pathTrial'?'返回试修':party?.practice?'返回修行':party&&!farm?'点击继续':'回到舆图');
     byId('battle-return').disabled=byId('battle-map').disabled=false;
     byId('battle-map').textContent=returnLabel?'‹ '+returnLabel.replace(/^返回/,''):party?.practice?'‹ 修行':'‹ 舆图';
+    if(which==='thunderGlen')byId('battle-map').setAttribute('aria-label','强退秘境');
+    else byId('battle-map').removeAttribute('aria-label');
     scene.dataset.encounter=mode;scene.classList.toggle('formal-battle',!!party);byId('skill-records').hidden=mode!=='skills';updateControls();
     result.hidden=label.hidden=true;scene.hidden=false;
     scene.querySelector('.court-chapter small').textContent=party?.heading??'功法试放';
@@ -369,5 +445,8 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     if(!frame?.isConnected)throw Error('云端战场已断开，请重试。');
     input('speed');input('begin');raf=requestAnimationFrame(tick);
   }
-  return {prepare,show,stage,start,stop,keyForMove};
+  window.addEventListener('keydown',event=>{
+    if(mode==='thunderGlen'&&!victory&&!event.repeat&&event.key.toLowerCase()==='k')input('realmBag');
+  });
+  return {prepare,show,stage,start,stop,keyForMove,bindRealm,retreatRealm};
 }

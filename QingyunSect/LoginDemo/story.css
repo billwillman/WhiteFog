@@ -47,6 +47,7 @@ main{container-type:inline-size}
 .dialogue{position:absolute;z-index:2;bottom:max(3%,env(safe-area-inset-bottom));left:4%;right:4%}
 .speech{position:relative;z-index:2;padding:4% 4.8% 3%;border:1px solid #a49473;background:linear-gradient(120deg,#fcf4e1fa,#f3e9d1f7 58%,#e5d6baf7);box-shadow:0 4px 20px #30271929;display:grid;gap:1.5cqw}
 #region:not([hidden])~.dialogue{bottom:8.3%}
+main:has(.dialogue:not([hidden])) #idle-casket{opacity:0;pointer-events:none}
 .speaker{margin:0;font-size:clamp(15px,4cqw,41px);font-weight:650;letter-spacing:.12em;color:#823e2c}
 .words{margin:.45em 0 0;font-size:clamp(16px,4.4cqw,44px);line-height:1.6;letter-spacing:.035em}
 #story .advance{cursor:pointer;justify-self:end;min-height:40px;padding:.3em .8em;color:#fff3d8;background:#8d4230;border:1px solid #763723;font-size:clamp(14px,3.5cqw,36px)}

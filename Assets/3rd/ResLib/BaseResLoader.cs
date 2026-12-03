@@ -1000,6 +1000,23 @@ public class BaseResLoader: CachedMonoBehaviour
 		target = null;
 	}
 
+	public AnimationClip LoadAnimationClip(ICustomLoaderEvent target, string fileName, string resName = "", string resTag = "")
+	{
+		if (string.IsNullOrEmpty(fileName) || target == null || target.CustomLoaderBehaviour == null)
+			return null;
+		AnimationClip clip = ResourceMgr.Instance.LoadAnimationClip(fileName, ResourceCacheType.rctRefAdd);
+		if (clip != null)
+			SetResource(target.CustomLoaderBehaviour.GetInstanceID(), clip, typeof(AnimationClip), resName, resTag);
+		return clip;
+	}
+
+	public void ClearAnimationClip(ICustomLoaderEvent target, string resName = "", string resTag = "")
+	{
+		if (target == null || target.CustomLoaderBehaviour == null)
+			return;
+		SetResource(target.CustomLoaderBehaviour.GetInstanceID(), null, typeof(AnimationClip), resName, resTag);
+	}
+
 	public void ClearSceneAB(string lastSceneName) {
 		SetResource(this.GetInstanceID(), null, typeof(UnityEngine.SceneManagement.Scene), lastSceneName);
     }

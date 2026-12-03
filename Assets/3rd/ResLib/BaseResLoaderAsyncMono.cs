@@ -29,6 +29,7 @@ using NsLib.ResMgr;
         PrefabAsset,
         AudioClipAsset,
         LineRenderMaterial,
+        AnimationClipAsset,
     }
 
     //[XLua.LuaCallCSharp]
@@ -339,6 +340,20 @@ using NsLib.ResMgr;
         return false;
     }
 
+    public bool LoadAnimationClipAsync(string fileName, ICustomLoaderEvent obj, string resName = "", string tag = "", int loadPriority = 0) {
+        if (string.IsNullOrEmpty(fileName) || obj == null || obj.CustomLoaderBehaviour == null)
+            return false;
+        var mgr = BaseResLoaderAsyncMgr.GetInstance();
+        if (mgr == null) return false;
+        ulong id;
+        int rk = ReMake(fileName, obj.CustomLoaderBehaviour, BaseResLoaderAsyncType.AnimationClipAsset, false, out id, resName, tag);
+        if (rk < 0) return false;
+        if (rk == 0) return true;
+        if (mgr.LoadAnimationClipAsync(fileName, this, id, loadPriority)) return true;
+        _OnLoadFail(id);
+        return false;
+    }
+
     public bool LoadScriptObjectAsync(string fileName, ICustomLoaderEvent obj, string resName = "", string tag = "", int loadPriority = 0) {
         if (string.IsNullOrEmpty(fileName) || obj == null || obj.CustomLoaderBehaviour == null)
             return false;
@@ -642,6 +657,19 @@ using NsLib.ResMgr;
             if (!receiver.OnLoaded(target, asyncType, resName, tag) || !this || !obj)
                 return false;
             SetResource<AudioClip>(obj, target, resName, tag);
+            return true;
+        }
+
+        public bool _OnAnimationClipLoaded(AnimationClip target, ulong subID) {
+            bool isMatInst;
+            string resName, tag;
+            UnityEngine.Object obj = RemoveSubID(subID, out isMatInst, out resName, out tag);
+            var asyncType = GetSubType(subID);
+            if (!obj || !target || asyncType != BaseResLoaderAsyncType.AnimationClipAsset || !(obj is ICustomLoaderEvent receiver))
+                return false;
+            if (!receiver.OnLoaded(target, asyncType, resName, tag) || !this || !obj)
+                return false;
+            SetResource<AnimationClip>(obj, target, resName, tag);
             return true;
         }
 

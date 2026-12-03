@@ -71,8 +71,8 @@ const passesRoll=(probability,key)=>probability>0 && (probability>=1||Number(key
 function createCooldowns(catalog){
   const actors=new WeakMap(), durations=new Map((catalog?.skills||[]).map(s=>[s.id,s.seconds]));
   function remaining(actor,id,now){return Math.max(0,(actors.get(actor)?.get(id)??0)-now);}
-  function start(actor,id,now,fallback=0){
-    const seconds=durations.get(id)??fallback;
+  function start(actor,id,now,fallback=0,multiplier=1){
+    const seconds=(durations.get(id)??fallback)*multiplier;
     if(seconds>0)tableFor(actors,actor).set(id,now+seconds);
     return seconds;
   }

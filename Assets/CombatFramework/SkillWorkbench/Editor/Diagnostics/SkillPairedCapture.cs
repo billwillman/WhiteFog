@@ -168,7 +168,7 @@ internal sealed class SkillPairedCapture
         activeClip=(source || Direct) ? originalClip
             : AssetDatabase.LoadAssetAtPath<AnimationClip>(entry.output);
         if (!activeClip) throw new FileNotFoundException(entry.asset);
-        if (!Direct) graph.castMotion=activeClip;
+        if (!Direct) graph.transientCastMotion=activeClip;
         foreach (var action in graph.RootSet.Actions)
         {
             var cuePrefab = SkillPrefabField.Resolve(action.visualEffect?.prefabBinding);
@@ -179,7 +179,11 @@ internal sealed class SkillPairedCapture
                     if (fx) names[fx.name+"(Clone)"]=fx.name;
                 continue;
             }
-            if (SkillMotion.UsesBinding(action)) action.motion.clip=activeClip;
+            if (SkillMotion.UsesBinding(action))
+            {
+                action.motion ??= SkillMotion.For(action, graph);
+                action.motion.transientClip=activeClip;
+            }
             if (cuePrefab) Template(cuePrefab);
             if (action.projectileSnap)
             {

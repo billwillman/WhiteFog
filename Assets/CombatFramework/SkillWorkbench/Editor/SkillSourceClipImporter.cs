@@ -132,8 +132,8 @@ namespace SoftKitty
                 {
                     var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(entry.graphOutput);
                     var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(entry.output);
-                    if (!graph || graph.castMotion != clip || graph.RootSet?.Actions.Count != 1 ||
-                        graph.RootSet.Actions[0].motion?.clip != clip)
+                    if (!graph || SkillAnimationClipField.ResolveCastMotion(graph, out _, out _) != clip || graph.RootSet?.Actions.Count != 1 ||
+                        SkillAnimationClipField.Resolve(graph.RootSet.Actions[0].motion) != clip)
                         throw new InvalidDataException("技能图动作绑定不一致：" + entry.graphOutput);
                     var bindings = AnimationUtility.GetCurveBindings(clip);
                     var paths = bindings.Select(b => b.path).Distinct().ToArray();
@@ -709,12 +709,13 @@ namespace SoftKitty
             graph.combatRandomId = entry.sourceId.ToString();
             graph.libraryCharacter = role;
             graph.castTargetLimit = Math.Max(1, entry.targetLimit);
-            graph.castMotion = clip;
+            var clipBinding = SkillAnimationClipField.FromClip(clip);
+            graph.castMotionBinding = clipBinding;
             graph.RootSet = new Root();
             graph.RootSet.Reset();
             var action = SkillWorkbench.AddAction(graph.RootSet, "Animation", 0);
             action.IntValues[0] = (int)AnimationAction.AnimTypes.SkillMotionBinding;
-            action.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clip = clip };
+            action.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = clipBinding.Copy() };
             SkillWorkbench.BindEntityRole(graph.RootSet, action, 1, EntityType.Dealer);
             string projectRoot = Path.GetDirectoryName(Application.dataPath) ?? throw new InvalidDataException("缺少工程目录");
             Directory.CreateDirectory(Path.Combine(projectRoot, Path.GetDirectoryName(path) ?? throw new InvalidDataException(path)));

@@ -781,6 +781,7 @@ namespace SoftKitty
 
         public static void ResaveSkillAssets()
         {
+            SkillAnimationClipField.SyncAllBindings(saveImmediately: true);
             foreach (var guid in AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets" }))
             {
                 var graph = AssetDatabase.LoadAssetAtPath<GraphObject>(AssetDatabase.GUIDToAssetPath(guid));

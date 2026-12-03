@@ -83,6 +83,7 @@ const firstChapter=(()=>{
   }catch(_){}
   function save(){if(!isolated)try{localStorage.setItem(storeKey,JSON.stringify({progress,line,ferryLine,sceneLine,firstClears}));}catch(_){}}
   const dialogue=createDialogue($('dialogue'),$('dialogue-template'),art.portraits,art.portraitsExtra);
+  trainingRules.addHerbBeastEncounter(battleParties);
   const battle=makeBattleEntry(assets.battle,(snapshot,trial)=>training.recordTrial({
     label:snapshot.baseline?'初始对照':'当前修行',attack:snapshot.attack,...trial
   }),destination=>returnFromBattle(null,destination));
@@ -255,12 +256,16 @@ const firstChapter=(()=>{
     const towerFloors=Object.keys(trainingRules.activities).filter(id=>/^tower\d+$/.test(id));
     const duties=Object.entries(trainingRules.activities).map(([id,entry])=>{
       const status=trainingRules.activityStatus(state,id),floor=towerFloors.indexOf(id);
+      const remaining=id==='thunderGlen'?trainingRules.realmRemaining(state):null;
       const group=entry.group??(floor!==-1?'tower':entry.stage?'duties':'realm');
       return {key:id,group,state:status,title:id==='marrowEscort'?entry.title+' · 第 '+state.escortLevel+' 阶':entry.title,
         floor:floor!==-1?entry.title.split(' · ').at(-1):null,floorNumber:floor+1,
-        detail:status==='locked'?entry.requirement:entry.detail,
-        reward:trainingRules.rewardItems(id==='marrowEscort'?trainingRules.escortReward(state.escortLevel):entry.reward),
-        label:status==='pending'?(group==='tower'?'领取本层奖励':'交差领赏'):
+        detail:status==='locked'&&remaining===null?entry.requirement:entry.detail,
+        stamp:remaining!==null?'今日剩余探索：'+remaining+' / 3 次':null,
+        requirement:remaining!==null&&status==='locked'?entry.requirement:null,
+        reward:trainingRules.rewardItems(id==='marrowEscort'?trainingRules.escortReward(state.escortLevel):
+          remaining!==null?trainingRules.realmReward(entry.reward):entry.reward),
+        label:status==='locked'?(entry.requirement||'暂未开放').replace(/。$/,''):remaining!==null?(remaining?'进入雷窟（余 '+remaining+'/3 次）':'今日探索已满'):status==='pending'?(group==='tower'?'领取本层奖励':'交差领赏'):
           group==='duties'?'接差并前往':group==='tower'?'挑战本层':'开始挑战',
         action:status==='pending'?id:null,run:status==='available'?()=>startDuty(id,entry):null};
     });
@@ -276,11 +281,28 @@ const firstChapter=(()=>{
     ];
   }
   function startDuty(id,entry){
+    if(id==='thunderGlen'){
+      openBattle(id,()=>battle.show(id,null,{returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
+      return;
+    }
     const stage=entry.stage&&battleStages.find(candidate=>candidate.stageId===entry.stage);
     const encounter=entry.encounter??replayEncounter(stage);
     if(!encounter){activities.open({resume:true});return;}
     const settle=async won=>{
       if(!won)return '本次未完成差事，可返回活动重试。';
+      if(/^tower\d+$/.test(id)){
+        let state=await trainingAccess('finishActivity',id);
+        if(trainingRules.activityStatus(state,id)==='pending'){
+          state=await trainingAccess('claimActivity',id);
+          updateMap(state);
+        }
+        const reward=state.activityReceipt?'首通奖励已入囊 · '+trainingRules.rewardText(state.activityReceipt):'本层首通奖励已登记。';
+        const nextId='tower'+(Number(id.slice(5))+1),nextEntry=trainingRules.activities[nextId];
+        if(nextEntry&&trainingRules.activityStatus(state,nextId)==='available'){
+          return {reward,nextLabel:'挑战下一层',onNext:()=>startDuty(nextId,nextEntry)};
+        }
+        return reward;
+      }
       const state=await trainingAccess('finishActivity',id);
       return state.activityReceipt?'差事已完成，返回活动交差领赏。':'此差事的奖励已登记。';
     };
@@ -489,6 +511,7 @@ const firstChapter=(()=>{
   function returnFromBattle(event,destination){
     if(enteringBattle)return;
     const encounter=$('battle-entry').dataset.encounter,previousPanel=returnPanel;
+    if(encounter==='thunderGlen'&&battle.retreatRealm())return;
     map();
     if(destination==='compose'){loadout.open('compose');return;}
     if(destination==='partners'){partners.open();return;}
@@ -555,6 +578,12 @@ const firstChapter=(()=>{
       if(onReady)onReady();else battle.show(encounter,key,{returnLabel:panel==='loadout'?'返回功法':undefined});
       await battle.stage();
       await entrance.reveal();
+      if(encounter==='thunderGlen'){
+        const state=await trainingAccess('enterSecretRealm');
+        battle.bindRealm(state.martial.receipt,async receipt=>{
+          updateMap(await trainingAccess('settleRealmRun',receipt));
+        });
+      }
       battle.start();
       returnPanel=panel;
       restore();
@@ -570,7 +599,18 @@ const firstChapter=(()=>{
   }
   const loadout=makeLoadoutPanel(trainingAccess,skill=>
     openBattle('skills',undefined,false,false,undefined,{panel:'loadout',skill}));
-  const idlePanel=makeIdleDiorama(trainingAccess,updateMap,tier=>{
+  const idlePanel=makeIdleDiorama(trainingAccess,updateMap,(tier,challenge)=>{
+    if(challenge){
+      openBattle('herbBoss',()=>battle.show('herbBoss',null,{returnLabel:'返回匣中洞天',onResult:async won=>{
+        if(!won)return '护药灵兽仍守着秘谷灵株，可回洞天再战。';
+        const saved=await trainingAccess('finishHerbBeast',challenge.id);
+        updateMap(saved);
+        const receipt='夺得灵株 · '+trainingRules.rewardText(saved.martial.receipt);
+        setTimeout(()=>{map();idlePanel.open(receipt);},0);
+        return receipt;
+      }}),false,false,undefined,{panel:'idle'});
+      return;
+    }
     const encounter=tier.encounter??tier.routeEncounters?.[firstClears[tier.stage]?.route];
     if(encounter)openBattle(encounter,()=>battle.show(encounter,null,{returnLabel:'返回匣中洞天'}),false,false,undefined,{panel:'idle'});
     else idlePanel.open();

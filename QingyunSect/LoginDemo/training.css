@@ -182,10 +182,10 @@
 .activity-body:has(.tower-layout){padding:0}
 .tower-layout{display:flex;flex-direction:column;min-height:100%;background:#3d322b}
 .tower-scene{
-  --tower-height:min(125cqw,clamp(193px,calc(100dvh - 376px),550px));
+  --tower-height:min(125cqw,clamp(193px,calc(100dvh - 340px),640px));
   --tower-illustration:url("activity-art/trial-tower.webp");
   position:relative;isolation:isolate;height:var(--tower-height);min-height:var(--tower-height);
-  overflow:hidden;background:#c6c3a6
+  flex:0 0 auto;overflow:hidden;background:#c6c3a6
 }
 .tower-scene::before{
   content:"";position:absolute;z-index:-1;inset:-12px;
@@ -211,7 +211,7 @@
 .tower-progress span{color:#67563d;font-size:10px;font-weight:650}
 .tower-stair{position:relative;width:100%;margin:0;padding:0;list-style:none}
 .tower-step{
-  position:absolute;left:50%;width:calc(var(--tower-height)*.8);transform:translateX(-50%);
+  position:absolute;left:50%;width:min(100%,calc(var(--tower-used-height,var(--tower-height))*.8));transform:translateX(-50%);
   --door:69%;--sign-gutter:0px
 }
 .tower-step::before{
@@ -268,7 +268,7 @@
 #activities-panel .tower-pick:disabled{opacity:.68}
 
 .tower-detail{
-  position:relative;z-index:1;flex:auto;padding:8px 4.5% 9px;color:#fcf1d2;border-top:1px solid #d6bb81;
+  position:relative;z-index:1;flex:1 0 auto;padding:8px 4.5% 9px;color:#fcf1d2;border-top:1px solid #d6bb81;
   background:radial-gradient(ellipse at 25% 0,#665b54,transparent 72%),linear-gradient(110deg,#4b4039,#382d26);
   box-shadow:0 -4px 18px #3f342d66,inset 0 2px #d2b27820
 }
@@ -300,7 +300,10 @@
   background:linear-gradient(#7c716a,#554a43);color:#fff2ce;letter-spacing:.12em;
   box-shadow:inset 0 0 0 2px #e6c98a4d,inset 0 4px 0 #f2e6be22,0 2px 4px #2d221b8c
 }
-#activities-panel .tower-detail[data-state=pending] .activity-action{
+#activities-panel .tower-detail[data-state=available] .activity-action:not(:disabled){
+  background:var(--game-cta);color:#261405;border-color:#f2cf88
+}
+#activities-panel .tower-detail[data-state=pending] .activity-action:not(:disabled){
   background:linear-gradient(#f8e1a5,#d5aa62);border-color:#fce0a1;color:#53391e;
   box-shadow:inset 0 0 0 2px #a5743973,inset 0 4px 0 #fff4cc5e,0 2px 4px #2d221b9c
 }
@@ -574,6 +577,8 @@ dialog.scroll-sheet .activity-tabs button{flex:1 1 0;min-width:0}
 .gear-slot[data-gear-slot=treasure]{grid-area:1/3}
 .gear-slot[data-gear-slot=pendant]{grid-area:2/3}
 .gear-slot[data-gear-slot=boots]{grid-area:3/3}
+.gear-slot[data-gear-slot=ring]{grid-area:4/1}
+.gear-slot[data-gear-slot=helm]{grid-area:4/3}
 .gear-slot .gear-icon{width:clamp(36px,12cqw,56px);font:700 21px KaiTi,STKaiti,serif;color:#ffe2a2;background:radial-gradient(circle at 35% 30%,#543e2e,#231915);border-color:#cfa96b}
 .gear-slot-caption strong{overflow-wrap:anywhere}
 .gear-heading{color:var(--game-title)}
@@ -647,7 +652,6 @@ dialog.scroll-sheet .activity-tabs button{flex:1 1 0;min-width:0}
 [data-activity-view=duties] .activity-feature>.activity-heading{top:auto;bottom:12px}
 [data-activity-view=realm] .activity-feature{min-height:clamp(255px,55dvh,560px)}
 [data-activity-view=travel] .activity-feature{min-height:clamp(230px,44dvh,430px)}
-.tower-scene{height:auto;min-height:var(--tower-height);flex:1 0 auto}
 .duty-board{display:grid;gap:9px;padding:10px 12px 14px}
 #activities-panel .duty-board .activity-detail{padding:12px 13px;border:1px solid #bc9257;border-radius:4px 13px;color:#f9e6bd;background:linear-gradient(115deg,#654b35,#382d26 78%);box-shadow:inset 0 0 0 3px #322820,inset 0 0 0 4px #caa86655,0 3px 10px #0006}
 #activities-panel .duty-board .activity-copy>p{color:#f1dec0}
@@ -766,82 +770,46 @@ dialog.scroll-sheet .activity-tabs button{flex:1 1 0;min-width:0}
 #journey-panel .chapter-detail .chapter-stage-loot li{color:#4a3623}
 
 /* 匣中洞天 */
-#idle-panel{width:100%;height:100%;max-width:none;max-height:none;margin:0;overflow:auto;gap:10px;color:#f0dfbc;background:#241e1c;border-color:#946e48}
-#idle-panel>header{flex-shrink:0}
+#idle-panel{overflow:hidden;gap:0;color:#f0dfbc;background:#161e1b}
+#idle-panel>header{flex:none}
 #idle-panel>header h2{font-size:clamp(18px,5.5cqw,25px)}
-.diorama-viewport{position:relative;flex:none;height:clamp(245px,62cqw,265px);overflow:hidden;isolation:isolate;background:#314443;touch-action:pan-y}
-#idle-panel .diorama-viewport[hidden],#idle-panel .diorama-viewport [hidden],#idle-panel .diorama-controls[hidden]{display:none}
-.diorama-belt{position:absolute;inset:0 auto -11% 0;width:200%;display:flex;will-change:transform}
-[data-biome=qi] .diorama-belt{bottom:-5%}
-.diorama-belt i{width:50%;height:100%;background-position:center top;background-size:cover}
-.diorama-belt i:nth-child(2){scale:-1 1}
-.diorama-mist{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#131f25b8,transparent 41%,transparent 83%,#1b1d1ba6)}
-.diorama-hud{position:absolute;inset:9px 70px auto 10px;display:grid;gap:2px;color:#fff0cb;font:600 11px/1.25 system-ui,sans-serif;text-shadow:0 1px 4px #000;pointer-events:none}
-.diorama-hud strong{font:700 15px/1.15 KaiTi,serif}
-.diorama-meter{position:absolute;z-index:4;top:6px;right:8px;width:47px;display:grid;justify-items:center;color:#ffe7a6;font:700 11px/1 system-ui;text-shadow:0 1px 4px #000;pointer-events:none}
-.diorama-meter img{width:39px;height:39px;object-fit:contain}
-.diorama-party{position:absolute;inset:0;pointer-events:none}
-.diorama-walker{position:absolute;width:min(16%,90px);height:52%;translate:-50% 0}
-.diorama-walker::before{content:'';position:absolute;left:29%;right:29%;bottom:-1px;height:7px;background:rgba(18,12,8,.48);border-radius:50%;filter:blur(2px)}
-.diorama-lead{left:44%;bottom:13%}
-.diorama-ally{left:29%;bottom:14%;transform:scale(.88);transform-origin:bottom}
-.diorama-party img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:bottom;filter:drop-shadow(2px 3px 3px #12161899)}
-.diorama-hero{animation:diorama-step .46s ease-in-out infinite alternate}
-.diorama-companion{animation:diorama-step .48s .21s ease-in-out infinite alternate;-webkit-mask-image:linear-gradient(to bottom,#000 88%,transparent 99%);mask-image:linear-gradient(to bottom,#000 88%,transparent 99%)}
-.diorama-echo{opacity:0}
-.at-encounter .diorama-party img{animation-play-state:paused}
-.diorama-target{position:absolute;left:63%;bottom:15%;translate:-50% 0;display:grid;justify-items:center;gap:1px;border-radius:40% 60% 35% 65%;color:#e1f3fc;font:700 11px KaiTi,serif;pointer-events:none}
-.diorama-target img{width:40px;height:48px;object-fit:contain;filter:drop-shadow(0 0 6px #b9b3ff)}
-.diorama-target span{padding:2px 4px;background:#36487bb5;border-radius:4px}
-[data-biome=qi] .diorama-target img{opacity:.75;filter:brightness(.5) sepia(.8) hue-rotate(195deg) drop-shadow(0 0 6px #b9b3ff)}
-[data-biome=mine] .diorama-target span{color:#fae8aa;background:#61563ab5;box-shadow:0 0 14px #f4daa065}
-[data-biome=herb] .diorama-target span{color:#eafeaa;background:#3f573ab5;box-shadow:0 0 14px #b4f0a065}
-#idle-panel .diorama-viewport>button{position:absolute;z-index:3;border:0;background:none;padding:0;color:#fff2cf;min-height:0;box-shadow:none;touch-action:none}
-#idle-panel .diorama-crystal{left:83%;bottom:13%;translate:-50% 0;width:21%;display:grid;justify-items:center}
-.diorama-crystal img,.diorama-stele img{display:block;width:100%;object-fit:contain;pointer-events:none}
-.diorama-crystal img{height:clamp(38px,14cqw,72px);filter:drop-shadow(0 0 8px #87e9ee88)}
-.diorama-crystal span{display:flex;gap:3px}
-.diorama-crystal i{width:9px;height:4px;border-radius:2px;background:#bafff3;box-shadow:0 0 4px #8feada}
-.diorama-crystal .spent{background:#3f6b6f;box-shadow:none}
-#idle-panel .diorama-viewport>.diorama-wisp{left:53%;top:29%;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,#fff3ce 4%,#eac1ff 20%,#985dcd 39%,#b078e342 62%,transparent 72%);filter:drop-shadow(0 0 10px #c285ff);animation:diorama-drift 5s ease-in-out infinite alternate}
-#idle-panel .diorama-stele{left:13%;bottom:14%;translate:-50% 0;width:24%;display:grid;justify-items:center}
-.diorama-stele img{height:clamp(62px,20cqw,120px);filter:drop-shadow(0 2px 4px #000b)}
-.diorama-stele span{position:absolute;bottom:100%;left:max(3px,calc(50% - 64px));width:max-content;box-sizing:border-box;max-width:128px;padding:4px 6px;border:1px solid #e8a265;border-radius:8px;background:#962d25;color:#fff1cd;white-space:nowrap;font:700 11px KaiTi,serif;animation:diorama-lantern 1.2s ease-in-out infinite alternate}
-.diorama-aura{display:none;position:absolute;top:50%;left:50%;translate:-50% -50%;width:min(35%,136px);opacity:.8;filter:drop-shadow(0 0 12px #ffdb83);pointer-events:none}
-.is-overdrive .diorama-aura{display:block;animation:diorama-turn 1.6s linear infinite}
-.diorama-arc,.diorama-shard,.diorama-flight,.diorama-ribbon{position:absolute;z-index:5;pointer-events:none}
-.diorama-arc{width:53px;height:25px;border-top:4px solid #fff4b6;border-radius:50%;box-shadow:0 -3px 10px #7af6e9;animation:diorama-slash .35s ease-out both}
-.diorama-shard{left:83%;top:77%;width:7px;height:12px;background:linear-gradient(#effff9,#57d9e7);clip-path:polygon(55% 0,100% 55%,35% 100%,0 60%)}
-.diorama-flight{width:20px;height:20px;max-width:none;color:#ffe17d}
-.diorama-ribbon{height:6px;transform-origin:left;border-radius:50%;background:linear-gradient(90deg,#bb7dff,#ffe898);box-shadow:0 0 9px #ffdc77;animation:diorama-stream .52s ease-in both}
-.is-overdrive .diorama-echo{opacity:.42;filter:sepia(.6) blur(2px);animation:diorama-echo .3s linear infinite}
-.is-overdrive .diorama-hero,.is-overdrive .diorama-companion{animation-duration:.15s}
-.is-overdrive .diorama-mist::after{content:'';position:absolute;inset:19% -50% -10% 0;background:repeating-linear-gradient(174deg,transparent 0 23px,#fff3b777 24px,transparent 26px 49px);animation:diorama-wind .4s linear infinite;mask-image:linear-gradient(90deg,#000,transparent 75%)}
-.diorama-encounter{position:absolute;z-index:8;inset:8px;display:grid;align-content:center;justify-items:stretch;gap:5px;padding:8px 10px;border:1px solid #be9466;border-radius:10px;background:#241b18f5}
+#idle-panel [hidden]{display:none}
+.diorama-viewport{position:relative;flex:1 1 auto;min-height:220px;overflow:hidden;isolation:isolate;background:#263b37;border-bottom:1px solid #82724d}
+.diorama-stage-frame{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.diorama-hud{position:absolute;top:10px;left:12px;right:72px;width:fit-content;max-width:calc(100% - 85px);display:grid;gap:3px;padding:7px 10px;border:1px solid #8fb5a36a;border-left:2px solid #d9c38b;border-radius:4px 10px 10px 4px;color:#f5ebcf;background:#18332ce6;font:11px/1.3 system-ui;pointer-events:none}
+.diorama-hud strong{font:700 15px/1.2 KaiTi,serif}
+.diorama-meter{position:absolute;top:5px;right:10px;width:48px;display:grid;justify-items:center;color:#ffebaf;font:700 11px/1 system-ui;text-shadow:0 1px 4px #000;pointer-events:none}
+.diorama-meter img{width:40px;height:40px;object-fit:contain}
+.diorama-pills{position:absolute;right:10px;top:63px;display:grid;justify-items:end;gap:5px}
+#idle-panel .diorama-pills button{min-height:25px;padding:3px 8px;border-radius:20px;background:#203e36ec;border-color:#a7be9d;color:#ffefd0;font:600 11px/1.25 system-ui}
+#idle-panel .diorama-pills .diorama-wisp{background:#413456e8;border-color:#d4a6ed}
+.diorama-encounter{position:absolute;z-index:8;inset:10px;display:grid;align-content:center;gap:6px;padding:12px;overflow:auto;border:1px solid #be9466;border-radius:10px;background:#172b25f7}
 .diorama-encounter h3,.diorama-encounter p{margin:0}
-.diorama-encounter h3{color:#ffe0a4;font:700 18px KaiTi,serif}
-.diorama-encounter p{font-size:12px}
-#idle-panel .diorama-encounter button{min-height:30px;padding:3px;font-size:12px}
-.diorama-controls{display:grid;gap:10px;padding:0 10px 10px}
-.diorama-biomes,.diorama-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-#idle-panel .diorama-biomes button{line-height:1.15;padding:7px 4px;display:grid;justify-items:center;gap:3px;font-size:clamp(13px,4cqw,17px)}
-#idle-panel .diorama-biomes button[aria-pressed=true],#idle-panel .diorama-claim{color:#fff1cf;background:linear-gradient(#9a4d2d,#693218);border-color:#edc487}
-.diorama-biomes span{color:#efd399;font-size:11px}
-.diorama-biomes small{display:grid;gap:2px}
-.diorama-biomes small span{font:11.5px/1.2 system-ui,sans-serif;color:#e8d9be;white-space:nowrap}
-.diorama-loot{padding:8px;border:1px solid #795e43;border-radius:9px;background:#16191a;display:flex;align-items:center;flex-wrap:wrap;gap:5px}
-.diorama-loot strong,.diorama-loot small{width:100%;color:#f0d096;font:700 12px system-ui}
-.diorama-chip{display:inline-flex;align-items:center;gap:3px;padding:3px 5px;border:1px solid #6d604b;border-radius:5px;color:#ffe4aa;background:#2c2722;font:11px system-ui}
-.diorama-chip .mat-icon{width:15px;height:15px}
-.diorama-actions button{padding:6px 3px;min-height:42px;font-size:clamp(12px,3.45cqw,16px)}
-#idle-panel .diorama-array{display:grid;justify-items:center;align-content:center;gap:2px;line-height:1.15;color:#26160a;background:linear-gradient(180deg, #dfba74, #b58237);border-color:#f3d89c;box-shadow:inset 0 1px 0 #f3d89c}
-.diorama-array span{color:inherit;font-size:11px}
-@keyframes diorama-step{to{transform:translateY(-4px) rotate(-2deg)}}
-@keyframes diorama-drift{0%{transform:translate(-31px,7px)} 65%{transform:translate(44px,-10px)} 100%{transform:translate(74px,0)}}
-@keyframes diorama-lantern{to{box-shadow:0 0 9px #fc724f}}
-@keyframes diorama-turn{to{transform:rotate(1turn)}}
-@keyframes diorama-slash{from{transform:translate(-20px,16px) rotate(-33deg) scale(.4);opacity:0} 25%{opacity:1} to{transform:translate(23px,-12px) rotate(-33deg) scale(1.4);opacity:0}}
-@keyframes diorama-stream{0%{clip-path:inset(0 100% 0 0)} 45%{clip-path:inset(0)} 100%{clip-path:inset(0 0 0 100%);opacity:0}}
-@keyframes diorama-wind{to{translate:-27% 0}}
-@keyframes diorama-echo{to{translate:-45px 0;opacity:0}}
-@media(prefers-reduced-motion:reduce){.diorama-viewport :is(.diorama-hero,.diorama-companion,.diorama-wisp,.diorama-aura,.diorama-stele span){animation:none}}
+.diorama-encounter h3{color:#ffe0a4;font:700 19px KaiTi,serif}
+#idle-panel .diorama-encounter button{min-height:30px;padding:4px;font-size:12px}
+.diorama-controls{box-sizing:border-box;flex:none;display:grid;gap:8px;min-height:0;max-height:58dvh;max-height:min(58dvh,calc(100dvh - 308px));overflow-y:auto;overscroll-behavior:contain;padding:9px 12px max(10px,env(safe-area-inset-bottom));background:linear-gradient(#26332a,#1c241e)}
+.diorama-biomes,.diorama-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#idle-panel .diorama-biomes button{display:grid;justify-items:center;gap:1px;min-height:43px;padding:4px 2px;border-radius:4px 9px;font:700 clamp(13px,4cqw,17px)/1.2 KaiTi,serif;background:#283b31;border:1px solid #748e78}
+.diorama-biomes span{color:#d5dec0;font:11px/1.2 system-ui}
+#idle-panel .diorama-biomes button[aria-pressed=true],#idle-panel .diorama-station button[aria-pressed=true]{background:#40604d;border-color:#e0c98b;color:#fff0c8}
+.diorama-specialty{min-width:0;display:grid;gap:5px;padding:8px 10px;border:1px solid #779179;border-radius:4px 11px;background:linear-gradient(135deg,#233b30,#17261f)}
+.diorama-specialty h3,.diorama-specialty p{margin:0;line-height:1.35}
+.diorama-specialty h3{font:700 18px/1.2 KaiTi,serif;color:#ffe7b0}
+.diorama-specialty p,.diorama-progress{font:12px/1.3 system-ui;color:#e3debd}
+.diorama-station,.diorama-options{display:flex;flex-wrap:wrap;gap:5px}
+#idle-panel :is(.diorama-station,.diorama-options) button{min-height:27px;padding:3px 7px;border-radius:4px 7px;font:600 12px/1.25 system-ui;background:#2d3f33;border-color:#809b7f}
+#idle-panel .diorama-options button:not(:disabled){border-color:#cdb17f;color:#ffe3aa}
+.diorama-progress{display:grid;gap:3px}
+.diorama-progress progress{width:100%;height:6px;appearance:none;border:0;border-radius:8px;background:#111e18;overflow:hidden}
+.diorama-progress progress::-webkit-progress-bar{background:#111e18}
+.diorama-progress progress::-webkit-progress-value{background:linear-gradient(90deg,#6aab86,#e6cc85)}
+.diorama-season{width:fit-content;padding:2px 6px;background:#395045;border-radius:4px}
+.diorama-loot{padding:6px 8px;border:1px solid #75694e;border-radius:4px 9px;background:#1b231e;display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.diorama-loot strong,.diorama-loot small{width:100%;color:#f0d096;font:700 11px/1.2 system-ui}
+.diorama-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 4px;border:1px solid #665b44;border-radius:4px;color:#ffe4aa;background:#302d22;font:11px/1.2 system-ui}
+.diorama-chip .mat-icon{width:14px;height:14px}
+#idle-panel .diorama-actions button{min-height:37px;padding:4px;border-radius:4px 9px;font:700 clamp(12px,3.55cqw,15px)/1.2 KaiTi,serif}
+#idle-panel .diorama-claim{color:#fff1cf;background:linear-gradient(#945236,#67351f);border-color:#dcb785}
+#idle-panel .diorama-array{display:grid;justify-items:center;align-content:center;color:#24190e;background:linear-gradient(#e3c689,#bb8d47);border-color:#f3d89c}
+.diorama-array span{color:inherit;font:11px/1 system-ui}
+#idle-panel>output:not(:empty){position:absolute;z-index:9;bottom:57px;left:13px;right:13px;margin:0;pointer-events:none;background:#211e16ee}

@@ -21,6 +21,7 @@ namespace WhiteFog.Tests
             string skillPath = RegressionArguments.Get("-regressionSkill");
             var profile = GameSkillPaths.Current;
             if (!profile || !profile.previewScene) throw new InvalidOperationException("Missing workbench preview scene.");
+            SkillAnimationClipField.SyncAllBindings(saveImmediately: true);
             EditorSceneManager.OpenScene(AssetDatabase.GetAssetPath(profile.previewScene));
             SessionState.SetString(PendingSkill, skillPath);
             EditorApplication.EnterPlaymode();

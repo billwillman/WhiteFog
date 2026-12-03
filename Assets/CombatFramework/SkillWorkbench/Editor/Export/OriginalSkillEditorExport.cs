@@ -115,11 +115,12 @@ public static class OriginalSkillEditorExport
             var runtime = SkillWorkbench.DefaultMotionController(graph, node);
             var controller = (runtime is AnimatorOverrideController wrap ? wrap.runtimeAnimatorController : runtime) as AnimatorController;
             bool direct = m.source == SkillMotion.Source.AnimationClip;
-            var t = direct ? SkillMotionTimeline.Clip(m.clip) : SkillMotionTimeline.Sample(runtime, controller, m, new Dictionary<string, object>());
+            var resolvedClip = SkillAnimationClipField.Resolve(m);
+            var t = direct ? SkillMotionTimeline.Clip(resolvedClip) : SkillMotionTimeline.Sample(runtime, controller, m, new Dictionary<string, object>());
             info.complete = t.complete; info.duration = t.seconds; info.timing = t.Description;
             info.bands = t.bands.Select(b => new Band { name = b.name, start = b.start, blend = b.blend }).ToArray();
             Add("动作来源", direct ? "直接播放 Animation Clip" : "Animator State");
-            if (direct) Add("动画片段", m.clip);
+            if (direct) Add("动画片段", resolvedClip);
             else { Add("参考 Controller", runtime); Add("Animator State", m.StatePath); Add("过渡（秒）", m.transitionSeconds); }
             Add("每次播放时长", t.complete ? t.seconds.ToString("0.00") + " 秒" : "时长待定");
             Add("动画状态顺序", t.Description);

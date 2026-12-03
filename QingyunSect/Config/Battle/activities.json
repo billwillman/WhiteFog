@@ -15,7 +15,7 @@
   },
   "marrowEscort": {
     "title": "采髓护运",
-    "detail": "护送灵驹货车穿过山道，击退拦路妖兽。每次领赏后开启下一阶。",
+    "detail": "护送宗门镖车穿过山林古道，击退各波拦路妖兽。每次交差领赏后晋升下一阶镖车与悬赏。",
     "requirement": "进入外门或完成尾车交差后开放。",
     "reward": {
       "cultivation": 12,
@@ -44,15 +44,14 @@
   "tower1": {
     "title": "历练塔 · 第一层",
     "detail": "击退迎面而来的野狗和金莲玉兔。",
-    "requirement": "正式入门后开放。",
+    "requirement": "通关后逐层开放更高塔层。",
     "reward": {
       "cultivation": 20,
       "pages": 1,
       "iron": 2,
       "seed_crimson": 2
     },
-    "encounter": "tower1",
-    "milestone": "innerEntered"
+    "encounter": "tower1"
   },
   "tower2": {
     "title": "历练塔 · 第二层",
@@ -84,19 +83,18 @@
     "previous": "tower2"
   },
   "thunderGlen": {
-    "title": "雷云秘境 · 采髓",
-    "detail": "穿过雷云中的雾鸢群与雷云霸主，带回养剑材料。",
-    "requirement": "筑基后开放。",
+    "title": "雷云秘境 · 云窟寻幽",
+    "detail": "深入浓雾翻涌的三层雷窟，拨雾择路、偶遇灵桃秘坛与守窟妖兽；身后迷雾重聚、气血全程继承，踏归宗阵方可将行囊奇珍全数带出。",
+    "requirement": "每日可入窟探索 3 次。",
     "reward": {
-      "cultivation": 18,
       "marrow": 2,
       "iron": 4,
       "starstone": 2,
-      "seed_lotus": 2
+      "sand": 2,
+      "seed_lotus": 2,
+      "seed_zhi": 1
     },
-    "encounter": "thunderGlen",
-    "realm": 4,
-    "daily": true
+    "encounter": "thunderGlen"
   },
   "tower4": {
     "title": "历练塔 · 第 4 层",

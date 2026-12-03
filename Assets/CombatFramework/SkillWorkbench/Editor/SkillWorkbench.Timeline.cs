@@ -142,7 +142,7 @@ namespace SoftKitty
         {
             if (!SkillMotion.UsesBinding(action)) return null;
             var motion = SkillMotion.For(action, graph as OriginalSkillGraph);
-            if (motion.source == SkillMotion.Source.AnimationClip) return SkillMotionTimeline.Clip(motion.clip);
+            if (motion.source == SkillMotion.Source.AnimationClip) return SkillMotionTimeline.Clip(SkillAnimationClipField.Resolve(motion));
             var runtime = MotionController(graph, action);
             var key = (runtime, motion.StatePath, motion.transitionSeconds);
             if (motionTimings.TryGetValue(key, out var existing)) return existing;

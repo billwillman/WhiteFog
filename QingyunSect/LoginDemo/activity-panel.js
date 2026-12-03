@@ -48,14 +48,16 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     if(!entry.floor&&(entry.group==='duties'||entry.state!=='available'))top.append(element('span','activity-stamp',labels[entry.state]));
     const copy=element('div','activity-copy');
     if(!titleInScene)copy.append(top);
+    if(entry.stamp&&!titleInScene)copy.append(element('span','activity-stamp',entry.stamp));
     copy.append(element('p','',entry.detail));
+    if(entry.requirement)copy.append(element('p','',entry.requirement));
     if(entry.reward?.length){
-      const title=entry.floor?'首通奖励':entry.group==='duties'?'差事奖励':'挑战奖励';
+      const title=entry.stamp?'掉落预览':entry.floor?'首通奖励':entry.group==='duties'?'差事奖励':'挑战奖励';
       copy.append(activityLoot(entry.reward,title));
     }
-    if(entry.run||entry.action){
+    if(entry.run||entry.action||entry.stamp||entry.label){
       const action=element('button','activity-action',entry.label);
-      action.type='button';action.disabled=busy;
+      action.type='button';action.disabled=busy||(!entry.run&&!entry.action);
       action.onclick=entry.action?()=>claim(entry.action):()=>{
         if(busy)return;
         close();entry.run();
@@ -86,7 +88,7 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
       board.append(...list.map(entry=>card(entry,busy)));
       layout.append(scene,board);content.append(layout);return;
     }else{
-      scene.append(headline(selected.title,group==='travel'&&selected.state==='available'?'可前往':labels[selected.state]));
+      scene.append(headline(selected.title,selected.stamp??(group==='travel'&&selected.state==='available'?'可前往':labels[selected.state])));
     }
     layout.append(scene);
     if(list.length>1){
@@ -128,6 +130,25 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     tick();patrolTimer=setInterval(tick,1000);
     return bar;
   }
+  function towerLevel(entry){
+    const row=element('li','tower-step');
+    const pick=element('button','tower-pick');
+    pick.type='button';pick.disabled=busy;pick.dataset.floor=entry.key;pick.dataset.state=entry.state;
+    pick.setAttribute('aria-pressed',String(entry.key===towerFloor));
+    pick.setAttribute('aria-label',entry.floor+'，'+labels[entry.state]);
+    const marker=element('span','tower-door');
+    marker.setAttribute('aria-hidden','true');
+    const plaque=element('span','tower-plaque');
+    plaque.append(element('strong','',entry.floor),element('span','tower-state',labels[entry.state]));
+    pick.append(marker,plaque);
+    pick.onclick=()=>{
+      if(towerFloor===entry.key)return;
+      towerFloor=entry.key;status.textContent='';render(true);
+      content.querySelector('[data-floor][aria-pressed=true]')?.focus({preventScroll:true});
+    };
+    row.append(pick);
+    return row;
+  }
   function renderTower(list,offset){
     if(!list.length)return;
     const visible=list;
@@ -151,7 +172,7 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
 
     // All floors use the same artwork. Keep only the rows around the viewport mounted.
     const rows=new Map();
-    let step,ground;
+    let step,ground,usedHeight;
     const levelBottom=index=>index===0?0:ground+(index-1)*step;
     const levelAt=distance=>distance<ground?0:1+Math.floor((distance-ground)/step);
     const distanceFromBase=()=>viewport.scrollHeight-viewport.clientHeight-viewport.scrollTop;
@@ -175,24 +196,27 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
       }
     }
     function fit(){
-      if(!viewport.clientHeight)return;
-      const previousDistance=step?distanceFromBase():offset;
-      step=Math.round(viewport.clientHeight*.25);
-      ground=Math.round(viewport.clientHeight*.42);
-      const top=Math.round(viewport.clientHeight*.13);
-      stair.style.height=Math.max(viewport.clientHeight,ground+(visible.length-1)*step+top)+'px';
+      const height=viewport.clientHeight;
+      if(!height)return;
+      const previousDistance=step?viewport.scrollHeight-usedHeight-viewport.scrollTop:offset;
+      usedHeight=height;
+      scene.style.setProperty('--tower-used-height',height+'px');
+      step=Math.round(height*.25);
+      ground=Math.round(height*.42);
+      const top=Math.round(height*.13);
+      stair.style.height=Math.max(height,ground+(visible.length-1)*step+top)+'px';
       for(const row of rows.values())row.remove();
       rows.clear();
       const selectedIndex=visible.indexOf(selected);
       const selectedMiddle=levelBottom(selectedIndex)+(selectedIndex===0?ground*.4:step*.69);
-      const distance=previousDistance??Math.max(0,selectedMiddle-viewport.clientHeight*.5);
-      viewport.scrollTop=viewport.scrollHeight-viewport.clientHeight-distance;
+      const distance=previousDistance??Math.max(0,selectedMiddle-height*.5);
+      viewport.scrollTop=viewport.scrollHeight-height-distance;
       paint();
     }
     viewport.addEventListener('scroll',paint,{passive:true});
     fit();
     towerResize=new ResizeObserver(()=>{
-      if(step!==Math.round(viewport.clientHeight*.25)||ground!==Math.round(viewport.clientHeight*.42))fit();
+      if(usedHeight!==viewport.clientHeight)fit();
     });
     towerResize.observe(viewport);
   }
@@ -310,7 +334,16 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     try{
       const saved=await access();
       if(token!==request)return;
-      state=saved;status.textContent='';render();
+      state=saved;
+      if(resume&&group==='tower'&&towerFloor){
+        const floors=entriesFor(getEntries(state),'tower'),selected=floors.find(entry=>entry.key===towerFloor);
+        if(selected?.state==='claimed'){
+          const higher=floors.filter(entry=>entry.floorNumber>selected.floorNumber);
+          const frontier=higher.find(entry=>entry.state==='pending')??higher.find(entry=>entry.state==='available');
+          if(frontier)towerFloor=frontier.key;
+        }
+      }
+      status.textContent='';render();
     }catch(error){if(token===request)status.textContent=error.message;}
   }};
 }

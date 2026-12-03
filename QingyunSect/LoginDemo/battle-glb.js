@@ -198,13 +198,14 @@ async function loadBattleGlb(source,gl){
       for(let i=0;i<dst.length;i++)dst[i]/=length;
     }
   }
-  function applySample({clip,age,from,weight=1,time=age}){
+  function applySample({clip,age,from,weight=1,time=age,grounded=false}){
     if(from&&weight<1){
-      applySample(from);
+      applySample({...from,grounded});
       nodes.forEach((node,n)=>channels.forEach((path,i)=>previous[n][i].set(node[path])));
     }
     for(const node of nodes)channels.forEach((path,i)=>node[path].set(node.definition[path]??defaults[i]));
-    if(clip!==idleClip)for(const track of idleClip.tracks)applyTrack(track,time%idleClip.duration||0);
+    const base=(grounded&&clips.get(model.extras?.groundIdle))||idleClip;
+    if(clip!==base)for(const track of base.tracks)applyTrack(track,time%base.duration||0);
     for(const track of clip.tracks)applyTrack(track,age);
     if(from&&weight<1)nodes.forEach((node,n)=>channels.forEach((path,i)=>
       mixTrack(node[path],previous[n][i],weight,path==='rotation')));
@@ -226,9 +227,101 @@ async function loadBattleGlb(source,gl){
     const index=indexOf(name);
     return [index<0?indexOf(name.replace('Bip01','Bip001')):index,amplitude,offset];
   }).filter(([index])=>index>=0);
-  function pose(clip,age,{from,weight,time=age,grounded=false,stridePhase=null}={}){
-    if(lastSample?.clip===clip&&lastSample.age===age&&lastSample.from===from&&lastSample.weight===weight&&lastSample.time===time&&lastSample.grounded===grounded&&lastSample.stridePhase===stridePhase)return;
-    lastSample={clip,age,from,weight,time,grounded,stridePhase};poseVersion++;
+  const runClip=clips.get(model.extras?.run)??[...clips.values()].find(clip=>/@(?:run|walk)/i.test(clip.name));
+  const stanceWindows={
+    'chr_male_001@run':[[.88,1.22],[.43,.77]],
+    'mon_yegou001@run':[[.78,1.02],[.58,.85]],
+    'jy_yezhuwang001@run':[[.75,1.07],[.87,1.10]]
+  }[runClip?.name];
+  const legJoint=(side,name)=>indexOf('Bip01 '+side+' '+name)>=0?
+    indexOf('Bip01 '+side+' '+name):indexOf('Bip001 '+side+' '+name);
+  const escortLegs=['L','R'].map((side,i)=>{
+    const thigh=legJoint(side,'Thigh'),calf=legJoint(side,'Calf'),foot=legJoint(side,'Foot');
+    const toe=legJoint(side,'Toe0'),nub=indexOf('Bip01 '+side+' Toe0Nub');
+    return {thigh,calf,foot,marker:nub>=0?nub:toe>=0?toe:foot,window:stanceWindows?.[i]??[i/2,i/2+.46],sole:[]};
+  }).filter(leg=>leg.thigh>=0&&leg.calf>=0&&leg.foot>=0);
+  let strideLength,escortStride,escortHop=false;
+  const wrap=value=>value-Math.floor(value);
+  const point=index=>Array.from(nodes[index].world.subarray(12,15));
+  const minus=(a,b)=>a.map((value,i)=>value-b[i]);
+  const dot=(a,b)=>a.reduce((sum,value,i)=>sum+value*b[i],0);
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const unit=a=>{const length=Math.hypot(...a)||1;return a.map(value=>value/length);};
+
+  function aimBone(matrix,origin,from,to){
+    const a=unit(from),b=unit(to);
+    let axis=cross(a,b);
+    const sine=Math.hypot(...axis);
+    let cosine=dot(a,b);
+    if(sine<1e-6&&cosine<0){axis=cross(a,Math.abs(a[0])<.8?[1,0,0]:[0,1,0]);cosine=-1;}
+    axis=unit(axis);
+    for(let col=0;col<12;col+=4){
+      const v=Array.from(matrix.subarray(col,col+3)),turn=cross(axis,v),along=dot(axis,v);
+      for(let i=0;i<3;i++)matrix[col+i]=v[i]*cosine+turn[i]*sine+axis[i]*along*(1-cosine);
+    }
+    matrix.set(origin,12);
+  }
+  function placeFoot(leg,target,overrides){
+    const hip=point(leg.thigh),knee=point(leg.calf),ankle=point(leg.foot);
+    const upper=minus(knee,hip),lower=minus(ankle,knee),reach=minus(target,hip);
+    const a=Math.hypot(...upper),b=Math.hypot(...lower),distance=Math.hypot(...reach),axis=unit(reach);
+    const d=Math.max(Math.abs(a-b)+.0001,Math.min(a+b-.0001,distance));
+    const along=(a*a-b*b+d*d)/(2*d),height=Math.sqrt(Math.max(0,a*a-along*along));
+    const projection=dot(upper,axis);
+    const normal=unit(upper.map((value,i)=>value-projection*axis[i]));
+    const bend=hip.map((value,i)=>value+axis[i]*along+normal[i]*height);
+    const thigh=nodes[leg.thigh].world,calf=nodes[leg.calf].world,foot=nodes[leg.foot].world;
+    aimBone(thigh,hip,upper,minus(bend,hip));
+    aimBone(calf,bend,lower,minus(target,bend));
+    foot.set(target,12);
+    overrides.add(leg.thigh).add(leg.calf).add(leg.foot);
+  }
+  function soleHeight(leg){
+    let y=Infinity;
+    for(const [part,indices] of leg.sole){
+      const stream=vertices(part);
+      for(const i of indices)y=Math.min(y,stream[i+1]);
+    }
+    return Number.isFinite(y)?y:nodes[leg.marker].world[13];
+  }
+  function poseEscort(cycle,ground,stride,settle){
+    if(!escortLegs.length)return;
+    const soles=escortLegs.map(soleHeight);
+    if(cycle===null){
+      if(ground)for(const node of nodes)node.world[13]-=Math.min(...soles);
+    }else{
+      const overrides=new Set();
+      const phase=wrap(cycle+1e-9);
+      const hopPhase=Math.max(0,Math.min(1,(phase-.1)/.8));
+      const hop=escortHop?.28*Math.sin(Math.PI*hopPhase)**2:0;
+      // Lower the hips slightly so the knees can reach the sole contact plane.
+      const floor=Math.min(...soles);
+      const offset=-floor+(1-settle)*(hop-(mounted?.13:.055));
+      for(const node of nodes)node.world[13]+=offset;
+      for(const [i,leg] of escortLegs.entries()){
+        const [start,end]=escortHop?[.9,1.1]:leg.window,duty=end-start,step=wrap(phase-start);
+        const swing=Math.max(0,(step-duty)/(1-duty));
+        const span=stride*duty;
+        const travel=step<=duty?span/2-stride*step:
+          -span/2+span*swing*swing*(3-2*swing)-stride*(1-duty)*swing*(1-swing)*(1-2*swing);
+        const marker=point(leg.marker),ankle=point(leg.foot);
+        const z=leg.centerZ+travel;
+        const y=escortHop?hop:Math.sin(Math.PI*swing)**2*(mounted?.31:runClip?.23:.18);
+        const lift=y-soles[i]-offset;
+        placeFoot(leg,[ankle[0]+(leg.centerX-marker[0])*(1-settle),ankle[1]+lift*(1-settle),
+          ankle[2]+(z-marker[2])*(1-settle)],overrides);
+      }
+      for(const [index,parent] of order){
+        if(parent>=0&&!overrides.has(index))multiply(nodes[index].world,nodes[parent].world,nodes[index].local);
+      }
+    }
+    // The sole query skinned the uncorrected pose.
+    poseVersion++;
+  }
+
+  function pose(clip,age,{from,weight,time=age,grounded=false,stridePhase=null,escortCycle=null,escortGround=false,escortStrideOverride,escortSettle=0}={}){
+    if(lastSample?.clip===clip&&lastSample.age===age&&lastSample.from===from&&lastSample.weight===weight&&lastSample.time===time&&lastSample.grounded===grounded&&lastSample.stridePhase===stridePhase&&lastSample.escortCycle===escortCycle&&lastSample.escortGround===escortGround&&lastSample.escortStrideOverride===escortStrideOverride&&lastSample.escortSettle===escortSettle)return;
+    lastSample={clip,age,from,weight,time,grounded,stridePhase,escortCycle,escortGround,escortStrideOverride,escortSettle};poseVersion++;
     applySample(lastSample);
     if(grounded&&stridePhase!==null){
       for(const [index,amplitude,offset] of strideBones){
@@ -240,6 +333,7 @@ async function loadBattleGlb(source,gl){
       }
     }
     updateWorld();
+    if(escortCycle!==null||escortGround){poseEscort(escortCycle,escortGround,escortStrideOverride??escortStride,escortSettle);return;}
     if(!mounted)return;
     const mount=nodes[mountIndex],y=Math.min(...contacts.map(index=>nodes[index].world[13]));
     baseline??={y,x:footCenter(12),z:footCenter(14)};
@@ -312,5 +406,35 @@ async function loadBattleGlb(source,gl){
     const stream=vertices(part);
     for(let i=1;i<stream.length;i+=3)height=Math.max(height,stream[i]);
   }
-  return {parts,clips,idle,height,death:animations.find(clip=>clip.name.endsWith('@die'))?.name,gltf:{pose,vertices,anchor}};
+  for(const leg of escortLegs){
+    const descendants=new Set([leg.foot]);
+    for(const [index,parent] of order)if(descendants.has(parent))descendants.add(index);
+    for(const part of parts){
+      if(!part.skin||part.isMount||part.p.attachment)continue;
+      const indices=[];
+      for(let j=0;j<part.joints.length;j+=4){
+        let influence=0;
+        for(let k=0;k<4;k++)if(descendants.has(part.skin.joints[part.joints[j+k]]))influence+=part.weights[j+k];
+        if(influence>.95)indices.push(j/4*3);
+      }
+      if(indices.length)leg.sole.push([part,indices]);
+    }
+    [leg.centerX,,leg.centerZ]=point(leg.marker);
+  }
+  if(runClip&&stanceWindows&&escortLegs.length){
+    strideLength=escortLegs.reduce((sum,leg)=>{
+      const [start,end]=leg.window;
+      applySample({clip:runClip,age:wrap(start)*runClip.duration,grounded:true});updateWorld();
+      const front=point(leg.marker)[2];
+      applySample({clip:runClip,age:wrap(end)*runClip.duration,grounded:true});updateWorld();
+      const back=point(leg.marker)[2];
+      return sum+Math.max(0,front-back)/(end-start);
+    },0)/escortLegs.length;
+    lastSample=null;
+  }
+  // Retarget the nearly in-place swordsman and the boar's long sprint to escort gaits.
+  escortStride=mounted?2.55:runClip?.name==='jy_yezhuwang001@run'?strideLength*.65:strideLength||1.12;
+  escortHop=idle==='mon_jinlianyt_001@idle';
+  return {parts,clips,idle,height,strideLength,escortStride,escortHop,groundIdle:model.extras?.groundIdle,run:model.extras?.run,
+    death:animations.find(clip=>clip.name.endsWith('@die'))?.name,gltf:{pose,vertices,anchor}};
 }
