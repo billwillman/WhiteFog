@@ -41,12 +41,12 @@ namespace WhiteFog.Tests
             WaitingForCastStart,
             WaitingForPlayWindow,
             NaturalDrain,
-            FinalCleanupFrame1,
-            FinalCleanupFrame2,
+            WaitingForDestroyFrames,
             AuditingRefCounts
         }
 
         private static Phase phase = Phase.Idle;
+        private static int cleanupTargetFrame;
         private static bool isBatchRun;
         private static bool startedFromEditMode;
         private static float savedTimeScale = 1f;
@@ -338,11 +338,9 @@ namespace WhiteFog.Tests
                     case Phase.NaturalDrain:
                         TickNaturalDrain();
                         break;
-                    case Phase.FinalCleanupFrame1:
-                        phase = Phase.FinalCleanupFrame2;
-                        break;
-                    case Phase.FinalCleanupFrame2:
-                        phase = Phase.AuditingRefCounts;
+                    case Phase.WaitingForDestroyFrames:
+                        if (Time.frameCount >= cleanupTargetFrame)
+                            phase = Phase.AuditingRefCounts;
                         break;
                     case Phase.AuditingRefCounts:
                         TickAuditingRefCounts();
@@ -618,7 +616,8 @@ namespace WhiteFog.Tests
             }
 
             SkillBundleMotionPreview.EndTrial();
-            phase = Phase.FinalCleanupFrame1;
+            cleanupTargetFrame = Time.frameCount + 2;
+            phase = Phase.WaitingForDestroyFrames;
         }
 
         private static void TickAuditingRefCounts()
