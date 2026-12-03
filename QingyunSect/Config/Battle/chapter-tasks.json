@@ -42,10 +42,14 @@
     "lines": [
       {
         "speaker": "阵修",
+        "actor": "adept",
+        "expression": "relieved",
         "text": "水面稳了。方才你在船头一晃，是被横过来的云流岔了气。先把剑放平，随我缓缓吐一口气。"
       },
       {
         "speaker": "我",
+        "actor": "hero",
+        "expression": "thoughtful",
         "text": "岸上添柴的人还在。他一只手包着布，每回风大，都把火盆往前推一点。",
         "action": "靠岸"
       }
@@ -76,6 +80,8 @@
       },
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "当——。这回岸上的人听见了。回外院报药包的时候，也替我报个名吧。我叫许舟。",
         "action": "带许舟回宗"
       }
@@ -92,10 +98,14 @@
     "lines": [
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "这张航图少了两级石阶。涨水时它们都在水下，送油的船得再往里靠。你按住纸，我来添。"
       },
       {
         "speaker": "恩施",
+        "actor": "enshi",
+        "expression": "calm",
         "text": "今晚两座灯桩都要换油。这张招募帖你拿着，去剑坪约一位同门，带上许舟的图再出发。",
         "action": "领取招募帖"
       }
@@ -194,6 +204,8 @@
       },
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "药船过去了，石阶画得还准吧？在图边写上下回送油的日子，我也去等船。",
         "action": "记下送油的日子"
       }
@@ -274,6 +286,8 @@
       },
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "你回来了。油车进了棚，渡口的灯也亮了。我把这趟路添在图上，你来看看。",
         "action": "收下云髓，回宗交差"
       }
@@ -301,6 +315,8 @@
     "lines": [
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "许舟收起航图，给你留了一盏灯。第三章「山外有人」已完成。",
         "action": "回到舆图"
       }
@@ -314,10 +330,14 @@
     "lines": [
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "我在木鸢上挂了一碗水。你替它走一趟，前头那具练功石傀会抬盾。"
       },
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "体修可以迎着震地积蓄劲力，剑修可以给盾边留下剑印。挑一手试试。能护住这碗水，就用这一手替我送药。",
         "action": "到剑坪试修"
       }
@@ -356,10 +376,14 @@
     "lines": [
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "这碗是要送给病人的真药。照着图走，岸上有人接应。"
       },
       {
         "speaker": "我",
+        "actor": "hero",
+        "expression": "thoughtful",
         "text": "前头的守渡石傀已经举盾。我用剑坪试过的那一手，把药送过去。",
         "action": "出发送药"
       }
@@ -383,6 +407,8 @@
       },
       {
         "speaker": "我",
+        "actor": "hero",
+        "expression": "thoughtful",
         "text": "药还温着。你端稳，我陪你送进药舍，看他喝上第一口。",
         "action": "交药，回宗"
       }
@@ -399,10 +425,14 @@
     "lines": [
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "碗已经洗干净了。你用那一手护住了药碗。还想练下去，就来师堂见我。"
       },
       {
         "speaker": "我",
+        "actor": "hero",
+        "expression": "thoughtful",
         "text": "我想把顺手的那门练下去。今天就去见师长，明早再请他看我走一遍。",
         "action": "去拜见师长"
       }
@@ -480,10 +510,14 @@
     "lines": [
       {
         "speaker": "恩施 · 栖霞观",
+        "actor": "enshi",
+        "expression": "calm",
         "text": "公渡的护阵舟要守两拨。帮我们守住，往后你从明面过关，照常靠岸。"
       },
       {
         "speaker": "降雨 · 伏阴宗",
+        "actor": "jiangyu",
+        "expression": "calm",
         "text": "雾里那条路要在守阵人合阵前夺阵眼。若肯走隐渡，今后认符通行。"
       },
       {
@@ -535,6 +569,8 @@
       "public": [
         {
           "speaker": "栖霞观阵修",
+          "actor": "adept",
+          "expression": "relieved",
           "text": "两拨都挡下了，护阵舟能继续轮守。你来公渡报个名就能放行。",
           "action": "记下公渡通行"
         }
@@ -565,15 +601,21 @@
       "public": [
         {
           "speaker": "栖霞观阵修",
+          "actor": "adept",
+          "expression": "relieved",
           "text": "船头的灯添过油了。来，跟我走完这一轮，记住两班人在哪块石头上交灯。"
         },
         {
           "speaker": "栖霞观阵修",
+          "actor": "adept",
+          "expression": "relieved",
           "text": "昨晚你替我守了一次阵。画到这最后一笔时，把自己的气引到符脚，紧要关头就能替同行的人接下那一下。",
           "action": "照着画符"
         },
         {
           "speaker": "我",
+          "actor": "hero",
+          "expression": "thoughtful",
           "text": "我明白了。交灯的石头我也记下了，回山把下一班的人写进差簿。",
           "action": "学会代受符"
         }
@@ -590,6 +632,8 @@
         },
         {
           "speaker": "我",
+          "actor": "hero",
+          "expression": "thoughtful",
           "text": "知道这印怎么用了。下一班接灯的人还没定，我回山先把这件事交代清楚。",
           "action": "学会蚀甲印"
         }
@@ -608,18 +652,20 @@
     "lines": [
       {
         "speaker": "外院师兄",
-        "text": "两处渡口的事我都听说了。灯油已经交齐，你怎么还在差簿上多写了一行？",
         "actor": "senior",
-        "expression": "earnest"
+        "expression": "earnest",
+        "text": "两处渡口的事我都听说了。灯油已经交齐，你怎么还在差簿上多写了一行？"
       },
       {
         "speaker": "我",
-        "text": "写下一班接灯的人。上一班等了半夜，我答应过会有人准时去接。",
         "actor": "hero",
-        "expression": "thoughtful"
+        "expression": "thoughtful",
+        "text": "写下一班接灯的人。上一班等了半夜，我答应过会有人准时去接。"
       },
       {
         "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
         "text": "第一班记我的名字。我认得交灯的地方，你把时辰也写上。",
         "action": "登记轮值，销差"
       }
@@ -637,10 +683,14 @@
     "lines": [
       {
         "speaker": "师长",
+        "actor": "master",
+        "expression": "calm",
         "text": "许舟把接灯时辰也报了上来。你把这一趟交代清楚，还给下一班留了安排。"
       },
       {
         "speaker": "师长",
+        "actor": "master",
+        "expression": "calm",
         "text": "这封内门举荐你收好。待入门交接时，把它递给领你进门的人。",
         "action": "领取内门举荐"
       }
@@ -688,6 +738,8 @@
       },
       {
         "speaker": "师父",
+        "actor": "master",
+        "expression": "calm",
         "text": "从今日起，你在内门修行。山下刚送来一封信，信封上写着你的名字。",
         "action": "完成入门交接"
       }
@@ -707,6 +759,8 @@
       "public": [
         {
           "speaker": "师父",
+          "actor": "master",
+          "expression": "calm",
           "text": "是从公渡送来的。你上回在渡口留下了接班的名字，先看看这封信。",
           "action": "拆开公渡来信"
         },
@@ -717,6 +771,8 @@
         },
         {
           "speaker": "我",
+          "actor": "hero",
+          "expression": "thoughtful",
           "text": "我请执事先派一人接灯，再去公渡问清这三晚的灯油从哪里领。",
           "action": "请人接班，去查灯油"
         }
@@ -724,6 +780,8 @@
       "hidden": [
         {
           "speaker": "师父",
+          "actor": "master",
+          "expression": "calm",
           "text": "是从隐渡送来的。信封里夹了一张旧渡灯的图样，你先拆开看看。",
           "action": "拆开隐渡来信"
         },
@@ -734,6 +792,8 @@
         },
         {
           "speaker": "我",
+          "actor": "hero",
+          "expression": "thoughtful",
           "text": "请发灯人先给这船点灯，我记名担保。等人过了关，再去看灯油的回执。",
           "action": "记名担保，去查灯油"
         }
@@ -758,6 +818,8 @@
         },
         {
           "speaker": "我",
+          "actor": "hero",
+          "expression": "thoughtful",
           "text": "单上记着足额验收，收油地点是古道北侧旧仓。这么多油，公渡近来只领到半桶。",
           "action": "循送油单去旧仓"
         }
@@ -770,6 +832,8 @@
         },
         {
           "speaker": "我",
+          "actor": "hero",
+          "expression": "thoughtful",
           "text": "回执盖着古道北侧旧仓的印，每月都报足。发灯人却说，那条船差一点连一盏灯都凑不出。",
           "action": "循领油回执去旧仓"
         }
@@ -788,16 +852,22 @@
     "lines": [
       {
         "speaker": "我",
+        "actor": "hero",
+        "expression": "thoughtful",
         "text": "封纸上的字还能看清。两年前封的仓，锁孔也落满了灰。",
         "action": "查验旧仓封条"
       },
       {
         "speaker": "我",
+        "actor": "hero",
+        "expression": "thoughtful",
         "text": "近两年的送油账都写足额。最后那处落款的笔势，我前世在内门替人誊过。",
         "action": "辨认账页落款"
       },
       {
         "speaker": "师父",
+        "actor": "master",
+        "expression": "calm",
         "text": "钥匙给你，仓门你来开。你从哪一笔开始查？",
         "action": "接过旧仓钥匙"
       }
@@ -815,6 +885,8 @@
     "lines": [
       {
         "speaker": "我",
+        "actor": "hero",
+        "expression": "thoughtful",
         "text": "门开了，架上一桶油都没有。我先抄下最近一笔足额验收，对着这张凭据查。",
         "action": "记下账目，去历练"
       }
@@ -847,6 +919,133 @@
         }
       ]
     },
+    "afterStory": "chapters"
+  },
+  {
+    "section": "8-1",
+    "place": "road",
+    "title": "北麓清障",
+    "text": "8-1 · 北麓清障",
+    "lines": [
+      {
+        "speaker": "师父",
+        "actor": "master",
+        "expression": "calm",
+        "text": "旧仓的油早就搬空了。北麓雨后的泥里有新车辙，循着它走。"
+      },
+      {
+        "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
+        "text": "坡口的野狗惊了玉兔，车夫连车也不敢推。清出一条路，我好往前找人。",
+        "action": "清理北麓山道"
+      }
+    ]
+  },
+  {
+    "stageId": "8-1",
+    "place": "road",
+    "title": "北麓清障",
+    "text": "8-1 · 北麓清障",
+    "encounter": "storeTrail",
+    "firstClear": {
+      "cultivation": 22,
+      "sand": 1
+    },
+    "trainingReward": {
+      "key": "ch8Trail",
+      "cultivation": 22,
+      "sand": 1
+    }
+  },
+  {
+    "section": "8-2",
+    "place": "ferry",
+    "title": "暗渠护证",
+    "text": "8-2 · 暗渠护证",
+    "lines": [
+      {
+        "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
+        "text": "暗渠墙根有一只木匣，里面压着两份账。我已系好船索，可雾鸢正在水面盘旋。"
+      },
+      {
+        "speaker": "师父",
+        "actor": "master",
+        "expression": "calm",
+        "text": "守阵木侠已在下游立盾。护好账匣，到了对岸再拆封。",
+        "action": "护送账册木匣"
+      }
+    ]
+  },
+  {
+    "stageId": "8-2",
+    "place": "ferry",
+    "title": "暗渠护证",
+    "text": "8-2 · 暗渠护证",
+    "encounter": "canalEscort",
+    "firstClear": {
+      "cultivation": 28,
+      "pages": 2
+    },
+    "trainingReward": {
+      "key": "ch8Canal",
+      "cultivation": 28,
+      "pages": 2
+    }
+  },
+  {
+    "section": "8-3",
+    "place": "pass",
+    "title": "云渊截账",
+    "text": "8-3 · 云渊截账",
+    "lines": [
+      {
+        "speaker": "许舟",
+        "actor": "xuzhou",
+        "expression": "calm",
+        "text": "两册账的笔迹一样。末页写着，今晚要在云渊交割最后一船灯油。"
+      },
+      {
+        "speaker": "师父",
+        "actor": "master",
+        "expression": "calm",
+        "text": "雷声能盖住拆锁的动静。你去截船，我在关楼等你带账回来。",
+        "action": "赴云渊截账"
+      }
+    ]
+  },
+  {
+    "stageId": "8-3",
+    "place": "pass",
+    "title": "云渊截账",
+    "text": "8-3 · 云渊截账",
+    "encounter": "abyssAudit",
+    "firstClear": {
+      "cultivation": 40,
+      "marrow": 2
+    },
+    "trainingReward": {
+      "key": "deaconPromoted",
+      "cultivation": 40,
+      "marrow": 2
+    }
+  },
+  {
+    "section": "8-3",
+    "place": "pass",
+    "title": "旧仓追账",
+    "text": "第八章已完成 · 旧仓追账",
+    "lines": [
+      {
+        "speaker": "师父",
+        "actor": "master",
+        "expression": "calm",
+        "text": "账册已送入师堂，灯油今夜会重发。内门名册已改，往后你以执事的身份核签这条水路。",
+        "action": "返回章节"
+      }
+    ],
     "afterStory": "chapters"
   }
 ]

@@ -178,7 +178,7 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       default:return null;
     }
   }
-  const emit=(kind,c,n,detail={})=>notify({kind,cast:c.id,node:n?.id,elapsed:now-c.start,time:now,...detail});
+  const emit=(kind,c,n,detail={})=>notify({kind,cast:c.id,node:n?.id,elapsed:now-c.start,time:now,...detail},c.caster);
   const find=(g,id)=>{const n=g.nodes.get(id);if(!n)throw Error('缺少节点 '+id);return n;};
   const links=(n,i)=>n.inputs[i]?.links||[];
   function nextTarget(contact) {

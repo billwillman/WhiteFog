@@ -1,4 +1,4 @@
-#training-cue{position:absolute;top:35%;left:50%;transform:translateX(-50%);max-width:88%;width:max-content;padding:.35em .75em;border-radius:.35em;color:#ffedc5;background:#373e37d9;pointer-events:none;text-align:center;font:600 clamp(11px,2.9cqw,18px)/1.4 system-ui}
+#training-cue{position:absolute;top:35%;left:50%;transform:translateX(-50%);max-width:88%;width:max-content;padding:.35em .75em;border-radius:.35em;color:#ffedc5;background:#261b16eb;pointer-events:none;text-align:center;font:600 clamp(11px,2.9cqw,18px)/1.4 system-ui}
 #training-cue[hidden]{display:none}
 /* WorldCombatMainWindow's 1080-unit portrait canvas. The two head bars are
    positioned by the battle camera, so they also follow a moving combatant. */
@@ -22,7 +22,7 @@
 .boss-head .head-track b{background-image:url(battle-art/duel-ui/boss-fill.webp)}
 
 #battle-entry.formal-battle #battle-bar{
-  left:3%;right:3%;top:var(--battle-row-top);bottom:auto;width:auto;height:auto;padding:0;
+  left:3.5%;right:3.5%;top:auto;bottom:max(2.2%,calc(env(safe-area-inset-bottom) + 8px));width:auto;height:auto;padding:0;
   grid-template-columns:repeat(6,minmax(0,1fr));gap:2.4%
 }
 #battle-entry.formal-battle #battle-bar::before{
@@ -43,7 +43,7 @@
   justify-content:space-between;pointer-events:none;color:#fff6d8;font:700 clamp(9px,2.35cqw,24px)/1 system-ui,sans-serif
 }
 :is(#battle-bar,#battle-books) .martial-book-grade i,
-:is(#battle-bar,#battle-books) .martial-book-grade strong{padding:.12em .2em;border-radius:.18em;background:#172527dc;font-style:normal}
+:is(#battle-bar,#battle-books) .martial-book-grade strong{padding:.12em .2em;border-radius:.18em;background:#251a16dc;font-style:normal}
 :is(#battle-bar,#battle-books) .martial-book-grade strong{color:#ffdc79;letter-spacing:-.04em}
 #story #battle-entry.formal-battle #battle-map{background:transparent url(battle-art/duel-ui/back.webp) center/contain no-repeat;border:0;color:transparent;width:9cqw;height:9cqw;padding:0}
 #battle-entry.formal-battle .court-chapter{display:none}
@@ -97,9 +97,8 @@
 #battle-result[data-outcome="lose"] .lose-advice{display:grid}
 @media(prefers-reduced-motion:reduce){.head-track i{transition:none}}
 
-#battle-entry.formal-battle{--battle-row-top:60%}
 #story #battle-next:not([hidden]){
-  position:absolute;left:50%;top:auto;bottom:calc(100% - var(--battle-row-top) + .8cqw);transform:translateX(-50%);
+  position:absolute;left:50%;top:auto;bottom:calc(20cqw + max(2.2%,env(safe-area-inset-bottom)));transform:translateX(-50%);
   display:grid;justify-items:center;align-content:center;min-height:44px;z-index:1;background:transparent;
   color:#fff7df;text-shadow:0 1px 3px #332714;font:600 clamp(11px,2.9cqw,22px)/1.2 system-ui
 }
@@ -109,9 +108,11 @@
 }
 #battle-result #battle-next img{display:none}
 #story #battle-result[data-outcome]:has(#battle-next:not([hidden])) #battle-return{left:27%}
-#battle-entry.formal-battle:has(#battle-books:not([hidden])) #battle-bar{touch-action:none}
-#battle-books{position:absolute;left:2%;right:2%;top:calc(var(--battle-row-top) + 18cqw);bottom:max(5%,calc(env(safe-area-inset-bottom) + 2rem));padding:2cqw;
-  color:#fff9db;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#battle-entry.formal-battle #battle-bar{touch-action:none}
+#battle-books{position:absolute;left:2.5%;right:2.5%;top:auto;bottom:calc(18.2cqw + max(2.2%,env(safe-area-inset-bottom)));max-height:42dvh;padding:2cqw;
+  color:#fff9db;overflow-y:auto;overscroll-behavior:contain;background:rgba(28,20,17,0.92);backdrop-filter:blur(8px);
+  border:1px solid #c9a35e;border-radius:10px;box-shadow:0 -8px 28px #0009}
+#battle-entry #battle-books{z-index:2}
 #battle-books[hidden]{display:none}
 #battle-books header,#battle-books .martial-actions{display:flex;flex-wrap:wrap;align-items:center;gap:1cqw}
 #battle-books header{margin-bottom:1.2cqw;font:600 3cqw/1.2 system-ui}
@@ -122,16 +123,16 @@
 #story #battle-books .martial-actions button{width:auto;aspect-ratio:auto;min-height:27px;padding:.28em .6em;font-family:system-ui}
 #story #battle-books button:disabled{opacity:.48}
 #story #battle-books button{position:relative;inset:auto;transform:none;width:100%;aspect-ratio:1;padding:0;
-  background:#3f555cdd;border:1px solid #c2b68d;border-radius:4px;color:#fff9dc;font:600 3cqw/1.1 serif}
+  background:linear-gradient(#4a3527,#241914);border:1px solid #c2b68d;border-radius:4px;color:#fff9dc;font:600 3cqw/1.1 serif}
 #battle-books img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #battle-books b{position:absolute;right:4%;bottom:0;text-shadow:0 1px 3px #111}
-#battle-books output{display:table;margin:.7cqw auto 0;padding:.2em .65em;border-radius:.25em;background:#243235b8;text-align:center;font:500 2.9cqw/1.35 system-ui}
+#battle-books output{display:table;margin:.7cqw auto 0;padding:.2em .65em;border-radius:.25em;background:#261b16eb;text-align:center;font:500 2.9cqw/1.35 system-ui}
 #battle-books .picked,#battle-bar .picked{outline:2px solid #ffe078;outline-offset:1px}
 
 .battle-drag-book{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-70%);width:clamp(42px,12vmin,78px);
-  aspect-ratio:1;border:2px solid #ffe078;border-radius:5px;background:#45595a;box-shadow:0 3px 10px #2229;color:white;text-align:center}
+  aspect-ratio:1;border:2px solid #ffe078;border-radius:5px;background:#4a3527;box-shadow:0 3px 10px #2229;color:white;text-align:center}
 .martial-orb{--orb-light:#f5f7ff;--orb-base:#85a3b6;--orb-shadow:#456373;user-select:none;touch-action:none}
-.martial-orb[data-orb-quality="2"]{--orb-light:#e9ffad;--orb-base:#8ac863;--orb-shadow:#396344}
+.martial-orb[data-orb-quality="2"]{--orb-light:#f8ede6;--orb-base:#b5aaa3;--orb-shadow:#5e534c}
 .martial-orb[data-orb-quality="3"]{--orb-light:#bdf5ff;--orb-base:#59b6e1;--orb-shadow:#2d6499}
 .martial-orb-mark{display:block;width:56%;max-width:42px;aspect-ratio:1;border-radius:50%;
   background:radial-gradient(circle at 33% 27%,#fff 0 8%,var(--orb-light) 16%,var(--orb-base) 55%,var(--orb-shadow) 88%);
@@ -143,23 +144,58 @@
 /* The iframe owns the 3D scene and actor labels. Controls and results are painted above it. */
 #battle-entry{isolation:isolate}
 #battle-entry .battle-world{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:0}
-#battle-entry :is(.court-chapter,#battle-skill,#battle-feedback,#battle-books,#battle-bar,#battle-map,#skill-records){z-index:1}
+#battle-entry :is(.court-chapter,#battle-skill,#battle-feedback,#battle-bar,#battle-map,#skill-records){z-index:1}
 #battle-entry #battle-controls{position:absolute;inset:0;z-index:1;pointer-events:none}
 #battle-controls button{pointer-events:auto}
 #battle-entry #battle-result{z-index:2}
 #battle-feedback{position:absolute;left:3%;right:3%;bottom:max(.6%,env(safe-area-inset-bottom));pointer-events:none;
   text-align:center;width:fit-content;max-width:94%;margin:auto;padding:.25em .65em;border-radius:.35em;
-  background:#333e3be8;color:#fff2ce;font:600 clamp(11px,2.9cqw,18px)/1.35 system-ui}
+  background:#261b16eb;color:#fff2ce;font:600 clamp(11px,2.9cqw,18px)/1.35 system-ui}
 body.embedded main{width:100%;max-width:none}
 #field{z-index:0}
 #overlay{z-index:1}
 .duel-heads,#training-cue{z-index:2}
 #field~footer,#field~header{z-index:3}
 
-#battle-books .martial-links{margin:0 0 .4em;padding:.25em .4em;background:#213432cc;color:#f4eac9;font-size:clamp(10px,2.45cqw,16px)}
+#battle-books .martial-links{margin:0 0 .4em;padding:.25em .4em;background:#261b16eb;color:#f4eac9;font-size:clamp(10px,2.45cqw,16px)}
 #battle-bar > li > .martial-school,#battle-books .martial-books .martial-school{
   position:absolute;top:3%;right:3%;z-index:1;box-sizing:border-box;max-width:48%;
-  padding:.1em .18em;border-radius:.18em;background:#172527dc;color:#dff3e0;
+  padding:.1em .18em;border-radius:.18em;background:#251a16dc;color:#f4e9e2;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
   font:700 clamp(7px,1.9cqw,20px)/1.1 system-ui,sans-serif
 }
+
+#battle-entry #escort-status{position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:70%;padding:4px 16px;
+  background:linear-gradient(90deg,transparent,#261b16eb 14%,#261b16eb 86%,transparent);border-block:1px solid #c8a25d;color:#fff1cc;text-align:center;z-index:2;
+  font:clamp(10px,2.5cqw,17px)/1.4 system-ui;pointer-events:none}
+#battle-entry[data-encounter=rearCart] #escort-status{max-width:calc(100% - 104px);padding-inline:8px}
+#story #battle-entry :is(#battle-speed,#battle-bag-toggle),#story #battle-books .battle-books-close{
+  width:auto;min-width:9cqw;aspect-ratio:auto;transform:none;border:1px solid #c9a35e;border-radius:999px;padding:.28em .7em;
+  background:linear-gradient(#4a3527,#241914);color:#ffe7ad;font:700 clamp(11px,3cqw,19px)/1.2 system-ui;box-shadow:0 2px 9px #0007
+}
+#story #battle-entry :is(#battle-speed,#battle-bag-toggle)::before,#story #battle-books .battle-books-close::before{display:none}
+#story #battle-entry #battle-speed{position:absolute;inset:max(10px,env(safe-area-inset-top)) 3.5% auto auto;min-height:max(40px,9cqw);z-index:2}
+#story #battle-entry #battle-bag-toggle{position:absolute;inset:auto 3.5% calc(18.5cqw + max(2.2%,env(safe-area-inset-bottom))) auto;z-index:2}
+#story #battle-entry :is(#battle-speed,#battle-bag-toggle)[hidden]{display:none}
+#story #battle-books .battle-books-close{font-size:inherit}
+#story #battle-bag-toggle.has-upgrade{animation:battle-bag-glow 2s ease-in-out infinite alternate}
+@keyframes battle-bag-glow{to{box-shadow:0 0 12px #f9cd79a8}}
+@media(prefers-reduced-motion:reduce){#story #battle-bag-toggle.has-upgrade{animation:none}}
+#battle-bar > li > .martial-school{inset:0 auto auto 0;display:grid;place-items:center;width:3.8cqw;height:3.8cqw;padding:0;border:1px solid #e2be78;
+  border-radius:2px 2px 48% 2px;background:#261b16eb;color:#ffe7ad;font-size:0}
+#battle-bar .martial-school::after{content:attr(data-school-short);font:700 2.55cqw/1 KaiTi,serif}
+#battle-bar .martial-book-grade{inset:auto 0 4%;align-items:center}
+#battle-bar .martial-book-grade i{display:none}
+#battle-bar .martial-book-grade strong{background:none;text-shadow:0 1px 3px #120d06}
+#battle-bar > li[data-quality="3"] img:nth-child(2){filter:hue-rotate(78deg) saturate(1.16)}
+#battle-bar > li[data-quality="4"] img:nth-child(2){filter:hue-rotate(145deg) saturate(1.16)}
+.head-track u.head-shield{position:absolute;inset:-1px 0;background:linear-gradient(90deg,#5fd8ff,#b8fbff);box-shadow:0 0 6px #6be4ff;
+  clip-path:inset(0 var(--shield-missing,100%) 0 0);transition:clip-path .22s ease-out;pointer-events:none}
+
+.lose-jumps{display:none}
+#battle-result[data-outcome="lose"] .lose-advice{min-height:7.4cqw;height:auto;padding:8px 12px;line-height:1.35}
+#battle-result[data-outcome="lose"] .lose-jumps{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:9px auto}
+.lose-jumps button{font-size:clamp(12px,3cqw,18px)}
+
+#battle-entry.formal-battle > #battle-feedback{bottom:calc(19cqw + max(2.5%,env(safe-area-inset-bottom)));z-index:3}
+#battle-entry.formal-battle:has(#battle-books:not([hidden])) > #battle-feedback{top:calc(max(2%,env(safe-area-inset-top)) + 15cqw);bottom:auto}

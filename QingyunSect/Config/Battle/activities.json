@@ -5,7 +5,9 @@
     "requirement": "完成第二章巡灯交差后开放。",
     "reward": {
       "cultivation": 10,
-      "pages": 1
+      "pages": 1,
+      "iron": 2,
+      "seed_dew": 2
     },
     "stage": "2-2b",
     "milestone": "lampsDone",
@@ -13,15 +15,17 @@
   },
   "marrowEscort": {
     "title": "采髓护运",
-    "detail": "打过两波雾鸢，把采髓尾车送出云路。",
-    "requirement": "完成第三章尾车交差后开放。",
+    "detail": "护送灵驹货车穿过山道，击退拦路妖兽。每次领赏后开启下一阶。",
+    "requirement": "进入外门或完成尾车交差后开放。",
     "reward": {
       "cultivation": 12,
-      "marrow": 2
+      "marrow": 2,
+      "iron": 4,
+      "seed_dew": 2
     },
-    "stage": "3-2",
-    "milestone": "delivery",
-    "daily": true
+    "encounter": "rearCart",
+    "group": "duties",
+    "milestone": "delivery"
   },
   "gatePatrol": {
     "title": "云关挑战",
@@ -29,54 +33,298 @@
     "requirement": "通关 5-2 阵契差事后开放。",
     "reward": {
       "cultivation": 15,
-      "sand": 1
+      "sand": 1,
+      "iron": 3,
+      "starstone": 1,
+      "seed_dew": 2
     },
     "stage": "5-2",
     "daily": true
   },
   "tower1": {
     "title": "历练塔 · 第一层",
-    "detail": "击退雾鸢。俯冲可用镇行符或巡山剑修拦截。",
+    "detail": "击退迎面而来的野狗和金莲玉兔。",
     "requirement": "正式入门后开放。",
     "reward": {
       "cultivation": 20,
-      "pages": 1
+      "pages": 1,
+      "iron": 2,
+      "seed_crimson": 2
     },
     "encounter": "tower1",
     "milestone": "innerEntered"
   },
   "tower2": {
     "title": "历练塔 · 第二层",
-    "detail": "击败震地石傀。定风珠或护脉可抵挡重击。",
+    "detail": "击败震岳凶彘。定风珠或护脉可抵挡重击。",
     "requirement": "领取第一层首通奖励后开放。",
     "reward": {
       "cultivation": 25,
-      "sand": 1
+      "sand": 1,
+      "iron": 3,
+      "starstone": 1,
+      "seed_crimson": 2
     },
     "encounter": "tower2",
     "previous": "tower1"
   },
   "tower3": {
     "title": "历练塔 · 第三层",
-    "detail": "限时破盾并守住阵眼，击败守塔石傀。",
+    "detail": "限时破盾并守住阵眼，击败镇塔木侠。",
     "requirement": "领取第二层首通奖励后开放。",
     "reward": {
       "cultivation": 35,
-      "marrow": 2
+      "marrow": 2,
+      "iron": 4,
+      "starstone": 2,
+      "seed_crimson": 2,
+      "seed_lotus": 1
     },
     "encounter": "tower3",
     "previous": "tower2"
   },
   "thunderGlen": {
     "title": "雷云秘境 · 采髓",
-    "detail": "穿过雷云中的雾鸢群与石傀，带回养剑材料。",
+    "detail": "穿过雷云中的雾鸢群与雷云霸主，带回养剑材料。",
     "requirement": "筑基后开放。",
     "reward": {
       "cultivation": 18,
-      "marrow": 2
+      "marrow": 2,
+      "iron": 4,
+      "starstone": 2,
+      "seed_lotus": 2
     },
     "encounter": "thunderGlen",
     "realm": 4,
     "daily": true
+  },
+  "tower4": {
+    "title": "历练塔 · 第 4 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 3 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 48,
+      "iron": 5,
+      "marrow": 1,
+      "seed_crimson": 1
+    },
+    "encounter": "tower4",
+    "previous": "tower3"
+  },
+  "tower5": {
+    "title": "历练塔 · 第 5 层",
+    "detail": "击破云盾，抵御震地，击败赤鬃镇塔兽。",
+    "requirement": "领取第 4 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 45,
+      "marrow": 2,
+      "iron": 4,
+      "starstone": 1,
+      "seed_crimson": 1,
+      "seed_lotus": 1
+    },
+    "encounter": "tower5",
+    "previous": "tower4"
+  },
+  "tower6": {
+    "title": "历练塔 · 第 6 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 5 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 60,
+      "iron": 6,
+      "marrow": 1,
+      "seed_crimson": 1
+    },
+    "encounter": "tower6",
+    "previous": "tower5"
+  },
+  "tower7": {
+    "title": "历练塔 · 第 7 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 6 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 66,
+      "iron": 6,
+      "marrow": 1,
+      "seed_crimson": 1
+    },
+    "encounter": "tower7",
+    "previous": "tower6"
+  },
+  "tower8": {
+    "title": "历练塔 · 第 8 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 7 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 72,
+      "iron": 7,
+      "marrow": 2,
+      "seed_crimson": 1
+    },
+    "encounter": "tower8",
+    "previous": "tower7"
+  },
+  "tower9": {
+    "title": "历练塔 · 第 9 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 8 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 78,
+      "iron": 7,
+      "marrow": 2,
+      "seed_crimson": 1
+    },
+    "encounter": "tower9",
+    "previous": "tower8"
+  },
+  "tower10": {
+    "title": "历练塔 · 第 10 层",
+    "detail": "击破云盾，抵御震地，击败守塔剑傀。",
+    "requirement": "领取第 9 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 95,
+      "marrow": 4,
+      "iron": 8,
+      "starstone": 2,
+      "seed_crimson": 2,
+      "seed_lotus": 2
+    },
+    "encounter": "tower10",
+    "previous": "tower9"
+  },
+  "tower11": {
+    "title": "历练塔 · 第 11 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 10 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 90,
+      "iron": 8,
+      "marrow": 2,
+      "seed_crimson": 1
+    },
+    "encounter": "tower11",
+    "previous": "tower10"
+  },
+  "tower12": {
+    "title": "历练塔 · 第 12 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 11 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 96,
+      "iron": 9,
+      "marrow": 3,
+      "seed_crimson": 1
+    },
+    "encounter": "tower12",
+    "previous": "tower11"
+  },
+  "tower13": {
+    "title": "历练塔 · 第 13 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 12 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 102,
+      "iron": 9,
+      "marrow": 3,
+      "seed_crimson": 1
+    },
+    "encounter": "tower13",
+    "previous": "tower12"
+  },
+  "tower14": {
+    "title": "历练塔 · 第 14 层",
+    "detail": "击退覆甲重兽与执剑木傀。",
+    "requirement": "领取第 13 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 108,
+      "iron": 10,
+      "marrow": 3,
+      "seed_crimson": 1
+    },
+    "encounter": "tower14",
+    "previous": "tower13"
+  },
+  "tower15": {
+    "title": "历练塔 · 第 15 层",
+    "detail": "击破云盾，抵御震地，击败紫府雷猪王。",
+    "requirement": "领取第 14 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 155,
+      "marrow": 6,
+      "iron": 13,
+      "starstone": 4,
+      "seed_crimson": 3,
+      "seed_lotus": 3
+    },
+    "encounter": "tower15",
+    "previous": "tower14"
+  },
+  "tower16": {
+    "title": "历练塔 · 第 16 层",
+    "detail": "击退镇关影兽与执剑木傀。",
+    "requirement": "领取第 15 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 120,
+      "iron": 11,
+      "marrow": 4,
+      "seed_crimson": 1
+    },
+    "encounter": "tower16",
+    "previous": "tower15"
+  },
+  "tower17": {
+    "title": "历练塔 · 第 17 层",
+    "detail": "击退本层驻守的妖兽。",
+    "requirement": "领取第 16 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 126,
+      "iron": 11,
+      "marrow": 4,
+      "seed_crimson": 1
+    },
+    "encounter": "tower17",
+    "previous": "tower16"
+  },
+  "tower18": {
+    "title": "历练塔 · 第 18 层",
+    "detail": "击退覆甲重兽与守阁木侠。",
+    "requirement": "领取第 17 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 132,
+      "iron": 12,
+      "marrow": 4,
+      "seed_crimson": 1
+    },
+    "encounter": "tower18",
+    "previous": "tower17"
+  },
+  "tower19": {
+    "title": "历练塔 · 第 19 层",
+    "detail": "击退镇关影兽与守阁木侠。",
+    "requirement": "领取第 18 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 138,
+      "iron": 12,
+      "marrow": 4,
+      "seed_crimson": 1
+    },
+    "encounter": "tower19",
+    "previous": "tower18"
+  },
+  "tower20": {
+    "title": "历练塔 · 第 20 层",
+    "detail": "闯过守阁木侠的剑阵，击破云盾，抵御震地，击败问鼎独臂宗师。",
+    "requirement": "领取第 19 层首通奖励后开放。",
+    "reward": {
+      "cultivation": 220,
+      "marrow": 8,
+      "iron": 18,
+      "starstone": 6,
+      "seed_crimson": 4,
+      "seed_lotus": 4
+    },
+    "encounter": "tower20",
+    "previous": "tower19"
   }
 }

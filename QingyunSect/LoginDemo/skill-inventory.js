@@ -179,66 +179,253 @@ const skillInventory=(()=>{
     catch(_){return {};}
   }
   function idleTier(clears){
-    return config.idleTiers.findLast(tier=>Object.hasOwn(clears,tier.stage));
+    return config.idleTiers.findLast(tier=>Object.hasOwn(clears,tier.stage)||
+      (tier.stage==='2-2b'&&Object.hasOwn(clears,'2-2'))||(tier.stage==='3-2'&&Object.hasOwn(clears,'3-3')));
   }
-  function trackIdle(bag,clears,now){
+  const idleBiomes={
+    qi:{name:'悟道参玄',place:'云松境',art:'scene-art/diorama-qi.jpg',target:'山妖幻影',hint:'修为 ×1.35 · 经验珠 +1'},
+    mine:{name:'寻脉采矿',place:'星铁涧',art:'scene-art/diorama-mine.jpg',target:'灵矿',hint:'玄铁增产 · 星纹石提速'},
+    herb:{name:'搜山觅种',place:'药溪谷',art:'scene-art/diorama-herb.jpg',target:'仙草',hint:'双倍草种 · 结赤阳月兰'}
+  };
+  const idleVeins={'1-3':'旧渡雾滩 · 一阶灵脉','2-2':'古道松阴 · 二阶灵脉','2-2b':'古道松阴 · 二阶灵脉','3-2':'断碑剑坪 · 三阶灵脉',
+    '3-3':'断碑剑坪 · 三阶灵脉','5-2':'云关石径 · 四阶灵脉','8-1':'紫霄云巅 · 五阶灵脉','8-3':'九霄剑阙 · 六阶灵脉'};
+  const idleEvents={
+    pineSword:['古松剑痕','松针无风自落，树下半截剑痕仍有剑鸣。',['循痕悟剑',{books:1,orbs:2}],['静坐听松',{cultivation:20,coins:20}]],
+    ferryHermit:['雾渡散修','渡口有散修煮茶，案头放着一只旧药囊。',['与客论道',{orbs:4}],['替客拾薪',{coins:40,seed_dew:2}]],
+    coldClam:['寒潭灵蚌','潭中灵蚌开合，吐出一线霜光。',['引水探蚌',{starstone:1,iron:3}],['沿岸采籽',{seed_dew:2,seed_moon:1}]],
+    ruinStove:['荒祠残炉','祠中丹炉尚温，炉旁凝着火红的籽。',['收炉中残材',{iron:5,coins:15}],['拾炉旁火种',{seed_crimson:2}]],
+    starFall:['断崖星陨','星屑落在崖腰，石缝中夹着片玉简。',['拾取星屑',{starstone:2}],['拓印玉简',{books:1,orbs:1}]],
+    bambooCase:['竹林书箧','竹梢悬一竹箧，箧尾缀着两串灵钱。',['解箧读书',{books:1,orbs:2}],['取钱留箧',{coins:55}]]
+  };
+  const boostCosts=[0,35,60], idleDay=now=>Math.floor((now+8*3600000)/86400000);
+  const pendingCount=idle=>Object.values(idle.pending).reduce((total,n)=>total+n,0);
+  function addEventShares(idle,shares){
+    idle.eventCarry+=shares;
+    while(idle.eventCarry>=6&&idle.events.length<2){
+      idle.eventCarry-=6;
+      const order=idle.eventOrder??Object.keys(idleEvents);
+      let index=idle.eventIndex??0;
+      while(idle.events.includes(order[index]))index=(index+1)%order.length;
+      idle.events.push(order[index]);
+      idle.eventIndex=(index+1)%order.length;
+    }
+    idle.eventCarry%=6;
+  }
+  function regenIdle(idle,key,max,period,now){
+    const clock=key+'At', steps=Math.floor(Math.max(0,now-idle[clock])/period);
+    if(idle[key]>=max){idle[clock]=now;return;}
+    idle[key]=Math.min(max,idle[key]+steps);
+    idle[clock]=idle[key]===max?now:idle[clock]+steps*period;
+  }
+  function trackIdle(bag,state,clears,now){
     const tier=idleTier(clears);
     if(!tier)return;
     const idle=bag.idle??={since:now,tier:tier.stage,pending:{}};
-    const stored=idle.tier===tier.stage?tier:config.idleTiers.find(candidate=>candidate.stage===idle.tier)??tier;
+    if(!idle.v2)Object.assign(idle,{v2:true,focus:'qi',events:['pineSword'],eventCarry:0,
+      crystalEnergy:4,crystalEnergyAt:now,wispEnergy:5,wispEnergyAt:now,focusCarry:{}});
+    if(!idle.eventOrder){
+      const pool=Object.keys(idleEvents);
+      idle.eventOrder=[];
+      while(pool.length)idle.eventOrder.push(pool.splice(random(pool.length),1)[0]);
+    }
+    if(!idle.patrolMerged&&state.patrol){
+      idle.patrolReserve=trainingRules.legacyPatrolShares(state.patrol,now);
+      idle.patrolMerged=true;
+    }
+    delete state.patrol;
+    const stored=config.idleTiers.find(candidate=>candidate.stage===idle.tier)??tier;
     const elapsed=Math.max(0,now-idle.since),steps=Math.floor(elapsed/interval);
-    const pending=Object.values(idle.pending).reduce((total,n)=>total+n,0);
-    const accrued=Math.max(0,Math.min(steps,config.idleLimit-pending));
-    if(accrued)idle.pending[stored.stage]=(idle.pending[stored.stage]??0)+accrued;
+    const accrued=Math.max(0,Math.min(steps,config.idleLimit-pendingCount(idle)));
+    if(accrued){
+      idle.pending[stored.stage]=(idle.pending[stored.stage]??0)+accrued;
+      addEventShares(idle,accrued);
+    }
     if(steps)idle.since=now-elapsed%interval;
     if(idle.tier!==tier.stage){idle.tier=tier.stage;idle.since=now;}
+    const merged=Math.min(idle.patrolReserve??0,Math.max(0,config.idleLimit+5-pendingCount(idle)));
+    if(merged){
+      idle.pending[tier.stage]=(idle.pending[tier.stage]??0)+merged;
+      idle.patrolReserve-=merged;
+      addEventShares(idle,merged);
+    }
+    regenIdle(idle,'crystalEnergy',6,40000,now);
+    regenIdle(idle,'wispEnergy',8,25000,now);
   }
-  function idleOffer(bag,now=Date.now()){
+  function idleTotals(idle,pending,state,carry){
+    const receipt={cultivation:0,books:0,orbs:0,iron:0};
+    const extra=(key,n)=>{if(n)receipt[key]=(receipt[key]??0)+n;};
+    const periodic=(key,steps,every)=>{
+      const total=steps+(carry[key]??0);
+      carry[key]=total%every;
+      return Math.floor(total/every);
+    };
+    const gear=trainingRules.gearBonus(state).idleQi,guard=idleCompanion(state);
+    const dewTier=config.idleTiers.findIndex(tier=>tier.stage==='5-2');
+    for(const [index,tier] of config.idleTiers.entries()){
+      const steps=pending[tier.stage]??0;
+      if(!steps)continue;
+      const qi=Math.ceil((tier.cultivation+gear)*(idle.focus==='qi'?1.35:1));
+      receipt.cultivation+=steps*qi;
+      receipt.books+=steps*tier.books;
+      receipt.orbs+=steps*(tier.orbs+(idle.focus==='qi'?1:0));
+      receipt.iron+=steps*(idle.focus==='mine'?Math.max(tier.iron+1,Math.ceil(tier.iron*1.6)):tier.iron);
+      extra('seed_mist',steps*(idle.focus==='herb'?2:1));
+      if(idle.focus==='herb'){
+        const herbs=periodic('herbPair',steps,2);
+        extra('seed_dew',herbs);extra('herb_mist',herbs);
+        extra('seed_crimson',periodic('herbCrimson',steps,5));
+        if(index>=dewTier)extra('seed_moon',periodic('herbMoon',steps,8));
+      }else if(index>=dewTier)extra('seed_dew',periodic('dew',steps,3));
+      if(idle.focus==='mine')extra('starstone',periodic('mineStar:'+tier.stage,steps,Math.max(2,(tier.starEvery||6)-2)));
+      else if(tier.starEvery)extra('starstone',periodic('star',steps,tier.starEvery));
+    }
+    if(guard)receipt.cultivation+=Math.ceil(receipt.cultivation*guard.bonusPct/100);
+    return receipt;
+  }
+  function idleCompanion(state){
+    const id=state.ally;
+    if(Object.hasOwn(trainingRules.companions,id)){
+      return {id,name:trainingRules.companions[id],portrait:'ui-art/companion-'+id+'.png',bonusPct:15+5*(state.allyRank||0)};
+    }
+  }
+  function idleOffer(bag,now=Date.now(),state){
     const idle=bag?.idle;if(!idle)return null;
     const tier=config.idleTiers.find(tier=>tier.stage===idle.tier);
-    const pending=Object.values(idle.pending).reduce((total,n)=>total+n,0);
-    const elapsed=Math.max(0,now-idle.since);
-    return {tier,ticks:Math.min(config.idleLimit,pending+Math.floor(elapsed/interval)),
-      nextAt:now+interval-elapsed%interval,seconds:Math.ceil((interval-elapsed%interval)/1000)};
+    const pending=pendingCount(idle),elapsed=Math.max(0,now-idle.since);
+    const added=Math.max(0,Math.min(config.idleLimit-pending,Math.floor(elapsed/interval)));
+    const ticks=pending+added,nextAt=now+interval-elapsed%interval;
+    const offer={tier,ticks,nextAt,seconds:Math.ceil((nextAt-now)/1000)};
+    if(!state)return offer;
+    const visible={...idle,events:[...idle.events]};
+    addEventShares(visible,added);
+    regenIdle(visible,'crystalEnergy',6,40000,now);
+    regenIdle(visible,'wispEnergy',8,25000,now);
+    const carry={dew:idle.dewCarry,star:idle.starCarry,...idle.focusCarry};
+    const shares=ticks?{...idle.pending,[tier.stage]:(idle.pending[tier.stage]??0)+added}:{[tier.stage]:1};
+    const boostUsed=idle.boostDay===idleDay(now)?idle.boostUsed:0;
+    return {...offer,vein:idleVeins[tier.stage],focus:idle.focus,events:visible.events,
+      companion:idleCompanion(state),crystalEnergy:visible.crystalEnergy,wispEnergy:visible.wispEnergy,
+      boostUsed,boostCost:boostCosts[boostUsed],coins:state.leisure.garden.bistro.coins,legacyShares:idle.patrolReserve??0,
+      loot:idleTotals(idle,shares,state,carry)};
   }
-  function idleReward(bag,state){
-    const receipt={cultivation:0,books:0,orbs:0};
-    for(const tier of config.idleTiers){
-      const steps=bag.idle?.pending[tier.stage]??0;
-      if(!steps)continue;
-      const pool=unlockedBooks.filter(id=>skillRules.books.get(id).quality===tier.quality);
-      for(let i=0;i<steps*tier.books&&pool.length;i++){addBook(bag,pool[random(pool.length)]);receipt.books++;}
-      receipt.orbs+=steps*tier.orbs;receipt.cultivation+=steps*tier.cultivation;
-      addOrbs(bag,tier.quality,steps*tier.orbs);
+  function previewIdle(state,now=Date.now()){
+    const clock=state?.martial?.idle?.clock;
+    return clock?idleOffer({idle:clock},now,state):null;
+  }
+  function grantIdle(bag,state,reward,quality){
+    for(const [key,amount] of Object.entries(reward)){
+      if(!amount)continue;
+      if(key==='orbs'){addOrbs(bag,quality,amount);continue;}
+      if(key==='books'){
+        const pool=unlockedBooks.filter(id=>skillRules.books.get(id).quality===quality);
+        for(let n=0;n<amount&&pool.length;n++)addBook(bag,pool[random(pool.length)]);
+        continue;
+      }
+      if(key.startsWith('seed_'))leisureRules.addSeeds(state,key.slice(5),amount);
+      else if(key==='herb_mist')state.leisure.garden.herbs.mist=(state.leisure.garden.herbs.mist??0)+amount;
+      else if(key==='coins')state.leisure.garden.bistro.coins+=amount;
+      else state[key]+=amount;
     }
-    if(receipt.cultivation){bag.idle.pending={};state.cultivation+=receipt.cultivation;}
+  }
+  function idleReward(bag,state,now,_index,clears){
+    const idle=bag.idle;
+    if(!idle)return {cultivation:0,books:0,orbs:0,iron:0};
+    const carry={dew:idle.dewCarry,star:idle.starCarry,...idle.focusCarry};
+    const receipt=idleTotals(idle,idle.pending,state,carry);
+    for(const tier of config.idleTiers){
+      const steps=idle.pending[tier.stage]??0;
+      if(steps)grantIdle(bag,state,{books:steps*tier.books,orbs:steps*(tier.orbs+(idle.focus==='qi'?1:0))},tier.quality);
+    }
+    const {books,orbs,...materials}=receipt;
+    grantIdle(bag,state,materials);
+    idle.pending={};
+    idle.focusCarry=carry;
+    trackIdle(bag,state,clears,now);
     return receipt;
+  }
+  function idleAction(bag,state,action,pick,clears,now){
+    const idle=bag.idle,tier=idleTier(clears);
+    if(!idle||!tier)throw Error('首次通关 1-3 后开放洞天。');
+    let reward;
+    switch(action){
+      case 'setIdleFocus':
+        if(!Object.hasOwn(idleBiomes,pick))throw Error('请选择巡山路线。');
+        idle.focus=pick;
+        return;
+      case 'shatterIdleCrystal':
+        if(!idle.crystalEnergy)throw Error('晶簇尚未凝成。');
+        idle.crystalEnergy--;
+        reward=idle.focus==='herb'?{herb_mist:2,seed_dew:1}:{iron:2,cultivation:4};
+        if(random(10)<3)reward[idle.focus==='herb'||random(2)?'seed_crimson':'starstone']=1;
+        break;
+      case 'absorbIdleWisp':
+        if(!idle.wispEnergy)throw Error('紫气尚未凝成。');
+        idle.wispEnergy--;
+        idle.since-=10000;
+        trackIdle(bag,state,clears,now);
+        reward={cultivation:3};
+        break;
+      case 'resolveIdleEvent': {
+        const id=idle.events[0], choice=pick?.choice;
+        if(!id||id!==pick?.id||![0,1].includes(choice))throw Error('这桩奇遇已变动。');
+        reward=idleEvents[id][2+choice][1];
+        idle.events.shift();
+        break;
+      }
+      case 'boostIdle': {
+        const day=idleDay(now),used=idle.boostDay===day?idle.boostUsed:0;
+        const coins=state.leisure.garden.bistro,amount=Math.min(5,config.idleLimit+5-pendingCount(idle));
+        if(used>=boostCosts.length)throw Error('今日催动次数已用完。');
+        if(amount<5)throw Error('灵蕴将满，请先启匣。');
+        if(coins.coins<boostCosts[used])throw Error('丹坊灵钱不足。');
+        coins.coins-=boostCosts[used];
+        idle.boostDay=day;idle.boostUsed=used+1;
+        idle.pending[tier.stage]=(idle.pending[tier.stage]??0)+amount;
+        addEventShares(idle,amount);
+        idle.crystalEnergy=Math.min(6,idle.crystalEnergy+2);
+        idle.wispEnergy=Math.min(8,idle.wispEnergy+3);
+        return {shares:amount};
+      }
+    }
+    grantIdle(bag,state,reward,tier.quality);
+    return reward;
   }
   function withProgress(change){
     return transaction([[bookKey,initial],[trainingKey,trainingRules.initial]],(bag,state)=>{
       const {progress:index=0,firstClears:clears={}}=progress(),now=Date.now();
       trainingRules.award(state,window.qingyunChapterTasks,index,clears,now);
-      trackIdle(bag,clears,now);
+      trainingRules.sanitize(state,now);
+      trackIdle(bag,state,clears,now);
       if(trainingRules.unlocks(state).practice&&!state.breath&&!bag.breathGift){
         addOrbs(bag,1,1);bag.breathGift=true;
       }
-      return change(bag,state,now,index,clears);
+      const result=change(bag,state,now,index,clears);
+      for(const [quality,amount] of leisureRules.takeBistroOrbs(state))addOrbs(bag,quality,amount);
+      return result;
     });
   }
   async function cultivate(action,pick){
     const {states:[bag,state],result}=await withProgress((bag,state,now,index,clears)=>{
+      if(action!=='leisure')leisureRules.settleBistro(state,now);
       if(action==='leisure')return leisureRules.apply(state,pick,index,clears,window.qingyunChapterTasks,now);
-      if(action==='claimBooks')return idleReward(bag,state);
+      if(['setIdleFocus','shatterIdleCrystal','absorbIdleWisp','resolveIdleEvent','boostIdle'].includes(action))
+        return idleAction(bag,state,action,pick,clears,now);
+      if(action==='claimBooks')return idleReward(bag,state,now,index,clears);
       if(action==='finishActivity')return trainingRules.finishActivity(state,pick,now);
       if(action==='claimActivity')return trainingRules.claimActivity(state,pick);
       if(action==='breath'){
         if(orbs(bag,1)<1)throw Error('需要 1 颗一品武学经验珠');
         trainingRules.change(state,action,pick,now);
         addOrbs(bag,1,-1);
-      }else if(action)trainingRules.change(state,action,pick,now);
+      }else if(action)return trainingRules.change(state,action,pick,now);
     });
-    return {...state,leisureReceipt:action==='leisure'?result:undefined,activityReceipt:action==='finishActivity'||action==='claimActivity'?result:undefined,
-      martial:{orbs:orbs(bag,1),idle:idleOffer(bag),receipt:action==='claimBooks'?result:undefined}};
+    const workshopReceipt=typeof result==='string'&&action!=='leisure'?result:undefined;
+    const idle=idleOffer(bag,Date.now(),state);
+    if(idle)idle.clock=bag.idle;
+    return {...state,workshopReceipt,leisureReceipt:action==='leisure'?(result?.text??result):undefined,
+      excavation:action==='leisure'&&pick.action==='digVein'?result:undefined,
+      activityReceipt:action==='finishActivity'||action==='claimActivity'?result:undefined,
+      martial:{orbs:orbs(bag,1),idle,receipt:result}};
   }
   async function killDrop(quality){
     const pool=unlockedBooks.filter(id=>skillRules.books.get(id).quality===quality);
@@ -252,5 +439,5 @@ const skillInventory=(()=>{
     return {state,receipt:result};
   }
   return {read:()=>transact(),craft,arrange,spare,readForBattle,check,loadout,training,cultivate,reset,
-    unlockedBooks,qualityName,orbQualities,orbCount:orbs,mergeOrbs,rankInfo,feed,idleOffer,claimIdle,killDrop,config};
+    unlockedBooks,qualityName,orbQualities,orbCount:orbs,mergeOrbs,rankInfo,feed,idleOffer,previewIdle,idleBiomes,idleEvents,claimIdle,killDrop,config};
 })();

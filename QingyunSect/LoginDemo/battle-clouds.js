@@ -1,6 +1,10 @@
 const BATTLE_PITCH=38*Math.PI/180;
 // The build reads FogOfWar.shader and its mobile material directly.
-async function makeBattleClouds(gl,art){
+async function makeBattleClouds(gl,art,mood='celadon'){
+  const amber=mood==='amber',thunder=mood==='thunder';
+  const tint=amber?'vec3(1.08,1.01,.88)':thunder?'vec3(.76,.80,1.16)':'vec3(1.)';
+  const haloColor=amber?'vec3(.36,.23,.09)':thunder?'mix(vec3(.14,.42,.66),vec3(.43,.20,.70),flash.w)':'mix(vec3(.12,.29,.38),vec3(.28,.16,.37),flash.w)';
+  const period=thunder?2.15:3.6;
   const noise=await texture(gl,art.noise,false,false);
   gl.bindTexture(gl.TEXTURE_2D,noise);
   for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.REPEAT);
@@ -40,6 +44,7 @@ async function makeBattleClouds(gl,art){
                        _AlphaHalf-cloud*_CloudsOpacityHalf,bands.y);
       float alpha=clamp(pow(abs(1.-reveal),_AlphaPower)*_AlphaMultiply,0.,1.);
       rgb=mix(darkLit*(1.+_EmissionStrength),rgb,alpha);
+      rgb*=${tint};
       vec2 delta=(world.xz-flash.xy)*vec2(.16,.19);
       float halo=max(0.,(exp2(-1.65*dot(delta,delta))-.045)/.955);
       if(halo*flash.z>0.){
@@ -49,7 +54,7 @@ async function makeBattleClouds(gl,art){
                         texture2D(clouds,uv+dx.yx).r-texture2D(clouds,uv-dx.yx).r)*4.;
         vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
         float cap=texture2D(matcap,vec2(normal.x,dot(normal,vec3(0.,tilt.y,tilt.x)))*.475+.5).r;
-        rgb+=mix(vec3(.12,.29,.38),vec3(.28,.16,.37),flash.w)*flash.z*halo*(.35+.83*cap);
+        rgb+=${haloColor}*flash.z*halo*(.35+.83*cap);
       }
       vec3 srgb=mix(12.92*rgb,1.055*pow(max(rgb,vec3(0.)),vec3(1./2.4))-.055,step(vec3(.0031308),rgb));
       gl_FragColor=vec4(srgb,1.);
@@ -67,10 +72,10 @@ async function makeBattleClouds(gl,art){
   const vb=buffer(gl,gl.ARRAY_BUFFER,new Float32Array(points)),ib=buffer(gl,gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices));
   let cycle=-1,side=1,px=0,py=0,hue=0;
   return function draw(time,aspect){
-    const interval=Math.floor(time/3.6);
+    const interval=Math.floor(time/period);
     if(cycle!==interval){cycle=interval;side=-side;
       px=side*aspect*(3.8+Math.random()*2.2);py=14+Math.random()*9;hue=Math.random();}
-    const phase=time%3.6-.52,pulse=smooth(0,.34,phase)*(1-smooth(.36,1.55,phase));
+    const phase=time%period-.52,pulse=smooth(0,.34,phase)*(1-smooth(.36,1.55,phase));
     gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.useProgram(program);
     gl.uniform1f(t,time);gl.uniform1f(ar,aspect);gl.uniform4f(f,px,py,pulse,hue);
     bindTexture(gl,0,noise);bindTexture(gl,1,cap);

@@ -10,7 +10,7 @@ const sourceMoves = {
 const sourceEncounters = {
   skills: {slots:['entry','pierce','rain',null,null,'boss'], casts:[[.6,'entry'],[3.7,'pierce'],[7.1,'rain'],[10.8,'boss']], period:14.5}
 };
-function makeBattleEntry(art,onPracticeTrial) {
+function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   const byId = id => document.getElementById(id);
   const scene=byId('battle-entry'),canvas=byId('battle-role'),bar=byId('battle-bar');
   const label=byId('battle-skill'),result=byId('battle-result');
@@ -18,7 +18,13 @@ function makeBattleEntry(art,onPracticeTrial) {
   let raf=0,mode,plan,age=0,last=null,castIndex=0,active=null,victory=false;
   let previewAutomatic=true, readyAt=0, party=null, nextAutoPoll=0;
   const cooldowns=new Map(),feedback=byId('battle-feedback'),escortStatus=byId('escort-status');
-  const challenge=byId('battle-next');
+  const challenge=byId('battle-next'),speedButton=byId('battle-speed');
+  let battleSpeed=1;
+  function setSpeed(rate){
+    battleSpeed=rate;speedButton.textContent=rate+'×';
+    speedButton.setAttribute('aria-pressed',String(rate===2));
+  }
+  speedButton.onclick=()=>{setSpeed(battleSpeed===1?2:1);input('speed');};
   let feedbackUntil=0,onResult,requestVersion=0;
   const damageBySkill=new Map(),report=scene.querySelector('.duel-report');
   function keyForMove(id){
@@ -29,9 +35,31 @@ function makeBattleEntry(art,onPracticeTrial) {
     return key;
   }
   const trainingReport=byId('training-report'),trainingEvents=new Map();
+  const loseAdvice=result.querySelector('.lose-advice'),loseJumps=result.querySelector('.lose-jumps');
+  let remainingShield=0,currentWave=0,canTrain=false;
+  function showDiagnosis(total){
+    const escortLost=trainingEvents.has('cargoLost'),timedOut=trainingEvents.has('gateClosed');
+    const shielded=remainingShield>0;
+    const support=escortLost||(party.waves[currentWave]?.flock&&!trainingEvents.has('intercept'));
+    loseAdvice.textContent=escortLost?'护送目标已失守，先补足同行护持与拦截。':
+      shielded?'敌方云盾尚有余量，照隙镜与破盾武学可加快破盾。':
+      timedOut?'未能在合阵前取胜，可合书升重来提高输出。':
+      !total?'本场尚未打出武学伤害，先装配可出战功法。':
+      support?'雾鸢俯冲频繁，指点同行可分担战场压力。':
+      '主角气血耗尽，可破境温养提升气血与攻击。';
+    const martial=['compose','前往功法 · 合书升重'],cultivate=['training','前往修行 · 破境温养'],
+      companions=['partners','前往宗门 · 指点同行'];
+    const growth=canTrain?cultivate:companions;
+    const jumps=support?[companions,martial]:shielded||!total||timedOut||!canTrain?[martial,growth]:[growth,martial];
+    loseJumps.replaceChildren(...jumps.map(([destination,label])=>{
+      const button=document.createElement('button');
+      button.type='button';button.textContent=label;button.onclick=()=>onProgressionJump(destination);
+      return button;
+    }));
+  }
   async function finishBattle(won){
     if(!party||victory)return;
-    victory=true;feedback.hidden=true;board.close();controls.hidden=true;result.hidden=false;
+    victory=true;feedback.hidden=true;speedButton.hidden=true;board.close();controls.hidden=true;result.hidden=false;
     result.querySelector('h2').textContent=won?'胜利':'失败';
     result.dataset.outcome=won?'win':'lose';
     if(!challenge.hidden){
@@ -70,6 +98,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     returnButton.disabled=mapButton.disabled=false;
     trainingReport.textContent=[reward,...trainingEvents.values()].filter(Boolean).join('\n');
     trainingReport.hidden=!trainingReport.textContent;
+    if(!won)showDiagnosis(total);
     report.hidden=false;
     returnButton.focus({preventScroll:true});
   }
@@ -93,22 +122,23 @@ function makeBattleEntry(art,onPracticeTrial) {
     battleBag=state;
     const loadout=skillInventory.loadout(state);
     const arts=activeArts();
-    party=resolveBattleParty(mode,skillRules,window.localBattleSkillIds,loadout,arts);
+    party=resolveBattleParty(mode,skillRules,window.localBattleSkillIds,loadout,arts,party.escortLevel);
     frame.contentWindow.postMessage({type:'qingyun-local-input',action:'board',loadout,arts},'*');
     showSlots();
   });
   const activeArts=()=>battleBag?.slots.filter(id=>learnedArts.includes(id))||[];
   let frame, ready, preparedKey, entryCancel, stageComplete, defeated=false;
-  const input=(action,key)=>frame?.contentWindow?.postMessage({type:'qingyun-local-input',action,skill:key?sourceMoves[key].id:undefined},'*');
+  const input=(action,key)=>frame?.contentWindow?.postMessage({type:'qingyun-local-input',action,skill:key?sourceMoves[key].id:undefined,rate:battleSpeed},'*');
   async function prepare(which,key,training){
     const version=++requestVersion;
+    canTrain=training?.canTrain===true;
     const arts=training?.learnedArts||[];
     const state=which!=='skills'?await skillInventory.readForBattle(arts,training?.previousArt):null;
     const loadout=state?skillInventory.loadout(state):null;
     if(version!==requestVersion)throw Error('已退出战斗');
     let configuration=null;
     const equippedArts=state?.slots.filter(id=>arts.includes(id))??[];
-    try{if(which!=='skills')configuration=resolveBattleParty(which,skillRules,window.localBattleSkillIds||[],loadout,equippedArts);}
+    try{if(which!=='skills')configuration=resolveBattleParty(which,skillRules,window.localBattleSkillIds||[],loadout,equippedArts,training?.escortLevel);}
     catch(error){return Promise.reject(error);}
     let ids=configuration?[...configuration.player,...configuration.enemy].map(move=>move.id):
       (key?[key]:[...new Set(sourceEncounters.skills.casts.map(c=>c[1]))]).map(k=>sourceMoves[k].id);
@@ -125,12 +155,19 @@ function makeBattleEntry(art,onPracticeTrial) {
     entryCancel?.();
     preparedKey=signature;party=configuration;battleBag=state;learnedArts=arts;
     const fightTraining={...training,arts:configuration?.fixedSkills?[]:equippedArts};
-    frame=document.createElement('iframe');frame.title='云端战斗';frame.className='battle-world';
+    frame=document.createElement('iframe');frame.title=configuration?.scene==='escortRoad'?'山道战斗':configuration?.scene==='towerHall'?'塔内战斗':'云端战斗';frame.className='battle-world';
     const trial=frame;
     ready=new Promise((resolve,reject)=>{
       let secondsToCast;
+      // The status lives above the iframe and can wrap as its text or width changes.
+      const statusLayout=new ResizeObserver(()=>{
+        const bottom=escortStatus.hidden?0:escortStatus.getBoundingClientRect().bottom-trial.getBoundingClientRect().top;
+        trial.contentWindow?.postMessage({type:'qingyun-local-input',action:'statusLayout',bottom},'*');
+      });
+      statusLayout.observe(escortStatus);statusLayout.observe(trial);
       const timeout=setTimeout(()=>fail(Error('战场载入超时，请重试。')),30000);
       function dispose(){
+        statusLayout.disconnect();
         clearTimeout(timeout);window.removeEventListener('message',receive);trial.remove();
         ready=null;preparedKey=null;entryCancel=null;
       }
@@ -145,6 +182,7 @@ function makeBattleEntry(art,onPracticeTrial) {
           clearTimeout(timeout);resolve();
         }
         if(data.data.kind==='staged')stageComplete?.();
+        if(mode&&party&&data.data.kind==='waveStart')currentWave=data.data.wave-1;
         if(mode&&party&&data.data.kind==='waveStart'&&(party.endless||(!party.escort&&data.data.total>1))){
           const {round,wave,total}=data.data;
           escortStatus.textContent=(party.endless?'挂机 · 第 '+round+' 轮 · ':'')+'第 '+wave+'/'+total+' 波';
@@ -152,11 +190,12 @@ function makeBattleEntry(art,onPracticeTrial) {
         }
         if(mode&&party?.endless&&data.data.kind==='enemyDefeated')board.defeated(party.dropQuality);
         if(mode&&data.data.kind==='escort'){
-          const {label,hp,maxHp,shield,shieldOpened,remaining,path}=data.data;
+          const {label,hp,maxHp,shield,shieldOpened,remaining,path,summary}=data.data;
+          remainingShield=shield;
           const route=trainingRules.paths[path]?.name;
           const ward=shield>0?'云盾 '+Number(shield.toFixed(1)):shieldOpened?'云盾已破':'';
           const deadline=remaining==null?'':'距合阵 '+remaining+' 秒';
-          escortStatus.textContent=[label+' '+hp+'/'+maxHp,route,ward,deadline].filter(Boolean).join(' · ');
+          escortStatus.textContent=[summary??label+' '+hp+'/'+maxHp,route,ward,deadline].filter(Boolean).join(' · ');
           escortStatus.hidden=false;
         }
         if(mode&&data.data.kind==='battleEnd')finishBattle(data.data.winner==='player');
@@ -230,7 +269,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     defeated=false;readyAt=0;active=null;input('begin');updateControls();
   });
   function tick(now){
-    if(last!==null&&!document.hidden)age+=Math.min(.1,(now-last)/1000);
+    if(last!==null&&!document.hidden)age+=Math.min(.1,(now-last)/1000)*battleSpeed;
     last=document.hidden?null:now;
     if(party&&!victory&&age>=nextAutoPoll&&(!active||age>=active.time+sourceMoves[active.key].seconds)){
       const key=plan.slots.find(k=>k&&age>=(cooldowns.get(k)||0));
@@ -276,8 +315,9 @@ function makeBattleEntry(art,onPracticeTrial) {
       if(url)icon.src=url;else icon.removeAttribute('src');
       if(skill){
         const quality=(book??skillRules.books.get(skill.id))?.quality||5;
-        frame.src=art.ui['quality_skill_new_0'+quality]||art.ui.quality_skill_new_05;
-      }
+        li.dataset.quality=quality;
+        frame.src=art.ui['quality_skill_new_0'+quality]||art.ui.quality_skill_new_02;
+      }else delete li.dataset.quality;
       const enemy=mode==='skills'&&skill?.opponent;
       name.textContent=skill?(enemy?'敌方 · ':'')+skill.name:'';
       const grade=showMartialBookGrade(li,book,move?.rank);
@@ -302,8 +342,9 @@ function makeBattleEntry(art,onPracticeTrial) {
       plan={slots,casts:[]};
     }else plan=single?{slots:[skillKey],casts:[[.6,skillKey]],period:single.previewSeconds+2}:sourceEncounters.skills;
     age=0;castIndex=0;active=null;victory=false;cooldowns.clear();nextAutoPoll=.25;feedbackUntil=0;feedback.hidden=true;defeated=false;previewAutomatic=true;readyAt=0;
+    setSpeed(1);speedButton.hidden=!party;
     trainingEvents.clear();trainingReport.hidden=true;escortStatus.hidden=true;
-    damageBySkill.clear();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
+    damageBySkill.clear();remainingShield=0;currentWave=0;loseJumps.replaceChildren();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
     byId('battle-return').textContent=returnLabel??(mode==='pathTrial'?'返回试修':party?.practice?'返回修行':party&&!farm?'点击继续':'回到舆图');
     byId('battle-return').disabled=byId('battle-map').disabled=false;
     byId('battle-map').textContent=returnLabel?'‹ '+returnLabel.replace(/^返回/,''):party?.practice?'‹ 修行':'‹ 舆图';
@@ -311,7 +352,7 @@ function makeBattleEntry(art,onPracticeTrial) {
     result.hidden=label.hidden=true;scene.hidden=false;
     scene.querySelector('.court-chapter small').textContent=party?.heading??'功法试放';
     scene.querySelector('.court-chapter strong').textContent=party?.title??(single?single.name:'剑修与独臂木侠');
-    showSlots();if(editable())board.open(battleBag,learnedArts);else board.close();
+    showSlots();if(editable())board.open(battleBag,learnedArts,party.endless||mode==='ferry'||mode==='rearCart');else board.close();
   }
   function stage(){
     return new Promise((resolve,reject)=>{
@@ -326,7 +367,7 @@ function makeBattleEntry(art,onPracticeTrial) {
   }
   function start(){
     if(!frame?.isConnected)throw Error('云端战场已断开，请重试。');
-    input('begin');raf=requestAnimationFrame(tick);
+    input('speed');input('begin');raf=requestAnimationFrame(tick);
   }
   return {prepare,show,stage,start,stop,keyForMove};
 }

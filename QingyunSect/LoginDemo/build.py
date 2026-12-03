@@ -181,8 +181,16 @@ def story_art():
     for column, filename in enumerate(('dialogue-portraits.webp','ferry-expressions.webp')):
         with Image.open(HERE/filename) as half:
             portrait_sheet.paste(half,(column*768,0))
+    extra_portraits = None
+    extra_path = HERE/'story-portraits-extra.png'
+    if extra_path.is_file():
+        with Image.open(extra_path) as extra_img:
+            extra_out = io.BytesIO()
+            extra_img.save(extra_out, 'WEBP', quality=90, alpha_quality=92, method=6)
+            extra_portraits = uri('image/webp', extra_out.getvalue())
     return dict(region=region,face=face,court=court,parts=parts,current=current,water=uri('image/png',mask.getvalue()),
                 ferry=uri('image/webp',(HERE/'old-ferry.webp').read_bytes()),portraits=crop_uri(portrait_sheet),
+                portraitsExtra=extra_portraits,
                 mist=base64.b64encode(packed).decode(), mistWidth=width, mistHeight=height)
 
 

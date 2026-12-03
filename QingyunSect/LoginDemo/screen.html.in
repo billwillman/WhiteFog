@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
+<link rel="icon" href="ui-art/nav-sect.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>重生之我在青云宗修仙 · 第三声渡钟</title>
@@ -52,33 +53,43 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
   </div>
   <p id="gm-status" role="status" hidden></p>
 </dialog>
-<dialog id="training-panel" aria-labelledby="training-title">
-  <header><h2 id="training-title">外院修行</h2><button type="button" id="training-close">返回舆图</button></header>
-  <nav aria-label="修行分类"></nav>
-  <p id="training-materials"></p><div id="training-content"></div><p id="training-status" role="status"></p>
+<dialog class="scroll-sheet" id="training-panel" aria-labelledby="training-title">
+  <header><h2 id="training-title">外院修行</h2><button type="button" id="training-close" aria-label="返回舆图">×</button></header>
+  <div class="training-scroll"><div id="training-materials"></div><nav aria-label="修行分类"></nav><div id="training-content"></div></div><p id="training-status" role="status"></p>
 </dialog>
-<dialog id="backpack-panel" aria-labelledby="backpack-title">
-  <header><h2 id="backpack-title">背包</h2><button type="button" class="backpack-close" aria-label="关闭背包">×</button></header>
-  <nav aria-label="背包分类">
-    <button type="button" data-bag-tab="books" aria-pressed="true">藏书</button>
-    <button type="button" data-bag-tab="compose" aria-pressed="false">合书</button>
-  </nav>
-  <div class="backpack-content"></div>
-  <output role="status" aria-live="polite"></output>
-</dialog>
-<dialog id="journey-panel" aria-labelledby="journey-title">
+<dialog class="scroll-sheet" id="journey-panel" aria-labelledby="journey-title">
   <header><h2 id="journey-title"></h2><button type="button" class="journey-close" aria-label="返回舆图">×</button></header>
   <div class="journey-content"></div>
   <output role="status" aria-live="polite"></output>
 </dialog>
-<dialog id="loadout-panel" aria-labelledby="loadout-title">
-  <header><h2 id="loadout-title">功法</h2><button type="button" class="journey-close" aria-label="返回舆图">×</button></header>
-  <div class="journey-content">
+<dialog class="scroll-sheet" id="loadout-panel" aria-labelledby="loadout-title">
+  <header><h2 id="loadout-title">功法</h2><a href="skill-records.html">图谱</a><button type="button" class="journey-close" aria-label="返回舆图">×</button></header>
+  <nav aria-label="功法分类"><button type="button" data-loadout-tab="equip">上阵与升重</button><button type="button" data-loadout-tab="compose">合书台</button></nav>
+  <div class="journey-content"><section class="loadout-equip">
     <h3>已上阵</h3><div class="loadout-slots backpack-grid"></div>
-    <h3>可选功法</h3><p>先点功法，再点要放入的上阵位。</p><div class="loadout-choices backpack-grid"></div>
-    <div class="loadout-details"></div>
+    <h3>藏书与经验珠</h3><p>点选或拖动可上阵的功法到上阵位。</p><div class="loadout-choices backpack-grid"></div>
+    <div class="loadout-details"></div></section><section class="loadout-compose" hidden></section>
   </div>
   <output role="status" aria-live="polite"></output>
+</dialog>
+    <dialog id="activities-panel" class="scroll-sheet" aria-labelledby="activities-title">
+      <header class="activity-header">
+        <h2 id="activities-title">历练</h2><button type="button" class="activity-exit" aria-label="关闭历练">×</button>
+      </header>
+      <nav class="activity-tabs" aria-label="活动分类">
+        <button type="button" data-activity-group="travel" aria-pressed="true">游历</button>
+        <button type="button" data-activity-group="duties" aria-pressed="false">差事</button>
+        <button type="button" data-activity-group="tower" aria-pressed="false">历练塔</button>
+        <button type="button" data-activity-group="realm" aria-pressed="false">秘境</button>
+        <button type="button" data-activity-group="leisure" aria-pressed="false">闲修</button>
+      </nav>
+      <div class="activity-body" tabindex="-1"></div>
+      <output role="status" aria-live="polite"></output>
+    </dialog>
+<dialog id="partners-panel" class="scroll-sheet" aria-labelledby="partners-title">
+  <header><h2 id="partners-title">同行 · 宗门</h2><button type="button" aria-label="关闭同行">×</button></header>
+  <nav aria-label="同行分类"><button type="button" data-partner-tab="companions">同行伙伴</button><button type="button" data-partner-tab="sect">宗门经营 · 预告</button></nav>
+  <div class="partner-content"></div><output role="status"></output>
 </dialog>
 <p id="notice" role="status">入云中…</p>
 <div id="story" hidden>
@@ -98,30 +109,18 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
       <button class="place pass" data-place="pass" aria-label="云关"></button>
       <button class="place ferry" data-place="ferry" aria-label="旧渡"></button>
       <button class="place road" data-place="road" aria-label="古道"></button>
-      <button type="button" class="leisure-pin" data-leisure-pin="fishing" aria-label="旧渡垂钓" hidden>钓</button>
-      <button type="button" class="leisure-pin" data-leisure-pin="garden" aria-label="外院药园与炼丹" hidden>药</button>
-      <button type="button" class="leisure-pin" data-leisure-pin="seeking" aria-label="古道寻踪" hidden>访</button>
       <i id="home-seal" aria-hidden="true" hidden>宗</i>
       <i id="route-seal" aria-hidden="true" hidden>任</i>
     </div></div>
-    <section id="activities-page" aria-labelledby="activities-title" hidden>
-      <header class="activity-header">
-        <button type="button" class="activity-exit">‹ 舆图</button>
-        <h2 id="activities-title">活动</h2>
-      </header>
-      <nav class="activity-tabs" aria-label="活动分类">
-        <button type="button" data-activity-group="travel" aria-pressed="true">游历</button>
-        <button type="button" data-activity-group="duties" aria-pressed="false">差事</button>
-        <button type="button" data-activity-group="tower" aria-pressed="false">历练塔</button>
-        <button type="button" data-activity-group="realm" aria-pressed="false">秘境</button>
-        <button type="button" data-activity-group="leisure" aria-pressed="false">闲修</button>
-      </nav>
-      <div class="activity-body" tabindex="-1"></div>
-      <output role="status" aria-live="polite"></output>
-    </section>
-    <nav class="map-foot" id="map-menu" aria-label="舆图功能" hidden>
-      <button type="button" data-note="章节">章节</button><button type="button" data-note="活动">活动</button>
-      <button data-note="修行" hidden>修行</button><button data-note="功法" hidden>功法</button><button data-note="装备" hidden>装备</button><button data-note="背包" hidden>背包</button><button data-note="伙伴" hidden>伙伴</button>
+
+    <button id="idle-casket" type="button" aria-label="乾坤聚灵匣" hidden><img src="ui-art/idle-chest.png" alt=""><svg class="casket-ring" viewBox="0 0 100 100" aria-hidden="true"><circle class="casket-orbit" cx="50" cy="50" r="43"/><circle class="casket-progress" cx="50" cy="50" r="43" pathLength="100"/><path d="M50 1l3 6-3 6-3-6z M99 50l-6 3-6-3 6-3z M50 99l-3-6 3-6 3 6z M1 50l6-3 6 3-6 3z"/></svg><em class="casket-badge" hidden></em><span class="casket-plate">神游巡山</span></button>
+    <output id="map-toast" role="status" hidden></output>
+    <nav class="map-foot" id="map-menu" aria-label="舆图功能">
+      <button type="button" data-note="闯关"><img src="ui-art/nav-journey.png" alt=""><span>闯关</span></button>
+      <button type="button" data-note="修行"><img src="ui-art/nav-cultivate.png" alt=""><span>修行</span></button>
+      <button type="button" data-note="功法"><img src="ui-art/nav-martial.png" alt=""><span>功法</span></button>
+      <button type="button" data-note="同行"><img src="ui-art/nav-sect.png" alt=""><span>同行</span></button>
+      <button type="button" data-note="历练"><img src="ui-art/nav-activity.png" alt=""><span>历练</span></button>
     </nav>
   </section>
   <section id="court" aria-label="青云宗外院" hidden>
@@ -134,9 +133,11 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
     <span id="battle-skill" hidden></span>
     <output id="battle-feedback" role="status" hidden></output>
     <output id="escort-status" hidden></output>
+    <button type="button" id="battle-speed" hidden aria-label="战斗倍速" aria-pressed="false">1×</button>
+    <button type="button" id="battle-bag-toggle" hidden aria-controls="battle-books" aria-expanded="false">藏书匣</button>
     <ol id="battle-bar" aria-label="出战功法，自动施放"></ol>
     <section id="battle-books" aria-label="武学培养" hidden>
-      <header>书卷与经验珠<span class="martial-idle"></span></header>
+      <header>藏书匣<span class="martial-idle"></span><button type="button" class="battle-books-close" aria-label="收起藏书匣">收起</button></header>
       <div class="martial-books"></div>
       <output aria-live="polite"></output><div class="martial-actions"></div>
     </section>
@@ -155,7 +156,8 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
           <ol></ol>
         </details>
         <p id="training-report" hidden></p>
-        <div class="lose-advice">胜败乃兵家常事，道友切莫气馁</div>
+        <div class="lose-advice"></div>
+        <div class="lose-jumps" aria-label="战后整备"></div>
       </div>
       <button type="button" id="battle-return">回到舆图</button>
     </section>
@@ -166,6 +168,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 </div>
 <template id="dialogue-template">
   <div class="portrait-frame" aria-hidden="true" hidden><canvas class="portrait" width="280" height="372"></canvas></div>
+  <section class="dialogue-token-card" aria-label="法旨赐宝" hidden></section>
   <section class="speech" aria-label="剧情对话">
     <div aria-live="polite" aria-atomic="true"><h2 class="speaker"></h2><p class="words"></p></div>
     <button class="advance" type="button"></button>
@@ -177,11 +180,45 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
   <div class="battle-transition-controls" hidden><p role="status"></p><button type="button" hidden>回到舆图</button></div>
 </div>
 </main>
+<dialog class="scroll-sheet" id="idle-panel" aria-labelledby="idle-title">
+  <header class="diorama-heading"><h2 id="idle-title">匣中洞天 · 乾坤聚灵匣</h2><button class="diorama-close" type="button" aria-label="关闭洞天">×</button></header>
+  <div class="diorama-viewport" hidden>
+    <div class="diorama-belt" aria-hidden="true"><i></i><i></i></div>
+    <div class="diorama-mist" aria-hidden="true"></div>
+    <div class="diorama-hud"><strong></strong><span></span><span></span></div>
+    <div class="diorama-meter"><img src="ui-art/idle-chest.png" alt=""><span></span></div>
+    <img class="diorama-aura" src="ui-art/compose-array.png" alt="">
+    <div class="diorama-party">
+      <div class="diorama-walker diorama-ally" hidden><img class="diorama-companion" alt=""></div>
+      <div class="diorama-walker diorama-lead">
+        <img class="diorama-echo" src="ui-art/protagonist-standee.png" alt="">
+        <img class="diorama-hero" src="ui-art/protagonist-standee.png" alt="神游巡山的主角">
+      </div>
+    </div>
+    <div class="diorama-target" aria-hidden="true"></div>
+    <button class="diorama-crystal" type="button" hidden><img src="ui-art/diorama-crystal.png" alt=""><span><i></i><i></i><i></i></span></button>
+    <button class="diorama-wisp" type="button" aria-label="吸收先天紫气灵团" hidden></button>
+    <button class="diorama-stele" type="button" hidden><img src="ui-art/diorama-stele.png" alt=""><span>奇遇机缘 · 点击探查</span></button>
+    <div class="diorama-encounter" role="group" aria-label="巡山奇遇" hidden></div>
+  </div>
+  <section class="diorama-controls" hidden>
+    <div class="diorama-biomes" role="group" aria-label="巡山路线"></div>
+    <div class="diorama-loot"></div>
+    <div class="diorama-actions">
+      <button class="diorama-claim" type="button"></button>
+      <button class="diorama-array" type="button"><b>周天催动</b><span></span></button>
+      <button class="diorama-battle" type="button">亲临巡山实战</button>
+    </div>
+  </section>
+  <output aria-live="polite"></output>
+</dialog>
+<script src="idle-diorama.js"></script>
+
 <script src="battle-art/skills/index.js"></script>
 <script src="battle-art/skill-tables.js"></script><script src="battle-art/skill-icons.js"></script>
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
-<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="leisure-rules.js"></script><script src="leisure-panel.js"></script><script src="activity-panel.js"></script><script src="journey-panel.js"></script>
+<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="scroll-sheet.js"></script><script src="partners-panel.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="leisure-rules.js"></script><script src="leisure-panel.js"></script><script src="activity-panel.js"></script><script src="journey-panel.js"></script>
 <script>
 'use strict';
 /* PACKED_ASSETS */

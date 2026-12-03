@@ -7,7 +7,7 @@
 <output id="training-cue" hidden aria-live="polite"></output>
 <div class="duel-heads" hidden>
   <div class="duel-head player-head" role="meter" aria-label="主角生命" aria-valuemin="0"><span class="head-name">主角</span><span class="head-track"><i></i><b></b></span></div>
-  <div class="duel-head boss-head" role="meter" aria-label="敌方生命" aria-valuemin="0"><span class="head-name"></span><span class="head-track"><i></i><b></b></span></div>
+  <div class="duel-head boss-head" role="meter" aria-label="敌方生命" aria-valuemin="0"><span class="head-name"></span><span class="head-track"><i></i><b></b><u class="head-shield"></u></span></div>
 </div>
 <header><h1 id="skill-name">云端试剑</h1><span id="health"></span></header><footer><p id="status" role="status">正在载入本地技能包…</p><button id="replay" hidden>再次试放</button><details><summary>施法记录</summary><ol id="events"></ol></details></footer>
 <div id="battle-transition" class="battle-transition">
@@ -15,5 +15,5 @@
   <div class="battle-transition-controls"><p role="status">正在载入本地技能包…</p><button type="button" hidden>取消</button></div>
 </div>
 </main>
-<script src="training.js"></script><script src="gl-tools.js"></script><script src="battle-clouds.js"></script><script src="battle-enemy.js"></script><script src="battle-golem.js"></script><script src="battle-art/skills/index.js"></script><script src="local-skill-runtime.js"></script>
+<script src="training.js"></script><script src="gl-tools.js"></script><script src="battle-clouds.js"></script><script src="battle-scenes.js"></script><script src="battle-enemy.js"></script><script src="battle-golem.js"></script><script src="battle-art/skills/index.js"></script><script src="local-skill-runtime.js"></script>
 <script src="battle-art/local-field.js"></script><script src="battle-art/actor-glb-index.js"></script><script src="battle-glb.js"></script><script src="battle-presentation.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script><script src="local-battle.js"></script></body></html>

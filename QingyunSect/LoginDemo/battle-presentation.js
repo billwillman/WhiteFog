@@ -1,8 +1,29 @@
 // Column-major orthographic transform, shared by opaque meshes, effects and their HUD anchors.
-function makeBattleCamera(degrees,offset){
+function makeBattleCamera(degrees,offset,eyeDistance=0,yawDegrees=0){
   const pitch=degrees*Math.PI/180,c=Math.cos(pitch),s=Math.sin(pitch);
   const matrix=new Float32Array(16),depthScale=.04;
   matrix[6]=-s*depthScale;matrix[10]=c*depthScale;matrix[14]=-1.05*matrix[6];matrix[15]=1;
+  if(eyeDistance){
+    const yaw=yawDegrees*Math.PI/180,cy=Math.cos(yaw),sy=Math.sin(yaw);
+    const near=3,far=70,depthFactor=(far+near)/(far-near),depthOffset=2*far*near/(far-near);
+    matrix[7]=-s/eyeDistance;matrix[11]=c/eyeDistance;matrix[15]=1-1.05*matrix[7];
+    matrix[6]=depthFactor*matrix[7];matrix[10]=depthFactor*matrix[11];matrix[14]=depthFactor*matrix[15]-depthOffset/eyeDistance;
+    const forwardW=matrix[11],forwardDepth=matrix[10];
+    matrix[3]=-sy*forwardW;matrix[11]=cy*forwardW;
+    matrix[2]=-sy*forwardDepth;matrix[10]=cy*forwardDepth;
+    const w=p=>matrix[15]+p[0]*matrix[3]+p[1]*matrix[7]+p[2]*matrix[11];
+    return {matrix,towardEye:[sy*c,s,-cy*c],depthScale:depthOffset/(eyeDistance*eyeDistance),scaleAt:p=>1/w(p),
+      resize(aspect,span){
+        const right=1/(aspect*span),forwardY=s/span+offset*forwardW;
+        matrix[0]=cy*right;matrix[8]=sy*right;
+        matrix[1]=-sy*forwardY;matrix[9]=cy*forwardY;
+        matrix[5]=c/span+offset*matrix[7];
+        matrix[13]=offset*matrix[15]-1.05*c/span;
+      },
+      project([x,y,z]){const d=w([x,y,z]);return [(x*matrix[0]+z*matrix[8])/d,(x*matrix[1]+y*matrix[5]+z*matrix[9]+matrix[13])/d];},
+      depth(p){return (p[0]*matrix[2]+p[1]*matrix[6]+p[2]*matrix[10]+matrix[14])/w(p);}
+    };
+  }
   function resize(aspect,span){
     matrix[0]=1/(aspect*span);matrix[5]=c/span;matrix[9]=s/span;matrix[13]=offset-1.05*matrix[5];
   }
@@ -179,9 +200,9 @@ function makeParticleRenderer(gl,presentation){
 }
 
 function makeWardRenderer(gl){
-  const program=makeProgram(gl,`attribute vec3 unit;uniform mat4 clipFromWorld;uniform vec3 center;
+  const program=makeProgram(gl,`attribute vec3 unit;uniform mat4 clipFromWorld;uniform vec3 center;uniform float size;
     varying vec3 normal;void main(){
-      vec3 radii=vec3(.67,1.06,.67);normal=unit/radii;
+      vec3 radii=vec3(.67*size,1.06,.67*size)*size;normal=unit/radii;
       gl_Position=clipFromWorld*vec4(center+unit*radii,1.);
     }`,`uniform vec3 towardEye;uniform float opacity;varying vec3 normal;
     void main(){float facing=dot(normalize(normal),towardEye);if(facing<0.)discard;
@@ -198,11 +219,11 @@ function makeWardRenderer(gl){
     }
   }
   const mesh=buffer(gl,gl.ARRAY_BUFFER,new Float32Array(vertices)),triangles=buffer(gl,gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices));
-  const loc=Object.fromEntries(['clipFromWorld','center','towardEye','opacity'].map(k=>[k,gl.getUniformLocation(program,k)]));
-  return (camera,center,opacity)=>{
+  const loc=Object.fromEntries(['clipFromWorld','center','towardEye','opacity','size'].map(k=>[k,gl.getUniformLocation(program,k)]));
+  return (camera,center,opacity,size)=>{
     gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,mesh);attribute(gl,0,3);
     gl.uniformMatrix4fv(loc.clipFromWorld,false,camera.matrix);gl.uniform3fv(loc.center,center);
-    gl.uniform3fv(loc.towardEye,camera.towardEye);gl.uniform1f(loc.opacity,opacity);
+    gl.uniform3fv(loc.towardEye,camera.towardEye);gl.uniform1f(loc.opacity,opacity);gl.uniform1f(loc.size,size);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);gl.drawElements(gl.TRIANGLES,indices.length,gl.UNSIGNED_SHORT,0);

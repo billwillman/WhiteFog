@@ -48,6 +48,8 @@ function showMartialSchool(card,id){
     card.append(badge);
   }
   const name=skillRules.schoolName(id);
+  badge.dataset.school=name;
+  badge.dataset.schoolShort=name[0]||"通";
   badge.textContent=name;
   return name;
 }

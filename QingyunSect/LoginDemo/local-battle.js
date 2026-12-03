@@ -1,7 +1,8 @@
 (async function () {
 'use strict';
-const params=new URLSearchParams(location.search), single=params.get('skill')||'25090';
-const ids=[...new Set((params.get('skills')||single).split(','))], embedded=parent!==window;
+const params=new URLSearchParams(location.search),embedded=parent!==window;
+let single=params.get('skill')||'25090';
+let ids=[...new Set((params.get('skills')||single).split(','))];
 const $=id=>document.getElementById(id), canvas=$('field'),overlay=$('overlay'),ctx=overlay.getContext('2d');
 const send=data=>{if(embedded)parent.postMessage({type:'qingyun-local-skill',data},'*');};
 if(embedded)document.body.classList.add('embedded');
@@ -14,14 +15,11 @@ function loadScript(path){
     s.onload=resolve;s.onerror=()=>reject(Error('无法读取本地资源 '+path));document.head.append(s);});
 }
 try {
-  if(!ids.includes(single)||!ids.every(id=>/^\d+$/.test(id)))throw Error('无效的技能 ID');
-  await Promise.all(ids.map(id=>loadScript('battle-art/skills/'+id+'.js')));
-  const packages=ids.map(id=>window.localBattlePackages[id]);
   const encounter=params.get('encounter'),formal=encounter!==null&&encounter!=='skills';
   // Match the elevation used by the Unity workbench and the baked particle colour/depth.
-  // In chapters the skill bar begins at 60% of the screen. Fit the same view above it.
-  const sceneFraction=formal ? .60 : 1;
-  const camera=makeBattleCamera(38,1-sceneFraction);
+  // Lift the duel center above the bottom-docked controls.
+  let speedRate=params.get("speed")==="2"?2:1;
+  const sceneFraction=formal ? .88 : 1;
   let party=null;
   const training=Object.assign(trainingRules.snapshot(trainingRules.initial()),formal&&embedded?JSON.parse(params.get('training')||'null'):null);
   const graphLevels=new Map();
@@ -29,14 +27,22 @@ try {
   if(formal){
     await loadScript('battle-art/skill-tables.js');
     await Promise.all([loadScript('skill-rules.js'),loadScript('battle-art/encounters.js'),loadScript('battle-art/book-start.js')]);await loadScript('battle-parties.js');
-    party=resolveBattleParty(encounter,skillRules,packages.map(p=>p.id),
-      embedded&&params.has('loadout')?JSON.parse(params.get('loadout')):null,training.arts);
-    bindLevels();
+    const usePartySkills=!params.has('skill')&&!params.has('skills');
+    party=resolveBattleParty(encounter,skillRules,usePartySkills?window.localBattleSkillIds:ids.map(Number),
+      embedded&&params.has('loadout')?JSON.parse(params.get('loadout')):null,training.arts,training.escortLevel);
+    if(usePartySkills){
+      ids=[...new Set([...party.player,...party.enemy].map(slot=>String(slot.id)))];
+      single=ids[0];
+    }
   }
+  if(!ids.includes(single)||!ids.every(id=>/^\d+$/.test(id)))throw Error('无效的技能 ID');
+  await Promise.all(ids.map(id=>loadScript('battle-art/skills/'+id+'.js')));
+  const packages=ids.map(id=>window.localBattlePackages[id]);
+  if(formal)bindLevels();
   function bindLevels(){
     for(const slot of [...party.player,...party.enemy]){
       const p=packages.find(p=>p.id===slot.id),isEnemy=party.enemy.includes(slot);
-      if(p.opponent!==isEnemy||(isEnemy&&party.waves.some(w=>w.enemy.some(m=>m.id===p.id)&&w.model!==p.enemyModel)))throw Error('技能包施放方与出战配置不符 '+p.id);
+      if(p.opponent!==isEnemy||(isEnemy&&party.waves.some(w=>(w.members??[w]).some(member=>member.enemy.some(m=>m.id===p.id)&&member.model!==p.enemyModel))))throw Error('技能包施放方与出战配置不符 '+p.id);
       if(isEnemy){graphLevels.set(p.id,1);continue;}
       const impacts=p.graphs.find(g=>g.key===p.entry).nodes.filter(n=>n.op==='FormulaImpact');
       const match=n=>n.levels.find(row=>{
@@ -49,6 +55,13 @@ try {
       graphLevels.set(p.id,levels[0]??1);
     }
   }
+  const sceneKey=party?.scene??encounter;
+  const sceneMode=/^tower(?:[1-9]|1[0-9]|20)$/.test(sceneKey)||sceneKey==='towerHall'?'towerHall':
+    ['escortRoad','rearCart','idleCart'].includes(sceneKey)?'escortRoad':'clouds';
+  const isGroundScene=sceneMode!=='clouds',onRoad=sceneMode==='escortRoad';
+  const camera=makeBattleCamera(onRoad?24:isGroundScene?31:38,formal?.09:0,isGroundScene?13:0,onRoad?8:0);
+  document.body.dataset.sceneMode=sceneMode;
+  let scrollZ=0,sceneReady=false;
   const art=window.localBattleArt,gl=canvas.getContext('webgl',{alpha:false,antialias:true});if(!gl)throw Error('设备无法建立 H5 图形上下文');
   const effects=new Map(),requests=new Map();
   const keyFor=(key,reversed)=>key+(reversed?'-back':'-front');
@@ -68,11 +81,6 @@ try {
     requests.set(k,task);
     return task;
   }
-  for(const p of packages)for(const n of p.graphs.find(g=>g.key===p.entry).nodes){
-    if(n.op==='Projectile'){
-      loadFx(n.fx,p.opponent);loadFx(n.trail,p.opponent);loadFx(n.impact,false);
-    }
-  }
   async function loadActor(binding,path=window.localBattleGlbFiles?.[binding]){
     if(!path)throw Error('未配置角色 GLB '+binding);
     if(location.protocol==='file:'){
@@ -90,7 +98,7 @@ try {
   }
   const rigFiles=new Map(window.localBattleActors.opponents.map(entry=>[entry.model,entry]));
   const rigs=new Map([['player',await loadActor('localSwordsman')]]);
-  for(const model of new Set([...packages.map(p=>p.enemyModel),...(party?.waves??[]).filter(w=>!w.slam&&!party.practice).map(w=>w.model)].filter(Boolean))){
+  for(const model of new Set([...packages.map(p=>p.enemyModel),...(party?.waves??[]).flatMap(w=>(w.members??[w]).map(member=>member.model))].filter(Boolean))){
     const entry=rigFiles.get(model);if(!entry)throw Error('未配置角色模型 '+model);
     rigs.set(model,await loadActor(entry.binding));
   }
@@ -106,9 +114,12 @@ try {
       uv=coords/4096.;}`,`uniform sampler2D tex;uniform float cutoff,brightness;varying vec2 uv;
       void main(){vec4 c=texture2D(tex,uv);if(c.a<cutoff)discard;gl_FragColor=vec4(c.rgb*brightness,1.);}`,['pos','coords']);
   const uniform=Object.fromEntries(['origin','facing','size','cutoff','brightness','clipFromWorld'].map(k=>[k,gl.getUniformLocation(program,k)]));
-  const clouds=await makeBattleClouds(gl,art);
+  const amber=['yard','duel','pathTrial','rearCart','stonePass','tower1','tower2','tower3','mountainHunt','idleCart'];
+  const thunder=['thunderGlen','hiddenFerry','idleHidden'];
+  const clouds=isGroundScene?null:await makeBattleClouds(gl,art,party?.clouds??(thunder.includes(encounter)?'thunder':amber.includes(encounter)?'amber':'celadon'));
+  const ground=isGroundScene?makeBattleScene(gl,sceneMode,Number(encounter?.slice(5))||1,party?.escortLevel??1,()=>{if(sceneReady&&!begun)draw();}):null;
   const needsFlyingTarget=formal
-    ?party.waves.some(w=>!w.model&&!w.slam)&&!party.practice
+    ?party.waves.some(w=>!w.members&&!w.model)
     :packages.some(p=>!p.enemyModel);
   let flyingRig;
   if(needsFlyingTarget){
@@ -116,23 +127,35 @@ try {
   }
   const presentation=makeBattlePresentation(gl),drawParticle=makeParticleRenderer(gl,presentation);
   const drawWard=training.ally||training.bead||party?.escort?makeWardRenderer(gl):null;
-  const drawStone=party?.practice||party?.waves.some(w=>w.slam)?makeStoneGuardian(gl,party.practice):null;
-  await Promise.all(packages.flatMap(p=>{
+  const packageFx=new Map();
+  function preloadPackageFx(p){
+    if(packageFx.has(p.id))return packageFx.get(p.id);
     const rig=rigs.get(p.opponent?p.enemyModel:'player');
-    return p.graphs.flatMap(g=>g.nodes.flatMap(n=>{
-      if(n.op==='Animation'&&!rig?.clips.has(n.motionAsset||n.motion))
-        throw Error('角色 GLB 缺少动作 '+n.motion);
+    const tasks=p.graphs.flatMap(g=>g.nodes.flatMap(n=>{
+      if(n.op==='Projectile')return [loadFx(n.fx,p.opponent),loadFx(n.trail,p.opponent),loadFx(n.impact,false)];
       if(n.op==='Effect'){
         if(g.selections?.some(rule=>rule.node===n.id))return [loadFx(n.fx,false),loadFx(n.fx,true)];
         if(!rig?.parts.some(part=>part.p.attachment===n.fx&&part.p.bone===n.bone))
-          loadFx(n.fx,p.opponent!==n.onTarget);
+          return [loadFx(n.fx,p.opponent!==n.onTarget)];
       }
       return [];
     }));
-  }));
+    const ready=Promise.all(tasks);
+    packageFx.set(p.id,ready);
+    return ready;
+  }
+  for(const p of packages){
+    const rig=rigs.get(p.opponent?p.enemyModel:'player');
+    for(const g of p.graphs)for(const n of g.nodes){
+      if(n.op==='Animation'&&!rig?.clips.has(n.motionAsset||n.motion))
+        throw Error('角色 GLB 缺少动作 '+n.motion);
+    }
+  }
+  const activeIds=new Set(formal?[...party.player,...party.enemy].map(slot=>slot.id):ids.map(Number));
+  await Promise.all(packages.filter(p=>activeIds.has(p.id)).map(preloadPackageFx));
   const headLayer=document.querySelector('.duel-heads');
   const distance=Math.min(20,Math.max(2,Number(params.get('distance')||8))),level=Math.max(1,Number(params.get('level')||1));
-  const hero={id:'player',name:'男角色 001',rig:rigs.get('player'),position:[0,0,-distance/2],forward:[0,0,1],hurtCenter:[0,1,0],hurtSize:[.85,1.95,.8],layer:0,tags:['Player']};
+  const hero={id:'player',name:'男角色 001',rig:rigs.get('player'),position:onRoad?[-.98,0,-3.15]:[0,0,-distance/2],forward:[0,0,1],hurtCenter:[0,1,0],hurtSize:[.85,1.95,.8],layer:0,tags:['Player']};
   const targetLimit=formal||packages.some(p=>p.opponent||p.enemyModel)?1:Math.max(1,...packages.map(p=>p.targetLimit));
   const targetCount=Math.max(1,Math.min(targetLimit,Number.parseInt(params.get('targets'),10)||targetLimit));
   const previewFormation=Array.from({length:targetCount},(_,i)=>({x:targetCount===1?0:3*i/(targetCount-1)-1.5,z:0}));
@@ -140,22 +163,26 @@ try {
   const waves=party?.waves??[{}];
   let enemyCount=0;
   const groups=waves.map(wave=>{
-    const formation=wave.flock?.formation??previewFormation;
+    const formation=wave.members?.map((_,i)=>({x:2*i-(wave.members.length-1),z:0}))??wave.flock?.formation??previewFormation;
     return formation.map((slot,index)=>{
-      const home=[slot.x,0,distance/2+slot.z];
-      return {id:'EnemyBot'+String(++enemyCount).padStart(2,'0'),name:wave.model||wave.flock?.name||(targetCount>1?'小雕 '+targetLetter(index):'小雕'),
-        model:wave.model,rig:rigs.get(wave.model),slam:wave.slam,firstDive:slot.firstDive,home,position:[...home],forward:[0,0,-1],
-        hurtCenter:[0,wave.slam?1.15:1,0],hurtSize:wave.slam?[1.9,2.3,1.25]:[1.15,1.4,1.25],layer:0,tags:['Enemy']};
+      const home=[slot.x,0,distance/2+slot.z],spec=wave.members?.[index]??wave;
+      const rig=rigs.get(spec.model),maxGroundHeight=onRoad?2.45:2.75;
+      const autoSize=isGroundScene&&rig?.height>maxGroundHeight?maxGroundHeight/rig.height:1;
+      const roadX=formation.length===1?-.18:-1.35+2.5*index/(formation.length-1);
+      return {id:'EnemyBot'+String(++enemyCount).padStart(2,'0'),name:spec.name||spec.model||spec.flock?.name||(targetCount>1?'小雕 '+targetLetter(index):'小雕'),
+        spec,roadX,marchTargetZ:null,model:spec.model,rig,size:spec.size??autoSize,slam:spec.slam,firstDive:slot.firstDive,home,position:[...home],forward:[0,0,-1],
+        hurtCenter:[0,spec.slam?1.15:1,0],hurtSize:spec.slam?[1.9,2.3,1.25]:[1.15,1.4,1.25],layer:0,tags:['Enemy']};
     });
   });
   const ally=companionRig?{id:'companion',name:trainingRules.companions[training.ally],rig:companionRig,size:1,
-    position:[-1.65,0,hero.position[2]-.65],forward:[0,0,1],hurtCenter:[0,.9,0],hurtSize:[.75,1.6,.7],layer:0,tags:['Player']}:null;
+    position:onRoad?[-1.62,0,-3.95]:[-1.65,0,hero.position[2]-.65],forward:[0,0,1],hurtCenter:[0,.9,0],hurtSize:[.75,1.6,.7],layer:0,tags:['Player']}:null;
   const actors=[hero,...groups.flat(),...(ally?[ally]:[])];
   const units=window.localBattleTagLibrary?.units||[];
   const unitTemplates=new Map(units.map(u=>[u.uid,u]));
   const modelTemplates=new Map(units.flatMap(u=>(u.models||[]).map(model=>[model,u])));
   let waveIndex=0,round=1,nextWaveAt=null,enemies=groups[0],enemy=enemies[0],flock=waves[0].flock;
   const heads=[];
+  let statusBottom=0;
   if(formal){
     const template=headLayer.children[1];
     heads.push(headLayer.children[0]);template.remove();
@@ -180,34 +207,72 @@ try {
     headLayer.hidden=false;document.body.classList.add('world-duel');
   }
   let begun=false,ended=false,current,span,time=0,last=null,frame=0,particles=[],numbers=[],attachments=[],runtimes,casts=new Map(),buffs=new Set();
+  const lastDamageSegment=new Map();
+  for(const pkg of packages){
+    const segments=pkg.graphs.flatMap(graph=>graph.nodes.filter(n=>n.op==='FormulaImpact').map(n=>{
+      const repeats=n.type===0?1:n.type===1?n.count:1+Math.floor(n.duration/Math.max(.01,n.interval));
+      return [n.segment,n.segment+repeats-1];
+    }));
+    if(!segments.length)continue;
+    const last=Math.max(...segments.map(([,end])=>end));
+    if(segments.some(([start])=>start<last))lastDamageSegment.set(pkg.id,last);
+  }
   const nextDamageLabel=new Map();
+  const numberStyles={
+    normal:{size:36,fill:'#ffeaa8',stroke:'#2b1608',pop:1.38},
+    heavy:{size:44,fill:'#ffcc4d',stroke:'#5e1408',pop:1.52},
+    dot:{size:32,fill:'#ff9e5e',stroke:'#2d1226',pop:1.38},
+    ward:{size:30,fill:'#aef6ff',stroke:'#0e2c33',pop:1.38}
+  };
+  const displayAmount=value=>Number(value<.01?value.toPrecision(2):value.toFixed(2));
+  function floatNumber(actor,start,style,text){
+    const slot=nextDamageLabel.get(actor)??0;
+    nextDamageLabel.set(actor,(slot+1)%8);
+    numbers=numbers.filter(n=>n.actor!==actor||n.slot!==slot);
+    numbers.push({actor,slot,start,style,text});
+  }
   function samplePose(clip,age){
     return {clip,age:Math.min(clip.duration,Math.max(0,age))};
   }
+  function smoothWeight(value){
+    const x=Math.max(0,Math.min(1,value));
+    return x*x*(3-2*x);
+  }
   function pose(actor,t){
-    const rig=actor.rig,motion=actor.motion;
-    if(actor.deathAt!=null&&rig.death)return samplePose(rig.clips.get(rig.death),t-actor.deathAt);
-    let clip=rig.clips.get(motion?.name),age=t-(motion?.start||0);
-    if(!clip||age>=clip.duration){clip=rig.clips.get(rig.idle);age=t%clip.duration;}
-    return samplePose(clip,age);
+    const rig=actor.rig,motion=actor.motion,idle=rig.clips.get(rig.idle);
+    const approaching=actor.marchTargetZ!=null&&actor.position[2]>actor.marchTargetZ;
+    const walk=approaching&&[...rig.clips.values()].find(c=>/@(?:run|walk)/i.test(c.name));
+    const rest={...samplePose(walk||idle,t%(walk||idle).duration),time:t,grounded:isGroundScene,
+      stridePhase:onRoad&&actor===hero&&!motion?scrollZ*5:approaching&&!walk?t*13:null};
+    if(actor.deathAt!=null&&rig.death)return {...samplePose(rig.clips.get(rig.death),t-actor.deathAt),time:t,grounded:isGroundScene};
+    const clip=rig.clips.get(motion?.name),age=t-(motion?.start||0);
+    if(!clip||age>=clip.duration)return rest;
+    let sample={...samplePose(clip,age),time:t,grounded:isGroundScene};
+    if(actor!==hero)return sample;
+    const entry=Math.min(.12,clip.duration/2),exit=Math.min(.15,clip.duration/2);
+    const entryAge=t-(motion.blendStart??motion.start);
+    if(entryAge<entry)sample={...sample,from:motion.previous??rest,weight:smoothWeight(entryAge/entry)};
+    if(age>clip.duration-exit)sample={...rest,from:sample,weight:smoothWeight((age-clip.duration+exit)/exit)};
+    return sample;
   }
   for(const actor of actors)actor.anchor=(bone,t)=>{
     let sample;
     if(actor.rig){
-      const {clip,age}=pose(actor,t);
-      sample=actor.rig.gltf.anchor(bone,clip,age);
+      const frame=pose(actor,t);
+      sample=actor.rig.gltf.anchor(bone,frame.clip,frame.age,frame);
     }
     const [x,y,z]=actor.position,f=actor.forward[2];return sample?[x+f*sample.x,y+sample.y,z+f*sample.z]:[x,y+(bone==='vfx_p_hit'?1.1:0),z];
   };
   const point=(actor,y)=>[actor.position[0],actor.position[1]+y,actor.position[2]];
+  const modelTop=actor=>actor.rig?actor.rig.height*(actor.size??1):actor.hurtCenter[1]+actor.hurtSize[1]/2;
   function project(p){
     const [x,y]=camera.project(p);
     return [(1+x)*overlay.width/2,(1-y)*overlay.height/2];
   }
   // Place the nearest bars first. Use the actual DOM size so clamping also works after rotation.
-  function updateHead(actor,occupied){
-    const element=actor.head,modelTop=actor.rig?actor.rig.height*(actor.size??1):actor.hurtCenter[1]+actor.hurtSize[1]/2;
-    const anchor=camera.project(point(actor,modelTop+.08));
+  function updateHead(actor,occupied,topLimit){
+    const element=actor.head;
+    const anchor=camera.project(point(actor,modelTop(actor)+.08));
     if(actor.headSizeAt!==canvas.width||actor.headHeightAt!==canvas.height){
       const rect=element.getBoundingClientRect();
       actor.headWidth=rect.width/canvas.clientWidth;actor.headHeight=rect.height/canvas.clientHeight;
@@ -215,13 +280,14 @@ try {
     }
     const w=actor.headWidth,h=actor.headHeight,gap=.004;
     const x=Math.max(w/2,Math.min(1-w/2,(anchor[0]+1)/2));
-    const wanted=Math.max(h+gap,Math.min(1-gap,(1-anchor[1])/2));
+    const minBottom=h+Math.max(gap,topLimit);
+    const wanted=Math.max(minBottom,Math.min(1-gap,(1-anchor[1])/2));
     const neighbors=occupied.filter(r=>Math.abs(r.x-x)<(r.w+w)/2+gap);
     let bottom=wanted;
     for(const r of neighbors.sort((a,b)=>b.bottom-a.bottom)){
       if(bottom>r.bottom-r.h-gap&&bottom-h<r.bottom+gap)bottom=r.bottom-r.h-gap;
     }
-    if(bottom<h+gap){
+    if(bottom<minBottom){
       bottom=wanted;
       for(const r of neighbors.reverse()){
         if(bottom>r.bottom-r.h-gap&&bottom-h<r.bottom+gap)bottom=r.bottom+gap+h;
@@ -239,6 +305,9 @@ try {
       tip.style.left=(100*Math.max(.035,Math.min(.965,(1+center[0])/2+side)))+'%';
       tip.style.top=(100*(1-center[1])/2)+'%';
     }
+    const shield=actor===enemy&&escort?.shieldOpened&&party.escort.shield>0
+      ?Math.max(0,Math.min(1,escort.shield/party.escort.shield)):0;
+    element.style.setProperty('--shield-missing',(100-100*shield)+'%');
     const hp=actor.stats.chp;
     if(Number(element.getAttribute('aria-valuenow'))!==hp||!element.hasAttribute('aria-valuenow')){
       element.setAttribute('aria-valuenow',hp);
@@ -256,7 +325,8 @@ try {
   function stamp(key,age,p,scale=1,loop=false,heading,shot){
     const fx=effects.get(key);if(!fx||age<0)return;
     let i=Math.floor(age*fx.rate+1e-6);if(loop)i%=fx.count;else if(i>=fx.count)return;
-    const [x,y]=project(p),side=overlay.height*fx.metres/(2*span)*scale;
+    const perspective=camera.scaleAt?.(p)??1;
+    const [x,y]=project(p),side=overlay.height*fx.metres/(2*span)*scale*perspective;
     const clipDepth=camera.depth(p);
     let bendAt;
     if(heading&&fx.bakedFlightSpeed>0&&shot&&!shot.contact&&(shot.n.trajectory===1||shot.n.trajectory===2)){
@@ -271,7 +341,7 @@ try {
         return [previous[0]-origin[0]-dy*heading[0]*overlay.height/overlay.width,previous[1]-origin[1]-dy*heading[1]];
       };
     }
-    drawParticle(fx,i,2*x/overlay.width-1,1-2*y/overlay.height,2*side/overlay.width,2*side/overlay.height,clipDepth,camera.depthScale*fx.metres*scale,heading,bendAt);
+    drawParticle(fx,i,2*x/overlay.width-1,1-2*y/overlay.height,2*side/overlay.width,2*side/overlay.height,clipDepth,camera.depthScale*fx.metres*scale*perspective**2,heading,bendAt);
   }
   function record(pkg,e,source=pkg.opponent?enemy:hero){
     const t=e.time,name=e.kind,recipient=actors.find(a=>a.id===e.target)||(pkg.opponent?hero:enemy);
@@ -284,7 +354,10 @@ try {
     if(name==='animation'){
       const clips=e.actor.rig?.clips, key=clips?.has(e.motionAsset)?e.motionAsset:e.motion;
       const clip=clips?.get(key);
-      if(clip)e.actor.motion={name:key,start:t};
+      if(clip){
+        const previous=e.actor===hero?pose(e.actor,time):undefined;
+        e.actor.motion={name:key,start:t,blendStart:time,previous};
+      }
       else send({kind:'visualWarning',text:e.actor.name+' 缺少可播放的动作 '+e.motion});
       if(formal&&clip&&e.actor===source&&source.tipUntil>t)source.tipUntil=t+clip.duration;
     }
@@ -303,15 +376,15 @@ try {
       if(n.trail&&n.trailSeconds>0)particles.push({key:keyFor(n.trail,reverse),start:e.shot.born,p:e.point,scale:1,end:t+n.trailSeconds,heading:shotHeading(e.shot,e.point,reverse)});
     }
     if(name==='statusStart')buffs.add(e.status);if(name==='statusEnd')buffs.delete(e.status);
+    const finisher=name==='hit'&&(recipient.finisher||lastDamageSegment.has(pkg.id)&&e.segment===lastDamageSegment.get(pkg.id));
+    if(name==='hit')recipient.finisher=false;
     if((name==='hit'||(name==='statusTick'&&e.attribute==='chp'))&&e.loss>0){
-      const slot=nextDamageLabel.get(recipient)??0;
-      nextDamageLabel.set(recipient,(slot+1)%8);
-      numbers=numbers.filter(n=>n.actor!==recipient||n.slot!==slot);
-      numbers.push({actor:recipient,slot,start:t,text:'-'+Number(e.loss<.01?e.loss.toPrecision(2):e.loss.toFixed(2))});
+      const style=name==='statusTick'?'dot':e.loss>=12||finisher?'heavy':'normal';
+      floatNumber(recipient,t,style,(style==='dot'?'灼烧 -':'-')+displayAmount(e.loss));
     }
     const data={kind:name,skillId:pkg.id,node:e.node,sourceNode:e.sourceNode,projectileNode:e.projectileNode,cast:e.cast,time:t,elapsed:e.elapsed,
       frameSeconds:time-(t-e.elapsed),text:name==='cast'?pkg.name:(e.target||''),motion:e.motion,effect:e.effect||e.shot?.n.fx,bone:e.bone,
-      impact:e.shot?.n.impact,target:e.target,attribute:e.attribute,actor:e.actor?.id||source.id,enemyModel:enemy.name,
+      impact:e.shot?.n.impact,target:e.target,attribute:e.attribute,actor:e.actor?.id||source.id,enemyModel:waves[waveIndex].members?(pkg.opponent?source.name:recipient.name):enemy.name,
       segment:e.segment||0,loss:e.loss||0,shield:e.shield||0,casterHp:source.stats.chp,targetHp:recipient.stats.chp,targetStates:[...buffs].join('、')};
     if(party?.practice&&source===hero&&name==='cast'&&practiceImpactAt!==null){
       const seconds=t-practiceImpactAt;
@@ -340,10 +413,10 @@ try {
     if(formal&&(name==='hit'||(name==='statusTick'&&e.attribute==='chp'))&&e.loss>0&&
       recipient.stats.chp<=0&&!recipient.deathRecorded&&enemies.includes(recipient)){
       recipient.deathRecorded=true;
-      if(recipient.rig?.death){
+      if(recipient.rig?.death&&!recipient.slam&&!party.practice){
         recipient.deathAt=time;
-        for(const move of waves[waveIndex].enemy){
-          const cast=casts.get(move.id);
+        for(const move of recipient.spec.enemy){
+          const cast=casts.get(recipient.id+':'+move.id);
           if(cast)runtimes.get(move.id).interrupt(cast);
         }
       }
@@ -355,12 +428,15 @@ try {
   }
   function brightness(actor){return time<actor.flashUntil?2:1;}
   function drawRig(actor,rig=actor.rig,sample=pose(actor,time),facing=actor.forward[2]){
-    gl.uniform3fv(uniform.origin,actor.position);
+    const approaching=actor.marchTargetZ!=null&&actor.position[2]>actor.marchTargetZ;
+    const origin=approaching?[actor.position[0],actor.position[1]+.09*Math.abs(Math.sin(time*9)),actor.position[2]]:actor.position;
+    gl.uniform3fv(uniform.origin,origin);
     gl.uniform1f(uniform.brightness,brightness(actor));
     gl.uniform1f(uniform.facing,facing);
-    rig.gltf.pose(sample.clip,sample.age);
+    rig.gltf.pose(sample.clip,sample.age,sample);
     gl.uniform1f(uniform.size,actor.size??1);
     for(const part of rig.parts){
+      if(isGroundScene&&part.isMount)continue;
       if(part.p.attachment&&!attachments.some(a=>a.actor===actor&&a.key===part.p.attachment&&a.bone===part.p.bone))continue;
       const vertices=rig.gltf.vertices(part);
       gl.bindBuffer(gl.ARRAY_BUFFER,part.vertex);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);
@@ -373,20 +449,24 @@ try {
   function draw(){
     const w=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))),h=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)));
     if(canvas.width!==w||canvas.height!==h){canvas.width=overlay.width=w;canvas.height=overlay.height=h;}
-    camera.resize(w/h,span);presentation.begin(w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);clouds(time,w/h);
+    camera.resize(w/h,span);presentation.begin(w,h);
+    if(ground){gl.depthMask(true);gl.clearColor(.50,.49,.43,1);}
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    if(ground)ground(camera.matrix,time,scrollZ,[hero,...(ally?.stats.chp>0?[ally]:[]),...enemies.filter(actor=>actor.stats.chp>0)]);
+    else clouds(time,w/h);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.useProgram(program);gl.uniformMatrix4fv(uniform.clipFromWorld,false,camera.matrix);
     for(let i=2;i<4;i++)gl.disableVertexAttribArray(i);
     if(flyingRig){
       const clip=flyingRig.clips.get(flyingRig.idle);
       for(const [i,actor] of enemies.entries()){
-        if(actor.rig||actor.slam||party?.practice||(formal&&actor.stats.chp<=0))continue;
+        if(actor.rig||(formal&&actor.stats.chp<=0))continue;
         const age=time+(flock?i*.43:0);
         drawRig(actor,flyingRig,samplePose(clip,age%clip.duration),1);
       }
     }
-    attachments=attachments.filter(a=>a.end>time);drawRig(hero);if(ally&&ally.stats.chp>0)drawRig(ally);if(enemy.rig)drawRig(enemy);
-    if(party?.practice)drawStone(camera.matrix,enemy.position,0,1,1,brightness(enemy));
-    if(enemy.slam&&enemy.stats.chp>0)drawStone(camera.matrix,enemy.position,time,enemy.strikeAt,enemy.slam.windup,brightness(enemy));
+    attachments=attachments.filter(a=>a.end>time);drawRig(hero);
+    if(ally&&ally.stats.chp>0)drawRig(ally);
+    for(const actor of enemies)if(actor.rig)drawRig(actor);
     presentation.particles();ctx.clearRect(0,0,w,h);
     particles=particles.filter(f=>{
       const fx=effects.get(f.key);
@@ -404,13 +484,18 @@ try {
     }
     for(const [actor,until] of wards){
       if(until<=time){wards.delete(actor);continue;}
-      transparent.push({ward:Math.min(.8,(until-time)*1.7),at:point(actor,1.05)});
+      const height=modelTop(actor);
+      const center=isGroundScene?Math.min(1.6,Math.max(.95,height*.52)):1.05;
+      const wardScale=isGroundScene?Math.max(1,height/2.1):1;
+      const at=point(actor,center);
+      if(onRoad&&actor.size<1)at[2]-=.24;
+      transparent.push({ward:Math.min(.8,(until-time)*1.7),at,wardScale});
     }
     for(const item of transparent)item.depth=camera.depth(item.at);
     transparent.sort((a,b)=>b.depth-a.depth);
     for(const item of transparent){
       presentation.transparentTarget(item.ward);
-      if(item.ward)drawWard(camera,item.at,item.ward);
+      if(item.ward)drawWard(camera,item.at,item.ward,item.wardScale);
       else stamp(item.key,item.age,item.at,item.scale,item.loop,item.heading,item.shot);
     }
     presentation.present();
@@ -422,16 +507,29 @@ try {
         else visible.push(actor);
       }
       visible.sort((a,b)=>camera.depth(a.position)-camera.depth(b.position));
-      const occupied=[];for(const actor of visible)updateHead(actor,occupied);
+      const topLimit=statusBottom>0?(statusBottom+20)/canvas.clientHeight:0;
+      const occupied=[];for(const actor of visible)updateHead(actor,occupied,topLimit);
     }
     // Match the world-space canvas, lanes and fade in Unity's SkillDamageNumbers.
     numbers=numbers.filter(n=>time-n.start<.85);
     const unit=.012*h/(2*span);
+    const impactAge=time-(enemy.slamImpactAt??-Infinity);
+    if(impactAge<.32){
+      const [x,y]=project(point(hero,.75)),progress=impactAge/.32;
+      ctx.fillStyle='#ffdc9e';ctx.globalAlpha=.65*(1-progress);
+      for(let i=0;i<9;i++){
+        const angle=i*2.4,radius=(18+26*progress)*unit;
+        ctx.beginPath();ctx.arc(x+Math.cos(angle)*radius,y+Math.sin(angle)*radius*.65-22*unit*progress,2.4*unit*(1-progress),0,Math.PI*2);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
     for(const n of numbers){
-      const age=(time-n.start)/.85,[x,y]=project(point(n.actor,1.9));
+      const height=isGroundScene?Math.min(2.35,Math.max(1.55,modelTop(n.actor)*.85)):1.9;
+      const age=(time-n.start)/.85,[x,y]=project(point(n.actor,height));
       const lane=[0,-64,64][n.slot%3],screenX=x+lane*unit,screenY=y-age*58*unit;
-      ctx.font='bold '+36*unit+'px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.lineWidth=3.6*unit;ctx.strokeStyle='#2e1a0a';ctx.fillStyle='#ffde7d';
+      const style=numberStyles[n.style],pop=1+(style.pop-1)*(1-Math.min(1,(time-n.start)/.14))**2;
+      ctx.font='bold '+style.size*unit*pop+'px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.lineWidth=3.6*unit*pop;ctx.strokeStyle=style.stroke;ctx.fillStyle=style.fill;
       const fade=Math.min(1,Math.max(0,(age-.48)/.52));
       ctx.globalAlpha=1-fade*fade*(3-2*fade);
       ctx.strokeText(n.text,screenX,screenY);ctx.fillText(n.text,screenX,screenY);
@@ -451,24 +549,26 @@ try {
   let escort,bodyCharged=false;
   const activePath=()=>training.lessonPath||(training.arts?.includes(training.mainPath)?training.mainPath:null);
   function showEscort(){
-    send({kind:'escort',label:party.escort.label,hp:escort.hp,maxHp:party.escort.hp,shield:escort.shield,shieldOpened:escort.shieldOpened,remaining:escort.remaining,path:activePath()});
+    const summary=encounter==='rearCart'?`采髓护运 · 第 ${party.escortLevel} 阶 ｜ 灵驹货车护送中 · 第 ${waveIndex+1}/${waves.length} 波拦路妖兽`:undefined;
+    send({kind:'escort',summary,label:party.escort.label,hp:escort.hp,maxHp:party.escort.hp,shield:escort.shield,shieldOpened:escort.shieldOpened,remaining:escort.remaining,path:activePath()});
   }
   function defendEnemy(actor,damage){
     if(damage<=0)return damage;
     const path=activePath();
-    let advance=false;
+    let advance=false,bonus=4;
     if(path==='sword'){
       actor.swordMarks++;
       if(actor.swordMarks===2){
         actor.swordMarks=0;advance=true;
-        trainingLog('swordArt','归锋 · 剑印已满，收锋追加 4 点伤害',4);
+        bonus+=training.swordQi??0;
+        trainingLog('swordArt','归锋 · 剑印已满，收锋追加 '+bonus+' 点伤害',bonus);
       }else trainingLog('swordMark','留痕 · 剑印 1/2',1);
     }
     if(path==='body'&&bodyCharged){
       bodyCharged=false;advance=true;
       trainingLog('bodyArt','震岳 · 释放蓄劲，追加 4 点伤害',4);
     }
-    if(advance)damage+=4;
+    if(advance){damage+=bonus;actor.finisher=true;}
     if(!escort||actor!==enemy||escort.shield<=0)return damage;
     if(training.rune&&!defenses.rune&&!party.fixedSkills){
       const shaved=Math.min(training.rune,escort.shield);
@@ -477,6 +577,8 @@ try {
       trainingLog('swordRune','破势铭纹 · 削去 '+shaved+' 点云盾',shaved);
     }
     const absorption=advance?0:Math.min(damage,escort.shield);
+    const spent=advance?escort.shield:absorption;
+    if(spent>0)floatNumber(actor,time,'ward','护盾 -'+displayAmount(spent));
     escort.shield=advance?0:escort.shield-absorption;
     if(escort.shield<=0){wards.delete(actor);trainingLog('escortShield','云盾已破',0);}
     showEscort();
@@ -491,6 +593,7 @@ try {
     if(escort)damageEscort(party.escort.strikeDamage,'震地冲击');
   }
   function damageEscort(amount,source){
+    if(party.escort.invincible||!amount)return;
     const damage=Math.min(escort.hp,amount);
     escort.hp-=damage;
     trainingLog('cargoHit',party.escort.label+'受'+source+'，损失 '+damage+' 点耐久',damage);
@@ -506,20 +609,23 @@ try {
     if(!embedded){trainingCue.textContent=text;trainingCue.hidden=false;cueUntil=time+1.25;}
   }
   function recoverFromImpact(){
-    const seconds=training.breath?0.35:1;
+    const base=training.breath ? .35:1,bonus=party?.fixedSkills?0:training.impactRecovery??0;
+    const seconds=Math.max(.2,Math.round((base-bonus)*100)/100);
     recoverAt=time+seconds;
     if(party?.practice)practiceImpactAt=time;
     trainingLog('recovery',(training.breath?'行气诀':'平息云流')+' · 受冲击后 '+seconds+' 秒可再次出招',seconds);
   }
   function guardDamage(damage){
-    const reduced=Math.min(Math.max(0,damage-1),party?.directReduction??0);
+    const gear=party?.fixedSkills?0:training.directReduction??0;
+    const reduced=Math.min(Math.max(0,damage-1),(party?.directReduction??0)+gear);
     if(reduced>0){
       damage-=reduced;
-      trainingLog('schoolGuard','体修羁绊 · 主角抵消 '+reduced+' 点直接伤害',reduced);
+      trainingLog('schoolGuard',(gear?'护具与羁绊':'体修羁绊')+' · 主角抵消 '+reduced+' 点直接伤害',reduced);
     }
     if(!ally||ally.stats.chp<=0||defenses.wards<=0||damage<=0)return damage;
     const blocked=Math.min(damage,training.ally==='adept'?3:5);
     ally.motion={name:'attack',start:time};defenses.wards--;wards.set(hero,time+.7);
+    floatNumber(hero,time,'ward','抵消 '+displayAmount(blocked));
     trainingLog('allyWard',ally.name+'护持 · 本次为主角抵消 '+blocked+' 点伤害',blocked);
     return damage-blocked;
   }
@@ -565,15 +671,17 @@ try {
   const slamMove={name:'震地',opponent:true};
   function advanceSlam(){
     const slam=enemy.slam;
-    if(!slam||enemy.stats.chp<=0)return;
+    if(!slam||enemy.stats.chp<=0||(onRoad&&enemy.position[2]>enemy.marchTargetZ+1.2))return;
     if(time>=enemy.strikeAt){
       strikeEscort();
       if(ended)return;
+      enemy.slamImpactAt=time;
       const bead=defenses.bead,guard=!defenses.guard&&training.arts?.includes('guard');defenses.bead=0;if(guard)defenses.guard=true;
       for(const target of (ally&&ally.stats.chp>0?[ally,hero]:[hero])){
         let damage=Math.max(1,enemy.stats.atk-target.stats.def);
         if(bead){
           const blocked=Math.min(damage,bead);damage-=blocked;wards.set(target,time+.85);
+          floatNumber(target,time,'ward','抵消 '+displayAmount(blocked));
           trainingLog('bead-'+target.id,'定风珠 · 震地为'+(target===hero?'主角':target.name)+'抵消 '+blocked+' 点伤害',blocked);
         }
         if(target===hero&&guard){
@@ -597,11 +705,23 @@ try {
       enemy.strikeAt+=slam.interval;enemy.winding=false;
     }else if(!enemy.winding&&time>=enemy.strikeAt-slam.windup){
       enemy.winding=true;
+      const slamClip=['jy_yezhuwang001@skill01_201011','boss_dubi@skill02_102412'].find(clip=>enemy.rig?.clips.has(clip));
+      if(slamClip)enemy.motion={name:slamClip,start:time};
       record(slamMove,{kind:'cast',time,elapsed:0,duration:slam.windup,target:hero.id},enemy);
     }
   }
   function tick(ts){
-    try{if(last!==null&&!document.hidden)time+=Math.min(.12,(ts-last)/1000);
+    try{
+      const dt=last===null||document.hidden?0:Math.min(.12*speedRate,(ts-last)/1000*speedRate);
+      time+=dt;
+      if(onRoad&&begun){
+        const marching=enemies.every(actor=>actor.stats.chp<=0||actor.position[2]>actor.marchTargetZ+1.2);
+        scrollZ+=dt*(marching?3.2:1.05);
+        for(const actor of enemies)if(actor.stats.chp>0)
+          actor.position[2]=Math.max(actor.marchTargetZ,actor.position[2]-4.2*dt);
+        const clip=hero.rig.clips.get(hero.motion?.name);
+        if(clip&&time>=hero.motion.start+clip.duration)hero.motion=null;
+      }
       last=document.hidden?null:ts;
       if(begun&&escort?.remaining!=null)time=Math.min(time,party.escort.timeLimit);
       for(const rt of runtimes.values()){if(!ended)rt.advance(time);}
@@ -619,9 +739,12 @@ try {
             send({kind:'battleEnd',winner:'enemy'});
           }
         }
-        const move=waves[waveIndex].enemy.find(m=>!cooldowns.remaining(enemy,m.id,time));
-        const motion=enemy.motion,clip=enemy.rig?.clips.get(motion?.name);
-        if(move&&(!clip||time>=motion.start+clip.duration))release(move.id,true);
+        for(const actor of enemies){
+          if(actor.stats.chp<=0||ended||(onRoad&&actor.position[2]>actor.marchTargetZ+1.2))continue;
+          const move=actor.spec.enemy.find(m=>!cooldowns.remaining(actor,m.id,time));
+          const motion=actor.motion,clip=actor.rig?.clips.get(motion?.name);
+          if(move&&(!clip||time>=motion.start+clip.duration))release(move.id,actor);
+        }
       }
       draw();if(!ended)frame=requestAnimationFrame(tick);
     }catch(err){failed(err);}
@@ -659,16 +782,20 @@ try {
   function enterWave(index){
     for(const actor of enemies)actor.active=false;
     waveIndex=index;enemies=groups[index];enemy=enemies[0];flock=waves[index].flock;
-    for(const actor of enemies){
-      if(party?.endless)prepareEnemy(actor,waves[index]);
+    for(const [memberIndex,actor] of enemies.entries()){
+      if(party?.endless)prepareEnemy(actor);
       actor.active=true;
+      if(onRoad){
+        actor.position=[actor.roadX,0,13.5+index*1.1];
+        actor.marchFromZ=actor.position[2];actor.marchTargetZ=3.25+(memberIndex%2)*.75;
+      }
       if(flock)actor.nextDive=time+actor.firstDive;
-      if(actor.slam){actor.strikeAt=time+actor.slam.first;actor.winding=false;}
+      if(actor.slam){actor.strikeAt=time+actor.slam.first+(onRoad?(actor.marchFromZ-actor.marchTargetZ)/4.2:0);actor.winding=false;}
     }
     if(formal&&begun)send({kind:'waveStart',wave:index+1,total:waves.length,round:party.endless?round:undefined,
-      time,enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp})),playerHp:hero.stats.chp});
+      time,enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp,position:onRoad?[...actor.position]:undefined})),playerHp:hero.stats.chp});
     if(!escort)return;
-    if(!escort.shieldOpened&&index+1===(party.escort.shieldWave??1)){
+    if(party.escort.shield>0&&!escort.shieldOpened&&index+1===(party.escort.shieldWave??1)){
       escort.shieldOpened=true;
       escort.shield=party.escort.shield;
       if(begun)trainingLog('escortStart',enemy.name+'抬起云盾',escort.shield);
@@ -689,7 +816,9 @@ try {
     if(begun)showEscort();
   }
   function resetUnit(actor){
-    const template=modelTemplates.get(actor.model)||unitTemplates.get(actor.id.startsWith('EnemyBot')?'EnemyBot01':actor.id);
+    // The rig swap for slam and practice fixtures leaves their combat template intact.
+    const rigTemplate=actor.slam||(party?.practice&&actor===enemy)?null:modelTemplates.get(actor.model);
+    const template=rigTemplate||unitTemplates.get(actor.id.startsWith('EnemyBot')?'EnemyBot01':actor.id);
     actor.tags=[...(template?.tags||[actor===hero||actor===ally?'friendly':'hostile','character'])];
     actor.stats=Object.fromEntries((template?.attributes||[]).map(a=>[a.uid,a.value]));
   }
@@ -706,14 +835,15 @@ try {
       const key='zszs.attr.'+id;hero.stats[key]=(hero.stats[key]||0)+amount;
     }
   }
-  function prepareEnemy(actor,wave){
+  function prepareEnemy(actor){
+    const wave=actor.spec;
     resetUnit(actor);
     if(formal||!Number.isFinite(actor.stats.chp)){
       const hp=wave.flock?.health??wave.health??actor.stats.chp??80;
       Object.assign(actor.stats,{atk:wave.flock?.attack??wave.attack??actor.stats.atk??20,def:actor.stats.def??1,hp,chp:hp});
     }
     actor.position=[...actor.home];actor.motion=null;actor.dive=null;actor.active=false;actor.tipUntil=0;actor.flashUntil=0;
-    actor.swordMarks=0;actor.deathRecorded=false;actor.deathAt=null;
+    actor.slamImpactAt=null;actor.finisher=false;actor.swordMarks=0;actor.deathRecorded=false;actor.deathAt=null;
     actor.guardDamage=party&&(escort||training.mainPath)?damage=>defendEnemy(actor,damage):null;
   }
   function resetDefenses(){
@@ -722,17 +852,19 @@ try {
       intercepts:training.ally==='blade'?1+training.allyRank:0,intercepted:0};
   }
   function resetRuntimes(){
-    runtimes=new Map(packages.map(p=>[p.id,LocalSkillRuntime.create(p,actors,e=>record(p,e))]));
+    runtimes=new Map(packages.map(p=>[p.id,LocalSkillRuntime.create(p,actors,(e,source)=>{
+      record(p,e,source);
+    })]));
     for(const runtime of runtimes.values())runtime.advance(time);
   }
   function reset(){
     cooldowns=LocalSkillRuntime.createCooldowns(window.localBattleCooldowns);
-    ended=false;round=1;nextWaveAt=null;nextDamageLabel.clear();time=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
+    ended=false;round=1;nextWaveAt=null;nextDamageLabel.clear();time=0;scrollZ=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
     resetAllies(training.hp,65);
     resetDefenses();
     recoverAt=0;gustDone=false;practiceHit=false;practiceImpactAt=null;cueUntil=0;trainingCue.hidden=true;wards.clear();
     escort=party?.escort?{hp:party.escort.hp,shield:0,shieldOpened:false,remaining:party.escort.timeLimit}:null;bodyCharged=false;
-    groups.forEach((group,index)=>group.forEach(actor=>prepareEnemy(actor,waves[index])));
+    groups.forEach(group=>group.forEach(prepareEnemy));
     enterWave(0);
     $('events').replaceChildren();
     for(const [index,actor] of actors.entries()){
@@ -741,18 +873,19 @@ try {
     }
     resetRuntimes();
   }
-  function release(id,ai=false){
+  function release(id,opponent=null){
     const p=packages.find(p=>p.id===Number(id));
-    if(!p||ended||(!ai&&time<recoverAt)||(formal&&!enemies.some(actor=>actor.stats.chp>0)))return;
-    const move=party&&(ai?waves[waveIndex].enemy:party.player).find(slot=>slot.id===p.id);
-    const caster=p.opponent?enemy:hero;
-    if((party&&(!begun||!move||p.opponent!==ai))||cooldowns.remaining(caster,p.id,time)>0)return;
+    if(!p||ended||(!opponent&&time<recoverAt)||(formal&&!enemies.some(actor=>actor.stats.chp>0)))return;
+    const move=party&&(opponent?opponent.spec.enemy:party.player).find(slot=>slot.id===p.id);
+    const caster=p.opponent?(opponent??enemy):hero;
+    if((party&&(!begun||!move||p.opponent!==!!opponent))||cooldowns.remaining(caster,p.id,time)>0)return;
+    preloadPackageFx(p);
     select(p);
     const rt=runtimes.get(p.id);
-    const targets=flock?enemies.filter(actor=>actor.stats.chp>0):enemies;
-    const c=rt.cast(p.opponent?enemy:hero,p.opponent?hero:targets[0],graphLevels.get(p.id)??level,p.opponent?[]:targets.slice(1),move?.power??1);
+    const targets=flock||waves[waveIndex].members?enemies.filter(actor=>actor.stats.chp>0):enemies;
+    const c=rt.cast(caster,p.opponent?hero:targets[0],graphLevels.get(p.id)??level,p.opponent?[]:targets.slice(1),move?.power??1);
     if(c){
-      casts.set(p.id,c);
+      casts.set(caster.id+':'+p.id,c);
       const remaining=cooldowns.start(caster,p.id,time,move?.cooldown);
       if(move)send({kind:'cooldown',actor:caster.id,skillId:p.id,remaining});
     }else send({kind:'denied',skillId:p.id,text:'当前无法施放'});
@@ -777,7 +910,9 @@ try {
   if(entrance)$('replay').onclick=()=>preview(current.id).catch(failed);
   window.addEventListener('message',({source,data})=>{
     if(!embedded||source!==parent||data?.type!=='qingyun-local-input')return;
+    if(data.action==='statusLayout'){statusBottom=data.bottom;return;}
     try{
+      if(data.action==='speed'){speedRate=data.rate===2?2:1;return;}
       if(data.action==='stage'&&standby&&!begun){draw();send({kind:'staged'});return;}
       if(data.action==='begin'&&(!formal||!begun)){
         cancelAnimationFrame(frame);begun=true;reset();frame=requestAnimationFrame(tick);
@@ -785,7 +920,7 @@ try {
       if(formal){
         if(data.action==='board'&&begun&&!ended&&!party.fixedSkills){
           const arts=data.arts.filter(id=>training.learnedArts?.includes(id));
-          const updated=resolveBattleParty(encounter,skillRules,packages.map(p=>p.id),data.loadout,arts);
+          const updated=resolveBattleParty(encounter,skillRules,packages.map(p=>p.id),data.loadout,arts,training.escortLevel);
           for(const link of party.links)for(const [id,amount] of link.attribute||[])hero.stats['zszs.attr.'+id]-=amount;
           for(const link of updated.links)for(const [id,amount] of link.attribute||[]){
             const key='zszs.attr.'+id;hero.stats[key]=(hero.stats[key]||0)+amount;
@@ -797,17 +932,19 @@ try {
               (threshold?threshold+' 招生效':'已解除'),threshold);
           }
           party=updated;bindLevels();training.arts=arts;
+          for(const slot of party.player)preloadPackageFx(packages.find(p=>p.id===slot.id));
         }
-        if(data.action==='cast')release(data.skill,false);
+        if(data.action==='cast')release(data.skill);
         return;
       }
-      if(data.action==='interrupt')runtimes.get(current.id).interrupt(casts.get(current.id));
+      if(data.action==='interrupt')runtimes.get(current.id).interrupt(casts.get((current.opponent?enemy:hero).id+':'+current.id));
       if(data.action==='replay'||data.action==='cast')play(data.skill||current.id,data.action==='replay');
       if(data.action==='pause')cancelAnimationFrame(frame);
     }catch(err){failed(err);}
   });
   window.addEventListener('pagehide',()=>cancelAnimationFrame(frame),{once:true});
   $('status').textContent='';$('replay').hidden=standby;
+  sceneReady=true;
   if(standby){select(packages.find(p=>p.id===Number(single)));reset();draw();}
   else await preview(single,true);
   const moves=packages.map(p=>{

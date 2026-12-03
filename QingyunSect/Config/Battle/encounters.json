@@ -127,7 +127,8 @@
     ],
     "waves": [
       {
-        "enemyModel": "石傀",
+        "enemyModel": "野猪王",
+        "enemyName": "裂岩山彘",
         "enemySkills": [],
         "health": 82,
         "attack": 24,
@@ -152,44 +153,185 @@
     ],
     "waves": [
       {
-        "enemyModel": "",
-        "enemySkills": [],
-        "flock": {
-          "name": "雾鸢",
-          "health": 26,
-          "attack": 12,
-          "diveInterval": 4,
-          "formation": [
-            {
-              "x": 0,
-              "z": 0,
-              "firstDive": 2.2
-            }
-          ]
-        }
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 24,
+            "attack": 7
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 24,
+            "attack": 7
+          }
+        ]
       },
       {
-        "enemyModel": "",
-        "enemySkills": [],
-        "flock": {
-          "name": "雾鸢",
-          "health": 33,
-          "attack": 14,
-          "diveInterval": 4.2,
-          "formation": [
-            {
-              "x": -1.25,
-              "z": 0,
-              "firstDive": 2.2
-            },
-            {
-              "x": 1.25,
-              "z": 0.25,
-              "firstDive": 3.9000000000000004
-            }
-          ]
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 29,
+            "attack": 8
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 24,
+            "attack": 7
+          }
+        ]
+      }
+    ],
+    "scene": "escortRoad",
+    "escort": {
+      "label": "采髓镖车",
+      "hp": 100,
+      "invincible": true
+    },
+    "escortRoster": {
+      "dog": {
+        "enemyModel": "野狗",
+        "enemySkills": [
+          200121,
+          200120
+        ],
+        "health": 24,
+        "attack": 7
+      },
+      "rabbit": {
+        "enemyModel": "金莲玉兔",
+        "enemySkills": [
+          206260
+        ],
+        "health": 29,
+        "attack": 8
+      },
+      "pig": {
+        "enemyModel": "野猪王",
+        "enemySkills": [
+          201011,
+          201010
+        ],
+        "health": 48,
+        "attack": 10
+      },
+      "boss": {
+        "enemyModel": "野猪王首领",
+        "enemySkills": [
+          202041,
+          202040
+        ],
+        "health": 56,
+        "attack": 11,
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
+        }
+      },
+      "swordsman": {
+        "enemyModel": "独臂木侠",
+        "enemySkills": [
+          102412
+        ],
+        "health": 68,
+        "attack": 12,
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
         }
       }
+    },
+    "escortFormations": [
+      [
+        [
+          "dog",
+          "dog"
+        ],
+        [
+          "rabbit",
+          "dog"
+        ]
+      ],
+      [
+        [
+          "dog",
+          "dog"
+        ],
+        [
+          "rabbit",
+          "rabbit"
+        ],
+        [
+          "pig"
+        ]
+      ],
+      [
+        [
+          "dog",
+          "dog",
+          "dog"
+        ],
+        [
+          "pig",
+          "dog"
+        ],
+        [
+          "boss"
+        ]
+      ],
+      [
+        [
+          "dog",
+          "rabbit",
+          "dog"
+        ],
+        [
+          "rabbit",
+          "pig"
+        ],
+        [
+          "pig",
+          "dog",
+          "pig"
+        ],
+        [
+          "boss"
+        ]
+      ],
+      [
+        [
+          "rabbit",
+          "dog",
+          "rabbit"
+        ],
+        [
+          "pig",
+          "rabbit"
+        ],
+        [
+          "pig",
+          "pig"
+        ],
+        [
+          "swordsman"
+        ]
+      ]
     ]
   },
   "yard": {
@@ -204,7 +346,8 @@
         "level": 0
       }
     ],
-    "enemyModel": "剑坪木人",
+    "enemyModel": "独臂木侠",
+    "enemyName": "剑坪木侠",
     "enemySkills": []
   },
   "pathTrial": {
@@ -226,7 +369,8 @@
     },
     "waves": [
       {
-        "enemyModel": "练功石傀",
+        "enemyModel": "独臂木侠",
+        "enemyName": "试剑机关人",
         "enemySkills": [],
         "health": 34,
         "attack": 12,
@@ -257,7 +401,8 @@
     },
     "waves": [
       {
-        "enemyModel": "守渡石傀",
+        "enemyModel": "野猪王",
+        "enemyName": "拦渡凶彘",
         "enemySkills": [],
         "health": 65,
         "attack": 15,
@@ -307,7 +452,8 @@
         }
       },
       {
-        "enemyModel": "冲阵石傀",
+        "enemyModel": "野猪王",
+        "enemyName": "冲阵凶彘",
         "enemySkills": [],
         "health": 54,
         "attack": 14,
@@ -339,7 +485,8 @@
     },
     "waves": [
       {
-        "enemyModel": "守阵石傀",
+        "enemyModel": "独臂木侠",
+        "enemyName": "守阵木侠",
         "enemySkills": [],
         "health": 65,
         "attack": 15,
@@ -364,28 +511,28 @@
     ],
     "waves": [
       {
-        "enemyModel": "",
-        "enemySkills": [],
-        "flock": {
-          "name": "雾鸢",
-          "health": 28,
-          "attack": 12,
-          "diveInterval": 4.2,
-          "formation": [
-            {
-              "x": -1.2,
-              "z": 0,
-              "firstDive": 2.0
-            },
-            {
-              "x": 1.2,
-              "z": 0.1,
-              "firstDive": 3.5
-            }
-          ]
-        }
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 28,
+            "attack": 8
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 28,
+            "attack": 9
+          }
+        ]
       }
-    ]
+    ],
+    "scene": "towerHall"
   },
   "tower2": {
     "heading": "历练塔",
@@ -400,7 +547,8 @@
     ],
     "waves": [
       {
-        "enemyModel": "震地石傀",
+        "enemyModel": "野猪王首领",
+        "enemyName": "震岳凶彘",
         "enemySkills": [],
         "health": 64,
         "attack": 16,
@@ -410,7 +558,8 @@
           "interval": 4.8
         }
       }
-    ]
+    ],
+    "scene": "towerHall"
   },
   "tower3": {
     "heading": "历练塔",
@@ -425,7 +574,8 @@
     ],
     "waves": [
       {
-        "enemyModel": "守塔石傀",
+        "enemyModel": "独臂木侠",
+        "enemyName": "镇塔木侠",
         "enemySkills": [],
         "health": 78,
         "attack": 16,
@@ -442,7 +592,8 @@
       "shield": 32,
       "strikeDamage": 9,
       "timeLimit": 38
-    }
+    },
+    "scene": "towerHall"
   },
   "thunderGlen": {
     "heading": "雷云秘境",
@@ -474,7 +625,8 @@
         }
       },
       {
-        "enemyModel": "雷云石傀",
+        "enemyModel": "野猪王首领",
+        "enemyName": "雷云霸主",
         "enemySkills": [],
         "health": 71,
         "attack": 17,
@@ -548,7 +700,8 @@
         }
       },
       {
-        "enemyModel": "巡路石傀",
+        "enemyModel": "野猪王",
+        "enemyName": "巡滩山彘",
         "enemySkills": [],
         "health": 36,
         "attack": 12,
@@ -597,7 +750,8 @@
         }
       },
       {
-        "enemyModel": "拦路石傀",
+        "enemyModel": "野猪王",
+        "enemyName": "拦路山彘",
         "enemySkills": [],
         "health": 42,
         "attack": 13,
@@ -666,7 +820,13 @@
         "health": 50,
         "attack": 12
       }
-    ]
+    ],
+    "scene": "escortRoad",
+    "escort": {
+      "label": "采髓镖车",
+      "hp": 100,
+      "invincible": true
+    }
   },
   "idlePublic": {
     "heading": "章节挂机",
@@ -722,7 +882,8 @@
         }
       },
       {
-        "enemyModel": "冲阵石傀",
+        "enemyModel": "野猪王",
+        "enemyName": "冲阵凶彘",
         "enemySkills": [],
         "health": 57,
         "attack": 14,
@@ -749,7 +910,8 @@
     "dropQuality": 2,
     "waves": [
       {
-        "enemyModel": "巡阵石傀",
+        "enemyModel": "独臂木侠",
+        "enemyName": "巡阵木卫",
         "enemySkills": [],
         "health": 44,
         "attack": 13,
@@ -782,7 +944,8 @@
         }
       },
       {
-        "enemyModel": "守阵石傀",
+        "enemyModel": "野猪王首领",
+        "enemyName": "守阵凶兽",
         "enemySkills": [],
         "health": 57,
         "attack": 14,
@@ -842,5 +1005,1445 @@
         "attack": 11
       }
     ]
+  },
+  "storeTrail": {
+    "heading": "第八章　旧仓追账",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "title": "北麓清障",
+    "clouds": "amber",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 44,
+            "attack": 11
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 44,
+            "attack": 11
+          }
+        ]
+      },
+      {
+        "enemyModel": "野猪王",
+        "enemySkills": [
+          201011,
+          201010
+        ],
+        "health": 84,
+        "attack": 15
+      }
+    ]
+  },
+  "canalEscort": {
+    "heading": "第八章　旧仓追账",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "title": "暗渠护证",
+    "escort": {
+      "label": "账册木匣",
+      "hp": 62,
+      "shield": 38,
+      "shieldWave": 2,
+      "strikeDamage": 9,
+      "diveDamage": 5
+    },
+    "waves": [
+      {
+        "enemyModel": "",
+        "enemySkills": [],
+        "flock": {
+          "name": "雾鸢",
+          "health": 28,
+          "attack": 12,
+          "diveInterval": 4.2,
+          "formation": [
+            {
+              "x": -1.2,
+              "z": 0,
+              "firstDive": 2
+            },
+            {
+              "x": 1.2,
+              "z": 0.1,
+              "firstDive": 3.5
+            }
+          ]
+        }
+      },
+      {
+        "enemyModel": "独臂木侠",
+        "enemyName": "守阵木侠",
+        "enemySkills": [],
+        "health": 102,
+        "attack": 17,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      }
+    ]
+  },
+  "abyssAudit": {
+    "heading": "第八章　旧仓追账",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "title": "云渊截账",
+    "clouds": "thunder",
+    "waves": [
+      {
+        "enemyModel": "野猪王",
+        "enemySkills": [
+          201011,
+          201010
+        ],
+        "health": 94,
+        "attack": 17
+      },
+      {
+        "enemyModel": "野猪王首领",
+        "enemyName": "云渊护法",
+        "enemySkills": [
+          202041,
+          202040
+        ],
+        "health": 138,
+        "attack": 23
+      }
+    ]
+  },
+  "idleStore": {
+    "heading": "章节挂机",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "endless": true,
+    "dropQuality": 3,
+    "title": "北麓巡察",
+    "clouds": "amber",
+    "waves": [
+      {
+        "enemyModel": "野狗",
+        "enemySkills": [
+          200121,
+          200120
+        ],
+        "health": 28,
+        "attack": 9
+      },
+      {
+        "enemyModel": "金莲玉兔",
+        "enemySkills": [
+          206260
+        ],
+        "health": 32,
+        "attack": 10
+      },
+      {
+        "enemyModel": "野猪王",
+        "enemySkills": [
+          201011,
+          201010
+        ],
+        "health": 62,
+        "attack": 12
+      }
+    ]
+  },
+  "idleAbyss": {
+    "heading": "章节挂机",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "endless": true,
+    "dropQuality": 3,
+    "title": "云渊巡察",
+    "clouds": "thunder",
+    "waves": [
+      {
+        "enemyModel": "野猪王",
+        "enemySkills": [
+          201011,
+          201010
+        ],
+        "health": 68,
+        "attack": 12
+      },
+      {
+        "enemyModel": "独臂木侠",
+        "enemyName": "守阵木侠",
+        "enemySkills": [],
+        "health": 76,
+        "attack": 17,
+        "slam": {
+          "first": 2.7,
+          "windup": 1.1,
+          "interval": 4.8
+        }
+      },
+      {
+        "enemyModel": "野猪王首领",
+        "enemyName": "云渊护法",
+        "enemySkills": [
+          202041,
+          202040
+        ],
+        "health": 88,
+        "attack": 16
+      }
+    ]
+  },
+  "tower4": {
+    "heading": "历练塔",
+    "title": "第 4 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 26,
+            "attack": 8,
+            "enemyName": "守塔灵犬"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 26,
+            "attack": 8,
+            "enemyName": "守塔灵犬"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 26,
+            "attack": 8,
+            "enemyName": "玉莲阵灵"
+          }
+        ]
+      }
+    ]
+  },
+  "tower5": {
+    "heading": "历练塔",
+    "title": "第 5 层 · 赤鬃镇塔兽",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 28,
+            "attack": 8,
+            "enemyName": "玉莲阵灵"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 37,
+            "attack": 9,
+            "enemyName": "镇岳铜兽"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 37,
+            "attack": 9,
+            "enemyName": "镇岳铜兽"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 37,
+            "attack": 9,
+            "enemyName": "镇岳铜兽"
+          }
+        ]
+      },
+      {
+        "enemyModel": "野猪王首领",
+        "enemySkills": [
+          202041,
+          202040
+        ],
+        "health": 73,
+        "attack": 13,
+        "enemyName": "赤鬃镇塔兽",
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
+        }
+      }
+    ],
+    "escort": {
+      "label": "镇塔阵眼",
+      "hp": 100,
+      "invincible": true,
+      "shield": 38,
+      "shieldWave": 3
+    }
+  },
+  "tower6": {
+    "heading": "历练塔",
+    "title": "第 6 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 39,
+            "attack": 10,
+            "enemyName": "镇岳铜兽"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 39,
+            "attack": 10,
+            "enemyName": "镇岳铜兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower7": {
+    "heading": "历练塔",
+    "title": "第 7 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 31,
+            "attack": 9,
+            "enemyName": "守塔灵犬"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 31,
+            "attack": 9,
+            "enemyName": "守塔灵犬"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 31,
+            "attack": 9,
+            "enemyName": "守塔灵犬"
+          }
+        ]
+      }
+    ]
+  },
+  "tower8": {
+    "heading": "历练塔",
+    "title": "第 8 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 32,
+            "attack": 9,
+            "enemyName": "守塔灵犬"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 32,
+            "attack": 9,
+            "enemyName": "守塔灵犬"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 32,
+            "attack": 9,
+            "enemyName": "玉莲阵灵"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 32,
+            "attack": 9,
+            "enemyName": "玉莲阵灵"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 43,
+            "attack": 11,
+            "enemyName": "镇岳铜兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower9": {
+    "heading": "历练塔",
+    "title": "第 9 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 34,
+            "attack": 10,
+            "enemyName": "玉莲阵灵"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 45,
+            "attack": 11,
+            "enemyName": "镇岳铜兽"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 45,
+            "attack": 11,
+            "enemyName": "镇岳铜兽"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 45,
+            "attack": 11,
+            "enemyName": "镇岳铜兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower10": {
+    "heading": "历练塔",
+    "title": "第 10 层 · 守塔剑傀",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 48,
+            "attack": 11,
+            "enemyName": "镇岳铜兽"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 48,
+            "attack": 11,
+            "enemyName": "镇岳铜兽"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 36,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 36,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 36,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          }
+        ]
+      },
+      {
+        "enemyModel": "独臂木侠",
+        "enemySkills": [
+          102412
+        ],
+        "health": 116,
+        "attack": 17,
+        "enemyName": "守塔剑傀",
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
+        }
+      }
+    ],
+    "escort": {
+      "label": "镇塔阵眼",
+      "hp": 100,
+      "invincible": true,
+      "shield": 58,
+      "shieldWave": 3
+    }
+  },
+  "tower11": {
+    "heading": "历练塔",
+    "title": "第 11 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 37,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 37,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 37,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 37,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 37,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 37,
+            "attack": 10,
+            "enemyName": "玉莲阵灵"
+          }
+        ]
+      }
+    ]
+  },
+  "tower12": {
+    "heading": "历练塔",
+    "title": "第 12 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 39,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 39,
+            "attack": 10,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 39,
+            "attack": 10,
+            "enemyName": "金莲剑侍"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 39,
+            "attack": 10,
+            "enemyName": "金莲剑侍"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 52,
+            "attack": 12,
+            "enemyName": "覆甲重兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower13": {
+    "heading": "历练塔",
+    "title": "第 13 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 41,
+            "attack": 11,
+            "enemyName": "金莲剑侍"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 54,
+            "attack": 12,
+            "enemyName": "覆甲重兽"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 54,
+            "attack": 12,
+            "enemyName": "覆甲重兽"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 54,
+            "attack": 12,
+            "enemyName": "覆甲重兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower14": {
+    "heading": "历练塔",
+    "title": "第 14 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 56,
+            "attack": 13,
+            "enemyName": "覆甲重兽"
+          },
+          {
+            "enemyModel": "独臂木侠",
+            "enemySkills": [
+              102412
+            ],
+            "health": 56,
+            "attack": 13,
+            "enemyName": "执剑木傀"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 42,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 42,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 42,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          }
+        ]
+      }
+    ]
+  },
+  "tower15": {
+    "heading": "历练塔",
+    "title": "第 15 层 · 紫府雷猪王",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 44,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 44,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 44,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 44,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 44,
+            "attack": 11,
+            "enemyName": "巡殿灵猊"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 44,
+            "attack": 11,
+            "enemyName": "金莲剑侍"
+          }
+        ]
+      },
+      {
+        "enemyModel": "野猪王首领",
+        "enemySkills": [
+          202041,
+          202040
+        ],
+        "health": 117,
+        "attack": 18,
+        "enemyName": "紫府雷猪王",
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
+        }
+      }
+    ],
+    "escort": {
+      "label": "镇塔阵眼",
+      "hp": 100,
+      "invincible": true,
+      "shield": 78,
+      "shieldWave": 3
+    }
+  },
+  "tower16": {
+    "heading": "历练塔",
+    "title": "第 16 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 46,
+            "attack": 12,
+            "enemyName": "镇关影兽"
+          },
+          {
+            "enemyModel": "独臂木侠",
+            "enemySkills": [
+              102412
+            ],
+            "health": 46,
+            "attack": 12,
+            "enemyName": "执剑木傀"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 46,
+            "attack": 12,
+            "enemyName": "金莲剑侍"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 46,
+            "attack": 12,
+            "enemyName": "金莲剑侍"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 61,
+            "attack": 13,
+            "enemyName": "覆甲重兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower17": {
+    "heading": "历练塔",
+    "title": "第 17 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 47,
+            "attack": 12,
+            "enemyName": "金莲剑侍"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 63,
+            "attack": 14,
+            "enemyName": "覆甲重兽"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 63,
+            "attack": 14,
+            "enemyName": "覆甲重兽"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 63,
+            "attack": 14,
+            "enemyName": "覆甲重兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower18": {
+    "heading": "历练塔",
+    "title": "第 18 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 65,
+            "attack": 14,
+            "enemyName": "覆甲重兽"
+          },
+          {
+            "enemyModel": "独臂木侠",
+            "enemySkills": [
+              102412
+            ],
+            "health": 65,
+            "attack": 14,
+            "enemyName": "守阁木侠"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 49,
+            "attack": 12,
+            "enemyName": "镇关影兽"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 49,
+            "attack": 12,
+            "enemyName": "镇关影兽"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 49,
+            "attack": 12,
+            "enemyName": "镇关影兽"
+          }
+        ]
+      }
+    ]
+  },
+  "tower19": {
+    "heading": "历练塔",
+    "title": "第 19 层",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 50,
+            "attack": 13,
+            "enemyName": "镇关影兽"
+          },
+          {
+            "enemyModel": "独臂木侠",
+            "enemySkills": [
+              102412
+            ],
+            "health": 50,
+            "attack": 13,
+            "enemyName": "守阁木侠"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 50,
+            "attack": 13,
+            "enemyName": "镇关影兽"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 50,
+            "attack": 13,
+            "enemyName": "镇关影兽"
+          },
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 50,
+            "attack": 13,
+            "enemyName": "镇关影兽"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 50,
+            "attack": 13,
+            "enemyName": "金莲剑侍"
+          }
+        ]
+      }
+    ]
+  },
+  "tower20": {
+    "heading": "历练塔",
+    "title": "第 20 层 · 问鼎独臂宗师",
+    "world": 1,
+    "player": [
+      {
+        "book": 21020,
+        "advance": 1,
+        "level": 0
+      }
+    ],
+    "scene": "towerHall",
+    "waves": [
+      {
+        "members": [
+          {
+            "enemyModel": "野狗",
+            "enemySkills": [
+              200121,
+              200120
+            ],
+            "health": 52,
+            "attack": 13,
+            "enemyName": "镇关影兽"
+          },
+          {
+            "enemyModel": "独臂木侠",
+            "enemySkills": [
+              102412
+            ],
+            "health": 52,
+            "attack": 13,
+            "enemyName": "守阁木侠"
+          },
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 52,
+            "attack": 13,
+            "enemyName": "金莲剑侍"
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "金莲玉兔",
+            "enemySkills": [
+              206260
+            ],
+            "health": 52,
+            "attack": 13,
+            "enemyName": "金莲剑侍"
+          },
+          {
+            "enemyModel": "野猪王",
+            "enemySkills": [
+              201011,
+              201010
+            ],
+            "health": 69,
+            "attack": 15,
+            "enemyName": "覆甲重兽"
+          }
+        ]
+      },
+      {
+        "enemyModel": "独臂木侠",
+        "enemySkills": [
+          102412
+        ],
+        "health": 169,
+        "attack": 22,
+        "enemyName": "问鼎独臂宗师",
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
+        }
+      }
+    ],
+    "escort": {
+      "label": "镇塔阵眼",
+      "hp": 100,
+      "invincible": true,
+      "shield": 98,
+      "shieldWave": 3
+    }
   }
 }

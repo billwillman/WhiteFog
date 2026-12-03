@@ -1,6 +1,14 @@
 // The lower row holds spare copies. The upper row belongs to the ongoing battle.
 function makeBattleBoard(bar,onChange){
   const shelf=document.getElementById('battle-books'),list=shelf.querySelector('.martial-books'),notice=shelf.querySelector('output');
+  const toggle=document.getElementById('battle-bag-toggle'),closeButton=shelf.querySelector('.battle-books-close');
+  function setExpanded(expanded){
+    if(!expanded)drag.cancel();
+    shelf.hidden=!expanded;toggle.hidden=expanded||!bag;
+    toggle.setAttribute('aria-expanded',String(expanded));
+  }
+  toggle.onclick=()=>{setExpanded(true);closeButton.focus({preventScroll:true});};
+  closeButton.onclick=()=>{setExpanded(false);toggle.focus({preventScroll:true});};
   const actions=shelf.querySelector('.martial-actions'),idle=shelf.querySelector('.martial-idle');
   const links=document.createElement('p');links.className='martial-links';list.before(links);
   const quality=skillInventory.qualityName;
@@ -55,6 +63,25 @@ function makeBattleBoard(bar,onChange){
       return count>1?[[id,1],[id,count-1]]:[[id,count]];
     })
       .concat(arts.filter(id=>!bag.slots.includes(id)).map(id=>[id,1]));
+    let count=items.reduce((sum,[id,copies])=>sum+(typeof id==='number'?Math.max(0,copies):0),0);
+    let ready=false;
+    const spareByQuality=new Map();
+    for(const [id,copies] of items){
+      const q=skillRules.books.get(id)?.quality;
+      if(q&&copies>0&&skillInventory.unlockedBooks.includes(id))spareByQuality.set(q,(spareByQuality.get(q)||0)+copies);
+    }
+    for(const q of skillInventory.orbQualities){
+      const orbs=skillInventory.orbCount(bag,q);
+      count+=orbs;
+      if(spareByQuality.get(q)>=2&&skillInventory.unlockedBooks.some(id=>skillRules.books.get(id).quality===q+1))ready=true;
+      if(orbs>=2&&skillInventory.orbQualities.includes(q+1))ready=true;
+    }
+    for(const id of Object.keys(bag.books).map(Number)){
+      const info=skillInventory.rankInfo(bag,id);
+      if(info?.cost&&skillInventory.orbCount(bag,info.quality)>=info.cost)ready=true;
+    }
+    toggle.textContent='藏书匣 · '+count;
+    toggle.classList.toggle('has-upgrade',ready);
     list.replaceChildren();
     const active=skillRules.schoolProgress(bag.slots).filter(entry=>entry.count>0);
     links.textContent=active.map(entry=>martialSchoolStatus(entry,true)).join('　');
@@ -96,19 +123,15 @@ function makeBattleBoard(bar,onChange){
     }catch(err){if(token===session){select(null);notice.textContent=err.message;}}
     finally{if(token===session)busy=false;}
   }
-  function tick(start=false){
+  function tick(){
     if(!bag||document.hidden)return;
     const offer=skillInventory.idleOffer(bag);
-    idle.textContent=offer?offer.tier.stage+' 档挂机 · '+(offer.ticks?'领取中':offer.seconds+' 秒'):'首通 1-3 开启挂机';
+    idle.textContent=offer?'洞天灵蕴 · '+offer.ticks+'/'+skillInventory.config.idleLimit:'首通 1-3 开启洞天';
     if(!busy&&!drag.active&&pendingDrop!==null){
       const book=pendingDrop;pendingDrop=null;
       update(async()=>({state:await skillInventory.read(),text:'击败敌人 · 获得 '+name(book)+'。'}),true);
       return;
     }
-    if(!drag.active&&(start||offer?.ticks))update(async()=>{
-      const {state,receipt}=await skillInventory.claimIdle();
-      return {state,text:receipt.cultivation?'挂机获得 '+receipt.cultivation+' 修为、'+receipt.books+' 本书、'+receipt.orbs+' 颗经验珠。':''};
-    },true);
   }
   async function move(from,to){
     if(from.orbQuality){
@@ -150,10 +173,10 @@ function makeBattleBoard(bar,onChange){
   });
   function close(){
     session++;clearInterval(timer);
-    bag=null;drag.cancel();selected=null;pendingDrop=null;busy=false;shelf.hidden=true;
+    bag=null;selected=null;pendingDrop=null;busy=false;setExpanded(false);
   }
-  return {open(state,learned){
-    close();bag=state;arts=learned;shelf.hidden=false;draw();tick(true);timer=setInterval(tick,1000);
+  return {open(state,learned,expanded){
+    close();bag=state;arts=learned;setExpanded(expanded);draw();tick();timer=setInterval(tick,1000);
   },close,async defeated(quality){
     const token=session;
     try{

@@ -1,14 +1,15 @@
-function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGates){
-  const page=document.getElementById('activities-page');
+function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
+  const page=document.getElementById('activities-panel');
   const content=page.querySelector('.activity-body'),status=page.querySelector('output');
   const tabs=[...page.querySelectorAll('[data-activity-group]')],exit=page.querySelector('.activity-exit');
-  let group='travel',state,busy=false,request=0,towerFloor,towerResize;
+  let group='travel',state,busy=false,request=0,towerFloor,towerResize,patrolTimer;
   const activeEntries=new Map();
   const leisure=makeLeisureView(playLeisure,art);
   leisure.onSelect(()=>{if(!busy){status.textContent='';render(true);}});
   const labels={available:'可挑战',pending:'待领赏',claimed:'已领赏',locked:'未开放'};
   const uses={cultivation:'在「修行」消耗，用于突破境界。',pages:'在「伙伴」消耗，用于指点同行伙伴。',
-    sand:'在「装备」温养定风珠或照隙镜。',marrow:'在「装备」温养本命飞剑，筑基后也可刻铭纹。'};
+    sand:'在「装备」温养定风珠或照隙镜。',marrow:'在百炼工坊温养飞剑、强化装备或精炼器魂。',
+    iron:'在百炼工坊用于强化、锻造和器魂精炼。',starstone:'在百炼工坊用于双宝融炼或星纹精炼。'};
   function element(tag,classes,text){
     const el=document.createElement(tag);
     if(classes)el.className=classes;
@@ -26,14 +27,14 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     const use=element('p','tower-loot-use');use.hidden=true;use.setAttribute('aria-live','polite');
     inventory.append(element('h4','',title),list,use);
     for(const reward of rewards){
-      const slot=element('li'),item=element('button','tower-loot-item'),image=element('span','tower-loot-image');
+      const slot=element('li'),item=element('button','tower-loot-item'),image=sheetMaterial(reward.key);
       item.type='button';item.dataset.material=reward.key;item.setAttribute('aria-pressed','false');
       image.setAttribute('aria-hidden','true');
       item.append(image,element('span','tower-loot-name',reward.name),element('b','tower-loot-count','×'+reward.amount));
       item.onclick=()=>{
         const open=item.getAttribute('aria-pressed')==='false';
         for(const button of list.querySelectorAll('button'))button.setAttribute('aria-pressed',String(open&&button===item));
-        use.textContent=uses[reward.key]??'';use.hidden=!open||!use.textContent;
+        use.textContent=uses[reward.key]??(reward.key.startsWith('seed_')?'在「闲修 → 灵田种药」播种或培育。':'');use.hidden=!open||!use.textContent;
       };
       slot.append(item);list.append(slot);
     }
@@ -44,7 +45,7 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     row.dataset.activity=entry.key;row.dataset.state=entry.state;
     const top=element('div','activity-row-top');
     top.append(element('h3','',entry.floor??entry.title));
-    if(!entry.floor&&entry.state!=='available')top.append(element('span','activity-stamp',labels[entry.state]));
+    if(!entry.floor&&(entry.group==='duties'||entry.state!=='available'))top.append(element('span','activity-stamp',labels[entry.state]));
     const copy=element('div','activity-copy');
     if(!titleInScene)copy.append(top);
     copy.append(element('p','',entry.detail));
@@ -74,16 +75,21 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     const scene=element('div','activity-feature');
     const artwork=element('img','activity-feature-art');
     artwork.alt='';artwork.draggable=false;
-    artwork.src=group==='realm'?'activity-art/thunder-passage.webp':group==='duties'?art.court:art.region;
+    const travelArt={mountainHunt:'roam-wilds.jpg',yard:'roam-swordyard.jpg',duel:'ancient-road.jpg'};
+    artwork.src=group==='travel'?'scene-art/'+(travelArt[selected.key]??travelArt.mountainHunt):
+      group==='realm'?'scene-art/thunder-realm.jpg':group==='duties'?'scene-art/outer-court.jpg':art.region;
     scene.append(artwork);
     if(group==='duties'){
       const complete=list.filter(entry=>entry.state==='claimed').length;
-      scene.append(headline('今日差事',complete+' / '+list.length+' 已领赏'));
-    }else if(group==='realm'){
-      scene.append(headline(selected.title,labels[selected.state]));
+      scene.append(headline('今日宗务悬赏',complete+' / '+list.length+' 已领赏'));
+      const board=element('div','duty-board');
+      board.append(...list.map(entry=>card(entry,busy)));
+      layout.append(scene,board);content.append(layout);return;
+    }else{
+      scene.append(headline(selected.title,group==='travel'&&selected.state==='available'?'可前往':labels[selected.state]));
     }
     layout.append(scene);
-    if(list.length>1||group==='duties'){
+    if(list.length>1){
       const choices=element('div','activity-choices');
       choices.setAttribute('role','group');
       choices.setAttribute('aria-label',group==='travel'?'选择游历地点':'选择活动');
@@ -93,16 +99,6 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
         pick.dataset.choice=entry.key;pick.dataset.state=entry.state;
         pick.setAttribute('aria-pressed',String(selected===entry));
         pick.append(element('strong','',entry.title),element('span','',group==='travel'&&entry.state==='available'?'可前往':labels[entry.state]));
-        if(group==='duties'&&entry.reward?.length){
-          const loot=element('span','duty-rewards');
-          for(const reward of entry.reward){
-            const icon=element('i','duty-loot');icon.dataset.material=reward.key;
-            icon.append(element('i','tower-loot-image'),element('b','','×'+reward.amount));
-            icon.setAttribute('aria-label',reward.name+' '+reward.amount);
-            loot.append(icon);
-          }
-          pick.append(loot);
-        }
         pick.onclick=()=>{
           if(selected===entry)return;
           activeEntries.set(group,entry.key);status.textContent='';render(true);
@@ -110,35 +106,31 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
         };
         choices.append(pick);
       }
-      (group==='duties'?layout:scene).append(choices);
+      scene.append(choices);
     }
-    layout.append(card(selected,busy,group==='realm'));
+    const detail=card(selected,busy,true);
+    if(group==='travel'&&state.claimed.includes('outerCourt'))detail.prepend(renderPatrol());
+    layout.append(detail);
     content.append(layout);
   }
-  function towerLevel(entry){
-    const row=element('li','tower-step');
-    const pick=element('button','tower-pick');
-    pick.type='button';pick.disabled=busy;pick.dataset.floor=entry.key;pick.dataset.state=entry.state;
-    pick.setAttribute('aria-pressed',String(entry.key===towerFloor));
-    pick.setAttribute('aria-label',entry.floor+'，'+labels[entry.state]);
-    const marker=element('span','tower-door');
-    marker.setAttribute('aria-hidden','true');
-    const plaque=element('span','tower-plaque');
-    plaque.append(element('strong','',entry.floor),element('span','tower-state',labels[entry.state]));
-    pick.append(marker,plaque);
-    pick.onclick=()=>{
-      if(towerFloor===entry.key)return;
-      towerFloor=entry.key;status.textContent='';render(true);
-      content.querySelector('[data-floor][aria-pressed=true]')?.focus({preventScroll:true});
+  function renderPatrol(){
+    const bar=element('section','hosted-patrol'),heading=element('h3','','匣中洞天 · 神游巡山');
+    const balance=element('p','hosted-patrol-balance');
+    const enter=element('button','leisure-action','进入匣中洞天');
+    enter.type='button';enter.onclick=()=>{if(!busy){close();openIdle();}};
+    const tick=()=>{
+      const offer=skillInventory.previewIdle(state);
+      const biome=offer&&skillInventory.idleBiomes[offer.focus];
+      balance.textContent=offer?[offer.vein,biome.name+' · '+biome.place,
+        offer.ticks+'/'+skillInventory.config.idleLimit+' 份',offer.events.length+' 桩奇遇'].join(' · '):'首次通关 1-3 后开放。';
     };
-    row.append(pick);
-    return row;
+    bar.append(heading,balance,enter);
+    tick();patrolTimer=setInterval(tick,1000);
+    return bar;
   }
   function renderTower(list,offset){
     if(!list.length)return;
-    const previewAbove=2;
-    const frontier=Math.max(0,list.findLastIndex(entry=>entry.state!=='locked'));
-    const visible=list.slice(0,frontier+1+previewAbove);
+    const visible=list;
     const selected=visible.find(entry=>entry.key===towerFloor)??visible.find(entry=>entry.state==='pending')??
       visible.find(entry=>entry.state==='available')??visible.find(entry=>entry.state==='locked')??visible.at(-1);
     towerFloor=selected.key;
@@ -153,10 +145,7 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     viewport.setAttribute('aria-label','历练塔楼层，向上滚动查看');
     const stair=element('ol','tower-stair');stair.setAttribute('aria-label','选择历练塔层');
     viewport.append(stair);
-    const hasMore=visible.length<list.length;
-    const limit=element('div','tower-limit',hasMore?'通关后可查看更多楼层':'');
-    limit.hidden=true;
-    scene.append(viewport,progress,limit);
+    scene.append(viewport,progress);
     layout.append(scene,card(selected,busy));
     content.append(layout);
 
@@ -171,7 +160,6 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
       const distance=distanceFromBase();
       const first=Math.max(0,levelAt(distance)-1);
       const last=Math.min(visible.length-1,levelAt(distance+viewport.clientHeight)+1);
-      limit.hidden=!hasMore||viewport.scrollTop>4;
       for(const [index,row] of rows){
         if(index<first||index>last){row.remove();rows.delete(index);}
       }
@@ -213,7 +201,7 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     const oldViewport=content.querySelector('.tower-viewport');
     const towerOffset=restoreScroll&&oldViewport?oldViewport.scrollHeight-oldViewport.clientHeight-oldViewport.scrollTop:null;
     towerResize?.disconnect();
-    leisure.close();
+    clearInterval(patrolTimer);leisure.close();
     for(const tab of tabs){
       const key=tab.dataset.activityGroup,pending=entriesFor(entries,key).filter(entry=>entry.state==='pending').length;
       tab.classList.toggle('has-reward',pending>0);
@@ -242,16 +230,46 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     if(busy)return;
     busy=true;
     const token=request;
-    status.textContent='';
+    let effect;
+    let reward,excavation;
+    if(pick.action!=='bistroTick')status.textContent='';
     try{
       const saved=await access('leisure',pick);
       if(token!==request)return;
-      state=saved;status.textContent=pick.action==='cast'?'':state.leisureReceipt??'';
+      state=saved;
+      if(pick.action!=='bistroTick'||state.leisureReceipt)status.textContent=pick.action==='cast'?'':state.leisureReceipt??'';
+      onState(saved);
+      excavation=state.excavation;
+      if(pick.action==='harvest')reward=state.leisureReceipt;
+      if(pick.action==='plant'||pick.action==='waterPlot')effect=pick.action;
+
     }catch(error){
       if(token!==request)return;
       status.textContent=error.message;
     }finally{
-      if(token===request){busy=false;render(true);}
+      if(token===request){
+        const focused=pick.action==='bistroTick'&&content.contains(document.activeElement)?document.activeElement.dataset:null;
+        busy=false;render(true);
+        if(excavation){
+          leisure.showExcavation(content,pick,excavation);
+          content.querySelector('[data-leisure-action=digVein]')?.focus({preventScroll:true});
+        }
+        if((pick.action==='brew'&&Number.isInteger(pick.slot))||pick.action==='tendFire'){
+          content.querySelector('[data-bistro-stove="'+pick.slot+'"]')?.focus({preventScroll:true});
+        }else if(focused?.bistroStove!==undefined){
+          content.querySelector('[data-bistro-stove="'+focused.bistroStove+'"]')?.focus({preventScroll:true});
+        }else if(focused?.leisureCommand){
+          content.querySelector('[data-leisure-command='+CSS.escape(focused.leisureCommand)+']')?.focus({preventScroll:true});
+        }else if(focused?.leisureControl){
+          content.querySelector('[data-leisure-control="'+focused.leisureControl+'"]')?.focus({preventScroll:true});
+        }
+        const scene=content.querySelector('.leisure-scene');
+        const tile=Number.isInteger(pick.bed)?scene?.querySelector('.iso-plot[data-bed="'+pick.bed+'"]')?.parentElement:null;
+        if(effect)tile?.classList.add(effect==='plant'?'iso-planted':'iso-watered');
+        if(reward){
+          spawnUiFloat(tile??scene,reward,pick.action);
+        }
+      }
     }
   }
   async function claim(id){
@@ -262,7 +280,7 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     try{
       const saved=await access('claimActivity',id);
       if(token!==request)return;
-      state=saved;
+      state=saved;onState(state);
       advanceTower=towerFloor===id;
       if(advanceTower)towerFloor=null;
       status.textContent='已领取 · '+trainingRules.rewardText(state.activityReceipt);
@@ -274,27 +292,21 @@ function makeActivityPanel(access,getEntries,onVisibility,onExit,art,leisureGate
     }
   }
   function close(){
-    if(page.hidden)return;
-    request++;busy=false;towerResize?.disconnect();leisure.close();page.hidden=true;onVisibility(false);
+    if(!page.open)return;
+    request++;busy=false;towerResize?.disconnect();clearInterval(patrolTimer);leisure.close();page.close();
   }
-  function exitPage(){
-    if(busy)return;
-    close();onExit();
-  }
-  exit.onclick=exitPage;
-  page.addEventListener('keydown',event=>{
-    if(event.key==='Escape'){event.preventDefault();exitPage();}
-  });
+  exit.onclick=()=>{if(!busy)close();};
+  page.addEventListener('cancel',event=>{event.preventDefault();if(!busy)close();});
   for(const tab of tabs)tab.onclick=()=>{
     if(busy||tab.dataset.activityGroup===group)return;
     group=tab.dataset.activityGroup;status.textContent='';render();
   };
   return {close,async open({resume=false,leisureKey}={}){
-    if(!page.hidden)return;
+    if(page.open)return;
     if(!resume){group=leisureKey?'leisure':'travel';towerFloor=null;activeEntries.clear();leisure.select(leisureKey);}
     const token=++request;
     state=null;status.textContent='正在读取活动…';render();
-    page.hidden=false;onVisibility(true);exit.focus({preventScroll:true});
+    page.showModal();exit.focus({preventScroll:true});
     try{
       const saved=await access();
       if(token!==request)return;

@@ -1,9 +1,9 @@
-function makeJourneyPanel(access,getChapters,art){
+function makeJourneyPanel(access,getChapters,art,openIdle){
   const panel=document.getElementById('journey-panel'),content=panel.querySelector('.journey-content');
   const title=panel.querySelector('h2'),status=panel.querySelector('output'),close=panel.querySelector('.journey-close');
   const numerals='一二三四五六七八九';
   const stageStates={current:'当前主线',cleared:'已完成',locked:'未到达'};
-  let state,route,timer,request=0,busy=false,activeChapter,selectedStage;
+  let state,route,timer,request=0,activeChapter,selectedStage;
   function element(tag,classes,text){
     const entry=document.createElement(tag);
     if(classes)entry.className=classes;
@@ -16,37 +16,19 @@ function makeJourneyPanel(access,getChapters,art){
     return button;
   }
   function navigate(run){
-    if(busy)return;
     panel.close();run();
   }
-  function updateClaim(){
-    const button=content.querySelector('[data-claim-idle]'),offer=state?.martial?.idle;
-    if(!button||!offer)return;
-    const {idleLimit,idleSeconds}=skillInventory.config,now=Date.now();
-    const added=now<offer.nextAt?0:1+Math.floor((now-offer.nextAt)/(idleSeconds*1000));
-    const count=Math.min(idleLimit,offer.ticks+added);
-    button.disabled=busy||!count;
-    const label=count?'领取收益 · '+count+'/'+idleLimit:'挂机收益累积中';
-    if(button.textContent!==label)button.textContent=label;
-  }
-  async function claim(){
-    if(busy)return;
-    busy=true;updateClaim();
-    try{
-      state=await access('claimBooks');
-      const reward=state.martial.receipt;
-      status.textContent=reward?.cultivation?
-        '已领取 '+reward.cultivation+' 修为、'+reward.books+' 本武学书、'+reward.orbs+' 颗经验珠。':'目前没有可领取的收益。';
-    }catch(error){status.textContent=error.message;}
-    finally{busy=false;updateClaim();}
+  function updateIdle(){
+    const label=content.querySelector('[data-idle-status]'),offer=skillInventory.previewIdle(state);
+    if(label&&offer)label.textContent=offer.vein+' · '+offer.ticks+'/'+skillInventory.config.idleLimit+' 份 · '+offer.events.length+' 桩奇遇';
   }
   function loot(values,classes){
     const list=element('ul',classes);
-    const materials={'修为':'cultivation','武学书':'books','经验珠':'orb','伙伴心得':'pages','灵砂':'sand','云髓':'marrow','招募帖':'ticket'};
+    const materials={'修为':'cultivation','武学书':'books','经验珠':'orb','伙伴心得':'pages','灵砂':'sand','云髓':'marrow','玄铁精矿':'iron','星纹石':'starstone','招募帖':'ticket'};
     for(const [name,amount] of values){
       const item=element('li');
       item.dataset.material=materials[name]??'cultivation';
-      const icon=element('span','tower-loot-image');icon.setAttribute('aria-hidden','true');
+      const icon=sheetMaterial(item.dataset.material);
       item.append(icon,element('span','chapter-loot-name',name),element('b','','×'+amount));
       list.append(item);
     }
@@ -55,35 +37,23 @@ function makeJourneyPanel(access,getChapters,art){
   function idlePanel(){
     const row=element('section','chapter-idle');
     const heading=element('div','chapter-idle-top');
-    heading.append(element('h3','','挂机收益'));
-    row.append(heading);
-    const offer=state.martial?.idle;
-    if(!offer){
-      row.append(element('p','','首次通关 1-3 后开始累计。'));
-      return row;
-    }
-    const {tier}=offer,{idleSeconds,idleTiers}=skillInventory.config;
-    const next=idleTiers[idleTiers.findIndex(candidate=>candidate.stage===tier.stage)+1];
-    heading.append(element('span','',tier.stage+' 档 · 每 '+idleSeconds+' 秒一份'));
-    row.append(loot([['修为',tier.cultivation],['武学书',tier.books],['经验珠',tier.orbs]],'chapter-idle-loot'));
-    if(next)row.append(element('p','chapter-next','通关 '+next.stage+' 提升挂机收益'));
-    const controls=element('div','chapter-idle-actions');
-    const collect=action('领取收益',claim);collect.dataset.claimIdle='';
-    controls.append(collect);
-    if(route.idleBattle)controls.append(action('进入挂机战场',()=>navigate(route.idleBattle)));
-    row.append(controls);
+    const chest=element('img','chapter-idle-chest');chest.src='ui-art/idle-chest.png';chest.alt='';
+    heading.append(chest,element('h3','','匣中洞天 · 乾坤聚灵匣'));
+    const label=element('p','','首次通关 1-3 后开始累计。');label.dataset.idleStatus='';
+    row.append(heading,label,action('进入匣中洞天',()=>navigate(openIdle)));
     return row;
   }
   function renderDetail(detail,stage){
     detail.replaceChildren();
-    if(stage.detail&&stage.detail!==stage.title)detail.append(element('p','',stage.detail));
+    detail.append(element('p','chapter-synopsis',stage.synopsis));
+    if(stage.objective)detail.append(element('p','',stage.objective));
     if(stage.rewards.length){
       const rewards=element('div','chapter-stage-reward');
       rewards.append(element('small','',stage.rewardLabel),loot(stage.rewards,'chapter-stage-loot'));
       detail.append(rewards);
     }
     const tier=skillInventory.config.idleTiers.find(candidate=>candidate.stage===stage.id);
-    if(tier)detail.append(element('p','chapter-stage-rate',tier.stage+' 档每份 '+tier.cultivation+' 修为 · '+tier.books+' 本武学书 · '+tier.orbs+' 颗经验珠'));
+    if(tier)detail.append(element('p','chapter-stage-rate',tier.stage+' 档每份 '+tier.cultivation+' 修为 · '+tier.books+' 本武学书 · '+tier.orbs+' 颗经验珠 · '+tier.iron+' 玄铁精矿'+(tier.starEvery?' · 每 '+tier.starEvery+' 份获星纹石 ×1':'')));
     if(stage.run)detail.append(action(stage.label,()=>navigate(stage.run),'chapter-go'));
   }
   function render(){
@@ -110,6 +80,7 @@ function makeJourneyPanel(access,getChapters,art){
     const title=element('h3','chapter-focus-title');
     focus.append(tag,title);
     const name=element('h3','chapter-map-title',route.names[activeChapter-1]??'关卡路线');
+    const epigraph=element('p','chapter-epigraph',route.epigraphs[activeChapter-1]);
     const track=element('ol','chapter-road');
     const detail=element('section','chapter-detail');
     const stages=route.chapters.get(activeChapter);
@@ -117,7 +88,8 @@ function makeJourneyPanel(access,getChapters,art){
     selectedStage=initial.key;
     function showStage(stage){
       scene.dataset.place=stage.place;
-      const source=stage.place==='ferry'?art.ferry:stage.place==='home'?art.court:art.region;
+      const source=stage.place==='ferry'?art.ferry:stage.place==='home'?'scene-art/outer-court.jpg':
+        stage.place==='road'?'scene-art/ancient-road.jpg':'scene-art/roam-wilds.jpg';
       if(painting.getAttribute('src')!==source)painting.src=source;
       tag.textContent=[stage.id,stageStates[stage.state]].join(' · ');
       title.textContent=stage.title;
@@ -134,30 +106,29 @@ function makeJourneyPanel(access,getChapters,art){
       item.append(pick);track.append(item);
     }
     const body=element('div','chapter-main');
-    scene.append(painting,name,focus,track);
+    scene.append(painting,name,epigraph,focus,track);
     body.append(scene,detail);
     content.append(body,idlePanel());
     showStage(initial);
     track.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
     options.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
-    updateClaim();
+    updateIdle();
   }
-  close.onclick=()=>{if(!busy)panel.close();};
-  panel.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+  close.onclick=()=>panel.close();
   panel.addEventListener('close',()=>clearInterval(timer));
   return {async open(){
     if(panel.open)return;
     const token=++request;
     state=null;
-    title.textContent='章节';
+    title.textContent='闯关';
     status.textContent='正在读取…';content.replaceChildren();panel.showModal();
     try{
       const saved=await access();
       if(token!==request||!panel.open)return;
-      state=saved;route=getChapters(state);
+      state=saved;route=getChapters();
       activeChapter=route.chapter;selectedStage=null;
       status.textContent='';render();
-      clearInterval(timer);timer=setInterval(updateClaim,1000);
+      clearInterval(timer);timer=setInterval(updateIdle,1000);
     }catch(error){if(token===request&&panel.open)status.textContent=error.message;}
   }};
 }

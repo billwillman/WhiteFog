@@ -15,7 +15,16 @@ const trainingRules=(()=>{
     {name:'炼气圆满',attack:2,hp:20,cost:50,milestone:'innerEntered',requirement:'正式入门'},
     {name:'筑基初期',attack:4,hp:40,cost:50,activity:'tower3',requirement:'领取历练塔第三层首通奖励'}
   ];
-  const activityMaterials={cultivation:'修为',pages:'伙伴心得',sand:'灵砂',marrow:'云髓'};
+  const activityMaterials={cultivation:'修为',pages:'伙伴心得',sand:'灵砂',marrow:'云髓',iron:'玄铁精矿',starstone:'星纹石'};
+  const seedKey=key=>key.startsWith('seed_')?key.slice(5):null;
+  const rewardName=key=>activityMaterials[key]??leisureRules.herbs[seedKey(key)]?.seed??key;
+  function grantReward(s,reward){
+    for(const [key,amount] of Object.entries(reward)){
+      const seed=seedKey(key);
+      if(seed)leisureRules.addSeeds(s,seed,amount);
+      else s[key]+=amount;
+    }
+  }
   const activities=window.qingyunActivities??{};
   const realmInfo=s=>realms[s.realm-1];
   const breakthrough=s=>{
@@ -27,13 +36,24 @@ const trainingRules=(()=>{
   const swordCost=s=>s.swordRank===0?1:s.swordRank===1&&s.claimed.includes('innerEntered')?2:0;
   const lessonCost=s=>s.allyRank===0?1:s.allyRank===1&&s.claimed.includes('innerEntered')?2:0;
   const mirrorStrength=s=>mirrorCut+(s.mirrorRank?4:0);
-  const rewardItems=reward=>Object.entries(reward).map(([key,amount])=>({key,name:activityMaterials[key],amount}));
+  const rewardItems=reward=>Object.entries(reward).map(([key,amount])=>({key,name:rewardName(key),amount}));
   const rewardText=reward=>rewardItems(reward).map(({name,amount})=>name+' +'+amount).join('、');
   const activityDay=now=>Math.floor((now+8*3600000)/86400000);
+  const escortLevel=s=>Number.isSafeInteger(s.escortLevel)&&s.escortLevel>0?s.escortLevel:
+    s.activities?.marrowEscort?.paidDay!=null?2:1;
+  function escortReward(level){
+    return {cultivation:12+(level-1)*6,marrow:2+Math.floor((level-1)/2),iron:3+level,seed_dew:2,
+      ...(level>=3?{seed_crimson:1}:{}),...(level>=5?{starstone:1}:{})};
+  }
   function activityStatus(s,id,now=Date.now()){
     if(!Object.hasOwn(activities,id))return 'locked';
     const entry=activities[id],record=s.activities?.[id];
     if(record?.earnedDay!=null)return 'pending';
+    if(id==='marrowEscort'){
+      const cleared=s.activityStages??[];
+      return s.claimed.includes('outerCourt')||cleared.includes('4-2')||
+        s.claimed.includes(entry.milestone)?'available':'locked';
+    }
     if(record?.paidDay!=null&&(!entry.daily||record.paidDay>=activityDay(now)))return 'claimed';
     if((entry.stage&&!s.activityStages?.includes(entry.stage))||(entry.milestone&&!s.claimed.includes(entry.milestone))||(entry.realm&&s.realm<entry.realm)||
       (entry.previous&&s.activities?.[entry.previous]?.paidDay==null))return 'locked';
@@ -48,8 +68,9 @@ const trainingRules=(()=>{
   function claimActivity(s,id){
     const record=s.activities?.[id];
     requireState(Object.hasOwn(activities,id)&&record?.earnedDay!=null,'没有可交差的活动奖励');
-    const reward=activities[id].reward;
-    for(const [key,amount] of Object.entries(reward))s[key]+=amount;
+    const reward=id==='marrowEscort'?escortReward(escortLevel(s)):activities[id].reward;
+    grantReward(s,reward);
+    if(id==='marrowEscort')s.escortLevel=escortLevel(s)+1;
     record.paidDay=record.earnedDay;
     delete record.earnedDay;
     return reward;
@@ -63,9 +84,25 @@ const trainingRules=(()=>{
   const learnedGateArt=s=>s.claimed.includes('gateLesson')?gateArts[s.gateRoute]:null;
   const storeKey='qingyun.third-bell.v1',minute=60000;
   function initial(){
-    return {claimed:[],cultivation:0,pages:0,tickets:0,sand:0,marrow:0,realm:1,breath:0,
+    return {claimed:[],cultivation:0,pages:0,tickets:0,sand:0,marrow:0,iron:0,starstone:0,gearBag:[],gearEquipped:{},gearGrowth:{},dualTreasure:false,realm:1,breath:0,
       recruit:'',ally:'',allyRank:0,bead:false,beadRank:0,swordRank:0,art:'',meditatingSince:0,
-      triedPaths:[],borrowedPath:'',mainPath:'',deliveryCleared:false,mirrorEquipped:false,mirrorRank:0,rune:false,gateRoute:'',activities:{}};
+      triedPaths:[],borrowedPath:'',mainPath:'',deliveryCleared:false,mirrorEquipped:false,mirrorRank:0,rune:false,gateRoute:'',activities:{},escortLevel:1};
+  }
+  const count=value=>Number.isSafeInteger(value)&&value>=0?value:0;
+  const rank=s=>s.claimed.includes('deaconPromoted')?2:s.claimed.includes('innerEntered')?1:0;
+  const title=s=>['外门弟子','内门弟子','内门执事'][rank(s)];
+  function legacyPatrolShares(record,now){
+    const updatedAt=count(record.updatedAt)&&record.updatedAt<=now?record.updatedAt:now;
+    return Math.min(12,count(record.banked)+Math.floor((now-updatedAt)/45000));
+  }
+  function sanitize(s,now){
+    s.escortLevel=escortLevel(s);
+    sanitizeWorkshop(s);
+    const stats=s.elixirStats;
+    s.elixirStats={cultivation:count(stats?.cultivation),hp:count(stats?.hp),
+      attack:count(stats?.attack),crimsonUses:Math.min(8,count(stats?.crimsonUses)),guardUses:Math.min(10,count(stats?.guardUses)),
+      carpUses:Math.min(8,count(stats?.carpUses)),perchUses:Math.min(6,count(stats?.perchUses))};
+    leisureRules.sanitize(s,now);
   }
   function award(state,tasks,progress,clears,now){
     state.triedPaths=Object.keys(paths).filter(key=>clears['4-1']?.[key]===true);
@@ -83,7 +120,7 @@ const trainingRules=(()=>{
       if(task.encounter?!receipt:i>=progress)return;
       state.claimed.push(reward.key);
       for(const key of ['cultivation','tickets','sand','marrow'])state[key]+=reward[key]??0;
-      state.pages+=task.encounter?(receipt.universalPages??0):(reward.pages??0);
+      state.pages+=task.encounter?(receipt.universalPages??reward.pages??0):(reward.pages??0);
       if(reward.key==='outerCourt')state.meditatingSince=now;
     });
   }
@@ -98,10 +135,160 @@ const trainingRules=(()=>{
       companionSetup,companionTraining:companionSetup&&has('firstLamp'),
       gear:has('stoneRoad'),paths:has('pathReady'),gate:has('gateChoice')};
   }
-  const meditation=(s,now)=>s.meditatingSince?Math.max(0,Math.min(60,Math.floor((now-s.meditatingSince)/minute))):0;
+  const meditationRate=s=>Math.round((s.leisure?.seeking?.storyRead?40000:minute)/(1+gearBonus(s).idleQi*.03));
+  const meditationLimit=s=>s.leisure?.seeking?.storyRead?90:60;
+  const meditationText=s=>'每 '+Math.round(meditationRate(s)/100)/10+' 秒积 1 修为，最多暂存 '+meditationLimit(s)+' 点。';
+  const meditation=(s,now)=>s.meditatingSince?Math.max(0,Math.min(meditationLimit(s),Math.floor((now-s.meditatingSince)/meditationRate(s)))):0;
+  function preserveMeditation(s,now,oldRate){
+    const rate=meditationRate(s);
+    if(rate===oldRate||!s.meditatingSince)return;
+    const shares=Math.min(meditationLimit(s),Math.max(0,now-s.meditatingSince)/oldRate);
+    s.meditatingSince=now-Math.ceil(shares*rate);
+  }
   function requireState(value,message){if(!value)throw Error(message);}
   function pay(s,key,n){requireState(s[key]>=n,'材料不足');s[key]-=n;}
+  const gearSlots={
+    weapon:{label:'兵器',name:'本命飞剑',art:'equipment-art/sword.webp',forge:true},
+    armor:{label:'玄甲',name:'云纹玄甲',art:'ui-art/gear-armor.png',forge:true},
+    rune:{label:'铭纹',name:'破势铭纹',art:'equipment-art/rune.webp'},
+    treasure:{label:'法宝',name:'定风珠',art:'equipment-art/bead.webp'},
+    pendant:{label:'玉佩',name:'聚灵玉佩',art:'ui-art/gear-pendant.png',forge:true},
+    boots:{label:'战靴',name:'踏云战靴',art:'ui-art/gear-boots.png',forge:true}
+  };
+  const gearQuality=['','凡品','灵品','宝品','仙品','神品'];
+  const spiritAffixes={
+    sword:{name:'剑意',stat:'attack',label:'攻击',min:2,max:5},
+    guard:{name:'玄罡',stat:'hp',label:'气血',min:12,max:30},
+    break:{name:'破妄',stat:'shield',label:'破盾',min:4,max:10},
+    diamond:{name:'金刚',stat:'directReduction',label:'减伤',min:1,max:3}
+  };
+  const forgeCost=high=>high?{iron:3,sand:1}:{iron:2,cultivation:10};
+  const refineCost=high=>high?{starstone:1,marrow:1}:{sand:1,iron:2};
+  const enhanceCost=level=>level>=12?null:{iron:1+Math.floor(level/3),...(level>=3?{sand:1+Math.floor((level-3)/4)}:{}),...(level>=8?{marrow:1}: {})};
+  const canPay=(s,cost)=>!!cost&&Object.entries(cost).every(([key,n])=>s[key]>=n);
+  const costText=cost=>Object.entries(cost).map(([key,n])=>activityMaterials[key]+' ×'+n).join(' · ');
+  function spend(s,cost){
+    requireState(canPay(s,cost),'所需材料不足');
+    for(const [key,n] of Object.entries(cost))s[key]-=n;
+  }
+  function sanitizeWorkshop(s){
+    // Keep each gift pending until its milestone, even if the player already earned ore.
+    for(const [key,milestone,amount] of [['iron','outerCourt',4],['starstone','stoneRoad',1]]){
+      s[key]=count(s[key]);
+      const gift=milestone+'WorkshopGift';
+      if(s.claimed.includes(milestone)&&!s.claimed.includes(gift)){
+        s[key]+=amount;s.claimed.push(gift);
+      }
+    }
+    s.gearBag??=[];s.gearEquipped??={};s.gearGrowth??={};
+    s.dualTreasure=s.dualTreasure===true;
+  }
+  function gearBonus(s){
+    const total={attack:0,hp:0,shield:0,directReduction:0,recovery:0,swordQi:0,idleQi:0};
+    for(const slot of Object.keys(gearSlots)){
+      const growth=s.gearGrowth?.[slot],level=count(growth?.level),quality=s.gearEquipped?.[slot]?.quality??0;
+      const power=level+quality*2;
+      switch(slot){
+        case 'weapon':total.attack+=power;total.swordQi+=Math.floor(power/3);break;
+        case 'armor':total.hp+=power*5;total.directReduction+=Math.floor(power/3);break;
+        case 'rune':total.shield+=power*2;break;
+        case 'treasure':total.shield+=power;break;
+        case 'pendant':total.attack+=power;total.idleQi+=Math.floor(power/3);break;
+        case 'boots':total.hp+=power*4;total.recovery+=power;break;
+      }
+      for(const affix of growth?.affixes??[])total[spiritAffixes[affix.kind].stat]+=affix.value;
+    }
+    return total;
+  }
+  function bagItem(s,slot,quality){
+    const id=s.gearSerial=count(s.gearSerial)+1;
+    const item={id,slot,quality};
+    s.gearBag.push(item);return item;
+  }
+  function spareGear(s,quality){
+    return (s.gearBag??[]).filter(item=>item.quality===quality);
+  }
+  function rollAffix(high,available){
+    const kind=available[Math.floor(Math.random()*available.length)],affix=spiritAffixes[kind];
+    const precision=high ? .48+Math.random()*.52:Math.random();
+    const value=affix.min+Math.floor(precision*(affix.max-affix.min+1));
+    const quality=2+Math.min(3,Math.floor(precision*4));
+    return {kind,value,quality,locked:false};
+  }
+  function workshop(s,action,pick,now){
+    requireState(unlocks(s).gear,'石阶交差后开放百炼工坊');
+    const {slot,high,id,quality,index,amount,ingredients}=pick??{};
+    if(action==='fuseTreasure'){
+      requireState(!s.dualTreasure&&s.claimed.includes('mirrorReceived'),'需同时持有定风珠和照隙镜');
+      spend(s,{starstone:2});s.dualTreasure=true;
+      return '双宝融炼 · 混元镇海镜出世！';
+    }
+    if(action==='synthesizeGear'){
+      requireState(Number.isInteger(quality)&&quality>=1&&quality<5&&(amount===2||amount===3),'请选择可合成的品阶和数量');
+      const stock=spareGear(s,quality);
+      requireState(stock.length>=amount,'同品阶备用装备不足');
+      const ids=stock.slice(0,amount).map(item=>item.id);
+      requireState(!ingredients||ids.every((id,index)=>id===ingredients[index]),'备用装备已变动，请重新选择');
+      const consumed=new Set(ids);
+      s.gearBag=s.gearBag.filter(item=>!consumed.has(item.id));
+      const item=bagItem(s,stock[0].slot,quality+1);
+      return gearQuality[item.quality]+'出世 · '+gearSlots[item.slot].name;
+    }
+    requireState(Object.hasOwn(gearSlots,slot),'请选择装备槽位');
+    if(action==='forgeGear'){
+      requireState(gearSlots[slot].forge,'此槽位使用宗门传承装备');
+      spend(s,forgeCost(high));
+      const roll=Math.random()*100;
+      const grade=(high?[25,62,85,97]:[60,86,96,99]).filter(cut=>roll>=cut).length+1;
+      bagItem(s,slot,grade);
+      return gearQuality[grade]+'出世 · '+gearSlots[slot].name;
+    }
+    const oldRate=slot==='pendant'?meditationRate(s):null;
+    if(action==='equipGear'){
+      const item=s.gearBag.find(candidate=>candidate.id===id&&candidate.slot===slot);
+      const worn=s.gearEquipped[slot];
+      requireState(item&&item.quality>(worn?.quality??0),'只有更强的备用装备可替换');
+      s.gearBag=s.gearBag.filter(candidate=>candidate!==item);
+      if(worn)s.gearBag.push(worn);
+      s.gearEquipped[slot]=item;
+      if(oldRate)preserveMeditation(s,now,oldRate);
+      return '已装备 · '+gearQuality[item.quality]+gearSlots[slot].name;
+    }
+    const growth=s.gearGrowth[slot]??{level:0,affixes:[]};
+    if(action==='enhanceGear'){
+      const cost=enhanceCost(growth.level);
+      requireState(cost,'此槽位已强化至 +12');
+      spend(s,cost);growth.level++;
+      s.gearGrowth[slot]=growth;
+      if(oldRate)preserveMeditation(s,now,oldRate);
+      return gearSlots[slot].name+' · 强化 +'+growth.level;
+    }
+    if(action==='lockAffix'){
+      const affix=growth.affixes[index];
+      requireState(affix&&(affix.locked||growth.affixes.filter(item=>item.locked).length<2),'最多锁定两条器魂');
+      affix.locked=!affix.locked;
+      return '';
+    }
+    if(action==='refineGear'){
+      spend(s,refineCost(high));
+      const preserved=growth.affixes.filter(affix=>affix.locked);
+      const available=Object.keys(spiritAffixes).filter(kind=>!preserved.some(affix=>affix.kind===kind));
+      const max=Math.min(3,growth.affixes.length+1);
+      const affixes=growth.affixes.map(affix=>affix.locked?affix:null);
+      while(affixes.length<max)affixes.push(null);
+      growth.affixes=affixes.map(affix=>{
+        if(affix)return affix;
+        const rolled=rollAffix(high,available);
+        available.splice(available.indexOf(rolled.kind),1);
+        return rolled;
+      });
+      s.gearGrowth[slot]=growth;
+      return gearSlots[slot].name+' · 器魂淬炼完成';
+    }
+  }
+  const workshopActions=new Set(['fuseTreasure','synthesizeGear','forgeGear','equipGear','enhanceGear','lockAffix','refineGear']);
   function change(s,action,pick,now){
+    if(workshopActions.has(action))return workshop(s,action,pick,now);
     const has=k=>s.claimed.includes(k);
     switch(action){
       case 'breath':
@@ -109,7 +296,7 @@ const trainingRules=(()=>{
         s.breath=1;break;
       case 'meditate':{
         const n=meditation(s,now);requireState(n>0,'静修每满一分钟积累一点修为');
-        s.cultivation+=n;s.meditatingSince=now-(now-s.meditatingSince)%minute;break;
+        s.cultivation+=n;s.meditatingSince=now-(now-s.meditatingSince)%meditationRate(s);break;
       }
       case 'breakthrough':{
         const next=breakthrough(s);
@@ -156,13 +343,23 @@ const trainingRules=(()=>{
   function snapshot(s){
     const gateArt=learnedGateArt(s);
     const realm=realmInfo(s);
-    return {attack:10+realm.attack+2*s.swordRank,hp:100+realm.hp,breath:s.breath,previousArt:s.art,
+    const fish=s.leisure?leisureRules.fishBonus(s.leisure.fishing):{hp:0,attack:0};
+    const gear=gearBonus(s),bead=s.dualTreasure||s.bead;
+    const mirror=(s.dualTreasure||s.mirrorEquipped)&&s.claimed.includes('mirrorReceived');
+    return {escortLevel:escortLevel(s),attack:10+realm.attack+2*s.swordRank+count(s.elixirStats?.attack)+fish.attack+gear.attack,
+      hp:100+realm.hp+count(s.elixirStats?.hp)+fish.hp+gear.hp,
+      directReduction:gear.directReduction,impactRecovery:gear.recovery*.025,swordQi:gear.swordQi,cultivation:s.cultivation,breath:s.breath,previousArt:s.art,
       learnedArts:[...(s.claimed.includes('stoneRoad')?['guard']:[]),...(s.claimed.includes('rearRoad')?['seal']:[]),
         ...(Object.hasOwn(paths,s.mainPath)?[s.mainPath]:[]),...(gateArt?[gateArt.id]:[])],
       mainPath:s.mainPath,
-      bead:s.bead?1+s.beadRank:0,mirror:s.mirrorEquipped&&s.claimed.includes('mirrorReceived')?mirrorStrength(s):0,rune:s.rune?runeCut:0,
+      bead:bead?1+s.beadRank:0,mirror:mirror?mirrorStrength(s)+gear.shield:0,
+      rune:(s.rune?runeCut:0)+(mirror?0:gear.shield),
       ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
   }
   return {storeKey,initial,award,change,snapshot,unlocks,canStartPathTrial,companions,arts,paths,gateRoutes,learnedGateArt,erosion,runeCut,runeCost,mirrorStrength,meditation,realmInfo,breakthrough,swordCost,lessonCost,
-    activities,activityStatus,finishActivity,claimActivity,rewardItems,rewardText};
+    count,rank,title,sanitize,legacyPatrolShares,meditationText,meditationRate,
+    gearSlots,gearQuality,spiritAffixes,gearBonus,forgeCost,enhanceCost,refineCost,canPay,costText,spareGear,
+    idleReceiptText:r=>rewardText({cultivation:r.cultivation,iron:r.iron,...(r.starstone?{starstone:r.starstone}:{}),...(r.seed_mist?{seed_mist:r.seed_mist}:{}),...(r.seed_dew?{seed_dew:r.seed_dew}:{})})+
+      ' · 武学书 +'+r.books+' · 经验珠 +'+r.orbs,
+    activities,escortReward,activityStatus,finishActivity,claimActivity,rewardItems,rewardText,grantReward};
 })();

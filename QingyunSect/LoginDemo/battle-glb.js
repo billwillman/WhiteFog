@@ -33,13 +33,44 @@ async function loadBattleGlb(source,gl){
     for(const child of model.nodes[index].children??[])walk(child,index);
   }
   for(const root of roots)walk(root,-1);
+  const indexOf=name=>model.nodes.findIndex(node=>node.name===name);
+  const mountIndex=indexOf('御剑坐骑');
+  const mountNodes=new Set();
+  for(const [index,parent] of order){
+    if(index===mountIndex||mountNodes.has(parent)||model.nodes[index].name==='chr_com_flt_lys_lod1')mountNodes.add(index);
+  }
+  function repairLegTranslations(node,times,values){
+    if(!/^Bip01 [LR] (Calf|Foot|Toe0)$/.test(node.name))return values;
+    const bind=node.translation??[0,0,0],valid=[];
+    for(let i=0;i<times.length;i++){
+      const j=i*3;
+      if(Math.hypot(values[j]-bind[0],values[j+1]-bind[1],values[j+2]-bind[2])<=1)valid.push(i);
+    }
+    if(valid.length===times.length)return values;
+    // A few baked leg translations contain corrupt keys. Keep neighboring motion.
+    const corrected=values.slice();
+    let next=0;
+    for(let i=0;i<times.length;i++){
+      if(i===valid[next]){next++;continue;}
+      const left=valid[next-1]??valid[next],right=valid[next]??left;
+      const span=times[right]-times[left],weight=span>0?(times[i]-times[left])/span:0;
+      for(let axis=0;axis<3;axis++){
+        const a=values[left*3+axis]??bind[axis],b=values[right*3+axis]??a;
+        corrected[i*3+axis]=a+(b-a)*weight;
+      }
+    }
+    return corrected;
+  }
+
   const clips=new Map(),animations=model.animations??[];
   for(const animation of animations){
     const tracks=animation.channels.map(channel=>{
       const sampler=animation.samplers[channel.sampler],{node,path}=channel.target;
       if(!['translation','rotation','scale'].includes(path)||!['LINEAR','STEP'].includes(sampler.interpolation??'LINEAR'))
         throw Error('角色 GLB 动作通道不受支持 '+animation.name);
-      return {node,path,times:accessor(sampler.input),values:accessor(sampler.output),step:sampler.interpolation==='STEP'};
+      const times=accessor(sampler.input),values=accessor(sampler.output);
+      return {node,path,times,values:mountIndex>=0&&path==='translation'?repairLegTranslations(model.nodes[node],times,values):values,
+        step:sampler.interpolation==='STEP'};
     });
     const duration=animation.extras?.duration??Math.max(...tracks.map(track=>track.times.at(-1)));
     const clip={name:animation.name,duration,tracks};
@@ -48,6 +79,21 @@ async function loadBattleGlb(source,gl){
   }
   const idle=model.extras?.idle??animations[0]?.name;
   if(!clips.has(idle))throw Error('角色 GLB 缺少待机动作');
+
+  const idleClip=clips.get(idle);
+  const pelvis=indexOf('Bip01 Pelvis'),donor=clips.get('chr_male_001@anqi_furong_23050');
+  const bodyIndex=indexOf('男角色001');
+  const feet=['Bip01 L Foot','Bip01 R Foot'].map(indexOf);
+  const contacts=[...feet,...['Bip01 L Toe0','Bip01 R Toe0'].map(indexOf)].filter(index=>index>=0);
+  const mounted=mountIndex>=0&&bodyIndex>=0&&feet.every(index=>index>=0);
+  if(donor&&pelvis>=0)for(const clip of new Set(clips.values())){
+    if(clip===idleClip||clip.tracks.some(track=>track.node===pelvis&&track.path==='rotation'))continue;
+    const keys=new Set(clip.tracks.map(track=>track.node+':'+track.path));
+    for(const track of donor.tracks){
+      if(!model.nodes[track.node].name?.startsWith('Bip01')||keys.has(track.node+':'+track.path))continue;
+      clip.tracks.push({...track,times:track.times.map(time=>time*clip.duration/donor.duration)});
+    }
+  }
 
   const palette=(model.skins??[]).map(skin=>({
     joints:skin.joints,
@@ -75,7 +121,7 @@ async function loadBattleGlb(source,gl){
       for(let i=0;i<uv.length;i+=2){uv[i]=Math.round(uvSource[i]*4096);uv[i+1]=Math.round((1-uvSource[i+1])*4096);}
       // The game renderer uses Unity's handedness. Restore its winding after reflecting X.
       for(let i=0;i<indices.length;i+=3)[indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
-      return {p:{...node.extras,cutoff:material.alphaCutoff??.01},nodeIndex,positions,posed:new Float32Array(positions.length),
+      return {p:{...node.extras,cutoff:material.alphaCutoff??.01},nodeIndex,isMount:mountNodes.has(nodeIndex),positions,posed:new Float32Array(positions.length),
         skin:node.skin!=null?palette[node.skin]:null,joints:attributes.JOINTS_0!=null?accessor(attributes.JOINTS_0):null,
         weights:attributes.WEIGHTS_0!=null?accessor(attributes.WEIGHTS_0):null,
         uv:buffer(gl,gl.ARRAY_BUFFER,uv),index:buffer(gl,gl.ELEMENT_ARRAY_BUFFER,indices),count:indices.length,
@@ -131,21 +177,94 @@ async function loadBattleGlb(source,gl){
     }
   }
 
-  let lastClip,lastAge,poseVersion=0;
-  function pose(clip,age){
-    if(lastClip===clip&&lastAge===age)return;
-    lastClip=clip;lastAge=age;poseVersion++;
-    for(const node of nodes){
-      node.translation.set(node.definition.translation??[0,0,0]);
-      node.rotation.set(node.definition.rotation??[0,0,0,1]);
-      node.scale.set(node.definition.scale??[1,1,1]);
+  const channels=['translation','rotation','scale'];
+  const defaults=[[0,0,0],[0,0,0,1],[1,1,1]];
+  const previous=nodes.map(()=>defaults.map(value=>new Float32Array(value.length)));
+  let lastSample,poseVersion=0,baseline;
+  function mixTrack(dst,from,w,rotation){
+    let a=1-w,b=w;
+    if(rotation){
+      const dot=from.reduce((sum,value,i)=>sum+value*dst[i],0);
+      const cosine=Math.min(1,Math.abs(dot));
+      if(cosine<.9995){
+        const angle=Math.acos(cosine),sin=Math.sin(angle);
+        a=Math.sin(a*angle)/sin;b=Math.sin(b*angle)/sin;
+      }
+      if(dot<0)b=-b;
     }
+    for(let i=0;i<dst.length;i++)dst[i]=a*from[i]+b*dst[i];
+    if(rotation){
+      const length=Math.hypot(...dst)||1;
+      for(let i=0;i<dst.length;i++)dst[i]/=length;
+    }
+  }
+  function applySample({clip,age,from,weight=1,time=age}){
+    if(from&&weight<1){
+      applySample(from);
+      nodes.forEach((node,n)=>channels.forEach((path,i)=>previous[n][i].set(node[path])));
+    }
+    for(const node of nodes)channels.forEach((path,i)=>node[path].set(node.definition[path]??defaults[i]));
+    if(clip!==idleClip)for(const track of idleClip.tracks)applyTrack(track,time%idleClip.duration||0);
     for(const track of clip.tracks)applyTrack(track,age);
+    if(from&&weight<1)nodes.forEach((node,n)=>channels.forEach((path,i)=>
+      mixTrack(node[path],previous[n][i],weight,path==='rotation')));
+  }
+  function updateWorld(){
     for(const [index,parent] of order){
       const node=nodes[index];
       if(node.definition.matrix)node.local.set(node.definition.matrix);else compose(node);
       if(parent===-1)node.world.set(node.local);else multiply(node.world,nodes[parent].world,node.local);
     }
+  }
+  const footCenter=axis=>(nodes[feet[0]].world[axis]+nodes[feet[1]].world[axis])/2;
+  const pelvisParent=order.find(([index])=>index===pelvis)?.[1];
+  const strideBones=[
+    ['Bip01 L Thigh',.44,0],['Bip01 R Thigh',.44,Math.PI],
+    ['Bip01 L Calf',.53,.9],['Bip01 R Calf',.53,Math.PI+.9],
+    ['Bip01 L UpperArm',-.23,0],['Bip01 R UpperArm',-.23,Math.PI]
+  ].map(([name,amplitude,offset])=>{
+    const index=indexOf(name);
+    return [index<0?indexOf(name.replace('Bip01','Bip001')):index,amplitude,offset];
+  }).filter(([index])=>index>=0);
+  function pose(clip,age,{from,weight,time=age,grounded=false,stridePhase=null}={}){
+    if(lastSample?.clip===clip&&lastSample.age===age&&lastSample.from===from&&lastSample.weight===weight&&lastSample.time===time&&lastSample.grounded===grounded&&lastSample.stridePhase===stridePhase)return;
+    lastSample={clip,age,from,weight,time,grounded,stridePhase};poseVersion++;
+    applySample(lastSample);
+    if(grounded&&stridePhase!==null){
+      for(const [index,amplitude,offset] of strideBones){
+        const rotation=nodes[index].rotation,[x,y,z,w]=rotation;
+        const cycle=Math.sin(stridePhase+offset);
+        const swing=model.nodes[index].name.endsWith('Calf')?Math.max(0,cycle):cycle;
+        const angle=swing*amplitude/2,c=Math.cos(angle),s=Math.sin(angle);
+        rotation.set([x*c+y*s,y*c-x*s,z*c+w*s,w*c-z*s]);
+      }
+    }
+    updateWorld();
+    if(!mounted)return;
+    const mount=nodes[mountIndex],y=Math.min(...contacts.map(index=>nodes[index].world[13]));
+    baseline??={y,x:footCenter(12),z:footCenter(14)};
+    if(grounded){
+      nodes[bodyIndex].translation[1]-=baseline.y;
+      if(stridePhase!==null){
+        nodes[bodyIndex].translation[1]+=Math.max(0,baseline.y-y);
+        if(pelvisParent>=0){
+          const m=nodes[pelvisParent].world,bounce=.035*Math.sin(stridePhase)**2;
+          for(let i=0;i<3;i++)nodes[pelvis].translation[i]+=bounce*m[i*4+1];
+        }
+      }
+      updateWorld();
+      return;
+    }
+    const lift=Math.max(0,-.04-y);
+    nodes[bodyIndex].translation[1]+=lift;
+    const x=footCenter(12)-baseline.x,z=footCenter(14)-baseline.z;
+    mount.translation[0]+=x;mount.translation[2]+=z;
+    mount.translation[1]+=y+lift-baseline.y-.028+.02*Math.sin(time*2.6);
+    const roll=Math.max(-.06,Math.min(.06,-x*.10))+.012*Math.sin(time*2.2);
+    const pitch=Math.max(-.04,Math.min(.04,z*.08));
+    const sr=Math.sin(roll/2),cr=Math.cos(roll/2),sp=Math.sin(pitch/2),cp=Math.cos(pitch/2);
+    mount.rotation.set([sp*cr,-sp*sr,cp*sr,cp*cr]);
+    updateWorld();
   }
 
   function vertices(part){
@@ -180,9 +299,9 @@ async function loadBattleGlb(source,gl){
   }
 
   const anchorIndices=model.extras?.anchors??{};
-  function anchor(name,clip,age){
+  function anchor(name,clip,age,options){
     if(!Object.hasOwn(anchorIndices,name))return null;
-    pose(clip,age);
+    pose(clip,age,options);
     const m=nodes[anchorIndices[name]].world;
     return {x:-m[12],y:m[13],z:m[14]};
   }
