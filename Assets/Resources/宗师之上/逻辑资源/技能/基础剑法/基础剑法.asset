@@ -1402,7 +1402,13 @@ MonoBehaviour:
   castSeconds: 0
   sourceId: 21020
   sourceVersion: 1.3.0
-  castMotion: {fileID: 7400000, guid: 21644ad213eaf8b478c839072e7c14d2, type: 2}
+  castMotionBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u57FA\u7840\u5251\u6CD5/\u52A8\u4F5C/chr_male_001@jian_jichu_21020.anim"
+    guid: 21644ad213eaf8b478c839072e7c14d2
+    clipLength: 1.5000001
+    isLooping: 0
+    frameRate: 30
+  legacyCastMotion: {fileID: 0}
   castEffectBinding:
     path: 
     guid: 
@@ -2478,7 +2484,13 @@ MonoBehaviour:
         source: 0
         layer: Base Layer
         state: chr_male_001@jian_jichu_21020
-        clip: {fileID: 7400000, guid: 21644ad213eaf8b478c839072e7c14d2, type: 2}
+        clipBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u57FA\u7840\u5251\u6CD5/\u52A8\u4F5C/chr_male_001@jian_jichu_21020.anim"
+          guid: 21644ad213eaf8b478c839072e7c14d2
+          clipLength: 1.5000001
+          isLooping: 0
+          frameRate: 30
+        legacyClip: {fileID: 0}
         transitionSeconds: 0.033333335
     - rid: 6312275967726845952
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}

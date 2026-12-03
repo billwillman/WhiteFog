@@ -70,7 +70,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   function setChallengeLabel(text='挑战下一关'){
     challenge.lastChild.nodeValue=text;
   }
-  async function finishRealm({safe,kept,lost,grand}){
+  async function finishRealm({safe,kept,lost,grand,retention}){
     if(victory)return;
     victory=true;feedback.hidden=speedButton.hidden=controls.hidden=true;board.close();
     scene.classList.add('settled');
@@ -81,13 +81,18 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     returnButton.disabled=true;
     const summary=document.createElement('p');
     summary.className='realm-receipt-summary';
-    summary.textContent=safe?(grand?'镇渊秘藏 · 全数带出':'行囊全数带出'):'遗失 60% · 保底抢回 40%';
+    const pct=Math.round((retention??0.4)*100);
+    summary.textContent=safe?(grand?'镇渊秘藏 · 全数带出':'行囊全数带出'):'遗失 '+(100-pct)+'% · 保底抢回 '+pct+'%';
     function section(title,bag){
       const block=document.createElement('section'),heading=document.createElement('h3'),list=document.createElement('ul');
       heading.textContent=title;
       const rows=realmLootRows(bag);
-      for(const {name,quality} of rows.length?rows:[{name:'无'}]){
-        const li=document.createElement('li');li.textContent=name;
+      for(const {name,quality,icon,countText} of rows.length?rows:[{name:'无'}]){
+        const li=document.createElement('li'),caption=document.createElement('span');
+        if(icon){
+          const image=document.createElement('img');image.src=icon;image.alt='';li.append(image);
+        }
+        caption.textContent=name+(countText?' '+countText:'');li.append(caption);
         if(quality)li.dataset.quality=quality;
         list.append(li);
       }
@@ -96,14 +101,14 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     try{
       await saveRealm({...kept,token:realmToken});
       if(version!==requestVersion)return;
-      realmReceipt.replaceChildren(summary,section(safe?'带出行囊':'抢回四成',kept));
+      realmReceipt.replaceChildren(summary,section(safe?'带出行囊':'抢回行囊（'+pct+'%）',kept));
       if(!safe)realmReceipt.append(section('遗落雷窟',lost));
     }catch(error){
       if(version!==requestVersion)return;
       realmReceipt.textContent='行囊登记失败 · '+error.message;
       const retry=document.createElement('button');
       retry.type='button';retry.textContent='重试登记';
-      retry.onclick=()=>{victory=false;finishRealm({safe,kept,lost,grand});};
+      retry.onclick=()=>{victory=false;finishRealm({safe,kept,lost,grand,retention});};
       realmReceipt.append(retry);
       retry.focus({preventScroll:true});return;
     }
@@ -263,8 +268,14 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
         }
         if(mode&&data.data.kind==='battleEnd')finishBattle(data.data.winner==='player');
         if(mode==='thunderGlen'&&data.data.kind==='realmPhase'){
-          realmCombat=data.data.combat;
-          if(realmCombat){active=null;cooldowns.clear();nextAutoPoll=age+.25;}
+          realmCombat=Boolean(data.data.combat);
+          scene.dataset.realmCombat=String(realmCombat);
+          for(const id of ['battle-bar','battle-bag-toggle','battle-speed'])byId(id).inert=!realmCombat;
+          if(!realmCombat)board.close();
+          if(realmCombat){
+            if(editable())board.open(battleBag,learnedArts,false);
+            active=null;cooldowns.clear();nextAutoPoll=age+.25;
+          }
         }
         if(mode==='thunderGlen'&&data.data.kind==='realmEnd'&&!victory){
           finishRealm(data.data);
@@ -365,6 +376,8 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     raf=requestAnimationFrame(tick);
   }
   function stop(){
+    delete scene.dataset.realmCombat;
+    for(const id of ['battle-bar','battle-bag-toggle','battle-speed'])byId(id).inert=false;
     realmCombat=false;realmToken=null;saveRealm=null;
     challenge.hidden=true;challenge.onclick=null;
     board.close();
@@ -402,6 +415,10 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     });
   }
   function show(which,skillKey,{onResult:settle,farm,returnLabel}={}){
+    realmCombat=false;
+    if(which==='thunderGlen')scene.dataset.realmCombat='false';
+    else delete scene.dataset.realmCombat;
+    for(const id of ['battle-bar','battle-bag-toggle','battle-speed'])byId(id).inert=which==='thunderGlen';
     onResult=settle;
     scene.insertBefore(challenge,result);
     setChallengeLabel();
@@ -428,7 +445,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     result.hidden=label.hidden=true;scene.hidden=false;
     scene.querySelector('.court-chapter small').textContent=party?.heading??'功法试放';
     scene.querySelector('.court-chapter strong').textContent=party?.title??(single?single.name:'剑修与独臂木侠');
-    showSlots();if(editable())board.open(battleBag,learnedArts,party.endless||mode==='ferry'||mode==='rearCart');else board.close();
+    showSlots();if(editable()&&(which!=='thunderGlen'||realmCombat))board.open(battleBag,learnedArts,party.endless||mode==='ferry'||mode==='rearCart');else board.close();
   }
   function stage(){
     return new Promise((resolve,reject)=>{

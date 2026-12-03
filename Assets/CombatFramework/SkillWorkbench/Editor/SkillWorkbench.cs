@@ -690,6 +690,8 @@ namespace SoftKitty
 
         private string TimelineEventDetail(Root root, Action action)
         {
+            if (SkillMotion.UsesBinding(action) && MotionTimeline(action) is SkillMotionTimeline motionTiming && motionTiming.bands.Count > 0)
+                return $"　·　{motionTiming.bands[0].name} · {TimingLabel(motionTiming)}";
             if (action.ClassName == "PlaySound" && SkillAudioClipField.TimelineInfo(action, out var audioName, out var audioSeconds))
                 return $"　·　{audioName} · {audioSeconds:0.00} 秒";
             if (action.ClassName == "OriginalSkillVisual" && SkillPrefabField.TimelineInfo(action, graph, out var vfxName, out var vfxSeconds))

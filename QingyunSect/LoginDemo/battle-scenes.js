@@ -287,35 +287,26 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=fa
         translucent(()=>draw(glow([.26,.82,.47]).plume,at));
       }
     }
-    const veins=new Mesh();
-    for(let i=0;i<19;i++){
-      const x=(random(i+221)-.5)*13,z=(random(i+411)-.5)*13;
-      for(let j=0;j<3;j++){
-        const a=[x+j*.35,.019,z+Math.sin(i+j)*.33],b=[x+(j+1)*.35,.019,z+Math.sin(i+j+1)*.33];
-        veins.quad(a,add(a,[0,0,.033]),add(b,[0,0,.033]),b,i%3?cyan:palette.violet);
-      }
-    }
-    const cracks=veins.upload();
-    function chamber([x,z],time,threat){
+    function chamber([x,z]){
       draw(dais,[x,-.006,z],0,0,.20,.44);
-      draw(cracks,[x,0,z],0,0,.09+threat*.009+.13*Math.sin(time*(2+threat*.037)));
-      for(const side of [-1,1])for(let i=0;i<4;i++){
-        const edge=x+side*(5.1+random(i+32)*1.13),depth=z-6+i*4.2;
-        draw(cliff,[edge,-.53,depth],0,0,.05,.23+random(i)*.07,side*i*.79);
-        draw(rock,[edge-side*.58,-.27,depth+1.27],0,0,.02,.11+random(i+19)*.07,i);
-        draw(crystal,[edge-side*.94,-.04,depth+1.55],0,0,.38+random(i)*.34,.63+random(i)*.32);
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const edge=x+side*(6.15+random(i+32)*.85),depth=z-2.2+i*3.4;
+        draw(cliff,[edge,-.53,depth],0,0,.05,.16+random(i)*.045,side*i*.79);
+        draw(rock,[edge-side*.75,-.27,depth+.9],0,0,.02,.11+random(i+19)*.07,i);
+        draw(crystal,[edge-side*1.15,-.04,depth+1.1],0,0,.38+random(i)*.34,.63+random(i)*.32);
       }
     }
     return (time,_,realm)=>{
       const [x,z]=realm.view;
       draw(ground,[x,0,z]);draw(terrain,[x,-.47,z],0,0,.10);
-      chamber(realm.center,time,realm.threat??0);
-      if(realm.phase==='moving')chamber([realm.chamber.x,realm.chamber.z],time,realm.threat);
-      else if(realm.previous)chamber(realm.previous.center,time,realm.threat);
-      if(realm.phase==='moving'&&realm.previous&&realm.travelProgress<=.72){
-        gates(realm.previous.forks,realm.previous.center,time);
-        props(realm.previous.room,realm.previous.center,time,realm.previous.chestOpened);
-      }
+      if(realm.phase==='moving'){
+        chamber([realm.chamber.x,realm.chamber.z+3.5]);
+        if(realm.previous&&realm.travelProgress<=.78){
+          chamber(realm.previous.center);
+          gates(realm.previous.forks,realm.previous.center,time);
+          props(realm.previous.room,realm.previous.center,time,realm.previous.chestOpened);
+        }
+      }else chamber(realm.center);
       gates(realm.forks,realm.center,time);
       if(realm.phase!=='moving')props(realm.phase==='guardian'?'guardian':realm.room,realm.center,time,realm.chestOpened);
     };
@@ -460,7 +451,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,diorama=fa
   return (matrix,time,scroll,actors,realm)=>{
     gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.depthFunc(gl.LESS);gl.useProgram(program);
     gl.uniformMatrix4fv(loc.clipFromWorld,false,matrix);gl.uniform1f(loc.mist,road?1:0);gl.uniform1i(loc.tex,0);
-    gl.uniform3fv(loc.cavernTint,cavern?[[.91,.97,1.12],[.99,.85,1.21],[.77,1.04,1.15]][realm.floor]:[1,1,1]);
+    gl.uniform3fv(loc.cavernTint,cavern?[[.74,.80,.90],[.80,.71,.92],[.66,.82,.90]][realm.floor]:[1,1,1]);
     render(time,scroll,realm);
     translucent(()=>{
       for(const actor of actors)draw(shadow,[actor.position[0],0,actor.position[2]]);

@@ -1593,7 +1593,13 @@ MonoBehaviour:
   castSeconds: 0
   sourceId: 22030
   sourceVersion: 1.3.0
-  castMotion: {fileID: 7400000, guid: 404b7e335cc2f2b46a53d703dfe0faf9, type: 2}
+  castMotionBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u767D\u8679\u5251/\u52A8\u4F5C/chr_male_001@jian_baihong_22030.anim"
+    guid: 404b7e335cc2f2b46a53d703dfe0faf9
+    clipLength: 1.5000001
+    isLooping: 0
+    frameRate: 30
+  legacyCastMotion: {fileID: 0}
   castEffectBinding:
     path: 
     guid: 
@@ -1627,7 +1633,13 @@ MonoBehaviour:
         source: 0
         layer: Base Layer
         state: chr_male_001@jian_baihong_22030
-        clip: {fileID: 7400000, guid: 404b7e335cc2f2b46a53d703dfe0faf9, type: 2}
+        clipBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u767D\u8679\u5251/\u52A8\u4F5C/chr_male_001@jian_baihong_22030.anim"
+          guid: 404b7e335cc2f2b46a53d703dfe0faf9
+          clipLength: 1.5000001
+          isLooping: 0
+          frameRate: 30
+        legacyClip: {fileID: 0}
         transitionSeconds: 0.04
     - rid: 6312275972608229378
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}

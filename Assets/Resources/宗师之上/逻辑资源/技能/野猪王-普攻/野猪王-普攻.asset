@@ -1121,7 +1121,13 @@ MonoBehaviour:
   castSeconds: 0
   sourceId: 201010
   sourceVersion: 1.3.0
-  castMotion: {fileID: 7400000, guid: c321ecc9901e2634eb01cbfb9b8afc4f, type: 2}
+  castMotionBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u52A8\u4F5C/jy_yezhuwang001@attack01_201010.anim"
+    guid: c321ecc9901e2634eb01cbfb9b8afc4f
+    clipLength: 1.3333334
+    isLooping: 0
+    frameRate: 30
+  legacyCastMotion: {fileID: 0}
   castEffectBinding:
     path: 
     guid: 
@@ -2122,7 +2128,13 @@ MonoBehaviour:
         source: 1
         layer: Base Layer
         state: 
-        clip: {fileID: 7400000, guid: c321ecc9901e2634eb01cbfb9b8afc4f, type: 2}
+        clipBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u52A8\u4F5C/jy_yezhuwang001@attack01_201010.anim"
+          guid: c321ecc9901e2634eb01cbfb9b8afc4f
+          clipLength: 1.3333334
+          isLooping: 0
+          frameRate: 30
+        legacyClip: {fileID: 0}
         transitionSeconds: 0.04
     - rid: 6312276053779021836
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}

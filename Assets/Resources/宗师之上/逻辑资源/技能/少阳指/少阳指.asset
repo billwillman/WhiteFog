@@ -1276,7 +1276,13 @@ MonoBehaviour:
   castSeconds: 2.95
   sourceId: 22020
   sourceVersion: 1.3.0
-  castMotion: {fileID: 7400000, guid: 9a31b2c4785f60c4e8e65a9adac26e0a, type: 2}
+  castMotionBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5C11\u9633\u6307/\u52A8\u4F5C/chr_male_001@zhi_shaoyang_22020.anim"
+    guid: 9a31b2c4785f60c4e8e65a9adac26e0a
+    clipLength: 1.5
+    isLooping: 0
+    frameRate: 30
+  legacyCastMotion: {fileID: 0}
   castEffectBinding:
     path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5C11\u9633\u6307/\u7279\u6548/Chunyangzhi_shifa.prefab"
     guid: 6c535c870212fcd41ba021ae6f7c6b50
@@ -2352,7 +2358,13 @@ MonoBehaviour:
         source: 1
         layer: Base Layer
         state: chr_male_001@zhi_shaoyang_22020
-        clip: {fileID: 7400000, guid: 9a31b2c4785f60c4e8e65a9adac26e0a, type: 2}
+        clipBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5C11\u9633\u6307/\u52A8\u4F5C/chr_male_001@zhi_shaoyang_22020.anim"
+          guid: 9a31b2c4785f60c4e8e65a9adac26e0a
+          clipLength: 1.5
+          isLooping: 0
+          frameRate: 30
+        legacyClip: {fileID: 0}
         transitionSeconds: 0.033333335
     - rid: 6312275967726845952
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}

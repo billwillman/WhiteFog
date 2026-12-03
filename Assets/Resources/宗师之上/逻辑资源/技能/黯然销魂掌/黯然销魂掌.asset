@@ -1400,7 +1400,13 @@ MonoBehaviour:
   castSeconds: 0
   sourceId: 102413
   sourceVersion: 1.3.0
-  castMotion: {fileID: 7400000, guid: 00f901ea8800594479c46547979fa559, type: 2}
+  castMotionBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u52A8\u4F5C/boss_dubi@skill03_102413.anim"
+    guid: 00f901ea8800594479c46547979fa559
+    clipLength: 3.766667
+    isLooping: 0
+    frameRate: 30
+  legacyCastMotion: {fileID: 0}
   castEffectBinding:
     path: 
     guid: 
@@ -2765,7 +2771,13 @@ MonoBehaviour:
         source: 0
         layer: Base Layer
         state: boss_dubi@skill03_102413
-        clip: {fileID: 7400000, guid: 00f901ea8800594479c46547979fa559, type: 2}
+        clipBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u52A8\u4F5C/boss_dubi@skill03_102413.anim"
+          guid: 00f901ea8800594479c46547979fa559
+          clipLength: 3.766667
+          isLooping: 0
+          frameRate: 30
+        legacyClip: {fileID: 0}
         transitionSeconds: 0.04
     - rid: 6312275972608229406
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}

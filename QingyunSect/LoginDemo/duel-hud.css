@@ -84,13 +84,21 @@
 #battle-entry[data-encounter="thunderGlen"] #battle-result h2::after{display:none}
 .realm-receipt{
   position:absolute;inset:22% 7% auto;max-height:62%;overflow:auto;padding:13px;text-align:left;
-  color:var(--realm-ink);background:var(--realm-panel);border:1px solid var(--realm-line);border-radius:9px;
+  color:var(--realm-ink);border:1px solid #d5af6b;border-radius:4px 16px 4px 16px;
+  background:radial-gradient(ellipse at 50% 0%,#ebbc6c29,transparent 68%),
+    linear-gradient(180deg,#211814eb,#130e0df5),url("ui-art/stage-brocade.jpg") center/cover;
+  box-shadow:inset 0 0 0 3px #181210,inset 0 0 0 4px #d8b26c57,0 14px 36px #060403c2;
 }
 .realm-receipt[hidden]{display:none}
 #battle-result .realm-receipt-summary{margin:0 0 12px;color:#ecd097;text-align:center;font-weight:600}
 .realm-receipt h3{margin:9px 0 5px;padding-bottom:4px;border-bottom:1px solid #c8a25d64;font:600 16px var(--realm-heading);color:#efd5a2}
 .realm-receipt ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 9px;list-style:none;margin:0 0 10px;padding:0;font-size:12px}
-.realm-receipt li{padding:4px 6px;background:#bd92541c;border-radius:3px;overflow-wrap:anywhere}
+.realm-receipt li{
+  display:flex;align-items:center;gap:5px;padding:4px 6px;background:linear-gradient(#303630,#1e2624);
+  border:1px solid #c8a25d52;border-radius:3px 8px 3px 8px;overflow-wrap:anywhere;
+}
+.realm-receipt li img{flex:none;width:25px;height:25px;object-fit:contain;filter:drop-shadow(0 0 4px #cfad5f66)}
+.realm-receipt button:focus-visible{outline:none;box-shadow:0 0 0 1px #ffe6a6,0 0 12px #f2c16673}
 .realm-receipt [data-quality="3"]{color:#85d3ff}
 .realm-receipt [data-quality="4"]{color:#dab3ff}
 .realm-receipt [data-quality="5"]{color:#ffd99b}
@@ -244,3 +252,15 @@ body.diorama-mode main{width:100%;max-width:none;height:100dvh}
 .diorama-mode :is(#battle-transition,#battle-bar,#battle-controls,#battle-result,#log,#battle-map,#skill-name,#duel-damage,#battle-bag-toggle,#battle-speed,#escort-progress,#training-cue,.duel-head,main>header,main>footer){display:none!important}
 .diorama-mode.failed main>footer{display:grid!important}
 .diorama-mode .world-cast-tip{font-size:clamp(11px,3vw,17px)}
+
+#battle-entry[data-encounter="thunderGlen"] :is(#battle-bar,#battle-bag-toggle,#battle-speed){
+  transition:opacity .24s ease,transform .24s ease;
+}
+#battle-entry[data-encounter="thunderGlen"][data-realm-combat="false"] :is(#battle-bar,#battle-bag-toggle,#battle-speed){
+  opacity:0;pointer-events:none;transform:translateY(12px);
+}
+#battle-entry[data-encounter="thunderGlen"][data-realm-combat="false"] #battle-speed{transform:translateY(-8px)}
+#battle-entry[data-encounter="thunderGlen"][data-realm-combat="false"] #battle-books{display:none!important}
+@media(prefers-reduced-motion:reduce){
+  #battle-entry[data-encounter="thunderGlen"] :is(#battle-bar,#battle-bag-toggle,#battle-speed){transition:none}
+}

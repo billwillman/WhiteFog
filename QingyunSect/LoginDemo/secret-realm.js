@@ -4,43 +4,59 @@ const realmFloors=[
   {name:'镇渊底窟',rooms:5,mult:2.6}
 ];
 const realmGearSlots=['weapon','armor','ring','helm','boots','pendant'];
+const realmArt=name=>'ui-art/'+name+'.png';
 const realmRooms={
-  peachTree:['千年灵桃树','绯霞暗香','恢复三成半气血，或采收灵种','#f396b3'],
-  jadeSpring:['寒髓滴露池','青玉阵光','恢复四分之一气血，净化一项负面效果','#7ce8df'],
-  treasure:['古修遗匣 · 雷脉晶簇','金芒微露','收取材料与灵种，有机会获得整件奇珍','#f3cb84'],
-  cursedChest:['噬血古铜匣','金芒微露','以蚀脉瘴为代价换取高阶奇珍','#f3cb84'],
-  combat:['妖兽石室','紫电低鸣','迎战镇守石室的妖兽','#c09afa'],
-  hazard:['阴雷瘴窟','幽绿暗涌','触发阴雷，拾取伴生矿石','#9adfb0'],
-  relic:['古修奇物秘坛','古意苍茫','从三件古修奇物中择一','#a0bfff'],
-  earlyExtract:['残破归宗阵','青玉阵光','可将行囊全数带回宗门','#7ce8df'],
-  boss:['守层首领','紫电低鸣','击败首领以开启归宗阵','#d6a9ff']
+  peachTree:['千年灵桃树','绯霞暗香','灵植奇遇 · 仙桃凝露','#f396b3',realmArt('herb-crimson')],
+  jadeSpring:['寒髓滴露池','青玉阵光','灵泉奇遇 · 净瘴镇雷','#7ce8df',realmArt('mat-marrow')],
+  treasure:['古修遗匣 · 雷脉晶簇','金芒微露','秘藏奇遇 · 古修遗宝','#f3cb84',realmArt('idle-chest')],
+  cursedChest:['噬血古铜匣','凶煞金芒','凶匣奇遇 · 蚀脉换宝','#f59e6c',realmArt('idle-chest')],
+  combat:['妖兽石室','紫电低鸣','迎战镇守石室的妖兽','#c09afa',realmArt('diorama-stele')],
+  hazard:['阴雷瘴窟','幽绿暗涌','险境奇遇 · 伴生雷矿','#9adfb0',realmArt('diorama-crystal')],
+  relic:['古修奇物秘坛','古意苍茫','古坛奇遇 · 秘宝择一','#a0bfff',realmArt('fengshui-compass')],
+  earlyExtract:['残破归宗阵','青玉阵光','古阵奇遇 · 携宝归宗','#7ce8df',realmArt('compose-array')],
+  boss:['守层首领','紫电低鸣','击败首领开启归宗阵','#d6a9ff',realmArt('compose-array')]
 };
 
 const MAX_BAG_SLOTS=8;
 const realmRelics={
-  thunderBox:['雷殛剑匣','紫电奇物','每施放 2 次武学召落雷，造成 45% 攻击雷伤，每层追加同等伤害。'],
-  woodJade:['青木长生佩','生机奇物','进入新石室恢复 8% 最大气血，灵桃与寒髓治疗量 +40%。'],
-  greedOrder:['贪狼夺宝令','凶煞奇物','每满 20 点雷威，武学伤害 +12%。开启古匣另得云髓与玄铁各一份。'],
-  turtleArmor:['玄龟镇岳甲','镇守奇物','开战获得 35% 最大气血护盾。本趟首次致命伤免死并恢复 25% 气血。'],
-  skyEye:['破妄天眼轮','洞彻奇物','看穿随后三处岔路，免疫阴雷瘴窟伤害和减益，并多获星纹石 ×2。'],
-  windBoots:['归元疾风靴','神行奇物','武学冷却 −20%。强遁或战败时保留 65% 浮财。']
+  thunderBox:['雷殛剑匣','紫电奇物','每施放 2 次武学召落雷，造成 45% 攻击雷伤，每层追加同等伤害。',realmArt('diorama-stele')],
+  woodJade:['青木长生佩','生机奇物','进入新石室恢复 8% 最大气血，灵桃与寒髓治疗量 +40%。',realmArt('gear-pendant')],
+  greedOrder:['贪狼夺宝令','凶煞奇物','每满 20 点雷威，武学伤害 +12%。开启古匣另得云髓与玄铁各一份。',realmArt('mat-ticket')],
+  turtleArmor:['玄龟镇岳甲','镇守奇物','开战获得 35% 最大气血护盾。本趟首次致命伤免死并恢复 25% 气血。',realmArt('gear-armor')],
+  skyEye:['破妄天眼轮','洞彻奇物','看穿随后三处岔路，免疫阴雷瘴窟伤害和减益，并多获星纹石 ×2。',realmArt('fengshui-compass')],
+  windBoots:['归元疾风靴','神行奇物','武学冷却 −20%。强遁或战败时保留 65% 浮财。',realmArt('gear-boots')]
 };
 function realmThreat(threat){
-  if(threat>=70)return {name:'天劫沸腾',materials:1.5,rare:2.2,enemy:1.38,color:'#ff6b6b'};
-  if(threat>=35)return {name:'雷动',materials:1.25,rare:1.45,enemy:1.18,color:'#c084fc'};
-  return {name:'幽寂',materials:1,rare:1,enemy:1,color:'#7ec8e3'};
+  if(threat>=70)return {name:'天劫',materials:1.5,rare:2.2,enemy:1.38,color:'#ff8b7b'};
+  if(threat>=35)return {name:'雷动',materials:1.25,rare:1.45,enemy:1.18,color:'#d4a5ff'};
+  return {name:'幽寂',materials:1,rare:1,enemy:1,color:'#8fd8ee'};
 }
 
+const realmStackArt={
+  marrow:'mat-marrow',iron:'mat-iron',starstone:'mat-starstone',sand:'mat-sand',
+  seed_dew:'herb-sprout',seed_crimson:'herb-crimson',seed_lotus:'herb-lotus',
+  seed_moon:'herb-lotus',seed_zhi:'seed-rare'
+};
+const realmGearArt={
+  armor:'gear-armor',boots:'gear-boots',pendant:'gear-pendant',weapon:'diorama-stele',
+  ring:'compose-array',helm:'fengshui-compass'
+};
+function realmLootIcon(item){
+  if(typeof item==='string')return realmArt(realmStackArt[item]||'mat-books');
+  if(item.kind==='book')return skillRules?.bookIcon?.(item.id)||realmArt('mat-books');
+  if(item.kind==='orb')return realmArt('mat-orb');
+  return realmArt(realmGearArt[item.slot]||'forge-anvil');
+}
 function realmLootRows(bag){
   return [
-    ...Object.entries(bag.stacks).map(([key,n])=>({key,type:key.startsWith('seed_')?'灵种':'材料',quality:key==='seed_zhi'?5:undefined,name:trainingRules.rewardName(trainingRules.realmRewardKey(key))+' ×'+n})),
-    ...bag.items.map((item,index)=>({index,type:{gear:'装备',book:'秘籍',orb:'经验珠'}[item.kind],quality:item.quality??skillRules.books.get(item.id)?.quality,name:
+    ...Object.entries(bag.stacks).map(([key,n])=>({key,type:key.startsWith('seed_')?'灵种':'材料',quality:key==='seed_zhi'?5:undefined,name:trainingRules.rewardName(trainingRules.realmRewardKey(key)),icon:realmLootIcon(key),countText:'×'+n})),
+    ...bag.items.map((item,index)=>({index,icon:realmLootIcon(item),countText:'',type:{gear:'装备',book:'秘籍',orb:'经验珠'}[item.kind],quality:item.quality??skillRules.books.get(item.id)?.quality,name:
       item.kind==='gear'?trainingRules.gearQuality[item.quality]+trainingRules.gearSlots[item.slot].name+' · '+trainingRules.gearSlots[item.slot].label:
       item.kind==='book'?'武学书 · '+skillRules.books.get(item.id)?.name:
       ['', '一品','二品','三品','四品','五品'][item.quality]+'武学经验珠'}))
   ];
 }
-function realmLootText(bag){return realmLootRows(bag).map(row=>row.name).join('、')||'无';}
+function realmLootText(bag){return realmLootRows(bag).map(({name,countText})=>name+(countText?' '+countText:'')).join('、')||'无';}
 
 function splitRealmLoot(bag,safe,retention=.4){
   if(safe)return {kept:bag,lost:{stacks:{},items:[]}};
@@ -75,13 +91,21 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
     const node=element('button',cls,label);node.type='button';node.onclick=action;return node;
   };
   const toggleBag=()=>{if(status.phase!=='done')drawer.hidden=!drawer.hidden;};
-  const contents=button('乾坤袋 · 0/8 槽',toggleBag,'realm-bag'),summary=element('div','realm-location');
+  const illustration=(src,cls='')=>{
+    const img=element('img',cls);img.src=src;img.alt='';return img;
+  };
+  const contents=button('',toggleBag,'realm-bag'),bagCount=element('span','realm-bag-count');
   contents.setAttribute('aria-keyshortcuts','K');
-  const threatMeter=element('div','realm-threat'),threatLabel=element('span','realm-threat-label');
-  const threatFill=element('progress','realm-threat-fill');
-  threatFill.max=100;threatFill.setAttribute('aria-label','雷威惊扰度');
-  threatMeter.append(threatLabel,threatFill);
-  summary.append(position,hp);hud.append(summary,contents,threatMeter,effects);
+  contents.append(illustration(realmArt('seed-pouch')),bagCount,element('small','realm-bag-title','乾坤袋'));
+  const location=element('div','realm-location-row'),steps=element('span','realm-steps');
+  steps.setAttribute('role','img');
+  location.append(position,steps);
+  const vitals=element('div','realm-vitals-row'),hpBar=element('div','realm-hp-bar');
+  const hpTrack=element('span','realm-hp-track');
+  const threatMeter=element('div','realm-threat-pill'),threatLabel=element('span','realm-threat-label');
+  threatMeter.append(threatLabel);
+  hpBar.append(element('span','','气血'),hpTrack,hp);
+  vitals.append(hpBar,threatMeter);hud.append(location,vitals,effects);
   const tag=button('',()=>tagAction?.(),'realm-prop-tag'),jackpot=element('output','realm-jackpot');
   const swap=element('dialog','realm-confirm realm-swap');
   const retreatText=element('p');
@@ -90,8 +114,11 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
   drawer.append(element('h2','','乾坤袋'),button('收起',toggleBag,'realm-close'),list,
     element('p','','踏归宗阵可带回全部浮财。'));
   dialog.append(element('h2','','强遁出窟'),retreatText,
-    button('继续探索',()=>dialog.close()),button('确认强退',()=>settle(false),'realm-primary'));
-  ui.append(hud,choices,drawer,notice,tag,jackpot,dialog,swap);document.body.append(ui);
+    button('关闭',()=>dialog.close(),'realm-close'));
+  const retreatActions=element('div','realm-actions');
+  retreatActions.append(button('继续探索',()=>dialog.close()),button('确认强退',()=>settle(false),'realm-danger'));
+  dialog.append(retreatActions);
+  ui.append(hud,contents,choices,drawer,notice,tag,jackpot,dialog,swap);document.body.append(ui);
   drawer.hidden=ui.hidden=true;
   document.addEventListener('keydown',event=>{
     if(!event.repeat&&event.key.toLowerCase()==='k')toggleBag();
@@ -102,24 +129,33 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
   const pick=list=>list[Math.floor(Math.random()*list.length)];
   function changeThreat(delta){status.threat=Math.max(0,Math.min(100,status.threat+delta));}
   function slotContent(node,row){
-    if(!row){node.textContent='空槽';node.dataset.empty='';return node;}
+    if(!row){
+      node.dataset.empty='';
+      node.append(element('span','slot-empty-mark','◇'),element('small','','空槽'));
+      return node;
+    }
     if(row.quality)node.dataset.quality=row.quality;
-    node.append(element('small','',row.type),element('span','',row.name));
+    node.append(illustration(row.icon,'slot-icon'),element('span','',row.name),element('small','',row.type));
+    if(row.countText)node.append(element('b','slot-qty',row.countText));
     return node;
   }
   function refreshBag(){
     const rows=realmLootRows(bag);
-    contents.textContent='乾坤袋 · '+rows.length+'/'+MAX_BAG_SLOTS+' 槽';
+    bagCount.textContent=rows.length+'/'+MAX_BAG_SLOTS;
+    contents.setAttribute('aria-label','乾坤袋 · '+bagCount.textContent+' 槽');
     list.replaceChildren(...Array.from({length:MAX_BAG_SLOTS},(_,i)=>slotContent(element('li',''),rows[i])));
   }
   function flyToBag(row){
-    const rect=ui.getBoundingClientRect(),target=contents.getBoundingClientRect();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const rect=ui.getBoundingClientRect(),target=contents.querySelector('img').getBoundingClientRect();
     const [x,y]=project([status.center[0],1.2,status.center[1]+2.5]);
-    const startX=rect.width*(Math.abs(x)<=1?(1+x)/2:.5);
-    const startY=rect.height*(Math.abs(y)<=1?(1-y)/2:.44);
+    const origin=tag.hidden?null:tag.getBoundingClientRect();
+    const startX=origin?origin.left+origin.width/2-rect.left:rect.width*(Math.abs(x)<=1?(1+x)/2:.5);
+    const startY=origin?origin.top+origin.height/2-rect.top:rect.height*(Math.abs(y)<=1?(1-y)/2:.44);
     const dx=target.left+target.width/2-rect.left-startX,dy=target.top+target.height/2-rect.top-startY;
     for(let i=0;i<5;i++){
-      const chip=element('span','realm-loot-chip',i===2?row.type:'✦');
+      const chip=element('span','realm-loot-chip',i===2?'':'✦');
+      if(i===2)chip.append(illustration(row.icon));
       chip.style.left=startX+'px';chip.style.top=startY+'px';
       ui.append(chip);
       const arc=(i-2)*17;
@@ -167,7 +203,7 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
         };
         swap.replaceChildren(element('h2','','乾坤袋已满 · 择物置换'),
           element('p','','将 '+realmLootText(grant)+' 换入哪一格？'),
-          element('div','realm-loot realm-swap-grid'),button('放弃此物',()=>pickSlot(null)));
+          element('div','realm-loot realm-swap-grid'),button('放弃此物',()=>pickSlot(null),'realm-close'));
         swap.querySelector('.realm-swap-grid').append(...rows.map(row=>slotContent(button('',()=>pickSlot(row)),row)));
         swap.showModal();return;
       }
@@ -187,7 +223,8 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
     setPhase('done');ui.hidden=true;
     if(dialog.open)dialog.close();
     if(swap.open)swap.close();
-    const receipt={kind:'realmEnd',safe,grand,...splitRealmLoot(bag,safe,relics.windBoots?.65:.4)};
+    const retention=relics.windBoots?.65:.4;
+    const receipt={kind:'realmEnd',safe,grand,retention,...splitRealmLoot(bag,safe,retention)};
     send(receipt);finish(receipt);
   }
   function heal(fraction){
@@ -234,17 +271,18 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
       const [x,z]=status.center,dx=count===1?0:count===2?[-3.6,3.6][i]:[-3.8,0,3.8][i];
       const index=early&&pool.indexOf('earlyExtract')>=0&&i===0?pool.indexOf('earlyExtract'):Math.floor(Math.random()*pool.length);
       const kind=boss?'boss':pool.splice(index,1)[0];
-      const [title,omen,effect,tint]=realmRooms[kind];
+      const [title,,effect]=realmRooms[kind];
       const display=!clear&&['treasure','cursedChest','hazard'].includes(kind)&&Math.random()<.25?
         (kind==='hazard'?'treasure':'hazard'):kind;
       const marker={kind,x:x+dx,z:z+6.8,tint:realmRooms[display][3]};
       const direction=count===1?'前方':dx<0?'左岔':dx>0?'右岔':'中岔';
       const name=boss?(status.floor===2?'雷云霸主':'守层首领'):title;
-      const node=button(direction+' · '+(clear?'【天眼看穿】'+name:realmRooms[display][1]),()=>travel(marker),'realm-fork');
+      const node=button('',()=>travel(marker),'realm-fork');
+      node.append(element('span','fork-dir',direction),element('strong','fork-omen',clear?name:realmRooms[display][1]));
       if(clear){
         const grade=['treasure','cursedChest','combat','boss'].includes(kind)
           ?' · '+['最高四品','最高五品','最高五品'][status.floor]:'';
-        node.append(element('small','',effect+grade));
+        node.append(element('small','fork-hint',effect+grade));
       }
       node.style.setProperty('--omen',marker.tint);
       marker.node=node;choices.append(node);
@@ -273,12 +311,29 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
     if(ally)ally.forward=hero.forward;
     move={from,to,start:[...hero.position],age:0,kind:marker.kind,descend,gate:descend?null:marker};
   }
-  function menu(title,description,options){
-    choices.append(element('h2','',title),element('p','',description),
-      ...options.map(([label,action,primary])=>button(label,()=>{if(status.phase!=='done')action();},primary?'realm-primary':'')));
-    const primary=choices.querySelector('.realm-primary')??choices.querySelector('button');
-    tag.disabled=false;tag.hidden=false;tag.textContent='✦ '+primary.textContent.split(' · ')[0];
-    tagAction=()=>options.length===1?primary.click():primary.focus();
+  function eventHeader(title,kicker,description,room){
+    const [,,,tint,icon]=realmRooms[room];
+    const crest=element('span','realm-event-crest');
+    crest.style.setProperty('--crest',tint);
+    crest.append(illustration(icon));
+    choices.append(crest,element('div','realm-event-kicker',kicker),element('h2','',title));
+    if(description)choices.append(element('p','realm-event-desc',description));
+  }
+  function bindProp(label,action){
+    tag.setAttribute('aria-label',label);
+    tag.disabled=false;tag.hidden=false;tagAction=action;
+  }
+  function menu(title,kicker,description,options,room=status.room){
+    eventHeader(title,kicker,description,room);
+    const actions=element('div','realm-actions');
+    for(const [label,subtext,action,variant] of options){
+      const control=button('',()=>{if(status.phase!=='done')action();},variant?'realm-'+variant:'');
+      control.append(element('strong','',label),element('small','',subtext));
+      actions.append(control);
+    }
+    choices.append(actions);
+    const primary=actions.querySelector('.realm-primary,.realm-danger')??actions.firstElementChild;
+    bindProp(primary.firstElementChild.textContent,()=>primary.click());
   }
   function next(){status.step++;crossroad();}
   function chooseRelic(title,done){
@@ -287,19 +342,24 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
     while(offers.length<3&&available.length)offers.push(available.splice(Math.floor(Math.random()*available.length),1)[0]);
     if(!offers.length){done();return;}
     setPhase('event');
-    choices.append(element('h2','',title));
+    eventHeader(title,'古坛奇遇','', 'relic');
+    const cards=element('div','realm-relic-list');
     for(const key of offers){
-      const [name,type,description]=realmRelics[key];
+      const [name,type,description,icon]=realmRelics[key];
       const card=button('',()=>{
         relics[key]=(relics[key]??0)+1;
         if(key==='skyEye')sight.remaining+=3;
         toast(name+' · 已获得');done();
       },'realm-relic-card');
-      card.append(element('small','',type),element('strong','',name),element('span','',description));
-      choices.append(card);
+      const picture=element('span','relic-icon'),copy=element('span','relic-copy');
+      const heading=element('span','relic-heading');
+      picture.append(illustration(icon));
+      heading.append(element('strong','',name),element('small','',type));
+      copy.append(heading,element('span','relic-desc',description));
+      card.append(picture,copy);cards.append(card);
     }
-    tag.textContent='✦ 参悟奇物';tag.hidden=false;tag.disabled=false;
-    tagAction=()=>choices.querySelector('button').focus();
+    choices.append(cards);
+    bindProp('参悟奇物',()=>cards.querySelector('button').focus({preventScroll:true}));
   }
   function arrive(kind){
     status.room=kind;status.chestOpened=null;
@@ -309,34 +369,39 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
     }
     setPhase('event');
     const healing=relics.woodJade?1.4:1;
-    const [title,,description]=realmRooms[kind];
+    const [title,,flavor]=realmRooms[kind];
+    const [kicker,description]=flavor.split(' · ');
     if(kind==='peachTree'){
-      menu(title,description,[
-        ['摘食仙桃 · 恢复 '+Math.round(35*healing)+'% 气血',()=>{heal(.35*healing);next();}],
-        ['采收仙桃灵核',()=>updateBag(scaled({[['seed_crimson','seed_lotus','seed_zhi'][status.floor]]:status.floor===2?pick([1,2]):2}))]
+      menu(title,kicker,description,[
+        ['摘食仙桃','恢复 '+Math.round(35*healing)+'% 气血',()=>{heal(.35*healing);next();},'primary'],
+        ['采收灵核','收入高阶灵种',()=>updateBag(scaled({[['seed_crimson','seed_lotus','seed_zhi'][status.floor]]:status.floor===2?pick([1,2]):2}))]
       ]);
     }else if(kind==='jadeSpring'){
-      menu(title,description,[
-        ['俯饮寒髓 · 恢复 '+Math.round(25*healing)+'% 气血',()=>{
+      menu(title,kicker,description,[
+        ['俯饮寒髓','回血 '+Math.round(25*healing)+'% · 净瘴',()=>{
           heal(.25*healing);
           const negative=debuffs.values().next().value;
           if(negative){debuffs.delete(negative);toast('寒髓滴露 · 瘴气已净');next();}
           else updateBag(scaled({[pick(['sand','marrow'])]:2}));
-        }],
-        ['寒泉镇雷 · 雷威 −25',()=>{changeThreat(-25);next();}]
+        },'primary'],
+        ['寒泉镇雷','雷威惊扰 −25',()=>{changeThreat(-25);next();}]
       ]);
     }else if(kind==='treasure'){
-      menu(title,description,[['开启古匣',()=>treasure(false),true]]);
+      menu(title,kicker,description,[['开启古匣','收取灵材与奇珍',()=>treasure(false),'primary']]);
     }else if(kind==='cursedChest'){
-      menu(title,'蚀脉瘴 · 防御 −20%，每场开战失去当前气血 10%。',[
-        ['以血破禁',()=>{debuffs.add('curse');treasure(true);}],['谨慎绕行',next]
+      menu(title,kicker,'蚀脉瘴 · 防御 −20%，每场开战失去当前气血 10%。',[
+        ['以血破禁','染瘴搏高阶奇珍',()=>{debuffs.add('curse');treasure(true);},'danger'],
+        ['谨慎绕行','不惹凶煞离开',next]
       ]);
     }else if(kind==='earlyExtract'){
-      menu(title,description,[['踏归宗阵 · 携宝撤离（100% 带出）',()=>settle(true),true],['继续深入',next]]);
+      menu(title,kicker,description,[
+        ['踏归宗阵','100% 携宝撤离',()=>settle(true),'primary'],
+        ['继续深入','探寻深处机缘',next]
+      ]);
     }else if(kind==='relic'){
       chooseRelic('古修奇物 · 三选一',next);
     }else if(kind==='hazard'){
-      menu(title,description,[['穿过瘴窟',()=>{
+      menu(title,kicker,description,[['穿行瘴窟',relics.skyEye?'天眼护体 · 拾取伴生矿':'冒阴雷拾取伴生矿',()=>{
         const rewards=scaled({[pick(['iron','starstone'])]:3});
         if(relics.skyEye){
           rewards.starstone=(rewards.starstone??0)+2;
@@ -346,17 +411,17 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
         if(paralysis)debuffs.add('paralysis');
         else hero.stats.chp=Math.max(1,hero.stats.chp-.12*hero.maxHp);
         updateBag(rewards,[],paralysis?'雷震麻痹 · 冷却 +20%':'阴雷灼伤 · 最大气血 −12%');
-      }]]);
+      },'primary']]);
     }
   }
   function guardian(){
     setPhase('guardian');
-    menu('归宗阵已开启','可携宝归宗，或沿镇渊石阶继续深入。',[
-      ['踏归宗阵 · 携宝撤离（100% 带出）',()=>settle(true),true],
-      ['深入下一层（掉落提升至 '+realmFloors[status.floor+1].mult+'×）',()=>travel({
+    menu('归宗阵已开启','古阵归宗','可携宝归宗，或沿镇渊石阶继续深入。',[
+      ['踏归宗阵','100% 携宝归宗',()=>settle(true),'primary'],
+      ['深入下一层','掉落升至 '+realmFloors[status.floor+1].mult+'×',()=>travel({
         x:status.center[0]+2,z:status.center[1]+8,kind:null
       },true)]
-    ]);
+    ],'earlyExtract');
   }
   function win(){
     if(status.phase!=='combat')return;
@@ -420,25 +485,43 @@ function makeSecretRealm({hero,ally,send,fog,combat,clearCombat,healFloat,finish
   }
   function layout(){
     if(ui.hidden)return;
-    position.textContent='第 '+(status.floor+1)+'/3 层 · 节点 '+status.step+'/'+floor().rooms;
-    position.title=floor().name;
-    hp.textContent='气血 '+Math.ceil(hero.stats.chp)+'/'+hero.maxHp;
+    const progress='第 '+(status.floor+1)+'/3 层 · 节点 '+status.step+'/'+floor().rooms;
+    if(steps.getAttribute('aria-label')!==progress){
+      position.textContent=floor().name+' · '+['一','二','三'][status.floor]+'层';
+      steps.setAttribute('aria-label',progress);
+      steps.replaceChildren(...Array.from({length:floor().rooms},(_,i)=>{
+        const pip=element('span','',i<status.step?'◆':'◇');
+        if(i===status.step-1)pip.dataset.active='';
+        if(i>=status.step)pip.dataset.pending='';
+        return pip;
+      }));
+    }
+    hp.textContent=Math.ceil(hero.stats.chp)+'/'+hero.maxHp;
+    hpTrack.style.setProperty('--hp-pct',Math.max(0,Math.min(100,hero.stats.chp/hero.maxHp*100))+'%');
     const tier=realmThreat(status.threat);
-    threatLabel.textContent='雷威 · '+tier.name+' ('+status.threat+'/100 · 奇珍 '+tier.rare.toFixed(tier.rare===1?1:tier.rare===2.2?1:2)+'×)';
-    threatFill.value=status.threat;threatFill.style.setProperty('--threat',tier.color);
-    const pills=Object.entries(relics).map(([key,n])=>realmRelics[key][0]+(n>1?' ×'+n:''));
-    if(sight.remaining)pills.push('看穿余 '+sight.remaining+' 次');
-    if(debuffs.has('curse'))pills.push('蚀脉瘴');
-    if(debuffs.has('paralysis'))pills.push('雷震麻痹');
-    const signature=pills.join('|');
+    threatLabel.textContent=tier.rare===1?'雷威 · 幽寂':tier.name+' · 奇珍 ×'+tier.rare;
+    threatMeter.style.setProperty('--threat-pct',status.threat+'%');
+    threatMeter.style.setProperty('--threat',tier.color);
+    const pills=Object.entries(relics).map(([key,n])=>[realmRelics[key][0]+(n>1?' ×'+n:''),realmRelics[key][3]]);
+    if(sight.remaining)pills.push(['天眼 ×'+sight.remaining,realmRelics.skyEye[3]]);
+    if(debuffs.has('curse'))pills.push(['蚀脉瘴']);
+    if(debuffs.has('paralysis'))pills.push(['雷震麻痹']);
+    const signature=pills.map(([label])=>label).join('|');
     if(effects.dataset.pills!==signature){
       effects.dataset.pills=signature;
-      effects.replaceChildren(...pills.map(label=>element('span','',label)));
+      effects.replaceChildren(...pills.map(([label,icon])=>{
+        const pill=element('span','',label);
+        if(icon)pill.prepend(illustration(icon));
+        else pill.dataset.negative='';
+        return pill;
+      }));
     }
     if(!tag.hidden){
-      const [x,y]=project([status.center[0],1.85,status.center[1]+2.5]);
-      tag.style.left=Math.max(18,Math.min(82,50+50*x))+'%';
-      tag.style.top=Math.max(21,Math.min(58,50-50*y))+'%';
+      const [centerX,centerZ]=status.center;
+      const guardian=status.phase==='guardian';
+      const [x,y]=project([centerX-(guardian?2:0),guardian?.055:.85,centerZ+2.5]);
+      tag.style.left=(50+50*x)+'%';
+      tag.style.top=(50-50*y)+'%';
     }
     for(const fork of status.forks){
       const [x,y]=project([fork.x,2.6,fork.z]);

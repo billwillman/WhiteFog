@@ -2426,7 +2426,13 @@ MonoBehaviour:
   castSeconds: 0
   sourceId: 25090
   sourceVersion: 1.3.0
-  castMotion: {fileID: 7400000, guid: 69a44bd5c081a2c4a9c5271360b535d0, type: 2}
+  castMotionBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7834\u7A7A\u5251\u6CD5/\u52A8\u4F5C/chr_male_001@jian_pokong_25090.anim"
+    guid: 69a44bd5c081a2c4a9c5271360b535d0
+    clipLength: 2.6000001
+    isLooping: 0
+    frameRate: 30
+  legacyCastMotion: {fileID: 0}
   castEffectBinding:
     path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7834\u7A7A\u5251\u6CD5/\u7279\u6548/vfx_pokongjianfa_shifa.prefab"
     guid: 50e82801567e27d43841b4d1bf083538
@@ -8281,7 +8287,13 @@ MonoBehaviour:
         source: 0
         layer: Base Layer
         state: chr_male_001@jian_pokong_25090
-        clip: {fileID: 7400000, guid: 69a44bd5c081a2c4a9c5271360b535d0, type: 2}
+        clipBinding:
+          path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7834\u7A7A\u5251\u6CD5/\u52A8\u4F5C/chr_male_001@jian_pokong_25090.anim"
+          guid: 69a44bd5c081a2c4a9c5271360b535d0
+          clipLength: 2.6000001
+          isLooping: 0
+          frameRate: 30
+        legacyClip: {fileID: 0}
         transitionSeconds: 0.033333335
     - rid: 6312275968427819008
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
