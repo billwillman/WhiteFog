@@ -39,7 +39,9 @@ namespace SoftKitty
                 GUILayout.BeginVertical(EditorUtils._groupStyle);
 
                 EditorUtils.Pre(EditorUtils.TextHint("Custom Loader", "Custom loader used to load resources from Asset Bundles or Unity Addressables."), 10);
+                #pragma warning disable CS0618
                 myTarget.CustomLoader = (AssetLoader)EditorGUILayout.ObjectField(myTarget.CustomLoader, typeof(AssetLoader), false, GUILayout.Width(150));
+#pragma warning restore CS0618
                 EditorUtils.End(0);
 
                 EditorUtils.LayerMaskField(ref myTarget.GroundLayer, EditorUtils.TextHint("Ground LayerMask:", "Layers used to identify ground, walls, roofs, and terrain in the project."), 10);

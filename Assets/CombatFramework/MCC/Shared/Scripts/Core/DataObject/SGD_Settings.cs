@@ -21,7 +21,9 @@ namespace SoftKitty
         public bool audio_expand = false;
         public bool general_expand = false;
         public LayerMask GroundLayer;
+#pragma warning disable CS0618
         public AssetLoader CustomLoader;
+#pragma warning restore CS0618
         private static SGD_Settings _instance;
         private static Dictionary<System.Type, DataObject> DataDic = new Dictionary<System.Type, DataObject>();
 

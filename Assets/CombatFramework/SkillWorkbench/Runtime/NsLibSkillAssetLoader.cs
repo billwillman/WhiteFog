@@ -11,11 +11,24 @@ namespace SoftKitty
     /// </summary>
     /// <remarks>Load 和 ReleaseAsset 均使用 Assets/Resources/ 或 Resources/ 开头、带扩展名的文件路径。
     /// 运行时每次取得非文本资产后，调用方用完即归还自己的这一份引用。</remarks>
+#pragma warning disable CS0618
     public sealed class NsLibSkillAssetLoader : AssetLoader
+#pragma warning restore CS0618
     {
         private static NsLibSkillAssetLoader activeInstance;
         private readonly Dictionary<string, PreloadedAsset> preloadedAssets = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Object> sharedCustomFieldAssets = new(StringComparer.OrdinalIgnoreCase);
+
+        public static bool IsConfigured =>
+            SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader;
+
+        public static NsLibSkillAssetLoader GetOrCreateInstance()
+        {
+            if (!IsConfigured) return null;
+#pragma warning disable CS0618
+            return AssetLoader.instance as NsLibSkillAssetLoader;
+#pragma warning restore CS0618
+        }
 
         public IReadOnlyCollection<PreloadedAsset> PreloadedAssets => preloadedAssets.Values;
 

@@ -45,7 +45,27 @@ namespace WhiteFog.Tests
                 Require(skill && skill.RootSet?.ClassName == "Combat", "Expected a combat skill graph at " + skillPath);
                 Debug.Log("DUAL_TARGET_REPLAY skill=" + skillPath);
                 await CheckPreviewResources();
-                await CheckReplay(skill);
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync);
+                try
+                {
+                    await CheckReplay(skill, "Sync");
+                }
+                finally
+                {
+                    GameSkillPaths.SetPresentationLoadModeOverride(null);
+                }
+
+                AssetCacheManager.Instance.ClearUnUsed();
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+                try
+                {
+                    await CheckReplay(skill, "Async");
+                    VerifyMotionClipRefReleased(skill);
+                }
+                finally
+                {
+                    GameSkillPaths.SetPresentationLoadModeOverride(null);
+                }
                 Debug.Log("DUAL_TARGET_REPLAY PASS");
                 EditorApplication.Exit(0);
             }
@@ -85,8 +105,10 @@ namespace WhiteFog.Tests
                 double deadline = EditorApplication.timeSinceStartup + 10;
                 while ((!loaded || !scaledAdvanced) && EditorApplication.timeSinceStartup < deadline) await Task.Yield();
                 Require(loaded && scaledAdvanced, "Preview resource callback or scaled timer did not advance.");
+#pragma warning disable CS0618
                 var loader = SoftKitty.AssetLoader.instance;
                 var sceneLoaders = UnityEngine.Object.FindObjectsOfType<SoftKitty.AssetLoader>(true);
+#pragma warning restore CS0618
                 Require(sceneLoaders.Length == 1 && sceneLoaders[0] == loader && loader is NsLibSkillAssetLoader,
                     "Expected exactly one NsLib loader in Preview and zero legacy nodes.");
                 Require(loader is NsLibSkillAssetLoader && loader.LoadResource<GameObject>(path) == loaded,
@@ -128,7 +150,7 @@ namespace WhiteFog.Tests
             }
         }
 
-        private static async Task CheckReplay(GraphObject skill)
+        private static async Task CheckReplay(GraphObject skill, string modeLabel)
         {
             SkillWorkbench.Open(skill);
             var workbench = EditorWindow.GetWindow<SkillWorkbench>();
@@ -183,7 +205,7 @@ namespace WhiteFog.Tests
                 string number = (remaining - initialLeftHp).ToString("0.##", CultureInfo.InvariantCulture);
                 CheckTarget(left, remaining, number, $"cast {cast}, left on hit");
                 CheckTarget(right, initialRightHp, "", $"cast {cast}, right on hit");
-                Debug.Log($"DUAL_TARGET_REPLAY cast={cast} leftHP={initialLeftHp}->{remaining} leftText={number} rightHP={initialRightHp} rightText=none");
+                Debug.Log($"DUAL_TARGET_REPLAY mode={modeLabel} cast={cast} leftHP={initialLeftHp}->{remaining} leftText={number} rightHP={initialRightHp} rightText=none");
 
                 if (cast == 2)
                 {
@@ -209,6 +231,29 @@ namespace WhiteFog.Tests
             string numbers = VisibleNumbers(actor);
             Require(hp == expectedHp && numbers == expectedNumbers,
                 $"{phase}: expected HP {expectedHp} and text [{expectedNumbers}], saw HP {hp} and text [{numbers}].");
+        }
+
+        private static void VerifyMotionClipRefReleased(GraphObject skill)
+        {
+            Require(NsLibSkillAssetLoader.IsConfigured, "Expected SGD_Settings.CustomLoader to bind NsLibSkillAssetLoader.");
+            foreach (var actor in UnityEngine.Object.FindObjectsOfType<EntityComponent>(true))
+            {
+                if (actor.SkillAnimator && actor.SkillAnimator.TryGetComponent<SkillClipPlayer>(out var player))
+                    player.StopClip();
+            }
+            var original = skill as OriginalSkillGraph;
+            foreach (var node in skill.RootSet.Actions.Where(SkillMotion.UsesBinding))
+            {
+                var motion = SkillMotion.For(node, original);
+                if (motion.source != SkillMotion.Source.AnimationClip || motion.clipBinding == null) continue;
+                const string prefix = "Assets/Resources/";
+                if (!motion.clipBinding.path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+                string key = System.IO.Path.ChangeExtension(motion.clipBinding.path.Substring(prefix.Length), null);
+                var clip = Resources.Load<AnimationClip>(key);
+                var cache = clip ? AssetCacheManager.Instance.FindOrgObjCache(clip) : null;
+                Require(cache == null || cache.RefCount == 0,
+                    $"Replay leaked AnimationClip RefCount ({cache?.RefCount ?? -1}) for {motion.clipBinding.path}");
+            }
         }
 
         private static void Require(bool condition, string failure)

@@ -63,7 +63,9 @@ namespace SoftKitty
             var loader = SGD_Settings.Instance.CustomLoader;
             if (loader && loader is not NsLibSkillAssetLoader)
             {
+#pragma warning disable CS0618
                 var customPrefab = AssetLoader.instance.LoadResource<GameObject>(effectivePath);
+#pragma warning restore CS0618
                 if (!customPrefab)
                 {
                     if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError($"InstantiateAction {Uid} 找不到表现 Prefab：{effectivePath}");

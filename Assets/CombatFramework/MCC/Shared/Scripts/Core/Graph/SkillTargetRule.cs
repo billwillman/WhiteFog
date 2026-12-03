@@ -7,8 +7,10 @@ namespace SoftKitty
     public sealed class SkillTargetRule : ScriptableObject
     {
         private const string DefaultKey = "逻辑资源/Common/选目标规则/最近的存活敌人";
+        private const string NsLibDefaultAddress = "Resources/" + DefaultKey + ".asset";
+#pragma warning disable CS0618
         private static string DefaultPath(AssetLoader owner) =>
-            owner is NsLibSkillAssetLoader ? "Resources/" + DefaultKey + ".asset" : DefaultKey;
+            owner is NsLibSkillAssetLoader ? NsLibDefaultAddress : DefaultKey;
         private static SkillTargetRule distanceDefault;
         private static AssetLoader defaultOwner;
 
@@ -30,7 +32,10 @@ namespace SoftKitty
                     ReleaseDefault(defaultOwner);
                     return profile.defaultTargetRule;
                 }
-                var owner = AssetLoader.instance;
+                var owner = NsLibSkillAssetLoader.IsConfigured
+                    ? (AssetLoader)NsLibSkillAssetLoader.GetOrCreateInstance()
+                    : AssetLoader.instance;
+                if (!owner) return null;
                 if (!Application.isPlaying) return owner.LoadResource<SkillTargetRule>(DefaultPath(owner));
                 if (owner != defaultOwner || !distanceDefault)
                 {
@@ -41,6 +46,7 @@ namespace SoftKitty
                 return distanceDefault;
             }
         }
+#pragma warning restore CS0618
 
         public SkillTargetSelection settings = new SkillTargetSelection {
             sceneEnemies = true, filters = new List<TargetFilter> { new TargetAlive() },

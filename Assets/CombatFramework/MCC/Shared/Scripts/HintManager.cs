@@ -10,8 +10,7 @@ namespace SoftKitty
     {
         #region Variables
         private const string DefaultKey = "逻辑资源/Common/SoftKittyShared/HintManager";
-        private static string DefaultPath(AssetLoader owner) =>
-            owner is NsLibSkillAssetLoader ? "Resources/" + DefaultKey + ".prefab" : DefaultKey;
+        private const string NsLibDefaultAddress = "Resources/" + DefaultKey + ".prefab";
         private static HintManager instance;
         public RectTransform Rect;
         public Text TextContent;
@@ -77,18 +76,20 @@ namespace SoftKitty
         {
             if (instance == null)
             {
-                var owner = AssetLoader.instance;
-                string address = DefaultPath(owner);
-                var prefab = owner.LoadResource<GameObject>(address);
-                if (!prefab) return;
                 GameObject newObj;
-                if (owner is NsLibSkillAssetLoader)
+                if (NsLibSkillAssetLoader.GetOrCreateInstance() is NsLibSkillAssetLoader nsLoader)
                 {
+                    var prefab = nsLoader.LoadResource<GameObject>(NsLibDefaultAddress);
+                    if (!prefab) return;
                     newObj = ResourceMgr.Instance.InstantiateGameObj(prefab);
-                    owner.ReleaseAsset(address);
+                    nsLoader.ReleaseAsset(NsLibDefaultAddress);
                 }
                 else
                 {
+#pragma warning disable CS0618
+                    var prefab = AssetLoader.instance.LoadResource<GameObject>(DefaultKey);
+#pragma warning restore CS0618
+                    if (!prefab) return;
                     newObj = Instantiate(prefab);
                 }
                 if (!newObj) return;

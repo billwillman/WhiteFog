@@ -95,7 +95,7 @@ namespace SoftKitty
             {
                 return (T)value;
             }
-            bool nsLibRuntime = Application.isPlaying && SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader;
+            bool nsLibRuntime = Application.isPlaying && NsLibSkillAssetLoader.IsConfigured;
             if (IsPresentationType(typeof(T)))
             {
                 if (nsLibRuntime)
@@ -105,7 +105,7 @@ namespace SoftKitty
                 }
                 return ReadVisual<T>(loadPath, loadMethod);
             }
-            if (nsLibRuntime && AssetLoader.instance is NsLibSkillAssetLoader nsLoader)
+            if (nsLibRuntime && NsLibSkillAssetLoader.GetOrCreateInstance() is NsLibSkillAssetLoader nsLoader)
             {
                 var shared = nsLoader.LoadSharedForCustomField<T>(loadPath, out bool blockedPresentation);
                 if (blockedPresentation)
@@ -115,8 +115,15 @@ namespace SoftKitty
                 }
                 return shared;
             }
+            if (!Application.isPlaying && NsLibSkillAssetLoader.GetOrCreateInstance() is NsLibSkillAssetLoader editorNsLoader)
+            {
+                return loadMethod == LoadMethod.Custom ? editorNsLoader.Load<T>(loadPath) :
+                    editorNsLoader.LoadResource<T>(loadPath);
+            }
+#pragma warning disable CS0618
             return loadMethod == LoadMethod.Custom ? AssetLoader.instance.Load<T>(loadPath) :
                 AssetLoader.instance.LoadResource<T>(loadPath);
+#pragma warning restore CS0618
         }
 
         internal static T ReadVisual<T>(string path, LoadMethod method = LoadMethod.Resources) where T : UnityEngine.Object
@@ -133,10 +140,12 @@ namespace SoftKitty
                     return UnityEditor.AssetDatabase.LoadAssetAtPath<T>("Assets/" + normalized);
             }
 #endif
-            if (AssetLoader.instance is NsLibSkillAssetLoader)
+            if (NsLibSkillAssetLoader.IsConfigured)
                 return null;
+#pragma warning disable CS0618
             return method == LoadMethod.Custom ? AssetLoader.instance.Load<T>(path) :
                 AssetLoader.instance.LoadResource<T>(path);
+#pragma warning restore CS0618
         }
     }
 

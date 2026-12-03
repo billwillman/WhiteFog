@@ -35,11 +35,30 @@ namespace SoftKitty
             if (!AssetDatabase.IsAssetImportWorkerProcess()) EditorApplication.delayCall += SyncRegisteredConfiguration;
         }
 
+        private const string SharedNsLibLoaderPrefabPath = "Assets/Resources/逻辑资源/Common/NsLibSkillAssetLoader.prefab";
+
+        internal static void EnsureNsLibCustomLoader(SGD_Settings settings)
+        {
+            if (!settings) return;
+#pragma warning disable CS0618
+            if (settings.CustomLoader && settings.CustomLoader.GetType() != typeof(AssetLoader))
+                return;
+#pragma warning restore CS0618
+            var loaderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SharedNsLibLoaderPrefabPath);
+            var nsLoader = loaderPrefab ? loaderPrefab.GetComponent<NsLibSkillAssetLoader>() : null;
+            if (!nsLoader || settings.CustomLoader == nsLoader) return;
+            settings.CustomLoader = nsLoader;
+            EditorUtility.SetDirty(settings);
+            if (!EditorApplication.isUpdating)
+                AssetDatabase.SaveAssetIfDirty(settings);
+        }
+
         private static void SyncRegisteredConfiguration()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var current = GameSkillPaths.Current;
             if (!current) return;
+            EnsureNsLibCustomLoader(current.mccSettings);
             EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings registered);
             if (registered != current.mccSettings || !HasMatchingPreloadedAssets(current)) Activate(current);
         }
@@ -59,6 +78,7 @@ namespace SoftKitty
             var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => !(o is GameSkillPaths) && !(o is SGD_Settings)).ToList();
             if (profile.mccSettings)
             {
+                EnsureNsLibCustomLoader(profile.mccSettings);
                 EditorBuildSettings.AddConfigObject(SGD_Settings.CONFIG_NAME, profile.mccSettings, true);
                 preloaded.Add(profile.mccSettings);
             }
@@ -80,6 +100,7 @@ namespace SoftKitty
                 preloaded.RemoveAll(o => o is SGD_Settings);
                 if (profile.mccSettings)
                 {
+                    EnsureNsLibCustomLoader(profile.mccSettings);
                     EditorBuildSettings.AddConfigObject(SGD_Settings.CONFIG_NAME, profile.mccSettings, true);
                     preloaded.Add(profile.mccSettings);
                 }

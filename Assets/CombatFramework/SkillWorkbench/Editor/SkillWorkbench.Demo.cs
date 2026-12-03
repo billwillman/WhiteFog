@@ -642,7 +642,10 @@ namespace SoftKitty
                 var entity = MotionEntity(skill, node);
                 var actor = entity == EntityType.Dealer ? caster : entity == EntityType.Target ? receiver : null;
                 if (!actor) continue; // Dynamic entity bindings resolve when the graph reaches the action.
-                string error = SkillMotion.For(node, original).Check(actor.SkillAnimator);
+                var motionCfg = SkillMotion.For(node, original);
+                string error = !actor.SkillAnimator && actor.IsModelLoading
+                    ? motionCfg.CheckConfigOnly()
+                    : motionCfg.Check(actor.SkillAnimator);
                 if (error != null && !actor.SkillAnimator && skill.RootSet.Actions.Any(a =>
                     a.socketBake?.enabled == true && a.socketBake.tracks.Any(t => t.sourceUid == node.Uid && !t.useStateClock))) continue;
                 if (error != null) { info = node.Uid + " · " + error; return false; }

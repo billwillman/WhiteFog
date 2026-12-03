@@ -67,7 +67,7 @@ namespace SoftKitty
         private void PlayButtonSound(string address)
         {
             if (string.IsNullOrWhiteSpace(address)) return;
-            if (SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader)
+            if (NsLibSkillAssetLoader.IsConfigured)
             {
                 if (SkillResourceAddresses.TryGetFileName(address, out string resolved))
                     SkillSoundPlayback.Play2D(gameObject.scene, resolved, CombatClock.Now(), 0f, 1f);
@@ -76,8 +76,10 @@ namespace SoftKitty
                 return;
             }
 
+#pragma warning disable CS0618
             var clip = AssetLoader.instance.LoadResource<AudioClip>(address);
             if (!clip && !address.Contains("/")) clip = AssetLoader.instance.LoadResource<AudioClip>("Sounds/" + address);
+#pragma warning restore CS0618
             SoundManager.Play2D(clip);
         }
 

@@ -1,4 +1,5 @@
 #if UNITY_EDITOR || WHITEFOG_SKILL_REGRESSION
+#pragma warning disable CS0618
 using System;
 using System.Collections;
 using System.Collections.Generic;
