@@ -45,9 +45,9 @@ namespace SoftKitty
         public SkillAnimationClipBinding clipBinding;
 #if UNITY_EDITOR
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("clip"), HideInInspector]
-        internal AnimationClip legacyClip;
+        public AnimationClip legacyClip;
 #endif
-        [NonSerialized] internal AnimationClip transientClip;
+        [NonSerialized] public AnimationClip transientClip;
         public float transitionSeconds = .04f;
 
         [NonSerialized] private string cachedLayer;

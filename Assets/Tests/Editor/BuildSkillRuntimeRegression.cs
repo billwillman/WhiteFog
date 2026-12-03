@@ -249,7 +249,8 @@ namespace WhiteFog.Tests
                 AssetDatabase.CreateAsset(rawB, clipBPath);
 
                 var clipA = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipAPath);
-                if (!clipA || !SkillAnimationClipField.TryBuildBinding(clipA, out var bindingA, out string buildErr))
+                string buildErr = null;
+                if (!clipA || !SkillAnimationClipField.TryBuildBinding(clipA, out var bindingA, out buildErr))
                     throw new InvalidOperationException("SkillAnimationClipField.TryBuildBinding failed: " + buildErr);
 
                 var tempGraph = ScriptableObject.CreateInstance<OriginalSkillGraph>();
