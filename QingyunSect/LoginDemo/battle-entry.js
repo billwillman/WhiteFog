@@ -105,11 +105,19 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
       if(!safe)realmReceipt.append(section('遗落雷窟',lost));
     }catch(error){
       if(version!==requestVersion)return;
-      realmReceipt.textContent='行囊登记失败 · '+error.message;
+      returnButton.disabled=false;
+      const msg=document.createElement('p');
+      msg.className='realm-receipt-error';
+      msg.textContent='行囊登记失败 · '+error.message;
       const retry=document.createElement('button');
-      retry.type='button';retry.textContent='重试登记';
-      retry.onclick=()=>{victory=false;finishRealm({safe,kept,lost,grand,retention});};
-      realmReceipt.append(retry);
+      retry.type='button';retry.className='realm-retry';retry.textContent='重试登记';
+      retry.onclick=()=>{
+        if(retry.disabled)return;
+        retry.disabled=true;
+        victory=false;
+        return finishRealm({safe,kept,lost,grand,retention});
+      };
+      realmReceipt.replaceChildren(msg,retry);
       retry.focus({preventScroll:true});return;
     }
     returnButton.disabled=false;

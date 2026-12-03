@@ -1,8 +1,11 @@
+using System.Runtime.CompilerServices;
 using Taco.Gameplay;
 using UnityEngine;
 #if UNITY_EDITOR
 using System.Linq;
 #endif
+
+[assembly: InternalsVisibleTo("Assembly-CSharp-Editor")]
 
 namespace SoftKitty
 {

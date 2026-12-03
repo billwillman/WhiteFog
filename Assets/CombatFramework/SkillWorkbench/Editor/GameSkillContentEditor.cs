@@ -36,6 +36,140 @@ namespace SoftKitty
         }
 
         private const string SharedNsLibLoaderPrefabPath = "Assets/Resources/逻辑资源/Common/NsLibSkillAssetLoader.prefab";
+        private const string BindNsLibLoaderMenu = "Tools/技能工作台/SGD_Settings 一键设置 NsLibSkillAssetLoader";
+
+        [MenuItem(BindNsLibLoaderMenu, false, 1)]
+        internal static void BindNsLibSkillAssetLoaderMenu()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                EditorUtility.DisplayDialog("一键设置 NsLibSkillAssetLoader", "请先退出 Play 模式再执行设置。", "确定");
+                return;
+            }
+            BindAllSgdSettingsToNsLibLoader(showDialog: !Application.isBatchMode);
+        }
+
+        [MenuItem(BindNsLibLoaderMenu, true)]
+        private static bool CanBindNsLibSkillAssetLoaderMenu() => !EditorApplication.isPlayingOrWillChangePlaymode;
+
+        internal static NsLibSkillAssetLoader ResolveOrCreateNsLibLoaderPrefab()
+        {
+            var loaderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SharedNsLibLoaderPrefabPath);
+            var nsLoader = loaderPrefab ? loaderPrefab.GetComponent<NsLibSkillAssetLoader>() : null;
+            if (nsLoader) return nsLoader;
+
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Resources" }))
+            {
+                string candidatePath = AssetDatabase.GUIDToAssetPath(guid);
+                var candidateGo = AssetDatabase.LoadAssetAtPath<GameObject>(candidatePath);
+                if (candidateGo && candidateGo.TryGetComponent<NsLibSkillAssetLoader>(out nsLoader))
+                    return nsLoader;
+            }
+
+            string dir = Path.GetDirectoryName(SharedNsLibLoaderPrefabPath)?.Replace('\\', '/') ?? "Assets/Resources/逻辑资源/Common";
+            string[] parts = dir.Split('/');
+            string current = parts[0];
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string next = current + "/" + parts[i];
+                if (!AssetDatabase.IsValidFolder(next))
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                current = next;
+            }
+
+            var temp = new GameObject("NsLibSkillAssetLoader", typeof(NsLibSkillAssetLoader));
+            try
+            {
+                var created = PrefabUtility.SaveAsPrefabAsset(temp, SharedNsLibLoaderPrefabPath);
+                return created ? created.GetComponent<NsLibSkillAssetLoader>() : null;
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(temp);
+            }
+        }
+
+        internal static bool BindNsLibLoaderToSettings(SGD_Settings settings, bool saveImmediately = true)
+        {
+            if (!settings) return false;
+            var nsLoader = ResolveOrCreateNsLibLoaderPrefab();
+            if (!nsLoader)
+                throw new InvalidOperationException("无法定位或创建 NsLibSkillAssetLoader.prefab：" + SharedNsLibLoaderPrefabPath);
+            if (settings.CustomLoader == nsLoader)
+                return false;
+            Undo.RecordObject(settings, "SGD_Settings 绑定 NsLibSkillAssetLoader");
+            settings.CustomLoader = nsLoader;
+            EditorUtility.SetDirty(settings);
+            if (saveImmediately && !EditorApplication.isUpdating)
+                AssetDatabase.SaveAssetIfDirty(settings);
+            return true;
+        }
+
+        internal static int BindAllSgdSettingsToNsLibLoader(bool showDialog = false)
+        {
+            var nsLoader = ResolveOrCreateNsLibLoaderPrefab();
+            if (!nsLoader)
+                throw new InvalidOperationException("无法定位或创建 NsLibSkillAssetLoader.prefab：" + SharedNsLibLoaderPrefabPath);
+
+            var allSettings = new List<SGD_Settings>();
+            void Collect(SGD_Settings s)
+            {
+                if (s && !allSettings.Contains(s))
+                    allSettings.Add(s);
+            }
+
+            var profile = GameSkillPaths.Current;
+            Collect(profile ? profile.mccSettings : null);
+            if (EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings registered))
+                Collect(registered);
+            foreach (string guid in AssetDatabase.FindAssets("t:SGD_Settings", new[] { "Assets" }))
+                Collect(AssetDatabase.LoadAssetAtPath<SGD_Settings>(AssetDatabase.GUIDToAssetPath(guid)));
+
+            if (allSettings.Count == 0)
+            {
+                const string missingMsg = "工程内未找到任何 SGD_Settings 资产，请先运行「Tools/技能工作台/一键搭建技能环境」。";
+                Debug.LogWarning(missingMsg);
+                if (showDialog) EditorUtility.DisplayDialog("一键设置 NsLibSkillAssetLoader", missingMsg, "确定");
+                return 0;
+            }
+
+            int changed = 0;
+            var paths = new List<string>();
+            foreach (var s in allSettings)
+            {
+                if (s.CustomLoader != nsLoader)
+                {
+                    Undo.RecordObject(s, "SGD_Settings 一键设置 NsLibSkillAssetLoader");
+                    s.CustomLoader = nsLoader;
+                    EditorUtility.SetDirty(s);
+                    changed++;
+                }
+                AssetDatabase.SaveAssetIfDirty(s);
+                paths.Add(AssetDatabase.GetAssetPath(s));
+            }
+
+            if (profile)
+                SyncBuildPreloadedAssets(profile);
+            else if (allSettings[0])
+                EditorBuildSettings.AddConfigObject(SGD_Settings.CONFIG_NAME, allSettings[0], true);
+
+            AssetDatabase.SaveAssets();
+
+            var primary = (profile && profile.mccSettings) ? profile.mccSettings : allSettings[0];
+            if (primary && !Application.isBatchMode)
+            {
+                Selection.activeObject = primary;
+                EditorGUIUtility.PingObject(primary);
+            }
+
+            string loaderPath = AssetDatabase.GetAssetPath(nsLoader.gameObject);
+            string summary = $"已将 {allSettings.Count} 份 SGD_Settings（本次更新 {changed} 份）绑定到新版加载器：\n{loaderPath}\n\n已同步配置列表：\n- " +
+                             string.Join("\n- ", paths);
+            Debug.Log("[技能工作台] " + summary);
+            if (showDialog)
+                EditorUtility.DisplayDialog("SGD_Settings 加载器设置完成", summary, "确定");
+            return changed;
+        }
 
         internal static void EnsureNsLibCustomLoader(SGD_Settings settings)
         {
@@ -44,13 +178,7 @@ namespace SoftKitty
             if (settings.CustomLoader && settings.CustomLoader.GetType() != typeof(AssetLoader))
                 return;
 #pragma warning restore CS0618
-            var loaderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SharedNsLibLoaderPrefabPath);
-            var nsLoader = loaderPrefab ? loaderPrefab.GetComponent<NsLibSkillAssetLoader>() : null;
-            if (!nsLoader || settings.CustomLoader == nsLoader) return;
-            settings.CustomLoader = nsLoader;
-            EditorUtility.SetDirty(settings);
-            if (!EditorApplication.isUpdating)
-                AssetDatabase.SaveAssetIfDirty(settings);
+            BindNsLibLoaderToSettings(settings, saveImmediately: true);
         }
 
         private static void SyncRegisteredConfiguration()

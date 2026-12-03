@@ -232,10 +232,14 @@ namespace SoftKitty
 
         private static string PreviewActorName(EntityComponent actor)
         {
-            var model = actor.transform.Find(EnemyModelSlot);
-            return model && model.gameObject.activeSelf
-                ? model.GetComponent<Animator>()?.runtimeAnimatorController?.name ?? actor.name
-                : actor.name;
+            if (!actor) return "";
+            var model = actor.ActiveModelInstance ? actor.ActiveModelInstance.transform : actor.transform.Find(EnemyModelSlot);
+            if (!model || !model.gameObject.activeInHierarchy)
+                return actor.name;
+            var anim = model.GetComponentInChildren<Animator>();
+            var ctrl = anim ? anim.runtimeAnimatorController : null;
+            if (ctrl) return ctrl.name;
+            return actor.ActiveModelInstance ? actor.ActiveModelInstance.name.Replace("(Clone)", "") : actor.name;
         }
 
         private bool PreviewAsOpponent => graph is OriginalSkillGraph ? graph.previewAsOpponent : (previewDirection == 0 ? graph.previewAsOpponent : previewDirection == 2);

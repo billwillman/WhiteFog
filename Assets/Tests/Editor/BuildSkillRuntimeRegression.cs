@@ -187,6 +187,17 @@ namespace WhiteFog.Tests
                 NsLibSkillResourceBuild.CheckPreloadedConfiguration();
                 if (!GameSkillContentEditor.HasMatchingPreloadedAssets(profile))
                     throw new InvalidOperationException("NsLibSkillResourceBuild.CheckPreloadedConfiguration failed to restore GameSkillPaths into PreloadedAssets.");
+                if (profile.mccSettings)
+                {
+                    var prevLoader = profile.mccSettings.CustomLoader;
+                    profile.mccSettings.CustomLoader = null;
+                    GameSkillContentEditor.BindAllSgdSettingsToNsLibLoader(showDialog: false);
+                    if (!(profile.mccSettings.CustomLoader is NsLibSkillAssetLoader))
+                    {
+                        profile.mccSettings.CustomLoader = prevLoader;
+                        throw new InvalidOperationException("BindAllSgdSettingsToNsLibLoader failed to bind NsLibSkillAssetLoader.");
+                    }
+                }
                 Debug.Log("PRELOADED_ASSETS_BUILD_CHECK PASS");
             }
             finally

@@ -59,7 +59,7 @@ const trainingRules=(()=>{
         (seedKey(key)&&Object.hasOwn(leisureRules.herbs,seedKey(key)))),'秘境行囊材料无效');
     }
     for(const item of items.filter(item=>item.kind==='gear')){
-      requireState(Object.hasOwn(gearSlots,item.slot)&&[3,4,5].includes(item.quality),'秘境装备无效');
+      requireState(Object.hasOwn(gearSlots,item.slot)&&[2,3,4,5].includes(item.quality),'秘境装备无效');
       bagItem(s,item.slot,item.quality);
     }
     grantReward(s,reward);

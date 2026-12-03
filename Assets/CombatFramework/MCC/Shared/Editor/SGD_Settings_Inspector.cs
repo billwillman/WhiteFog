@@ -42,6 +42,18 @@ namespace SoftKitty
                 #pragma warning disable CS0618
                 myTarget.CustomLoader = (AssetLoader)EditorGUILayout.ObjectField(myTarget.CustomLoader, typeof(AssetLoader), false, GUILayout.Width(150));
 #pragma warning restore CS0618
+                if (!(myTarget.CustomLoader is NsLibSkillAssetLoader))
+                {
+                    if (GUILayout.Button("一键设置 NsLibSkillAssetLoader", GUILayout.Width(190)))
+                    {
+                        GameSkillContentEditor.BindNsLibLoaderToSettings(myTarget, saveImmediately: true);
+                        GUIUtility.ExitGUI();
+                    }
+                }
+                else
+                {
+                    GUILayout.Label("✓ 已绑定 NsLibSkillAssetLoader", EditorStyles.miniLabel, GUILayout.Width(190));
+                }
                 EditorUtils.End(0);
 
                 EditorUtils.LayerMaskField(ref myTarget.GroundLayer, EditorUtils.TextHint("Ground LayerMask:", "Layers used to identify ground, walls, roofs, and terrain in the project."), 10);
