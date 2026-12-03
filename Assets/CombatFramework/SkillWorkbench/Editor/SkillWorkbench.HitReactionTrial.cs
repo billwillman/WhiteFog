@@ -8,6 +8,7 @@ namespace SoftKitty
     public partial class SkillWorkbench
     {
         [SerializeField] private float trialDamageRatio = .1f, trialShield, trialWallDistance = .15f, trialComboDelay = .04f;
+        [SerializeField] private bool showReactionTrial = true;
         [SerializeField] private bool trialCrit, trialWall, trialCast, trialCombo, trialFriendlyVictim;
         [SerializeField] private int trialAngle;
         [SerializeField] private AnimationClip trialCastClip;
@@ -16,47 +17,78 @@ namespace SoftKitty
         private double followupAt;
         private GameObject trialObstacle;
 
+        private static GUIStyle boldTrialFoldout;
+
         private void DrawReactionTrialPanel(HitReactionGraph reaction)
         {
-            EditorGUILayout.Space();
-            EditorGUILayout.LabelField("受击试放", EditorStyles.boldLabel);
-            if (reaction.RootSet?.Uid != "Node0")
+            EditorGUILayout.Space(6f);
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                EditorGUILayout.HelpBox("请先在受击处理页初始化受击入口。", MessageType.Info);
-                return;
-            }
-            trialFriendlyVictim = EditorGUILayout.Popup("受击角色", trialFriendlyVictim ? 1 : 0, new[] { "敌方", "友方" }) == 1;
-            DrawTrialRole(false);
-            DrawTrialRole(true);
-            demoRange = EditorGUILayout.Slider("双方距离（米）", demoRange, .5f, 20f);
-            trialDamageRatio = EditorGUILayout.Slider("伤害占最大生命比例", trialDamageRatio, .01f, 1f);
-            trialShield = Nonnegative("护盾吸收量", trialShield);
-            trialCrit = EditorGUILayout.Toggle("是否暴击", trialCrit);
-            trialAngle = EditorGUILayout.Popup("受击方向", trialAngle, new[] { "正面", "侧面", "背后" });
-            trialWall = EditorGUILayout.Toggle("生成后方测试墙体", trialWall);
-            if (trialWall) trialWallDistance = EditorGUILayout.Slider("墙面距角色外缘（米）", trialWallDistance, .01f, 3f);
-            trialCast = EditorGUILayout.Toggle("模拟受击者正在主动出招", trialCast);
-            if (trialCast)
-                trialCastClip = (AnimationClip)SkillFieldHelp.ObjectField("主动出招片段（可选）", trialCastClip,
-                    typeof(AnimationClip), false, "留空时从受击者的技能或 Animator 中选择动作。");
-            trialFollowup = (HitReactionGraph)SkillFieldHelp.ObjectField("连击第二次受击图", trialFollowup, typeof(HitReactionGraph), false,
-                "留空时再次触发当前图。选另一优先级的图可测试打断。");
-            trialComboDelay = Nonnegative("连击间隔（秒）", trialComboDelay);
-            if (!GameSkillPaths.Current.previewScene || Application.isPlaying && !InPreviewStage)
-                EditorGUILayout.HelpBox("请在总配置绑定独立试放场景，并在该场景试放。", MessageType.Info);
-            else if (!demoQueued && !EditorApplication.isPaused && TrialTemplate(false) != null && TrialTemplate(true) != null)
-            {
-                using (new EditorGUILayout.HorizontalScope())
+                boldTrialFoldout ??= new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold };
+                showReactionTrial = EditorGUILayout.Foldout(showReactionTrial, "受击试放", true, boldTrialFoldout);
+                if (!showReactionTrial) return;
+
+                if (reaction.RootSet?.Uid != "Node0")
                 {
-                    if (GUILayout.Button("试放单次受击")) { trialCombo = false; QueueDemoPreview(); }
-                    if (GUILayout.Button("连击测试（验证同级间隔/优先级）")) { trialCombo = true; QueueDemoPreview(); }
+                    EditorGUILayout.HelpBox("请先在受击处理页初始化受击入口。", MessageType.Info);
+                    return;
                 }
-            }
-            if (!string.IsNullOrEmpty(demoResult)) EditorGUILayout.HelpBox(demoResult, MessageType.Info);
-            if (InPreviewStage && Application.isPlaying)
-            {
-                if (GUILayout.Button("停止试放")) EditorApplication.isPlaying = false;
-                DrawStageCamera();
+
+                EditorGUILayout.Space(2f);
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    EditorGUILayout.LabelField("试放角色与站位", EditorStyles.miniBoldLabel);
+                    trialFriendlyVictim = EditorGUILayout.Popup("受击角色", trialFriendlyVictim ? 1 : 0, new[] { "敌方", "友方" }) == 1;
+                    DrawTrialRole(false);
+                    DrawTrialRole(true);
+                    demoRange = EditorGUILayout.Slider("双方距离（米）", demoRange, .5f, 20f);
+                }
+
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    EditorGUILayout.LabelField("本次受击参数", EditorStyles.miniBoldLabel);
+                    trialDamageRatio = EditorGUILayout.Slider("伤害占最大生命比例", trialDamageRatio, .01f, 1f);
+                    trialShield = Nonnegative("护盾吸收量", trialShield);
+                    trialCrit = EditorGUILayout.Toggle("是否暴击", trialCrit);
+                    trialAngle = EditorGUILayout.Popup("受击方向", trialAngle, new[] { "正面", "侧面", "背后" });
+                }
+
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    EditorGUILayout.LabelField("环境与状态模拟", EditorStyles.miniBoldLabel);
+                    trialWall = EditorGUILayout.Toggle("生成后方测试墙体", trialWall);
+                    if (trialWall) trialWallDistance = EditorGUILayout.Slider("墙面距角色外缘（米）", trialWallDistance, .01f, 3f);
+                    trialCast = EditorGUILayout.Toggle("模拟受击者正在主动出招", trialCast);
+                    if (trialCast)
+                        trialCastClip = (AnimationClip)SkillFieldHelp.ObjectField("主动出招片段（可选）", trialCastClip,
+                            typeof(AnimationClip), false, "留空时从受击者的技能或 Animator 中选择动作。");
+                }
+
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    EditorGUILayout.LabelField("连击与重入验证", EditorStyles.miniBoldLabel);
+                    trialFollowup = (HitReactionGraph)SkillFieldHelp.ObjectField("连击第二次受击图", trialFollowup, typeof(HitReactionGraph), false,
+                        "留空时再次触发当前图。选另一优先级的图可测试打断。");
+                    trialComboDelay = Nonnegative("连击间隔（秒）", trialComboDelay);
+                }
+
+                EditorGUILayout.Space(2f);
+                if (!GameSkillPaths.Current.previewScene || Application.isPlaying && !InPreviewStage)
+                    EditorGUILayout.HelpBox("请在总配置绑定独立试放场景，并在该场景试放。", MessageType.Info);
+                else if (!demoQueued && !EditorApplication.isPaused && TrialTemplate(false) != null && TrialTemplate(true) != null)
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (GUILayout.Button("试放单次受击", GUILayout.Height(24f))) { trialCombo = false; QueueDemoPreview(); }
+                        if (GUILayout.Button("连击测试（验证同级间隔/优先级）", GUILayout.Height(24f))) { trialCombo = true; QueueDemoPreview(); }
+                    }
+                }
+                if (!string.IsNullOrEmpty(demoResult)) EditorGUILayout.HelpBox(demoResult, MessageType.Info);
+                if (InPreviewStage && Application.isPlaying)
+                {
+                    if (GUILayout.Button("停止试放", GUILayout.Height(22f))) EditorApplication.isPlaying = false;
+                    DrawStageCamera();
+                }
             }
         }
 
