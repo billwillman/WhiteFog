@@ -327,6 +327,10 @@ const trainingRules=(()=>{
     if(workshopActions.has(action))return workshop(s,action,pick,now);
     const has=k=>s.claimed.includes(k);
     switch(action){
+      case 'resetRealmRuns':
+        s.realmRuns={day:activityDay(now),used:0};
+        s.activeRealmRuns=[];
+        return '已重置今日秘境探索次数（3/3）';
       case 'breath':
         requireState(unlocks(s).practice&&!s.breath,'行气诀第一重已参悟或尚未开放');
         s.breath=1;break;

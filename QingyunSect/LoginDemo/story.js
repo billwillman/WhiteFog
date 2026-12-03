@@ -618,6 +618,14 @@ const firstChapter=(()=>{
   const journey=makeJourneyPanel(trainingAccess,chapterCards,art,idlePanel.open);
   const backpack=makeBackpack(loadout);
   const activities=makeActivityPanel(trainingAccess,activityCards,updateMap,art,openLeisure,idlePanel.open);
+  $('gm-realm-reset').addEventListener('click',async()=>{
+    const state = await trainingAccess('resetRealmRuns');
+    updateMap(state);
+    if ($('activities-panel').open) activities.open({resume: true});
+    const status=$('gm-status');
+    status.textContent='今日秘境探索次数已恢复至 3/3 次。';
+    status.hidden=false;
+  });
   casket.onclick=()=>idlePanel.open();
   for(const sheet of [$('idle-panel'),$('activities-panel')])sheet.addEventListener('toggle',()=>{
     motion?.setVisible(!$('region').hidden&&!$('idle-panel').open&&!$('activities-panel').open);

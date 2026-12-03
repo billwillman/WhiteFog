@@ -8,6 +8,7 @@ main{container-type:inline-size}
 #gm-panel h2{margin:0;font-size:20px}
 #gm-panel header{padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #c6b89c}
 #gm-panel p{margin:0 0 14px}
+#gm-actions:not([hidden]){display:flex;gap:8px;flex-wrap:wrap}
 #gm-panel #gm-status{margin:12px 0 0}
 .gm-buttons{justify-content:flex-end}
 #gm-panel #gm-reset{background:#853c29;color:#fff3dc;border-color:#763522}

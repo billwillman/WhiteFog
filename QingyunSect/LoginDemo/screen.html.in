@@ -46,7 +46,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <button id="gm-open" type="button" aria-haspopup="dialog" aria-controls="gm-panel">GM</button>
 <dialog id="gm-panel" aria-labelledby="gm-title">
   <header><h2 id="gm-title">GM 面板</h2><button id="gm-close" type="button" aria-label="关闭 GM 面板" autofocus>关闭</button></header>
-  <div id="gm-actions"><button id="gm-clear" type="button">清理进度</button></div>
+  <div id="gm-actions"><button id="gm-clear" type="button">清理进度</button><button id="gm-realm-reset" type="button">重置秘境次数</button></div>
   <div id="gm-confirm" hidden>
     <p>清理后将回到登录页。此浏览器中的章节进度、首通记录、功法背包、修行材料、伙伴、装备和出战栏都会恢复到初始状态。</p>
     <div class="gm-buttons"><button id="gm-cancel" type="button">取消</button><button id="gm-reset" type="button">确认清理</button></div>

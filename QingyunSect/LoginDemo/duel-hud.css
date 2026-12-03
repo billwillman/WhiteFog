@@ -245,7 +245,7 @@ body.embedded main{width:100%;max-width:none}
 #battle-result[data-outcome="lose"] .lose-jumps{display:flex;justify-content:center;flex-wrap:wrap;gap:7px;margin:9px auto}
 .lose-jumps button{font-size:clamp(12px,3cqw,18px)}
 
-#battle-entry.formal-battle > #battle-feedback{bottom:calc(19cqw + max(2.5%,env(safe-area-inset-bottom)));z-index:3}
+#battle-entry.formal-battle > #battle-feedback{bottom:calc(25.5cqw + max(2.5%,env(safe-area-inset-bottom)));z-index:3}
 #battle-entry.formal-battle:has(#battle-books:not([hidden])) > #battle-feedback{top:calc(max(2%,env(safe-area-inset-top)) + 15cqw);bottom:auto}
 
 body.diorama-mode main{width:100%;max-width:none;height:100dvh}

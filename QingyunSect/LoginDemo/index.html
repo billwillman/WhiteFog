@@ -32,6 +32,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 #gm-panel h2{margin:0;font-size:20px}
 #gm-panel header{padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #c6b89c}
 #gm-panel p{margin:0 0 14px}
+#gm-actions:not([hidden]){display:flex;gap:8px;flex-wrap:wrap}
 #gm-panel #gm-status{margin:12px 0 0}
 .gm-buttons{justify-content:flex-end}
 #gm-panel #gm-reset{background:#853c29;color:#fff3dc;border-color:#763522}
@@ -227,7 +228,7 @@ main:has(:is(#court,#dialogue):not([hidden])):not(:has(#region:not([hidden]))) #
 <button id="gm-open" type="button" aria-haspopup="dialog" aria-controls="gm-panel">GM</button>
 <dialog id="gm-panel" aria-labelledby="gm-title">
   <header><h2 id="gm-title">GM 面板</h2><button id="gm-close" type="button" aria-label="关闭 GM 面板" autofocus>关闭</button></header>
-  <div id="gm-actions"><button id="gm-clear" type="button">清理进度</button></div>
+  <div id="gm-actions"><button id="gm-clear" type="button">清理进度</button><button id="gm-realm-reset" type="button">重置秘境次数</button></div>
   <div id="gm-confirm" hidden>
     <p>清理后将回到登录页。此浏览器中的章节进度、首通记录、功法背包、修行材料、伙伴、装备和出战栏都会恢复到初始状态。</p>
     <div class="gm-buttons"><button id="gm-cancel" type="button">取消</button><button id="gm-reset" type="button">确认清理</button></div>
@@ -1801,6 +1802,14 @@ const firstChapter=(()=>{
   const journey=makeJourneyPanel(trainingAccess,chapterCards,art,idlePanel.open);
   const backpack=makeBackpack(loadout);
   const activities=makeActivityPanel(trainingAccess,activityCards,updateMap,art,openLeisure,idlePanel.open);
+  $('gm-realm-reset').addEventListener('click',async()=>{
+    const state = await trainingAccess('resetRealmRuns');
+    updateMap(state);
+    if ($('activities-panel').open) activities.open({resume: true});
+    const status=$('gm-status');
+    status.textContent='今日秘境探索次数已恢复至 3/3 次。';
+    status.hidden=false;
+  });
   casket.onclick=()=>idlePanel.open();
   for(const sheet of [$('idle-panel'),$('activities-panel')])sheet.addEventListener('toggle',()=>{
     motion?.setVisible(!$('region').hidden&&!$('idle-panel').open&&!$('activities-panel').open);
