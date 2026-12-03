@@ -249,6 +249,13 @@ namespace SoftKitty
 
         private void DrawPreviewPage()
         {
+            if (graph is HitReactionGraph reaction)
+            {
+                using var scrollView = new EditorGUILayout.ScrollViewScope(previewScroll);
+                previewScroll = scrollView.scrollPosition;
+                DrawReactionTrialPanel(reaction);
+                return;
+            }
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar)) DrawSkillLibraryButton();
             using (var view = new EditorGUILayout.ScrollViewScope(previewScroll))
             {
@@ -396,7 +403,8 @@ namespace SoftKitty
         {
             if (!graph || demoQueued) return;
             if (Application.isPlaying && !InPreviewStage) return;
-            if (!ValidatePreviewLevel(graph, demoSkillLevel, out demoResult)) return;
+            if (!(graph is HitReactionGraph) && !ValidatePreviewLevel(graph, demoSkillLevel, out demoResult)) return;
+            ResetReactionTrial();
             if (!Application.isPlaying)
             {
                 var start = AssetDatabase.LoadAssetAtPath<SceneAsset>(StagePath);
@@ -422,18 +430,25 @@ namespace SoftKitty
                 if (!EditorApplication.isPlayingOrWillChangePlaymode)
                 {
                     demoQueued = false;
+                    followupVictim = followupAttacker = 0;
                     if (monitor) ReleasePreviewCamera();
                 }
                 return;
             }
+            UpdateReactionCombo();
             if (stageCamera && (!InPreviewStage || previewMode != 0))
                 RestoreStageOutput();
             if (stageCamera && !showGamePreview)
-                stageCamera.enabled = page == PreviewPage;
+                stageCamera.enabled = page == PreviewPage || page == HitReactionPage;
             var sceneTarget = timelineTrialSkill == graph && lastCaster == dealer ? lastReceiver : null;
             if (monitorCamera && (page != PreviewPage || (previewMode == 1 && (!dealer || !sceneTarget)))) monitorCamera.enabled = false;
             if (demoQueued && InPreviewStage && !EditorApplication.isPaused && Time.timeSinceLevelLoad > 0)
             {
+                if (graph is HitReactionGraph)
+                {
+                    SkillPreviewResources.EnsureInitialized();
+                    if (SkillPreviewResources.IsLoading) return;
+                }
                 demoQueued = false;
                 var actors = SceneManager.GetActiveScene().GetRootGameObjects()
                     .SelectMany(go => go.GetComponentsInChildren<EntityComponent>(true)).ToArray();
@@ -478,7 +493,7 @@ namespace SoftKitty
                         if (!showGamePreview) Focus();
                         lastCaster = PreviewAsOpponent ? monster : hero;
                         lastReceiver = PreviewAsOpponent ? hero : monster;
-                        if (previewTargetPair && !PreviewAsOpponent && !(graph.castWithoutTarget && previewEmpty))
+                        if (!(graph is HitReactionGraph) && previewTargetPair && !PreviewAsOpponent && !(graph.castWithoutTarget && previewEmpty))
                         {
                             // BeginQuickPreview has just created the runtime entity copy for this trial.
                             GameManager.GetEntity(monster.uid).MultipleInstances = true;
@@ -505,7 +520,8 @@ namespace SoftKitty
                             lastReceiver = null;
                         }
                         quickOpponent = lastReceiver;
-                        CastPreviewActors(lastCaster, lastReceiver, out demoResult);
+                        if (graph is HitReactionGraph reaction) StartReactionTrial(reaction, hero, monster);
+                        else CastPreviewActors(lastCaster, lastReceiver, out demoResult);
                         Repaint();
                     }
                     int loadToken = ++quickPreviewLoadToken;
@@ -547,7 +563,7 @@ namespace SoftKitty
                 }
                 Repaint();
             }
-            if (page == PreviewPage && EditorApplication.timeSinceStartup >= nextReadout)
+            if ((page == PreviewPage || page == HitReactionPage) && EditorApplication.timeSinceStartup >= nextReadout)
             { nextReadout = EditorApplication.timeSinceStartup + .05; Repaint(); }
         }
 

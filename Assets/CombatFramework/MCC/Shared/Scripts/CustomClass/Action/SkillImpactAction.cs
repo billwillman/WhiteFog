@@ -26,6 +26,15 @@ namespace SoftKitty
                 if ((SkillPlayback.Style)IntValues[0] != SkillPlayback.Style.Direct && !ConditionsMet(ref runtime)) return;
                 var playback = (SkillPlayback.Style)IntValues[0] == SkillPlayback.Style.Direct ? host : host.ProjectileHost();
                 if ((SkillPlayback.Style)IntValues[0] != SkillPlayback.Style.Direct) runtime.BeginTracedFlight(Uid);
+                if ((SkillPlayback.Style)IntValues[0] != SkillPlayback.Style.Direct && runtime.RootState.isHitReaction)
+                {
+                    runtime.EnsureCasterSnapshot(runtime.ReactionContext.Victim);
+                    if (!SkillProjectile.IsImpactLaunch(this))
+                    {
+                        runtime = runtime.ForFlight();
+                        runtime.RootState.RootInstance = playback.gameObject;
+                    }
+                }
                 if (SkillProjectile.IsImpactLaunch(this))
                 {
                     ProjectileAction.LaunchImpact(this, skill, playback, runtime, dealer.Value, aimed.Value,
@@ -37,15 +46,15 @@ namespace SoftKitty
             });
         }
 
-        private System.Action<Entity, Vector3, int> OnArrival(SkillPlayback host, SkillEntityHandle dealer, GraphRuntimeState flight)
+        private System.Action<Entity, Vector3, ProjectileContact> OnArrival(SkillPlayback host, SkillEntityHandle dealer, GraphRuntimeState flight)
         {
-            return (hit, point, ordinal) =>
+            return (hit, point, contact) =>
             {
                 var arrival = flight.ForCast(null);
                 arrival.projectileContact = true;
                 arrival.RootState.RootInstance = host.gameObject;
                 arrival.RootState.SetInvolvedEntity("Target", hit);
-                if (ordinal > 0) arrival.SetContactKey(hit.CombatRandomId, ordinal);
+                if (contact.RollNumber > 0) arrival.SetContactKey(hit.CombatRandomId, contact.RollNumber);
                 host.Schedule(Strike(host, dealer, new SkillEntityHandle(hit), arrival, true));
             };
         }

@@ -192,6 +192,11 @@ namespace SoftKitty
         private string EntityRoleSource(EntityType role, NodeBase owner, ILookup<string, NodeBase> sources,
             bool requiresActor, out bool available)
         {
+            if (graph is HitReactionGraph && (role == EntityType.Dealer || role == EntityType.Target))
+            {
+                available = true;
+                return GraphEditorText.ReactionRole(role.ToString());
+            }
             if (role == EntityType.Target || role == EntityType.SelectedTarget || role == EntityType.NextCastTarget)
                 return TargetSourceText(graph, owner, sources, role, out available);
             available = !requiresActor || role != EntityType.Instance;
@@ -201,7 +206,7 @@ namespace SoftKitty
         private void DrawEntityRole(EntityClass entity, string label, string help, NodeBase owner,
             ILookup<string, NodeBase> sources, Action shot, Action presentation, Action recipient, CustomNode node, int port)
         {
-            int limit = graph.CastTargetLimit;
+            int limit = graph is HitReactionGraph ? 0 : graph.CastTargetLimit;
             int slot = shot?.castTargetIndex ?? 0;
             const string roster = "本次施法名单";
             bool usesRoster = slot > 0;
@@ -216,7 +221,7 @@ namespace SoftKitty
             string active = ruleAim || visualRule || selector != null ? RuleAimSourceLabel :
                 usesRoster ? SlotLabel(roster, slot) :
                 entity == null ? (binding == null ? "未连接" : "节点图输入 · " + binding) :
-                role == EntityType.Target && available ? source : savedRole;
+                (role == EntityType.Target || graph is HitReactionGraph && role == EntityType.Dealer) && available ? source : savedRole;
             if (!ruleAim && !visualRule && selector == null && !usesRoster && entity != null && !available) active += "（当前不可用）";
             using (new SkillFieldHelp.Row(label, help))
             {
@@ -282,7 +287,8 @@ namespace SoftKitty
                 var text = EntityRoleLabels[i];
                 var description = EntityRoleSource(choice, selector ?? owner, sources, RequiresSceneActor(presentation), out bool valid);
                 if (!valid) continue;
-                if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
+                if (graph is HitReactionGraph && (choice == EntityType.Target || choice == EntityType.Dealer)) text = description;
+                else if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
                 menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && !visualRule && selector == null && entity?.Type == choice, () => Change(() =>
                 {
                     if (shot != null) SelectCastAim(shot, 0);

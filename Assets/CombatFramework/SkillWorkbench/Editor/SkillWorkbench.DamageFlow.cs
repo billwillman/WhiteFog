@@ -127,8 +127,8 @@ namespace SoftKitty
                 var next = (GraphObject)SkillFieldHelp.ObjectField("原生伤害图", config.nativeGraph, typeof(GraphObject), false, "选择每段命中时执行的 MCC Combat 图。图会收到本段的施法者、受击者和结算参数。");
                 if (next != config.nativeGraph)
                 {
-                    if (!next || next != graph && !(next is SkillFormula) && !(next is OriginalSkillGraph) && next.RootSet?.ClassName == "Combat")
-                        Change(() => config.nativeGraph = next);
+                    if (!next || next != graph && !(next is SkillFormula) && !(next is OriginalSkillGraph) && !(next is HitReactionGraph) && next.RootSet?.ClassName == "Combat")
+                        Change(() => { config.nativeGraph = next; nativeDamageGraphs = null; });
                     else ShowNotification(new GUIContent("请选择独立的 MCC Combat 图资产"));
                 }
                 if (GUILayout.Button("新建图", GUILayout.Width(58)))
@@ -139,7 +139,7 @@ namespace SoftKitty
                         var created = CreateInstance<GraphObject>();
                         created.RootSet = EmptyRoot();
                         AssetDatabase.CreateAsset(created, AssetDatabase.GenerateUniqueAssetPath(path));
-                        Change(() => config.nativeGraph = created);
+                        Change(() => { config.nativeGraph = created; nativeDamageGraphs = null; });
                         MasterGraphWindow.OpenWindow(created);
                         GUIUtility.ExitGUI();
                     }
@@ -339,6 +339,11 @@ namespace SoftKitty
                                 EditDamageFlow(flow, () => stage.conditionChance = null);
                         }
                         else if (editingStageCondition == stage.id) editingStageCondition = null;
+                        if (stage.conditionChance)
+                        {
+                            bool critical = EditorGUILayout.Toggle(new GUIContent("触发时标记暴击", SkillDamageHelp.Critical), stage.markCritical);
+                            if (critical != stage.markCritical) EditDamageFlow(flow, () => stage.markCritical = critical);
+                        }
                     }
                 }
             }
@@ -361,7 +366,7 @@ namespace SoftKitty
             var copy = CreateInstance<SkillDamageFlow>();
             foreach (var stage in config.GetStageEntries())
                 copy.stages.Add(new Stage { id = stage.id, label = stage.label, kind = stage.kind,
-                    formula = stage.formula, conditionChance = stage.conditionChance });
+                    formula = stage.formula, conditionChance = stage.conditionChance, markCritical = stage.markCritical });
             return SavePrivateDamageFlow(copy, path);
         }
 

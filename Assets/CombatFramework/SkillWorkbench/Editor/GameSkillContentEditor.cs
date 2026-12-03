@@ -32,7 +32,15 @@ namespace SoftKitty
         [InitializeOnLoadMethod]
         private static void Initialize()
         {
-            if (!AssetDatabase.IsAssetImportWorkerProcess()) EditorApplication.delayCall += SyncRegisteredConfiguration;
+            if (AssetDatabase.IsAssetImportWorkerProcess()) return;
+            EditorApplication.delayCall += SyncRegisteredConfiguration;
+            EditorApplication.projectChanged += SyncCharacterTable;
+        }
+
+        private static void SyncCharacterTable()
+        {
+            if (!EditorApplication.isPlayingOrWillChangePlaymode && GameSkillPaths.Current)
+                GameSkillPaths.Current.SyncCharacters();
         }
 
         private const string SharedNsLibLoaderPrefabPath = "Assets/Resources/逻辑资源/Common/NsLibSkillAssetLoader.prefab";
@@ -186,6 +194,7 @@ namespace SoftKitty
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
             var current = GameSkillPaths.Current;
             if (!current) return;
+            current.SyncCharacters();
             EnsureNsLibCustomLoader(current.mccSettings);
             EditorBuildSettings.TryGetConfigObject(SGD_Settings.CONFIG_NAME, out SGD_Settings registered);
             if (registered != current.mccSettings || !HasMatchingPreloadedAssets(current)) Activate(current);
@@ -202,6 +211,7 @@ namespace SoftKitty
         internal static void SyncBuildPreloadedAssets(GameSkillPaths profile)
         {
             if (!profile) return;
+            profile.SyncCharacters();
             EditorBuildSettings.AddConfigObject(GameSkillPaths.SettingsKey, profile, true);
             var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => !(o is GameSkillPaths) && !(o is SGD_Settings)).ToList();
             if (profile.mccSettings)
@@ -224,6 +234,7 @@ namespace SoftKitty
             var preloaded = PlayerSettings.GetPreloadedAssets().Where(o => !(o is GameSkillPaths)).ToList();
             if (profile)
             {
+                profile.SyncCharacters();
                 EditorBuildSettings.AddConfigObject(GameSkillPaths.SettingsKey, profile, true);
                 preloaded.RemoveAll(o => o is SGD_Settings);
                 if (profile.mccSettings)

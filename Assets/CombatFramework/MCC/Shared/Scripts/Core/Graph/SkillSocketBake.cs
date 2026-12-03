@@ -84,10 +84,20 @@ namespace SoftKitty
         public readonly struct Playback
         {
             public readonly string source;
-            public readonly float started;
             public readonly int graphId;
-            public Playback(int graphId, string source, float started)
-            { this.graphId = graphId; this.source = source; this.started = started; }
+            private readonly float startTime;
+            private readonly ulong actorId;
+            private readonly double initialLag;
+            public float started => startTime + (float)(UnitHitLagDriver.AccumulatedDelay(actorId) - initialLag);
+
+            public Playback(int graphId, string source, float started, ulong actorId = 0)
+            {
+                this.graphId = graphId;
+                this.source = source;
+                this.actorId = actorId;
+                startTime = started;
+                initialLag = UnitHitLagDriver.AccumulatedDelay(actorId);
+            }
         }
 
         internal bool Resolve(GraphRuntimeState state, EntityComponent actor, out Track track, out float time)
@@ -122,6 +132,8 @@ namespace SoftKitty
                         if (!info.IsName(item.statePath)) continue;
                         time = info.normalizedTime * item.duration;
                         speed = animator.speed * info.speed * info.speedMultiplier;
+                        float scale = UnitHitLagDriver.GetTimeScale(state.TimingOwnerId);
+                        if (scale > 0f && scale < 1f) speed /= scale; // The sweep already advances by scaled delta time.
                     }
                 }
                 else time = item.useMotionClock ? Time.time - played.started : item.start;

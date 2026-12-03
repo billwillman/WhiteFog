@@ -73,6 +73,7 @@ namespace SoftKitty
                 }
                 var playback = SkillPlayback.On(instance);
                 var skill = instance.mGraph;
+                runtime.sourceGraphInstanceId = instance.gameObject.GetInstanceID();
                 runtime.NodeStates[NodeIndex].lastBool = true;
                 var dealer = new SkillEntityHandle(caster);
                 var aimed = new SkillEntityHandle(target);
@@ -81,11 +82,25 @@ namespace SoftKitty
                     if (style != SkillPlayback.Style.Direct && !ConditionsMet(ref runtime)) return;
                     var host = style == SkillPlayback.Style.Direct ? playback : playback.ProjectileHost();
                     if (style != SkillPlayback.Style.Direct) runtime.BeginTracedFlight(Uid);
+                    if (style != SkillPlayback.Style.Direct && runtime.RootState.isHitReaction)
+                    {
+                        runtime.EnsureCasterSnapshot(runtime.ReactionContext.Victim);
+                        context.CasterSnapshot = runtime.CasterSnapshot;
+                        if (style != SkillPlayback.Style.Projectile)
+                        {
+                            runtime = runtime.ForFlight();
+                            context.isHitReaction = false;
+                            context.AttackerSnapshot = null;
+                            context.hitReactionDepth = runtime.RootState.hitReactionDepth;
+                            context.RootInstance = host.gameObject;
+                        }
+                    }
                     if (style == SkillPlayback.Style.Projectile)
                     {
                         var flight = runtime;
                         flight.RootState = context;
                         flight = flight.ForFlight();
+                        if (dealer.Value != null) flight.hitOrigin = dealer.Position;
                         ProjectileAction.LaunchImpact(this, skill, host, runtime, dealer.Value, aimed.Value,
                             OnArrival(host, dealer, flight, stages, count, weights, nativeGraph, program));
                         return;
@@ -97,16 +112,19 @@ namespace SoftKitty
             catch (Exception e) { Debug.LogError(instance.mGraph.name + " · " + Uid + "：" + e.Message, instance); }
         }
 
-        private System.Action<Entity, Vector3, int> OnArrival(SkillPlayback host, SkillEntityHandle dealer, GraphRuntimeState flight,
+        private System.Action<Entity, Vector3, ProjectileContact> OnArrival(SkillPlayback host, SkillEntityHandle dealer, GraphRuntimeState flight,
             IReadOnlyList<Stage> stages, int count, float[] weights, GraphObject nativeGraph, GeneratedDamageProgram program)
         {
-            return (hit, point, ordinal) =>
+            return (hit, point, contact) =>
             {
                 var arrival = flight.ForCast(null);
                 arrival.projectileContact = true;
                 arrival.RootState.RootInstance = host.gameObject;
                 arrival.RootState.SetInvolvedEntity("Target", hit);
-                if (ordinal > 0) arrival.SetContactKey(hit.CombatRandomId, ordinal);
+                arrival.hitPoint = point;
+                arrival.contactDirection = contact.Direction;
+                arrival.contactNumber = contact.Number;
+                if (contact.RollNumber > 0) arrival.SetContactKey(hit.CombatRandomId, contact.RollNumber);
                 host.Schedule(Strike(host, dealer, new SkillEntityHandle(hit), arrival.RootState, stages, count, weights,
                     arrival, nativeGraph, program, point));
             };
@@ -143,26 +161,29 @@ namespace SoftKitty
                 host.Signal(victim.Actor, victim.Position, "易伤", FloatValues[4], new Color(.9f,.3f,.85f));
                 appliedWeakness = true;
             }
-            void Commit(AttributeData hp, float damage, float shield, int segmentIndex)
+            void Commit(AttributeData hp, GeneratedDamageProgram.Inputs input, int segmentIndex)
             {
                 var target = victim.Value;
-                if (target == null || hp == null) return;
+                if (hp == null || !victim.CanSettle(style)) return;
                 var point = victim.Position;
-                float before = cast.trace == null && cast.onDamageSettled == null ? 0 : target.GetAttributeFloat("chp");
-                SkillDefence.SpendShield(hp, shield);
-                SkillPlayback.ApplySettledDamage(dealer.Value, target, hp, damage);
+                float before = target.GetAttributeFloat("chp");
+                SkillDefence.SpendShield(hp, input.Absorbed);
+                SkillPlayback.ApplySettledDamage(dealer.Value, target, hp, input.Damage);
+                float after = target.GetAttributeFloat("chp");
+                float lost = Mathf.Max(0f, before - after);
+                input.Reactions?.Health(input.Damage, input.Absorbed, lost, after <= 0f);
                 cast.TraceLoss(Uid, target, before, segmentIndex);
-                cast.onDamageSettled?.Invoke(segmentIndex, target, before - target.GetAttributeFloat("chp"), shield);
+                cast.onDamageSettled?.Invoke(segmentIndex, target, lost, input.Absorbed);
                 if (victim.Value != null) confirmed?.Invoke(target, point);
                 host.Signal(victim.Actor, point, "命中", .18f, new Color(1f,.55f,.22f));
             }
             var vars = context.DynamicVariableDic;
             var targetKey = TargetRoll(cast, victim.Value);
-            int firstConfirmedStage = 1;
+            bool observe = outputPort.Count > 0 && outputPort[0].connectedNodes.Exists(n => n is TriggerHitReactionAction);
             bool vulnerabilityEnabled = false;
             for (int s = 1; stages != null && s < stages.Count; s++)
             {
-                if (stages[s].kind == Kind.HitChance) firstConfirmedStage = s + 1;
+                observe |= stages[s].kind == Kind.ModifyDamage && stages[s].markCritical;
                 if (stages[s].kind == Kind.Vulnerability) vulnerabilityEnabled = true;
             }
             IReadOnlyList<SkillDamageReport.Entry> records = null;
@@ -197,103 +218,122 @@ namespace SoftKitty
                         targetKey.With((uint)i).With("mcc"), style != SkillPlayback.Style.Direct);
                     continue;
                 }
-                vars["hit.share"] = 1;
-                if (program != null)
-                {
-                    if (victim.Health == null) yield break;
-                    var input = new GeneratedDamageProgram.Inputs(calculation, context, cast.CasterSnapshot, victim.Health, targetKey, i,
-                        weights == null ? 100 : weights[i]);
-                    using var execution = program.Calculate(input);
-                    bool failed;
-                    while (GeneratedDamageProgram.Advance(execution, host, out var checkpoint, out failed))
-                    {
-                        if (checkpoint == GeneratedDamageProgram.Checkpoint.Confirmed)
-                        {
-                            ApplyFirstWeakness(victim.Health, vulnerabilityEnabled);
-                            if (i == 0 && FloatValues[5] > 0) yield return new WaitForSeconds(FloatValues[5]);
-                            if (!victim.CanSettle(style) || (style == SkillPlayback.Style.Direct && cast.CastInterrupted)) yield break;
-                        }
-                        else if (checkpoint == GeneratedDamageProgram.Checkpoint.Miss)
-                            host.Signal(victim.Actor, victim.Position, "未命中", .18f, Color.gray);
-                        else Commit(victim.Health, input.Damage, input.Absorbed, index);
-                    }
-                    if (failed) yield break;
-                    continue;
-                }
-                float value;
-                if (records != null) value = records[i].healthBefore - records[i].healthAfter;
-                else
-                {
-                    context.RandomKey = targetKey.With("damage");
-                    if (!TryEvaluate(stages[0].formula, context, host, out value, cast.CasterSnapshot)) yield break;
-                    vars["hit.total"] = value = Mathf.Max(0, value);
-                }
-                var segment = targetKey.With((uint)i);
                 if (victim.Health == null) yield break;
-                float absorbed = records != null ? records[i].shieldSpent : 0;
-                for (int s = 1; s < stages.Count; s++)
+                var input = new GeneratedDamageProgram.Inputs(calculation, context, cast.CasterSnapshot, victim.Health, targetKey, i,
+                    weights == null ? 100 : weights[i]);
+                if (observe)
                 {
-                    if (s == firstConfirmedStage)
+                    var state = cast;
+                    state.RootState = context;
+                    state.hitPoint = contactPoint ?? cast.hitPoint ?? victim.Position;
+                    state.hitOrigin = cast.hitOrigin ?? origin;
+                    var recipientId = victim.Id;
+                    var attackerId = dealer.Id != 0 ? dealer.Id : cast.CasterSnapshot?.DealerId ?? 0;
+                    input.Reactions = new HitReactionStageDispatch(stages, vars,
+                        notice => NotifyStage(state, recipientId, attackerId, index, notice));
+                }
+                using var execution = program != null ? program.Calculate(input) :
+                    Interpret(input, stages, context, cast.CasterSnapshot, records == null ? null : records[i]);
+                bool failed;
+                while (GeneratedDamageProgram.Advance(execution, host, out var checkpoint, out failed))
+                {
+                    if (checkpoint == GeneratedDamageProgram.Checkpoint.Confirmed)
                     {
                         ApplyFirstWeakness(victim.Health, vulnerabilityEnabled);
                         if (i == 0 && FloatValues[5] > 0) yield return new WaitForSeconds(FloatValues[5]);
-                        if (!victim.CanSettle(style)) yield break;
-                        if (style == SkillPlayback.Style.Direct && cast.CastInterrupted) yield break;
+                        if (!victim.CanSettle(style) || (style == SkillPlayback.Style.Direct && cast.CastInterrupted)) yield break;
+                        input.Reactions?.Confirm();
                     }
-
-                    var stage = stages[s];
-                    vars["hit.raw"] = vars["hit.value"] = value;
-                    context.RandomKey = segment.With(stage.id);
-                    if (stage.kind == Kind.HitChance)
+                    else if (checkpoint == GeneratedDamageProgram.Checkpoint.Miss)
                     {
-                        if (!TryEvaluate(stage.formula, context, host, out var chance, cast.CasterSnapshot)) yield break;
-                        if (chance <= 0 || (chance < 1 && segment.With("hit").Unit >= chance))
-                        {
-                            host.Signal(victim.Actor, victim.Position, "未命中", .18f, Color.gray);
-                            break;
-                        }
+                        input.Reactions?.Miss(input.Damage);
+                        host.Signal(victim.Actor, victim.Position, "未命中", .18f, Color.gray);
                     }
-                    else if (stage.kind == Kind.SegmentShare)
-                    {
-                        vars["hit.share"] = weights[i] * .01f;
-                        value *= vars["hit.share"];
-                    }
-                    else if (stage.kind == Kind.ModifyDamage)
-                    {
-                        if (stage.conditionChance)
-                        {
-                            var modifierKey = context.RandomKey;
-                            context.RandomKey = modifierKey.With("condition");
-                            if (!TryEvaluate(stage.conditionChance, context, host, out var probability, cast.CasterSnapshot)) yield break;
-                            if (probability <= 0 || (probability < 1 && modifierKey.With("apply").Unit >= probability)) continue;
-                            context.RandomKey = modifierKey;
-                        }
-                        if (!TryEvaluate(stage.formula, context, host, out value, cast.CasterSnapshot)) yield break;
-                    }
-                    else if (stage.kind == Kind.Vulnerability)
-                        value = SkillDefence.ApplyVulnerability(victim.Health, Mathf.Max(0, value));
-                    else if (stage.kind == Kind.Shield)
-                    {
-                        // Commit shield consumption only after all downstream formulas succeed.
-                        absorbed = SkillDefence.ShieldAbsorption(victim.Health, value);
-                        value -= absorbed;
-                    }
-                    else if (stage.kind == Kind.ApplyHealth)
-                    {
-                        Commit(victim.Health, value, absorbed, index);
-                    }
+                    else Commit(victim.Health, input, index);
                 }
+                if (failed) yield break;
             }
         }
 
-        private bool TryEvaluate(SkillFormula formula, RootRuntimeState context, SkillPlayback host, out float value, SkillAttributeSnapshot casterSnapshot)
+        private void NotifyStage(GraphRuntimeState state, ulong victimId, ulong attackerId, int index, HitReactionStageDispatch.Notice notice)
         {
-            try { value = formula.EvaluateWithAttributes(context, casterSnapshot); return true; }
-            catch (Exception e)
+            if (outputPort.Count == 0) return;
+            foreach (var next in outputPort[0].connectedNodes)
             {
-                Debug.LogError((formula ? formula.name : "缺少公式") + " · " + Uid + "：" + e.Message, host);
-                value = 0;
-                return false;
+                if (!(next is TriggerHitReactionAction action) ||
+                    !action.MatchesStage(notice.stageId, notice.timing, state.contactNumber) || !action.ConditionsMet(ref state)) continue;
+                var hit = action.Context(state, victimId, attackerId, notice.stageId, index);
+                hit.DamageAmount = notice.lost;
+                hit.RawDamage = notice.raw;
+                hit.ShieldAbsorbed = notice.absorbed;
+                hit.IsCritical = notice.critical;
+                hit.IsLethal = notice.lethal;
+                HitReactionRunner.TryStart(action.hitReactionBinding, in hit, out _);
+            }
+        }
+
+        private IEnumerator<GeneratedDamageProgram.Checkpoint> Interpret(GeneratedDamageProgram.Inputs input,
+            IReadOnlyList<Stage> stages, RootRuntimeState context, SkillAttributeSnapshot snapshot, SkillDamageReport.Entry? record)
+        {
+            float Evaluate(SkillFormula formula)
+            {
+                context.RandomKey = input.Key;
+                try { return formula.EvaluateWithAttributes(context, snapshot); }
+                catch (Exception error)
+                {
+                    throw new InvalidOperationException((formula ? formula.name : "缺少公式") + " · " + Uid + "：" + error.Message, error);
+                }
+            }
+
+            if (record != null)
+            {
+                input.Reactions?.Begin();
+                input.Damage = record.Value.healthBefore - record.Value.healthAfter;
+                input.Absorbed = record.Value.shieldSpent;
+            }
+            else input.Base(Evaluate(stages[0].formula));
+            bool hasHitChance = false;
+            for (int i = 1; i < stages.Count; i++) hasHitChance |= stages[i].kind == Kind.HitChance;
+            if (!hasHitChance) yield return GeneratedDamageProgram.Checkpoint.Confirmed;
+            for (int s = 1; s < stages.Count; s++)
+            {
+                var stage = stages[s];
+                input.Stage(stage.id);
+                switch (stage.kind)
+                {
+                    case Kind.HitChance:
+                        if (!input.Hits(Evaluate(stage.formula)))
+                        {
+                            yield return GeneratedDamageProgram.Checkpoint.Miss;
+                            yield break;
+                        }
+                        yield return GeneratedDamageProgram.Checkpoint.Confirmed;
+                        break;
+                    case Kind.SegmentShare:
+                        input.Damage *= input.SetShare();
+                        break;
+                    case Kind.ModifyDamage:
+                        if (stage.conditionChance)
+                        {
+                            var key = input.Key;
+                            input.Key = key.With("condition");
+                            bool applies = input.Applies(Evaluate(stage.conditionChance), key);
+                            input.Key = key;
+                            if (!applies) break;
+                        }
+                        input.Damage = Evaluate(stage.formula);
+                        break;
+                    case Kind.Vulnerability:
+                        input.Damage = input.Vulnerability();
+                        break;
+                    case Kind.Shield:
+                        input.Absorbed = input.Shield();
+                        input.Damage -= input.Absorbed;
+                        break;
+                    case Kind.ApplyHealth:
+                        yield return GeneratedDamageProgram.Checkpoint.Commit;
+                        break;
+                }
             }
         }
     }

@@ -90,7 +90,7 @@ namespace SoftKitty
                     if (inputPort[0].uid.Count > 0)
                     {
                         var selector = _runtime.AttributeSelector(inputPort[0].connectedNodes[0]);
-                        return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _runtime.ReadAttribute(selector.GetEntity(_runtime), selector, AttributeKey));
+                        return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _runtime.ReadAttribute(selector?.GetEntity(_runtime), selector, AttributeKey));
                     }
                     else
                     {

@@ -20,6 +20,8 @@ namespace SoftKitty
                 if (!port.enabledInHierarchy) return true;
                 var output = startPort.direction == Direction.Output ? startPort : port;
                 var input = startPort.direction == Direction.Input ? startPort : port;
+                if (input.node is ActionNode feedback && feedback.data.ClassName == "TriggerHitReaction" && feedback.input[0] == input &&
+                    output.node is NodeBaseEditor emitter && !SkillWorkbench.CanAddReactionFeedback(graph, emitter.baseData)) return true;
                 return input.node is ActionNode receiver && receiver.data.ClassName == "RedirectProjectile" &&
                     receiver.input[0] == input && output.direction == Direction.Output &&
                     output.node is NodeBaseEditor source && !SkillWorkbench.CanContinueProjectile(graph.RootSet, source.baseData);
@@ -457,7 +459,7 @@ namespace SoftKitty
 
                 foreach (EntityType _type in Enum.GetValues(typeof(EntityType)))
                 {
-                    evt.menu.AppendAction("创建节点/实体/" + GraphEditorText.Localize(_type.ToString()), (e) =>
+                    evt.menu.AppendAction("创建节点/实体/" + (graph is HitReactionGraph ? GraphEditorText.ReactionRole(_type.ToString()).Replace(" / ", "、") : GraphEditorText.Localize(_type.ToString())), (e) =>
                     {
                         CreateEntity(e, _type);
                     });
@@ -472,6 +474,37 @@ namespace SoftKitty
                 }
 
 
+                if (graph is HitReactionGraph reaction && (evt.target is RootNode || evt.target is GraphView))
+                {
+                    foreach (string key in graph.ActionClassNames.Where(SkillWorkbench.ReactionOnly))
+                        evt.menu.AppendAction("受击入口添加/" + SkillWorkbench.ReactionActionLabel(key), e =>
+                        {
+                            Undo.RegisterCompleteObjectUndo(graph, "添加受击动作");
+                            var action = SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, 0);
+                            SkillWorkbench.BindReactionRoles(graph.RootSet, action);
+                            reaction.RefreshAutoDuration();
+                            graph.InvalidateCompiledGraph();
+                            EditorUtility.SetDirty(graph);
+                            MasterGraphWindow.ReloadGraph(graph);
+                        });
+                }
+                if (evt.target is NodeBaseEditor parent && SkillWorkbench.CanAddReactionFeedback(graph, parent.baseData))
+                {
+                    for (int i = 0; i < parent.baseData.outputPort.Count; i++)
+                    {
+                        int port = i;
+                        var setting = parent.baseData.outputPort[i];
+                        if (setting.Type != "RootOut" && setting.Type != "BranchOutAction") continue;
+                        evt.menu.AppendAction("添加受击反馈（触发受击图）/" + setting.Name, e =>
+                        {
+                            Undo.RegisterCompleteObjectUndo(graph, "添加受击反馈");
+                            SkillWorkbench.AddConfiguredAction(graph.RootSet, "TriggerHitReaction", 0, 0f, parent.baseData, port);
+                            graph.InvalidateCompiledGraph();
+                            EditorUtility.SetDirty(graph);
+                            MasterGraphWindow.ReloadGraph(graph);
+                        });
+                    }
+                }
                 evt.menu.AppendAction("创建节点/动作", (e) =>
                 {
                     Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);

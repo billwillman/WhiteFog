@@ -60,7 +60,15 @@ namespace SoftKitty
         }
 
         /// <summary>Retires this instance handle immediately. Repeated removal is harmless.</summary>
-        public static bool UnregisterRuntimeEntity(ulong id) => runtimeEntities.Remove(id);
+        public static bool UnregisterRuntimeEntity(ulong id) => UnregisterRuntimeEntity(id, null);
+
+        internal static event System.Action<ulong, EntityComponent> RuntimeEntityUnregistering;
+        private static bool UnregisterRuntimeEntity(ulong id, EntityComponent sceneActor)
+        {
+            if (RuntimeEntityUnregistering != null && runtimeEntities.ContainsKey(id))
+                RuntimeEntityUnregistering(id, sceneActor ? sceneActor : FindEntityInstance(id));
+            return runtimeEntities.Remove(id);
+        }
 
         internal static void BindSceneEntity(EntityComponent actor, Entity data)
         {
@@ -77,7 +85,7 @@ namespace SoftKitty
             ulong id = actor.RegisteredRuntimeId;
             actor.RegisteredRuntimeId = 0;
             if (runtimeEntities.TryGetValue(id, out var entry) && --entry.SceneOwners == 0)
-                UnregisterRuntimeEntity(id);
+                UnregisterRuntimeEntity(id, actor);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -191,6 +199,8 @@ namespace SoftKitty
         /// <summary>
         /// Find the scene actor for this exact entity, including instanced copies that share a UID.
         /// </summary>
+        public static EntityComponent FindEntityInstance(ulong runtimeId) => FindEntityInstance(GetEntityByRuntimeId(runtimeId));
+
         public static EntityComponent FindEntityInstance(Entity entity) => FindEntityInstance(entity, 0);
 
         internal static EntityComponent FindEntityInstance(Entity entity, int actorInstance)

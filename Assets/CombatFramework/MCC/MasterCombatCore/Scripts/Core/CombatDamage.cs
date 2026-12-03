@@ -862,8 +862,19 @@ namespace SoftKitty
             damage.mRuntime.traceEmitter = parent.traceEmitter;
             damage.mRuntime.traceFlight = parent.traceFlight;
             damage.mRuntime.traceSegment = parent.traceSegment;
+            HitReactionGraphReference.Retain(go, parent.ReactionGraphAddress);
+            damage.mRuntime.ReactionGraphAddress = parent.ReactionGraphAddress;
+            damage.mRuntime.RootState.hitReactionDepth = parent.RootState.hitReactionDepth;
+            damage.mRuntime.RootState.isHitReaction = parent.RootState.isHitReaction;
+            damage.mRuntime.RootState.AttackerSnapshot = parent.RootState.AttackerSnapshot;
             damage.mRuntime.CasterSnapshot = parent.CasterSnapshot;
             damage.mRuntime.projectileContact = parent.projectileContact || detached;
+            damage.mRuntime.contactDirection = parent.contactDirection;
+            damage.mRuntime.hitPoint = point;
+            damage.mRuntime.hitOrigin = parent.hitOrigin;
+            damage.mRuntime.contactNumber = parent.contactNumber;
+            damage.mRuntime.sourceCastVersion = parent.sourceCastVersion;
+            damage.mRuntime.sourceGraphInstanceId = parent.sourceGraphInstanceId;
             damage.mRuntime.socketMotions = parent.socketMotions;
             if (!detached) damage.mRuntime.InheritCastOwner(parent);
             foreach (var input in inputs.DynamicVariableDic) damage.SetDynamicValue(input.Key, input.Value);
@@ -885,7 +896,7 @@ namespace SoftKitty
         private void PrepareCastSnapshot(SkillAttributeSnapshot snapshot)
         {
             if (!impactHost) mRuntime.CasterSnapshot = snapshot ?? projectileAttributes;
-            mRuntime.EnsureCasterSnapshot(GetDealerEntity());
+            if (!mRuntime.RootState.isHitReaction) mRuntime.EnsureCasterSnapshot(GetDealerEntity());
         }
 
         private void RunCastActions(int _hash, System.Action<int, Entity, float, float> onSettled = null, SkillDamageReport.Cast replay = null, IReadOnlyList<Entity> targets = null, SkillCastTrace trace = null)
@@ -902,6 +913,7 @@ namespace SoftKitty
             bool released = projectileLaunched && ProjectileMode != ProjectileModes.Disable;
             var owner = released ? null : GetDealerEntity();
             var cast = mRuntime.ForCast(owner, mRuntime.CasterSnapshot);
+            cast.sourceGraphInstanceId = gameObject.GetInstanceID();
             cast.projectileContact = released;
             cast.trace = trace;
             if (mGraph.RootSet.Actions.Exists(node => node.socketBake?.enabled == true))

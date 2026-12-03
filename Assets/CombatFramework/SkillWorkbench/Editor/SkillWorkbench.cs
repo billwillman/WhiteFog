@@ -31,8 +31,9 @@ namespace SoftKitty
         private float cursor;
         private string message = "";
         private static readonly string[] Modes = { "单次", "执行多次", "持续执行" };
-        private const int PreviewPage = 3;
-        private static readonly string[] Pages = { "技能编辑", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag" };
+        private const int SkillPage = 0, BuffPage = 1, FormulaPage = 2, PreviewPage = 3,
+            AttributePage = 4, RolePage = 5, TagPage = 6, HitReactionPage = 7;
+        private static readonly string[] Pages = { "技能编辑", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag", "受击处理" };
 
         [MenuItem("Window/Soft Kitty/技能工作台")]
         private static void FromMenu() => Open(Selection.activeObject as GraphObject);
@@ -43,7 +44,7 @@ namespace SoftKitty
             window.minSize = new Vector2(590, 470);
             if (asset)
             {
-                window.page = 0;
+                window.page = SkillPage;
                 window.SelectGraph(asset);
             }
             window.Show();
@@ -59,6 +60,8 @@ namespace SoftKitty
 
         private void SelectGraph(GraphObject asset)
         {
+            quickPreviewLoadToken++;
+            ResetReactionTrial();
             motionTimings.Clear();
             motionParameters.Clear();
             if (asset is SkillFormula formula)
@@ -67,7 +70,16 @@ namespace SoftKitty
                 OpenFormulas(formula, false);
                 return;
             }
-            if (page != PreviewPage) page = 0;
+            if (asset is HitReactionGraph reaction)
+            {
+                reactionGraph = reaction;
+                page = HitReactionPage;
+            }
+            else
+            {
+                ordinaryGraph = asset;
+                if (page != PreviewPage) page = SkillPage;
+            }
             if (asset != graph)
             {
                 selectedBuffUid = null;
@@ -89,7 +101,7 @@ namespace SoftKitty
             if (asset) FocusLibraryRole(asset.libraryCharacter);
             motionBrowserController = null;
             if (executor && executor.mGraph != graph) { executor = null; dealer = null; target = null; }
-            selection = null;
+            selection = asset is HitReactionGraph ? asset.RootSet?.Uid : null;
             cursor = 0;
             scroll = Vector2.zero;
             previewScroll = Vector2.zero;
@@ -106,6 +118,7 @@ namespace SoftKitty
 
         private void OnConfigurationChanged()
         {
+            reactionGraph = null;
             SelectGraph(null);
             library = projectSkills = null;
             libraryCharacters = null;
@@ -114,11 +127,11 @@ namespace SoftKitty
             filter = characterFilter = tagSearch = "";
             SelectTag(null);
             ResetAttributeReview();
-            page = 0;
+            page = SkillPage;
             Repaint();
         }
 
-        private void OnProjectChange() { projectSkills = null; library = null; libraryCharacters = null; RefreshMotionTimings(); }
+        private void OnProjectChange() { nativeDamageGraphs = null; reactionLibrary = null; projectSkills = null; library = null; libraryCharacters = null; RefreshMotionTimings(); }
         private void OnEnable()
         {
             GameSkillContentEditor.ConfigurationChanged += OnConfigurationChanged;
@@ -130,6 +143,7 @@ namespace SoftKitty
         private void OnDisable()
         {
             GameSkillContentEditor.ConfigurationChanged -= OnConfigurationChanged;
+            ResetReactionTrial();
             ReleasePreviewCamera();
             Undo.undoRedoPerformed -= RefreshMotionTimings;
             Undo.postprocessModifications -= OnMotionAssetEdited;
@@ -150,18 +164,34 @@ namespace SoftKitty
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                page = GUILayout.Toolbar(page, Pages, GUILayout.Height(26));
+                int nextPage = GUILayout.Toolbar(page, Pages, GUILayout.Height(26));
+                if (nextPage != page)
+                {
+                    if (nextPage == SkillPage && (graph is HitReactionGraph || !graph && ordinaryGraph)) SelectGraph(ordinaryGraph);
+                    if (nextPage == HitReactionPage && graph != reactionGraph)
+                    {
+                        var previousSkill = ordinaryGraph;
+                        SelectGraph(reactionGraph);
+                        ordinaryGraph = previousSkill;
+                    }
+                    page = nextPage;
+                }
                 if (GUILayout.Button("制作流程", GUILayout.Width(80), GUILayout.Height(26)))
                     SkillProductionGuideWindow.Open();
             }
-            if (!GameSkillPaths.Current.mccSettings && page != 6)
+            if (!GameSkillPaths.Current.mccSettings && page != TagPage)
             {
                 EditorGUILayout.HelpBox("当前配置还缺少 MCC 数据设置。点击「查看配置」绑定包含属性库、实体库和 Buff 库的设置资产。", MessageType.Info);
                 return;
             }
-            if (page != 6 && GameSkillPaths.Current.mccSettings != SGD_Settings.Instance)
+            if (page != TagPage && GameSkillPaths.Current.mccSettings != SGD_Settings.Instance)
             {
                 EditorGUILayout.HelpBox("总配置已绑定。MCC 当前仍在使用另一份数据设置。请重开工程使新设置生效，再编辑战斗数据或试放。", MessageType.Warning);
+                return;
+            }
+            if (page == HitReactionPage)
+            {
+                DrawHitReactionPage();
                 return;
             }
             if (page == PreviewPage)
@@ -169,18 +199,18 @@ namespace SoftKitty
                 DrawPreviewPage();
                 return;
             }
-            if (page == 4)
+            if (page == AttributePage)
             {
                 DrawAttributePage();
                 return;
             }
-            if (page != 0)
+            if (page != SkillPage)
             {
                 pageScroll = EditorGUILayout.BeginScrollView(pageScroll);
-                if (page == 6) DrawTagPage();
-                else if (page == 5) DrawRolePage();
-                else if (page == 1) DrawBuffPage();
-                else DrawFormulaPage();
+                if (page == TagPage) DrawTagPage();
+                else if (page == RolePage) DrawRolePage();
+                else if (page == BuffPage) DrawBuffPage();
+                else if (page == FormulaPage) DrawFormulaPage();
                 EditorGUILayout.EndScrollView();
                 return;
             }
@@ -266,7 +296,7 @@ namespace SoftKitty
             if (owner && GUILayout.Button("编辑「" + owner.name + "」角色属性"))
             {
                 FocusLibraryRole(owner);
-                page = 5;
+                page = RolePage;
             }
             bool opponent = SkillFieldHelp.Popup("默认施放方",
                 graph.previewAsOpponent ? 1 : 0, new[] { "主角", "怪物" }, "决定快速试放时由主角还是怪物出招。是否需要先选人由「施法方式」决定。") == 1;
@@ -295,10 +325,11 @@ namespace SoftKitty
             if (showConditions) DrawEntryConditions(root, entries);
         }
 
-        private void DrawSkillWorkspace(Root root)
+        private void DrawSkillWorkspace(Root root, float width = 0f)
         {
             var sources = ExecutionSources(root);
-            bool wide = position.width >= 1180;
+            if (width <= 0f) width = position.width;
+            bool wide = width >= 1180;
             using (new EditorGUILayout.HorizontalScope())
             {
                 using (new EditorGUILayout.VerticalScope())
@@ -307,7 +338,7 @@ namespace SoftKitty
                     if (!wide) DrawWorkspaceInspector(root, sources);
                 }
                 if (wide)
-                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(position.width * .40f)))
+                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(width * .40f)))
                         DrawWorkspaceInspector(root, sources);
             }
         }
@@ -324,6 +355,11 @@ namespace SoftKitty
             var selected = root.Actions.Find(x => x.Uid == selection);
             if (selected == null || IsSourceTime(selected))
             {
+                if (graph is HitReactionGraph reaction)
+                {
+                    using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawReactionEntry(reaction);
+                    return;
+                }
                 EditorGUILayout.LabelField("技能属性与入口条件", EditorStyles.boldLabel);
                 using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawSkillSettings(root);
                 return;
@@ -476,6 +512,7 @@ namespace SoftKitty
         {
             Undo.RegisterCompleteObjectUndo(graph, "编辑技能");
             write();
+            if (graph is HitReactionGraph reaction) reaction.RefreshAutoDuration();
             graph.InvalidateCompiledGraph();
             EditorUtility.SetDirty(graph);
             Repaint();
@@ -514,15 +551,16 @@ namespace SoftKitty
         }
 
         internal static bool IsHitSource(NodeBase source, GraphObject skill) => source is Action action &&
-            (action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
+            (action.ClassName == "HitKnockback" && action.knockback?.enableWallCheck == true || action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
              OriginalSkillVisualAction.EffectFor(action, skill as OriginalSkillGraph)?.triggerHit == true);
 
         internal static string HitSourceLabel(Action action) =>
-            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
+            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "HitKnockback" || action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
                 SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) ? "投射物" : "轨道特效") + " " + action.Uid;
 
         internal static string HitEventName(Action source)
         {
+            if (source.ClassName == "HitKnockback") return "撞墙触发";
             if (source.ClassName == "SelectTarget") return source.EffectiveSelection?.Limit > 1 ? "每个选中目标" : "找到目标时";
             if (source.ClassName == "BoneHitbox") return "骨骼命中盒碰到受击体时";
             if (source.EmitsSettledHit) return "每段伤害结算成功时";
@@ -558,23 +596,24 @@ namespace SoftKitty
         {
             EditorGUILayout.Space();
             EditorGUILayout.BeginHorizontal();
-            GUILayout.Label("施法时间轴", EditorStyles.boldLabel);
-            if (GUILayout.Toggle(selection == root.Uid, "技能属性与入口条件", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+            var reaction = graph as HitReactionGraph;
+            GUILayout.Label(reaction ? "受击时间轴" : "施法时间轴", EditorStyles.boldLabel);
+            if (GUILayout.Toggle(selection == root.Uid, reaction ? "受击入口" : "技能属性与入口条件", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
                 selection = root.Uid;
             if (!EditorApplication.isPlaying && GUILayout.Button("添加动作", GUILayout.Width(95)))
             {
                 var menu = new GenericMenu();
                 AddBranchChoice(menu, root, 0);
-                menu.AddItem(new GUIContent("打断施法"), false, () => Change(() =>
+                if (!reaction) menu.AddItem(new GUIContent("打断施法"), false, () => Change(() =>
                 {
                     var interrupt = AddAction(root, "Event", cursor);
                     interrupt.StringValues[0] = Entity.InterruptCastEvent;
                     selection = interrupt.Uid;
                 }));
                 AddActionChoices(menu, (key, stage) => Change(() =>
-                    selection = AddConfiguredAction(root, key, stage, cursor).Uid));
+                    selection = AddWorkspaceAction(root, key, stage, cursor).Uid), parent: root);
                 var cooldown = GameSkillPaths.Current?.cooldownCatalog;
-                if (cooldown)
+                if (cooldown && !reaction)
                     foreach (var rule in cooldown.eventRules)
                     {
                         if (rule == null || !rule.AppliesTo(graph) || string.IsNullOrEmpty(rule.eventUid) || rule.amountSeconds <= 0) continue;
@@ -609,11 +648,18 @@ namespace SoftKitty
             float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds
                 ?? (SkillAudioClipField.TimelineInfo(a, out _, out var clipSeconds) ? clipSeconds
                     : SkillPrefabField.TimelineInfo(a, graph, out _, out var vfxSeconds) ? vfxSeconds : 0f))).DefaultIfEmpty(0).Max();
-            float horizon = Mathf.Max(2, end + .4f);
+            float reactionEnd = reaction ? (reaction.entry.overrideDuration ? reaction.entry.manualDuration : reaction.ComputeAutoDuration()) : 0f;
+            float horizon = Mathf.Max(2, Mathf.Max(end, reactionEnd) + .4f);
             cursor = SkillFieldHelp.Slider("时间游标（秒）", cursor, 0, horizon, "所有轨道共用施法时间刻度。拖动标尺移动游标，点击轨道选择动作并定位时间。");
             var ruler = TimelineLane(EditorGUILayout.GetControlRect(false, EditorGUIUtility.singleLineHeight));
             float step = TimelineTickStep(horizon, ruler.width);
             DrawTimelineRuler(ruler, horizon, step);
+            void DrawReactionEnd(Rect rect)
+            {
+                if (reaction) EditorGUI.DrawRect(new Rect(rect.x + rect.width * reactionEnd / horizon, rect.y, 2, rect.height), Color.yellow);
+            }
+            DrawReactionEnd(ruler);
+            if (reaction) EditorGUILayout.LabelField($"黄色参考线 · 受击结束 {reactionEnd:0.###} 秒", EditorStyles.miniLabel);
             foreach (var branch in branches)
                 if (GUILayout.Toggle(selection == branch.Uid, BranchTimelineLabel(branch, sources), EditorStyles.miniButton))
                     selection = branch.Uid;
@@ -629,7 +675,7 @@ namespace SoftKitty
                 bool absolute = start == root;
                 bool reference = IsSourceTime(action);
                 var parent = start as Action;
-                string origin = parent == null ? (absolute ? "施法开始" : "未连接到施法入口") :
+                string origin = parent == null ? (absolute ? (reaction ? "受击开始" : "施法开始") : "未连接到入口") :
                     parent.Uid + " · " + (IsHitSource(parent, graph) ? HitEventName(parent) : "动作输出");
                 if (!string.IsNullOrEmpty(branch)) origin += " · " + branch;
                 string delay = action.WaitTime > 0 ? $"延迟 {action.WaitTime:0.###} 秒执行" : "立即执行";
@@ -672,11 +718,12 @@ namespace SoftKitty
                     {
                         Color color = reference ? Color.gray : selection == action.Uid ? new Color(.32f,.83f,.66f) : new Color(.35f,.55f,.63f);
                         EditorGUI.DrawRect(new Rect(lane.x + lane.width * action.WaitTime / horizon, lane.y + 2,
-                            Mathf.Max(3, lane.width * Span(action) / horizon), lane.height - 4), color);
+                            Mathf.Max(3, lane.width * (reaction ? Mathf.Max(0f, HitReactionGraph.ActionDuration(action) - action.WaitTime) : Span(action)) / horizon), lane.height - 4), color);
                     }
                 }
                 else GUI.Label(new Rect(lane.x + 4, lane.y, lane.width - 4, lane.height), new GUIContent(detail, detail), EditorStyles.miniLabel);
                 DrawTimelineCursor(lane, horizon);
+                DrawReactionEnd(lane);
                 if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && lane.Contains(Event.current.mousePosition))
                 {
                     if (!reference) selection = action.Uid;
@@ -931,13 +978,14 @@ namespace SoftKitty
                     case NodeInterfaceElementType.Enum: Fill(action.IntValues, i, 0); break;
                     case NodeInterfaceElementType.Bool_Variable: Fill(action.BoolValues, i, false); break;
                     case NodeInterfaceElementType.Input_Entity:
-                        var entity = new EntityClass(root) { Type = (field.Uid == "entityA" || field.Uid == "caster") ? EntityType.Dealer : EntityType.Target, Position = inputPosition };
+                        var entity = new EntityClass(root) { Type = (field.Uid == "entityA" || field.Uid == "caster" || action.ClassName == "TriggerHitReaction" && field.Uid == "dealer") ? EntityType.Dealer : EntityType.Target, Position = inputPosition };
                         if (field.Uid == "redirectTarget") entity.Type = EntityType.NextCastTarget;
                         root.Entities.Add(entity);
                         Wire(entity, action, i + offset);
                         break;
                     case NodeInterfaceElementType.Input_Float:
                         var value = new VariableClass(root) { Position = inputPosition };
+                        if (action.ClassName == "HitKnockback" && field.Uid == "multiplier") value.Constant = 1f;
                         root.Variables.Add(value);
                         Wire(value, action, i + offset);
                         break;
@@ -954,20 +1002,58 @@ namespace SoftKitty
         {
             from.outputPort[output].uid.Add(to.Uid + "#" + input);
             to.inputPort[input].uid.Add(from.Uid + "#" + output);
+            if (input == 0) BindNewReactionTiming(from, to);
+        }
+
+        internal static void BindNewReactionTiming(NodeBase from, NodeBase to)
+        {
+            if (!(to is Action node) || node.ClassName != "TriggerHitReaction") return;
+            if (from is Action source && source.ClassName == "FormulaImpact")
+            {
+                if (source.calculation?.EffectiveMode != SkillCalculation.Mode.SharedFlow ||
+                    node.hitReactionMode == HitReactionTriggerMode.ProjectileContact) return;
+                if (!string.IsNullOrEmpty(node.hitReactionStageId))
+                {
+                    node.hitReactionMode = HitReactionTriggerMode.Stage;
+                    return;
+                }
+                node.hitReactionMode = HitReactionTriggerMode.Automatic;
+                foreach (var stage in source.calculation.GetStageEntries())
+                    if (stage?.kind == SkillDamageFlow.Kind.ApplyHealth && source.calculation.IsStageEnabled(stage.id))
+                    {
+                        node.hitReactionMode = HitReactionTriggerMode.Stage;
+                        node.hitReactionStageId = stage.id;
+                        node.hitReactionTiming = HitReactionSubTiming.HealthLost;
+                        return;
+                    }
+            }
+            else if (from is Action contact && contact.ClassName is "Projectile" or "BoneHitbox" or "OriginalSkillVisual" or "RedirectProjectile")
+                node.hitReactionMode = HitReactionTriggerMode.Contact;
+            else if (from is Branch || from is Root)
+                node.hitReactionMode = HitReactionTriggerMode.DirectBranch;
         }
 
         internal static string ActionName(Action action) =>
-            SkillProjectile.IsLaunch(action) ? "产生投射物" :
+            ReactionActionLabel(action.ClassName) ?? (SkillProjectile.IsLaunch(action) ? "产生投射物" :
             action.ClassName == "OriginalSkillVisual" ? VisualLabel(action.IntValues.ElementAtOrDefault(0)) :
             action.ClassName == "Event" && action.StringValues.Count > 0 && action.StringValues[0] == Entity.InterruptCastEvent
-                ? "打断施法" : GraphEditorText.Localize(action.ClassName);
+                ? "打断施法" : GraphEditorText.Localize(action.ClassName));
 
         private void DrawAction(Action action, ILookup<string, NodeBase> executionSources)
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField(ActionName(action) + " · " + action.Uid, EditorStyles.boldLabel);
-            DrawEntityInputs(action, 1, action, executionSources);
             var sources = executionSources[action.Uid + "#0"];
+            if (action.ClassName == "TriggerHitReaction")
+            {
+                DrawFeedback(action, sources);
+                if (sources.Any(p => p is Branch || p is Root) && IsNativeDamageGraph(graph))
+                    DrawEntityInputs(action, 1, action, executionSources);
+                DrawActionConditions(action);
+                DrawExecutionRemoval(graph.RootSet, action);
+                return;
+            }
+            DrawEntityInputs(action, 1, action, executionSources);
             foreach (var branch in sources.OfType<Branch>().Distinct())
                 if (GUILayout.Button("查看条件分支 · " + branch.Uid)) selection = branch.Uid;
             bool launch = SkillProjectile.IsLaunch(action);
@@ -994,8 +1080,11 @@ namespace SoftKitty
             }
             if (mode == ActionType.For_X_Seconds) Edit("持续时间（秒）", action.KeepTime, x => action.KeepTime = x, "选择「持续执行」时，从动作开始算起，在这段时间内按执行间隔重复。");
             if (mode != ActionType.Only_Once) Edit("执行间隔（秒）", action.Interval, x => action.Interval = x, "重复执行时，相邻两次动作之间相隔的秒数。第一次执行的时间由开始时间或命中后延迟决定。");
+            if (graph is HitReactionGraph reaction) DrawReactionSettings(reaction, action, Change);
+            bool reactionAnimation = graph is HitReactionGraph && action.ClassName == "Animation";
+            if (reactionAnimation) DrawReactionAnimationSource(action);
             DrawFields(action, 1);
-            if (SkillMotion.UsesBinding(action)) DrawMotion(action, graph);
+            if (SkillMotion.UsesBinding(action) && !UsesHitSlot(action)) DrawMotion(action, graph, !reactionAnimation);
             else if (!launch && action.ClassName == "OriginalSkillVisual") DrawVisualAction(action);
             else if ((action.ClassName == "SkillImpact" || action.ClassName == "FormulaImpact") &&
                      action.IntValues.ElementAtOrDefault(0) != (int)SkillPlayback.Style.Direct) DrawProjectile(action, true);
@@ -1055,6 +1144,9 @@ namespace SoftKitty
             foreach (var field in action.CustomInterface.Elements)
             {
                 if (!Visible(action, field.VisibleBind)) continue;
+                if (graph is HitReactionGraph && action.ClassName == "Animation" && field.Uid is "AnimType" or "hitSlotId") continue;
+                if (action is Action knock && knock.ClassName == "HitKnockback" && field.Uid == "multiplier" &&
+                    knock.knockback?.distanceMode != HitKnockbackSettings.DistanceMode.FixedDistance) continue;
                 if (GraphEditorText.IsLegacyProjectileField(action, field)) continue;
                 if (action.ClassName == "OriginalSkillVisual" && (field.Uid == "stage" || field.Uid == "cue")) continue;
                 int i = field.Index;

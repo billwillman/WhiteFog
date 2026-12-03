@@ -256,7 +256,7 @@ namespace SoftKitty
             var mapping = db.IdManager.idToKey.Find(k => k.id == Mathf.FloorToInt(variable.Constant));
             var effect = mapping == null ? null : db.overTimeEffects.Find(e => e.uid == mapping.key);
             if (effect == null) { EditorGUILayout.HelpBox("当前状态 ID 没有对应定义。", MessageType.Warning); return; }
-            if (GUILayout.Button("查看 Buff：" + BuffChoiceLabel(effect))) { selectedBuffUid = effect.uid; page = 1; }
+            if (GUILayout.Button("查看 Buff：" + BuffChoiceLabel(effect))) { selectedBuffUid = effect.uid; page = BuffPage; }
         }
     }
 }

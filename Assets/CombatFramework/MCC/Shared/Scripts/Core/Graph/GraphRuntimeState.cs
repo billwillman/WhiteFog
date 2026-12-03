@@ -47,6 +47,61 @@ namespace SoftKitty
     {
         private ulong castOwnerId;
         private uint castVersion;
+        private static uint nextCastVersion;
+        internal uint sourceCastVersion;
+
+        internal static uint NextCastVersion()
+        {
+            if (unchecked(++nextCastVersion) == 0) ++nextCastVersion;
+            return nextCastVersion;
+        }
+        internal int sourceGraphInstanceId;
+        internal Vector3 contactDirection;
+        internal Vector3? hitPoint, hitOrigin;
+        internal int contactNumber;
+        private ulong reactionOwnerId, reactionRunId;
+        internal ulong TimingOwnerId => reactionOwnerId != 0 ? reactionOwnerId : castOwnerId;
+        internal ulong ReactionOwnerId => reactionOwnerId;
+        internal ulong ReactionRunId => reactionRunId;
+        internal string ReactionGraphAddress;
+        internal bool wallReactionBranch;
+        internal bool includeWallMotionDuration;
+
+        internal GraphRuntimeState ForWallContact(Vector3 point, Vector3 direction, float remainingDistance)
+        {
+            var branch = this;
+            branch.wallReactionBranch = true;
+            branch.Hash = Action.NextExecutionHash();
+            if (NodeStates != null) branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
+            if (HandlerStates != null) branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
+            var hit = ReactionContext;
+            hit.HitPoint = point;
+            hit.HitDirection = direction;
+            hit.WallRemainingDistance = remainingDistance;
+            branch.ReactionContext = hit;
+            branch.hitPoint = point;
+            branch.hitOrigin = point;
+            branch.contactDirection = hit.HitDirection;
+            branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic)
+            {
+                ["hit.wallRemainingDistance"] = remainingDistance
+            };
+            return branch;
+        }
+        internal bool CountsWallMotion(Action action) => wallReactionBranch && action.includeInReactionDuration &&
+            RootState.RootInstance.GetComponent<GraphInstance>().mGraph is HitReactionGraph graph &&
+            !graph.entry.overrideDuration && graph.TargetsVictim(action);
+
+        internal HitReactionContext ReactionContext { get; private set; }
+        internal void BindReactionRun(ulong victimRuntimeId, ulong runId)
+        {
+            reactionOwnerId = victimRuntimeId;
+            reactionRunId = runId;
+        }
+        internal void SetReactionContext(in HitReactionContext context) => ReactionContext = context;
+
+        internal bool AllowsPresentation(ulong actorId) => RootState.isHitReaction && actorId == reactionOwnerId &&
+            !CastInterrupted;
         private CombatRoll? releaseKey;
         public SkillAttributeSnapshot CasterSnapshot
         {
@@ -61,7 +116,7 @@ namespace SoftKitty
         {
             if (actor != null && socketMotions != null)
                 socketMotions[actor.RuntimeId] = new SkillSocketBake.Playback(
-                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time);
+                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId);
         }
         internal ProjectileContact projectileHit;
         private ulong selectedTargetId;
@@ -99,9 +154,13 @@ namespace SoftKitty
         {
             castOwnerId = source.castOwnerId;
             castVersion = source.castVersion;
+            reactionOwnerId = source.reactionOwnerId;
+            reactionRunId = source.reactionRunId;
+            ReactionContext = source.ReactionContext;
         }
         internal CombatRoll EventKey => releaseKey ?? RootState.RandomKey;
-        public bool CastInterrupted => castOwnerId != 0 && GameManager.GetEntityByRuntimeId(castOwnerId)?.CastInterruptionVersion != castVersion;
+        public bool CastInterrupted => reactionOwnerId != 0 ? HitReactionRunner.IsReactionInterrupted(reactionOwnerId, reactionRunId) :
+            castOwnerId != 0 && GameManager.GetEntityByRuntimeId(castOwnerId)?.CastInterruptionVersion != castVersion;
 
         internal GraphRuntimeState ForRelease(string nodeUid, uint ordinal)
         {
@@ -137,6 +196,7 @@ namespace SoftKitty
             var cast = this;
             cast.castOwnerId = owner?.RuntimeId ?? 0;
             cast.castVersion = owner?.CastInterruptionVersion ?? 0;
+            if (owner != null || sourceCastVersion == 0) cast.sourceCastVersion = NextCastVersion();
             cast.CasterSnapshot = snapshot ?? (owner == null ? CasterSnapshot : SkillAttributeSnapshot.Capture(owner));
             cast.projectileContact = false;
             // Pooled emitters may acquire a different target and skill level while this timeline waits.
@@ -148,6 +208,20 @@ namespace SoftKitty
         internal GraphRuntimeState ForFlight()
         {
             var flight = ForCast(null);
+            flight.contactDirection = default;
+            flight.hitPoint = flight.hitOrigin = null;
+            flight.contactNumber = 0;
+            if (RootState.isHitReaction)
+            {
+                flight.EnsureCasterSnapshot(GameManager.GetEntityByRuntimeId(reactionOwnerId) ?? RootState.GetInvolvedEntity("Dealer"));
+                flight.BindReactionRun(0, 0);
+                flight.ReactionContext = default;
+                flight.wallReactionBranch = false;
+                flight.includeWallMotionDuration = false;
+                flight.RootState.isHitReaction = false;
+                flight.RootState.AttackerSnapshot = null;
+                flight.RootState.hitReactionDepth = RootState.hitReactionDepth + 1;
+            }
             flight.RootState.RootInstance = null;
             flight.selectionInstance = null;
             return flight;
@@ -177,9 +251,23 @@ namespace SoftKitty
             return selector;
         }
 
+        public bool HasSnapshotFor(Entity entity, NodeBase selector)
+        {
+            if (!RootState.isHitReaction) return CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector);
+            if (RootState.AttackerSnapshot == null) return false;
+            if (selector is EntityClass role)
+            {
+                if (role.Type == EntityType.Target) return true;
+                if (role.Type == EntityType.Dealer) return false;
+            }
+            return entity != null && entity.RuntimeId == RootState.AttackerSnapshot.DealerId;
+        }
+
         public float ReadAttribute(Entity entity, NodeBase selector, string key)
         {
-            if (CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector)) return CasterSnapshot.GetAttribute(key);
+            if (HasSnapshotFor(entity, selector))
+                return (RootState.isHitReaction ? RootState.AttackerSnapshot : CasterSnapshot).GetAttribute(key);
+            if (RootState.isHitReaction && entity == null) return 0f;
             AttributeObject.RequireDefinition(key, selector?.Uid ?? "属性读取");
             return entity.GetAttributeFloat(key);
         }

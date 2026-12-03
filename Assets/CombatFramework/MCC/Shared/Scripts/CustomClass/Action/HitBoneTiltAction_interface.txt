@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"actor","Label":"作用角色","ToolTips":"未连接时取受击图的受击者（Dealer）。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]}]}

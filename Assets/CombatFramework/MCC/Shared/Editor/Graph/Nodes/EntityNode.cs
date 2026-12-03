@@ -28,6 +28,12 @@ namespace SoftKitty
             baseSettings = InstantiateSettings(uiAsset);
             baseSettings.style.width = 250;
             baseSettings.style.height = 100;
+            if (mainDataObject is HitReactionGraph)
+            {
+                var field = baseSettings.Q<DropdownField>("Type");
+                field.formatSelectedValueCallback = GraphEditorText.ReactionRole;
+                field.formatListItemCallback = GraphEditorText.ReactionRole;
+            }
             baseSettings.Q<DropdownField>("Type").choices.Clear();
             baseSettings.Q<DropdownField>("Type").choices.AddRange(Enum.GetNames(typeof(EntityType)));
             baseSettings.Q<DropdownField>("Type").index = (int)m_data.Type;
@@ -35,7 +41,10 @@ namespace SoftKitty
             baseSettings.Q<DropdownField>("Type").RegisterValueChangedCallback(x =>
             {
                 if (x.target is not DropdownField) return;
+                Undo.RecordObject(mainDataObject, "修改实体绑定");
                 m_data.Type = (EntityType)((DropdownField)x.target).index;
+                mainDataObject.InvalidateCompiledGraph();
+                EditorUtility.SetDirty(mainDataObject);
                 FormatType();
                 RefreshExpandedState();
             });

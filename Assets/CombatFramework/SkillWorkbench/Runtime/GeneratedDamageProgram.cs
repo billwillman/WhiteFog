@@ -39,6 +39,7 @@ namespace SoftKitty
             private readonly float segmentPercent;
             public float Damage, Absorbed;
             public CombatRoll Key;
+            internal HitReactionStageDispatch Reactions;
 
             public Inputs(SkillCalculation calculation, RootRuntimeState root, SkillAttributeSnapshot snapshot,
                 AttributeData health, CombatRoll targetKey, int ordinal, float segmentPercent)
@@ -56,24 +57,49 @@ namespace SoftKitty
 
             public bool Enabled(string id) => calculation.IsStageEnabled(id);
             public void Base(float value)
-                => state.RootState.DynamicVariableDic["hit.total"] = Damage = Mathf.Max(0f, Finite(value));
+            {
+                Reactions?.Begin();
+                state.RootState.DynamicVariableDic["hit.total"] = Damage = Mathf.Max(0f, Finite(value));
+            }
             public void Stage(string id)
             {
+                Reactions?.Enter(id, Damage, Absorbed);
                 var vars = state.RootState.DynamicVariableDic;
                 vars["hit.raw"] = vars["hit.value"] = Damage;
                 Key = segment.With(id);
             }
             public float SetShare() => state.RootState.DynamicVariableDic["hit.share"] = segmentPercent * .01f;
-            public bool Hits(float probability) => Pass(Finite(probability), segment.With("hit"));
-            public bool Applies(float probability, CombatRoll stageKey) => Pass(Finite(probability), stageKey.With("apply"));
+            public bool Hits(float probability)
+            {
+                bool pass = Pass(Finite(probability), segment.With("hit"));
+                Reactions?.HitRoll(pass, Damage, Absorbed);
+                return pass;
+            }
+
+            public bool Applies(float probability, CombatRoll stageKey)
+            {
+                bool pass = Pass(Finite(probability), stageKey.With("apply"));
+                Reactions?.ModifierRoll(pass);
+                return pass;
+            }
             private static bool Pass(float p, CombatRoll roll) => p > 0f && (p >= 1f || roll.Unit < p);
-            public float Vulnerability() => SkillDefence.ApplyVulnerability(Health, Mathf.Max(0f, Damage));
-            public float Shield() => SkillDefence.ShieldAbsorption(Health, Damage);
+            public float Vulnerability()
+            {
+                float value = SkillDefence.ApplyVulnerability(Health, Mathf.Max(0f, Damage), out bool active);
+                if (active) Reactions?.Vulnerability(value, Absorbed);
+                return value;
+            }
+            public float Shield()
+            {
+                float amount = SkillDefence.ShieldAbsorption(Health, Damage);
+                Reactions?.Shield(Damage, amount);
+                return amount;
+            }
 
             public float Attribute(EntityClass selector, string key)
             {
                 var entity = selector.GetEntity(state);
-                if (entity == null && state.CasterSnapshot?.IsSource(null, selector) != true)
+                if (entity == null && !state.RootState.isHitReaction && !state.HasSnapshotFor(null, selector))
                     throw new InvalidOperationException("无法读取实体属性 " + key);
                 return state.ReadAttribute(entity, selector, key);
             }
@@ -96,7 +122,7 @@ namespace SoftKitty
             {
                 if (execution.MoveNext()) { checkpoint = execution.Current; return true; }
             }
-            catch (Exception e) { failed = true; Debug.LogError(host.name + " · 生成的伤害流程：" + e.Message, host); }
+            catch (Exception e) { failed = true; Debug.LogError(host.name + " · 伤害流程：" + e.Message, host); }
             checkpoint = default;
             return false;
         }

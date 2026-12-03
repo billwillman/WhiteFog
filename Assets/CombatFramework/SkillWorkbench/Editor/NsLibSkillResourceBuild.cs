@@ -12,17 +12,24 @@ namespace SoftKitty
         public void OnPreprocessBuild(BuildReport report)
         {
             string[] types = { "GraphObject", "DataObject", "SGD_Settings", "GameSkillPaths", "SkillTargetRule",
-                "SkillLevelTable", "SkillDamageFlow", "SkillProjectileSnap", "SkillLibraryCharacter", "GameplayTagData" };
+                "SkillLevelTable", "SkillDamageFlow", "SkillProjectileSnap", "SkillLibraryCharacter", "GameplayTagData",
+                "HitReactionConditionAsset", "HitReactionGraph" };
             var misplaced = types.SelectMany(type => AssetDatabase.FindAssets("t:" + type, new[] { "Assets" }))
                 .Distinct().Select(AssetDatabase.GUIDToAssetPath)
                 .Where(path => path.EndsWith(".asset", System.StringComparison.OrdinalIgnoreCase) && !GameSkillContentEditor.IsResourcePath(path))
                 .OrderBy(path => path, System.StringComparer.Ordinal).ToArray();
             if (misplaced.Length > 0)
                 throw new BuildFailedException("请将以下技能资产连同 .meta 移到 Assets/Resources/ 下：\n" + string.Join("\n", misplaced));
+            if (GameSkillPaths.Current)
+            {
+                GameSkillPaths.Current.SyncCharacters();
+                AssetDatabase.SaveAssetIfDirty(GameSkillPaths.Current);
+            }
             CheckPreloadedConfiguration();
             SkillAudioClipField.CheckBuild();
             SkillPrefabField.CheckBuild();
             SkillAnimationClipField.CheckBuild();
+            SkillHitReactionField.CheckBuild();
         }
 
         internal static void CheckPreloadedConfiguration()

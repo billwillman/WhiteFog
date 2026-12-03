@@ -15,15 +15,22 @@ namespace SoftKitty
         private static readonly string[] VisualLabels = { "播放角色动画", "播放施法特效", "挂接武器特效", "产生投射物", "收招标记", "位移标记", "播放轨道特效" };
         private static string VisualLabel(int stage) => stage >= 0 && stage < VisualLabels.Length ? VisualLabels[stage] : "未知表现";
 
-        private static void AddActionChoices(GenericMenu menu, System.Action<string, int> choose, bool projectileContact = false)
+        private void AddActionChoices(GenericMenu menu, System.Action<string, int> choose, bool projectileContact = false, NodeBase parent = null)
         {
             string folder = Application.dataPath + "/CombatFramework/MCC/Shared/Scripts/CustomClass/Action";
             foreach (var file in Directory.GetFiles(folder, "*Action_interface.txt").OrderBy(f => f))
             {
                 string key = Path.GetFileName(file).Replace("Action_interface.txt", "");
+                if (key == "TriggerHitReaction" && !CanAddReactionFeedback(graph, parent)) continue;
+                if (ReactionOnly(key) && !(graph is HitReactionGraph)) continue;
                 if (key == "RedirectProjectile" && !projectileContact) continue;
                 if (key == "OriginalSkillVisual")
                 {
+                    if (graph is HitReactionGraph)
+                    {
+                        menu.AddItem(new GUIContent("施法特效"), false, () => choose(key, 1));
+                        menu.AddItem(new GUIContent("武器挂点特效"), false, () => choose(key, 2));
+                    }
                     menu.AddItem(new GUIContent("挂点特效（可配置命中盒）"), false, () => choose(key, 6));
                 }
                 else if (key == "SkillSignal")
@@ -38,7 +45,8 @@ namespace SoftKitty
                 }
                 else
                 {
-                    string label = key == "Animation" ? "播放角色动画" : GraphEditorText.Localize(key);
+                    string label = ReactionActionLabel(key) ?? (key == "Animation" ? "播放角色动画" : GraphEditorText.Localize(key));
+                    if (graph is HitReactionGraph && key == "Projectile") label = "产生反击投射物";
                     if (projectileContact)
                     {
                         switch (key)
@@ -127,6 +135,7 @@ namespace SoftKitty
                 root.outputPort[0].uid.Remove(node.Uid + "#0");
                 node.inputPort[0].uid.Remove(root.Uid + "#0");
                 Wire(after, node, 0, output);
+                if (IsWallDescendant(root, node)) BindReactionRoles(root, node, wallBranch: true);
             }
             if (placeGroup)
             {
@@ -754,6 +763,7 @@ namespace SoftKitty
 
         internal static string HitActionPrerequisite(Action node, GraphObject skill)
         {
+            if (node.ClassName == "HitKnockback") return node.knockback?.enableWallCheck == true ? null : "开启防穿墙检测后可连接撞墙动作。";
             if (!IsHitSource(node, skill))
                 return node.calculation?.EffectiveMode == SkillCalculation.Mode.NativeGraph
                     ? "当前使用 MCC 原生伤害图。结算成功后的动作在图内的成功分支配置。"
@@ -832,7 +842,7 @@ namespace SoftKitty
                         if (GUILayout.Button("编辑 " + label)) { selection = uid; Repaint(); }
                     }
                 }
-            if (requirement == null && GUILayout.Button("添加动作 · " + HitEventName(node))) ShowHitActionMenu(node);
+            if (requirement == null && GUILayout.Button(node.ClassName == "HitKnockback" ? "添加撞墙后动作（击退途中碰到后方阻挡物时触发）" : "添加动作 · " + HitEventName(node))) ShowHitActionMenu(node);
         }
 
         private void ShowHitActionMenu(Action source)
@@ -840,8 +850,8 @@ namespace SoftKitty
             var menu = new GenericMenu();
             AddBranchChoice(menu, source, 0);
             AddActionChoices(menu, (key, stage) =>
-                Change(() => selection = AddConfiguredAction(graph.RootSet, key, stage, 0, source).Uid),
-                CanContinueProjectile(graph.RootSet, source));
+                Change(() => selection = AddWorkspaceAction(graph.RootSet, key, stage, 0, source).Uid),
+                CanContinueProjectile(graph.RootSet, source), source);
             menu.ShowAsContext();
         }
 

@@ -21,6 +21,7 @@ public static class LocalBattleSkillExport
     }
     [Serializable] private class Graph
     {
+        [NonSerialized] public HashSet<string> skipped;
         public string key, root, output;
         public List<Node> nodes = new List<Node>();
         public List<TargetQuery> selections = new List<TargetQuery>();
@@ -91,13 +92,13 @@ public static class LocalBattleSkillExport
     }
 
     private static string Key(UnityEngine.Object o) => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(o));
-    private static Port[] Ports(List<PortSetting> ports) => ports.Select(p => new Port {
-        type = p.Type, links = p.uid.Select(link => link.Split('#')[0]).ToArray()
+    private static Port[] Ports(List<PortSetting> ports, HashSet<string> skipped) => ports.Select(p => new Port {
+        type = p.Type, links = p.uid.Select(link => link.Split('#')[0]).Where(id => !skipped.Contains(id)).ToArray()
     }).ToArray();
 
     private static Node Add(Graph g, NodeBase n, string op)
     {
-        var node = new Node { id = n.Uid, op = op, inputs = Ports(n.inputPort), outputs = Ports(n.outputPort) };
+        var node = new Node { id = n.Uid, op = op, inputs = Ports(n.inputPort, g.skipped), outputs = Ports(n.outputPort, g.skipped) };
         g.nodes.Add(node);
         return node;
     }
@@ -196,6 +197,7 @@ public static class LocalBattleSkillExport
         if (pkg.graphs.Any(item => item.key == key)) return key;
         var root = asset.RootSet;
         var graph = new Graph { key = key, root = root.Uid, output = (asset as SkillFormula)?.outputUid };
+        graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName == "TriggerHitReaction").Select(a => a.Uid));
         pkg.graphs.Add(graph);
         Add(graph, root, "Root");
         foreach (var x in root.Entities)
@@ -220,6 +222,7 @@ public static class LocalBattleSkillExport
         foreach (var group in root.ConditionGroups) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
         foreach (var branch in root.Branchs) Add(graph, branch, "Branch").key = branch.Type.ToString();
         foreach (var x in root.Actions) {
+            if (x.ClassName == "TriggerHitReaction") continue;
             if (SkillAttributeEdits.UsesAttributeField(x))
                 AttributeObject.RequireDefinition(x.StringValues.FirstOrDefault(), asset.name + " · " + x.Uid);
             if ((SkillProjectile.IsLaunch(x) || SkillProjectile.IsImpactLaunch(x)) && SkillProjectile.PiercesFor(x))

@@ -87,7 +87,7 @@ namespace SoftKitty
             {
                 foreach (var selected in SkillPresentationTargets.Select(this, state)) ShowCue(host, cue, selected);
             }
-            else if (actor && actor.AvailableForInteraction) ShowCue(host, cue, actor);
+            else if (actor && (actor.AvailableForInteraction || state.AllowsPresentation(actor.RegisteredRuntimeId))) ShowCue(host, cue, actor);
             if (!cue.triggerHit || recipient == null || impact == null || !actor || !actor.AvailableForInteraction) return;
 
             var anchor = Anchor(actor, cue.bone);
@@ -203,6 +203,7 @@ namespace SoftKitty
             if (!caster) return;
             if (IntValues[0] == 0)
             {
+                state.includeWallMotionDuration = state.CountsWallMotion(this);
                 var binding = motion;
                 if (binding == null)
                 {

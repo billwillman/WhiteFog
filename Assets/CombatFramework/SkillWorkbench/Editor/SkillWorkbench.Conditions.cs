@@ -155,7 +155,7 @@ namespace SoftKitty
                         var menu = new GenericMenu();
                         AddBranchChoice(menu, branch, output);
                         AddActionChoices(menu, (key, stage) => Change(() =>
-                            selection = AddConfiguredAction(root, key, stage, 0, branch, output).Uid), CanContinueProjectile(root, branch));
+                            selection = AddWorkspaceAction(root, key, stage, 0, branch, output).Uid), CanContinueProjectile(root, branch), branch);
                         menu.ShowAsContext();
                     }
                 }

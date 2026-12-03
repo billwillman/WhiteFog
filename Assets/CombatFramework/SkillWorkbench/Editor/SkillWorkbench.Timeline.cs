@@ -112,6 +112,7 @@ namespace SoftKitty
 
         private void RefreshMotionTimings()
         {
+            nativeDamageGraphs = null;
             motionTimings.Clear();
             Repaint();
         }

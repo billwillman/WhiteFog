@@ -374,6 +374,16 @@ namespace SoftKitty
         {
             if (AttributeChangeCallback != null) AttributeChangeCallback(_uid, _value, _dealer);
         }
+        public delegate bool HitReactionFilter(in HitReactionContext context);
+        public event HitReactionFilter OnBeforeHitReaction;
+        internal bool AllowsHitReaction(in HitReactionContext context)
+        {
+            if (OnBeforeHitReaction != null)
+                foreach (HitReactionFilter filter in OnBeforeHitReaction.GetInvocationList())
+                    if (!filter(context)) return false;
+            return true;
+        }
+
         public const string InterruptCastEvent = "InterruptCast";
         // Each pending release remembers the caster's revision at the start of its cast.
         public uint CastInterruptionVersion { get; private set; }

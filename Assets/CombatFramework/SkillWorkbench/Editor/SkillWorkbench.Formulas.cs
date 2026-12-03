@@ -89,7 +89,7 @@ namespace SoftKitty
             formulaFromBuff = fromBuff;
             formulaUid = source is SkillFormula formula ? formula.outputUid : null;
             sampleNumbers.Clear();
-            page = 2;
+            page = FormulaPage;
         }
 
         private void DrawFormulaPage()

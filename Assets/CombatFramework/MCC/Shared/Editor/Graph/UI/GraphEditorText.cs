@@ -403,8 +403,12 @@ namespace SoftKitty
         internal static string Localize(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
-            return Labels.TryGetValue(text.Trim(), out var label) ? label : text;
+            return SkillWorkbench.ReactionActionLabel(text) ?? (Labels.TryGetValue(text.Trim(), out var label) ? label : text);
         }
+
+        internal static string ReactionRole(string role) => role switch {
+            "Dealer" => "受击者（自己 / Victim）", "Target" => "打击者（来源 / Attacker）", _ => Localize(role)
+        };
 
         internal static string TypedTitle(string kind, string type)
         {
