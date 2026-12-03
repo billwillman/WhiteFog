@@ -32,9 +32,9 @@ namespace SoftKitty
         public SkillAnimationClipBinding castMotionBinding;
 #if UNITY_EDITOR
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("castMotion"), HideInInspector]
-        internal AnimationClip legacyCastMotion;
+        public AnimationClip legacyCastMotion;
 #endif
-        [System.NonSerialized] internal AnimationClip transientCastMotion;
+        [System.NonSerialized] public AnimationClip transientCastMotion;
         public SkillPrefabBinding castEffectBinding, weaponEffectBinding, projectileBinding, tailBinding, impactBinding;
         public string weaponBone;
         public float weaponSeconds, projectileSpeed, projectileAcceleration, tailSeconds;

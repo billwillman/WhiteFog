@@ -127,8 +127,10 @@ namespace SoftKitty
             Path.HasExtension(path) &&
             path.IndexOf("/Editor/", StringComparison.OrdinalIgnoreCase) < 0 &&
             !path.Contains('#') &&
+            !path.Contains('\\') &&
             !path.Contains("//") &&
-            SkillResourceAddresses.TryGetFileName(path, out _);
+            !path.Contains("/../") &&
+            !path.Contains("/./");
 
         internal static bool TryBuildBinding(AnimationClip clip, out SkillAnimationClipBinding binding, out string error, bool requireResources = true)
         {
