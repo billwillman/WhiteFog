@@ -79,13 +79,13 @@ namespace SoftKitty
                 flightTargets = null;
                 return null;
             }
-            int index = SkillProjectile.CastTargetIndexFor(node);
+            int index = node.castTargetIndex;
             flightTargets = state.orderedTargets;
-            var conditions = SkillProjectile.AimConditionsFor(node);
+            var conditions = node.aimConditions;
             var matches = CompileAimConditions(conditions, source, state);
-            if (SkillProjectile.UsesAimRuleFor(node))
+            if (node.useAimRule)
             {
-                var asset = SkillProjectile.AimRuleFor(node);
+                var asset = node.ActiveAimRule;
                 flightTargets = asset ? asset.settings?.PickForProjectile(source, state, matches) : null;
                 return SkillPlayback.FindActor(RosterTarget(flightTargets, Mathf.Max(1, index), node, state));
             }
@@ -123,16 +123,16 @@ namespace SoftKitty
             if (targets == null || targets.Count == 0) return null;
             int index = ordinal - 1;
             if (index < targets.Count) return targets[index];
-            return SkillProjectile.ShortfallFor(node) switch
+            return node.rosterShortfall switch
             {
-                SkillProjectile.RosterShortfall.Cycle => targets[index % targets.Count],
-                SkillProjectile.RosterShortfall.Last => targets[targets.Count - 1],
-                SkillProjectile.RosterShortfall.Random => targets[state.EventKey.With("projectileAimOverflow").With(node.Uid).Index(targets.Count)],
+                Action.RosterShortfall.Cycle => targets[index % targets.Count],
+                Action.RosterShortfall.Last => targets[targets.Count - 1],
+                Action.RosterShortfall.Random => targets[state.EventKey.With("projectileAimOverflow").With(node.Uid).Index(targets.Count)],
                 _ => null
             };
         }
 
-        private static System.Predicate<TargetCandidate> CompileAimConditions(List<SkillProjectile.AimCondition> conditions,
+        private static System.Predicate<TargetCandidate> CompileAimConditions(List<Action.AimCondition> conditions,
             Entity source, GraphRuntimeState state)
         {
             if (conditions == null || conditions.Count == 0) return null;

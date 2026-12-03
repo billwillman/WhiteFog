@@ -57,7 +57,7 @@ public static class LocalBattleSkillExport
         public float hitDelay, flightSeconds, trackingTimeout;
         public bool followTarget;
         public int trajectory, progressMode, halfWaves, castTargetIndex;
-        public SkillProjectile.RosterShortfall rosterShortfall;
+        public SoftKitty.Action.RosterShortfall rosterShortfall;
         public Vector3 amplitude;
         public List<ProjectilePathPoint> pathPoints;
         public Vector3 from, to, size, offset;
@@ -256,14 +256,14 @@ public static class LocalBattleSkillExport
                     if (sourceShot == null)
                         throw new InvalidDataException(x.Uid + " 缺少投射物配置。");
                     var shot = sourceShot.WithOverrides(x);
-                    if (shot.UsesAimRule)
+                    if (x.useAimRule)
                     {
-                        if (!shot.aimRule || shot.aimRule.settings == null)
+                        if (!x.aimRule || x.aimRule.settings == null)
                             throw new InvalidDataException(x.Uid + " 已设为按规则选目标，请先绑定选目标规则 Asset。");
-                        n.aimRule = ExportQuery(shot.aimRule.settings, shot.aimRule.settings.Limit);
+                        n.aimRule = ExportQuery(x.aimRule.settings, x.aimRule.settings.Limit);
                     }
-                    if (shot.aimConditions?.Count > 0)
-                        n.aimGates = shot.aimConditions.Select(gate => gate.useAsset
+                    if (x.aimConditions?.Count > 0)
+                        n.aimGates = x.aimConditions.Select(gate => gate.useAsset
                             ? new AimGate { rule = gate.asset ? ExportQuery(gate.asset.settings, gate.asset.settings.Limit) : null }
                             : new AimGate { filter = ExportFilter(gate.Filter()) }).ToArray();
                     n.followTarget = shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
@@ -271,8 +271,8 @@ public static class LocalBattleSkillExport
                     if (n.followTarget && ((shot.trajectory != SkillProjectile.TrajectoryType.Straight && !shot.UsesLaunchDisplacement) || shot.progressMode != SkillProjectile.ProgressMode.Speed || shot.speed <= 0))
                         throw new InvalidDataException(x.Uid + " 的 H5 追踪投射物尚未支持该轨迹或推进方式。");
                     n.trajectory = (int)shot.trajectory; n.progressMode = (int)shot.progressMode;
-                    n.flightSeconds = shot.flightSeconds; n.castTargetIndex = shot.castTargetIndex;
-                    if (shot.castTargetIndex > 1) n.rosterShortfall = shot.rosterShortfall;
+                    n.flightSeconds = shot.flightSeconds; n.castTargetIndex = x.castTargetIndex;
+                    if (x.castTargetIndex > 1) n.rosterShortfall = x.rosterShortfall;
                     n.amplitude = shot.sineAmplitude; n.halfWaves = shot.sineHalfWaves; n.pathPoints = shot.pathPoints;
                     n.bone = shot.launchBone; n.targetBone = shot.targetBone;
                     n.fx = SkillPrefabField.NameOf(shot.prefabBinding); n.trail = SkillPrefabField.NameOf(shot.trailBinding);

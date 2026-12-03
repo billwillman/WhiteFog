@@ -30,11 +30,6 @@ MonoBehaviour:
       offset: {x: 2.5, y: 0, z: 0}
     - progress: 0.7
       offset: {x: 0, y: 0, z: 0}
-    castTargetIndex: 2
-    rosterShortfall: 0
-    aimRule: {fileID: 0}
-    aimSource: 0
-    aimConditions: []
     hitRecipients: 0
     hitTags: []
     hitTagMode: 0

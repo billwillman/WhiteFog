@@ -26,11 +26,6 @@ MonoBehaviour:
     sineAmplitude: {x: 0, y: 1, z: 0}
     sineHalfWaves: 1
     pathPoints: []
-    castTargetIndex: 0
-    rosterShortfall: 0
-    aimRule: {fileID: 0}
-    aimSource: 0
-    aimConditions: []
     hitRecipients: 0
     hitTags: []
     hitTagMode: 0

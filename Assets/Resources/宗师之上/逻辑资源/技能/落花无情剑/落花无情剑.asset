@@ -540,10 +540,10 @@ MonoBehaviour:
       projectileSnap: {fileID: 11400000, guid: 7b0ad6f5aaeaf8443a569d74db37b07d, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideMask: 137438953472
+      projectileOverrideMask: 0
       projectileHitNumber: 0
       projectileOverrides:
-        rid: 3803072209836572683
+        rid: -2
       visualEffect:
         rid: -2
       audioBinding:
@@ -2667,10 +2667,10 @@ MonoBehaviour:
       projectileSnap: {fileID: 11400000, guid: 719b76615b6c26f439a811e29a58f1d0, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideMask: 137438953472
+      projectileOverrideMask: 0
       projectileHitNumber: 0
       projectileOverrides:
-        rid: 3803072209836572682
+        rid: -2
       visualEffect:
         rid: -2
       audioBinding:
@@ -5228,112 +5228,6 @@ MonoBehaviour:
     - rid: 3803072209836572681
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
-    - rid: 3803072209836572682
-      type: {class: SkillProjectile, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        launchDirection: 0
-        maxDistance: 10
-        pierce: 0
-        repeatHits: 0
-        maxHitActors: 3
-        hitsPerActor: 2
-        repeatInterval: 0.5
-        trajectory: 0
-        progressMode: 0
-        flightSeconds: 0.5
-        sineAmplitude: {x: 0, y: 1, z: 0}
-        sineHalfWaves: 1
-        pathPoints: []
-        castTargetIndex: 0
-        rosterShortfall: 0
-        aimRule: {fileID: 0}
-        aimSource: 1
-        aimConditions: []
-        hitRecipients: 0
-        hitTags: []
-        hitTagMode: 0
-        hitRelation: 0
-        hitTagConditions: []
-        prefabBinding:
-          path: 
-          guid: 
-        trailBinding:
-          path: 
-          guid: 
-        impactBinding:
-          path: 
-          guid: 
-        launchBone: 
-        targetBone: 
-        launchOffset: {x: 0, y: 0, z: 0}
-        impactOffset: {x: 0, y: 0, z: 0}
-        path: 0
-        speed: 15
-        acceleration: 0
-        trailSeconds: 0
-        impactScale: 1
-        impactDuration: 0
-        trackingTimeout: 10
-        hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
-        hitBoxOffset: {x: 0, y: 0, z: 0}
-        hitLayers:
-          serializedVersion: 2
-          m_Bits: 4294967295
-        hitBoxStart: 0
-        hitBoxSeconds: 0
-    - rid: 3803072209836572683
-      type: {class: SkillProjectile, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        launchDirection: 0
-        maxDistance: 10
-        pierce: 0
-        repeatHits: 0
-        maxHitActors: 3
-        hitsPerActor: 2
-        repeatInterval: 0.5
-        trajectory: 0
-        progressMode: 0
-        flightSeconds: 0.5
-        sineAmplitude: {x: 0, y: 1, z: 0}
-        sineHalfWaves: 1
-        pathPoints: []
-        castTargetIndex: 0
-        rosterShortfall: 0
-        aimRule: {fileID: 0}
-        aimSource: 1
-        aimConditions: []
-        hitRecipients: 0
-        hitTags: []
-        hitTagMode: 0
-        hitRelation: 0
-        hitTagConditions: []
-        prefabBinding:
-          path: 
-          guid: 
-        trailBinding:
-          path: 
-          guid: 
-        impactBinding:
-          path: 
-          guid: 
-        launchBone: 
-        targetBone: 
-        launchOffset: {x: 0, y: 0, z: 0}
-        impactOffset: {x: 0, y: 0, z: 0}
-        path: 0
-        speed: 15
-        acceleration: 0
-        trailSeconds: 0
-        impactScale: 1
-        impactDuration: 0
-        trackingTimeout: 10
-        hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
-        hitBoxOffset: {x: 0, y: 0, z: 0}
-        hitLayers:
-          serializedVersion: 2
-          m_Bits: 4294967295
-        hitBoxStart: 0
-        hitBoxSeconds: 0
     - rid: 6312275990833528837
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:

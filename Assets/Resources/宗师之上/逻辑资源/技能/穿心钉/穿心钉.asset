@@ -577,13 +577,14 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 2
       projectileSnap: {fileID: 11400000, guid: 5b8757360e9a6cc46ae727b02c44b52d, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideMask: 67108864
+      projectileOverrideMask: 0
       projectileHitNumber: 0
       projectileOverrides:
-        rid: 6312275994324762627
+        rid: -2
       visualEffect:
         rid: -2
       audioBinding:
@@ -1167,13 +1168,14 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 2
       projectileSnap: {fileID: 11400000, guid: db7f329b073c9444796c0db699073afd, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
-      projectileOverrideMask: 67108864
+      projectileOverrideMask: 0
       projectileHitNumber: 0
       projectileOverrides:
-        rid: 6312275994324762630
+        rid: -2
       visualEffect:
         rid: -2
       audioBinding:
@@ -2885,13 +2887,14 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 2
           projectileSnap: {fileID: 11400000, guid: 5b8757360e9a6cc46ae727b02c44b52d, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideMask: 67108864
+          projectileOverrideMask: 0
           projectileHitNumber: 0
           projectileOverrides:
-            rid: 6312275994324762627
+            rid: -2
           visualEffect:
             rid: -2
           audioBinding:
@@ -3475,13 +3478,14 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 2
           projectileSnap: {fileID: 11400000, guid: db7f329b073c9444796c0db699073afd, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
-          projectileOverrideMask: 67108864
+          projectileOverrideMask: 0
           projectileHitNumber: 0
           projectileOverrides:
-            rid: 6312275994324762630
+            rid: -2
           visualEffect:
             rid: -2
           audioBinding:
@@ -4584,59 +4588,6 @@ MonoBehaviour:
         flowSource: 1
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
-    - rid: 6312275994324762627
-      type: {class: SkillProjectile, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        launchDirection: 0
-        maxDistance: 10
-        pierce: 0
-        repeatHits: 0
-        maxHitActors: 3
-        hitsPerActor: 2
-        repeatInterval: 0.5
-        trajectory: 0
-        progressMode: 0
-        flightSeconds: 0.5
-        sineAmplitude: {x: 0, y: 1, z: 0}
-        sineHalfWaves: 1
-        pathPoints: []
-        castTargetIndex: 2
-        rosterShortfall: 0
-        aimRule: {fileID: 0}
-        aimSource: 0
-        aimConditions: []
-        hitRecipients: 0
-        hitTags: []
-        hitTagMode: 0
-        hitRelation: 0
-        hitTagConditions: []
-        prefabBinding:
-          path: 
-          guid: 
-        trailBinding:
-          path: 
-          guid: 
-        impactBinding:
-          path: 
-          guid: 
-        launchBone: 
-        targetBone: 
-        launchOffset: {x: 0, y: 0, z: 0}
-        impactOffset: {x: 0, y: 0, z: 0}
-        path: 0
-        speed: 15
-        acceleration: 0
-        trailSeconds: 0
-        impactScale: 1
-        impactDuration: 0
-        trackingTimeout: 10
-        hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
-        hitBoxOffset: {x: 0, y: 0, z: 0}
-        hitLayers:
-          serializedVersion: 2
-          m_Bits: 4294967295
-        hitBoxStart: 0
-        hitBoxSeconds: 0
     - rid: 6312275994324762628
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -4675,59 +4626,6 @@ MonoBehaviour:
         flowSource: 1
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
-    - rid: 6312275994324762630
-      type: {class: SkillProjectile, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        launchDirection: 0
-        maxDistance: 10
-        pierce: 0
-        repeatHits: 0
-        maxHitActors: 3
-        hitsPerActor: 2
-        repeatInterval: 0.5
-        trajectory: 0
-        progressMode: 0
-        flightSeconds: 0.5
-        sineAmplitude: {x: 0, y: 1, z: 0}
-        sineHalfWaves: 1
-        pathPoints: []
-        castTargetIndex: 2
-        rosterShortfall: 0
-        aimRule: {fileID: 0}
-        aimSource: 0
-        aimConditions: []
-        hitRecipients: 0
-        hitTags: []
-        hitTagMode: 0
-        hitRelation: 0
-        hitTagConditions: []
-        prefabBinding:
-          path: 
-          guid: 
-        trailBinding:
-          path: 
-          guid: 
-        impactBinding:
-          path: 
-          guid: 
-        launchBone: 
-        targetBone: 
-        launchOffset: {x: 0, y: 0, z: 0}
-        impactOffset: {x: 0, y: 0, z: 0}
-        path: 0
-        speed: 15
-        acceleration: 0
-        trailSeconds: 0
-        impactScale: 1
-        impactDuration: 0
-        trackingTimeout: 10
-        hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
-        hitBoxOffset: {x: 0, y: 0, z: 0}
-        hitLayers:
-          serializedVersion: 2
-          m_Bits: 4294967295
-        hitBoxStart: 0
-        hitBoxSeconds: 0
     - rid: 6312275994324762631
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:

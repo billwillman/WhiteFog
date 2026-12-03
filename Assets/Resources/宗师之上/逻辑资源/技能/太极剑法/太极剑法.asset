@@ -404,6 +404,7 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 1
       projectileSnap: {fileID: 11400000, guid: 5a6f1bedce8ca2e40b30fe017e669f62, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -699,6 +700,7 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 2
       projectileSnap: {fileID: 11400000, guid: 8097cc8ac3f7b394c8127350d850602b, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -2019,6 +2021,7 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 1
           projectileSnap: {fileID: 11400000, guid: 5a6f1bedce8ca2e40b30fe017e669f62, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
@@ -2314,6 +2317,7 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 2
           projectileSnap: {fileID: 11400000, guid: 8097cc8ac3f7b394c8127350d850602b, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0

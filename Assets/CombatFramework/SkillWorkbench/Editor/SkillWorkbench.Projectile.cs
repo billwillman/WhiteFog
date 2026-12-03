@@ -179,101 +179,75 @@ namespace SoftKitty
 
         private const string RuleAimSourceLabel = "高级：按规则选目标";
         private const string RuleAimLabel = "选目标规则 Asset";
-        private const string AimSourceHelp = "目标可以来自接入的实体、本次施法名单，也可以在发射时由选目标规则决定。";
+        private const string AimSourceHelp = "本节点决定这一发瞄准谁。可直接指定角色、选本次施法名单中的第几人，或在发射时按规则选人。更换投射物配置会保留这里的设置。实际命中谁由碰撞判定决定。";
         private const string RuleAimHelp = "从 Project 拖入共用的选目标规则 Asset。发射时按规则筛选、排序，再取指定序号的角色。缺少规则时跳过这一发。";
-        private static readonly string[] AimSources = { "目标输入或施法名单", RuleAimSourceLabel };
+        private static readonly string[] AimSources = { "实体输入", "本次施法名单", RuleAimSourceLabel };
         private static readonly string[] RosterShortfallOptions = { "人数不足时跳过", "从第 1 人循环", "选最后一人", "随机选一人" };
 
-        private static SkillProjectile.RosterShortfall RosterShortfallField(SkillProjectile.RosterShortfall current) =>
-            (SkillProjectile.RosterShortfall)SkillFieldHelp.Popup("名单人数不足时", (int)current, RosterShortfallOptions,
+        private static Action.RosterShortfall RosterShortfallField(Action.RosterShortfall current) =>
+            (Action.RosterShortfall)SkillFieldHelp.Popup("名单人数不足时", (int)current, RosterShortfallOptions,
                 "指定序号有人时直接瞄准那个人。例如实际只有 A、B，第 3 枚可跳过、循环打 A、打最后的 B，或在 A、B 中随机选一人。名单为空时跳过。");
-
-        internal static void SetRosterShortfall(Action shot, SkillProjectile.RosterShortfall policy) =>
-            shot.SetProjectileOverride(ProjectileField.RosterShortfall, policy == (shot.projectileSnap?.settings?.rosterShortfall ?? SkillProjectile.RosterShortfall.Skip)
-                ? null : new SkillProjectile { rosterShortfall = policy });
 
         private static void DrawRosterShortfall(Action shot, System.Action<System.Action> change)
         {
-            if (SkillProjectile.CastTargetIndexFor(shot) <= 1) return;
-            var current = SkillProjectile.ShortfallFor(shot);
+            if (shot.castTargetIndex <= 1) return;
+            var current = shot.rosterShortfall;
             var picked = RosterShortfallField(current);
-            if (picked != current) change(() => SetRosterShortfall(shot, picked));
+            if (picked != current) change(() => shot.rosterShortfall = picked);
         }
 
-        internal static void SetProjectileAimSource(Action shot, bool skillTree)
-        {
-            var source = skillTree ? SkillProjectile.AimSource.SkillTree : SkillProjectile.AimSource.TargetInputOrCastList;
-            shot.SetProjectileOverride(ProjectileField.AimSource, new SkillProjectile { aimSource = source });
-        }
-
-        internal static void DrawProjectileAimSource(Action shot, System.Action<System.Action> change, bool compact = false, Root root = null)
+        internal static void DrawProjectileAimSource(Action shot, System.Action<System.Action> change, int limit)
         {
             if (SkillProjectile.DirectionalFor(shot)) return;
-            var input = shot.inputPort.ElementAtOrDefault(2)?.uid.FirstOrDefault();
-            bool instanceInput = SkillProjectile.CastTargetIndexFor(shot) <= 0 && root != null &&
-                root.Entities.Any(e => e.Type == EntityType.Instance && input == e.Uid + "#0");
-            if (compact) GUILayout.Label("瞄准目标");
-            if (instanceInput)
-                EditorGUILayout.LabelField(RuleAimSourceLabel);
-            else
+            GUILayout.Label(new GUIContent("瞄准目标", AimSourceHelp));
+            int current = shot.useAimRule ? 2 : shot.castTargetIndex > 0 ? 1 : 0;
+            int source = EditorGUILayout.Popup(current, AimSources);
+            if (source != current) change(() =>
             {
-                int current = SkillProjectile.UsesAimRuleFor(shot) ? 1 : 0;
-                int source = compact ? EditorGUILayout.Popup(current, AimSources)
-                    : SkillFieldHelp.Popup("投射物瞄准目标", current, AimSources, AimSourceHelp);
-                if (source != current) change(() => SetProjectileAimSource(shot, source == 1));
-            }
-            if (instanceInput || SkillProjectile.UsesAimRuleFor(shot)) DrawProjectileAimRule(shot, change, compact);
-            else if (SkillProjectile.CastTargetIndexFor(shot) > 0)
+                if (source == 2) shot.useAimRule = true;
+                else SelectCastAim(shot, source == 1 ? Mathf.Max(1, shot.castTargetIndex) : 0);
+            });
+            if (shot.useAimRule) DrawProjectileAimRule(shot, change, true);
+            else if (shot.castTargetIndex > 0)
             {
-                EditorGUILayout.LabelField($"本次施法名单 · 第 {SkillProjectile.CastTargetIndexFor(shot)} 人");
+                int slot = Mathf.Max(1, SkillFieldHelp.DelayedIntField("目标序号", shot.castTargetIndex, "从 1 开始，取本次施法名单中对应位置的角色。"));
+                if (slot != shot.castTargetIndex) change(() => shot.castTargetIndex = slot);
                 DrawRosterShortfall(shot, change);
+                if (slot > limit && shot.rosterShortfall == Action.RosterShortfall.Skip)
+                    EditorGUILayout.HelpBox($"名单最多 {limit} 人，取不到第 {slot} 人。", MessageType.Warning);
             }
+            DrawAimConditions(shot, change);
         }
 
         internal static void DrawProjectileAimRule(Action shot, System.Action<System.Action> change, bool compact = false)
         {
             const string label = RuleAimLabel;
             const string help = RuleAimHelp;
-            var current = SkillProjectile.AimRuleFor(shot);
-            bool overridden = shot.OverridesProjectileField(ProjectileField.AimRule);
             if (compact) GUILayout.Label(label);
             SkillTargetRule picked;
             using (new SkillFieldHelp.Row(label, help))
             {
                 picked = (SkillTargetRule)EditorGUILayout.ObjectField(compact ? GUIContent.none : new GUIContent(label,
-                    help), current, typeof(SkillTargetRule), false);
+                    help), shot.aimRule, typeof(SkillTargetRule), false);
             }
-            if (picked != current)
-                change(() => BindProjectileAimRule(shot, picked));
-
-            int ordinal = SkillProjectile.CastTargetIndexFor(shot);
-            string source = overridden ? "本节点复写" : "沿用投射物配置";
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                EditorGUILayout.LabelField(current ? source : "拖入选目标规则后，这枚投射物才会发射。", EditorStyles.wordWrappedMiniLabel);
-                if (overridden && GUILayout.Button("取消复写", GUILayout.ExpandWidth(false)))
-                    change(() => BindProjectileAimRule(shot, shot.projectileSnap?.settings?.aimRule));
-            }
+            if (picked != shot.aimRule)
+                change(() => shot.aimRule = picked);
+            var current = shot.aimRule;
+            if (!current)
+                EditorGUILayout.LabelField("拖入选目标规则后，这枚投射物才会发射。", EditorStyles.wordWrappedMiniLabel);
             if (!shot.projectileSnap || shot.projectileSnap.settings == null)
                 EditorGUILayout.HelpBox("发射前还需绑定投射物配置。", MessageType.Info);
             if (!current) return;
-            int position = Mathf.Max(1, ordinal);
+            int position = Mathf.Max(1, shot.castTargetIndex);
             int limit = current.settings?.Limit ?? 0;
             if (limit > 1 || position > 1)
             {
                 int pickedSlot = SkillFieldHelp.DelayedIntField("规则名单第几人", position, "按规则筛选和排序后的序号取人。");
-                if (pickedSlot != position) change(() => SetAimSlot(shot, Mathf.Clamp(pickedSlot, 1, Mathf.Max(1, limit))));
+                if (pickedSlot != position) change(() => shot.castTargetIndex = Mathf.Max(1, pickedSlot));
             }
             DrawRosterShortfall(shot, change);
-            if (position > limit && SkillProjectile.ShortfallFor(shot) == SkillProjectile.RosterShortfall.Skip)
+            if (position > limit && shot.rosterShortfall == Action.RosterShortfall.Skip)
                 EditorGUILayout.HelpBox($"规则最多选 {limit} 人，取不到第 {position} 人。", MessageType.Warning);
-        }
-
-        internal static void BindProjectileAimRule(Action shot, SkillTargetRule rule)
-        {
-            SetProjectileAimSource(shot, true);
-            shot.SetProjectileOverride(ProjectileField.AimRule, rule == shot.projectileSnap?.settings?.aimRule
-                ? null : new SkillProjectile { aimRule = rule });
         }
 
         private static SkillProjectileSnap ProjectileConfigField(SkillProjectileSnap config)
@@ -344,9 +318,7 @@ namespace SoftKitty
             DrawSocketBake(node, bound);
             if (bound)
             {
-                string from = effective.UsesAimRule
-                    ? effective.aimRule ? "发射时按「" + effective.aimRule.name + "」选人。" : "请拖入选目标规则，否则这一发会跳过。"
-                    : "发射时沿用节点瞄准目标或指定的名单序号。";
+                string from = "";
                 string aim = effective.EffectiveAim == SkillProjectile.FlightPath.FollowTarget
                     ? "飞行时跟随目标的位置。" : "朝出手时目标所在的位置飞。";
                 string contact = "只有碰到瞄准的角色才算命中，其他角色在路上也不会挡下这一发。";
@@ -373,7 +345,7 @@ namespace SoftKitty
                 }
                 if (effective.hitTagMode != SkillProjectile.TagMatch.Legacy)
                     contact += "接触时还会检查下方配置的阵营和标签条件。";
-                EditorGUILayout.LabelField(from + (!effective.IsDirectional && effective.aimConditions.Count > 0 ? $"还须同时满足 {effective.aimConditions.Count} 条附加条件。" : "") + aim + contact, EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField(from + aim + contact, EditorStyles.wordWrappedLabel);
             }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
@@ -412,11 +384,7 @@ namespace SoftKitty
                         using (var change = new EditorGUI.ChangeCheckScope())
                         {
                             draw(effective);
-                            if (change.changed) Change(() =>
-                            {
-                                if (field == ProjectileField.AimRule) BindProjectileAimRule(node, effective.aimRule);
-                                else node.SetProjectileOverride(field, effective);
-                            });
+                            if (change.changed) Change(() => node.SetProjectileOverride(field, effective));
                         }
                         if (GUILayout.Button("取消复写", GUILayout.Width(70)))
                         {
@@ -424,7 +392,7 @@ namespace SoftKitty
                             Change(() => node.SetProjectileOverride(field, null));
                         }
                     }
-                }, effective, graph.CastTargetLimit);
+                }, effective);
             }
         }
 
@@ -487,8 +455,7 @@ namespace SoftKitty
         }
 
         internal static void DrawProjectileSettings(SkillProjectile settings,
-            System.Action<ProjectileField, System.Action<SkillProjectile>> drawField = null, SkillProjectile effective = null,
-            int? castTargetLimit = null)
+            System.Action<ProjectileField, System.Action<SkillProjectile>> drawField = null, SkillProjectile effective = null)
         {
             void Row(ProjectileField field, System.Action<SkillProjectile> draw)
             {
@@ -501,22 +468,6 @@ namespace SoftKitty
             bool directional = (effective ?? settings).IsDirectional;
             if (directional)
                 Row(ProjectileField.MaxDistance, shot => shot.maxDistance = Mathf.Max(.01f, SkillFieldHelp.FloatField("最远飞行距离（米）", shot.maxDistance, "从发射点起算。到达此距离仍未碰到合格角色，本发结束。")));
-            if (!directional) Row(ProjectileField.AimSource, shot =>
-            {
-                bool tree = shot.UsesAimRule;
-                int value = SkillFieldHelp.Popup("瞄准目标来源", tree ? 1 : 0, AimSources, AimSourceHelp);
-                if (value != (tree ? 1 : 0))
-                    shot.aimSource = value == 1 ? SkillProjectile.AimSource.SkillTree : SkillProjectile.AimSource.TargetInputOrCastList;
-            });
-            if (!directional && (effective ?? settings).UsesAimRule) Row(ProjectileField.AimRule, shot =>
-            {
-                var rule = (SkillTargetRule)SkillFieldHelp.ObjectField(RuleAimLabel, shot.aimRule, typeof(SkillTargetRule), false, RuleAimHelp);
-                if (rule == shot.aimRule) return;
-                shot.aimRule = rule;
-                if (drawField == null) shot.aimSource = SkillProjectile.AimSource.SkillTree;
-            });
-            if (!directional) Row(ProjectileField.AimConditions, DrawAimConditions);
-
             Row(ProjectileField.Prefab, shot => shot.prefabBinding = SkillPrefabField.Draw("飞行特效 Prefab", shot.prefabBinding, "飞行中的投射物外观。拖入飞剑、法球等预制体；飞行速度和命中范围分别由下方设置控制。", out _, out _));
             Row(ProjectileField.Trail, shot => shot.trailBinding = SkillPrefabField.Draw("拖尾特效 Prefab", shot.trailBinding, "投射物飞行时跟随的尾迹预制体。留空会省略尾迹。", out _, out _));
             Row(ProjectileField.TrailSeconds, shot => shot.trailSeconds = Mathf.Max(0, SkillFieldHelp.FloatField("拖尾消散（秒）", shot.trailSeconds, "飞行结束后停止发射尾迹粒子，并在这里指定的秒数后移除拖尾对象。")));
@@ -524,17 +475,6 @@ namespace SoftKitty
             Row(ProjectileField.LaunchOffset, shot => shot.launchOffset = SkillFieldHelp.Vector3Field("发射偏移（角色局部）", shot.launchOffset, "在发射挂点上，按施法者自身朝向移动起点。X、Y、Z 分别对应角色的右方、上方、前方，单位为米。"));
             if (!directional) Row(ProjectileField.TargetBone, shot => shot.targetBone = SkillFieldHelp.TextField("目标挂点", shot.targetBone ?? "", "在被瞄准角色的模型中查找这个名字的骨骼或子物体，将其作为飞行终点的参考位置。"));
             if (!directional) Row(ProjectileField.ImpactOffset, shot => shot.impactOffset = SkillFieldHelp.Vector3Field("目标偏移（角色局部）", shot.impactOffset, "从目标挂点出发，按目标自身朝向偏移飞行终点。X、Y、Z 分别对应右、上、前，单位为米。"));
-            if (!directional) Row(ProjectileField.CastTargetIndex, shot =>
-            {
-                var config = effective ?? settings;
-                int limit = config.UsesAimRule ? config.aimRule?.settings?.Limit ?? 0 : castTargetLimit ?? int.MaxValue;
-                int slot = SkillFieldHelp.DelayedIntField("瞄准名单序号", shot.castTargetIndex,
-                    "0 沿用节点绑定，有投射物规则时取规则名单第一人。正数按序号取人。选择第 2 人及以后，可设置人数不足时的处理。");
-                if (slot != shot.castTargetIndex) shot.castTargetIndex = Mathf.Clamp(slot, 0, limit);
-            });
-            var aimConfig = effective ?? settings;
-            if (!directional && aimConfig.castTargetIndex > 1 && (!aimConfig.UsesAimRule || aimConfig.aimRule))
-                Row(ProjectileField.RosterShortfall, shot => shot.rosterShortfall = RosterShortfallField(shot.rosterShortfall));
             if (!directional) Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup("位移轨迹", (int)shot.trajectory, new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }, "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
             bool launchToTarget = !directional && (effective ?? settings).UsesLaunchDisplacement;
             if (directional) DrawTrajectoryValue("飞行路线", "沿出手方向直线飞行", "出手后转身不会改变已经发出的投射物。");
@@ -708,22 +648,24 @@ namespace SoftKitty
             if (shot.hitTagConditions.Count == 0) EditorGUILayout.HelpBox("尚无可命中的标签。添加条件，或选择「标签不限」。", MessageType.Info);
         }
 
-        private static void DrawAimConditions(SkillProjectile shot)
+        private static void DrawAimConditions(Action shot, System.Action<System.Action> change)
         {
             var conditions = shot.aimConditions;
-            using (new SkillFieldHelp.Row("发射选目标条件", "每行可填原有条件或拖入规则 Asset，同一个角色要通过所有行。每份 Asset 按自己的范围、排序和人数选人。上方填了飞行物选目标规则时，从通过这些条件的人中按该规则挑选。沿用原有瞄准目标时，目标通过所有条件才发射。"))
-                EditorGUILayout.LabelField("发射选目标条件（全部满足 AND）", conditions.Count + " 项");
-            for (int i = 0; i < conditions.Count; i++)
+            int count = conditions?.Count ?? 0;
+            using (new SkillFieldHelp.Row("发射选目标条件", "每行可填原有条件或拖入规则 Asset，同一个角色要通过所有行。每份 Asset 按自己的范围、排序和人数选人。本节点按规则选目标时，从通过这些条件的人中按该规则挑选。沿用原有瞄准目标时，目标通过所有条件才发射。"))
+                EditorGUILayout.LabelField("发射选目标条件（全部满足 AND）", count + " 项");
+            for (int i = 0; i < count; i++)
             {
                 var row = conditions[i];
+                using var edit = new EditorGUI.ChangeCheckScope();
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     row.useAsset = EditorGUILayout.Popup("条件 " + (i + 1), row.useAsset ? 1 : 0, new[] { "原有条件", "规则 Asset" }) == 1;
                     if (GUILayout.Button("移除", GUILayout.Width(45)))
                     {
-                        conditions.RemoveAt(i--);
+                        change(() => conditions.RemoveAt(i));
                         GUI.changed = true;
-                        continue;
+                        return;
                     }
                 }
                 if (row.useAsset)
@@ -733,22 +675,22 @@ namespace SoftKitty
                 }
                 else
                 {
-                    row.local = (SkillProjectile.AimCondition.Local)EditorGUILayout.Popup("筛选条件", (int)row.local, new[] {
+                    row.local = (Action.AimCondition.Local)EditorGUILayout.Popup("筛选条件", (int)row.local, new[] {
                         "目标存活", "在指定半径内", "生命比例不超过", "本枚投射物尚未接触", "本次施法的投射物均未接触", "候选 Unit 标签判断" });
-                    if (row.local == SkillProjectile.AimCondition.Local.UnitTag)
+                    if (row.local == Action.AimCondition.Local.UnitTag)
                     {
                         row.unitTag.guid = GameplayTagEditor.Field(row.unitTag.guid);
                         row.unitTag.exclude = EditorGUILayout.Popup("判断", row.unitTag.exclude ? 1 : 0, new[] { "包含", "不包含" }) == 1;
                         row.unitTag.includeChildren = EditorGUILayout.Toggle("包含子标签", row.unitTag.includeChildren);
                     }
-                    if (row.local == SkillProjectile.AimCondition.Local.Radius) row.radius = Mathf.Max(0, EditorGUILayout.FloatField("半径（米）", row.radius));
-                    if (row.local == SkillProjectile.AimCondition.Local.HealthPercent) row.healthPercent = EditorGUILayout.Slider("生命比例上限（%）", row.healthPercent, 0, 100);
+                    if (row.local == Action.AimCondition.Local.Radius) row.radius = Mathf.Max(0, EditorGUILayout.FloatField("半径（米）", row.radius));
+                    if (row.local == Action.AimCondition.Local.HealthPercent) row.healthPercent = EditorGUILayout.Slider("生命比例上限（%）", row.healthPercent, 0, 100);
                 }
-                conditions[i] = row;
+                if (edit.changed) change(() => conditions[i] = row);
             }
             if (GUILayout.Button("添加 AND 条件"))
             {
-                conditions.Add(new SkillProjectile.AimCondition { radius = 8, healthPercent = 50 });
+                change(() => (shot.aimConditions ??= new List<Action.AimCondition>()).Add(new Action.AimCondition { radius = 8, healthPercent = 50 }));
                 GUI.changed = true;
             }
         }

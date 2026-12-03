@@ -56,38 +56,6 @@ namespace SoftKitty
         public Vector3 sineAmplitude = Vector3.up;
         public int sineHalfWaves = 1;
         public List<ProjectilePathPoint> pathPoints = new List<ProjectilePathPoint>();
-        // Zero uses the entity connected to the action's target input.
-        public int castTargetIndex;
-        public enum RosterShortfall { Skip, Cycle, Last, Random }
-        public RosterShortfall rosterShortfall;
-        public SkillTargetRule aimRule;
-        // Older assets inferred the source from the presence of aimRule.
-        public enum AimSource { FromSavedRule, TargetInputOrCastList, SkillTree }
-        public AimSource aimSource;
-        private static bool UsesRule(AimSource source, SkillTargetRule rule) =>
-            source == AimSource.SkillTree || (source == AimSource.FromSavedRule && rule);
-        public bool UsesAimRule => UsesRule(aimSource, aimRule);
-        [Serializable]
-        public struct AimCondition
-        {
-            public enum Local { Alive, Radius, HealthPercent, UnhitProjectile, UnhitCast, UnitTag }
-            public bool useAsset;
-            public SkillTargetRule asset;
-            public Local local;
-            public UnitTagQuery unitTag;
-            public float radius, healthPercent;
-            public TargetFilter Filter() => local switch {
-                Local.Alive => new TargetAlive(),
-                Local.UnitTag => new TargetUnitTag { query = unitTag },
-                Local.Radius => new TargetInRadius { radius = radius },
-                Local.HealthPercent => new TargetLowHealth { percent = healthPercent },
-                Local.UnhitProjectile => new TargetUnhit(),
-                Local.UnhitCast => new TargetUnhitDuringCast(),
-                _ => null
-            };
-        }
-        public List<AimCondition> aimConditions = new List<AimCondition>();
-
         public bool UsesLaunchDisplacement => trajectory == TrajectoryType.FromLaunchToTarget;
         public FlightPath EffectiveAim => UsesLaunchDisplacement ? FlightPath.FollowTarget : path;
         internal bool IsStraight => trajectory == TrajectoryType.Straight || UsesLaunchDisplacement;
@@ -314,9 +282,6 @@ namespace SoftKitty
             SineAmplitude = 1 << 23,
             SineHalfWaves = 1 << 24,
             PathPoints = 1 << 25,
-            CastTargetIndex = 1 << 26,
-            AimRule = 1 << 27,
-            AimConditions = 1 << 28,
             LaunchDirection = 1 << 29,
             MaxDistance = 1 << 30,
             Pierce = 1L << 32,
@@ -324,8 +289,6 @@ namespace SoftKitty
             RepeatHits = 1L << 34,
             RepeatInterval = 1L << 35,
             HitsPerActor = 1L << 36,
-            AimSource = 1L << 37,
-            RosterShortfall = 1L << 38,
             ImpactDuration = 1L << 39,
         }
 
@@ -352,11 +315,6 @@ namespace SoftKitty
             if ((fields & Field.FlightSeconds) != 0) flightSeconds = source.flightSeconds;
             if ((fields & Field.SineAmplitude) != 0) sineAmplitude = source.sineAmplitude;
             if ((fields & Field.SineHalfWaves) != 0) sineHalfWaves = source.sineHalfWaves;
-            if ((fields & Field.CastTargetIndex) != 0) castTargetIndex = source.castTargetIndex;
-            if ((fields & Field.RosterShortfall) != 0) rosterShortfall = source.rosterShortfall;
-            if ((fields & Field.AimRule) != 0) aimRule = source.aimRule;
-            if ((fields & Field.AimSource) != 0) aimSource = source.aimSource;
-            if ((fields & Field.AimConditions) != 0) aimConditions = source.CopyAimConditions();
             if ((fields & Field.PathPoints) != 0) pathPoints = source.CopyPathPoints();
             if ((fields & Field.Prefab) != 0) prefabBinding = source.prefabBinding?.Copy();
             if ((fields & Field.Trail) != 0) trailBinding = source.trailBinding?.Copy();
@@ -393,8 +351,6 @@ namespace SoftKitty
         private List<ProjectilePathPoint> CopyPathPoints() => pathPoints == null
             ? new List<ProjectilePathPoint>() : new List<ProjectilePathPoint>(pathPoints);
 
-        private List<AimCondition> CopyAimConditions() => aimConditions == null ? new List<AimCondition>() : new List<AimCondition>(aimConditions);
-
         public SkillProjectile Copy()
         {
             var copy = (SkillProjectile)MemberwiseClone();
@@ -402,7 +358,6 @@ namespace SoftKitty
             copy.trailBinding = trailBinding?.Copy();
             copy.impactBinding = impactBinding?.Copy();
             copy.pathPoints = CopyPathPoints();
-            copy.aimConditions = CopyAimConditions();
             copy.CopyHitTags(this);
             return copy;
         }
@@ -428,28 +383,8 @@ namespace SoftKitty
         public static bool PiercesFor(Action node) =>
             (node.OverridesProjectileField(Field.Pierce) ? node.projectileOverrides : node.projectileSnap?.settings)?.pierce == true;
 
-        public static int CastTargetIndexFor(Action node) =>
-            (node.OverridesProjectileField(Field.CastTargetIndex) ? node.projectileOverrides : node.projectileSnap?.settings)?.castTargetIndex ?? 0;
-
-        public static RosterShortfall ShortfallFor(Action node) =>
-            (node.OverridesProjectileField(Field.RosterShortfall) ? node.projectileOverrides : node.projectileSnap?.settings)?.rosterShortfall ?? RosterShortfall.Skip;
-
         internal static bool CanFindOwnTarget(Action node) =>
-            DirectionalFor(node) || AimRuleFor(node) || CastTargetIndexFor(node) > 0;
-
-        private static SkillTargetRule SavedAimRule(Action node) =>
-            node.OverridesProjectileField(Field.AimRule) ? node.projectileOverrides?.aimRule : node.projectileSnap ? node.projectileSnap.settings?.aimRule : null;
-
-        public static bool UsesAimRuleFor(Action node)
-        {
-            var settings = node.OverridesProjectileField(Field.AimSource) ? node.projectileOverrides : node.projectileSnap?.settings;
-            return UsesRule(settings?.aimSource ?? AimSource.FromSavedRule, SavedAimRule(node));
-        }
-
-        public static SkillTargetRule AimRuleFor(Action node) => UsesAimRuleFor(node) ? SavedAimRule(node) : null;
-
-        internal static List<AimCondition> AimConditionsFor(Action node) =>
-            node.OverridesProjectileField(Field.AimConditions) ? node.projectileOverrides?.aimConditions : node.projectileSnap ? node.projectileSnap.settings?.aimConditions : null;
+            DirectionalFor(node) || node.ActiveAimRule || node.castTargetIndex > 0;
 
         public static SkillProjectile For(Action node, GraphObject skill)
         {

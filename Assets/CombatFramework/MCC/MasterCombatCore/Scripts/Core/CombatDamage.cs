@@ -910,7 +910,7 @@ namespace SoftKitty
             cast.orderedTargets = SkillTargetRoster.Capture(targets);
             if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget" || SkillPresentationTargets.UsesRule(node) ||
                 ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
-                 (SkillProjectile.AimRuleFor(node) || SkillProjectile.AimConditionsFor(node)?.Count > 0))))
+                 (node.ActiveAimRule || node.aimConditions?.Count > 0))))
                 cast.castProjectileHits = new HashSet<ulong>();
             cast.onDamageSettled = onSettled;
             cast.replay = replay;

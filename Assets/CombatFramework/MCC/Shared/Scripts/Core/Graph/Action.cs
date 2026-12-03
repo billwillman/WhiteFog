@@ -20,6 +20,35 @@ namespace SoftKitty
         [SerializeReference] public SkillProjectile projectile;
         [SerializeReference] public SkillBoneHitbox boneHitbox;
         [SerializeReference] public SkillSocketBake socketBake;
+        // Launch targeting belongs to this action, even when several actions share a projectile asset.
+        // Zero uses the wired target (or the first result when selecting by rule).
+        public int castTargetIndex;
+        public enum RosterShortfall { Skip, Cycle, Last, Random }
+        public RosterShortfall rosterShortfall;
+        public SkillTargetRule aimRule;
+        public bool useAimRule;
+        public SkillTargetRule ActiveAimRule => useAimRule ? aimRule : null;
+        [System.Serializable]
+        public struct AimCondition
+        {
+            public enum Local { Alive, Radius, HealthPercent, UnhitProjectile, UnhitCast, UnitTag }
+            public bool useAsset;
+            public SkillTargetRule asset;
+            public Local local;
+            public UnitTagQuery unitTag;
+            public float radius, healthPercent;
+            public TargetFilter Filter() => local switch {
+                Local.Alive => new TargetAlive(),
+                Local.UnitTag => new TargetUnitTag { query = unitTag },
+                Local.Radius => new TargetInRadius { radius = radius },
+                Local.HealthPercent => new TargetLowHealth { percent = healthPercent },
+                Local.UnhitProjectile => new TargetUnhit(),
+                Local.UnhitCast => new TargetUnhitDuringCast(),
+                _ => null
+            };
+        }
+        public List<AimCondition> aimConditions;
+
         public SkillProjectileSnap projectileSnap;
         public bool requiresProjectileSnap;
         public float projectileSpeedOverride; // Speed overrides saved before per-field overrides were introduced.
@@ -90,6 +119,11 @@ namespace SoftKitty
             projectile = _source.projectile?.Copy();
             boneHitbox = _source.boneHitbox?.Copy();
             socketBake = _source.socketBake?.Copy();
+            castTargetIndex = _source.castTargetIndex;
+            rosterShortfall = _source.rosterShortfall;
+            useAimRule = _source.useAimRule;
+            aimRule = _source.aimRule;
+            aimConditions = _source.aimConditions?.Count > 0 ? new List<AimCondition>(_source.aimConditions) : null;
             projectileSnap = _source.projectileSnap;
             projectileSpeedOverride = _source.projectileSpeedOverride;
             projectileOverrideFields = _source.projectileOverrideFields;

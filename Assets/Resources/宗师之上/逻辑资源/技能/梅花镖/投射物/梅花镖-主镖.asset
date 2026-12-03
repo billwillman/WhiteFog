@@ -28,11 +28,6 @@ MonoBehaviour:
     pathPoints:
     - progress: 0.1
       offset: {x: 2, y: 1.5, z: 0}
-    castTargetIndex: 0
-    rosterShortfall: 0
-    aimRule: {fileID: 0}
-    aimSource: 0
-    aimConditions: []
     hitRecipients: 0
     hitTags: []
     hitTagMode: 0

@@ -52,7 +52,7 @@ namespace SoftKitty
                 {
                     if (next)
                     {
-                        int limit = SkillProjectile.UsesAimRuleFor(hit) ? SkillProjectile.AimRuleFor(hit)?.settings?.Limit ?? 0 : skill.CastTargetLimit;
+                        int limit = hit.useAimRule ? hit.ActiveAimRule?.settings?.Limit ?? 0 : skill.CastTargetLimit;
                         bool hasList = (SkillProjectile.IsLaunch(hit) || SkillProjectile.IsImpactLaunch(hit)) &&
                             hit.projectileSnap && hit.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(hit) &&
                             !SkillProjectile.PiercesFor(hit);
@@ -73,22 +73,15 @@ namespace SoftKitty
             return descriptions.Count == 0 ? "未找到触发此动作的连线" : string.Join(" / ", descriptions.Distinct());
         }
 
-        internal static void SetAimSlot(Action shot, int slot)
-        {
-            if (SkillProjectile.CastTargetIndexFor(shot) == slot) return;
-            shot.SetProjectileOverride(SkillProjectile.Field.CastTargetIndex, slot == (shot.projectileSnap?.settings?.castTargetIndex ?? 0)
-                ? null : new SkillProjectile { castTargetIndex = slot });
-        }
-
         private const int ListedTargetSlots = 12;
 
         private static bool CanAimBeforeLast(Action shot, int limit)
         {
-            int slot = Mathf.Max(1, SkillProjectile.CastTargetIndexFor(shot));
+            int slot = Mathf.Max(1, shot.castTargetIndex);
             if (limit > slot) return true;
-            var policy = SkillProjectile.ShortfallFor(shot);
-            if (policy == SkillProjectile.RosterShortfall.Random) return limit >= 2 && slot > 2;
-            if (policy == SkillProjectile.RosterShortfall.Cycle)
+            var policy = shot.rosterShortfall;
+            if (policy == Action.RosterShortfall.Random) return limit >= 2 && slot > 2;
+            if (policy == Action.RosterShortfall.Cycle)
             {
                 // A shorter roster may wrap this aim to someone before its end.
                 for (int count = 2; count < slot && count <= limit; count++)
@@ -209,11 +202,11 @@ namespace SoftKitty
             ILookup<string, NodeBase> sources, Action shot, Action presentation, Action recipient, CustomNode node, int port)
         {
             int limit = graph.CastTargetLimit;
-            int slot = shot == null ? 0 : SkillProjectile.CastTargetIndexFor(shot);
+            int slot = shot?.castTargetIndex ?? 0;
             const string roster = "本次施法名单";
             bool usesRoster = slot > 0;
             var role = entity?.Type ?? EntityType.Target;
-            bool ruleAim = shot != null && (SkillProjectile.UsesAimRuleFor(shot) || (!usesRoster && role == EntityType.Instance));
+            bool ruleAim = shot != null && shot.useAimRule;
             bool visualRule = SkillPresentationTargets.UsesRule(presentation);
             string source = EntityRoleSource(role, owner, sources, RequiresSceneActor(presentation), out bool available);
             int roleIndex = Array.IndexOf(EntityRoleValues, (int)role);
@@ -221,8 +214,9 @@ namespace SoftKitty
             var selector = RecipientSelector(graph.RootSet, recipient, port);
             string binding = node.inputPort[port].uid.FirstOrDefault();
             string active = ruleAim || visualRule || selector != null ? RuleAimSourceLabel :
+                usesRoster ? SlotLabel(roster, slot) :
                 entity == null ? (binding == null ? "未连接" : "节点图输入 · " + binding) :
-                usesRoster ? SlotLabel(roster, slot) : role == EntityType.Target && available ? source : savedRole;
+                role == EntityType.Target && available ? source : savedRole;
             if (!ruleAim && !visualRule && selector == null && !usesRoster && entity != null && !available) active += "（当前不可用）";
             using (new SkillFieldHelp.Row(label, help))
             {
@@ -236,7 +230,7 @@ namespace SoftKitty
                 DrawTargetSelection(selector ?? presentation);
                 return;
             }
-            if (entity == null)
+            if (entity == null && !ruleAim && !usesRoster)
             {
                 EditorGUILayout.LabelField("可从下拉菜单选择角色，或在节点图查看实体输入。", EditorStyles.wordWrappedMiniLabel);
                 return;
@@ -251,12 +245,12 @@ namespace SoftKitty
                 if (slot > ListedTargetSlots && limit > ListedTargetSlots)
                 {
                     int ordinal = SkillFieldHelp.DelayedIntField("目标序号", slot, $"有效范围为 1 至 {limit}。");
-                    if (ordinal != slot) Change(() => SetAimSlot(shot, Mathf.Clamp(ordinal, 1, limit)));
+                    if (ordinal != slot) Change(() => shot.castTargetIndex = Mathf.Clamp(ordinal, 1, limit));
                 }
                 if (!available)
                     EditorGUILayout.LabelField($"已存实体绑定「{savedRole}」在此上游不可用。当前按名单序号瞄准。", EditorStyles.wordWrappedMiniLabel);
                 DrawRosterShortfall(shot, Change);
-                if (limit < slot && SkillProjectile.ShortfallFor(shot) == SkillProjectile.RosterShortfall.Skip)
+                if (limit < slot && shot.rosterShortfall == Action.RosterShortfall.Skip)
                     EditorGUILayout.HelpBox($"{roster}最多选 {limit} 人，已配置的第 {Mathf.Max(1, slot)} 个目标不可用。", MessageType.Warning);
             }
             else if (!available)
@@ -272,7 +266,9 @@ namespace SoftKitty
             bool usesRoster = ruleAim || slot > 0;
             var menu = new GenericMenu();
             bool visualRule = SkillPresentationTargets.UsesRule(presentation);
-            if (presentation != null && selector == null)
+            if (shot != null)
+                menu.AddItem(new GUIContent(RuleAimSourceLabel), ruleAim, () => Change(() => shot.useAimRule = true));
+            else if (presentation != null && selector == null)
             {
                 menu.AddItem(new GUIContent(RuleAimSourceLabel), visualRule, () => Change(() => SkillPresentationTargets.SetRuleMode(presentation, true)));
             }
@@ -282,12 +278,7 @@ namespace SoftKitty
             for (int i = 0; i < EntityRoleValues.Length; i++)
             {
                 var choice = (EntityType)EntityRoleValues[i];
-                if (choice == EntityType.Instance && shot != null)
-                {
-                    // This shot's rule can be edited without changing an entity input shared by other actions.
-                    menu.AddItem(new GUIContent(RuleAimSourceLabel), ruleAim, () => Change(() => SetProjectileAimSource(shot, true)));
-                    continue;
-                }
+                if (choice == EntityType.Instance && shot != null) continue;
                 var text = EntityRoleLabels[i];
                 var description = EntityRoleSource(choice, selector ?? owner, sources, RequiresSceneActor(presentation), out bool valid);
                 if (!valid) continue;
@@ -319,8 +310,8 @@ namespace SoftKitty
 
         internal static void SelectCastAim(Action shot, int slot)
         {
-            SetProjectileAimSource(shot, false);
-            SetAimSlot(shot, slot);
+            shot.useAimRule = false;
+            shot.castTargetIndex = slot;
         }
 
         private static string SelectionDescription(Action action)

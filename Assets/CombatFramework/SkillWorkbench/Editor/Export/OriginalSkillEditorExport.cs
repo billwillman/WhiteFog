@@ -146,7 +146,7 @@ public static class OriginalSkillEditorExport
                     Add("命中特效", SkillPrefabField.Resolve(shot.impactBinding));
                     Add("发射挂点", shot.launchBone); Add("目标挂点", shot.targetBone); Add("发射偏移", shot.launchOffset);
                     Add("命中偏移", shot.impactOffset); Add("瞄准方式", shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget ? "持续瞄准目标" : "出手时锁点");
-                    Add("瞄准名单序号", shot.castTargetIndex);
+                    Add("瞄准名单序号", node.castTargetIndex);
                     Add("位移轨迹", new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }[(int)shot.trajectory]);
                     if (shot.trajectory == SkillProjectile.TrajectoryType.Waypoints)
                         foreach (var point in shot.pathPoints) Add($"路径点 {point.progress:P1}", point.offset);
