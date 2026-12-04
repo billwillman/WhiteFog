@@ -134,7 +134,10 @@ namespace SoftKitty.Tests
         private static IEnumerator VariableRuntimeChecks()
         {
             battle = SceneManager.GetActiveScene();
+            float originalInterval = GameManager.OverTimeEffectData.OverTimeEffectInterval;
             GameManager.OverTimeEffectData.OverTimeEffectInterval = 100f;
+            try
+            {
             SkillPreviewResources.EnsureInitialized();
             yield return Wait(() => !SkillPreviewResources.IsLoading, "initialize resources");
             var seed = GameManager.EntityManagerData.EntityData.EntityList.Select(e => GameManager.GetEntity(e.uid))
@@ -202,9 +205,15 @@ namespace SoftKitty.Tests
             CheckBuffRefreshAndMutation(target);
             CheckLegacyBuffs(target, ally.mData);
             yield return CheckPassiveVariableSlots();
+            yield return CheckYiyangzhiAndYanghuo();
             yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "retire tick hosts");
             foreach (var file in new[] { "Periodic.asset", "BurnFlow.asset", "PassiveFlow.asset" })
                 Check((AssetCacheManager.Instance.FindOrgObjCache(Load<ScriptableObject>(file))?.RefCount ?? 0) == 0, "leaked " + file);
+            }
+            finally
+            {
+                GameManager.OverTimeEffectData.OverTimeEffectInterval = originalInterval;
+            }
         }
 
         private static void CheckBuffRefreshAndMutation(Entity target)
@@ -355,6 +364,136 @@ namespace SoftKitty.Tests
             PassiveSkillRunner.Unequip(owner.RuntimeId, a);
             Object.DestroyImmediate(gate);
             Object.DestroyImmediate(graph);
+        }
+
+        private static IEnumerator CheckYiyangzhiAndYanghuo()
+        {
+            const string skillPath = "Assets/Resources/宗师之上/逻辑资源/技能/一阳指/一阳指.asset";
+            const string yanghuoUid = "zszs.yanghuo";
+            var yiyangzhi = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(skillPath);
+            var yanghuoDef = GameManager.GetOverTimeEffect(yanghuoUid);
+            Check(yiyangzhi && yiyangzhi.castTargetLimit == 2 && yiyangzhi.sourceId == 25010, "一阳指 asset metadata");
+            Check(yanghuoDef != null && yanghuoDef.UsesIndependentLayers && yanghuoDef.durationVariableUid == "duration",
+                "阳火 independent layer config");
+
+            var caster1 = Actor("friendly", 50f);
+            var caster2 = Actor("friendly", 48f);
+            var foeA = Actor("hostile", 54f);
+            var foeB = Actor("hostile", 55.5f);
+            foeA.SetPosition(new Vector3(-1f, 0f, 54f), false);
+            foeB.SetPosition(new Vector3(1.2f, 0f, 55.5f), false);
+            Physics.SyncTransforms();
+
+            caster1.mData.GetAttributeData("atk").SetValue(10f);
+            caster2.mData.GetAttributeData("atk").SetValue(20f);
+            foreach (var foe in new[] { foeA, foeB })
+            {
+                foe.mData.GetAttributeData("hp").SetValue(100000f);
+                foe.mData.GetAttributeData("chp").SetValue(100000f);
+                foe.mData.GetAttributeData("atk").SetValue(100f);
+                foe.mData.GetAttributeData("def").SetValue(1f);
+            }
+
+            CombatDamage CastYiyangzhi(EntityComponent caster, int level, EntityComponent primary, params Entity[] extra)
+            {
+                var go = new GameObject($"CastYiyangzhi_Lv{level}");
+                SceneManager.MoveGameObjectToScene(go, battle);
+                var dmg = go.AddComponent<CombatDamage>();
+                dmg.enabled = false;
+                dmg.PhysicsDetection = false;
+                dmg.mGraph = yiyangzhi;
+                dmg.Init();
+                dmg.SetDynamicValue("skill.level", level);
+                var targets = extra != null && extra.Length > 0
+                    ? SkillCastTargets.Resolve(yiyangzhi, caster.mData, primary.mData, extra)
+                    : SkillCastTargets.Direct(yiyangzhi, caster.mData, primary.mData);
+                Check(dmg.TryCastSkill(targets), $"cast 一阳指 Lv.{level}");
+                return dmg;
+            }
+
+            CombatDamage cast1 = null, cast2 = null;
+            try
+            {
+                // Cast 1: Lv.1 (25010, ratio=4.5, flat=0 -> 10*4.5 - 1 = 44; Tier 101: burnRatio=1.2, attackRatio=0.90, duration=2s)
+                cast1 = CastYiyangzhi(caster1, 1, foeA, foeB.mData);
+                yield return Wait(() =>
+                    foeA.mData.GetOverTimeEffect(yanghuoUid) != null &&
+                    foeB.mData.GetOverTimeEffect(yanghuoUid) != null,
+                    "一阳指 Lv.1 continuous projectile hits both foeA and foeB");
+
+                var stateA = foeA.mData.GetOverTimeEffect(yanghuoUid);
+                var stateB = foeB.mData.GetOverTimeEffect(yanghuoUid);
+                Check(enemy.mData.GetOverTimeEffect(yanghuoUid) == null, "3rd scene enemy excluded by castTargetLimit=2");
+                Check(Near(foeA.mData.GetAttributeFloat("chp"), 99956f) && Near(foeB.mData.GetAttributeFloat("chp"), 99956f),
+                    $"一阳指 Lv.1 dual-target direct damage (A={foeA.mData.GetAttributeFloat("chp")}, B={foeB.mData.GetAttributeFloat("chp")})");
+                Check(stateA.IndependentLayerCount == 1 && stateB.IndependentLayerCount == 1 && Near(stateA.timer, 2f),
+                    "一阳指 Lv.1 applies 2s Tier-101 阳火 to both targets");
+                Check(Near(foeA.mData.GetAttributeFloat("atk"), 90f) && Near(foeB.mData.GetAttributeFloat("atk"), 90f),
+                    "Tier-101 阳火 reduces target atk by 10%");
+
+                // Cast 2: Lv.26 (25015, ratio=5.625, flat=40000 -> 20*5.625 + 40000 - 1 = 40111.5; Tier 120: burnRatio=1.5, attackRatio=0.85, duration=3s)
+                cast2 = CastYiyangzhi(caster2, 26, foeA);
+                yield return Wait(() => stateA.IndependentLayerCount == 2,
+                    "一阳指 Lv.26 adds second independent 阳火 layer onto foeA");
+
+                Check(Near(foeA.mData.GetAttributeFloat("chp"), 59844.5f) && Near(foeB.mData.GetAttributeFloat("chp"), 99956f),
+                    $"一阳指 Lv.26 single-target direct damage on foeA ({foeA.mData.GetAttributeFloat("chp")})");
+                Check(Near(stateA.timer, 3f) && Near(foeA.mData.GetAttributeFloat("atk"), 76.5f),
+                    $"stacked Tier-101 + Tier-120 atk modifier (100 * 0.90 * 0.85 = 76.5, got {foeA.mData.GetAttributeFloat("atk")})");
+
+                // Retire caster1 and mutate caster2 live atk to prove both layers settle from cast-time snapshots
+                ulong retiredCaster1 = caster1.mData.RuntimeId;
+                Object.DestroyImmediate(caster1.gameObject);
+                caster1 = null;
+                Check(GameManager.GetEntityByRuntimeId(retiredCaster1) == null, "caster1 retired before burn ticks");
+                caster2.mData.GetAttributeData("atk").SetValue(999f);
+
+                // Tick 1 (+1s): Layer0=(10*1.2 - 1)=11, Layer1=(20*1.5 - 1)=29 => total 40 -> 59844.5 - 40 = 59804.5
+                foeA.mData.UpdateOverTimeEffect(1f);
+                yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "阳火 tick 1 settles");
+                Check(Near(foeA.mData.GetAttributeFloat("chp"), 59804.5f),
+                    $"阳火 tick 1 snapshot burn 11+29=40 (chp={foeA.mData.GetAttributeFloat("chp")})");
+
+                // Tick 2 (+1s -> 2s): settles 11+29=40 -> 59764.5, and Tier-101 (2s) expires leaving Tier-120 (atk=85, 1s left)
+                foeA.mData.UpdateOverTimeEffect(1f);
+                yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "阳火 tick 2 settles");
+                Check(Near(foeA.mData.GetAttributeFloat("chp"), 59764.5f) && stateA.layer == 1 && Near(stateA.timer, 1f) &&
+                      Near(foeA.mData.GetAttributeFloat("atk"), 85f),
+                    $"阳火 2s layer expires independently (chp={foeA.mData.GetAttributeFloat("chp")}, layer={stateA.layer}, atk={foeA.mData.GetAttributeFloat("atk")})");
+
+                // Tick 3 (+1s -> 3s): remaining Tier-120 settles 29 -> 59735.5 and expires (atk restored to 100)
+                foeA.mData.UpdateOverTimeEffect(1f);
+                yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "阳火 tick 3 settles");
+                Check(Near(foeA.mData.GetAttributeFloat("chp"), 59735.5f) &&
+                      foeA.mData.GetOverTimeEffect(yanghuoUid) == null &&
+                      Near(foeA.mData.GetAttributeFloat("atk"), 100f),
+                    $"阳火 3s layer expires and restores atk=100 (chp={foeA.mData.GetAttributeFloat("chp")}, atk={foeA.mData.GetAttributeFloat("atk")})");
+
+                foeB.mData.RemoveOverTimeEffect(yanghuoUid);
+            }
+            finally
+            {
+                foreach (var obj in new GameObject[] {
+                    cast1 ? cast1.gameObject : null,
+                    cast2 ? cast2.gameObject : null,
+                    caster1 ? caster1.gameObject : null,
+                    caster2 ? caster2.gameObject : null,
+                    foeA ? foeA.gameObject : null,
+                    foeB ? foeB.gameObject : null
+                })
+                {
+                    if (obj) Object.Destroy(obj);
+                }
+            }
+
+            yield return null;
+            yield return null;
+            yield return Wait(() =>
+                SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
+                SkillSoundPlayback.ActiveNodeCount(battle) == 0 &&
+                !Object.FindObjectsOfType<SkillOwnedPrefabSlot>(true).Any(s => s && !s.IsDisposed && s.gameObject.name != "原作怪物模型") &&
+                !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(),
+                "drain 一阳指 world VFX, trail slots and sounds");
         }
     }
 }

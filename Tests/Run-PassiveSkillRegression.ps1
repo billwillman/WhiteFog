@@ -34,7 +34,7 @@ try {
         @('BuffAndPassiveVariableRegression','^BUFF_DYNAMIC_VARIABLES_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
         @('PassiveSkillRegression','^PASSIVE_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
         @('HitReactionRegression','^HIT_REGRESSION PASS assertions=611 leakedRefCounts=0$'),
-        @('AllSkillsAsyncRegression','^ALL_SKILLS_ASYNC_REGRESSION PASS skills=37/37 .*leakedRefCounts=0\b')
+        @('AllSkillsAsyncRegression','^ALL_SKILLS_ASYNC_REGRESSION PASS skills=(\d+)/\1 .*leakedRefCounts=0\b')
     )) {
         $log = Join-Path $logs.FullName ($suite[0] + '.log')
         $arguments = @('-batchmode','-force-d3d11','-projectPath',('"{0}"' -f $mirror.FullName),

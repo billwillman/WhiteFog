@@ -496,6 +496,22 @@
       "limit": "原轨道十一发中九发标记 showHurt。工程暂将整招倍率均分给这九次结算，其余两发仅表现。路径键 100 暂按全程 10% 转换。原作逐段倍率、路径时间单位和插值待核。",
       "levelAssetGuid": "c86670dafec65194ebbfba2e4098de78",
       "levelAssetPath": "Assets/Resources/宗师之上/逻辑资源/技能/落花无情剑/数值/落花无情剑25100_原表等级.asset"
+    },
+    {
+      "skillId": 25010,
+      "name": "一阳指",
+      "levelTableId": 5010,
+      "hasLevelRow": true,
+      "advance": 1,
+      "level": 0,
+      "rawRatio": 4500,
+      "rawFlat": 0,
+      "targetCount": 2,
+      "cooldownMs": 10000,
+      "timing": "0 ms 右手武器挂点施法特效与起手音效，812 ms 从根挂点发射一记续飞指劲，依次追踪命中最多两名目标。",
+      "limit": "按原表整招倍率对每次接触到的受击者结算，并在结算成功后按当前技能等级段（101 / 116~120）施加独立层阳火（降攻 10%~15%、每秒灼烧 120%~150% 施法快照攻击，持续 2~3 秒）。",
+      "levelAssetGuid": "339eab6d2d1e17643aa95c3866a83e27",
+      "levelAssetPath": "Assets/Resources/宗师之上/逻辑资源/技能/一阳指/数值/一阳指25010_原表等级.asset"
     }
   ]
 }

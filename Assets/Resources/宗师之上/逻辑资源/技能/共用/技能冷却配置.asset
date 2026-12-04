@@ -112,6 +112,10 @@ MonoBehaviour:
     - quality.purple
     - school.jian
   - graph: {fileID: 0}
+    sourceId: 25010
+    baseSeconds: 10
+    tags: []
+  - graph: {fileID: 0}
     sourceId: 25090
     baseSeconds: 10
     tags: []

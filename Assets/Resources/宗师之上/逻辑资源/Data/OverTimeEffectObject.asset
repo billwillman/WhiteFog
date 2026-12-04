@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: 0d8bc53db8c2164ef17785c83f6dcf6e
+  Hash: 2be63a0644db4fc58a3b285238664f27
   overTimeEffects:
   - uid: burn
     name: Burn
@@ -23,8 +23,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 5
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 0
+    stackingMode: 0
     maxLayer: 1
     canBeExtended: 0
     canBeRefreshed: 1
@@ -37,6 +39,8 @@ MonoBehaviour:
       value: 3
     - uid: Layer
       value: 0
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField:
     - key: vfx
       loadMethod: 2
@@ -54,8 +58,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 10
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 1
+    stackingMode: 0
     maxLayer: 99
     canBeExtended: 0
     canBeRefreshed: 1
@@ -68,6 +74,8 @@ MonoBehaviour:
       value: 1
     - uid: Layer
       value: 0
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField:
     - key: vfx
       loadMethod: 2
@@ -85,8 +93,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 5
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 1
+    stackingMode: 0
     maxLayer: 3
     canBeExtended: 0
     canBeRefreshed: 1
@@ -97,6 +107,8 @@ MonoBehaviour:
     DynamicVariables:
     - uid: Layer
       value: 0
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField:
     - key: vfx
       loadMethod: 2
@@ -114,8 +126,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 3
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 1
+    stackingMode: 0
     maxLayer: 50
     canBeExtended: 0
     canBeRefreshed: 1
@@ -126,6 +140,8 @@ MonoBehaviour:
     DynamicVariables:
     - uid: Layer
       value: 0
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField: []
     fold: 0
   - uid: zszs.bleed
@@ -138,8 +154,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 2
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 0
+    stackingMode: 0
     maxLayer: 1
     canBeExtended: 0
     canBeRefreshed: 1
@@ -150,6 +168,8 @@ MonoBehaviour:
     DynamicVariables:
     - uid: bleedRatio
       value: 0.25
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField: []
     fold: 0
   - uid: zszs.slow
@@ -161,8 +181,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 3
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 0
+    stackingMode: 0
     maxLayer: 3
     canBeExtended: 0
     canBeRefreshed: 1
@@ -173,6 +195,8 @@ MonoBehaviour:
     DynamicVariables:
     - uid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
       value: 0.8
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField: []
     fold: 0
   - uid: zszs.ranmu.burning
@@ -184,8 +208,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 2.05
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 0
+    stackingMode: 0
     maxLayer: 1
     canBeExtended: 0
     canBeRefreshed: 1
@@ -194,6 +220,8 @@ MonoBehaviour:
     frameColor: {r: 0, g: 0, b: 0, a: 0}
     DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
     DynamicVariables: []
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField: []
     fold: 0
   - uid: zszs.canglang.slow
@@ -206,8 +234,10 @@ MonoBehaviour:
     iconLoadMethod: 0
     permanent: 0
     duration: 4
+    durationVariableUid: 
     interruptCastOnEnter: 0
     layered: 0
+    stackingMode: 0
     maxLayer: 1
     canBeExtended: 0
     canBeRefreshed: 1
@@ -218,7 +248,60 @@ MonoBehaviour:
     DynamicVariables:
     - uid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
       value: 0.85
+    DeclaredVariables: []
+    attributeModifiers: []
     mCustomField: []
+    fold: 0
+  - uid: zszs.yanghuo
+    name: "\u9633\u706B"
+    chineseDescription: "\u9633\u706B\uFF08\u964D\u4F4E\u76EE\u6807\u653B\u51FB\u5E76\u6BCF\u79D2\u9020\u6210\u707C\u70E7\u4F24\u5BB3\uFF0C\u6BCF\u5C42\u72EC\u7ACB\u7ED3\u7B97\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/zhuoshao.png"
+    category: DoT
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 2
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 1
+    stackingMode: 1
+    maxLayer: 99
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: e69887c07c769d143a6f5806c7bc3829, type: 2}
+    DynamicVariables:
+    - uid: burnRatio
+      value: 1.2
+    - uid: attackRatio
+      value: 0.9
+    - uid: duration
+      value: 2
+    DeclaredVariables:
+    - uid: burnRatio
+      type: 0
+      defaultValue: 1.2
+    - uid: attackRatio
+      type: 0
+      defaultValue: 0.9
+    - uid: duration
+      type: 0
+      defaultValue: 2
+    attributeModifiers:
+    - attributeUid: atk
+      operation: 1
+      readVariable: 1
+      variableUid: attackRatio
+      constantValue: 0.9
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_zhuoshao_lod2.prefab"
+      assetGuid: 4e25067f62780464682033289041b380
+      value: {fileID: 0}
+      fold: 0
     fold: 0
   OverTimeEffectInterval: 1
   SearchText: 
@@ -242,4 +325,6 @@ MonoBehaviour:
       key: zszs.ranmu.burning
     - id: 7
       key: zszs.canglang.slow
+    - id: 8
+      key: zszs.yanghuo
     uiFold: 0
