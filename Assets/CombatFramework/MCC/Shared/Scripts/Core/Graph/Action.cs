@@ -263,6 +263,16 @@ namespace SoftKitty
             return true;
         }
 
+        // Reaction conditions keep the input roles of the authored graph. Damage and its
+        // downstream events use the roles of the impact, including on a wall branch.
+        internal bool ImpactConditionsMet(ref GraphRuntimeState impact, RootRuntimeState? reactionInputs, uint ordinal = 0)
+        {
+            if (!reactionInputs.HasValue) return ConditionsMet(ref impact, ordinal);
+            var conditions = impact;
+            conditions.RootState = reactionInputs.Value;
+            return ConditionsMet(ref conditions, ordinal);
+        }
+
         public static void ExecuteChecked(NodeBase node, GraphRuntimeState state)
         {
             if (!(node is Action action) || action.ConditionsMet(ref state)) node?.Execute(state);

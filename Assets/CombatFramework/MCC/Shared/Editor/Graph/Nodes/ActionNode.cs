@@ -49,6 +49,7 @@ namespace SoftKitty
                 if (x.target is not DropdownField) return;
                 Undo.RegisterCompleteObjectUndo(mainDataObject, "切换动作");
                 m_data.ClassName = x.newValue;
+                InitializeSelectionRule();
                 if (m_data.ClassName == "Projectile") m_data.requiresProjectileSnap = true;
                 DeleteAllCustomPort(m_data,1);
                 m_data.ResetInputPortSetting();
@@ -104,11 +105,19 @@ namespace SoftKitty
             });
             FormatType();
             extensionContainer.Add(baseSettings);
+            InitializeSelectionRule();
             m_data.ResetInputPortSetting();
             LoadClassInterface(m_data,"Action",1);
             if (SkillWorkbench.IsHitSource(m_data, mainDataObject) && output.Count == 0) RefreshProjectilePort();
             DrawFormulaLinks();
             RefreshExpandedState();
+        }
+
+        private void InitializeSelectionRule()
+        {
+            if (mainDataObject is HitReactionGraph && m_data.ClassName == "SelectTarget" && m_data.selectionRules == null)
+                m_data.selectionRules = SkillTargetSelection.CreateForHitReaction(
+                    SkillWorkbench.AfterProjectileContact(mainDataObject.RootSet, m_data));
         }
 
         protected override void OnIntegerSettingChanged(string uid)

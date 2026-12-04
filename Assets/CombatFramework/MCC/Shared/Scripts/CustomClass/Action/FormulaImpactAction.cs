@@ -28,15 +28,19 @@ namespace SoftKitty
         {
             Entity caster = SkillPlayback.ReadEntity(this, 1, runtime);
             Entity target = SkillPlayback.ReadEntity(this, 2, runtime);
-            if ((caster == null && !runtime.HasDetachedDealer(this)) || (target == null && !(SkillProjectile.IsImpactLaunch(this) && SkillProjectile.CanFindOwnTarget(this)))) return;
+            bool isReaction = runtime.RootState.isHitReaction;
+            if (target == null && !(SkillProjectile.IsImpactLaunch(this) && SkillProjectile.CanFindOwnTarget(this))) return;
             try
             {
+                if (!runtime.TryPrepareImpact(this, caster, target, out var impact)) return;
                 if (calculation == null || inputPort[3].connectedNodes.Count != 1)
                     throw new InvalidOperationException("缺少公式配置或技能等级输入。");
                 int level = Mathf.RoundToInt(GetVariableValue(inputPort[3].connectedNodes[0], runtime));
-                if (caster != null && runtime.CasterSnapshot != null && runtime.CasterSnapshot.DealerId != caster.RuntimeId)
-                    runtime.CasterSnapshot = SkillAttributeSnapshot.Capture(caster);
-                var context = calculation.Capture(runtime.RootState, caster, target, level);
+                if (caster != null && impact.CasterSnapshot != null && impact.CasterSnapshot.DealerId != caster.RuntimeId)
+                    impact.CasterSnapshot = SkillAttributeSnapshot.Capture(caster);
+                var context = calculation.Capture(impact.RootState, caster, target, level);
+                if (caster == null && isReaction)
+                    context.InvolvedEntityDic["Dealer"] = impact.CasterSnapshot.DealerId;
                 int count = SegmentCount(this);
                 GraphObject nativeGraph = calculation.EffectiveMode == SkillCalculation.Mode.NativeGraph ? calculation.nativeGraph : null;
                 IReadOnlyList<Stage> stages = null;
@@ -45,11 +49,11 @@ namespace SoftKitty
                 var style = (SkillPlayback.Style)IntValues[0];
                 if (nativeGraph)
                 {
-                    if (nativeGraph == instance.mGraph || runtime.nativeGraphPath?.Contains(nativeGraph) == true)
+                    if (nativeGraph == instance.mGraph || impact.nativeGraphPath?.Contains(nativeGraph) == true)
                         throw new InvalidOperationException("检测到 MCC 伤害图循环调用：" + nativeGraph.name);
-                    runtime.nativeGraphPath = runtime.nativeGraphPath == null ? new HashSet<GraphObject>() :
-                        new HashSet<GraphObject>(runtime.nativeGraphPath);
-                    runtime.nativeGraphPath.Add(instance.mGraph);
+                    impact.nativeGraphPath = impact.nativeGraphPath == null ? new HashSet<GraphObject>() :
+                        new HashSet<GraphObject>(impact.nativeGraphPath);
+                    impact.nativeGraphPath.Add(instance.mGraph);
                     calculation.ValidateShares(count);
                     weights = calculation.segmentPercent.ToArray();
                 }
@@ -73,40 +77,35 @@ namespace SoftKitty
                 }
                 var playback = SkillPlayback.On(instance);
                 var skill = instance.mGraph;
-                runtime.sourceGraphInstanceId = instance.gameObject.GetInstanceID();
+                impact.sourceGraphInstanceId = instance.gameObject.GetInstanceID();
                 runtime.NodeStates[NodeIndex].lastBool = true;
                 var dealer = new SkillEntityHandle(caster);
                 var aimed = new SkillEntityHandle(target);
-                playback.ScheduleReleases(runtime, caster, WaitTime, 1, 0, () =>
+                if (!isReaction) runtime = impact;
+                playback.ScheduleReleases(runtime, isReaction ? runtime.ReactionContext.Victim : caster, WaitTime, 1, 0, () =>
                 {
                     if (style != SkillPlayback.Style.Direct && !ConditionsMet(ref runtime)) return;
+                    impact.Hash = runtime.Hash;
                     var host = style == SkillPlayback.Style.Direct ? playback : playback.ProjectileHost();
-                    if (style != SkillPlayback.Style.Direct) runtime.BeginTracedFlight(Uid);
-                    if (style != SkillPlayback.Style.Direct && runtime.RootState.isHitReaction)
+                    if (style != SkillPlayback.Style.Direct) impact.BeginTracedFlight(Uid);
+                    if (isReaction && style != SkillPlayback.Style.Direct && style != SkillPlayback.Style.Projectile)
                     {
-                        runtime.EnsureCasterSnapshot(runtime.ReactionContext.Victim);
-                        context.CasterSnapshot = runtime.CasterSnapshot;
-                        if (style != SkillPlayback.Style.Projectile)
-                        {
-                            runtime = runtime.ForFlight();
-                            context.isHitReaction = false;
-                            context.AttackerSnapshot = null;
-                            context.hitReactionDepth = runtime.RootState.hitReactionDepth;
-                            context.RootInstance = host.gameObject;
-                        }
+                        impact = impact.ForFlight();
+                        context.RootInstance = host.gameObject;
                     }
                     if (style == SkillPlayback.Style.Projectile)
                     {
-                        var flight = runtime;
+                        var flight = impact;
                         flight.RootState = context;
                         flight = flight.ForFlight();
                         if (dealer.Value != null) flight.hitOrigin = dealer.Position;
-                        ProjectileAction.LaunchImpact(this, skill, host, runtime, dealer.Value, aimed.Value,
+                        ProjectileAction.LaunchImpact(this, skill, host, impact, dealer.Value, aimed.Value,
                             OnArrival(host, dealer, flight, stages, count, weights, nativeGraph, program));
                         return;
                     }
-                    var confirmed = EmitsSettledHit ? ProjectileAction.ContactHandler(this, skill, host, runtime, dealer.Value, null) : null;
-                    host.Schedule(Strike(host, dealer, aimed, context, stages, count, weights, runtime, nativeGraph, program, confirmed: confirmed));
+                    var confirmed = EmitsSettledHit ? ProjectileAction.ContactHandler(this, skill, host, impact, dealer.Value, null) : null;
+                    host.Schedule(Strike(host, dealer, aimed, context, stages, count, weights, impact, nativeGraph, program, confirmed: confirmed,
+                        reactionInputs: style == SkillPlayback.Style.Direct && isReaction ? runtime.RootState : (RootRuntimeState?)null));
                 });
             }
             catch (Exception e) { Debug.LogError(instance.mGraph.name + " · " + Uid + "：" + e.Message, instance); }
@@ -132,7 +131,8 @@ namespace SoftKitty
 
         private IEnumerator Strike(SkillPlayback host, SkillEntityHandle dealer, SkillEntityHandle victim, RootRuntimeState context,
             IReadOnlyList<Stage> stages, int count, float[] weights, GraphRuntimeState cast, GraphObject nativeGraph,
-            GeneratedDamageProgram program, Vector3? contactPoint = null, System.Action<Entity, Vector3> confirmed = null)
+            GeneratedDamageProgram program, Vector3? contactPoint = null, System.Action<Entity, Vector3> confirmed = null,
+            RootRuntimeState? reactionInputs = null)
         {
             if (victim.Value?.AvailableForInteraction != true) yield break;
             var origin = dealer.Value != null ? dealer.Position : contactPoint ?? host.transform.position;
@@ -190,7 +190,7 @@ namespace SoftKitty
             if (stages != null && stages[0].kind == Kind.ReportedResult)
             {
                 if (!victim.CanSettle(style) || cast.replay == null) yield break;
-                if (style == SkillPlayback.Style.Direct && (cast.CastInterrupted || !ConditionsMet(ref cast))) yield break;
+                if (style == SkillPlayback.Style.Direct && (cast.CastInterrupted || !ImpactConditionsMet(ref cast, reactionInputs))) yield break;
                 records = cast.replay.Take(calculation.logicIndex, victim.Value.CombatRandomId);
                 count = records.Count;
             }
@@ -199,7 +199,7 @@ namespace SoftKitty
                 if (records == null && i > 0) yield return new WaitForSeconds(Mathf.Max(.01f, Interval));
                 if (!victim.CanSettle(style)) yield break;
                 if (style == SkillPlayback.Style.Direct && cast.CastInterrupted) yield break;
-                if (records == null && style == SkillPlayback.Style.Direct && !ConditionsMet(ref cast, (uint)i)) continue;
+                if (records == null && style == SkillPlayback.Style.Direct && !ImpactConditionsMet(ref cast, reactionInputs, (uint)i)) continue;
                 int index = calculation.independentSegment ? calculation.logicIndex + i : i + 1;
                 vars["hit.index"] = index;
                 if (nativeGraph)

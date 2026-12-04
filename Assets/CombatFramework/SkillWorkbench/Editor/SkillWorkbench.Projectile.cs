@@ -82,7 +82,7 @@ namespace SoftKitty
             LayoutNodes(root).Select(LayoutRect).Concat(root.Notes.Select(n => new Rect(n.Position, n.Size)))
                 .Concat(root.Groups.Select(g => g.Position));
 
-        internal static Action AddConfiguredAction(Root root, string key, int stage, float time, NodeBase after = null, int output = 0)
+        internal static Action AddConfiguredAction(Root root, string key, int stage, float time, NodeBase after = null, int output = 0, bool isHitReaction = false)
         {
             bool placeGroup = after != null || key == "CappedHeal";
             var existing = placeGroup ? new HashSet<NodeBase>(LayoutNodes(root)) : null;
@@ -122,7 +122,7 @@ namespace SoftKitty
             if (SkillProjectile.IsLaunch(node)) node.requiresProjectileSnap = true;
             if (after != null)
             {
-                if (ExecutionOrigins(root, after).Any(a => a is Action { ClassName: "SelectTarget" }))
+                if (!isHitReaction && ExecutionOrigins(root, after).Any(a => a is Action { ClassName: "SelectTarget" }))
                 {
                     foreach (var port in node.inputPort.Where(p => p.Type == "EntityIn"))
                     {
@@ -135,8 +135,8 @@ namespace SoftKitty
                 root.outputPort[0].uid.Remove(node.Uid + "#0");
                 node.inputPort[0].uid.Remove(root.Uid + "#0");
                 Wire(after, node, 0, output);
-                if (IsWallDescendant(root, node)) BindReactionRoles(root, node, wallBranch: true);
             }
+            if (isHitReaction) ConfigureReactionAction(root, node, key, stage);
             if (placeGroup)
             {
                 var added = LayoutNodes(root).Where(n => !existing.Contains(n)).ToList();
@@ -887,7 +887,7 @@ namespace SoftKitty
                 out bool fxChanged, out var fxPrefab);
             if (fxChanged)
                 fx.duration = SkillPrefabField.DefaultDuration(fxPrefab);
-            fx.onTarget = SkillFieldHelp.Popup("挂接对象", fx.onTarget ? 1 : 0, new[] { "施法者", "目标" }, "决定去哪个角色身上找挂点。选「施法者」，从出招角色取位置；选「目标」，从表现目标取位置。") == 1;
+            fx.onTarget = SkillFieldHelp.Popup("挂接对象", fx.onTarget ? 1 : 0, graph is HitReactionGraph ? new[] { "受击者自身", "表现目标" } : new[] { "施法者", "目标" }, "决定从哪个角色取得挂点位置。") == 1;
             fx.bone = SkillFieldHelp.TextField("挂点", fx.bone ?? "", "填写模型中骨骼或子物体的名字，例如 vfx_p_hit。特效从这个位置出现。留空时使用角色物体的位置。");
             fx.followBone = SkillFieldHelp.Toggle("跟随位置", fx.followBone, "开启后，特效跟着挂点移动，延迟判定也取挂点当时的位置。关闭后，特效和判定中心使用特效出现时记录的位置。");
             fx.followRotation = SkillFieldHelp.Toggle("使用挂点旋转", fx.followRotation, "开启后用挂点的朝向生成特效，同时跟随位置时还会跟着挂点转动。关闭时使用角色朝向生成特效。");

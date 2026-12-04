@@ -35,15 +35,15 @@ namespace SoftKitty
             if (group.inputPort[0].uid.Count == 0)
                 EditorGUILayout.LabelField(mode == LogicType.And || mode == LogicType.Nor
                     ? "空组当前为成立。" : "空组当前为不成立。", EditorStyles.miniLabel);
-            DrawConditionButtons(root, group, 0);
+            DrawConditionButtons(root, group, 0, context);
             DrawConditionLinks(root, group, 0, ancestors, context);
         }
 
-        private void DrawConditionButtons(Root root, NodeBase owner, int port)
+        private void DrawConditionButtons(Root root, NodeBase owner, int port, NodeBase context = null)
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("添加条件")) ShowConditionMenu(key => AddHandler(root, owner, key, port));
+                if (GUILayout.Button("添加条件")) ShowConditionMenu(key => AddHandler(root, owner, key, port, graph is HitReactionGraph, context));
                 if (GUILayout.Button("添加条件组")) Change(() => AddGroup(root, owner, port));
             }
         }

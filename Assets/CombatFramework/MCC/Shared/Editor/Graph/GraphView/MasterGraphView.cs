@@ -480,8 +480,7 @@ namespace SoftKitty
                         evt.menu.AppendAction("受击入口添加/" + SkillWorkbench.ReactionActionLabel(key), e =>
                         {
                             Undo.RegisterCompleteObjectUndo(graph, "添加受击动作");
-                            var action = SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, 0);
-                            SkillWorkbench.BindReactionRoles(graph.RootSet, action);
+                            SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, 0, isHitReaction: true);
                             reaction.RefreshAutoDuration();
                             graph.InvalidateCompiledGraph();
                             EditorUtility.SetDirty(graph);
@@ -516,6 +515,7 @@ namespace SoftKitty
                 {
                     Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
                     Handler _data = new Handler(graph.RootSet);
+                    if (graph is HitReactionGraph) SkillWorkbench.SetReactionHandlerDefault(_data);
                     _data.Position = _pos;
                     CreateHandler(_data);
 

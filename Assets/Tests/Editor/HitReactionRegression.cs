@@ -15,6 +15,7 @@ using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
+using UnityEngine.UIElements;
 using ActionNodeData = SoftKitty.Action;
 using Object = UnityEngine.Object;
 using Timing = SoftKitty.HitReactionSubTiming;
@@ -274,8 +275,7 @@ namespace WhiteFog.Tests
 
         static ActionNodeData Add(GraphObject graph, string key, ActionNodeData parent = null, float at = 0)
         {
-            var node = SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, at, parent);
-            if (graph is HitReactionGraph && parent == null) SkillWorkbench.BindReactionRoles(graph.RootSet, node);
+            var node = SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, at, parent, isHitReaction: graph is HitReactionGraph);
             graph.InvalidateCompiledGraph();
             return node;
         }
@@ -392,6 +392,7 @@ namespace WhiteFog.Tests
                 Check(original.SequenceEqual(File.ReadAllBytes(Path.Combine(profile.battleOutput, "skills/1.js"))), "普通技能导出字节发生变化");
             }
             finally { profile.skillFolder = skills; profile.battleOutput = output; profile.catalogOutput = catalog; }
+            CheckAuthoringDefaults();
             CheckWallEditors(reaction);
         }
 
@@ -399,6 +400,146 @@ namespace WhiteFog.Tests
         [Serializable] sealed class ExportGraph { public ExportNode[] nodes; }
         [Serializable] sealed class ExportNode { public string id; public ExportPort[] inputs, outputs; }
         [Serializable] sealed class ExportPort { public string[] links; }
+
+        static void CheckAuthoringDefaults()
+        {
+            var graph = Memory<HitReactionGraph>();
+            var root = graph.RootSet;
+            ActionNodeData New(string key, NodeBase after = null, int stage = 0) =>
+                SkillWorkbench.AddConfiguredAction(root, key, stage, 0, after, isHitReaction: true);
+            EntityType Role(CustomNode node, int port) => root.Entities.Single(e => node.inputPort[port].uid.Contains(e.Uid + "#0")).Type;
+            float Value(ActionNodeData node, int port) => root.Variables.Single(v => node.inputPort[port].uid.Contains(v.Uid + "#0")).Constant;
+            void Rule(ActionNodeData node, bool contact)
+            {
+                var r = node.selectionRules;
+                Check(r != null && r.sceneEnemies && r.Limit == 1 && r.priorities.Single() is TargetNearest &&
+                    r.filters.Count == (contact ? 2 : 1) && r.filters[0] is TargetAlive && (!contact || r.filters[1] is TargetUnhit),
+                    node.Uid + " 的受击选目标默认值");
+            }
+
+            var wall = New("HitKnockback");
+            SkillWorkbench.SetWallCheck(root, wall, true);
+            var rootBranch = SkillWorkbench.AddExecutionBranch(root, root, 0);
+            var selected = New("SelectTarget", wall);
+            var shot = New("Projectile", selected);
+            var contactBranch = SkillWorkbench.AddExecutionBranch(root, shot, 0);
+            var selectedAfterContact = New("SelectTarget", contactBranch);
+            foreach (var type in new[] { typeof(TargetNearest), typeof(TargetListOrder), typeof(TargetUnhit), typeof(TargetUnhitDuringCast) })
+            {
+                Check(SkillWorkbench.CanAddTargetRule(type, true, false) == (type == typeof(TargetNearest)) &&
+                    SkillWorkbench.CanAddTargetRule(type, true, true) == (type != typeof(TargetListOrder)) &&
+                    SkillWorkbench.CanAddTargetRule(type, false, false), "选目标规则菜单的适用范围 " + type.Name);
+            }
+            Rule(New("SelectTarget"), false);
+            Rule(selected, false);
+            Rule(selectedAfterContact, true);
+            var track = New("OriginalSkillVisual", stage: 6);
+            track.visualEffect.triggerHit = true;
+            track.EnsureArrivalPort();
+            var bone = New("BoneHitbox");
+            foreach (var (parent, subject, wallHit) in new (NodeBase, EntityType, bool)[] {
+                (null, EntityType.Dealer, false), (rootBranch, EntityType.Dealer, false), (wall, EntityType.Dealer, true),
+                (selected, EntityType.SelectedTarget, false), (contactBranch, EntityType.Target, false),
+                (selectedAfterContact, EntityType.SelectedTarget, false), (track, EntityType.Target, false), (bone, EntityType.Target, false) })
+            {
+                var other = subject == EntityType.SelectedTarget ? subject : EntityType.Target;
+                foreach (var key in new[] { "OverTimeEffect", "Flash", "AttributeChange", "TempAttributeChange", "SetUnitTag",
+                    "SkillVital", "CappedHeal", "PlaySound", "Instantiate", "SkillSignal", "CustomData", "SendMessage",
+                    "Destroy", "Transform", "Animation", "HitKnockback", "HitBoneTilt", "InterruptHitReaction", "BoneHitbox" })
+                    Check(Role(New(key, parent), 1) == subject, key + " 单实体输入 " + parent?.Uid);
+                foreach (var key in new[] { "FormulaImpact", "SkillImpact", "Projectile", "Teleport", "Event", "OriginalSkillVisual" })
+                {
+                    var n = New(key, parent);
+                    bool wallDamage = wallHit && (key == "FormulaImpact" || key == "SkillImpact");
+                    Check(Role(n, 1) == (wallDamage ? EntityType.Target : key == "Event" ? subject : EntityType.Dealer) &&
+                        Role(n, key == "Event" ? 3 : 2) == (wallDamage ? EntityType.Dealer : key == "OriginalSkillVisual" ? subject : other),
+                        key + " 双实体输入 " + parent?.Uid);
+                }
+                var action = New("Flash", parent);
+                foreach (var key in new[] { "AttributeValue", "CheckUnitTag", "OverTimeEffect", "EntityAlive", "EntityExist", "Tag", "CustomData",
+                    "Distance", "AngleDifference", "HeightDifference", "Raycast", "TagCompare" })
+                {
+                    var h = SkillWorkbench.AddActionCondition(root, action, key, true);
+                    var ports = h.CustomInterface.Elements.Where(f => f.Type == NodeInterfaceElementType.Input_Entity).ToArray();
+                    Check(Role(h, ports[0].Index) == (ports.Length == 1 ? subject : EntityType.Dealer) &&
+                        (ports.Length == 1 || Role(h, ports[1].Index) == other), key + " 条件角色 " + parent?.Uid);
+                }
+            }
+            Check(Role(New("RedirectProjectile", contactBranch), 1) == EntityType.NextCastTarget &&
+                Role(New("RedirectProjectile", selectedAfterContact), 1) == EntityType.SelectedTarget, "续飞目标");
+            var profile = GameSkillPaths.Current;
+            var roleFolder = profile.roleFolder;
+            try
+            {
+                profile.roleFolder = null;
+                var clip = New("Animation");
+                Check(clip.IntValues[0] == (int)AnimationAction.AnimTypes.SkillMotionBinding &&
+                    clip.motion.source == SkillMotion.Source.AnimationClip, "角色库无受击槽位时应可直接选片段");
+                profile.roleFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(Folder);
+                var slot = New("Animation");
+                Check(slot.IntValues[0] == (int)AnimationAction.AnimTypes.CharacterHitSlot && slot.StringValues[2] == "hurt",
+                    "按绑定的角色目录选择首个有效受击槽位");
+            }
+            finally { profile.roleFolder = roleFolder; }
+            var handler = SkillWorkbench.AddCondition(root, "AttributeValue", true);
+            Check(Role(handler, 0) == EntityType.Dealer && handler.StringValues[0] == "chp", "入口属性条件");
+            var buff = SkillWorkbench.AddCondition(root, "OverTimeEffect", true);
+            Check(buff.StringValues[0] == (GameManager.OverTimeEffectData.overTimeEffects.FirstOrDefault(e => !string.IsNullOrEmpty(e?.uid))?.uid ?? ""), "入口状态条件");
+            var shield = New("SkillVital");
+            var transform = New("Transform");
+            var temp = New("TempAttributeChange");
+            Check(Value(shield, 2) == 20 && shield.FloatValues[0] == 3 && Value(New("SkillImpact"), 3) == 10, "护盾及伤害数值");
+            Check(Value(New("PlaySound"), 2) == 1 && Value(transform, 2) == 1 &&
+                transform.FloatValues.Skip(6).Take(3).All(v => v == 1), "音量、位移和缩放倍率");
+            Check(temp.StringValues[0] == "chp" && temp.FloatValues[0] == 1 && New("AttributeChange").StringValues[0] == "chp", "属性和持续时间");
+            Check(New("OriginalSkillVisual", stage: 2).visualEffect.followBone && !track.visualEffect.followBone, "挂点跟随");
+            foreach (var parent in new NodeBase[] { null, contactBranch })
+            {
+                var visual = New("Flash", parent);
+                bool contact = parent != null;
+                SkillPresentationTargets.SetRuleMode(visual, true, true, SkillWorkbench.AfterProjectileContact(root, visual));
+                Rule(visual, contact);
+                visual.selectionRules.maxTargets = 3;
+                SkillPresentationTargets.SetRuleMode(visual, false);
+                SkillPresentationTargets.SetRuleMode(visual, true, true, contact);
+                Check(visual.EffectiveSelection.Limit == 3, "切换直接绑定应保留规则");
+                Rule(SkillWorkbench.EnableRecipientRule(root, New("OverTimeEffect", parent), 1, true), contact);
+            }
+            CheckGraphViewSelection();
+            var ordinary = Memory<OriginalSkillGraph>();
+            var ordinaryRule = Add(ordinary, "SelectTarget").selectionRules;
+            Check(!ordinaryRule.sceneEnemies && ordinaryRule.filters.Last() is TargetUnhit &&
+                ordinaryRule.priorities.Single() is TargetListOrder, "普通技能选目标兼容");
+        }
+
+        static void CheckGraphViewSelection()
+        {
+            var graph = Memory<HitReactionGraph>();
+            var shot = Add(graph, "Projectile");
+            var child = Add(graph, "AttributeChange", shot);
+            var saved = Add(graph, "SelectTarget");
+            saved.selectionRules = new SkillTargetSelection { maxTargets = 3 };
+            var window = ScriptableObject.CreateInstance<MasterGraphWindow>();
+            try
+            {
+                window.Show();
+                typeof(MasterGraphWindow).GetField("graphObject", Fields).SetValue(window, graph);
+                typeof(MasterGraphWindow).GetMethod("CreateElement", Fields).Invoke(window, new object[] { null });
+                var view = Field<MasterGraphView>(window, "graphView");
+                // Switch the child while its incoming edge still comes from a projectile.
+                foreach (var action in new[] { child, shot })
+                {
+                    var node = (ActionNode)view.NodeDic[action.Uid];
+                    node.Q<DropdownField>("Type").value = "SelectTarget";
+                    Check(node.data.selectionRules?.sceneEnemies == true && node.data.selectionRules.priorities.Single() is TargetNearest &&
+                        node.data.selectionRules.filters.Any(f => f is TargetUnhit) == (node.data == child),
+                        $"节点图 {node.data.Uid} 切换后类型 {node.data.ClassName}，范围 {node.data.selectionRules?.sceneEnemies}，条件 {node.data.selectionRules?.filters.Count}");
+                }
+                Check(!saved.selectionRules.sceneEnemies && saved.selectionRules.Limit == 3 &&
+                    saved.selectionRules.priorities.Single() is TargetListOrder, "打开节点图应保留已有规则");
+            }
+            finally { window.Close(); }
+        }
 
         static void CheckWallEditors(HitReactionGraph reaction)
         {
@@ -496,7 +637,16 @@ namespace WhiteFog.Tests
                 Overlay(observer, 2);
                 Save(observer);
             }
-            Formula("Snapshot", VariableType.Attribute, 0, "chp");
+            foreach (var role in new[] { EntityType.Target, EntityType.Dealer })
+            {
+                var formula = Formula(role == EntityType.Target ? "Snapshot" : "DealerHp", VariableType.Attribute, 0, "chp");
+                formula.RootSet.Entities.Single().Type = role;
+                Save(formula);
+                var counterFlow = Asset<SkillDamageFlow>("DamageFrom" + role);
+                counterFlow.stages.Add(new SkillDamageFlow.Stage { id = "base", kind = SkillDamageFlow.Kind.BaseDamage, formula = formula });
+                counterFlow.stages.Add(new SkillDamageFlow.Stage { id = "hp", kind = SkillDamageFlow.Kind.ApplyHealth });
+                Save(counterFlow);
+            }
             var shot = Load<SkillProjectileSnap>("Shot.asset");
             var counter = Asset<HitReactionGraph>("Counter");
             Overlay(counter);
@@ -651,6 +801,7 @@ namespace WhiteFog.Tests
                 var failures = new List<string>();
                 var cases = new (string name, IEnumerator test)[] {
                     ("Damage stages", DamageStages(type.FullName)), ("Multi-node reentry", MultiNodeReentry()), ("Reentry and tags", Policies()),
+                    ("Reaction selection and impacts", ReactionImpacts()), ("Released counter impacts", ReleasedCounterImpacts()),
                     ("RuntimeId and GC", Lifecycle()), ("Projectiles and snapshot", Projectiles()),
                     ("Rigs and weapon sweep", TiltRigs()), ("Hit lag", LagChannels()), ("Knockback", Knockback()),
                     ("Active cast and lethal hit", CastYieldAndDeath()), ("Sync references", MediaAudit(SkillPresentationLoadMode.Sync)),
@@ -980,6 +1131,165 @@ namespace WhiteFog.Tests
             Check(formula.EvaluateWithAttributes(state.RootState, state.CasterSnapshot) == expected, "SkillFormula 未读取打击者快照");
             var input = new GeneratedDamageProgram.Inputs(new SkillCalculation(), state.RootState, state.CasterSnapshot, null, default, 0, 100);
             Check(input.Attribute(role, "chp") == expected, "GeneratedDamageProgram.Inputs 未读取打击者快照");
+        }
+
+        static IEnumerator ReactionImpacts()
+        {
+            var victim = Actor();
+            var attacker = Actor(5);
+            var nearest = Actor(1);
+            void Camp(EntityComponent actor, string tag)
+            {
+                actor.mData.Tags.RemoveAll(t => t == "friendly" || t == "hostile");
+                actor.mData.Tags.Add(tag);
+            }
+            Camp(victim, "friendly");
+            Camp(nearest, "hostile");
+            Camp(attacker, "hostile");
+            var graph = Memory<HitReactionGraph>();
+            Overlay(graph, 1);
+            var selector = Add(graph, "SelectTarget");
+            var selectedDamage = Add(graph, "FormulaImpact", selector);
+            selectedDamage.calculation.flow = Load<SkillDamageFlow>("DamageFromDealer.asset");
+            var visual = Add(graph, "Flash");
+            SkillPresentationTargets.SetRuleMode(visual, true, true);
+            visual.FloatValues[0] = .5f;
+            AddFlashRenderer(nearest);
+            var eventNode = Add(graph, "Event");
+            eventNode.StringValues[0] = "selected-recipient";
+            SkillWorkbench.EnableRecipientRule(graph.RootSet, eventNode, 1, true);
+            int notices = 0;
+            nearest.mData.RegisterEntityEventCallback((name, _, __, ___) => { if (name == "selected-recipient") notices++; });
+            victim.mData.SetAttributeValue("chp", 7);
+            nearest.mData.SetAttributeValue("chp", 34);
+            attacker.mData.SetAttributeValue("chp", 31);
+            var hit = Hit(victim, attacker);
+            hit.AttackerSnapshot = SkillAttributeSnapshot.Capture(attacker.mData);
+            var id = Start(graph, hit);
+            yield return Until(() => nearest.GetAttributeFloat("chp") == 27 && notices == 1 &&
+                nearest.GetComponent<UnitFlash>()?.ActiveSlotCount > 0, "三种默认选目标入口应选择最近敌人");
+            Check(attacker.GetAttributeFloat("chp") == 31 && victim.GetAttributeFloat("chp") == 7, "选中者独立于原打击者");
+            HitReactionRunner.Cancel(hit.VictimRuntimeId, id);
+
+            foreach (string key in new[] { "FormulaImpact", "SkillImpact" })
+            {
+                var counter = Memory<HitReactionGraph>();
+                Overlay(counter, 1);
+                var node = Add(counter, key, at: .1f);
+                if (key == "FormulaImpact")
+                {
+                    node.calculation.flow = Load<SkillDamageFlow>("DamageFromDealer.asset");
+                    var feedback = Add(counter, "TriggerHitReaction", node);
+                    feedback.hitReactionMode = HitReactionTriggerMode.Stage;
+                    feedback.hitReactionStageId = "hp";
+                    feedback.hitReactionTiming = Timing.HealthLost;
+                    feedback.hitReactionBinding = SkillHitReactionField.FromGraph(Load<HitReactionGraph>("HealthLost.asset"));
+                }
+                else
+                {
+                    var power = counter.RootSet.Variables.Single(v => node.inputPort[3].uid.Contains(v.Uid + "#0"));
+                    power.Type = VariableType.Attribute;
+                    power.AttributeKey = "chp";
+                    var role = counter.RootSet.Entities.Single(e => node.inputPort[1].uid.Contains(e.Uid + "#0"));
+                    role.outputPort[0].uid.Add(power.Uid + "#0");
+                    power.inputPort[0].uid.Add(role.Uid + "#0");
+                }
+                victim.mData.SetAttributeValue("chp", 7);
+                attacker.mData.SetAttributeValue("chp", 31);
+                id = Start(counter, hit);
+                victim.mData.SetAttributeValue("chp", 19);
+                yield return Until(() => attacker.GetAttributeFloat("chp") == 24, key + " 反伤须从受击者出手时的快照扣血");
+                Check(victim.GetAttributeFloat("chp") == 19, "反伤误伤自身");
+                if (key == "FormulaImpact")
+                {
+                    var derived = State(Hosts(attacker.mData.RuntimeId).Single()).ReactionContext;
+                    Check(derived.ReactionDepth == hit.ReactionDepth + 1 && derived.AttackerRuntimeId == victim.mData.RuntimeId &&
+                        derived.AttackerSnapshot.GetAttribute("chp") == 7, "直接反伤派生深度与施放者快照");
+                }
+                HitReactionRunner.Cancel(hit.VictimRuntimeId, id);
+                id = Start(counter, hit);
+                HitReactionRunner.Cancel(hit.VictimRuntimeId, id);
+                yield return Seconds(.16f);
+                Check(attacker.GetAttributeFloat("chp") == 24, key + " 直接反伤在释放前被打断");
+            }
+
+            var live = Memory<HitReactionGraph>();
+            Overlay(live, 1);
+            var liveImpact = Add(live, "FormulaImpact", at: .1f);
+            liveImpact.calculation.flow = Load<SkillDamageFlow>("DamageFromTarget.asset");
+            attacker.mData.SetAttributeValue("chp", 12);
+            hit.AttackerSnapshot = SkillAttributeSnapshot.Capture(attacker.mData);
+            id = Start(live, hit);
+            attacker.mData.SetAttributeValue("chp", 29);
+            yield return Until(() => attacker.GetAttributeFloat("chp") == 0, "反伤公式的 Target 应读取结算时生命");
+            HitReactionRunner.Cancel(hit.VictimRuntimeId, id);
+            Remove(attacker);
+
+            var wall = Memory<HitReactionGraph>();
+            Overlay(wall, 1);
+            var knock = Add(wall, "HitKnockback");
+            knock.knockback = new HitKnockbackSettings { duration = .22f, stickToGround = false };
+            SkillWorkbench.SetWallCheck(wall.RootSet, knock, true);
+            var wallDamage = Add(wall, "FormulaImpact", knock);
+            wallDamage.calculation.flow = Load<SkillDamageFlow>("DamageFromDealer.asset");
+            var wallPower = Add(wall, "SkillImpact", knock);
+            var powerInput = wall.RootSet.Variables.Single(v => wallPower.inputPort[3].uid.Contains(v.Uid + "#0"));
+            powerInput.Type = VariableType.Attribute;
+            powerInput.AttributeKey = "chp";
+            var dealer = new EntityClass(wall.RootSet) { Type = EntityType.Dealer };
+            wall.RootSet.Entities.Add(dealer);
+            dealer.outputPort[0].uid.Add(powerInput.Uid + "#0");
+            powerInput.inputPort[0].uid.Add(dealer.Uid + "#0");
+            var obstacle = new GameObject("Counter wall");
+            SceneManager.MoveGameObjectToScene(obstacle, battle);
+            obstacle.transform.position = new Vector3(0, 1, -.52f);
+            obstacle.AddComponent<BoxCollider>().size = new Vector3(2, 2, .1f);
+            Physics.SyncTransforms();
+            victim.mData.SetAttributeValue("chp", 40);
+            Check(GameManager.GetEntityByRuntimeId(hit.AttackerRuntimeId) == null, "原打击者应已注销");
+            Start(wall, hit);
+            yield return Until(() => victim.GetAttributeFloat("chp") == 16, "撞墙的两种结算须各使用退场打击者的 12 点快照");
+        }
+
+        static IEnumerator ReleasedCounterImpacts()
+        {
+            foreach (var key in new[] { "FormulaImpact", "SkillImpact" })
+            {
+                var victim = Actor();
+                var attacker = Actor(4);
+                victim.mData.SetAttributeValue("chp", 7);
+                attacker.mData.SetAttributeValue("chp", 31);
+                var graph = Memory<HitReactionGraph>();
+                Overlay(graph, 1);
+                var node = Add(graph, key);
+                node.projectileSnap = Load<SkillProjectileSnap>("Shot.asset");
+                node.IntValues[0] = (int)SkillPlayback.Style.Projectile;
+                if (key == "FormulaImpact")
+                {
+                    node.calculation.flow = Load<SkillDamageFlow>("DamageFromDealer.asset");
+                    var feedback = Add(graph, "TriggerHitReaction", node);
+                    feedback.hitReactionMode = HitReactionTriggerMode.Stage;
+                    feedback.hitReactionStageId = "hp";
+                    feedback.hitReactionTiming = Timing.HealthLost;
+                    feedback.hitReactionBinding = SkillHitReactionField.FromGraph(Load<HitReactionGraph>("HealthLost.asset"));
+                }
+                var hit = Hit(victim, attacker);
+                hit.AttackerSnapshot = SkillAttributeSnapshot.Capture(attacker.mData);
+                var run = Start(graph, hit);
+                yield return Until(() => Flying(), key + " 反击未发射");
+                HitReactionRunner.Cancel(hit.VictimRuntimeId, run);
+                Remove(victim);
+                yield return Until(() => attacker.GetAttributeFloat("chp") == (key == "FormulaImpact" ? 24 : 21),
+                    key + " 已释放反击未在受击者退场后结算");
+                if (key == "FormulaImpact")
+                {
+                    var derived = State(Hosts(attacker.mData.RuntimeId).Single()).ReactionContext;
+                    Check(derived.ReactionDepth == 1 && derived.AttackerSnapshot.DealerId == hit.VictimRuntimeId,
+                        "反击投射物离手和到达时应只增加一次派生深度");
+                }
+                Remove(attacker);
+                yield return null;
+            }
         }
 
         static IEnumerator Projectiles()

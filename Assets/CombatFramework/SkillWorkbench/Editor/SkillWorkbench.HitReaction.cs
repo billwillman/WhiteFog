@@ -44,24 +44,94 @@ namespace SoftKitty
         }
 
         private Action AddWorkspaceAction(Root root, string key, int stage, float time, NodeBase after = null, int output = 0)
+            => AddConfiguredAction(root, key, stage, time, after, output, graph is HitReactionGraph);
+
+        // Branches forward the incoming event. Selection, contact and wall events supply
+        // fresh roles to their own children, even when nested under an older wall event.
+        private static (EntityType subject, bool wall) ReactionInput(Root root, NodeBase owner)
         {
-            var action = AddConfiguredAction(root, key, stage, time, after, output);
-            if (graph is HitReactionGraph && (after == null || after is Branch && ExecutionOrigins(root, after).Contains(root)))
-                BindReactionRoles(root, action);
-            return action;
+            var origins = ExecutionSources(root)[owner.Uid + (owner is Branch ? "#1" : "#0")]
+                .SelectMany(parent => ExecutionOrigins(root, parent)).OfType<Action>().ToArray();
+            if (origins.Any(a => a.ClassName == "SelectTarget")) return (EntityType.SelectedTarget, false);
+            if (origins.Any(a => a.ClassName != "HitKnockback" && IsHitSource(a, null))) return (EntityType.Target, false);
+            return (EntityType.Dealer, origins.Any(a => a.ClassName == "HitKnockback"));
         }
 
-        internal static void BindReactionRoles(Root root, Action action, bool wallBranch = false)
+        internal static bool AfterProjectileContact(Root root, NodeBase owner)
         {
-            for (int p = 1; p < action.inputPort.Count; p++)
+            var sources = ExecutionSources(root);
+            var pending = new Stack<NodeBase>(sources[owner.Uid + "#0"]);
+            var seen = new HashSet<NodeBase>();
+            while (pending.Count > 0)
             {
-                var port = action.inputPort[p];
+                var parent = pending.Pop();
+                if (!seen.Add(parent)) continue;
+                if (parent is Action a && (SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a) ||
+                    a.ClassName == "RedirectProjectile")) return true;
+                if (parent is Branch || parent is Action { ClassName: "SelectTarget" })
+                    foreach (var node in sources[parent.Uid + (parent is Branch ? "#1" : "#0")]) pending.Push(node);
+            }
+            return false;
+        }
+
+        private static void ConfigureReactionAction(Root root, Action action, string key, int stage)
+        {
+            var (subject, wall) = ReactionInput(root, action);
+            var other = subject == EntityType.SelectedTarget ? subject : EntityType.Target;
+            foreach (var field in action.CustomInterface.Elements)
+            {
+                if (field.Type != NodeInterfaceElementType.Input_Entity) continue;
+                var port = action.inputPort[field.Index + 1];
                 var entity = root.Entities.Find(e => port.uid.Contains(e.Uid + "#0"));
                 if (entity == null) continue;
-                if (action.ClassName is "FormulaImpact" or "SkillImpact") entity.Type = p == 1 ? EntityType.Target : EntityType.Dealer;
-                else if (!wallBranch && SkillProjectile.IsLaunch(action)) entity.Type = p == 1 ? EntityType.Dealer : EntityType.Target;
-                else entity.Type = EntityType.Dealer;
+                entity.Type = action.ClassName switch {
+                    "FormulaImpact" or "SkillImpact" when wall => field.Index == 0 ? EntityType.Target : EntityType.Dealer,
+                    "FormulaImpact" or "SkillImpact" or "Teleport" or "Projectile" => field.Index == 0 ? EntityType.Dealer : other,
+                    "OriginalSkillVisual" => field.Index == 0 ? EntityType.Dealer : SkillProjectile.IsLaunch(action) ? other : subject,
+                    "Event" when field.Uid == "entityArg" => other,
+                    "RedirectProjectile" => subject == EntityType.SelectedTarget ? subject : EntityType.NextCastTarget,
+                    _ => subject
+                };
             }
+            switch (key)
+            {
+                case "SelectTarget":
+                    action.selectionRules = SkillTargetSelection.CreateForHitReaction(AfterProjectileContact(root, action));
+                    break;
+                case "OriginalSkillVisual":
+                    action.visualEffect = new OriginalSkillGraph.EffectCue { followBone = stage != 6 };
+                    break;
+                case "Animation":
+                    var slot = FindLibraryRoles().SelectMany(role => role.hitMotionSlots ?? Array.Empty<HitMotionSlot>())
+                        .FirstOrDefault(s => !string.IsNullOrEmpty(s?.slotId));
+                    if (slot != null)
+                    {
+                        action.IntValues[0] = (int)AnimationAction.AnimTypes.CharacterHitSlot;
+                        action.StringValues[2] = slot.slotId;
+                    }
+                    else action.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip };
+                    break;
+                case "TempAttributeChange":
+                    action.FloatValues[0] = 1f;
+                    goto case "AttributeChange";
+                case "AttributeChange":
+                    action.StringValues[0] = DefaultReactionAttribute();
+                    break;
+                case "SkillImpact":
+                case "SkillVital":
+                    bool shield = key == "SkillVital";
+                    var input = action.inputPort[shield ? 2 : 3];
+                    root.Variables.Find(v => input.uid.Contains(v.Uid + "#0")).Constant = shield ? 20f : 10f;
+                    if (shield) action.FloatValues[0] = 3f;
+                    break;
+            }
+        }
+
+        private static string DefaultReactionAttribute()
+        {
+            var db = GameManager.AttributeData;
+            return db?.IndexOfAttributes("chp") >= 0 ? "chp" :
+                db?.AttributeList.FirstOrDefault(a => !a.stringValue && !string.IsNullOrEmpty(a.uid))?.uid ?? "";
         }
 
         private static bool IsWallDescendant(Root root, NodeBase child)
@@ -221,18 +291,11 @@ namespace SoftKitty
             if (!source)
             {
                 asset.RootSet = EmptyRoot();
-                Action Add(string key)
-                {
-                    var action = AddConfiguredAction(asset.RootSet, key, 0, 0);
-                    BindReactionRoles(asset.RootSet, action);
-                    return action;
-                }
+                Action Add(string key) => AddConfiguredAction(asset.RootSet, key, 0, 0, isHitReaction: true);
                 if (template == 1) { Add("Flash"); Add("HitBoneTilt"); Add("HitKnockback").knockback.maxDistance = .25f; }
                 if (template == 2)
                 {
-                    var motion = Add("Animation");
-                    motion.IntValues[0] = (int)AnimationAction.AnimTypes.CharacterHitSlot;
-                    motion.StringValues[2] = "heavy_hit";
+                    Add("Animation");
                     Add("HitLag");
                     SetWallCheck(asset.RootSet, Add("HitKnockback"), true);
                     asset.entry.interruptCastOnEnter = true;
@@ -241,7 +304,7 @@ namespace SoftKitty
                 if (template == 3)
                 {
                     var counter = Add("Projectile");
-                    AddConfiguredAction(asset.RootSet, "FormulaImpact", 0, 0, counter);
+                    AddConfiguredAction(asset.RootSet, "FormulaImpact", 0, 0, counter, isHitReaction: true);
                 }
             }
             asset.RefreshAutoDuration();

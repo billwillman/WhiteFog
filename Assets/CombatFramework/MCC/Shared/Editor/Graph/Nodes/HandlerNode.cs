@@ -49,6 +49,7 @@ namespace SoftKitty
                 m_data.ClassName = x.newValue;
                 DeleteAllCustomPort(m_data, 1);
                 m_data.ResetInputPortSetting();
+                if (mainDataObject is HitReactionGraph) SkillWorkbench.SetReactionHandlerDefault(m_data);
                 LoadClassInterface(m_data, "Handler", 0);
             });
             baseSettings.Q<DropdownField>("StateType").choices.Clear();

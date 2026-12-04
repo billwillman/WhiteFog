@@ -392,9 +392,11 @@ namespace SoftKitty
 
         private static readonly string[] CampLabels = { "友方", "敌方", "未归属" };
 
-        private SkillLibraryCharacter[] LibraryRoles => libraryCharacters ??= GameSkillPaths.Find("t:SkillLibraryCharacter", GameSkillPaths.Current?.roleFolder)
+        private SkillLibraryCharacter[] LibraryRoles => libraryCharacters ??= FindLibraryRoles().ToArray();
+
+        private static IEnumerable<SkillLibraryCharacter> FindLibraryRoles() => GameSkillPaths.Find("t:SkillLibraryCharacter", GameSkillPaths.Current?.roleFolder)
             .Select(id => AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(AssetDatabase.GUIDToAssetPath(id)))
-            .Where(c => c).OrderBy(c => c.name).ThenBy(c => AssetDatabase.GetAssetPath(c)).ToArray();
+            .Where(c => c).OrderBy(c => c.name).ThenBy(c => AssetDatabase.GetAssetPath(c));
 
         private static readonly string[] RoleCamps = { "友方", "敌方" };
 
@@ -823,12 +825,12 @@ namespace SoftKitty
             return action;
         }
 
-        internal static Handler AddCondition(Root root, string key)
+        internal static Handler AddCondition(Root root, string key, bool isHitReaction = false)
         {
-            return AddHandler(root, AddEntryTrigger(root), key);
+            return AddHandler(root, AddEntryTrigger(root), key, isHitReaction: isHitReaction);
         }
 
-        private static Handler AddHandler(Root root, NodeBase owner, string key, int port = 0)
+        internal static Handler AddHandler(Root root, NodeBase owner, string key, int port = 0, bool isHitReaction = false, NodeBase context = null)
         {
             var existing = new HashSet<NodeBase>(LayoutNodes(root));
             var occupied = OccupiedNodeRects(root).ToList();
@@ -837,12 +839,32 @@ namespace SoftKitty
             root.Handlers.Add(handler);
             Wire(handler, owner, port);
             ConfigureInputs(root, handler, 0);
+            if (isHitReaction)
+            {
+                var subject = ReactionInput(root, context ?? owner).subject;
+                var fields = handler.CustomInterface.Elements.Where(f => f.Type == NodeInterfaceElementType.Input_Entity).ToArray();
+                foreach (var field in fields)
+                {
+                    var portLinks = handler.inputPort[field.Index].uid;
+                    root.Entities.Find(e => portLinks.Contains(e.Uid + "#0")).Type = fields.Length == 1 ? subject :
+                        field.Index == 0 ? EntityType.Dealer : subject == EntityType.SelectedTarget ? subject : EntityType.Target;
+                }
+                SetReactionHandlerDefault(handler);
+            }
             PlaceBelowObstacles(LayoutNodes(root).Where(n => !existing.Contains(n)).ToList(), occupied);
             return handler;
         }
 
-        internal static Handler AddActionCondition(Root root, Action action, string key) =>
-            AddHandler(root, action, key, action.EnsureExecutionConditionPort());
+        internal static void SetReactionHandlerDefault(Handler handler)
+        {
+            if (handler.ClassName is not ("AttributeValue" or "OverTimeEffect")) return;
+            Fill(handler.StringValues, 0, "");
+            handler.StringValues[0] = handler.ClassName == "AttributeValue" ? DefaultReactionAttribute() :
+                GameManager.OverTimeEffectData?.overTimeEffects.FirstOrDefault(b => !string.IsNullOrEmpty(b?.uid))?.uid ?? "";
+        }
+
+        internal static Handler AddActionCondition(Root root, Action action, string key, bool isHitReaction = false) =>
+            AddHandler(root, action, key, action.EnsureExecutionConditionPort(), isHitReaction);
 
         private void ShowConditionMenu(Func<string, Handler> add)
         {
@@ -855,8 +877,8 @@ namespace SoftKitty
                     h.IntValues[1] = (int)comparison;
                 }));
             }
-            Relation("友方 · 与施法者同阵营（比较标签）", TagCompareHandler.logics.Same);
-            Relation("与施法者异阵营（比较标签）", TagCompareHandler.logics.Different);
+            Relation(graph is HitReactionGraph ? "与受击者同阵营（比较标签）" : "友方 · 与施法者同阵营（比较标签）", TagCompareHandler.logics.Same);
+            Relation(graph is HitReactionGraph ? "与受击者异阵营（比较标签）" : "与施法者异阵营（比较标签）", TagCompareHandler.logics.Different);
             foreach (var file in Directory.GetFiles(Application.dataPath + "/CombatFramework/MCC/Shared/Scripts/CustomClass/Handler", "*Handler_interface.txt").OrderBy(x => x))
             {
                 string key = Path.GetFileName(file).Replace("Handler_interface.txt", "");
@@ -867,10 +889,11 @@ namespace SoftKitty
 
         private void DrawEntryConditions(Root root, List<Trigger> triggers)
         {
-            if (GUILayout.Button("添加技能入口条件")) ShowConditionMenu(key => AddCondition(root, key));
+            bool reaction = graph is HitReactionGraph;
+            if (GUILayout.Button(reaction ? "添加受击入口条件" : "添加技能入口条件")) ShowConditionMenu(key => AddCondition(root, key, reaction));
             if (GUILayout.Button("添加入口条件组")) Change(() => AddGroup(root, AddEntryTrigger(root), 0));
             if (triggers.Count > 0)
-                EditorGUILayout.LabelField("施法入口每次尝试前都会清除条件记录。跨施法累计可使用角色的 Buff 层数。", EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField(reaction ? "每次触发受击图时检查入口条件。" : "施法入口每次尝试前都会清除条件记录。跨施法累计可使用角色的 Buff 层数。", EditorStyles.wordWrappedMiniLabel);
             foreach (var trigger in triggers)
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
@@ -886,7 +909,7 @@ namespace SoftKitty
             int count = port >= 0 ? action.inputPort[port].uid.Count : 0;
             EditorGUILayout.LabelField("动作前置条件 · " + count + " 项", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("每次执行前检查；全部满足才执行这一次。", EditorStyles.wordWrappedMiniLabel);
-            if (GUILayout.Button("添加此动作的前置条件")) ShowConditionMenu(key => AddActionCondition(root, action, key));
+            if (GUILayout.Button("添加此动作的前置条件")) ShowConditionMenu(key => AddActionCondition(root, action, key, graph is HitReactionGraph));
             if (GUILayout.Button("添加动作条件组")) Change(() => AddGroup(root, action, action.EnsureExecutionConditionPort()));
             if (port >= 0) DrawConditionLinks(root, action, port);
         }
@@ -973,7 +996,11 @@ namespace SoftKitty
                 switch (field.Type)
                 {
                     case NodeInterfaceElementType.String_Variable: Fill(action.StringValues, i, ""); break;
-                    case NodeInterfaceElementType.Float_Variable: Fill(action.FloatValues, i, 0f); break;
+                    case NodeInterfaceElementType.Float_Variable:
+                        Fill(action.FloatValues, i, 0f);
+                        if (action.ClassName == "Transform" && field.Uid is "scaleX" or "scaleY" or "scaleZ")
+                            action.FloatValues[i] = 1f;
+                        break;
                     case NodeInterfaceElementType.Int_Variable:
                     case NodeInterfaceElementType.Enum: Fill(action.IntValues, i, 0); break;
                     case NodeInterfaceElementType.Bool_Variable: Fill(action.BoolValues, i, false); break;
@@ -985,7 +1012,7 @@ namespace SoftKitty
                         break;
                     case NodeInterfaceElementType.Input_Float:
                         var value = new VariableClass(root) { Position = inputPosition };
-                        if (action.ClassName == "HitKnockback" && field.Uid == "multiplier") value.Constant = 1f;
+                        if ((action.ClassName, field.Uid) is ("HitKnockback", "multiplier") or ("PlaySound", "volumn") or ("Transform", "magnification")) value.Constant = 1f;
                         root.Variables.Add(value);
                         Wire(value, action, i + offset);
                         break;

@@ -125,6 +125,17 @@ namespace SoftKitty
         [SerializeReference] public List<TargetFilter> filters = new List<TargetFilter> { new TargetAlive(), new TargetUnhit() };
         [SerializeReference] public List<TargetPriority> priorities = new List<TargetPriority> { new TargetListOrder() };
 
+        public static SkillTargetSelection CreateForHitReaction(bool afterProjectileContact = false)
+        {
+            var rules = new SkillTargetSelection {
+                sceneEnemies = true, maxTargets = 1,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest() }
+            };
+            if (afterProjectileContact) rules.filters.Add(new TargetUnhit());
+            return rules;
+        }
+
         internal Entity Pick(GraphRuntimeState state) => Collect(state, null);
 
         internal List<TargetCandidate> PickMany(GraphRuntimeState state) =>

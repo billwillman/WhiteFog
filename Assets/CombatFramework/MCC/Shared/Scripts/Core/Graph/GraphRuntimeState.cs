@@ -214,17 +214,43 @@ namespace SoftKitty
             if (RootState.isHitReaction)
             {
                 flight.EnsureCasterSnapshot(GameManager.GetEntityByRuntimeId(reactionOwnerId) ?? RootState.GetInvolvedEntity("Dealer"));
-                flight.BindReactionRun(0, 0);
-                flight.ReactionContext = default;
-                flight.wallReactionBranch = false;
-                flight.includeWallMotionDuration = false;
                 flight.RootState.isHitReaction = false;
                 flight.RootState.AttackerSnapshot = null;
                 flight.RootState.hitReactionDepth = RootState.hitReactionDepth + 1;
             }
+            // A counter-impact already has damage roles but still belongs to the reaction until release.
+            if (RootState.isHitReaction || flight.ReactionOwnerId != 0)
+            {
+                flight.BindReactionRun(0, 0);
+                flight.ReactionContext = default;
+                flight.wallReactionBranch = false;
+                flight.includeWallMotionDuration = false;
+            }
             flight.RootState.RootInstance = null;
             flight.selectionInstance = null;
             return flight;
+        }
+
+        internal bool TryPrepareImpact(Action action, Entity source, Entity target, out GraphRuntimeState impact)
+        {
+            impact = this;
+            if (!RootState.isHitReaction) return source != null || HasDetachedDealer(action);
+
+            var snapshot = RootState.AttackerSnapshot;
+            bool originalAttacker = target?.RuntimeId == ReactionOwnerId && source?.RuntimeId != ReactionOwnerId &&
+                snapshot != null &&
+                (source != null ? source.RuntimeId == snapshot.DealerId :
+                    action.inputPort[1].connectedNodes.Count == 1 &&
+                    AttributeSelector(action.inputPort[1].connectedNodes[0]) is EntityClass { Type: EntityType.Target });
+            if (source == null && !originalAttacker) return false;
+            impact.CasterSnapshot = originalAttacker ? snapshot : SkillAttributeSnapshot.Capture(source);
+            impact.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic) {
+                ["Dealer"] = impact.CasterSnapshot.DealerId, ["Target"] = target?.RuntimeId ?? 0
+            };
+            impact.RootState.isHitReaction = false;
+            impact.RootState.AttackerSnapshot = null;
+            impact.RootState.hitReactionDepth++;
+            return true;
         }
 
         internal bool HasDetachedDealer(Action action)
