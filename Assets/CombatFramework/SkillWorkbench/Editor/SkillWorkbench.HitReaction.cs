@@ -14,7 +14,7 @@ namespace SoftKitty
         private HitReactionGraph[] reactionLibrary;
         private bool showReactionLibrary = true, showReactionCondition, showReactionInputs;
         private static HashSet<GraphObject> nativeDamageGraphs;
-        private const string CastYieldHelp = "当前未勾选『打断主动施法』：若受击者正在播放主动技能出招动作，受击图中的全身骨骼动画将自动让位跳过（闪白、特效、音效、程序化骨骼微倾与逻辑节点仍正常执行）。";
+        private const string CastYieldHelp = "当前未勾选『进入受击时打断当前施法』：若受击者正在播放主动技能出招动作，受击图中的全身骨骼动画将自动让位跳过（闪白、特效、音效、程序化骨骼微倾与逻辑节点仍正常执行）。";
         private static readonly string[] ReactionTemplates = { "空白受击图", "轻受击模板", "重受击模板", "受击反击模板" };
 
         internal static bool ReactionOnly(string key) => key is "HitKnockback" or "HitBoneTilt" or "HitLag" or "InterruptHitReaction";
@@ -235,6 +235,7 @@ namespace SoftKitty
                     motion.StringValues[2] = "heavy_hit";
                     Add("HitLag");
                     SetWallCheck(asset.RootSet, Add("HitKnockback"), true);
+                    asset.entry.interruptCastOnEnter = true;
                     asset.entry.priority = 1;
                 }
                 if (template == 3)
@@ -296,7 +297,7 @@ namespace SoftKitty
             }
             else if (e.priority != 0 || e.minTriggerInterval != new HitReactionEntrySettings().minTriggerInterval)
                 EditorGUILayout.LabelField($"已存优先级 {e.priority}、同级间隔 {e.minTriggerInterval:0.###} 秒，切回按优先级覆盖时生效。");
-            bool interrupt = SkillFieldHelp.Toggle("进入受击时打断受击者主动施法", e.interruptCastOnEnter, "停止受击者尚未释放的主动技能。已离手的投射物继续执行。");
+            bool interrupt = SkillFieldHelp.Toggle("进入受击时打断当前施法", e.interruptCastOnEnter, "停止受击者尚未释放的主动技能。已离手的投射物继续执行。");
             if (interrupt != e.interruptCastOnEnter) Change(() => e.interruptCastOnEnter = interrupt);
             if (!interrupt) EditorGUILayout.HelpBox(CastYieldHelp, MessageType.Info);
             var tags = GameplayTagData.Shared;
