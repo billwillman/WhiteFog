@@ -43,7 +43,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     .map(name=>[name,gl.getUniformLocation(program,name)]));
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
   const powerOfTwo=size=>(size&(size-1))===0;
-  function texture(name,strength=1){
+  function texture(name,strength=1,towerTexture=false,linear=false){
     const tex=gl.createTexture(),asset={tex,ready:false,repeat:false,strength};
     gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
@@ -53,8 +53,21 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
       const image=new Image();
       image.onload=()=>{
         gl.bindTexture(gl.TEXTURE_2D,tex);
+        const flip=towerTexture?gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL):false;
+        const premultiply=towerTexture?gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL):false;
+        if(towerTexture){
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+        }
+        const conversion=linear?gl.getParameter(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL):null;
+        if(linear)gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-        if(powerOfTwo(image.width)&&powerOfTwo(image.height)){
+        if(linear)gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,conversion);
+        if(towerTexture){
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premultiply);
+        }
+        if(!linear&&powerOfTwo(image.width)&&powerOfTwo(image.height)){
           asset.repeat=!name.endsWith('.png');
           if(asset.repeat)for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.REPEAT);
           gl.generateMipmap(gl.TEXTURE_2D);
@@ -375,80 +388,166 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     };
   }
   function buildTower(){
-    const tile=texture('tower-floor.jpg'),plaster=texture('tower-wall.jpg'),floorMesh=new Mesh(),walls=new Mesh(),
-      details=new Mesh(),rim=new Mesh(),light=new Mesh(),flame=new Mesh();
-    const corners=[[-4.8,-8],[4.8,-8],[6.8,-5.5],[6.8,7.2],[4.8,10.5],[-4.8,10.5],[-6.8,7.2],[-6.8,-5.5]];
-    for(let i=0;i<corners.length;i++){
-      const a=corners[i],b=corners[(i+1)%corners.length];
-      const p=[a[0],0,a[1]],q=[b[0],0,b[1]];
-      floorMesh.face([0,0,2],q,p,colors.stone,[[0,1],[b[0]/2,b[1]/2],[a[0]/2,a[1]/2]]);
-      if(i===0||i===1||i===7)continue;
-      const height=[0,9.5,0],width=Math.hypot(...sub(p,q));
-      walls.quad(p,q,add(q,height),add(p,height),colors.wall,[[0,0],[width/3,0],[width/3,3],[0,3]]);
-      for(const y of [.38,3.15,6.48,9.22])details.tube(add(p,[0,y,0]),add(q,[0,y,0]),.16,.16,colors.timber,4);
-      details.box([p[0],4.65,p[2]],[.33,9.3,.35],colors.timber);
-      const along=unit(sub(q,p)),inward=[along[2]*-.12,0,along[0]*.12];
-      const panel=(x,y)=>add(add(p,inward),add(scale(along,x),[0,y,0]));
-      for(let offset=1.03;offset+1.4<width;offset+=2.45){
-        light.quad(panel(offset,3.36),panel(offset+1.5,3.36),panel(offset+1.5,6.28),panel(offset,6.28),[.83,.56,.29]);
-        for(let j=0;j<=4;j++)details.tube(panel(offset+j*.375,3.31),panel(offset+j*.375,6.34),.041,.041,colors.timber,4);
-        for(let y=3.32;y<=6.4;y+=.49)details.tube(panel(offset,y),panel(offset+1.5,y),.047,.047,colors.timber,4);
+    const arenaId=[5002,5001,5004][Math.floor((Math.max(1,Math.min(300,floor))-1)/50)%3];
+    const art=window.towerArenasArt[arenaId];
+    const towerProgram=makeProgram(gl,`
+      attribute vec3 point,normal;
+      attribute vec2 coords,lightCoords;
+      uniform mat4 clipFromWorld;
+      uniform vec3 offset;
+      uniform float kind,time,phase;
+      varying vec3 world,n;
+      varying vec2 uv,lmUv;
+      void main(){
+        world=point+offset;n=normal;uv=coords;lmUv=lightCoords;
+        if(kind==3.){uv=point.xy;gl_Position=vec4(point.xy,.9999,1.);return;}
+        if(kind==4.){
+          world.x+=sin(time*.23+phase)*2.4;
+          world.z+=cos(time*.16+phase)*1.2;
+        }
+        if(kind==5.){
+          world.x+=sin(time*5.+phase+coords.y*3.)*(1.-coords.y)*.14;
+          world.y=offset.y+point.y*(1.+.13*sin(time*8.+phase));
+        }
+        gl_Position=clipFromWorld*vec4(world,1.);
+      }`,`
+      uniform sampler2D albedo,lightmap;
+      uniform float kind,radiance,cutoff,repeatUV,time,phase,textured;
+      uniform bool lightmapOn;
+      uniform vec3 tint,skyLow,skyHigh;
+      varying vec3 world,n;
+      varying vec2 uv,lmUv;
+      vec3 linearToDisplay(vec3 c){return pow(max(c,vec3(0.)),vec3(1./2.2));}
+      void main(){
+        if(kind==3.){
+          vec3 sky=mix(skyLow,skyHigh,smoothstep(-.4,1.,uv.y));
+          gl_FragColor=vec4(sky,1.);return;
+        }
+        if(kind==4.){
+          vec2 p=world.xz*vec2(.033,.041)+vec2(time*.012,-time*.006);
+          float noise=texture2D(albedo,fract(p*.19)).r*.64
+            +texture2D(albedo,fract(p*.43+vec2(.28,.39))).r*.26
+            +texture2D(albedo,fract(p*.88)).r*.10;
+          float edge=smoothstep(0.,6.,world.z)*(1.-smoothstep(70.,96.,world.z));
+          vec2 margin=min(uv,1.-uv);
+          float fade=smoothstep(0.,.34,margin.x)*smoothstep(0.,.32,margin.y);
+          float opacity=(.055+.30*smoothstep(.22,.68,noise))*edge*fade;
+          gl_FragColor=vec4(mix(skyLow,vec3(.97,.99,1.),smoothstep(.15,.70,noise)),opacity);return;
+        }
+        if(kind==5.){
+          float height=1.-uv.y;
+          float flicker=.78+.22*sin(time*9.+height*12.+phase);
+          float x=(uv.x-.5)*2.+sin(height*7.-time*4.+phase)*height*.28;
+          float plume=exp(-x*x/(.055+.38*(1.-height)*(1.-height)));
+          float envelope=smoothstep(0.,.14,height)*(1.-smoothstep(.43,1.,height));
+          vec4 detail=texture2D(albedo,vec2(uv.x,fract(uv.y-time*.29)));
+          float mask=mix(1.,mix(.48,1.,max(detail.a*.5,max(detail.r,max(detail.g,detail.b)))),textured);
+          vec3 color=mix(tint,vec3(1.,.98,.83),plume*(1.-height)*.8);
+          gl_FragColor=vec4(color,plume*envelope*flicker*mask*.86);return;
+        }
+        vec4 texel=texture2D(albedo,repeatUV==1.?fract(uv):uv);
+        if((kind==1.||kind==2.)&&texel.a<cutoff)discard;
+        vec3 mist=mix(skyLow,skyHigh,.24);
+        float haze=smoothstep(11.,70.,world.z)*.76;
+        if(kind==2.||kind==7.){
+          vec2 margin=min(uv,1.-uv);
+          float edge=smoothstep(0.,.16,margin.x)*smoothstep(0.,.17,margin.y);
+          float alpha=kind==7.?texel.a*edge:1.;
+          gl_FragColor=vec4(mix(texel.rgb*tint,mist,.23+haze*.55),alpha);return;
+        }
+        if(kind==6.){
+          float ripple=sin(world.x*4.+world.z*3.+time*.8)*sin(world.z*5.-time*.6);
+          gl_FragColor=vec4(mix(tint+ripple*.013,mist,.27+haze),1.);return;
+        }
+        vec3 norm=normalize(n);
+        float sun=max(0.,dot(norm,normalize(vec3(-.42,.78,-.46))));
+        vec3 hemi=mix(vec3(.45,.48,.52),vec3(.84,.87,.92),norm.y*.5+.5);
+        vec3 indirect=lightmapOn
+          ?max(vec3(.25,.27,.30),texture2D(lightmap,lmUv).rgb*radiance)
+          :hemi+sun*vec3(.42,.37,.29);
+        vec3 lit=linearToDisplay(pow(texel.rgb*tint,vec3(2.2))*indirect);
+        gl_FragColor=vec4(mix(lit,mist,haze),1.);
+      }`,['point','normal','coords','lightCoords']);
+    const tower=Object.fromEntries(['clipFromWorld','offset','kind','time','phase','albedo','lightmap',
+      'radiance','cutoff','repeatUV','textured','lightmapOn','tint','skyLow','skyHigh']
+      .map(name=>[name,gl.getUniformLocation(towerProgram,name)]));
+    const images=new Map();
+    function image(name,linear=false){
+      if(!name)return plain;
+      if(!images.has(name))images.set(name,texture('tower/'+name,1,true,linear));
+      return images.get(name);
+    }
+    const atlas=image(art.lightmap,true),effectImage=image(art.fxImage);
+    const kinds={solid:0,cutout:1,backdrop:2,cloud:4,water:6,billboard:7};
+    const batches=art.batches.map(batch=>{
+      const indices=decode(batch.indices);
+      return {...batch,vertices:buffer(gl,gl.ARRAY_BUFFER,decode(batch.vertices)),
+        indices:buffer(gl,gl.ELEMENT_ARRAY_BUFFER,indices),count:indices.length/2,
+        kind:kinds[batch.kind],asset:image(batch.image)};
+    });
+    function upload(vertices,indices,kind,asset){
+      return {vertices:buffer(gl,gl.ARRAY_BUFFER,new Float32Array(vertices)),
+        indices:buffer(gl,gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices)),count:indices.length,kind,asset};
+    }
+    const vertex=(x,y,z,u,v)=>[x,y,z,0,1,0,u,v,0,0];
+    const sky=upload([...vertex(-1,-1,0,0,0),...vertex(3,-1,0,0,0),...vertex(-1,3,0,0,0)],[0,1,2],3,plain);
+    const effectStyles={
+      brazier:[.84,1.95,[1,.45,.10]],lotus:[.53,1.48,[.65,.95,.82]],stele:[.72,2.4,[.43,.72,1]]
+    };
+    const effects=art.effects.map(({type,position},i)=>{
+      const [width,height,tint]=effectStyles[type],vertices=[],indices=[];
+      for(let plane=0;plane<3;plane++){
+        const angle=(plane+.25)*Math.PI/3,x=Math.cos(angle)*width,z=Math.sin(angle)*width;
+        vertices.push(...vertex(-x,0,-z,0,1),...vertex(x,0,z,1,1),
+          ...vertex(x,height,z,1,0),...vertex(-x,height,-z,0,0));
+        const base=plane*4;
+        indices.push(base,base+1,base+2,base,base+2,base+3);
       }
+      return {...upload(vertices,indices,5,effectImage),position,tint,phase:i*2.1};
+    }).sort((a,b)=>b.position[2]-a.position[2]);
+    function drawTower(mesh){
+      gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertices);
+      attribute(gl,0,3,40,0);attribute(gl,1,3,40,12);attribute(gl,2,2,40,24);attribute(gl,3,2,40,32);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);
+      gl.uniform1f(tower.kind,mesh.kind);gl.uniform1f(tower.phase,mesh.phase??mesh.layer??0);
+      gl.uniform1f(tower.cutoff,mesh.asset.ready?(mesh.cutoff??0):0);
+      gl.uniform1f(tower.repeatUV,Number(Boolean(mesh.repeat&&!mesh.asset.repeat)));
+      gl.uniform1f(tower.textured,Number(mesh.asset.ready));
+      gl.uniform1i(tower.lightmapOn,Number(Boolean(mesh.baked&&atlas.ready)));
+      gl.uniform3fv(tower.offset,mesh.position??[0,0,0]);
+      gl.uniform3fv(tower.tint,mesh.tint??[1,1,1]);
+      bindTexture(gl,0,mesh.asset.tex);
+      gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
     }
-    details.ring([0,.006,1.15],4.66,.12,colors.bronze,64);
-    details.ring([0,.008,1.15],4.39,.047,colors.gold,64);
-    details.ring([0,.008,1.15],1.32,.06,colors.bronze,40);
-    rim.ring([0,.01,1.15],4.57,.024,colors.gold,64);
-    const yin=[.20,.19,.17],yang=[.74,.65,.47],center=[0,.009,1.15];
-    for(let i=0;i<32;i++){
-      const a=i*tau/32,b=(i+1)*tau/32;
-      details.face(center,add(center,[1.12*Math.cos(a),0,1.12*Math.sin(a)]),
-        add(center,[1.12*Math.cos(b),0,1.12*Math.sin(b)]),i<16?yin:yang);
-    }
-    const disk=(x,z,r,y,tint)=>details.tube([x,y-.002,z],[x,y,z],r,r,tint,28);
-    disk(.56,1.15,.56,.011,yin);disk(-.56,1.15,.56,.011,yang);
-    disk(.56,1.15,.145,.013,yang);disk(-.56,1.15,.145,.013,yin);
-    for(let i=0;i<8;i++){
-      const a=i*tau/8,u=[Math.sin(a),0,Math.cos(a)],v=[u[2],0,-u[0]];
-      for(let j=0;j<3;j++){
-        const p=add([0,.009,1.15],scale(u,3.17+j*.22));
-        const corner=(x,z)=>add(p,add(scale(v,x),scale(u,z)));
-        const line=(x0,x1)=>details.quad(corner(x0,-.055),corner(x0,.055),corner(x1,.055),corner(x1,-.055),colors.bronze);
-        if(i&(1<<j))line(-.38,.38);
-        else{line(-.38,-.065);line(.065,.38);}
-      }
-    }
-    for(const [x,z] of [[-4.6,-2.2],[4.6,-2.2],[-4.8,3.2],[4.8,3.2],[-3.8,8.6],[3.8,8.6]]){
-      const pillar=(a,b,r,s,c)=>details.tube([x,a,z],[x,b,z],r,s,c,12);
-      pillar(0,.23,.66,.61,colors.stone);pillar(.23,.48,.61,.43,colors.curb);
-      pillar(.48,8.42,.37,.31,colors.lacquer);
-      for(const y of [.54,.72,7.84,8.23])pillar(y,y+.11,.39,.39,colors.gold);
-      details.box([x,8.51,z],[1.28,.35,.67],colors.timber);
-      details.box([x,8.78,z],[1.85,.22,.57],colors.lacquer);
-    }
-    const braziers=[[-3.4,.4],[3.4,.4],[-3.4,5.8],[3.4,5.8]];
-    for(const [x,z] of braziers){
-      details.tube([x,0,z],[x,.17,z],.36,.30,colors.bronze);
-      details.tube([x,.17,z],[x,.80,z],.17,.24,colors.bronze);
-      details.tube([x,.74,z],[x,1.07,z],.24,.53,colors.bronze,12);
-      details.tube([x,1.05,z],[x,1.13,z],.55,.53,colors.gold,12);
-      details.tube([x,1.131,z],[x,1.135,z],.41,.41,[.19,.12,.084],12);
-      for(const h of [-1,1])details.oval([x+h*.48,.96,z],[.14,.145,.16],colors.bronze,7,4);
-    }
-    const aura=[[1,.50,.17],[.27,1,.84],[.65,.31,1],[1,.76,.25]][Math.min(3,Math.floor((floor-1)/5))];
-    flame.tube([0,0,.04],[.13,.78,.12],.28,0,aura,9);
-    flame.tube([-.14,0,-.11],[-.24,.49,-.16],.14,0,[1,.65,.23],8);
-    flame.tube([.11,0,-.13],[.24,.57,-.19],.14,0,[1,.75,.35],8);
-    flame.tube([0,0,-.23],[-.045,.63,-.17],.135,0,[1,.93,.68],8);
-    const coals=flame.upload(),pool=ellipse(1.32,1.32,scale(aura,.92),3);
-    const stoneFloor=floorMesh.upload(tile),wallMesh=walls.upload(plaster),ornament=details.upload(),seams=rim.upload(),windows=light.upload();
-    return time=>{
-      draw(stoneFloor);draw(wallMesh);draw(windows,[0,0,0],0,0,.54);draw(ornament);
-      draw(seams,[0,0,0],0,0,.48+.32*Math.sin(time*2.4));
-      for(const [i,[x,z]] of braziers.entries())draw(coals,[x,1.17+.045*Math.sin(time*13+i),z],.13*Math.sin(time*8+i),0,.6+.32*Math.sin(time*11+i));
-      translucent(()=>{for(const [x,z] of braziers)draw(pool,[x,.002,z]);});
+    const clouds=batches.filter(batch=>batch.kind===4).reverse();
+    const backdrop=batches.filter(batch=>batch.kind===7);
+    const solids=batches.filter(batch=>batch.kind!==4&&batch.kind!==7);
+    const skyColors={
+      5002:[[.79,.86,.94],[.40,.58,.77]],5001:[[.77,.88,.88],[.39,.60,.69]],5004:[[.70,.79,.83],[.37,.48,.62]]
+    };
+    return (time,scroll,realm,matrix)=>{
+      gl.useProgram(towerProgram);
+      gl.uniformMatrix4fv(tower.clipFromWorld,false,matrix);
+      gl.uniform1f(tower.time,time);gl.uniform1f(tower.radiance,art.radianceScale);
+      gl.uniform3fv(tower.skyLow,skyColors[arenaId][0]);gl.uniform3fv(tower.skyHigh,skyColors[arenaId][1]);
+      gl.uniform1i(tower.albedo,0);gl.uniform1i(tower.lightmap,1);
+      bindTexture(gl,1,atlas.tex);
+      gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+      drawTower(sky);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      for(const layer of backdrop)if(layer.asset.ready)drawTower(layer);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
+      for(const batch of solids)drawTower(batch);
+      translucent(()=>{
+        for(const cloud of clouds)drawTower(cloud);
+        gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+        for(const effect of effects)drawTower(effect);
+      });
+      gl.useProgram(program);
     };
   }
+
   function translucent(render){
     gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     render();
@@ -458,7 +557,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.depthFunc(gl.LESS);gl.useProgram(program);
     gl.uniformMatrix4fv(loc.clipFromWorld,false,matrix);gl.uniform1f(loc.mist,road?1:0);gl.uniform1i(loc.tex,0);
     gl.uniform3fv(loc.cavernTint,cavern?[[.74,.80,.90],[.80,.71,.92],[.66,.82,.90]][realm.floor]:road?roadTint:[1,1,1]);
-    render(time,scroll,realm);
+    render(time,scroll,realm,matrix);
     translucent(()=>{
       for(const actor of actors){
         const lift=Math.max(0,actor.position[1]||0);

@@ -44,6 +44,7 @@ try {
     await Promise.all([loadScript('skill-rules.js'),loadScript('battle-art/encounters.js'),loadScript('battle-art/book-start.js')]);await loadScript('battle-parties.js');
     if(encounter==='herbBoss')trainingRules.addHerbBeastEncounter(battleParties);
     if(/^tower\d+$/.test(encounter))trainingRules.ensureTowerEncounters(battleParties);
+    trainingRules.ensureDutyEncounters(battleParties);
     if(autoCast)battleParties[encounter]={...battleParties[encounter],fixedSkills:false,escort:undefined,endless:true};
     const usePartySkills=!params.has('skill')&&!params.has('skills');
     const loadout=embedded&&params.has('loadout')?JSON.parse(params.get('loadout')):null;
@@ -74,17 +75,18 @@ try {
       graphLevels.set(p.id,levels[0]??1);
     }
   }
+  const trial=party?.damageTrial;
   const sceneKey=party?.scene??encounter;
   const inRealm=encounter==='thunderGlen'&&sceneKey==='secretCavern';
   const sceneMode=inRealm?'secretCavern':/^tower\d+$/.test(sceneKey)||sceneKey==='towerHall'?'towerHall':
     ['escortRoad','rearCart','idleCart'].includes(sceneKey)?'escortRoad':'clouds';
   const isGroundScene=sceneMode!=='clouds',onRoad=sceneMode==='escortRoad';
-  const hasWagon=onRoad&&Boolean(party?.escort)&&!autoCast;
+  const hasWagon=onRoad&&Boolean(party?.escort)&&!party.escort.beacon&&!autoCast;
   const convoy=hasWagon&&Boolean(party?.escort?.invincible);
   const idleFlight=onRoad&&!hasWagon&&(Boolean(party?.endless)||encounter==='mountainHunt'||autoCast);
   const roadTint=autoCast?({qi:[1.02,1,.95],mine:[.83,.90,1.08],herb:[.94,1.04,.92]}[biome]):
     encounter==='idleAbyss'?[.85,.88,1.08]:[1,1,1];
-  const timeLimit=party?.escort?.timeLimit??(convoy&&!autoCast?90:null);
+  const timeLimit=trial?.seconds??party?.escort?.timeLimit??(convoy&&!autoCast?90:null);
   const marchDuration=1.5,marchSpeed=4.1,marchAccel=.24,marchBrake=.30,poseBlend=.15;
   // Integral of a smoothstep ramp, expressed in seconds at full speed.
   const rampIntegral=x=>x*x*x*(1-x/2);
@@ -97,6 +99,7 @@ try {
   }
   let realm;
   const camera=idleFlight?makeBattleCamera(33,autoCast?.04:party.endless?.21:.10,15.5,8):
+    sceneMode==='towerHall'?makeBattleCamera(28,.16,14.5):
     makeBattleCamera(inRealm?54:onRoad?36:isGroundScene?31:38,inRealm?.18:formal?.09:0,
       inRealm?20:onRoad?16:isGroundScene?13:0,onRoad?24:0);
   if(inRealm){
@@ -534,6 +537,16 @@ try {
   }
   function record(pkg,e,source=pkg.opponent?enemy:hero){
     const t=e.time,name=e.kind,recipient=actors.find(a=>a.id===e.target)||(pkg.opponent?hero:enemy);
+    if(trial&&!ended&&recipient===enemy&&!pkg.opponent&&e.loss>0&&
+      (name==='hit'||(name==='statusTick'&&e.attribute==='chp'))){
+      if(name==='statusTick'&&time<bossVulnUntil){
+        const before=recipient.stats.chp+e.loss;
+        recipient.stats.chp=Math.fround(Math.max(0,before-boostTrialDamage(recipient,e.loss)));
+        e.loss=before-recipient.stats.chp;
+      }
+      trialDamage+=e.loss;
+      showEscort();
+    }
     keepPatrolAlive();
     if(inRealm&&hero.stats.chp<=0&&realm.relics.turtleArmor&&!realmRevived){
       realmRevived=true;hero.stats.chp=hero.maxHp*.25;hero.deathAt=null;
@@ -630,7 +643,8 @@ try {
     }
     if(inRealm&&hero.stats.chp<=0){realm.settle(false);return;}
     if(formal&&!inRealm&&!ended&&(hero.stats.chp<=0||(!idleFlight&&!party.endless&&waveIndex===waves.length-1&&enemies.every(actor=>actor.stats.chp<=0&&actor.deathAt==null)))){
-      ended=true;send({kind:'battleEnd',winner:hero.stats.chp>0?'player':'enemy'});
+      const ranked=trial&&Math.round(trialDamage)>=trainingRules.gateDamageTiers[0].dmg;
+      finish(hero.stats.chp>0||ranked?'player':'enemy');
     }
   }
   function keepPatrolAlive(){
@@ -941,10 +955,35 @@ try {
   const wards=new Map();
   let thunderCasts=0,thunderStrike,realmRevived=false;
   let escort,bodyCharged=false;
+  let trialDamage=0,bossVulnUntil=0,nextTrialShieldAt=Infinity;
+  function finish(winner){
+    if(ended)return;
+    ended=true;
+    send({kind:'battleEnd',winner,escortHp:escort?.hp??null,escortMaxHp:party?.escort?.hp??null,
+      ...(trial?{trialDamage:Math.round(trialDamage)}:{})});
+  }
+  function exposeBoss(label){
+    bossVulnUntil=time+trial.vulnSeconds;
+    trainingLog('trialVuln','★ '+label+'！'+trial.vulnSeconds+' 秒内首领受击伤害 +50%',1);
+    showEscort();
+  }
+  function boostTrialDamage(actor,damage){
+    return trial&&actor===enemy&&time<bossVulnUntil?Math.round(damage*(1+trial.vulnBonus)):damage;
+  }
+  function advanceTrialShield(){
+    if(time<nextTrialShieldAt||escort.shield>0||time<bossVulnUntil)return;
+    escort.shield=trial.shieldAmount;
+    escort.shieldOpened=true;
+    wards.set(enemy,Infinity);
+    nextTrialShieldAt=time+trial.shieldPeriod;
+    trainingLog('escortStart',enemy.name+'重凝云盾',escort.shield);
+    showEscort();
+  }
   const activePath=()=>training.lessonPath||(training.arts?.includes(training.mainPath)?training.mainPath:null);
   function showEscort(){
     const alive=convoy?enemies.filter(actor=>actor.stats.chp>0).length:0;
-    const summary=convoy?`采髓护运·第${party.escortLevel}阶 ｜ 波次 ${waveIndex+1}/${waves.length} · 余怪 ${alive}`:undefined;
+    const summary=trial?'云关竞演 · 伤害 '+Math.round(trialDamage)+
+      (time<bossVulnUntil?' · ★破绽+50%':escort.shield>0?' · 云盾 '+Math.ceil(escort.shield):''):convoy?`采髓护运·第${party.escortLevel}阶 ｜ 波次 ${waveIndex+1}/${waves.length} · 余怪 ${alive}`:undefined;
     if(convoy&&!embedded)$('escort-progress').textContent=summary+' · '+escort.remaining+'秒';
     send({kind:'escort',summary,label:party.escort.label,hp:escort.hp,maxHp:party.escort.hp,shield:escort.shield,shieldOpened:escort.shieldOpened,remaining:escort.remaining,path:activePath()});
   }
@@ -965,7 +1004,7 @@ try {
       trainingLog('bodyArt','震岳 · 释放蓄劲，追加 4 点伤害',4);
     }
     if(advance){damage+=bonus;actor.finisher=true;}
-    if(!escort||actor!==enemy||escort.shield<=0)return damage;
+    if(!escort||actor!==enemy||escort.shield<=0)return boostTrialDamage(actor,damage);
     if(training.rune&&!defenses.rune&&!party.fixedSkills){
       const shaved=Math.min(training.rune,escort.shield);
       defenses.rune=true;
@@ -976,7 +1015,11 @@ try {
     const spent=advance?escort.shield:absorption;
     if(spent>0)floatNumber(actor,time,'ward','护盾 -'+displayAmount(spent));
     escort.shield=advance?0:escort.shield-absorption;
-    if(escort.shield<=0){wards.delete(actor);trainingLog('escortShield','云盾已破',0);}
+    if(escort.shield<=0){
+      wards.delete(actor);
+      trainingLog('escortShield','云盾已破',0);
+      if(trial?.mode==='shield')exposeBoss('甲裂破绽');
+    }
     showEscort();
     return damage-absorption;
   }
@@ -995,9 +1038,8 @@ try {
     trainingLog('cargoHit',party.escort.label+'受'+source+'，损失 '+damage+' 点耐久',damage);
     showEscort();
     if(escort.hp>0)return;
-    ended=true;
     trainingLog('cargoLost',party.escort.label+'受损，护送失败',0);
-    send({kind:'battleEnd',winner:'enemy'});
+    finish('enemy');
   }
   let cueUntil=0,defenses,recoverAt=0,gustDone=false,practiceHit=false,practiceImpactAt=null;
   function trainingLog(key,text,amount){
@@ -1109,6 +1151,7 @@ try {
         record(slamMove,{kind:'hit',node:'震地',time,elapsed:slam.windup,target:target.id,loss},enemy);
       }
       enemy.strikeAt+=slam.interval;enemy.winding=false;
+      if(!ended&&trial?.mode==='slam')exposeBoss('气门大开');
     }else if(!enemy.winding&&time>=enemy.strikeAt-slam.windup){
       enemy.winding=true;
       const slamClip=['jy_yezhuwang001@skill01_201011','boss_dubi@skill02_102412'].find(clip=>enemy.rig?.clips.has(clip));
@@ -1262,13 +1305,13 @@ try {
         if(inRealm&&realm.status.phase!=='combat'){draw();if(!ended)frame=requestAnimationFrame(tick);return;}
         if(party.practice&&!gustDone&&time>=.1){gustDone=true;recoverFromImpact();}
         if(!convoy||roadPhase==='fighting')advanceSlam();
+        if(!ended&&trial?.mode==='shield')advanceTrialShield();
         if(!ended&&escort?.remaining!=null){
           const remaining=Math.max(0,Math.ceil(timeLimit-time));
           if(remaining!==escort.remaining){escort.remaining=remaining;showEscort();}
           if(!remaining){
-            ended=true;
-            trainingLog(convoy?'escortTimeout':'gateClosed',convoy?'护送时间已到':'守阵人完成合阵，夺取阵眼失败',0);
-            send({kind:'battleEnd',winner:'enemy'});
+            if(!trial)trainingLog(convoy?'escortTimeout':'gateClosed',convoy?'护送时间已到':'守阵人完成合阵，夺取阵眼失败',0);
+            finish(trial?'player':'enemy');
           }
         }
         for(const actor of enemies){
@@ -1286,7 +1329,7 @@ try {
     current=pkg;
     if(!formal){enemy.model=pkg.enemyModel;enemy.rig=rigs.get(pkg.enemyModel);enemy.name=pkg.enemyModel||'小雕';}
     const unitySpan=Math.max(enemy.rig||enemy.slam||party?.practice||flock?5.9:3.75,distance*.32+2.3);
-    span=(inRealm?10.4:onRoad?Math.max(6.6,unitySpan):unitySpan)/sceneFraction;
+    span=(inRealm?10.4:onRoad?Math.max(6.6,unitySpan):sceneMode==='towerHall'?7.6:unitySpan)/sceneFraction;
     $('skill-name').textContent=document.title=pkg.name;
   }
   function advanceWave(){
@@ -1299,7 +1342,7 @@ try {
       if(nextWaveAt===null)nextWaveAt=time+.38;
       if(time<nextWaveAt)return;
       if(!party.endless&&waveIndex+1===waves.length){
-        ended=true;send({kind:'battleEnd',winner:'player'});return;
+        finish('player');return;
       }
     }else if(convoy){
       if(nextWaveAt===null){
@@ -1312,7 +1355,7 @@ try {
     if(!party.endless&&!idleFlight){
       if(!convoy&&enemies.some(actor=>actor.deathAt!=null&&time<actor.deathAt+actor.rig.clips.get(actor.rig.death).duration))return;
       if(waveIndex+1<waves.length)enterWave(waveIndex+1);
-      else if(!ended){ended=true;send({kind:'battleEnd',winner:'player'});}
+      else if(!ended)finish('player');
       return;
     }
     if(nextWaveAt===null)nextWaveAt=time+.8;
@@ -1395,6 +1438,10 @@ try {
         trainingLog('erosion','蚀甲印 · 消耗 '+erosion.cost+' 点气血，削去 '+eroded+' 点云盾',eroded);
       }
       if(escort.shield>0)wards.set(enemy,Infinity);
+      else if(begun&&trial?.mode==='shield'){
+        trainingLog('escortShield','云盾已破',0);
+        exposeBoss('甲裂破绽');
+      }
     }
     if(begun)showEscort();
   }
@@ -1447,6 +1494,7 @@ try {
     resetAllies(training.hp,65);
     resetDefenses();
     recoverAt=0;gustDone=false;practiceHit=false;practiceImpactAt=null;cueUntil=0;trainingCue.hidden=true;wards.clear();
+    trialDamage=0;bossVulnUntil=0;nextTrialShieldAt=trial?.shieldPeriod??Infinity;
     escort=party?.escort?{hp:party.escort.hp,shield:0,shieldOpened:false,remaining:timeLimit}:null;bodyCharged=false;
     groups.forEach(group=>group.forEach(prepareEnemy));
     enterWave(0);
@@ -1507,7 +1555,7 @@ try {
       targets.sort((a,b)=>distanceToHero(a)-distanceToHero(b));
     }
     const target=p.opponent?hero:targets[0];
-    if((convoy||idleFlight)&&target){
+    if((convoy||idleFlight||party?.escort?.beacon)&&target){
       const x=target.position[0]-caster.position[0],z=target.position[2]-caster.position[2];
       const distance=Math.hypot(x,z);
       if(distance)caster.forward=[x/distance,0,z/distance];

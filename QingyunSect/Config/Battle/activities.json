@@ -1,14 +1,9 @@
 {
   "lampSupply": {
-    "title": "巡灯补给",
-    "detail": "击退第二座灯桩附近的雾鸢。",
-    "requirement": "完成第二章巡灯交差后开放。",
-    "reward": {
-      "cultivation": 10,
-      "pages": 1,
-      "iron": 2,
-      "seed_dew": 2
-    },
+    "title": "巡灯补给 · 三渡燃灯悬赏",
+    "detail": "择一处灯桩迎击三波妖兽。每天可完成两次，守住至少七成耐久可获甲等奖励。",
+    "requirement": "完成巡灯交差或通关 2-2b 后开放。",
+    "reward": {},
     "stage": "2-2b",
     "milestone": "lampsDone",
     "daily": true
@@ -28,16 +23,10 @@
     "milestone": "delivery"
   },
   "gatePatrol": {
-    "title": "云关挑战",
-    "detail": "重返已通关的阵契路线，守护阵舟或抢下阵眼。",
-    "requirement": "通关 5-2 阵契差事后开放。",
-    "reward": {
-      "cultivation": 15,
-      "sand": 1,
-      "iron": 3,
-      "starstone": 1,
-      "seed_dew": 2
-    },
+    "title": "云关挑战 · 镇关武道竞演",
+    "detail": "择阵挑战镇关首领，在 35 秒内打出尽可能多的伤害。每天八档奖励，可反复冲榜。",
+    "requirement": "通关 5-2 或确定云关通行路线后开放。",
+    "reward": {},
     "stage": "5-2",
     "daily": true
   },

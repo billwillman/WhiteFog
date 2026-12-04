@@ -22,7 +22,7 @@ function makeLoadoutPanel(access,onPreview){
     el.type='button';el.textContent=text;el.disabled=busy;el.onclick=run;
     return el;
   }
-  function card(id,run,slot,inventory=false){
+  function card(id,run,slot,inventory=false,countOverride=null){
     const label=name(id)||'空位',el=button('',()=>{
       if(inventory)return;
       if(selectedOrb){if(id)useOrb(selectedOrb,{id,element:el});return;}
@@ -32,6 +32,7 @@ function makeLoadoutPanel(access,onPreview){
     if(id)el.dataset.loadoutBook=id;
     if(slot!==undefined)el.dataset.loadoutSlot=slot;
     const book=skillRules.books.get(id);
+    const shownCount=Number.isInteger(countOverride)?countOverride:inventory&&id?(book?(bag.books[id]?.count??0):1):null;
     if(book)el.dataset.quality=book.quality;
     const ui=window.qingyunBattleUi??{};
     const qualityKey={1:'01',2:'02',3:'03',4:'04',5:'05'}[book?.quality];
@@ -44,7 +45,7 @@ function makeLoadoutPanel(access,onPreview){
     el.setAttribute('aria-pressed',String(id!==0&&id===selected));
     const grade=showMartialBookGrade(el,skillRules.books.get(id),bag.books[id]?.rank);
     const school=showMartialSchool(el,id);
-    const description=[label,school,grade].filter(Boolean).join(' · ');
+    const description=[label,school,grade,shownCount!==null?'×'+shownCount:''].filter(Boolean).join(' · ');
     el.title=description;
     el.setAttribute('aria-label',slot===undefined?description:'上阵位 '+(slot+1)+'，'+description);
     const url=skillRules.bookIcon(id);
@@ -52,8 +53,10 @@ function makeLoadoutPanel(access,onPreview){
       const image=new Image();
       image.src=url;image.alt='';image.draggable=false;el.prepend(image);
     }else if(id)el.prepend(sheetMaterial('books'));
-    if(inventory&&book&&bag.books[id].count>1){
-      const count=document.createElement('small');count.className='skill-count';count.textContent='×'+bag.books[id].count;el.append(count);
+    if(shownCount!==null&&shownCount>=0){
+      const count=document.createElement('small');count.className='skill-count';count.setAttribute('aria-hidden','true');
+      if(shownCount===0)count.dataset.empty='true';
+      count.textContent='×'+shownCount;el.append(count);
     }
     return el;
   }
@@ -163,10 +166,12 @@ function makeLoadoutPanel(access,onPreview){
       '同品推演：'+recipe.chance+'% 进阶高一品武学，失败返 1 颗同品经验珠':'点选两本同品阶藏书入阵。';
     const grid=document.createElement('div');grid.className='backpack-grid';
     for(const id of materials){
-      const book=card(id,()=>{ingredients[open]=id;renderCompose();});
+      const used=(ingredients[0]===id?1:0)+(ingredients[1]===id?1:0);
+      const remaining=Math.max(0,skillInventory.spare(bag,id)-used);
+      const book=card(id,()=>{ingredients[open]=id;renderCompose();},undefined,false,remaining);
       let compatible=!fixedSlot;
       if(fixedSlot){try{skillInventory.check(bag,[fixedSlot,id]);compatible=true;}catch(_){}}
-      book.disabled=busy||open===-1||!compatible;
+      book.disabled=busy||open===-1||remaining<=0||!compatible;
       book.classList.toggle('compose-compatible',!book.disabled);
       grid.append(book);
     }

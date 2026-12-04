@@ -408,14 +408,31 @@ const leisureRules=(()=>{
     requireState(gains.length,'暂无成熟的灵草。');
     return gains.join('；');
   }
+  function reclaimShortage(player,bed){
+    if(!Number.isInteger(bed)||!Object.hasOwn(reclamation,bed)||plotOpen(player,bed))return '';
+    const entry=reclamation[bed],{garden,fishing}=player.leisure,missing=[];
+    const haveCoins=garden.bistro?.coins??0;
+    if(haveCoins<entry.coins)missing.push('丹坊灵钱差 '+(entry.coins-haveCoins)+'（现有 '+haveCoins+'/'+entry.coins+'）');
+    for(const [key,need] of Object.entries(entry.cost??{})){
+      const have=player[key]??0;
+      if(have<need)missing.push(trainingRules.rewardName(key)+'差 '+(need-have)+'（现有 '+have+'/'+need+'）');
+    }
+    if(entry.fish){
+      const haveFish=fishCount(fishing,entry.fish.ids),needFish=entry.fish.amount;
+      const grade=fishGrades[fish[entry.fish.ids[0]].quality]+'灵鱼';
+      const names=entry.fish.ids.map(id=>fish[id].name).join('／');
+      if(haveFish<needFish)missing.push(grade+'差 '+(needFish-haveFish)+' 尾（现有 '+haveFish+'/'+needFish+'，需'+names+'）');
+    }
+    if(!missing.length)return '';
+    return '暂无法开垦第 '+(bed+1)+' 畦：'+missing.join('、')+' · 可通过'+entry.source+'获取';
+  }
   function canReclaim(player,bed){
-    const entry=reclamation[bed],{garden,fishing}=player.leisure;
-    return Number.isInteger(bed)&&!!entry&&!plotOpen(player,bed)&&garden.bistro.coins>=entry.coins&&
-      canPay(player,entry.cost??{})&&(!entry.fish||fishCount(fishing,entry.fish.ids)>=entry.fish.amount);
+    return Number.isInteger(bed)&&!!reclamation[bed]&&!plotOpen(player,bed)&&reclaimShortage(player,bed)==='';
   }
   function reclaimPlot(garden,{bed},_now,player){
     requireState(Number.isInteger(bed)&&Object.hasOwn(reclamation,bed)&&!plotOpen(player,bed),'这畦灵田已开放。');
-    requireState(canReclaim(player,bed),'开垦所需材料不足。');
+    const shortage=reclaimShortage(player,bed);
+    requireState(!shortage,shortage);
     const {coins,cost,fish}=reclamation[bed];
     garden.bistro.coins-=coins;
     spend(player,cost??{});
@@ -922,6 +939,6 @@ const leisureRules=(()=>{
   }
   return {locations,baits,spots,fish,herbs,recipes,landmarks,trail,relics,seekingEnergy,seekingLimit,initial,unlocks,apply,hasSpot,hasBait,readyRecipe,
     sanitize,fishBonus,fishCount,fishImage,fishGrades,qteCursor,canCast,effectText,spotComplete,plotOpen,reclamation,
-    canPay,canReclaim,growthDuration,qteProfile,fishSize,trapStock,seedRecipes,canBreed,addSeeds,bistroLevels,furnaces,staff,visitors,layoutFor,canBrew,sellable,tipText,
+    canPay,canReclaim,reclaimShortage,growthDuration,qteProfile,fishSize,trapStock,seedRecipes,canBreed,addSeeds,bistroLevels,furnaces,staff,visitors,layoutFor,canBrew,sellable,tipText,
     settleBistro,bistroNeedsTick,takeBistroOrbs,activeStaff,readyTables,commonFish};
 })();

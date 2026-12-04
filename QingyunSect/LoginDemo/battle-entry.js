@@ -67,7 +67,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     speedButton.setAttribute('aria-pressed',String(rate===2));
   }
   speedButton.onclick=()=>{setSpeed(battleSpeed===1?2:1);input('speed');};
-  let feedbackUntil=0,onResult,requestVersion=0;
+  let feedbackUntil=0,onResult,lastEndPayload,requestVersion=0;
   const damageBySkill=new Map(),report=scene.querySelector('.duel-report');
   function keyForMove(id){
     const found=Object.keys(sourceMoves).find(k=>sourceMoves[k].id===id);
@@ -169,23 +169,24 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     const details=byId('duel-damage'),rows=details.querySelector('ol');
     const hits=[...damageBySkill].sort((a,b)=>b[1]-a[1]);
     const total=hits.reduce((sum,[,value])=>sum+value,0);
+    const totalDamage=Math.round(Math.max(total,lastEndPayload?.trialDamage??0));
     details.open=false;details.classList.toggle('empty',!hits.length);rows.replaceChildren();
     for(const [id,value] of hits){
       const row=document.createElement('li'),name=document.createElement('span'),track=document.createElement('span'),fill=document.createElement('i'),amount=document.createElement('span');
       name.textContent=sourceMoves[keyForMove(id)].name;track.className='damage-track';fill.style.width=(100*value/total)+'%';track.append(fill);
       amount.textContent=Math.round(value)+' · '+Math.round(100*value/total)+'%';row.append(name,track,amount);rows.append(row);
     }
-    details.querySelector('.damage-total').textContent=String(Math.round(total));
+    details.querySelector('.damage-total').textContent=String(totalDamage);
     details.querySelector('.damage-share').textContent=total?'100%':'0%';
     details.querySelector('summary i').style.width=total?'100%':'0';
-    details.querySelector('summary').setAttribute('aria-label','武学伤害 '+Math.round(total)+(hits.length?'，查看各功法伤害':''));
+    details.querySelector('summary').setAttribute('aria-label',(party.damageTrial?'竞演伤害 ':'武学伤害 ')+totalDamage+(hits.length?'，查看各功法伤害':''));
     details.querySelector('summary').setAttribute('aria-disabled',String(!hits.length));
     details.querySelector('summary').tabIndex=hits.length?0:-1;
     const returnButton=byId('battle-return'),mapButton=byId('battle-map'),version=requestVersion;
     if(mode==='pathTrial')returnButton.textContent=won?'出发送药':'返回剑坪试修';
     let reward;
     try{
-      reward=onResult?.(won);
+      reward=onResult?.(won,{totalDamage,escortHp:lastEndPayload?.escortHp,escortMaxHp:lastEndPayload?.escortMaxHp});
       if(reward?.then){
         returnButton.disabled=mapButton.disabled=challenge.disabled=true;
         trainingReport.textContent='正在登记结算…';
@@ -208,7 +209,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     }
     trainingReport.textContent=[reward,...trainingEvents.values()].filter(Boolean).join('\n');
     trainingReport.hidden=!trainingReport.textContent;
-    if(!won)showDiagnosis(total);
+    if(!won&&!party.damageTrial)showDiagnosis(total);
     report.hidden=false;
     returnButton.focus({preventScroll:true});
   }
@@ -309,7 +310,10 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
           escortStatus.textContent=(summary?[summary,deadline]:[label+' '+hp+'/'+maxHp,route,ward,deadline]).filter(Boolean).join(' · ');
           escortStatus.hidden=false;
         }
-        if(mode&&data.data.kind==='battleEnd')finishBattle(data.data.winner==='player');
+        if(mode&&data.data.kind==='battleEnd'){
+          lastEndPayload=data.data;
+          finishBattle(data.data.winner==='player');
+        }
         if(mode==='thunderGlen'&&data.data.kind==='realmPhase'){
           realmCombat=Boolean(data.data.combat);
           scene.dataset.realmCombat=String(realmCombat);
@@ -480,7 +484,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     setSpeed(1);speedButton.hidden=!party;
     trainingEvents.clear();trainingReport.hidden=true;escortStatus.hidden=true;
     realmReceipt.hidden=true;
-    damageBySkill.clear();remainingShield=0;currentWave=0;loseJumps.replaceChildren();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
+    damageBySkill.clear();lastEndPayload=null;remainingShield=0;currentWave=0;loseJumps.replaceChildren();report.hidden=true;scene.classList.remove('settled');delete result.dataset.outcome;
     byId('battle-return').textContent=returnLabel??(mode==='pathTrial'?'返回试修':party?.practice?'返回修行':party&&!farm?'点击继续':'回到舆图');
     byId('battle-return').disabled=byId('battle-map').disabled=false;
     byId('battle-map').textContent=returnLabel?'‹ '+returnLabel.replace(/^返回/,''):party?.practice?'‹ 修行':'‹ 舆图';

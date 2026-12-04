@@ -3,6 +3,7 @@ function makeLeisureView(onAction,art){
   let selected,station='plots',spot='shallow',bait='rice',bed=0,herb='mist',seedTab='sow',bistroTab='menu';
   let payment='auto',reportOpen=false,timer,frame,redraw,compassResize;
   let stovePicker=null;
+  let toast,toastTimer;
   const bistroFishTiers=[['凡鱼','silver'],['灵鱼','carp'],['宝鱼','bellfish'],['仙神鱼','golden']];
   function sprite(src,classes,alt=''){
     const img=element('img',classes);img.src=src;img.alt=alt;img.draggable=false;
@@ -18,7 +19,23 @@ function makeLeisureView(onAction,art){
     selected=key==='herb'?'garden':key;
     station=nextStation;
   }
-  function close(){clearInterval(timer);cancelAnimationFrame(frame);compassResize?.disconnect();}
+  function clearLeisureToast(){
+    clearTimeout(toastTimer);
+    toast?.remove();
+    toast=undefined;
+  }
+  function showLeisureToast(host,text){
+    clearLeisureToast();
+    const panel=host.closest('#activities-panel');
+    toast=element('div','leisure-toast',text);
+    toast.setAttribute('role','alert');
+    (panel??host).append(toast);
+    toastTimer=setTimeout(clearLeisureToast,3000);
+  }
+  function close(){
+    clearInterval(timer);cancelAnimationFrame(frame);compassResize?.disconnect();
+    clearLeisureToast();
+  }
   function bountyBanner(garden,fishing,action,choice){
     const {fishId,needed,rewardCoins,rewardExp,bonusSeed}=garden.bistro.fishBounty;
     const banner=element('div','leisure-banner fish-bounty');
@@ -751,10 +768,17 @@ function makeLeisureView(onAction,art){
           if(fish)inputs.push(rules.fishGrades[rules.fish[fish.ids[0]].quality]+'灵鱼 ×'+fish.amount+
             '（'+fish.ids.map(id=>rules.fish[id].name).join('／')+'）');
           const reclaim=element('div','leisure-banner plot-reclamation');
+          const shortage=rules.reclaimShortage(state,bed);
+          const reclaimBtn=action('开垦第 '+(bed+1)+' 畦','reclaimPlot',{bed},false);
+          if(shortage){
+            reclaimBtn.classList.add('is-short');
+            reclaimBtn.setAttribute('aria-disabled','true');
+            reclaimBtn.onclick=()=>{if(!busy)showLeisureToast(layout,shortage);};
+          }
           reclaim.append(element('h3','','第 '+(bed+1)+' 畦 · 待开垦荒畦'),element('p','',inputs.join(' + ')),
             element('p','','材料来源 · '+source),
             element('p','',fertility?(fertility===25?'仙脉沃土':'灵脉沃土')+' · 生长提速 '+fertility+'%':'普通灵田 · 标准生长速度'),
-            action('开垦第 '+(bed+1)+' 畦','reclaimPlot',{bed},!rules.canReclaim(state,bed)));
+            reclaimBtn);
           detail.append(reclaim);
         }else if(fertility)detail.append(element('p','seed-hint',(fertility===25?'仙脉沃土':'灵脉沃土')+' · 生长提速 '+fertility+'%'));
         detail.append(picker('灵田操作',[

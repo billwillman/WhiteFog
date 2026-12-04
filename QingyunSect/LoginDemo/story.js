@@ -85,6 +85,7 @@ const firstChapter=(()=>{
   const dialogue=createDialogue($('dialogue'),$('dialogue-template'),art.portraits,art.portraitsExtra);
   trainingRules.addHerbBeastEncounter(battleParties);
   trainingRules.ensureTowerEncounters(battleParties);
+  trainingRules.ensureDutyEncounters(battleParties);
   const battle=makeBattleEntry(assets.battle,(snapshot,trial)=>training.recordTrial({
     label:snapshot.baseline?'初始对照':'当前修行',attack:snapshot.attack,...trial
   }),destination=>returnFromBattle(null,destination));
@@ -144,7 +145,8 @@ const firstChapter=(()=>{
       button.setAttribute('aria-disabled',String(locked));
     }
     mapMenu.querySelector('[data-note="同行"] span').textContent=s.claimed.includes('innerEntered')?'宗门':'同行';
-    mapMenu.querySelector('[data-note="历练"]').classList.toggle('has-reward',Boolean(trainingRules.nextTowerMilestone(s).ready)||activityCards(s).some(entry=>
+    const meritReady=trainingRules.meritReady(s);
+    mapMenu.querySelector('[data-note="历练"]').classList.toggle('has-reward',meritReady||Boolean(trainingRules.nextTowerMilestone(s).ready)||activityCards(s).some(entry=>
       (entry.group==='duties'||entry.group==='tower')&&entry.state==='pending'));
     const task=tasks[progress],route=trainingRules.gateRoutes[s.gateRoute];
     if(route&&task.routeEncounters)$('task').textContent='5-2 · '+route.battle;
@@ -274,7 +276,7 @@ const firstChapter=(()=>{
           remaining!==null?trainingRules.realmReward(entry.reward):entry.reward),
         label:status==='locked'?(entry.requirement||'暂未开放').replace(/。$/,''):remaining!==null?(remaining?'进入雷窟（余 '+remaining+'/3 次）':'今日探索已满'):status==='pending'?(group==='tower'?'领取本层奖励':'交差领赏'):
           group==='duties'?'接差并前往':group==='tower'?'挑战本层':'开始挑战',
-        action:status==='pending'?id:null,run:status==='available'?()=>startDuty(id,entry):null};
+        action:status==='pending'?id:null,run:status==='available'?()=>startDuty(id,entry,state):null};
     });
     return [
       {key:'mountainHunt',group:'travel',state:'available',title:'山野历练',
@@ -287,7 +289,27 @@ const firstChapter=(()=>{
       ...duties
     ];
   }
-  function startDuty(id,entry){
+  function startDuty(id,entry,state){
+    if(id==='lampSupply'){
+      const post=trainingRules.lampPosts.find(post=>post.id===state.lampDuty.post);
+      activityBattle(post.encounter,async(won,outcome)=>{
+        if(!won)return '本次护灯未完成，可返回差事重试。';
+        const ratio=outcome?.escortMaxHp>0?outcome.escortHp/outcome.escortMaxHp:0;
+        const saved=await trainingAccess('settleLampSupply',{post:post.id,ratio});
+        updateMap(saved);
+        return saved.workshopReceipt;
+      });
+      return;
+    }
+    if(id==='gatePatrol'){
+      const stance=trainingRules.gateStances.find(stance=>stance.id===state.gateTrial.stance);
+      activityBattle(stance.encounter,async(won,outcome)=>{
+        const saved=await trainingAccess('settleGateTrial',{damage:outcome?.totalDamage??0});
+        updateMap(saved);
+        return saved.workshopReceipt;
+      });
+      return;
+    }
     if(id==='thunderGlen'){
       openBattle(id,()=>battle.show(id,null,{returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
       return;

@@ -127,6 +127,24 @@
 #activities-panel .plot-reclamation .leisure-action{
   margin-top:5px;border-color:#9d6e32;background:linear-gradient(#f5d38b,#d2a055);color:#3e2517
 }
+#activities-panel .plot-reclamation .leisure-action.is-short:not(:disabled){
+  opacity:.72;filter:saturate(.78);cursor:pointer
+}
+#activities-panel .plot-reclamation .leisure-action.is-short:active:not(:disabled){opacity:1}
+.leisure-toast{
+  position:fixed;left:50%;bottom:14%;translate:-50% 0;z-index:40;
+  box-sizing:border-box;width:min(88vw,368px);padding:9px 13px;
+  border:1px solid #e0b56d;border-radius:6px 14px;
+  background:linear-gradient(180deg,#19352ff5,#10231ff8);color:#ffebc2;
+  box-shadow:0 8px 24px #0009,inset 0 0 0 1px #ffdca02e;
+  font:600 12.5px/1.45 system-ui,"Microsoft YaHei",sans-serif;text-align:left;pointer-events:none;
+  animation:leisure-toast-in .2s ease-out both,leisure-toast-out .25s ease-in 2.75s forwards
+}
+@keyframes leisure-toast-in{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes leisure-toast-out{to{opacity:0}}
 .fishing-qte-cursor{
   position:absolute;top:-4px;bottom:-4px;left:var(--qte-pos,0%);width:3px;translate:-50%;
   background:#fff7d6;border-radius:2px;box-shadow:0 0 8px #fff1ac

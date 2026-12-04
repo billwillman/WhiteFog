@@ -77,6 +77,108 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     row.append(copy);
     return row;
   }
+  async function dutyAction(action,pick,focus){
+    if(busy)return;
+    const token=request;
+    busy=true;status.textContent='';render(true);
+    try{
+      const saved=await access(action,pick);
+      if(token!==request)return;
+      state=saved;onState(state);
+      status.textContent=saved.workshopReceipt??'';
+    }catch(error){
+      if(token===request)status.textContent=error.message;
+    }finally{
+      if(token===request){
+        busy=false;render(true);
+        const target=content.querySelector(focus);
+        (target&&!target.disabled?target:content).focus({preventScroll:true});
+      }
+    }
+  }
+  function meritBar(points){
+    const strip=element('section','duty-merit-bar'),track=element('progress','duty-merit-progress');
+    strip.append(headline('今日宗务功绩',points+' / 100'));
+    track.max=100;track.value=points;track.setAttribute('aria-label','今日宗务功绩');
+    strip.append(track);
+    const chests=element('div','duty-merit-chests');
+    for(const chest of trainingRules.meritChests){
+      const claimed=state.dailyMerit.claimed.includes(chest.threshold),ready=points>=chest.threshold&&!claimed;
+      const pill=element('button','duty-merit-chest');
+      pill.type='button';pill.disabled=busy||!ready;
+      pill.dataset.merit=chest.threshold;pill.dataset.state=claimed?'claimed':ready?'ready':'locked';
+      pill.title=chest.name;
+      pill.append(element('strong','',chest.threshold+' 功绩匣'),
+        element('b','',claimed?'✓ 已领':ready?'可开启':'待达成'),
+        element('small','',trainingRules.dutyRewardText(chest.reward,chest.coins)));
+      pill.onclick=()=>dutyAction('claimMeritChest',{threshold:chest.threshold},'[data-merit="'+chest.threshold+'"]');
+      chests.append(pill);
+    }
+    strip.append(chests);
+    return strip;
+  }
+  function dutySelector(options,current,action,label){
+    const row=element('div','duty-selector');
+    row.setAttribute('role','group');row.setAttribute('aria-label',label);
+    for(const option of options){
+      const button=element('button','',option.short);
+      button.type='button';button.disabled=busy;
+      button.dataset.dutyChoice=option.id;button.setAttribute('aria-pressed',String(option.id===current));
+      button.onclick=()=>{
+        if(option.id!==current)dutyAction(action,option.id,'[data-duty-choice="'+option.id+'"]');
+      };
+      row.append(button);
+    }
+    return row;
+  }
+  function dutyCard(entry){
+    if(entry.state==='locked'||!['lampSupply','gatePatrol'].includes(entry.key))return card(entry,busy);
+    const row=element('section','activity-detail duty-custom');
+    row.dataset.activity=entry.key;row.dataset.state=entry.state;
+    const copy=element('div','activity-copy'),top=element('div','activity-row-top');
+    copy.append(top);row.append(copy);
+    let label;
+    if(entry.key==='lampSupply'){
+      const {lampPosts,lampQuota,lampLevel,lampRemaining,lampReward}=trainingRules;
+      const remaining=lampRemaining(state),post=lampPosts.find(post=>post.id===state.lampDuty.post);
+      top.append(element('h3','','巡灯补给 · 守灯 Lv.'+lampLevel(state)),
+        element('span','activity-stamp',remaining?'今日余 '+remaining+' / '+lampQuota+' 次':'已巡满'));
+      copy.append(dutySelector(lampPosts,post.id,'selectLampPost','选择灯桩'),element('p','',post.summary),
+        activityLoot(trainingRules.rewardItems(lampReward(state,post)),
+          '基础奖励'+(post.coins?' · 丹坊灵钱 +'+post.coins:'')),
+        element('p','duty-bonus','★ 灯火通明（油灯 ≥70%）额外暴击：'+trainingRules.dutyRewardText(post.bonus,post.bonusCoins)));
+      label=remaining?'燃灯出巡（余 '+remaining+'/'+lampQuota+' 次）':'今日三渡灯火已安';
+    }else{
+      const {gateStances,gateDamageTiers,gearQuality,gearSlots}=trainingRules;
+      const {stance,bestDamage,allTimeBest,claimedTiers}=state.gateTrial;
+      const selected=gateStances.find(option=>option.id===stance);
+      const next=gateDamageTiers.find(tier=>!claimedTiers.includes(tier.tier));
+      top.append(element('h3','','云关挑战 · 武道竞演'),
+        element('span','activity-stamp','今日最高：'+bestDamage+' 伤 · 已达 '+claimedTiers.length+'/8 档'));
+      copy.append(dutySelector(gateStances,stance,'selectGateStance','选择竞演阵式'),element('p','',selected.summary));
+      const track=element('ol','gate-tier-track');
+      track.setAttribute('aria-label','云关伤害奖励档位');
+      for(const tier of gateDamageTiers){
+        const claimed=claimedTiers.includes(tier.tier);
+        const badge=element('li','', (claimed?'✓ ':'')+tier.dmg);
+        badge.dataset.state=claimed?'claimed':tier===next?'next':'locked';
+        badge.title=tier.title;
+        if(tier===next)badge.setAttribute('aria-current','step');
+        track.append(badge);
+      }
+      copy.append(track,element('p','duty-record','历史最高 '+allTimeBest+' 伤'));
+      if(next){
+        copy.append(activityLoot(trainingRules.rewardItems(next.reward),'下一档：'+next.title+' · '+next.dmg+' 伤'));
+        if(next.gearQuality)copy.append(element('p','duty-bonus','装备奖励 · '+gearQuality[next.gearQuality]+gearSlots[next.gearSlot].name));
+      }else copy.append(element('p','duty-bonus','今日八档奖励已全部领取'));
+      label='登台竞演（无限冲榜）';
+    }
+    const start=element('button','activity-action',label);
+    start.type='button';start.disabled=busy||!entry.run;
+    start.onclick=()=>{if(!busy&&entry.run){close();entry.run();}};
+    copy.append(start);
+    return row;
+  }
   function renderActivity(list){
     const selected=list.find(entry=>entry.key===activeEntries.get(group))??list.find(entry=>entry.state==='pending')??
       list.find(entry=>entry.state==='available')??list[0];
@@ -92,10 +194,10 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
       group==='realm'?'scene-art/thunder-realm.jpg':group==='duties'?'scene-art/outer-court.jpg':art.region;
     scene.append(artwork);
     if(group==='duties'){
-      const complete=list.filter(entry=>entry.state==='claimed').length;
-      scene.append(headline('今日宗务悬赏',complete+' / '+list.length+' 已领赏'));
+      const points=Math.min(100,state.dailyMerit.points);
+      scene.append(headline('今日宗务悬赏','功绩 '+points+' / 100'));
       const board=element('div','duty-board');
-      board.append(...list.map(entry=>card(entry,busy)));
+      board.append(meritBar(points),...list.map(dutyCard));
       layout.append(scene,board);content.append(layout);return;
     }else{
       scene.append(headline(selected.title,selected.stamp??(group==='travel'&&selected.state==='available'?'可前往':labels[selected.state])));
@@ -332,9 +434,10 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     clearInterval(patrolTimer);clearInterval(tributeTimer);leisure.close();
     for(const tab of tabs){
       const key=tab.dataset.activityGroup,pending=entriesFor(entries,key).filter(entry=>entry.state==='pending').length;
-      tab.classList.toggle('has-reward',pending>0||key==='tower'&&!!state&&trainingRules.nextTowerMilestone(state).ready);
+      const meritReady=key==='duties'&&!!state&&trainingRules.meritReady(state);
+      tab.classList.toggle('has-reward',meritReady||pending>0||key==='tower'&&!!state&&trainingRules.nextTowerMilestone(state).ready);
       tab.setAttribute('aria-pressed',String(key===group));
-      tab.setAttribute('aria-label',tab.textContent+(pending?'，'+pending+' 项待领赏':''));
+      tab.setAttribute('aria-label',tab.textContent+(pending?'，'+pending+' 项待领赏':'')+(meritReady?'，功绩匣可开启':''));
       tab.disabled=busy||!state;
     }
     exit.disabled=busy;

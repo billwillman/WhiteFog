@@ -40,7 +40,7 @@ function resolveBattleParty(name,rules,available,loadout,arts=[],escortLevel=1) 
   const waves=rows.map(row=>row.members?{members:row.members.map(resolveEnemy)}:resolveEnemy(row));
   const enemy=[...new Map(waves.flatMap(wave=>(wave.members??[wave]).flatMap(member=>member.enemy))
     .map(skill=>[skill.id,skill])).values()];
-  return {heading:party.heading,title:party.title,clouds:party.clouds,scene:party.scene,escortLevel,practice:party.practice===true,fixedSkills,escort,player,enemy,waves,
+  return {heading:party.heading,title:party.title,clouds:party.clouds,scene:party.scene,escortLevel,practice:party.practice===true,fixedSkills,escort,damageTrial:party.damageTrial,player,enemy,waves,
     endless:party.endless===true,dropQuality:party.dropQuality,
     links:rules.equippedLinks(bookIds,party.world),schoolProgress:progress,directReduction,extraDiveBlocks};
 }
