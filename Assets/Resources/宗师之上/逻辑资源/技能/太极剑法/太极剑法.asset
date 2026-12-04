@@ -169,10 +169,24 @@ MonoBehaviour:
           VisibleBind: stage#6
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -186,6 +200,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -278,10 +297,24 @@ MonoBehaviour:
           VisibleBind: AnimType#1
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -295,6 +328,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -387,10 +425,24 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0.888
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -405,6 +457,10 @@ MonoBehaviour:
       socketBake:
         rid: -2
       castTargetIndex: 1
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 11400000, guid: 5a6f1bedce8ca2e40b30fe017e669f62, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -574,10 +630,24 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: 6312275990833528835
       motion:
@@ -591,6 +661,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -683,10 +758,24 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 1.074
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -701,6 +790,10 @@ MonoBehaviour:
       socketBake:
         rid: -2
       castTargetIndex: 2
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 11400000, guid: 8097cc8ac3f7b394c8127350d850602b, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -765,7 +858,16 @@ MonoBehaviour:
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
-      outputPort: []
+      outputPort:
+      - Name: "\u547D\u4E2D"
+        Type: BranchOutAction
+        acceptedTypes:
+        - ActionIn
+        - BranchInAction
+        uid: []
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
       minimized: 0
       InstanceCache: 0
       mRoot:
@@ -870,10 +972,24 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: 6312275990833528836
       motion:
@@ -887,6 +1003,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -993,10 +1114,24 @@ MonoBehaviour:
           VisibleBind: stage#6
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 1.5
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -1010,6 +1145,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -1116,10 +1256,24 @@ MonoBehaviour:
           VisibleBind: stage#6
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 1.501
       KeepTime: 0
       Interval: 0
+      hitReactionBinding:
+        rid: -2
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -1133,6 +1287,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -1806,10 +1965,24 @@ MonoBehaviour:
               VisibleBind: stage#6
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -1823,6 +1996,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -1915,10 +2093,24 @@ MonoBehaviour:
               VisibleBind: AnimType#1
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -1932,6 +2124,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2024,10 +2221,24 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0.888
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -2042,6 +2253,10 @@ MonoBehaviour:
           socketBake:
             rid: -2
           castTargetIndex: 1
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 11400000, guid: 5a6f1bedce8ca2e40b30fe017e669f62, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
@@ -2211,10 +2426,24 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: 6312275990833528835
           motion:
@@ -2228,6 +2457,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2320,10 +2554,24 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 1.074
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -2338,6 +2586,10 @@ MonoBehaviour:
           socketBake:
             rid: -2
           castTargetIndex: 2
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 11400000, guid: 8097cc8ac3f7b394c8127350d850602b, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
@@ -2507,10 +2759,24 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: 6312275990833528836
           motion:
@@ -2524,6 +2790,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2630,10 +2901,24 @@ MonoBehaviour:
               VisibleBind: stage#6
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 1.5
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -2647,6 +2932,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2753,10 +3043,24 @@ MonoBehaviour:
               VisibleBind: stage#6
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 1.501
           KeepTime: 0
           Interval: 0
+          hitReactionBinding:
+            rid: -2
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -2770,6 +3074,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
