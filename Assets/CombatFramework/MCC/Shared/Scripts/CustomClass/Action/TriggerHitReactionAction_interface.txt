@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"dealer","Label":"打击者","ToolTips":"原生图分支的伤害来源，默认 Dealer。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"target","Label":"受击者","ToolTips":"本次实际受击者，默认 Target。","Type":8,"Index":1,"VisibleBind":"","EnumOptions":[]}]}

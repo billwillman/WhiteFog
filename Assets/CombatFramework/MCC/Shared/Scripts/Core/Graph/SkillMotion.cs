@@ -79,7 +79,8 @@ namespace SoftKitty
 
         public static bool UsesBinding(Action action) =>
             (action.ClassName == "Animation" && action.IntValues.Count > 0 &&
-                action.IntValues[0] == (int)AnimationAction.AnimTypes.SkillMotionBinding) ||
+                (action.IntValues[0] == (int)AnimationAction.AnimTypes.SkillMotionBinding ||
+                 action.IntValues[0] == (int)AnimationAction.AnimTypes.CharacterHitSlot)) ||
             (action.ClassName == "OriginalSkillVisual" && action.IntValues.Count > 0 && action.IntValues[0] == 0);
 
         public static SkillMotion For(Action action, OriginalSkillGraph graph)
@@ -197,6 +198,7 @@ namespace SoftKitty
             }
             else
             {
+                animator.GetComponentInParent<EntityComponent>()?.RecordSkillState(animator, stateHash, layerIndex);
                 if (player) player.StopClip();
                 if (initialTime > 0.0001d)
                 {

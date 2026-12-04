@@ -19,12 +19,18 @@ namespace SoftKitty
         private string activeSlotKey;
         private string activeAddress;
         private bool hasLoadedRef;
-        private double startedAt;
+        private double startedAt, initialLag;
+        private ulong animationOwnerId;
         private float loadingElapsed;
         private static int nextSlotSequence;
 
         public MonoBehaviour CustomLoaderBehaviour => this;
         public double CurrentTime => playback.IsValid() ? motion.GetTime() : 0d;
+        public bool IsPlayingOrLoading => state == State.Loading || state == State.Playing;
+        public void SetPlaySpeed(float speed)
+        {
+            if (motion.IsValid()) motion.SetSpeed(Mathf.Max(0f, speed));
+        }
         public bool IsLoadingClip => state == State.Loading;
 
         public static int TotalPlayedCount { get; private set; }
@@ -47,6 +53,7 @@ namespace SoftKitty
                 return;
             }
             target = animator;
+            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
             cast = owner;
             StartGraph(animator, clip, initialTime);
             state = State.Playing;
@@ -65,11 +72,13 @@ namespace SoftKitty
 
             SkillPreviewResources.EnsureInitialized();
             target = animator;
+            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
             ownerLoader = loader;
             cast = owner;
             activeAddress = address;
             activeSlotKey = "clip_" + (++nextSlotSequence).ToString();
             startedAt = CombatClock.Now() - Math.Max(0d, initialTime);
+            initialLag = UnitHitLagDriver.AccumulatedDelay(animationOwnerId);
             loadingElapsed = 0f;
 
             if (GameSkillPaths.UseAsyncPresentation)
@@ -153,7 +162,7 @@ namespace SoftKitty
                 return false;
             }
 
-            double elapsed = Math.Max(0d, CombatClock.Now() - startedAt);
+            double elapsed = Math.Max(0d, CombatClock.Now() - startedAt - (UnitHitLagDriver.AccumulatedDelay(animationOwnerId) - initialLag));
             if (!clip.isLooping && elapsed >= clip.length)
             {
                 TotalSkippedCount++;
@@ -196,6 +205,8 @@ namespace SoftKitty
         private void StartGraph(Animator animator, AnimationClip clip, double initialTime)
         {
             motion = AnimationPlayableUtilities.PlayClip(animator, clip, out playback);
+            float scale = UnitHitLagDriver.GetTimeScale(animationOwnerId);
+            if (scale != 1f) SetPlaySpeed(scale);
             if (!clip.isLooping)
                 motion.SetDuration(clip.length);
             if (initialTime > 0d)

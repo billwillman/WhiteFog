@@ -733,7 +733,7 @@ namespace SoftKitty
                 return false;
             }
             if (!GetTargetEntity().AvailableForInteraction) return false;
-            if (startSkill && (GetDealerEntity() == null || !GetDealerEntity().AvailableForInteraction)) return false;
+            if (startSkill && !CanStartCast(GetDealerEntity())) return false;
             foreach (var obj in DynamicFloatList) SetDynamicValue(obj.uid, obj.value);
             if (projectileLaunched && ProjectileMode != ProjectileModes.Disable)
             {
@@ -789,7 +789,7 @@ namespace SoftKitty
 
         public bool TryCastSkill(SkillCastTargets targets, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
         {
-            if (!mGraph || targets.Skill != mGraph || targets.Dealer == null || !targets.Dealer.AvailableForInteraction ||
+            if (!mGraph || targets.Skill != mGraph || !CanStartCast(targets.Dealer) ||
                 (!mGraph.castWithoutTarget && targets.Primary == null)) return false;
             SetDealerEntity(targets.Dealer);
             SetTargetEntity(targets.Primary);
@@ -839,6 +839,51 @@ namespace SoftKitty
             DealDamageEvent(null, onSettled);
         }
 
+        private bool derivedEntry;
+        private bool startingDeathrattle;
+        private ulong deathrattleCasterId;
+        private bool CanStartCast(Entity caster) => caster != null && (caster.AvailableForInteraction ||
+            startingDeathrattle && deathrattleCasterId == caster.RegisteredId);
+        internal void StartDerived(GraphObject graph, Entity caster, Entity target, int level, GraphRuntimeState parent,
+            DerivedSkillSettings settings, PassiveSnapshotMode snapshotMode, string address, bool deathrattle)
+        {
+            mGraph = graph;
+            impactHost = SkillPlayback.On(this);
+            Init();
+            if (!inited) return;
+            derivedEntry = true;
+            mRuntime.RootState.isPassiveDerivedCast = true;
+            mRuntime.RootState.passiveChainDepth = parent.RootState.passiveChainDepth + (parent.isPassiveHost ? 0 : 1);
+            if (snapshotMode == PassiveSnapshotMode.SourceSnapshotOrLive)
+            {
+                var inherited = parent.isPassiveHost ? parent.passiveContext.SourceSnapshot : parent.CasterSnapshot;
+                if (inherited?.DealerId == caster.RegisteredId) mRuntime.CasterSnapshot = inherited;
+            }
+            mRuntime.detachedDerived = !settings.useNormalCastGate;
+            mRuntime.trackPassiveDerivedFlights = parent.passiveRunId != 0;
+            mRuntime.deathrattleCast = deathrattle;
+            mRuntime.passiveGraphAddress = address;
+            mRuntime.passiveContext.SetSource(graph);
+            mRuntime.passiveContext.SourcePassiveSlotId = parent.passiveContext.SourcePassiveSlotId;
+            mRuntime.passiveContext.SourceSkillPath = settings.skillBinding.path;
+            mRuntime.passiveContext.SourceSkillGuid = settings.skillBinding.guid;
+            SetDynamicValue("skill.level", level);
+            var targets = settings.reselectTargetsWithSkillRule ? SkillCastTargets.Resolve(graph, caster, target, null) :
+                SkillCastTargets.Direct(graph, caster, target);
+            if (settings.useNormalCastGate) SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, this, targets);
+            else
+            {
+                startingDeathrattle = deathrattle;
+                deathrattleCasterId = deathrattle ? caster.RegisteredId : 0;
+                try { TryCastSkill(targets); }
+                finally
+                {
+                    startingDeathrattle = false;
+                    deathrattleCasterId = 0;
+                }
+            }
+        }
+
         internal static void RunImpactGraph(GraphObject graph, GraphRuntimeState parent, RootRuntimeState inputs,
             SkillPlayback host, Vector3 point, Entity dealer, Entity target, CombatRoll key, bool detached)
         {
@@ -862,8 +907,22 @@ namespace SoftKitty
             damage.mRuntime.traceEmitter = parent.traceEmitter;
             damage.mRuntime.traceFlight = parent.traceFlight;
             damage.mRuntime.traceSegment = parent.traceSegment;
+            HitReactionGraphReference.Retain(go, parent.ReactionGraphAddress);
+            damage.mRuntime.InheritPassiveSource(parent);
+            PassiveGraphReference.Retain(go, parent.passiveGraphAddress);
+            if (!detached) damage.mRuntime.passiveRunId = parent.passiveRunId;
+            damage.mRuntime.ReactionGraphAddress = parent.ReactionGraphAddress;
+            damage.mRuntime.RootState.hitReactionDepth = parent.RootState.hitReactionDepth;
+            damage.mRuntime.RootState.isHitReaction = parent.RootState.isHitReaction;
+            damage.mRuntime.RootState.AttackerSnapshot = parent.RootState.AttackerSnapshot;
             damage.mRuntime.CasterSnapshot = parent.CasterSnapshot;
             damage.mRuntime.projectileContact = parent.projectileContact || detached;
+            damage.mRuntime.contactDirection = parent.contactDirection;
+            damage.mRuntime.hitPoint = point;
+            damage.mRuntime.hitOrigin = parent.hitOrigin;
+            damage.mRuntime.contactNumber = parent.contactNumber;
+            damage.mRuntime.sourceCastVersion = parent.sourceCastVersion;
+            damage.mRuntime.sourceGraphInstanceId = parent.sourceGraphInstanceId;
             damage.mRuntime.socketMotions = parent.socketMotions;
             if (!detached) damage.mRuntime.InheritCastOwner(parent);
             foreach (var input in inputs.DynamicVariableDic) damage.SetDynamicValue(input.Key, input.Value);
@@ -885,13 +944,13 @@ namespace SoftKitty
         private void PrepareCastSnapshot(SkillAttributeSnapshot snapshot)
         {
             if (!impactHost) mRuntime.CasterSnapshot = snapshot ?? projectileAttributes;
-            mRuntime.EnsureCasterSnapshot(GetDealerEntity());
+            if (!mRuntime.RootState.isHitReaction) mRuntime.EnsureCasterSnapshot(GetDealerEntity());
         }
 
         private void RunCastActions(int _hash, System.Action<int, Entity, float, float> onSettled = null, SkillDamageReport.Cast replay = null, IReadOnlyList<Entity> targets = null, SkillCastTrace trace = null)
         {
             mRuntime.Hash = _hash;
-            if (impactHost)
+            if (impactHost && !derivedEntry)
             {
                 if (mRuntime.socketMotions == null && mGraph.RootSet.Actions.Exists(node => node.socketBake?.enabled == true))
                     mRuntime.socketMotions = new Dictionary<ulong, SkillSocketBake.Playback>();
@@ -902,6 +961,7 @@ namespace SoftKitty
             bool released = projectileLaunched && ProjectileMode != ProjectileModes.Disable;
             var owner = released ? null : GetDealerEntity();
             var cast = mRuntime.ForCast(owner, mRuntime.CasterSnapshot);
+            cast.sourceGraphInstanceId = gameObject.GetInstanceID();
             cast.projectileContact = released;
             cast.trace = trace;
             if (mGraph.RootSet.Actions.Exists(node => node.socketBake?.enabled == true))
@@ -914,6 +974,13 @@ namespace SoftKitty
                 cast.castProjectileHits = new HashSet<ulong>();
             cast.onDamageSettled = onSettled;
             cast.replay = replay;
+            if (PassiveSkillRunner.HasActivePassives && !released && owner != null && !(mGraph is HitReactionGraph) &&
+                !(mGraph is PassiveSkillGraph) && !mRuntime.RootState.isPassiveDerivedCast)
+            {
+                cast.passiveContext.SetSource(mGraph);
+                using var scope = CombatPassiveEventBus.Enter(cast);
+                CombatPassiveEventBus.NotifySkillCast(owner, targets?.Count > 0 ? targets[0] : GetTargetEntity(), mGraph, cast.sourceCastVersion);
+            }
             currentRootInstance.RunActions(this, cast);
         }
         /// <summary>

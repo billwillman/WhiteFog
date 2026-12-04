@@ -10,6 +10,7 @@ public sealed class SkillPreviewTrial : MonoBehaviour
     public static void Begin(EntityComponent hero)
     {
         if (!hero.TryGetComponent<SkillPreviewTrial>(out _)) hero.gameObject.AddComponent<SkillPreviewTrial>();
+        HitReactionRunner.ClearAll();
         CombatRandom.BeginBattle(CombatRandom.Seed);
         GameManager.EntityManagerData.RuntimeInit();
         GameManager.SetPlayerInstance(hero);
@@ -43,6 +44,7 @@ public sealed class SkillPreviewTrial : MonoBehaviour
         }
         trial.spawned.Clear();
         SkillPlayback.TemporaryObjectCreated += trial.Track;
+        HitReactionRunner.ClearAll();
         CombatRandom.BeginBattle(CombatRandom.Seed);
         bool shared = friendlyTemplate == enemyTemplate;
         ResetActor(hero, friendlyTemplate, shared);
@@ -83,6 +85,7 @@ public sealed class SkillPreviewTrial : MonoBehaviour
 #if UNITY_EDITOR
         SkillPlayback.TemporaryObjectCreated -= Track;
 #endif
+        HitReactionRunner.ClearAll();
         Time.maximumDeltaTime = previousMaximumDelta;
     }
 }

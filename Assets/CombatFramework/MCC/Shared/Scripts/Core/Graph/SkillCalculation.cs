@@ -156,7 +156,8 @@ namespace SoftKitty
             var context = source;
             context.InvolvedEntityDic = new Dictionary<string, ulong>(source.InvolvedEntityDic);
             context.SetInvolvedEntity("Dealer", caster);
-            context.SetInvolvedEntity("Target", target);
+            if (target != null || context.PassiveTargetSnapshot == null || !context.HasEntityBinding("Target"))
+                context.SetInvolvedEntity("Target", target);
             context.DynamicVariableDic = new Dictionary<string, float>(source.DynamicVariableDic);
             context.DynamicVariableDic["skill.level"] = level;
             ValidateFlow();

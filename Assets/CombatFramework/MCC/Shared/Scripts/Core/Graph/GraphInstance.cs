@@ -59,7 +59,12 @@ namespace SoftKitty
         {
             try
             {
-                yield return new WaitForSeconds(_delay);
+                ulong owner = _runtime.TimingOwnerId;
+                double start = Time.timeAsDouble;
+                double lag = UnitHitLagDriver.AccumulatedDelay(owner);
+                yield return ActionWait(_runtime, _delay);
+                // The native wait preserves its frame boundary. A lag that began during it can only postpone release.
+                while (NeedsLagCompensation(owner, start, _delay, lag) && !_runtime.CastInterrupted) yield return null;
                 if (_interval < 0.01F) _interval = 0.01F;
                 uint ordinal = 0;
                 for (int i = 0; i < _count; i++)
@@ -69,12 +74,30 @@ namespace SoftKitty
                     {
                         if (_runtime.CastInterrupted) yield break;
                         currentRootInstance.ExecuteAction(_node, _runtime.ForRelease(_node.Uid, ordinal++));
-                        yield return new WaitForSeconds(_interval);
+                        start = Time.timeAsDouble;
+                        lag = UnitHitLagDriver.AccumulatedDelay(owner);
+                        yield return ActionWait(_runtime, _interval);
+                        while (NeedsLagCompensation(owner, start, _interval, lag) && !_runtime.CastInterrupted) yield return null;
                         _timer += _interval;
                     }
                 }
             }
             finally { onComplete?.Invoke(); }
+        }
+
+        private static object ActionWait(GraphRuntimeState state, float seconds) => state.RootState.isHitReaction
+            ? (object)WaitForReaction(state.ReactionOwnerId, state.ReactionRunId, seconds) : new WaitForSeconds(seconds);
+
+        private static IEnumerator WaitForReaction(ulong owner, ulong run, float seconds)
+        {
+            double until = Time.timeAsDouble + Mathf.Max(0f, seconds);
+            do { yield return null; } while (!HitReactionRunner.IsReactionInterrupted(owner, run) && Time.timeAsDouble < until);
+        }
+
+        private static bool NeedsLagCompensation(ulong owner, double started, float duration, double initialLag)
+        {
+            double lost = UnitHitLagDriver.AccumulatedDelay(owner) - initialLag;
+            return lost > 0d && Time.timeAsDouble - started - lost < duration;
         }
 
         public void StartActionCoroutine(float _delay, int _count, float _keepTime, float _interval, NodeBase _node, GraphRuntimeState _runtime, System.Action onComplete = null)
@@ -85,14 +108,26 @@ namespace SoftKitty
         }
         protected SkillPlayback impactHost;
 
-        internal static void RunOnProjectileHit(GraphObject skill, PortSetting output, GraphRuntimeState state, GameObject projectileHost,
-            Vector3 point, Entity source, Entity target)
+        internal static void RunOnProjectileHit(GraphObject skill, Action parent, GraphRuntimeState state, GameObject projectileHost,
+            Vector3 point, Entity source, Entity target, bool formulaContactOnly)
         {
-            if (output == null || output.connectedNodes.Count == 0) return;
+            var output = parent.outputPort[0];
+            bool formula = parent.ClassName == "FormulaImpact";
+            bool Accept(NodeBase next)
+            {
+                if (state.projectileHit != null && next is Action action && action.projectileHitNumber > 0 &&
+                    action.projectileHitNumber != state.contactNumber) return false;
+                if (next is TriggerHitReactionAction reaction)
+                    return formula == formulaContactOnly && reaction.MatchesContact(parent, state.projectileHit != null);
+                return !formulaContactOnly;
+            }
+            if (!output.connectedNodes.Exists(Accept)) return;
             // The port belongs to the graph compiled at launch, even if the asset has since been edited.
             var root = output.connectedNodes[0].RuntimeRoot;
             var go = new GameObject(skill.name + " · 命中");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, projectileHost.scene);
+            HitReactionGraphReference.Retain(go, state.ReactionGraphAddress);
+            PassiveGraphReference.Retain(go, state.passiveGraphAddress);
             go.transform.position = point;
             var instance = go.AddComponent<GraphInstance>();
             instance.mGraph = skill;
@@ -109,9 +144,32 @@ namespace SoftKitty
             instance.inited = true;
             foreach (var next in output.connectedNodes)
             {
-                if (state.projectileHit != null && next is Action action && action.projectileHitNumber > 0 &&
-                    action.projectileHitNumber != state.projectileHit.Number) continue;
-                next.Run(instance, state);
+                if (!Accept(next)) continue;
+                if (next is TriggerHitReactionAction reaction) reaction.Contact(state, formula);
+                else next.Run(instance, state);
+            }
+        }
+
+        internal void RunWallContact(PortSetting output, GraphRuntimeState wallState)
+        {
+            if (!(mGraph is HitReactionGraph graph) || wallState.CastInterrupted) return;
+            if (!graph.entry.overrideDuration)
+                HitReactionRunner.ExtendActiveReactionDuration(wallState.ReactionOwnerId, wallState.ReactionRunId,
+                    graph.DurationFrom(output, true, true));
+            foreach (var next in output.connectedNodes) RunBranch(next, wallState);
+
+            void RunBranch(NodeBase next, GraphRuntimeState state)
+            {
+                if (state.CastInterrupted) return;
+                if (next is Branch branch)
+                {
+                    int port = branch.AllConditionMatch(state) ? 0 : 1;
+                    foreach (var child in branch.outputPort[port].connectedNodes) RunBranch(child, state);
+                    return;
+                }
+                state.includeWallMotionDuration = !graph.entry.overrideDuration && next is Action action &&
+                    action.includeInReactionDuration && graph.TargetsVictim(action);
+                next.Run(this, state);
             }
         }
 

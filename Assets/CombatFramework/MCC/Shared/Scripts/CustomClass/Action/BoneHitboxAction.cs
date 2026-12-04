@@ -85,7 +85,7 @@ namespace SoftKitty
             uint ordinal = 0;
             host.ScheduleReleases(state, source, WaitTime, FormulaImpactAction.SegmentCount(this), Interval, () =>
             {
-                if (owner.Value?.CastInterruptionVersion != version) return;
+                if (!state.detachedDerived && !state.RootState.isHitReaction && owner.Value?.CastInterruptionVersion != version) return;
                 var release = state.ForRelease(Uid, ordinal++);
                 if (ConditionsMet(ref release)) Execute(release);
             });
@@ -109,6 +109,8 @@ namespace SoftKitty
             var host = SkillPlayback.On(instance);
             var notify = ProjectileAction.ContactHandler(this, instance.mGraph, host, state, caster.mData, null, true);
             if (notify == null) return;
+            ulong casterId = caster.mData.RuntimeId;
+            int boxId = box ? box.GetInstanceID() : 0;
             uint version = caster.mData.CastInterruptionVersion;
             var hit = new HashSet<ulong>();
             var query = new SkillProjectile.HitQuery(null, caster.mData, null, caster.gameObject.scene.GetPhysicsScene(), hit, enemiesOnly: true);
@@ -121,7 +123,7 @@ namespace SoftKitty
                     state.castProjectileHits?.Add(actor.mData.RuntimeId);
                     notify(actor.mData, Vector3.Lerp(start, end, along));
                     if ((boneHitbox.limit > 0 && hit.Count >= boneHitbox.limit) || state.CastInterrupted ||
-                        (!baked && !box) || !SkillProjectile.IsLive(caster) || caster.mData.CastInterruptionVersion != version) return false;
+                        (!baked && !FindBox(casterId, boxId)) || !IsCurrent(casterId, state, version)) return false;
                     Physics.SyncTransforms();
                 }
                 return true;
@@ -133,9 +135,9 @@ namespace SoftKitty
                     Debug.LogWarning(Uid + " 本次动作没有对应的命中盒轨迹，请重新烘焙。", caster);
                     return;
                 }
-                host.SampleAfterAnimation(BakedWindow(caster, state, version, track, time, Sweep));
+                host.SampleAfterAnimation(BakedWindow(casterId, state, version, track, time, Sweep));
             }
-            else host.SampleAfterAnimation(Window(caster, box, state, version, Sweep));
+            else host.SampleAfterAnimation(Window(casterId, boxId, state, version, Sweep));
         }
 
         private delegate bool SweepBox(Vector3 start, Vector3 end, Quaternion rotation, Vector3 size);
@@ -158,31 +160,32 @@ namespace SoftKitty
             }
         }
 
-        private IEnumerator BakedWindow(EntityComponent caster, GraphRuntimeState state, uint version,
+        private IEnumerator BakedWindow(ulong casterId, GraphRuntimeState state, uint version,
             SkillSocketBake.Track track, float start, SweepBox sweep)
         {
+            if (!IsCurrent(casterId, state, version)) yield break;
             float previousSpeed = 1;
-            if (track.useStateClock && !socketBake.Resolve(state, caster, out track, out start, out previousSpeed)) yield break;
-            var root = new RootPose(caster.transform);
+            if (track.useStateClock && !socketBake.Resolve(state, GameManager.FindEntityInstance(casterId), out track, out start, out previousSpeed)) yield break;
+            var root = new RootPose(GameManager.FindEntityInstance(casterId).transform);
             var last = root.World(track.Read(start), root, 0);
             Physics.SyncTransforms();
             if (!sweep(last.position, last.position, last.rotation, last.size)) yield break;
             float elapsed = 0, motionTime = start;
-            while (SkillProjectile.IsLive(caster) && !state.CastInterrupted && caster.mData.CastInterruptionVersion == version)
+            while (IsCurrent(casterId, state, version))
             {
                 yield return null;
-                if (!SkillProjectile.IsLive(caster) || state.CastInterrupted || caster.mData.CastInterruptionVersion != version) yield break;
-                float dt = Time.deltaTime;
+                if (!IsCurrent(casterId, state, version)) yield break;
+                float dt = UnitHitLagDriver.EffectiveDeltaTime(state.TimingOwnerId);
                 if (dt <= 0) continue;
-                var next = new RootPose(caster.transform);
+                var next = new RootPose(GameManager.FindEntityInstance(casterId).transform);
                 float end = Mathf.Min(boneHitbox.seconds, elapsed + dt);
                 float frameEnd = (end - elapsed) / dt;
                 float timeAfterFrame = motionTime + dt;
                 float speed = previousSpeed;
                 var nextTrack = track;
-                if (track.useStateClock && !socketBake.Resolve(state, caster, out nextTrack, out timeAfterFrame, out speed))
+                if (track.useStateClock && !socketBake.Resolve(state, GameManager.FindEntityInstance(casterId), out nextTrack, out timeAfterFrame, out speed))
                 {
-                    Debug.LogWarning(Uid + " 当前 Animator 分支没有可用轨迹。", caster);
+                    Debug.LogWarning(Uid + " 当前 Animator 分支没有可用轨迹。", GameManager.FindEntityInstance(casterId));
                     yield break;
                 }
                 Physics.SyncTransforms();
@@ -252,26 +255,66 @@ namespace SoftKitty
             public Vector3 position, scale;
             public Quaternion rotation;
             public float reach;
+            public int jointId;
         }
 
         // Sample local joint rotations. The centre of an offset blade follows an arc even if the collider's own centre is zero.
-        private static void Capture(Transform[] joints, JointPose[] frame, BoxCollider box)
+        private static bool IsCurrent(ulong id, GraphRuntimeState state, uint version)
         {
-            var center = box.transform.TransformPoint(box.center);
-            float halfDiagonal = Vector3.Scale(box.size, box.transform.lossyScale).magnitude * .5f;
-            for (int i = 0; i < joints.Length; i++)
+            var caster = GameManager.FindEntityInstance(id);
+            return SkillProjectile.IsLive(caster) && !state.CastInterrupted &&
+                (state.detachedDerived || state.RootState.isHitReaction || caster.mData.CastInterruptionVersion == version);
+        }
+
+        private static BoxCollider FindBox(ulong id, int boxId)
+        {
+            var caster = GameManager.FindEntityInstance(id);
+            if (caster)
+                foreach (var box in caster.GetComponentsInChildren<BoxCollider>())
+                    if (box.GetInstanceID() == boxId) return box;
+            return null;
+        }
+
+        private static int JointCount(ulong id, int boxId)
+        {
+            var box = FindBox(id, boxId);
+            if (!box) return 0;
+            var root = GameManager.FindEntityInstance(id).transform;
+            int count = 0;
+            for (var joint = box.transform; joint; joint = joint.parent)
             {
-                Transform joint = joints[i];
+                count++;
+                if (joint == root) return count;
+            }
+            return 0;
+        }
+
+        private static bool Capture(ulong id, int boxId, JointPose[] frame, JointPose[] previous,
+            out Vector3 localCenter, out Vector3 localSize)
+        {
+            localCenter = localSize = default;
+            var box = FindBox(id, boxId);
+            if (!box) return false;
+            localCenter = box.center;
+            localSize = box.size;
+            var center = box.transform.TransformPoint(localCenter);
+            float halfDiagonal = Vector3.Scale(localSize, box.transform.lossyScale).magnitude * .5f;
+            var joint = box.transform;
+            for (int i = frame.Length - 1; i >= 0; --i, joint = joint.parent)
+            {
+                if (!joint || (previous != null && previous[i].jointId != joint.GetInstanceID())) return false;
                 frame[i] = new JointPose {
                     position = i == 0 ? joint.position : joint.localPosition,
                     rotation = i == 0 ? joint.rotation : joint.localRotation,
                     scale = i == 0 ? joint.lossyScale : joint.localScale,
+                    jointId = joint.GetInstanceID(),
                     reach = Vector3.Distance(joint.position, center) + halfDiagonal
                 };
             }
+            return true;
         }
 
-        private static void Sample(JointPose[] previous, JointPose[] current, float t, BoxCollider box,
+        private static void Sample(JointPose[] previous, JointPose[] current, float t, Vector3 localCenter, Vector3 localSize,
             out Vector3 center, out Vector3 size, out Quaternion rotation)
         {
             Matrix4x4 pose = Matrix4x4.identity;
@@ -284,47 +327,40 @@ namespace SoftKitty
                 rotation *= turn;
                 pose *= Matrix4x4.TRS(Vector3.Lerp(from.position, to.position, t), turn, Vector3.Lerp(from.scale, to.scale, t));
             }
-            center = pose.MultiplyPoint3x4(box.center);
+            center = pose.MultiplyPoint3x4(localCenter);
             var scale = pose.lossyScale;
-            size = Vector3.Scale(box.size, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
+            size = Vector3.Scale(localSize, new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z)));
         }
 
-        private IEnumerator Window(EntityComponent caster, BoxCollider box, GraphRuntimeState state, uint version, SweepBox sweep)
+        private IEnumerator Window(ulong casterId, int boxId, GraphRuntimeState state, uint version, SweepBox sweep)
         {
-            var chain = new Stack<Transform>();
-            for (var joint = box.transform; joint; joint = joint.parent)
-            {
-                chain.Push(joint);
-                if (joint == caster.transform) break;
-            }
-            var joints = chain.ToArray();
-            var previous = new JointPose[joints.Length];
-            var current = new JointPose[joints.Length];
-            Capture(joints, previous, box);
+            int count = JointCount(casterId, boxId);
+            if (count == 0) yield break;
+            var previous = new JointPose[count];
+            var current = new JointPose[count];
+            if (!Capture(casterId, boxId, previous, null, out _, out _)) yield break;
             float remaining = boneHitbox.seconds;
             float fraction = 1;
-            while (box && box.gameObject.activeInHierarchy && SkillProjectile.IsLive(caster) && caster.mData.CastInterruptionVersion == version && !state.CastInterrupted)
+            while (IsCurrent(casterId, state, version))
             {
-                for (int j = 1; j < joints.Length; j++)
-                    if (!joints[j] || joints[j].parent != joints[j - 1]) yield break;
-                Capture(joints, current, box);
-                Sample(previous, current, 0, box, out var start, out var size, out _);
+                if (!Capture(casterId, boxId, current, previous, out var localCenter, out var localSize)) yield break;
+                Sample(previous, current, 0, localCenter, localSize, out var start, out var size, out _);
                 float travel = 0;
-                for (int j = 0; j < joints.Length; j++)
+                for (int j = 0; j < count; j++)
                     travel += Quaternion.Angle(previous[j].rotation, current[j].rotation) * Mathf.Deg2Rad * Mathf.Max(previous[j].reach, current[j].reach);
                 float spacing = Mathf.Max(.001f, Mathf.Min(size.x, size.y, size.z) * .25f);
                 int steps = Mathf.Clamp(Mathf.CeilToInt(fraction * travel / spacing), 1, 512);
                 Physics.SyncTransforms();
                 for (int i = 1; i <= steps; i++)
                 {
-                    Sample(previous, current, fraction * i / steps, box, out var end, out size, out var rotation);
+                    Sample(previous, current, fraction * i / steps, localCenter, localSize, out var end, out size, out var rotation);
                     if (!sweep(start, end, rotation, size)) yield break;
                     start = end;
                 }
                 if (remaining <= 0) yield break;
                 (previous, current) = (current, previous);
                 yield return null;
-                float dt = Time.deltaTime;
+                float dt = UnitHitLagDriver.EffectiveDeltaTime(state.TimingOwnerId);
                 fraction = dt > 0 ? Mathf.Min(1f, remaining / dt) : 0;
                 remaining -= dt;
             }

@@ -47,8 +47,16 @@ namespace SoftKitty
             {
                 if (x.target is not DropdownField) return;
                 m_data.ClassName = x.newValue;
-                DeleteAllCustomPort(m_data, 1);
+                DeleteAllCustomPort(m_data, mainDataObject is PassiveSkillGraph ? 0 : 1);
                 m_data.ResetInputPortSetting();
+                if (mainDataObject is PassiveSkillGraph passive)
+                {
+                    SkillWorkbench.InitializePassiveInputs(passive, m_data);
+                    EditorUtility.SetDirty(passive);
+                    MasterGraphWindow.ReloadGraph(passive);
+                    return;
+                }
+                if (mainDataObject is HitReactionGraph) SkillWorkbench.SetReactionHandlerDefault(m_data);
                 LoadClassInterface(m_data, "Handler", 0);
             });
             baseSettings.Q<DropdownField>("StateType").choices.Clear();
@@ -80,6 +88,15 @@ namespace SoftKitty
                 }
             });
             extensionContainer.Add(baseSettings);
+            if (mainDataObject is PassiveSkillGraph && m_data.ClassName is "TriggerSkill" or "PassiveConditionAsset" or "AttributeValue")
+                extensionContainer.Add(new IMGUIContainer(() => SkillWorkbench.DrawPassiveHandler(mainDataObject, m_data, write =>
+                {
+                    Undo.RegisterCompleteObjectUndo(mainDataObject, "编辑被动条件");
+                    write();
+                    mainDataObject.InvalidateCompiledGraph();
+                    EditorUtility.SetDirty(mainDataObject);
+                    if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
+                })));
             FormatStateType();
 
             m_data.ResetInputPortSetting();

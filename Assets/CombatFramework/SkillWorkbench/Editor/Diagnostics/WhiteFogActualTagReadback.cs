@@ -40,7 +40,7 @@ internal static class WhiteFogActualTagReadback {
     }
     static void Select(string name) {
         chosen=name;
-        typeof(SkillWorkbench).GetField("page",Flags).SetValue(window,6);
+        typeof(SkillWorkbench).GetField("page",Flags).SetValue(window,SoftKitty.SkillWorkbench.TagPage);
         typeof(SkillWorkbench).GetMethod("SelectTag",Flags).Invoke(window,new object[]{GameplayTagData.Shared.Definitions.Single(x=>x.Name==name)});
         window.Repaint();shot=0;waiting=true;next=EditorApplication.timeSinceStartup+1;
     }

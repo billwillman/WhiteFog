@@ -84,7 +84,7 @@ namespace SoftKitty
                     else
                     {
                         var entity = owner.GetEntity(state);
-                        if (entity == null && state.CasterSnapshot?.IsSource(null, owner) != true)
+                        if (entity == null && !state.RootState.isHitReaction && !state.HasSnapshotFor(null, owner))
                             throw new InvalidOperationException("无法读取实体属性 " + key);
                         value = state.ReadAttribute(entity, owner, variable.AttributeKey);
                     }

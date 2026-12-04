@@ -408,14 +408,31 @@ const leisureRules=(()=>{
     requireState(gains.length,'暂无成熟的灵草。');
     return gains.join('；');
   }
+  function reclaimShortage(player,bed){
+    if(!Number.isInteger(bed)||!Object.hasOwn(reclamation,bed)||plotOpen(player,bed))return '';
+    const entry=reclamation[bed],{garden,fishing}=player.leisure,missing=[];
+    const haveCoins=garden.bistro?.coins??0;
+    if(haveCoins<entry.coins)missing.push('丹坊灵钱差 '+(entry.coins-haveCoins)+'（现有 '+haveCoins+'/'+entry.coins+'）');
+    for(const [key,need] of Object.entries(entry.cost??{})){
+      const have=player[key]??0;
+      if(have<need)missing.push(trainingRules.rewardName(key)+'差 '+(need-have)+'（现有 '+have+'/'+need+'）');
+    }
+    if(entry.fish){
+      const haveFish=fishCount(fishing,entry.fish.ids),needFish=entry.fish.amount;
+      const grade=fishGrades[fish[entry.fish.ids[0]].quality]+'灵鱼';
+      const names=entry.fish.ids.map(id=>fish[id].name).join('／');
+      if(haveFish<needFish)missing.push(grade+'差 '+(needFish-haveFish)+' 尾（现有 '+haveFish+'/'+needFish+'，需'+names+'）');
+    }
+    if(!missing.length)return '';
+    return '暂无法开垦第 '+(bed+1)+' 畦：'+missing.join('、')+' · 可通过'+entry.source+'获取';
+  }
   function canReclaim(player,bed){
-    const entry=reclamation[bed],{garden,fishing}=player.leisure;
-    return Number.isInteger(bed)&&!!entry&&!plotOpen(player,bed)&&garden.bistro.coins>=entry.coins&&
-      canPay(player,entry.cost??{})&&(!entry.fish||fishCount(fishing,entry.fish.ids)>=entry.fish.amount);
+    return Number.isInteger(bed)&&!!reclamation[bed]&&!plotOpen(player,bed)&&reclaimShortage(player,bed)==='';
   }
   function reclaimPlot(garden,{bed},_now,player){
     requireState(Number.isInteger(bed)&&Object.hasOwn(reclamation,bed)&&!plotOpen(player,bed),'这畦灵田已开放。');
-    requireState(canReclaim(player,bed),'开垦所需材料不足。');
+    const shortage=reclaimShortage(player,bed);
+    requireState(!shortage,shortage);
     const {coins,cost,fish}=reclamation[bed];
     garden.bistro.coins-=coins;
     spend(player,cost??{});
@@ -464,7 +481,10 @@ const leisureRules=(()=>{
     }
     b.menu=[...new Set((Array.isArray(b.menu)?b.menu:['clear','silverPill','guard']).filter(id=>Object.hasOwn(recipes,id)))];
     b.selfLock??={};
+    if(!sellable(garden,b.featured))b.featured=b.menu.find(id=>sellable(garden,id))??'';
+    delete b.lastFire;
     b.jobs??=[];
+    for(const job of b.jobs)if(job)delete job.tended;
     b.guests??=[];
     b.serving??=null;
     b.pendingOrbs??={};
@@ -492,12 +512,14 @@ const leisureRules=(()=>{
   function startBrew(garden,fishing,id,slot,now){
     const b=garden.bistro,pill=recipes[id],level=activeStaff(b,'chef');
     const chef=staff.chef[level-1],furnace=furnaces[b.furnaceLevel-1];
+    const mastery=garden.mastery?.[id]??0;
+    const masteryDouble=Math.min(.20,mastery*.02);
     garden.herbs[pill.herb]--;
     if(pill.fish)spendFish(fishing,1,pill.fish);
     const premium=!!pill.optionalFish&&fishCount(fishing,pill.optionalFish)>0;
     if(premium)spendFish(fishing,1,pill.optionalFish);
     b.jobs[slot]={recipe:id,start:now,end:now+Math.ceil(pill.seconds*1000/(chef.speed*furnace.speed)),
-      staff:level,doubleRate:chef.double+furnace.double,premium,tended:false};
+      staff:level,doubleRate:Math.min(.85,chef.double+furnace.double+masteryDouble),premium};
   }
   function finishBrew(garden,slot,now){
     const b=garden.bistro,job=b.jobs[slot],id=job.recipe,amount=Math.random()<job.doubleRate?2:1;
@@ -520,8 +542,9 @@ const leisureRules=(()=>{
   function serve(garden,table,level,now,player){
     const b=garden.bistro,guest=b.guests[table],id=guest.recipe,pill=recipes[id];
     const premium=takePill(garden,id),waiter=staff.waiter[level-1];
-    const coins=Math.round((premium?240:pill.coins)*waiter.pay*(b.level===4?1.25:1));
-    const exp=premium?18:pill.exp;
+    const isFeatured=b.featured===id;
+    const coins=Math.round((premium?240:pill.coins)*waiter.pay*(b.level===4?1.25:1)*(isFeatured?1.2:1));
+    const exp=(premium?18:pill.exp)+(isFeatured?1:0);
     useStaffEnergy(b,'waiter',level);
     b.coins+=coins;
     b.exp+=exp;
@@ -557,7 +580,8 @@ const leisureRules=(()=>{
       let available=preferred.filter(kind=>!seatedKinds.has(kind));
       if(!available.length)available=Object.keys(visitors).filter(kind=>!seatedKinds.has(kind));
       const kind=available[Math.floor(Math.random()*available.length)];
-      const recipe=visitors[kind].orders.find(id=>options.includes(id))??options[0];
+      const recipe=b.featured&&options.includes(b.featured)&&Math.random()<.45?b.featured:
+        visitors[kind].orders.find(id=>options.includes(id))??options[0];
       b.guests[table]={kind,recipe,enteredAt:now,arriveAt:now+950,patienceAt:now+(readyOptions.length?30000:42000)};
       seatedKinds.add(kind);
     }
@@ -674,26 +698,6 @@ const leisureRules=(()=>{
     startBrew(garden,fishing,recipe,slot,now);
     return '开炉：'+recipes[recipe].name;
   }
-  function fireCursor(job,now){
-    const phase=Math.max(0,now-job.start)%1150/1150;
-    return 1-Math.abs(2*phase-1);
-  }
-  function tendFire(garden,{slot,start,cursor},now){
-    const b=garden.bistro,job=Number.isInteger(slot)?b.jobs[slot]:null;
-    requireState(job&&job.start===start&&job.end>now&&!job.tended,'这炉丹已控火或已炼成。');
-    const aim=Number.isFinite(cursor)?Math.max(0,Math.min(1,cursor)):fireCursor(job,now);
-    const gold=aim>=.36&&aim<=.64,warm=aim>=.18&&aim<=.82;
-    const remaining=job.end-now;
-    const advance=gold?Math.max(4500,remaining*.6):warm?Math.max(3000,remaining*.4):1500;
-    job.end=Math.max(now,job.end-Math.ceil(advance));
-    job.tended=true;
-    if(gold)b.exp++;
-    job.doubleRate+=gold?.55:warm?.20:0;
-    const message=gold?'★ 丹火纯青！· 双倍出丹率 +55% · 声望 +1':
-      warm?'温火催丹 · 双倍出丹率 +20%':'火急气躁 · 火猛了些，稳住心神！';
-    b.lastFire={slot,at:now,gold,message};
-    return message;
-  }
   function serveGuest(garden,{table},now,player){
     const b=garden.bistro,guest=Number.isInteger(table)?b.guests[table]:null;
     requireState(guest&&guest.servedAt==null&&guest.arriveAt<=now,'请等客人入座。');
@@ -701,6 +705,30 @@ const leisureRules=(()=>{
     const level=b.serving?.table===table?b.serving.staff:activeStaff(b,'waiter');
     if(b.serving?.table===table)b.serving=null;
     return serve(garden,table,level,now,player);
+  }
+  function readyTables(garden,now){
+    const stock={...garden.pills},tables=[];
+    for(const [table,guest] of garden.bistro.guests.entries()){
+      if(guest&&guest.servedAt==null&&guest.arriveAt<=now&&sellable(garden,guest.recipe)&&stock[guest.recipe]>0){
+        tables.push(table);
+        stock[guest.recipe]--;
+      }
+    }
+    return tables;
+  }
+  function serveAllGuests(garden,_pick,now,player){
+    const tables=readyTables(garden,now),tips={};
+    requireState(tables.length,'堂前暂无可奉丹的客人。');
+    let totalCoins=0,totalExp=0;
+    for(const table of tables){
+      serveGuest(garden,{table},now,player);
+      const guest=garden.bistro.guests[table];
+      totalCoins+=guest.coins;
+      totalExp+=guest.exp;
+      for(const [key,n] of Object.entries(guest.tips))tips[key]=(tips[key]??0)+n;
+    }
+    const tipStr=tipText(tips);
+    return '堂前奉丹 '+tables.length+' 席 · 共得 +'+totalCoins+' 灵钱 · +'+totalExp+' 声望'+(tipStr?' · '+tipStr:'');
   }
   function upgradeBistro(garden){
     const b=garden.bistro,next=bistroLevels[b.level];
@@ -759,7 +787,16 @@ const leisureRules=(()=>{
       if(b.guests[b.serving?.table]?.recipe===recipe)b.serving=null;
       b.guests=b.guests.map(guest=>guest?.recipe===recipe&&guest.servedAt==null?null:guest);
     }
+    if(!sellable(garden,b.featured))b.featured=b.menu.find(id=>sellable(garden,id))??'';
     return recipes[recipe].name+(lock?(b.selfLock[recipe]?'已自留':'已解除自留'):(b.menu.includes(recipe)?'已上架':'已下架'));
+  }
+  function setFeatured(garden,{recipe}){
+    requireState(readyRecipe(garden,recipe),'这张丹方尚未解锁。');
+    const b=garden.bistro;
+    if(!b.menu.includes(recipe))b.menu.push(recipe);
+    b.selfLock[recipe]=false;
+    b.featured=recipe;
+    return '今日招牌已定为「'+recipes[recipe].name+'」（食客偏爱 · 赏银 +20% · 声望 +1）';
   }
   function takeBistroOrbs(player){
     const b=player.leisure.garden.bistro,pending=b.pendingOrbs;
@@ -884,9 +921,10 @@ const leisureRules=(()=>{
     plant:['garden',plant],plantAll:['garden',plantAll],waterPlot:['garden',waterPlot],harvest:['garden',harvest],harvestAll:['garden',harvestAll],
     reclaimPlot:['garden',reclaimPlot],breedSeed:['garden',breedSeed],brew:['garden',brew],prepare:['garden',prepare],consume:['garden',prepare],
     bistroTick:['garden',(_garden,_pick,now,player)=>settleBistro(player,now,{live:true})],
-    tendFire:['garden',tendFire],serveGuest:['garden',serveGuest],upgradeBistro:['garden',upgradeBistro],
+    serveGuest:['garden',serveGuest],serveAll:['garden',serveAllGuests],upgradeBistro:['garden',upgradeBistro],
     upgradeFurnace:['garden',upgradeFurnace],hireStaff:['garden',hireStaff],refillStaff:['garden',refillStaff],
     toggleMenu:['garden',changeMenu],toggleSelfLock:['garden',(garden,pick,now,player)=>changeMenu(garden,pick,now,player,true)],
+    setFeatured:['garden',setFeatured],
     dismissBistroReport:['garden',garden=>{garden.bistro.offlineReport='';return '';}],
     digVein:['seeking',digVein],refillSeeking:['seeking',refillSeeking],readStory:['seeking',readStory]
   };
@@ -896,11 +934,11 @@ const leisureRules=(()=>{
     const gates=unlocks(state,index,clears,tasks);
     requireState(gates[key]||(pick.action==='deliverBounty'&&gates.garden),locations[key].locked);
     sanitize(state,now,{openBistro:pick.action==='bistroTick'});
-    if(!['bistroTick','tendFire','deliverBounty','reclaimPlot'].includes(pick.action))settleBistro(state,now);
+    if(!['bistroTick','deliverBounty','reclaimPlot'].includes(pick.action))settleBistro(state,now);
     return action(state.leisure[key],pick,now,state);
   }
   return {locations,baits,spots,fish,herbs,recipes,landmarks,trail,relics,seekingEnergy,seekingLimit,initial,unlocks,apply,hasSpot,hasBait,readyRecipe,
     sanitize,fishBonus,fishCount,fishImage,fishGrades,qteCursor,canCast,effectText,spotComplete,plotOpen,reclamation,
-    canPay,canReclaim,growthDuration,qteProfile,fishSize,trapStock,seedRecipes,canBreed,addSeeds,bistroLevels,furnaces,staff,visitors,layoutFor,canBrew,sellable,tipText,
-    settleBistro,bistroNeedsTick,takeBistroOrbs,fireCursor,commonFish};
+    canPay,canReclaim,reclaimShortage,growthDuration,qteProfile,fishSize,trapStock,seedRecipes,canBreed,addSeeds,bistroLevels,furnaces,staff,visitors,layoutFor,canBrew,sellable,tipText,
+    settleBistro,bistroNeedsTick,takeBistroOrbs,activeStaff,readyTables,commonFish};
 })();

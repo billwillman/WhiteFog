@@ -84,6 +84,8 @@ const firstChapter=(()=>{
   function save(){if(!isolated)try{localStorage.setItem(storeKey,JSON.stringify({progress,line,ferryLine,sceneLine,firstClears}));}catch(_){}}
   const dialogue=createDialogue($('dialogue'),$('dialogue-template'),art.portraits,art.portraitsExtra);
   trainingRules.addHerbBeastEncounter(battleParties);
+  trainingRules.ensureTowerEncounters(battleParties);
+  trainingRules.ensureDutyEncounters(battleParties);
   const battle=makeBattleEntry(assets.battle,(snapshot,trial)=>training.recordTrial({
     label:snapshot.baseline?'初始对照':'当前修行',attack:snapshot.attack,...trial
   }),destination=>returnFromBattle(null,destination));
@@ -95,8 +97,11 @@ const firstChapter=(()=>{
     trainingRules.sanitize(previewTraining,now);
     const leisure=action==='leisure'?leisureRules.apply(previewTraining,pick,progress,firstClears,tasks,now):undefined;
     const leisureReceipt=leisure?.text??leisure;
-    const workshopReceipt=action&&action!=='leisure'?trainingRules.change(previewTraining,action,pick,now):undefined;
-    return {...previewTraining,workshopReceipt,leisureReceipt,excavation:pick?.action==='digVein'?leisure:undefined,
+    let workshopReceipt,activityReceipt;
+    if(action==='finishActivity')activityReceipt=trainingRules.finishActivity(previewTraining,pick,now);
+    else if(action==='claimActivity')activityReceipt=trainingRules.claimActivity(previewTraining,pick,now);
+    else if(action&&action!=='leisure')workshopReceipt=trainingRules.change(previewTraining,action,pick,now);
+    return {...previewTraining,workshopReceipt,activityReceipt,leisureReceipt,excavation:pick?.action==='digVein'?leisure:undefined,
       martial:{orbs:trainingRules.unlocks(previewTraining).practice&&!previewTraining.breath?1:0}};
   }
   const mapMenu=$('map-menu');
@@ -140,7 +145,8 @@ const firstChapter=(()=>{
       button.setAttribute('aria-disabled',String(locked));
     }
     mapMenu.querySelector('[data-note="同行"] span').textContent=s.claimed.includes('innerEntered')?'宗门':'同行';
-    mapMenu.querySelector('[data-note="历练"]').classList.toggle('has-reward',activityCards(s).some(entry=>
+    const meritReady=trainingRules.meritReady(s);
+    mapMenu.querySelector('[data-note="历练"]').classList.toggle('has-reward',meritReady||Boolean(trainingRules.nextTowerMilestone(s).ready)||activityCards(s).some(entry=>
       (entry.group==='duties'||entry.group==='tower')&&entry.state==='pending'));
     const task=tasks[progress],route=trainingRules.gateRoutes[s.gateRoute];
     if(route&&task.routeEncounters)$('task').textContent='5-2 · '+route.battle;
@@ -253,21 +259,24 @@ const firstChapter=(()=>{
   }
   function activityCards(state){
     const practice=trainingRules.unlocks(state).practice;
-    const towerFloors=Object.keys(trainingRules.activities).filter(id=>/^tower\d+$/.test(id));
-    const duties=Object.entries(trainingRules.activities).map(([id,entry])=>{
-      const status=trainingRules.activityStatus(state,id),floor=towerFloors.indexOf(id);
+    const entries=Object.entries(trainingRules.activities);
+    const isTower=([id])=>/^tower\d+$/.test(id);
+    const towerFloors=entries.filter(isTower).sort(([a],[b])=>Number(a.slice(5))-Number(b.slice(5)));
+    const duties=[...entries.filter(entry=>!isTower(entry)),...towerFloors].map(([id,entry])=>{
+      const status=trainingRules.activityStatus(state,id),floorNumber=isTower([id])?Number(id.slice(5)):0;
       const remaining=id==='thunderGlen'?trainingRules.realmRemaining(state):null;
-      const group=entry.group??(floor!==-1?'tower':entry.stage?'duties':'realm');
+      const group=entry.group??(floorNumber?'tower':entry.stage?'duties':'realm');
       return {key:id,group,state:status,title:id==='marrowEscort'?entry.title+' · 第 '+state.escortLevel+' 阶':entry.title,
-        floor:floor!==-1?entry.title.split(' · ').at(-1):null,floorNumber:floor+1,
-        detail:status==='locked'&&remaining===null?entry.requirement:entry.detail,
+        floor:floorNumber?entry.title.split(' · ').at(-1):null,floorNumber,chapterId:trainingRules.towerChapterId(floorNumber),
+        bossKind:floorNumber?trainingRules.towerBossKind(floorNumber):'',
+        detail:status==='locked'&&remaining===null&&group!=='tower'?entry.requirement:entry.detail,
         stamp:remaining!==null?'今日剩余探索：'+remaining+' / 3 次':null,
         requirement:remaining!==null&&status==='locked'?entry.requirement:null,
         reward:trainingRules.rewardItems(id==='marrowEscort'?trainingRules.escortReward(state.escortLevel):
           remaining!==null?trainingRules.realmReward(entry.reward):entry.reward),
         label:status==='locked'?(entry.requirement||'暂未开放').replace(/。$/,''):remaining!==null?(remaining?'进入雷窟（余 '+remaining+'/3 次）':'今日探索已满'):status==='pending'?(group==='tower'?'领取本层奖励':'交差领赏'):
           group==='duties'?'接差并前往':group==='tower'?'挑战本层':'开始挑战',
-        action:status==='pending'?id:null,run:status==='available'?()=>startDuty(id,entry):null};
+        action:status==='pending'?id:null,run:status==='available'?()=>startDuty(id,entry,state):null};
     });
     return [
       {key:'mountainHunt',group:'travel',state:'available',title:'山野历练',
@@ -280,7 +289,27 @@ const firstChapter=(()=>{
       ...duties
     ];
   }
-  function startDuty(id,entry){
+  function startDuty(id,entry,state){
+    if(id==='lampSupply'){
+      const post=trainingRules.lampPosts.find(post=>post.id===state.lampDuty.post);
+      activityBattle(post.encounter,async(won,outcome)=>{
+        if(!won)return '本次护灯未完成，可返回差事重试。';
+        const ratio=outcome?.escortMaxHp>0?outcome.escortHp/outcome.escortMaxHp:0;
+        const saved=await trainingAccess('settleLampSupply',{post:post.id,ratio});
+        updateMap(saved);
+        return saved.workshopReceipt;
+      });
+      return;
+    }
+    if(id==='gatePatrol'){
+      const stance=trainingRules.gateStances.find(stance=>stance.id===state.gateTrial.stance);
+      activityBattle(stance.encounter,async(won,outcome)=>{
+        const saved=await trainingAccess('settleGateTrial',{damage:outcome?.totalDamage??0});
+        updateMap(saved);
+        return saved.workshopReceipt;
+      });
+      return;
+    }
     if(id==='thunderGlen'){
       openBattle(id,()=>battle.show(id,null,{returnLabel:'返回活动'}),false,false,undefined,{panel:'activities'});
       return;
@@ -299,7 +328,8 @@ const firstChapter=(()=>{
         const reward=state.activityReceipt?'首通奖励已入囊 · '+trainingRules.rewardText(state.activityReceipt):'本层首通奖励已登记。';
         const nextId='tower'+(Number(id.slice(5))+1),nextEntry=trainingRules.activities[nextId];
         if(nextEntry&&trainingRules.activityStatus(state,nextId)==='available'){
-          return {reward,nextLabel:'挑战下一层',onNext:()=>startDuty(nextId,nextEntry)};
+          return {reward,nextLabel:'挑战下一层',onNext:()=>startDuty(nextId,nextEntry),
+            autoNextSeconds:3,autoNextKey:'qingyun.tower.autoNext'};
         }
         return reward;
       }
@@ -509,6 +539,7 @@ const firstChapter=(()=>{
   $('task').addEventListener('click',()=>visit(tasks[progress].place));
   $('to-map').addEventListener('click',map);
   function returnFromBattle(event,destination){
+    battle.clearAutoNext();
     if(enteringBattle)return;
     const encounter=$('battle-entry').dataset.encounter,previousPanel=returnPanel;
     if(encounter==='thunderGlen'&&battle.retreatRealm())return;

@@ -72,7 +72,8 @@ namespace SoftKitty
             {
                 if (!obj.isConditionActive(_runtime)) _value = false;
             }
-            ResetRuntime(_runtime);
+            // Passive slots explicitly rearm a latched trigger and keep Every_X_Time counts between events.
+            if (!_runtime.passiveEntryEvaluation) ResetRuntime(_runtime);
             return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _value);
         }
 
@@ -97,8 +98,8 @@ namespace SoftKitty
         public override void Update(GraphRuntimeState _runtime)
         {
             if (SGD_Settings.Instance.DebugLevel >= 3) Debug.Log("<Trigger> Update():" + Uid);
-            foreach (var obj in TriggerConditions) obj.Update(_runtime);
-            foreach (var obj in ResetConditions) obj.Update(_runtime);
+            foreach (var obj in TriggerConditions) obj.UpdateTriggerCondition(_runtime);
+            foreach (var obj in ResetConditions) obj.UpdateTriggerCondition(_runtime);
         }
 
         public override void Init()

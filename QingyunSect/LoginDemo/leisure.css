@@ -127,6 +127,24 @@
 #activities-panel .plot-reclamation .leisure-action{
   margin-top:5px;border-color:#9d6e32;background:linear-gradient(#f5d38b,#d2a055);color:#3e2517
 }
+#activities-panel .plot-reclamation .leisure-action.is-short:not(:disabled){
+  opacity:.72;filter:saturate(.78);cursor:pointer
+}
+#activities-panel .plot-reclamation .leisure-action.is-short:active:not(:disabled){opacity:1}
+.leisure-toast{
+  position:fixed;left:50%;bottom:14%;translate:-50% 0;z-index:40;
+  box-sizing:border-box;width:min(88vw,368px);padding:9px 13px;
+  border:1px solid #e0b56d;border-radius:6px 14px;
+  background:linear-gradient(180deg,#19352ff5,#10231ff8);color:#ffebc2;
+  box-shadow:0 8px 24px #0009,inset 0 0 0 1px #ffdca02e;
+  font:600 12.5px/1.45 system-ui,"Microsoft YaHei",sans-serif;text-align:left;pointer-events:none;
+  animation:leisure-toast-in .2s ease-out both,leisure-toast-out .25s ease-in 2.75s forwards
+}
+@keyframes leisure-toast-in{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes leisure-toast-out{to{opacity:0}}
 .fishing-qte-cursor{
   position:absolute;top:-4px;bottom:-4px;left:var(--qte-pos,0%);width:3px;translate:-50%;
   background:#fff7d6;border-radius:2px;box-shadow:0 0 8px #fff1ac
@@ -203,6 +221,7 @@
   flex-wrap:wrap;align-items:center;gap:3px 8px;padding:5px 8px;border:1px solid #c59b5a;border-radius:4px 10px;
   background:#2a1b15ed;color:#ffe8bd;font:600 11px/1.3 system-ui,sans-serif
 }
+.bistro-featured{color:#ffda91}
 .bistro-report{
   position:absolute;right:4%;top:90px;z-index:5;max-width:76%;padding:3px 7px;border:1px solid #c39656;
   border-radius:4px 10px;background:#fff0cb;color:#543523;font:11px/1.4 system-ui,sans-serif
@@ -220,6 +239,9 @@
 .bistro-stove-badge{
   position:absolute;bottom:0;left:27%;translate:-50% 0;padding:2px 4px;border:1px solid #c79a56;
   border-radius:99px;background:#382016;color:#ffe3ab;font:700 10px/1.2 system-ui,sans-serif;white-space:nowrap
+}
+.bistro-stove-badge.is-brewing{
+  left:50%;bottom:-3px;background:#284337;border-color:#a8b47b;color:#f6edc8;font-variant-numeric:tabular-nums
 }
 .bistro-stove-picker{
   position:absolute;z-index:15;translate:-28% 15px;display:grid;gap:3px;width:max-content;
@@ -261,25 +283,11 @@
 .bistro-order-tag{color:#773c25;font-size:10px}
 .bistro-patience{height:4px;margin:2px 0 0}
 #activities-panel .bistro-stage [hidden]{display:none}
-.bistro-fire-hud{
-  position:absolute;bottom:7px;left:4%;z-index:12;display:grid;gap:3px;width:min(52%,215px);
-  box-sizing:border-box;padding:6px 9px;border:1px solid #c99752;border-radius:6px 12px;
-  background:#301b15ef;color:#ffe5ad;font:11px/1.25 system-ui,sans-serif
+#activities-panel .bistro-hall-bell{
+  position:absolute;bottom:7px;left:4%;z-index:12;min-height:34px;padding:4px 10px;
+  border:1px solid #dfb875;border-radius:99px;background:#314b3e;color:#fff0ce;
+  font:700 12px/1.25 system-ui,sans-serif;pointer-events:auto
 }
-.bistro-fire-labels{display:flex;justify-content:space-between;gap:3px}
-.bistro-fire-labels span:nth-child(2),.bistro-fire-result{color:#ffdb78}
-.bistro-fire-track{
-  position:relative;height:7px;margin:4px 6px;border:1px solid #b88f61;border-radius:99px;
-  background:linear-gradient(90deg,#78382c 18%,#c48048 18% 36%,#ffcf57 36% 64%,#c48048 64% 82%,#78382c 82%)
-}
-.bistro-fire-needle{position:absolute;top:50%;translate:-50% -55%;font-size:14px}
-#activities-panel .bistro-fire-hud button{min-height:27px;padding:2px 5px;font-size:12px;pointer-events:auto}
-.bistro-sparks{position:absolute;inset:50%;z-index:3}
-.bistro-sparks i{
-  position:absolute;width:5px;height:5px;border-radius:50%;background:#fff2a8;box-shadow:0 0 8px 2px #ffb843;
-  transform:rotate(var(--angle));animation:bistro-spark .85s ease-out both
-}
-@keyframes bistro-spark{to{transform:rotate(var(--angle)) translateX(37px);opacity:0}}
 .bistro-pantry{display:grid;gap:4px;margin:6px 0;padding:5px 7px;border:1px solid #c8a971;border-radius:5px 10px;background:#fff4dc}
 .bistro-pantry-heading,.bistro-stock{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;font:11px/1.2 system-ui,sans-serif}
 .bistro-pantry-heading strong{margin-right:auto}
@@ -298,6 +306,7 @@
 .bistro-card h3{font-size:17px}
 .bistro-buttons{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .bistro-recipe-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.bistro-recipe-buttons [data-leisure-action=setFeatured]{grid-column:1/-1}
 #activities-panel .bistro-buttons .leisure-action{min-height:30px;padding-inline:6px;font-size:13px}
 #activities-panel .bistro-buttons .leisure-action[aria-pressed=true]{background:#883821;color:#fff0d5}
 .bistro-staff-portrait{float:right;width:54px;height:68px;object-fit:contain}
@@ -306,7 +315,6 @@
   .fishing-float::before,.fishing-float::after,[data-float] .fishing-rod-fg,.fishing-reveal img,
   .bistro-walking img,.bistro-working img,.bistro-review{animation:none}
   .bistro-waiter,.bistro-guest{transition:none}
-  .bistro-sparks i{animation:none;transform:rotate(var(--angle)) translateX(21px)}
 }
 
 #activities-panel .leisure-detail .leisure-choice{background:#fff9eb;color:#3b2818;border-color:#bfa06b}

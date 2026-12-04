@@ -89,7 +89,7 @@ namespace SoftKitty
             formulaFromBuff = fromBuff;
             formulaUid = source is SkillFormula formula ? formula.outputUid : null;
             sampleNumbers.Clear();
-            page = 2;
+            page = FormulaPage;
         }
 
         private void DrawFormulaPage()
@@ -238,7 +238,7 @@ namespace SoftKitty
                         if (canConnect && GUILayout.Button("接入伤害流程", GUILayout.Width(100)))
                         {
                             if (graph != source) { SelectGraph(source); OpenFormulas(source, false); }
-                            Change(() => formulaActionUid = AddConfiguredAction(source.RootSet, "FormulaImpact", 0, 0, action).Uid);
+                            Change(() => formulaActionUid = AddConfiguredAction(source.RootSet, "FormulaImpact", 0, 0, action, isHitReaction: source is HitReactionGraph).Uid);
                             GUIUtility.ExitGUI();
                         }
                     }
@@ -267,7 +267,7 @@ namespace SoftKitty
                 using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
                     if (GUILayout.Button("添加直接结算的伤害动作"))
                     {
-                        Change(() => formulaActionUid = AddConfiguredAction(source.RootSet, "FormulaImpact", 0, 0).Uid);
+                        Change(() => formulaActionUid = AddConfiguredAction(source.RootSet, "FormulaImpact", 0, 0, isHitReaction: source is HitReactionGraph).Uid);
                         GUIUtility.ExitGUI();
                     }
             }

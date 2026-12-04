@@ -8,10 +8,22 @@ namespace SoftKitty
     public class Action : CustomNode
     {
         public ActionType Type = ActionType.Only_Once;
+        [SerializeField] public bool includeInReactionDuration;
         public int Count = 1;
         public float WaitTime = 0F;
         public float KeepTime = 0F;
         public float Interval = 0F;
+        [SerializeReference] public SkillHitReactionBinding hitReactionBinding;
+        public HitReactionTriggerMode hitReactionMode;
+        public HitReactionSubTiming hitReactionTiming;
+        public string hitReactionStageId, customStageTag;
+        public bool markCritical;
+        public PassiveSnapshotMode passiveSnapshotMode;
+        [SerializeReference] public SkillCooldownModifySettings cooldownModify;
+        [SerializeReference] public DerivedSkillSettings derivedSkill;
+        [SerializeReference] public HitKnockbackSettings knockback;
+        [SerializeReference] public HitBoneTiltSettings tilt;
+        [SerializeReference] public HitLagSettings lag;
         [SerializeReference] public SkillCalculation calculation;
         [SerializeReference] public SkillMotion motion;
         [SerializeReference] public SkillTargetSelection selectionRules;
@@ -112,6 +124,19 @@ namespace SoftKitty
             this.WaitTime = _source.WaitTime;
             this.KeepTime = _source.KeepTime;
             this.Interval = _source.Interval;
+            includeInReactionDuration = _source.includeInReactionDuration;
+            hitReactionBinding = _source.hitReactionBinding?.Copy();
+            hitReactionMode = _source.hitReactionMode;
+            hitReactionTiming = _source.hitReactionTiming;
+            hitReactionStageId = _source.hitReactionStageId;
+            customStageTag = _source.customStageTag;
+            markCritical = _source.markCritical;
+            passiveSnapshotMode = _source.passiveSnapshotMode;
+            cooldownModify = _source.cooldownModify?.Copy();
+            derivedSkill = _source.derivedSkill?.Copy();
+            knockback = _source.knockback?.Copy();
+            tilt = _source.tilt?.Copy();
+            lag = _source.lag?.Copy();
             calculation = _source.calculation;
             motion = _source.motion?.Copy();
             selectionRules = _source.selectionRules;
@@ -169,6 +194,20 @@ namespace SoftKitty
             inputPort.Add(new PortSetting("Action", "ActionIn", new string[2] { "RootOut", "BranchOutAction" }, false));
             CustomInit("Action", ClassName);
             EnsureExecutionConditionPort();
+            if (ClassName == "ModifySkillCooldown") cooldownModify ??= new SkillCooldownModifySettings();
+            if (ClassName == "TriggerDerivedSkill") derivedSkill ??= new DerivedSkillSettings();
+            if (ClassName == "TriggerHitReaction") hitReactionBinding ??= new SkillHitReactionBinding();
+            if (ClassName == "HitKnockback")
+            {
+                knockback ??= new HitKnockbackSettings();
+                if (knockback.enableWallCheck)
+                {
+                    EnsureArrivalPort();
+                    outputPort[0].Name = "撞墙触发";
+                }
+            }
+            if (ClassName == "HitBoneTilt") tilt ??= new HitBoneTiltSettings();
+            if (ClassName == "HitLag") lag ??= new HitLagSettings();
             if (ClassName == "SelectTarget")
             {
                 selectionRules ??= new SkillTargetSelection();
@@ -203,6 +242,13 @@ namespace SoftKitty
         public bool EmitsSettledHit => IntValues.Count > 0 && IntValues[0] == (int)SkillPlayback.Style.Direct &&
             (ClassName == "SkillImpact" || ClassName == "FormulaImpact" && calculation?.EffectiveMode != SkillCalculation.Mode.NativeGraph);
 
+        internal ulong BoundEntityId(int port, GraphRuntimeState runtime, string defaultRole)
+        {
+            if (inputPort.Count > port && inputPort[port].Type == "EntityIn" && inputPort[port].uid.Count > 0)
+                return SkillPlayback.ReadEntity(this, port, runtime)?.RuntimeId ?? 0;
+            return runtime.RootState.InvolvedEntityDic.TryGetValue(defaultRole, out var id) ? id : 0;
+        }
+
         private static int nextExecutionHash;
         internal static int NextExecutionHash()
             => nextExecutionHash = nextExecutionHash == int.MinValue ? -1 : nextExecutionHash - 1;
@@ -225,9 +271,26 @@ namespace SoftKitty
             return true;
         }
 
+        // Reaction conditions keep the input roles of the authored graph. Damage and its
+        // downstream events use the roles of the impact, including on a wall branch.
+        internal bool ImpactConditionsMet(ref GraphRuntimeState impact, RootRuntimeState? reactionInputs, uint ordinal = 0)
+        {
+            if (!reactionInputs.HasValue) return ConditionsMet(ref impact, ordinal);
+            var conditions = impact;
+            conditions.RootState = reactionInputs.Value;
+            return ConditionsMet(ref conditions, ordinal);
+        }
+
         public static void ExecuteChecked(NodeBase node, GraphRuntimeState state)
         {
-            if (!(node is Action action) || action.ConditionsMet(ref state)) node?.Execute(state);
+            if (state.isPassiveHost && state.CastInterrupted) return;
+            if (node is Action action && !action.ConditionsMet(ref state)) return;
+            if (state.RootState.isPassiveDerivedCast || PassiveSkillRunner.HasActivePassives)
+            {
+                using var scope = CombatPassiveEventBus.Enter(state);
+                node?.Execute(state);
+            }
+            else node?.Execute(state);
         }
 
         public Action Copy(bool _runtime=false)
@@ -246,6 +309,15 @@ namespace SoftKitty
         protected void RunTimed(GraphInstance _instance, GraphRuntimeState _runtime, System.Action onComplete = null)
         {
             _runtime.NodeStates[NodeIndex].lastBool = true;
+            if (_runtime.isPassiveHost && WaitTime <= 0f && Type == ActionType.Only_Once)
+            {
+                try
+                {
+                    if (!_runtime.CastInterrupted) ExecuteChecked(this, _runtime.ForRelease(Uid, 0));
+                }
+                finally { onComplete?.Invoke(); }
+                return;
+            }
             _instance.StartActionCoroutine(WaitTime, Type == ActionType.Multiple_Time ? Count : 1, Type == ActionType.For_X_Seconds ? KeepTime : 0F, Type == ActionType.Only_Once ?0.01F:Interval, this, _runtime, onComplete);
         }
 

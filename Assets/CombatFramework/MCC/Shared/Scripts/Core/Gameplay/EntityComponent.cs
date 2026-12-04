@@ -15,6 +15,7 @@ namespace SoftKitty
         public void InterruptCast()
         {
             ClearPendingMotion();
+            skillStateHash = 0;
             mData?.InterruptCast();
         }
 
@@ -23,8 +24,37 @@ namespace SoftKitty
             public SkillMotion binding;
             public GraphRuntimeState cast;
             public ulong unitRuntimeId;
-            public double startedAt;
+            public double startedAt, initialLag;
             public string contextLabel;
+        }
+
+        private int skillStateHash, skillStateLayer, precedingState, skillStateFrame;
+        internal void RecordSkillState(Animator animator, int hash, int layer)
+        {
+            if (!HasActiveSkillState || layer != skillStateLayer)
+                precedingState = animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
+            skillStateHash = hash;
+            skillStateLayer = layer;
+            skillStateFrame = Time.frameCount;
+        }
+
+        internal void LeaveSkillStateForReaction()
+        {
+            if (HasActiveSkillState && precedingState != skillStateHash && SkillAnimator.HasState(skillStateLayer, precedingState))
+                SkillAnimator.Play(precedingState, skillStateLayer, 0f);
+        }
+
+        internal bool HasActiveSkillState
+        {
+            get
+            {
+                var animator = SkillAnimator;
+                if (skillStateHash == 0 || !animator || !animator.runtimeAnimatorController || skillStateLayer >= animator.layerCount) return false;
+                if (skillStateFrame == Time.frameCount) return true;
+                var info = animator.IsInTransition(skillStateLayer) ? animator.GetNextAnimatorStateInfo(skillStateLayer) :
+                    animator.GetCurrentAnimatorStateInfo(skillStateLayer);
+                return info.fullPathHash == skillStateHash && info.normalizedTime < 1f;
+            }
         }
 
         private Animator skillAnimator;
@@ -53,6 +83,13 @@ namespace SoftKitty
                 error = "未配置角色动作";
                 return false;
             }
+            if (cast.RootState.isHitReaction)
+            {
+                if (!TryGetComponent<HitReactionClipPlayer>(out var player)) player = gameObject.AddComponent<HitReactionClipPlayer>();
+                error = binding.CheckConfigOnly();
+                return error == null && player.Play(RegisteredRuntimeId, cast.ReactionOwnerId, cast.ReactionRunId, binding,
+                    !cast.wallReactionBranch || cast.includeWallMotionDuration);
+            }
             var animator = SkillAnimator;
             if (!animator && IsModelLoading)
             {
@@ -65,6 +102,7 @@ namespace SoftKitty
                     cast = cast,
                     unitRuntimeId = mData != null ? mData.RuntimeId : 0UL,
                     startedAt = CombatClock.Now(),
+                    initialLag = UnitHitLagDriver.AccumulatedDelay(RegisteredRuntimeId),
                     contextLabel = contextLabel,
                 };
                 return true;
@@ -88,7 +126,8 @@ namespace SoftKitty
             var animator = SkillAnimator;
             if (!animator) return;
 
-            double elapsed = System.Math.Max(0d, CombatClock.Now() - pending.startedAt);
+            double elapsed = System.Math.Max(0d, CombatClock.Now() - pending.startedAt -
+                (UnitHitLagDriver.AccumulatedDelay(pending.unitRuntimeId) - pending.initialLag));
             if (!pending.binding.PlayAtTime(animator, pending.cast, elapsed, out var error) && error != null)
             {
                 string prefix = !string.IsNullOrEmpty(pending.contextLabel) ? pending.contextLabel + " · " : "";
@@ -137,6 +176,7 @@ namespace SoftKitty
                         if (actor.TryGetComponent<UnitFlash>(out var flash))
                             flash.RefreshPendingRenderers();
                         actor.ReplayPendingMotion();
+                        if (actor.TryGetComponent<HitReactionClipPlayer>(out var reaction)) reaction.ResumeWithModel();
                     }
                     onLoaded?.Invoke(instance);
                 },

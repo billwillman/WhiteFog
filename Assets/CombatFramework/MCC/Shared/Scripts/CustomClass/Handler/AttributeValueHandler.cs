@@ -40,7 +40,7 @@ namespace SoftKitty
         {
             var selector = _runtime.AttributeSelector(inputPort[0].connectedNodes[0]);
             var owner = selector?.GetEntity(_runtime);
-            bool snapshotInput = _runtime.CasterSnapshot?.IsSource(owner, selector) == true;
+            bool snapshotInput = _runtime.HasNodeSnapshotFor(owner, selector, passiveSnapshotMode);
             if (owner == null && !snapshotInput)
             {
                 if (SGD_Settings.Instance.DebugLevel >= 1)Debug.LogError("<AttributeValueHandler> [Node:" + Uid + "] failed to Update(), because the entity is null.");
@@ -56,7 +56,7 @@ namespace SoftKitty
                 if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError("<AttributeValueHandler> [Node:" + Uid + "] failed to Update(), because Attribute<" + uid + "> can't be found.");
                 return;
             }
-            float actual = _runtime.ReadAttribute(owner, selector, uid);
+            float actual = _runtime.ReadNodeAttribute(owner, selector, uid, passiveSnapshotMode);
             _result = false;
             switch (logic) {
                 case logics.Greater:
@@ -76,7 +76,7 @@ namespace SoftKitty
                     break;
             }
             SetActive(_runtime, _result);
-            if (SGD_Settings.Instance.DebugLevel >= 3) Debug.Log("<AttributeValueHandler> [Node:" + Uid + "] -> Condition Update( (Entity)" + owner.uid + ".GetAttributeFloat(" + uid + ")="+ actual + " is " + logic+ " than " + value(_runtime)+") > "+_result);
+            if (SGD_Settings.Instance.DebugLevel >= 3) Debug.Log("<AttributeValueHandler> [Node:" + Uid + "] -> Condition Update( (Entity)" + owner?.uid + ".GetAttributeFloat(" + uid + ")="+ actual + " is " + logic+ " than " + value(_runtime)+") > "+_result);
         }
 
     }

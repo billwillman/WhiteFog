@@ -93,6 +93,14 @@ namespace SoftKitty
             Ordered = SkillTargetRoster.Capture(ordered);
         }
 
+        internal static SkillCastTargets Direct(GraphObject skill, Entity dealer, Entity target)
+        {
+            if (!skill || dealer == null) return default;
+            if (skill.castWithoutTarget) return new SkillCastTargets(skill, dealer, null, new List<Entity>());
+            if (target != null) return new SkillCastTargets(skill, dealer, target, new List<Entity> { target });
+            return Resolve(skill, dealer, null, null);
+        }
+
         public static SkillCastTargets Resolve(GraphObject skill, Entity dealer, Entity supplied, IReadOnlyList<Entity> additional = null)
         {
             if (!skill || dealer == null) return default;

@@ -8,6 +8,71 @@ namespace SoftKitty
     public partial class SkillWorkbench
     {
         private string newEntityUid = "";
+        private bool showHitSlots, showTiltBones;
+
+        private void DrawRoleReactionSettings(SkillLibraryCharacter role)
+        {
+            void EditRole(System.Action write) => EditRoleData(role, "编辑角色受击配置", write);
+            var slots = role.hitMotionSlots ?? Array.Empty<HitMotionSlot>();
+            showHitSlots = EditorGUILayout.Foldout(showHitSlots, "受击动作槽位表 · " + slots.Length, true);
+            if (showHitSlots)
+            {
+                void Add(string id, string label) => EditRole(() => role.hitMotionSlots = slots.Append(new HitMotionSlot {
+                    slotId = id, displayName = label, motion = new SkillMotion { source = SkillMotion.Source.AnimationClip }
+                }).ToArray());
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("添加槽位")) Add("", "");
+                    foreach (var preset in new[] { ("light_hit", "轻受击"), ("heavy_hit", "重受击"), ("knockdown", "击倒"), ("block_hit", "格挡受击") })
+                        if (!slots.Any(s => s?.slotId == preset.Item1) && GUILayout.Button(preset.Item2)) Add(preset.Item1, preset.Item2);
+                }
+                for (int i = 0; i < slots.Length; i++)
+                {
+                    var slot = slots[i];
+                    using var row = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
+                    if (GUILayout.Button("移除槽位 " + (i + 1)))
+                    { EditRole(() => role.hitMotionSlots = slots.Where((s, n) => n != i).ToArray()); break; }
+                    if (slot == null) continue;
+                    string id = EditorGUILayout.DelayedTextField("槽位 ID", slot.slotId);
+                    string label = EditorGUILayout.DelayedTextField("显示名称", slot.displayName);
+                    if (id != slot.slotId || label != slot.displayName) EditRole(() => { slot.slotId = id; slot.displayName = label; });
+                    if (string.IsNullOrWhiteSpace(id) || slots.Count(s => s?.slotId == id) > 1)
+                        EditorGUILayout.HelpBox("请填写角色内唯一的槽位 ID，受击图按此 ID 取动作。", MessageType.Warning);
+                    var motion = slot.motion ?? new SkillMotion();
+                    void EditMotion(System.Action write) => EditRole(() => { slot.motion = motion; write(); });
+                    var source = (SkillMotion.Source)EditorGUILayout.Popup("动作来源", (int)motion.source, MotionSources);
+                    if (source != motion.source) EditMotion(() => motion.source = source);
+                    if (source == SkillMotion.Source.AnimationClip)
+                        SkillAnimationClipField.DrawMotionClip("受击动画", null, motion, EditMotion);
+                    else
+                    {
+                        string layer = EditorGUILayout.DelayedTextField("动画层", motion.layer);
+                        string state = EditorGUILayout.DelayedTextField("Animator State", motion.state);
+                        float blend = Nonnegative("过渡时间（秒）", motion.transitionSeconds);
+                        if (layer != motion.layer || state != motion.state || blend != motion.transitionSeconds)
+                            EditMotion(() => { motion.layer = layer; motion.state = state; motion.transitionSeconds = blend; });
+                    }
+                }
+            }
+            var bones = role.hitTiltBones ?? Array.Empty<HitTiltBoneEntry>();
+            showTiltBones = EditorGUILayout.Foldout(showTiltBones, "受击程序化微倾骨骼覆盖 · " + bones.Length, true);
+            if (!showTiltBones) return;
+            EditorGUILayout.HelpBox("留空时 Humanoid 自动使用 Spine（0.3）和 Chest（0.7），Generic 按 Bip01 Spine / Spine 等名称查找。覆盖时按列表顺序使用前两根有效骨骼。", MessageType.Info);
+            for (int i = 0; i < bones.Length; i++)
+            {
+                var bone = bones[i];
+                using var row = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
+                if (GUILayout.Button("移除骨骼 " + (i + 1)))
+                { EditRole(() => role.hitTiltBones = bones.Where((b, n) => n != i).ToArray()); break; }
+                if (bone == null) continue;
+                string name = EditorGUILayout.DelayedTextField("骨骼名称", bone.boneName);
+                var human = (HumanBodyBones)EditorGUILayout.EnumPopup("Humanoid 骨骼", bone.humanBone);
+                float weight = Nonnegative("权重", bone.weight);
+                if (name != bone.boneName || human != bone.humanBone || weight != bone.weight)
+                    EditRole(() => { bone.boneName = name; bone.humanBone = human; bone.weight = weight; });
+            }
+            if (GUILayout.Button("添加骨骼覆盖")) EditRole(() => role.hitTiltBones = bones.Append(new HitTiltBoneEntry()).ToArray());
+        }
 
         private static Entity Template(string uid)
         {
@@ -18,6 +83,7 @@ namespace SoftKitty
         private static void SaveRoleData(UnityEngine.Object asset)
         {
             if (asset is DataObject data) data.GenerateUniqueHash();
+            if (asset is SkillLibraryCharacter && GameSkillPaths.Current) GameSkillPaths.Current.SyncCharacters();
             EditorUtility.SetDirty(asset);
             AssetDatabase.SaveAssetIfDirty(asset);
         }
@@ -34,6 +100,7 @@ namespace SoftKitty
             var previous = selectedLibraryCharacter;
             if (!DrawRoleSelector(false)) return;
             var role = selectedLibraryCharacter;
+            using (new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode)) DrawRoleReactionSettings(role);
             if (previous != role) newEntityUid = "";
             var db = GameManager.EntityManagerData;
             var defs = GameManager.AttributeData;

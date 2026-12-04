@@ -2,7 +2,8 @@ function makeLeisureView(onAction,art){
   const rules=leisureRules;
   let selected,station='plots',spot='shallow',bait='rice',bed=0,herb='mist',seedTab='sow',bistroTab='menu';
   let payment='auto',reportOpen=false,timer,frame,redraw,compassResize;
-  let stovePicker=null,fireSlot=null;
+  let stovePicker=null;
+  let toast,toastTimer;
   const bistroFishTiers=[['凡鱼','silver'],['灵鱼','carp'],['宝鱼','bellfish'],['仙神鱼','golden']];
   function sprite(src,classes,alt=''){
     const img=element('img',classes);img.src=src;img.alt=alt;img.draggable=false;
@@ -18,7 +19,23 @@ function makeLeisureView(onAction,art){
     selected=key==='herb'?'garden':key;
     station=nextStation;
   }
-  function close(){clearInterval(timer);cancelAnimationFrame(frame);compassResize?.disconnect();}
+  function clearLeisureToast(){
+    clearTimeout(toastTimer);
+    toast?.remove();
+    toast=undefined;
+  }
+  function showLeisureToast(host,text){
+    clearLeisureToast();
+    const panel=host.closest('#activities-panel');
+    toast=element('div','leisure-toast',text);
+    toast.setAttribute('role','alert');
+    (panel??host).append(toast);
+    toastTimer=setTimeout(clearLeisureToast,3000);
+  }
+  function close(){
+    clearInterval(timer);cancelAnimationFrame(frame);compassResize?.disconnect();
+    clearLeisureToast();
+  }
   function bountyBanner(garden,fishing,action,choice){
     const {fishId,needed,rewardCoins,rewardExp,bonusSeed}=garden.bistro.fishBounty;
     const banner=element('div','leisure-banner fish-bounty');
@@ -59,7 +76,8 @@ function makeLeisureView(onAction,art){
     const stage=element('div','bistro-stage'),now=Date.now();
     const ribbon=element('div','bistro-ribbon');
     ribbon.append(element('b','','青云丹阁 Lv.'+b.level+' · '+name),
-      element('span','','丹坊灵钱 '+b.coins+' · 声望 ★'+b.exp));
+      element('span','','丹坊灵钱 '+b.coins+' · 声望 ★'+b.exp),
+      element('span','bistro-featured','招牌：'+(rules.recipes[b.featured]?.name??'未设')));
     scene.append(stage,ribbon);
     detail.append(bountyBanner(garden,fishing,action,choice),bistroPantry(garden,fishing,choice));
     if(b.offlineReport){
@@ -75,45 +93,33 @@ function makeLeisureView(onAction,art){
     const hearths=[[21,34],[35,28],[48,22]],seats=[[27,68],[58,56],[54,83],[81,70]];
     const craftable=Object.keys(rules.recipes).filter(id=>rules.canBrew(garden,fishing,id));
     if(b.jobs[stovePicker]||!craftable.length)stovePicker=null;
-    const freshFire=b.lastFire&&now-b.lastFire.at<2400?b.lastFire:null;
     for(let slot=0;slot<stoves;slot++){
       const job=b.jobs[slot],recent=b.lastBrew?.slot===slot&&now-b.lastBrew.at<1700?b.lastBrew:null;
       const hearth=position(element('div','bistro-hearth'),hearths[slot]);
       hearth.dataset.stove=slot;
       const image=sprite('ui-art/alchemy-furnace.png','bistro-furnace',rules.furnaces[b.furnaceLevel-1].name);
-      if(job||craftable.length){
-        const label=job?'第 '+(slot+1)+' 炉 · '+rules.recipes[job.recipe].name:'第 '+(slot+1)+' 炉 · 点炉开炼';
-        const stove=choice('',stovePicker===slot||fireSlot===slot,()=>{
-          stovePicker=!job&&stovePicker!==slot?slot:null;
-          if(job)fireSlot=slot;
-        });
+      if(!job&&craftable.length){
+        const stove=choice('',stovePicker===slot,()=>{stovePicker=stovePicker===slot?null:slot;});
         stove.classList.add('bistro-stove-control');
         stove.dataset.bistroStove=slot;
-        stove.setAttribute('aria-label',label);
-        stove.append(image);
-        if(!job)stove.append(element('span','bistro-stove-badge','🔥 点炉开炼'));
+        stove.setAttribute('aria-label','第 '+(slot+1)+' 炉 · 点炉开炼');
+        stove.append(image,element('span','bistro-stove-badge','🔥 点炉开炼'));
         hearth.append(stove);
       }else hearth.append(image);
       if(job){
+        const recipeName=rules.recipes[job.recipe].name;
+        const badge=element('span','bistro-stove-badge is-brewing');
         const ring=element('progress','bistro-fire-ring');
-        ring.max=job.end-job.start;ring.setAttribute('aria-label',rules.recipes[job.recipe].name+' 炼制进度');
+        ring.max=job.end-job.start;ring.setAttribute('aria-label',recipeName+' 炼制进度');
         updates.push(time=>{
+          const status=recipeName+' · '+Math.max(1,Math.ceil((job.end-time)/1000))+'s';
+          if(badge.textContent!==status)badge.textContent=status;
           ring.value=Math.max(0,time-job.start);
           ring.style.setProperty('--brewed',Math.min(1,ring.value/(ring.max||1))*360+'deg');
         });
-        hearth.append(ring);
+        hearth.append(ring,badge);
       }
       if(recent?.amount===2)hearth.append(element('b','bistro-speech bistro-double','双倍出丹！'));
-      if(freshFire?.slot===slot&&freshFire.gold){
-        const sparks=element('div','bistro-sparks');
-        for(let index=0;index<8;index++){
-          const spark=element('i');
-          spark.style.setProperty('--angle',index*45+'deg');
-          sparks.append(spark);
-        }
-        hearth.append(sparks);
-        updates.push(time=>{sparks.hidden=time-freshFire.at>=950;});
-      }
       stage.append(hearth);
     }
     if(stovePicker!==null){
@@ -123,12 +129,11 @@ function makeLeisureView(onAction,art){
       for(const id of craftable)recipes.append(action(rules.recipes[id].name,'brew',{recipe:id,slot:stovePicker}));
       stage.append(position(recipes,hearths[stovePicker]));
     }
-    const untendedSlot=b.jobs.findIndex(job=>job&&!job.tended);
-    const chefSlot=b.jobs[fireSlot]?fireSlot:untendedSlot>=0?untendedSlot:b.jobs.findIndex(Boolean);
-    const chefSpot=hearths[Math.max(0,chefSlot)];
+    const activeSlot=b.jobs.findIndex(Boolean);
+    const chefSpot=hearths[Math.max(0,activeSlot)];
     const chef=position(element('div','bistro-actor bistro-chef'),[chefSpot[0]+6,chefSpot[1]+9]);
     chef.append(sprite('ui-art/paper-chef.png','','炼丹师'));
-    if(chefSlot>=0){
+    if(activeSlot>=0){
       chef.classList.add('bistro-working');
     }
     stage.append(chef);
@@ -213,40 +218,15 @@ function makeLeisureView(onAction,art){
         requestAnimationFrame(()=>requestAnimationFrame(()=>position(waiter,counter)));
       }
     }
-    const fireJob=b.jobs[chefSlot];
-    if(fireJob||freshFire){
-      const hud=element('div','bistro-fire-hud');
-      hud.append(element('strong','','丹火温控'+(fireJob?' · 第 '+(chefSlot+1)+' 炉':'')));
-      if(freshFire){
-        const response=element('output','bistro-fire-result',freshFire.message);
-        hud.append(response);
-        updates.push(time=>{
-          response.hidden=time-freshFire.at>=2400;
-          if(!fireJob)hud.hidden=response.hidden;
-        });
-      }
-      if(fireJob?.tended)hud.append(element('span','','本炉已扇风'));
-      if(fireJob&&!fireJob.tended){
-        const labels=element('div','bistro-fire-labels');
-        labels.append(...['文火','金丹温区','燥火'].map(label=>element('span','',label)));
-        const track=element('div','bistro-fire-track'),needle=element('span','bistro-fire-needle','🔥');
-        track.append(needle);
-        const command={slot:chefSlot,start:fireJob.start};
-        const fan=action('扇风催丹','tendFire',command);
-        let paintedCursor=rules.fireCursor(fireJob,now);
-        const paint=()=>{
-          const time=Date.now();
-          paintedCursor=rules.fireCursor(fireJob,time);
-          needle.style.left=paintedCursor*100+'%';
-          fan.disabled=busy||time>=fireJob.end;
-          if(time<fireJob.end)frame=requestAnimationFrame(paint);
-        };
-        paint();
-        fan.onclick=()=>onAction({action:'tendFire',...command,cursor:paintedCursor});
-        hud.append(labels,track,fan);
-      }
-      stage.append(hud);
-    }
+    const bell=action('','serveAll');
+    bell.classList.add('bistro-hall-bell');
+    stage.append(bell);
+    updates.push(time=>{
+      const readyTablesCount=rules.readyTables(garden,time).length;
+      bell.hidden=readyTablesCount===0;
+      const label='🛎️ 堂前奉丹 ×'+readyTablesCount;
+      if(bell.textContent!==label)bell.textContent=label;
+    });
     let ticking=false;
     updates.push(...orderTime,time=>{
       if(!busy&&!ticking&&scene.isConnected&&rules.bistroNeedsTick(garden,fishing,time)){
@@ -272,6 +252,8 @@ function makeLeisureView(onAction,art){
     };
     if(bistroTab==='menu'){
       const stats=state.elixirStats;
+      const chefActive=rules.staff.chef[rules.activeStaff(b,'chef')-1];
+      const furnaceActive=rules.furnaces[b.furnaceLevel-1];
       cards.append(element('p','leisure-progression','丹药累计：气血 +'+stats.hp+' · 攻击 +'+stats.attack+
         '　已招待 '+b.servedCount+' 位'));
       for(const [id,item] of Object.entries(rules.recipes)){
@@ -284,6 +266,9 @@ function makeLeisureView(onAction,art){
         const ingredients=herbName+' '+owned+'/1'+(item.fish?' + '+fishName+' '+fishOwned+'/1':
           item.optionalFish?' · 可合炼 '+fishName+' '+fishOwned+'/1':'');
         const node=card(item.name,'成品丹柜 ×'+stock+' · '+ingredients+' · '+item.seconds+'秒');
+        const mastery=garden.mastery?.[id]??0;
+        const doubleRate=Math.min(.85,chefActive.double+furnaceActive.double+Math.min(.20,mastery*.02));
+        node.append(element('p','','熟稔 Lv.'+Math.min(10,mastery)+'（双丹率 '+Math.round(doubleRate*100)+'%）'));
         if(acceptedFish)node.append(element('p','','可用鱼种 · '+acceptedFish.map(id=>rules.fish[id].name).join('／')));
         node.append(element('p','','赏银 '+item.coins+' 灵钱 · 声望 +'+item.exp+
           (item.optionalFish?' · 仙鱼合炼 240 灵钱、18 声望':'')),
@@ -295,7 +280,10 @@ function makeLeisureView(onAction,art){
         const blocked=!unlocked?'丹方未解锁':owned<1?'缺'+herbName:item.fish&&!fishOwned?'缺鲜鱼':!hasFreeStove?'丹炉忙':'';
         const brew=action(blocked||'开炉炼制','brew',{recipe:id},!!blocked);
         if(blocked)brew.setAttribute('aria-label','开炉炼制 · '+blocked);
-        const controls=buttons(menu,lock,brew,action('掌柜自服','prepare',{recipe:id},!stock));
+        const isFeatured=b.featured===id;
+        const featured=action(isFeatured?'★ 今日招牌':'设为招牌','setFeatured',{recipe:id},!unlocked||isFeatured);
+        featured.setAttribute('aria-pressed',String(isFeatured));
+        const controls=buttons(menu,lock,brew,action('掌柜自服','prepare',{recipe:id},!stock),featured);
         controls.classList.add('bistro-recipe-buttons');
         node.append(controls);
       }
@@ -780,10 +768,17 @@ function makeLeisureView(onAction,art){
           if(fish)inputs.push(rules.fishGrades[rules.fish[fish.ids[0]].quality]+'灵鱼 ×'+fish.amount+
             '（'+fish.ids.map(id=>rules.fish[id].name).join('／')+'）');
           const reclaim=element('div','leisure-banner plot-reclamation');
+          const shortage=rules.reclaimShortage(state,bed);
+          const reclaimBtn=action('开垦第 '+(bed+1)+' 畦','reclaimPlot',{bed},false);
+          if(shortage){
+            reclaimBtn.classList.add('is-short');
+            reclaimBtn.setAttribute('aria-disabled','true');
+            reclaimBtn.onclick=()=>{if(!busy)showLeisureToast(layout,shortage);};
+          }
           reclaim.append(element('h3','','第 '+(bed+1)+' 畦 · 待开垦荒畦'),element('p','',inputs.join(' + ')),
             element('p','','材料来源 · '+source),
             element('p','',fertility?(fertility===25?'仙脉沃土':'灵脉沃土')+' · 生长提速 '+fertility+'%':'普通灵田 · 标准生长速度'),
-            action('开垦第 '+(bed+1)+' 畦','reclaimPlot',{bed},!rules.canReclaim(state,bed)));
+            reclaimBtn);
           detail.append(reclaim);
         }else if(fertility)detail.append(element('p','seed-hint',(fertility===25?'仙脉沃土':'灵脉沃土')+' · 生长提速 '+fertility+'%'));
         detail.append(picker('灵田操作',[

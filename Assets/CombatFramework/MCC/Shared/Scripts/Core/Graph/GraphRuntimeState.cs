@@ -47,6 +47,82 @@ namespace SoftKitty
     {
         private ulong castOwnerId;
         private uint castVersion;
+        private static uint nextCastVersion;
+        internal uint sourceCastVersion;
+        internal PassiveTriggerContext passiveContext;
+        public PassiveTriggerContext PassiveContext => passiveContext;
+        public SkillAttributeSnapshot TargetSnapshot => passiveContext.TargetSnapshot;
+        internal GraphInstance ExecutionHost => isPassiveHost ? PassiveSkillRunner.FindHost(passiveRunId) :
+            RootState.RootInstance.GetComponent<GraphInstance>();
+        internal bool isPassiveHost, detachedDerived, deathrattleCast;
+        internal bool trackPassiveDerivedFlights;
+        internal int[] passiveConditionUpdates;
+        internal bool passiveEntryEvaluation => passiveConditionUpdates != null;
+        internal ulong passiveRunId;
+        internal string passiveGraphAddress;
+
+        // Struct copies (cast, release, selection, flight and direct impact) inherit provenance.
+        internal void InheritPassiveSource(in GraphRuntimeState source)
+        {
+            passiveContext = source.passiveContext;
+            RootState.isPassiveDerivedCast = source.RootState.isPassiveDerivedCast;
+            RootState.passiveChainDepth = source.RootState.passiveChainDepth;
+            detachedDerived = source.detachedDerived;
+            passiveGraphAddress = source.passiveGraphAddress;
+        }
+
+        internal static uint NextCastVersion()
+        {
+            if (unchecked(++nextCastVersion) == 0) ++nextCastVersion;
+            return nextCastVersion;
+        }
+        internal int sourceGraphInstanceId;
+        internal Vector3 contactDirection;
+        internal Vector3? hitPoint, hitOrigin;
+        internal int contactNumber;
+        private ulong reactionOwnerId, reactionRunId;
+        internal ulong TimingOwnerId => reactionOwnerId != 0 ? reactionOwnerId : castOwnerId;
+        internal ulong ReactionOwnerId => reactionOwnerId;
+        internal ulong ReactionRunId => reactionRunId;
+        internal string ReactionGraphAddress;
+        internal bool wallReactionBranch;
+        internal bool includeWallMotionDuration;
+
+        internal GraphRuntimeState ForWallContact(Vector3 point, Vector3 direction, float remainingDistance)
+        {
+            var branch = this;
+            branch.wallReactionBranch = true;
+            branch.Hash = Action.NextExecutionHash();
+            if (NodeStates != null) branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
+            if (HandlerStates != null) branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
+            var hit = ReactionContext;
+            hit.HitPoint = point;
+            hit.HitDirection = direction;
+            hit.WallRemainingDistance = remainingDistance;
+            branch.ReactionContext = hit;
+            branch.hitPoint = point;
+            branch.hitOrigin = point;
+            branch.contactDirection = hit.HitDirection;
+            branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic)
+            {
+                ["hit.wallRemainingDistance"] = remainingDistance
+            };
+            return branch;
+        }
+        internal bool CountsWallMotion(Action action) => wallReactionBranch && action.includeInReactionDuration &&
+            RootState.RootInstance.GetComponent<GraphInstance>().mGraph is HitReactionGraph graph &&
+            !graph.entry.overrideDuration && graph.TargetsVictim(action);
+
+        internal HitReactionContext ReactionContext { get; private set; }
+        internal void BindReactionRun(ulong victimRuntimeId, ulong runId)
+        {
+            reactionOwnerId = victimRuntimeId;
+            reactionRunId = runId;
+        }
+        internal void SetReactionContext(in HitReactionContext context) => ReactionContext = context;
+
+        internal bool AllowsPresentation(ulong actorId) => RootState.isHitReaction && actorId == reactionOwnerId &&
+            !CastInterrupted;
         private CombatRoll? releaseKey;
         public SkillAttributeSnapshot CasterSnapshot
         {
@@ -57,11 +133,11 @@ namespace SoftKitty
         internal Dictionary<ulong, SkillSocketBake.Playback> socketMotions;
         internal uint releaseOrdinal;
 
-        internal void RecordSocketMotion(Entity actor, string uid)
+        internal void RecordSocketMotion(Entity actor, string uid, bool virtualClock = false)
         {
             if (actor != null && socketMotions != null)
                 socketMotions[actor.RuntimeId] = new SkillSocketBake.Playback(
-                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time);
+                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId, virtualClock);
         }
         internal ProjectileContact projectileHit;
         private ulong selectedTargetId;
@@ -99,9 +175,15 @@ namespace SoftKitty
         {
             castOwnerId = source.castOwnerId;
             castVersion = source.castVersion;
+            reactionOwnerId = source.reactionOwnerId;
+            reactionRunId = source.reactionRunId;
+            ReactionContext = source.ReactionContext;
         }
         internal CombatRoll EventKey => releaseKey ?? RootState.RandomKey;
-        public bool CastInterrupted => castOwnerId != 0 && GameManager.GetEntityByRuntimeId(castOwnerId)?.CastInterruptionVersion != castVersion;
+        public bool CastInterrupted => passiveRunId != 0 ? !PassiveSkillRunner.IsRunning(passiveRunId) :
+            reactionOwnerId != 0 ? HitReactionRunner.IsReactionInterrupted(reactionOwnerId, reactionRunId) :
+            castOwnerId != 0 && (detachedDerived ? GameManager.GetEntityByRuntimeId(castOwnerId) == null :
+                GameManager.GetEntityByRuntimeId(castOwnerId)?.CastInterruptionVersion != castVersion);
 
         internal GraphRuntimeState ForRelease(string nodeUid, uint ordinal)
         {
@@ -137,6 +219,7 @@ namespace SoftKitty
             var cast = this;
             cast.castOwnerId = owner?.RuntimeId ?? 0;
             cast.castVersion = owner?.CastInterruptionVersion ?? 0;
+            if (owner != null || sourceCastVersion == 0) cast.sourceCastVersion = NextCastVersion();
             cast.CasterSnapshot = snapshot ?? (owner == null ? CasterSnapshot : SkillAttributeSnapshot.Capture(owner));
             cast.projectileContact = false;
             // Pooled emitters may acquire a different target and skill level while this timeline waits.
@@ -148,9 +231,82 @@ namespace SoftKitty
         internal GraphRuntimeState ForFlight()
         {
             var flight = ForCast(null);
+            flight.passiveRunId = 0;
+            flight.trackPassiveDerivedFlights = false;
+            flight.isPassiveHost = false;
+            flight.contactDirection = default;
+            flight.hitPoint = flight.hitOrigin = null;
+            flight.contactNumber = 0;
+            if (RootState.isHitReaction)
+            {
+                flight.EnsureCasterSnapshot(GameManager.GetEntityByRuntimeId(reactionOwnerId) ?? RootState.GetInvolvedEntity("Dealer"));
+                flight.RootState.isHitReaction = false;
+                flight.RootState.AttackerSnapshot = null;
+                flight.RootState.hitReactionDepth = RootState.hitReactionDepth + 1;
+            }
+            // A counter-impact already has damage roles but still belongs to the reaction until release.
+            if (RootState.isHitReaction || flight.ReactionOwnerId != 0)
+            {
+                flight.BindReactionRun(0, 0);
+                flight.ReactionContext = default;
+                flight.wallReactionBranch = false;
+                flight.includeWallMotionDuration = false;
+            }
+            flight.RootState.PassiveTargetSnapshot = null;
+            flight.RootState.PassiveFormulaReadsTargetSnapshot = false;
             flight.RootState.RootInstance = null;
             flight.selectionInstance = null;
             return flight;
+        }
+
+        internal ulong ResolvePortEntityId(Action action, int port, string defaultRole)
+        {
+            if (action.inputPort.Count > port && action.inputPort[port].Type == "EntityIn" && action.inputPort[port].connectedNodes.Count > 0)
+            {
+                var selector = AttributeSelector(action.inputPort[port].connectedNodes[0]);
+                return ResolveSelectorId(selector?.GetEntity(this), selector);
+            }
+            return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue(defaultRole, out var id) ? id : 0;
+        }
+
+        internal bool TryPrepareImpact(Action action, Entity source, Entity target, out GraphRuntimeState impact)
+        {
+            impact = this;
+            if (isPassiveHost)
+            {
+                ulong sourceId = source?.RuntimeId ?? ResolvePortEntityId(action, 1, "Dealer");
+                ulong targetId = target?.RuntimeId ?? ResolvePortEntityId(action, 2, "Target");
+                var passiveSnap = ResolvePassiveActionSnapshot(action.passiveSnapshotMode, sourceId, source);
+                if (passiveSnap == null) return false;
+                impact.CasterSnapshot = passiveSnap;
+                impact.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic) {
+                    ["Dealer"] = sourceId, ["Target"] = targetId
+                };
+                bool targetMatchesSource = action.passiveSnapshotMode == PassiveSnapshotMode.SourceSnapshotOrLive &&
+                    passiveContext.SourceSnapshot?.DealerId == targetId;
+                impact.RootState.PassiveTargetSnapshot = targetMatchesSource ? passiveContext.SourceSnapshot :
+                    (passiveContext.TargetSnapshot?.DealerId == targetId ? passiveContext.TargetSnapshot :
+                     passiveContext.SourceSnapshot?.DealerId == targetId ? passiveContext.SourceSnapshot : null);
+                impact.RootState.PassiveFormulaReadsTargetSnapshot = targetMatchesSource;
+                return true;
+            }
+            if (!RootState.isHitReaction) return source != null || HasDetachedDealer(action);
+
+            var snapshot = RootState.AttackerSnapshot;
+            bool originalAttacker = target?.RuntimeId == ReactionOwnerId && source?.RuntimeId != ReactionOwnerId &&
+                snapshot != null &&
+                (source != null ? source.RuntimeId == snapshot.DealerId :
+                    action.inputPort[1].connectedNodes.Count == 1 &&
+                    AttributeSelector(action.inputPort[1].connectedNodes[0]) is EntityClass { Type: EntityType.Target });
+            if (source == null && !originalAttacker) return false;
+            impact.CasterSnapshot = originalAttacker ? snapshot : SkillAttributeSnapshot.Capture(source);
+            impact.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic) {
+                ["Dealer"] = impact.CasterSnapshot.DealerId, ["Target"] = target?.RuntimeId ?? 0
+            };
+            impact.RootState.isHitReaction = false;
+            impact.RootState.AttackerSnapshot = null;
+            impact.RootState.hitReactionDepth++;
+            return true;
         }
 
         internal bool HasDetachedDealer(Action action)
@@ -177,9 +333,91 @@ namespace SoftKitty
             return selector;
         }
 
+        internal SkillAttributeSnapshot ResolvePassiveActionSnapshot(PassiveSnapshotMode mode, ulong actorId, Entity actor)
+        {
+            if (actorId == 0 && actor != null) actorId = actor.RuntimeId;
+            if (mode == PassiveSnapshotMode.SourceSnapshotOrLive && actorId != 0 && passiveContext.SourceSnapshot?.DealerId == actorId)
+                return passiveContext.SourceSnapshot;
+            if (actor != null) return SkillAttributeSnapshot.Capture(actor);
+            if (actorId != 0)
+            {
+                if (passiveContext.SourceSnapshot?.DealerId == actorId) return passiveContext.SourceSnapshot;
+                if (passiveContext.TargetSnapshot?.DealerId == actorId) return passiveContext.TargetSnapshot;
+                if (CasterSnapshot?.DealerId == actorId) return CasterSnapshot;
+            }
+            return null;
+        }
+
+        private ulong ResolveSelectorId(Entity entity, NodeBase selector)
+        {
+            if (entity != null) return entity.RuntimeId;
+            if (selector is EntityClass role)
+            {
+                if (role.Type == EntityType.Dealer) return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Dealer", out var d) ? d : 0;
+                if (role.Type == EntityType.Target) return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Target", out var t) ? t : 0;
+                if (role.Type == EntityType.SelectedTarget) return selectedTargetId;
+            }
+            return 0;
+        }
+
+        internal SkillAttributeSnapshot ResolvePassiveNodeSnapshot(Entity entity, NodeBase selector, PassiveSnapshotMode mode)
+        {
+            ulong id = ResolveSelectorId(entity, selector);
+            if (id == 0) return null;
+            if (mode == PassiveSnapshotMode.SourceSnapshotOrLive && passiveContext.SourceSnapshot?.DealerId == id)
+                return passiveContext.SourceSnapshot;
+            if (entity != null) return null;
+            if (passiveContext.SourceSnapshot?.DealerId == id) return passiveContext.SourceSnapshot;
+            if (passiveContext.TargetSnapshot?.DealerId == id) return passiveContext.TargetSnapshot;
+            if (RootState.PassiveTargetSnapshot?.DealerId == id) return RootState.PassiveTargetSnapshot;
+            if (CasterSnapshot?.DealerId == id) return CasterSnapshot;
+            return null;
+        }
+
+        internal bool HasNodeSnapshotFor(Entity entity, NodeBase selector, PassiveSnapshotMode mode) =>
+            isPassiveHost ? ResolvePassiveNodeSnapshot(entity, selector, mode) != null : HasSnapshotFor(entity, selector);
+
+        internal float ReadNodeAttribute(Entity entity, NodeBase selector, string key, PassiveSnapshotMode mode)
+        {
+            if (isPassiveHost)
+            {
+                var snap = ResolvePassiveNodeSnapshot(entity, selector, mode);
+                if (snap != null) return snap.GetAttribute(key);
+                if (entity == null) return 0f;
+                AttributeObject.RequireDefinition(key, selector?.Uid ?? "属性读取");
+                return entity.GetAttributeFloat(key);
+            }
+            return ReadAttribute(entity, selector, key);
+        }
+
+        public bool HasSnapshotFor(Entity entity, NodeBase selector)
+        {
+            if (!RootState.isHitReaction)
+            {
+                if (CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector)) return true;
+                return RootState.PassiveTargetSnapshot != null && selector is EntityClass { Type: EntityType.Target } &&
+                    (entity == null || RootState.PassiveFormulaReadsTargetSnapshot) &&
+                    RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Target", out var tid) &&
+                    tid == RootState.PassiveTargetSnapshot.DealerId;
+            }
+            if (RootState.AttackerSnapshot == null) return false;
+            if (selector is EntityClass role)
+            {
+                if (role.Type == EntityType.Target) return true;
+                if (role.Type == EntityType.Dealer) return false;
+            }
+            return entity != null && entity.RuntimeId == RootState.AttackerSnapshot.DealerId;
+        }
+
         public float ReadAttribute(Entity entity, NodeBase selector, string key)
         {
-            if (CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector)) return CasterSnapshot.GetAttribute(key);
+            if (HasSnapshotFor(entity, selector))
+            {
+                if (RootState.isHitReaction) return RootState.AttackerSnapshot.GetAttribute(key);
+                if (CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector)) return CasterSnapshot.GetAttribute(key);
+                return RootState.PassiveTargetSnapshot.GetAttribute(key);
+            }
+            if ((RootState.isHitReaction || RootState.isPassiveDerivedCast) && entity == null) return 0f;
             AttributeObject.RequireDefinition(key, selector?.Uid ?? "属性读取");
             return entity.GetAttributeFloat(key);
         }

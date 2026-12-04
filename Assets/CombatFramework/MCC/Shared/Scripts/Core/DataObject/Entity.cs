@@ -189,6 +189,8 @@ namespace SoftKitty
             }
         }
 
+        internal ulong RegisteredId => runtimeId;
+
         internal ulong RegisterForScene()
         {
             if (runtimeId == 0 || GameManager.GetEntityByRuntimeId(runtimeId) == null)
@@ -374,6 +376,16 @@ namespace SoftKitty
         {
             if (AttributeChangeCallback != null) AttributeChangeCallback(_uid, _value, _dealer);
         }
+        public delegate bool HitReactionFilter(in HitReactionContext context);
+        public event HitReactionFilter OnBeforeHitReaction;
+        internal bool AllowsHitReaction(in HitReactionContext context)
+        {
+            if (OnBeforeHitReaction != null)
+                foreach (HitReactionFilter filter in OnBeforeHitReaction.GetInvocationList())
+                    if (!filter(context)) return false;
+            return true;
+        }
+
         public const string InterruptCastEvent = "InterruptCast";
         // Each pending release remembers the caster's revision at the start of its cast.
         public uint CastInterruptionVersion { get; private set; }
@@ -387,6 +399,8 @@ namespace SoftKitty
         {
             if (_eventName == InterruptCastEvent) unchecked { CastInterruptionVersion++; }
             if (EntityEventCallback != null) EntityEventCallback(_eventName, _floatArg, _entityArg, _boolArg);
+            if (PassiveSkillRunner.HasActivePassives && runtimeId != 0)
+                CombatPassiveEventBus.NotifyCustomEvent(this, _eventName, _floatArg, _entityArg, _boolArg);
         }
         public void OnOverTimeChange(string _uid, OverTimeEffectData _data, OverTimeEffectEventType _eventType)
         {
@@ -926,6 +940,7 @@ namespace SoftKitty
             {
                 if (mOverTimeEffect.TryGetValue(_id, out _newEffect))
                 {
+                    int oldLayers = _newEffect.layer;
                     if (_setting.layered && _newEffect.layer < _setting.maxLayer)
                     {
                         _newEffect.layer++;
@@ -938,15 +953,28 @@ namespace SoftKitty
                     {
                         _newEffect.timer = _setting.duration;
                     }
+                    int layers = _newEffect.layer;
+                    if (PassiveSkillRunner.HasActivePassives || _newEffect.passiveSource.IsDerivedFromPassive || CombatPassiveEventBus.Current.IsDerivedFromPassive)
+                        _newEffect.passiveSource = CombatPassiveEventBus.Current;
                     OnOverTimeChange(_setting.uid, _newEffect, OverTimeEffectEventType.Update);
+                    if (PassiveSkillRunner.HasActivePassives)
+                    {
+                        CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, layers, PassiveBuffChangeTiming.AddedOrRefreshed, _dealer?.RegisteredId ?? 0, _newEffect.casterSnapshot);
+                        if (oldLayers != layers)
+                            CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, layers, PassiveBuffChangeTiming.LayerChanged, _dealer?.RegisteredId ?? 0, _newEffect.casterSnapshot);
+                    }
                 }
                 else
                 {
                     _newEffect = new OverTimeEffectData(_setting.uid, _setting.duration, _dealer?.uid);
                     _newEffect.casterSnapshot = snapshot ?? SkillAttributeSnapshot.Capture(_dealer);
+                    if (PassiveSkillRunner.HasActivePassives || CombatPassiveEventBus.Current.IsDerivedFromPassive)
+                        _newEffect.passiveSource = CombatPassiveEventBus.Current;
                     mOverTimeEffect.Add(_id, _newEffect);
                     if (_setting.interruptCastOnEnter) InterruptCast(_dealer);
                     OnOverTimeChange(_setting.uid, _newEffect, OverTimeEffectEventType.Add);
+                    if (PassiveSkillRunner.HasActivePassives)
+                        CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, _newEffect.layer, PassiveBuffChangeTiming.AddedOrRefreshed, _dealer?.RegisteredId ?? 0, _newEffect.casterSnapshot);
                 }
             }
             return _newEffect;
@@ -995,6 +1023,8 @@ namespace SoftKitty
                     else
                     {
                         OnOverTimeChange(_setting.uid, _effect, OverTimeEffectEventType.Update);
+                        if (PassiveSkillRunner.HasActivePassives)
+                            CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, _effect.layer, PassiveBuffChangeTiming.LayerChanged, _effect.casterSnapshot?.DealerId ?? 0, _effect.casterSnapshot);
                     }
                 }
             }
@@ -1018,8 +1048,12 @@ namespace SoftKitty
         {
             if (mOverTimeEffect.ContainsKey(_id))
             {
-                OnOverTimeChange(GameManager.OverTimeEffectData.GetStringKey(_id), mOverTimeEffect[_id], OverTimeEffectEventType.Remove);
+                var effect = mOverTimeEffect[_id];
+                string uid = GameManager.OverTimeEffectData.GetStringKey(_id);
+                OnOverTimeChange(uid, effect, OverTimeEffectEventType.Remove);
                 mOverTimeEffect.Remove(_id);
+                if (PassiveSkillRunner.HasActivePassives)
+                    CombatPassiveEventBus.NotifyBuffChanged(this, uid, 0, PassiveBuffChangeTiming.Removed, effect.casterSnapshot?.DealerId ?? 0, effect.casterSnapshot);
             }
         }
 

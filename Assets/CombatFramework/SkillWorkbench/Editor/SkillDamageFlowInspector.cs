@@ -13,6 +13,7 @@ namespace SoftKitty
         internal const string StageId = "给这一步一个流程内唯一的代号，例如 critical。技能按代号记住启用哪些步骤，随机判定也会用到它。已有环节想改界面名字，请改「显示名称」。代号留空或重复会让流程校验失败。";
         internal const string StageName = "填一个自己看得懂的名字，例如「会心增伤」或「扣除目标防御」。这个名字显示在工作台和节点图上。改名不会改变计算方式。";
         internal const string Condition = "决定这一段伤害要不要执行当前的数值修正。留空表示每次走到这里都执行。需要概率时，选一张数值公式，让它输出 0 到 1。\n\n例如原伤害是 100，修正公式把伤害翻倍。触发概率公式输出 0.3 时，有 30% 的机会变成 200，其余情况沿用 100 继续结算。输出 0 会跳过这一步，输出 1 一定执行。技能是否打中敌人由「命中判定」单独决定。";
+        internal const string Critical = "该概率修正触发时，将本段后续公式与受击通知的暴击标记置为 1。";
         internal const string Output = "结算时取这个节点算出的数值作为整张公式的结果。先在公式页选择「试算输出」，核对数值，再点「把当前节点设为运行时输出」。留空或指向已删除的节点会让公式无法执行。";
         internal const string Kinds = "BaseDamage（基础伤害）算出起始值。SegmentShare（分段占比）分配本段伤害。HitChance（命中判定）决定这一段是否打中。ModifyDamage（数值修正）计算减防或会心等变化。Vulnerability（易伤）读取目标易伤。Shield（护盾）计算吸收量。ApplyHealth（扣减生命）写入结果。ReportedResult（历史战报）读取记录中的扣血值。";
 
@@ -102,8 +103,18 @@ namespace SoftKitty
             fold.Add(SkillDamageHelp.WithButton(new PropertyField(property.FindPropertyRelative("formula"), formulaTitle), formulaTitle,
                 () => kind.hasMultipleDifferentValues ? "基础伤害、命中判定与数值修正各自使用此处的公式。选中单一类型可以查看示例。" : SkillDamageHelp.Formula((Kind)kind.intValue)));
             const string chanceTitle = "触发概率（Condition Chance）";
-            fold.Add(SkillDamageHelp.WithButton(new PropertyField(property.FindPropertyRelative("conditionChance"), chanceTitle), chanceTitle, () =>
-                (!kind.hasMultipleDifferentValues && (Kind)kind.intValue != Kind.ModifyDamage ? "只有数值修正（ModifyDamage）会读取这个字段，当前类型可以留空。\n\n" : "") + SkillDamageHelp.Condition));
+            var chance = property.FindPropertyRelative("conditionChance");
+            var chanceField = SkillDamageHelp.WithButton(new PropertyField(chance, chanceTitle), chanceTitle, () =>
+                (!kind.hasMultipleDifferentValues && (Kind)kind.intValue != Kind.ModifyDamage ? "只有数值修正（ModifyDamage）会读取这个字段，当前类型可以留空。\n\n" : "") + SkillDamageHelp.Condition);
+            fold.Add(chanceField);
+            var critical = SkillDamageHelp.Field(property.FindPropertyRelative("markCritical"), "触发时标记暴击", SkillDamageHelp.Critical);
+            void RefreshCritical(SerializedProperty _) => critical.style.display =
+                !kind.hasMultipleDifferentValues && (Kind)kind.intValue == Kind.ModifyDamage &&
+                !chance.hasMultipleDifferentValues && chance.objectReferenceValue ? DisplayStyle.Flex : DisplayStyle.None;
+            critical.TrackPropertyValue(kind, RefreshCritical);
+            chanceField.TrackPropertyValue(chance, RefreshCritical);
+            RefreshCritical(chance);
+            fold.Add(critical);
             return fold;
         }
     }

@@ -46,6 +46,129 @@ namespace SoftKitty
             return n.projectileSnap && n.projectileSnap.settings != null ? n.projectileSnap.settings.WithOverrides(n).launchBone ?? "" : null;
         }
 
+        private static bool UsesSocket(Action node) =>
+            IsBox(node) || SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node);
+
+        private static int BakeRate(Action node) => node.socketBake?.rate > 0 ? node.socketBake.rate : 60;
+
+        // Publish the hash and samples together, only after every track was sampled successfully.
+        private static bool RefreshSocket(GraphObject skill, Action node, bool force = false)
+        {
+            string stamp = SocketStamp(skill, node);
+            var bake = node.socketBake;
+            if (!force && bake?.enabled == true && bake.tracks?.Length > 0 && bake.sourceHash == stamp)
+                return false;
+            var tracks = BakeSockets(skill, node);
+            bake ??= new SkillSocketBake();
+            bake.rate = BakeRate(node);
+            bake.enabled = true;
+            bake.tracks = tracks;
+            bake.sourceHash = stamp;
+            node.socketBake = bake;
+            return true;
+        }
+
+        private static bool LaunchWithoutMotion(GraphObject skill, Action node)
+        {
+            if (IsBox(node)) return false;
+            var actor = MotionEntity(skill, node);
+            if (actor == EntityType.Dealer && BakeBone(node) != "") return false;
+            return !TimelineRows(skill.RootSet).Any(row => row.start != null && SkillMotion.UsesBinding(row.action) &&
+                MotionEntity(skill, row.action) == actor);
+        }
+
+        internal static void TryAutoBakeSocket(GraphObject skill, Action node, bool importing = false)
+        {
+            if (skill is HitReactionGraph or PassiveSkillGraph || !UsesSocket(node) || node.socketBake?.enabled == false) return;
+            if (MotionEntity(skill, node) != EntityType.Dealer)
+            {
+                if (node.socketBake != null && LaunchWithoutMotion(skill, node)) node.socketBake.enabled = false;
+                return;
+            }
+            if (!importing) node.socketBake ??= new SkillSocketBake { enabled = true };
+            try { RefreshSocket(skill, node); }
+            catch (InvalidOperationException e)
+            {
+                // A new workbench node can still be waiting for a collider, projectile or motion.
+                if (importing) Debug.LogWarning($"{skill.name} · {node.Uid} · {e.Message}", skill);
+            }
+        }
+
+        private static void RefreshSocketsBeforeSave(GraphObject skill)
+        {
+            if (skill?.RootSet == null) return;
+            bool changed = false;
+            foreach (var node in skill.RootSet.Actions.Where(n => n.socketBake?.enabled == true && UsesSocket(n)))
+            {
+                try { changed |= RefreshSocket(skill, node); }
+                catch (InvalidOperationException e)
+                {
+                    var bake = node.socketBake;
+                    // Preserve incomplete authoring settings, but never serialize stale runtime poses.
+                    bake.tracks = Array.Empty<SkillSocketBake.Track>();
+                    bake.sourceHash = null;
+                    if (LaunchWithoutMotion(skill, node)) bake.enabled = false;
+                    changed = true;
+                    Debug.LogWarning($"{skill.name} · {node.Uid} · {e.Message}", skill);
+                }
+            }
+            if (!changed) return;
+            skill.InvalidateCompiledGraph();
+            EditorUtility.SetDirty(skill);
+        }
+
+        [MenuItem("Tools/技能工作台/批量烘焙全部技能挂点")]
+        public static void BakeAllProjectSkills()
+        {
+            SkillAnimationClipField.SyncAllBindings(saveImmediately: true);
+            var ids = GameSkillPaths.FindSkills("t:GraphObject")
+                .Union(AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets/Resources" }));
+            int scanned = 0, saved = 0, baked = 0, skipped = 0, failed = 0;
+            foreach (var path in ids.Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, StringComparer.Ordinal))
+            {
+                var skill = AssetDatabase.LoadAssetAtPath<GraphObject>(path);
+                if (!SkillPassiveField.IsActiveSkill(skill) || skill.RootSet == null) continue;
+                scanned++;
+                bool changed = false;
+                foreach (var node in skill.RootSet.Actions.Where(UsesSocket))
+                {
+                    string bone = BakeBone(node);
+                    var actor = MotionEntity(skill, node);
+                    string label = $"{skill.name} {node.Uid} {node.ClassName} bone={bone ?? "<unbound>"} actor={actor}";
+                    try
+                    {
+                        RefreshSocket(skill, node, force: true);
+                        changed = true;
+                        baked++;
+                        Debug.Log($"SOCKET_BATCH BAKED {label} tracks={node.socketBake.tracks.Length}", skill);
+                    }
+                    catch (Exception e)
+                    {
+                        // A root launch or a contact recipient can fire without its own skill animation.
+                        if (e is InvalidOperationException && LaunchWithoutMotion(skill, node))
+                        {
+                            if (node.socketBake?.enabled == true) { node.socketBake.enabled = false; changed = true; }
+                            skipped++;
+                            Debug.Log($"SOCKET_BATCH SKIP {label} · 发射对象没有技能动画。{e.Message}", skill);
+                        }
+                        else
+                        {
+                            failed++;
+                            Debug.LogError($"SOCKET_BATCH FAIL {label} · {e}", skill);
+                        }
+                    }
+                }
+                if (!changed) continue;
+                skill.InvalidateCompiledGraph();
+                EditorUtility.SetDirty(skill);
+                saved++;
+                Debug.Log($"SOCKET_BATCH SAVE {path}", skill);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"SOCKET_BATCH scanned={scanned} saved={saved} baked={baked} skipped={skipped} failed={failed}");
+            if (failed != 0) throw new InvalidOperationException($"有 {failed} 个挂点烘焙失败，详见 Console。");
+        }
+
         private sealed class BakeSource
         {
             public Action action;
@@ -145,7 +268,7 @@ namespace SoftKitty
             var bone = BakeBone(node);
             if (bone == null) throw new InvalidOperationException("请先选择有效挂点或命中盒。");
             var stamps = new List<string> { "v2", AssetStamp(rig), bone, node.WaitTime.ToString("R", CultureInfo.InvariantCulture),
-                ReleaseCount(node).ToString(), node.Interval.ToString("R", CultureInfo.InvariantCulture), node.socketBake.rate.ToString() };
+                ReleaseCount(node).ToString(), node.Interval.ToString("R", CultureInfo.InvariantCulture), BakeRate(node).ToString() };
             if (IsBox(node))
             {
                 var boxCol = SkillPrefabField.ResolveBoneHitboxCollider(node.boneHitbox, out _);
@@ -188,8 +311,10 @@ namespace SoftKitty
                     var bones = unit.GetComponentsInChildren<Transform>();
                     var matches = bones.Where(t => t.name == bone).ToArray();
                     if (matches.Length == 0 && bone == "weapon_r") matches = bones.Where(t => t.name == "Bip01 R Hand").ToArray();
-                    if (!string.IsNullOrEmpty(bone) && matches.Length != 1) throw new InvalidOperationException("采样角色上无法唯一定位发射挂点 " + bone);
-                    anchor = matches.Length == 1 ? matches[0] : animator.transform.Find("root") ?? unit;
+                    if (matches.Length > 1) throw new InvalidOperationException("采样角色上存在多个同名发射挂点 " + bone);
+                    anchor = matches.Length == 1 ? matches[0] : OriginalSkillVisualAction.ActorRoot(unit);
+                    if (matches.Length == 0 && !string.IsNullOrEmpty(bone))
+                        Debug.LogWarning($"{skill.name} · {node.Uid} · {rig.name} 缺少 {bone}，按运行时规则采样根挂点 {anchor.name}。", skill);
                 }
                 animator.fireEvents = false;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
@@ -210,8 +335,8 @@ namespace SoftKitty
                         float duration = src.motionClock ? src.clip.length : box ? node.boneHitbox.seconds : 0;
                         bool loop = !string.IsNullOrEmpty(src.statePath) && src.clip.isLooping;
                         if (!loop && !src.motionClock && (start + duration) * src.speed + src.offset * src.clip.length > src.clip.length + .0001f)
-                            throw new InvalidOperationException(src.action.Uid + " 取样时间超过动画片段，请检查动作时刻。");
-                        int intervals = duration > 0 ? Mathf.Max(1, Mathf.CeilToInt(duration * (comparisonRate ?? node.socketBake.rate))) : 0;
+                            throw new InvalidOperationException($"{src.action.Uid} 取样时间 {(start + duration) * src.speed + src.offset * src.clip.length:R}s 超过 {src.clip.name} 长度 {src.clip.length:R}s。");
+                        int intervals = duration > 0 ? Mathf.Max(1, Mathf.CeilToInt(duration * (comparisonRate ?? BakeRate(node)))) : 0;
                         var track = new SkillSocketBake.Track { sourceUid = src.action.Uid, layer = src.layer, statePath = src.statePath, clipName = src.clip.name,
                             useMotionClock = src.motionClock, useStateClock = src.stateClock, loop = src.motionClock && loop,
                             ordinal = i, start = start, duration = duration, samples = new SkillSocketBake.Sample[intervals + 1] };

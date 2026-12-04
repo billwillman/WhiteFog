@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"actor","Label":"作用角色","ToolTips":"未连接时取受击图的受击者（Dealer）。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"multiplier","Label":"固定退距倍率","ToolTips":"固定距离模式可连接变量，未连接时取 1。","Type":4,"Index":1,"VisibleBind":"","EnumOptions":[]},{"Uid":"wall","Label":"撞墙触发","ToolTips":"开启防穿墙检测后，首次接触阻挡墙面时执行输出动作。","Type":5,"Index":0,"VisibleBind":"","EnumOptions":[]}]}

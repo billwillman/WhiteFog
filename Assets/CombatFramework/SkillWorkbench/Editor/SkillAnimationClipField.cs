@@ -307,7 +307,7 @@ namespace SoftKitty
             }
         }
 
-        private static bool SyncBinding(ref SkillAnimationClipBinding binding, ref AnimationClip legacyClip)
+        private static bool SyncBinding(ref SkillAnimationClipBinding binding, ref AnimationClip legacyClip, System.Action beforeChange = null)
         {
             bool changed = false;
 
@@ -315,6 +315,7 @@ namespace SoftKitty
             {
                 if (TryBuildBinding(legacyClip, out var migrated, out _, requireResources: false))
                 {
+                    beforeChange?.Invoke();
                     binding = migrated;
                     legacyClip = null;
                     return true;
@@ -324,6 +325,7 @@ namespace SoftKitty
 
             if (legacyClip)
             {
+                beforeChange?.Invoke();
                 legacyClip = null;
                 changed = true;
             }
@@ -343,6 +345,7 @@ namespace SoftKitty
                 binding.isLooping != latestLoop ||
                 !Mathf.Approximately(binding.frameRate, latestRate))
             {
+                beforeChange?.Invoke();
                 binding.path = latestPath;
                 binding.clipLength = latestLength;
                 binding.isLooping = latestLoop;
@@ -352,20 +355,20 @@ namespace SoftKitty
             return changed;
         }
 
-        internal static bool SyncMotion(SkillMotion motion)
+        internal static bool SyncMotion(SkillMotion motion, System.Action beforeChange = null)
         {
             if (motion == null) return false;
-            return SyncBinding(ref motion.clipBinding, ref motion.legacyClip);
+            return SyncBinding(ref motion.clipBinding, ref motion.legacyClip, beforeChange);
         }
 
-        internal static bool SyncGraph(GraphObject graph)
+        internal static bool SyncGraph(GraphObject graph, System.Action beforeChange = null)
         {
             if (!graph) return false;
             bool changed = false;
 
             if (graph is OriginalSkillGraph original)
             {
-                changed |= SyncBinding(ref original.castMotionBinding, ref original.legacyCastMotion);
+                changed |= SyncBinding(ref original.castMotionBinding, ref original.legacyCastMotion, beforeChange);
             }
 
             if (graph.RootSet?.Actions != null)
@@ -373,7 +376,7 @@ namespace SoftKitty
                 foreach (var action in graph.RootSet.Actions)
                 {
                     if (action?.motion != null)
-                        changed |= SyncMotion(action.motion);
+                        changed |= SyncMotion(action.motion, beforeChange);
                 }
             }
             return changed;
@@ -390,10 +393,19 @@ namespace SoftKitty
                 {
                     string assetPath = AssetDatabase.GUIDToAssetPath(guid);
                     var graph = AssetDatabase.LoadAssetAtPath<GraphObject>(assetPath);
-                    if (!SyncGraph(graph)) continue;
+                    if (!SyncGraph(graph, () => Undo.RecordObject(graph, "同步技能动画引用"))) continue;
                     updatedCount++;
                     graph.InvalidateCompiledGraph();
                     MarkModified(graph, saveImmediately);
+                }
+                foreach (var character in Characters())
+                {
+                    bool changed = false;
+                    foreach (var slot in character.hitMotionSlots ?? Array.Empty<HitMotionSlot>())
+                        changed |= SyncMotion(slot?.motion, () => Undo.RecordObject(character, "同步受击槽位动画引用"));
+                    if (!changed) continue;
+                    MarkModified(character, saveImmediately);
+                    updatedCount++;
                 }
             }
             finally
@@ -402,6 +414,10 @@ namespace SoftKitty
             }
             return updatedCount;
         }
+
+        private static IEnumerable<SkillLibraryCharacter> Characters() =>
+            AssetDatabase.FindAssets("t:SkillLibraryCharacter", new[] { "Assets" })
+                .Select(AssetDatabase.GUIDToAssetPath).Select(AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>).Where(c => c);
 
         private static void MarkModified(UnityEngine.Object asset, bool saveImmediately)
         {
@@ -487,11 +503,19 @@ namespace SoftKitty
                 }
             }
 
-            foreach (string guid in AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets/Resources" }))
+            void ValidateMotion(string label, SkillMotion motion, bool requireGuid)
+            {
+                if (motion == null) return;
+                if (requireGuid && motion.clipBinding?.HasValue == true && string.IsNullOrEmpty(motion.clipBinding.guid))
+                    errors.Add(label + " 缺少动画 GUID");
+                else ValidateBinding(label, motion.clipBinding, motion.legacyClip);
+            }
+
+            foreach (string guid in AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets" }))
             {
                 string graphPath = AssetDatabase.GUIDToAssetPath(guid);
                 var graph = AssetDatabase.LoadAssetAtPath<GraphObject>(graphPath);
-                if (!graph) continue;
+                if (!graph || !(graph is HitReactionGraph) && !GameSkillContentEditor.IsResourcePath(graphPath)) continue;
 
                 if (graph is OriginalSkillGraph original)
                     ValidateBinding($"{graphPath} · castMotion", original.castMotionBinding, original.legacyCastMotion);
@@ -500,10 +524,15 @@ namespace SoftKitty
                 foreach (var action in graph.RootSet.Actions)
                 {
                     if (action?.motion == null) continue;
-                    ValidateBinding($"{graphPath} · {action.Uid} · motion", action.motion.clipBinding, action.motion.legacyClip);
+                    ValidateMotion($"{graphPath} · {action.Uid} · motion", action.motion, graph is HitReactionGraph);
                 }
             }
 
+            foreach (var character in Characters())
+                foreach (var slot in character.hitMotionSlots ?? Array.Empty<HitMotionSlot>())
+                {
+                    ValidateMotion(AssetDatabase.GetAssetPath(character) + " · " + slot?.slotId, slot?.motion, true);
+                }
             if (errors.Count > 0)
                 throw new BuildFailedException("技能动作 AnimationClip 资源校验未通过：\n" + string.Join("\n", errors));
         }

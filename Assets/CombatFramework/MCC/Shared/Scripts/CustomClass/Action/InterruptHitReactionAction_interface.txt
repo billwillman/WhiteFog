@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"actor","Label":"作用角色","ToolTips":"未连接时取受击图的受击者（Dealer）。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"scope","Label":"打断范围","ToolTips":"在受击图中可只打断自身当前实例。","Type":7,"Index":0,"VisibleBind":"","EnumOptions":["当前实例（其他角色为全部）","该角色全部受击"]}]}

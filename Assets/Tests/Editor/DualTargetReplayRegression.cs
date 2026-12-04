@@ -155,7 +155,7 @@ namespace WhiteFog.Tests
             SkillWorkbench.Open(skill);
             var workbench = EditorWindow.GetWindow<SkillWorkbench>();
             var settings = new SerializedObject(workbench);
-            settings.FindProperty("page").intValue = 3; // Workbench Preview tab.
+            settings.FindProperty("page").intValue = SkillWorkbench.PreviewPage; // Workbench Preview tab.
             settings.FindProperty("previewMode").intValue = 0;
             settings.FindProperty("previewTargetPair").boolValue = true;
             settings.FindProperty("demoRange").floatValue = 8f;

@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"caster","Label":"施放者","ToolTips":"未接线时使用 Dealer。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"target","Label":"目标","ToolTips":"未接线时使用 Target。","Type":8,"Index":1,"VisibleBind":"","EnumOptions":[]},{"Uid":"skillLevel","Label":"派生技能等级","ToolTips":"未接线时读取 skill.level，默认 1。","Type":4,"Index":2,"VisibleBind":"","EnumOptions":[]}]}

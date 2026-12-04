@@ -50,6 +50,28 @@ namespace SoftKitty
             FormatDebugMode();
         }
 
+        private void OnEnable() => Undo.undoRedoPerformed += RefreshAfterUndo;
+        private void OnDisable() => Undo.undoRedoPerformed -= RefreshAfterUndo;
+
+        private void RefreshAfterUndo()
+        {
+            if (graphObject && graphView != null)
+            {
+                graphObject.InvalidateCompiledGraph();
+                ReloadGraph(graphObject);
+            }
+        }
+
+        internal static void ReloadGraph(GraphObject graph)
+        {
+            if (!IsEditing(graph)) return;
+            var view = wnd.graphView;
+            string uid = (view.GetSelectedNodes().Find(n => n is NodeBaseEditor) as NodeBaseEditor)?.baseData.Uid;
+            view.UnregisterCallback<KeyDownEvent>(wnd.KeyDown);
+            wnd.graphView = null;
+            wnd.CreateElement(uid);
+        }
+
         private void OnDestroy()
         {
             if (graphObject != null && graphView != null) Save();
@@ -135,16 +157,26 @@ namespace SoftKitty
             guids=  AssetDatabase.FindAssets("t:Script", new[] { _rootPath });
             foreach (string obj in guids)
             {
-                graphObject.ActionClassNames.Add( AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Action.cs", ""));
+                string key = AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Action.cs", "");
+                if (graphObject is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
+                if (graphObject is HitReactionGraph ? key == "TriggerHitReaction" : SkillWorkbench.ReactionOnly(key)) continue;
+                graphObject.ActionClassNames.Add(key);
             }
+
+            // Unit Tag actions ship in GameplayTags while their MCC interface lives in the action catalog.
+            if (graphObject is PassiveSkillGraph && !graphObject.ActionClassNames.Contains("SetUnitTag"))
+                graphObject.ActionClassNames.Add("SetUnitTag");
 
             graphObject.HandlerClassNames.Clear();
             _rootPath = "Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Handler/";
             guids = AssetDatabase.FindAssets("t:Script", new[] { _rootPath });
             foreach (string obj in guids)
             {
-                graphObject.HandlerClassNames.Add(AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Handler.cs", ""));
+                string key = AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Handler.cs", "");
+                if (!(graphObject is PassiveSkillGraph) && key is "TriggerSkill" or "PassiveConditionAsset") continue;
+                graphObject.HandlerClassNames.Add(key);
             }
+            if (graphObject is PassiveSkillGraph && !graphObject.HandlerClassNames.Contains("CheckUnitTag")) graphObject.HandlerClassNames.Add("CheckUnitTag");
         }
 
 
@@ -420,6 +452,9 @@ namespace SoftKitty
         {
             if (graphObject == null) return change;
             bool _save = false;
+            if (graphObject is HitReactionGraph && (change.edgesToCreate?.Count > 0 ||
+                change.elementsToRemove?.Count > 0 || change.movedElements?.Count > 0))
+                Undo.RegisterCompleteObjectUndo(graphObject, "编辑受击节点图");
             if (change.edgesToCreate != null)
             {
                 List<Edge> validEdges = new List<Edge>();
@@ -435,8 +470,11 @@ namespace SoftKitty
 
                         )
                     {
+                        if (!(graphObject is HitReactionGraph) && graphView.NodeDic[_inputUid] is ActionNode receiver && receiver.data.ClassName == "TriggerHitReaction")
+                            Undo.RegisterCompleteObjectUndo(graphObject, "连接受击反馈");
                         graphView.NodeDic[_inputUid].baseData.inputPort[_inputIndex].uid.Add(_outputUid+"#"+ _outputIndex);
                         graphView.NodeDic[_outputUid].baseData.outputPort[_outputIndex].uid.Add(_inputUid + "#" + _inputIndex);
+                        if (_inputIndex == 0) SkillWorkbench.BindNewReactionTiming(graphView.NodeDic[_outputUid].baseData, graphView.NodeDic[_inputUid].baseData);
                         validEdges.Add(edge);
                         Log("Edge Create:  " + _inputUid + "(" + _inputIndex + ") > " + _outputUid + "(" + _outputIndex + ")");
                     }
@@ -523,7 +561,13 @@ namespace SoftKitty
           
 
 
-           if (_save) graphView.RefreshHitLinks();
+           if (_save)
+           {
+               graphObject.InvalidateCompiledGraph();
+               if (graphObject is HitReactionGraph reaction) reaction.RefreshAutoDuration();
+               EditorUtility.SetDirty(graphObject);
+               graphView.RefreshHitLinks();
+           }
            if (_save && graphObject.autoSave) graphObject.pendingSave=true;
 
             return change;

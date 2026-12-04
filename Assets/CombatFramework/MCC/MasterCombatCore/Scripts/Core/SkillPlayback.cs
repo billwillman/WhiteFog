@@ -87,6 +87,11 @@ namespace SoftKitty
 
         public void ScheduleReleases(GraphRuntimeState cast, Entity caster, float wait, int count, float interval, System.Action release)
         {
+            if ((cast.isPassiveHost || cast.deathrattleCast) && wait <= 0f && count == 1)
+            {
+                if (!cast.CastInterrupted) release();
+                return;
+            }
             Schedule(WaitForRelease(cast, caster?.RuntimeId ?? 0, wait, count, interval, release));
         }
 
@@ -100,9 +105,12 @@ namespace SoftKitty
                 do
                 {
                     yield return null;
-                    bool released = cast.projectileContact && cast.CasterSnapshot != null &&
+                    bool released = (cast.projectileContact || cast.deathrattleCast || cast.isPassiveHost) && cast.CasterSnapshot != null &&
                         (casterId == 0 || casterId == cast.CasterSnapshot.DealerId);
-                    if (cast.CastInterrupted || (!released && GameManager.GetEntityByRuntimeId(casterId)?.AvailableForInteraction != true)) yield break;
+                    if (cast.CastInterrupted || (!released && GameManager.GetEntityByRuntimeId(casterId)?.AvailableForInteraction != true &&
+                        !cast.AllowsPresentation(casterId))) yield break;
+                    if (cast.TimingOwnerId != 0)
+                        due += Time.deltaTime - UnitHitLagDriver.EffectiveDeltaTime(cast.TimingOwnerId);
                 } while (Time.time < due);
                 release();
                 due = Time.time + Mathf.Max(.01f, interval);
@@ -139,6 +147,20 @@ namespace SoftKitty
                 count--;
             }
             if (!Busy && Time.time >= retireAt) Destroy(gameObject);
+        }
+
+        // Commit an immediate passive impact up to its first authored wait in the caller's stack.
+        internal void ScheduleImpact(IEnumerator routine, bool synchronous)
+        {
+            if (!synchronous) { Schedule(routine); return; }
+            if (routine.MoveNext()) Schedule(ResumeImpact(routine));
+            else (routine as System.IDisposable)?.Dispose();
+        }
+
+        private static IEnumerator ResumeImpact(IEnumerator routine)
+        {
+            try { do { yield return routine.Current; } while (routine.MoveNext()); }
+            finally { (routine as System.IDisposable)?.Dispose(); }
         }
 
         public void Schedule(IEnumerator routine) => StartCoroutine(Track(routine));
@@ -246,7 +268,7 @@ namespace SoftKitty
             float time = 0;
             var physics = gameObject.scene.GetPhysicsScene();
             var query = new SkillProjectile.HitQuery(hitBox, source, aim, physics, null);
-            EntityComponent contact = null;
+            SkillEntityHandle contact = default;
             if (target.Value == null) { Destroy(line.gameObject); yield break; }
             Vector3 end = Position(target.Value, aim.Actor);
             try
@@ -259,17 +281,17 @@ namespace SoftKitty
                     var next = Vector3.Lerp(start, end, u) + Vector3.up * (4 * arc * u * (1 - u));
                     Vector3 direction = next - point;
                     var facing = direction.sqrMagnitude > .000001f ? Quaternion.LookRotation(direction) : line.transform.rotation;
-                    contact = hitBox.Contact(query, point, next, facing, time, nextTime, out var hitPoint);
-                    point = contact ? hitPoint : next;
+                    contact = new SkillEntityHandle(hitBox.Contact(query, point, next, facing, time, nextTime, out var hitPoint));
+                    point = contact.Id != 0 ? hitPoint : next;
                     if (!line.enabled && line.sharedMaterial) line.enabled = true;
                     line.transform.SetPositionAndRotation(point, facing);
                     if (style != Style.Sword && style != Style.Projectile)
                         line.transform.Rotate(Vector3.up, nextTime * 260, Space.Self);
-                    if (contact || nextTime >= seconds) break;
+                    if (contact.Id != 0 || nextTime >= seconds) break;
                     time = nextTime;
                     yield return null;
                 }
-                onContact?.Invoke(contact);
+                onContact?.Invoke(contact.Actor);
             }
             finally { Destroy(line.gameObject); }
         }

@@ -38,6 +38,10 @@ namespace SoftKitty
             { "发射飞剑", "产生投射物" },
             { "原作表现事件", "表现动作" },
             { "OriginalSkillVisual", "表现动作" },
+            { "ModifySkillCooldown", "调整技能冷却" },
+            { "TriggerDerivedSkill", "触发派生技能" },
+            { "TriggerSkill", "触发技能判断" },
+            { "PassiveConditionAsset", "引用被动条件配置" },
             { "SkillVital", "护盾与回复" },
             { "Trigger", "触发器" },
             { "Condition", "条件" },
@@ -403,8 +407,12 @@ namespace SoftKitty
         internal static string Localize(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
-            return Labels.TryGetValue(text.Trim(), out var label) ? label : text;
+            return SkillWorkbench.ReactionActionLabel(text) ?? (Labels.TryGetValue(text.Trim(), out var label) ? label : text);
         }
+
+        internal static string ReactionRole(string role) => role switch {
+            "Dealer" => "受击者（自己 / Victim）", "Target" => "打击者（来源 / Attacker）", _ => Localize(role)
+        };
 
         internal static string TypedTitle(string kind, string type)
         {

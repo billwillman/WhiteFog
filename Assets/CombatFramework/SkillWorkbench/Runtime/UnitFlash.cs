@@ -21,8 +21,14 @@ namespace SoftKitty
         private readonly List<Material> materials = new List<Material>();
         private MaterialPropertyBlock working;
         private int activeSlots;
-        private EntityComponent actor;
-        private Entity unit;
+        private ulong unitId;
+
+        private EntityComponent Owner()
+        {
+            var unit = GameManager.GetEntityByRuntimeId(unitId);
+            var actor = GetComponent<EntityComponent>();
+            return unit != null && actor && actor.isActiveAndEnabled && actor.mData == unit ? actor : null;
+        }
         private double endsAt;
 
         private void Awake() => working = new MaterialPropertyBlock();
@@ -31,9 +37,9 @@ namespace SoftKitty
 
         internal void Play(EntityComponent owner, float seconds)
         {
-            if (unit != owner.mData) Restore();
-            actor = owner;
-            unit = owner.mData;
+            ulong id = owner.mData?.RuntimeId ?? 0;
+            if (id != unitId) Restore();
+            unitId = id;
             endsAt = Time.timeAsDouble + seconds;
             enabled = true;
             if (activeSlots > 0) return;
@@ -42,7 +48,8 @@ namespace SoftKitty
 
         internal void RefreshPendingRenderers()
         {
-            if (!enabled || activeSlots > 0 || !actor || !actor.isActiveAndEnabled || actor.mData != unit)
+            var actor = Owner();
+            if (!enabled || activeSlots > 0 || !actor)
                 return;
             if (Time.timeAsDouble + 0.000001 >= endsAt)
             {
@@ -95,7 +102,7 @@ namespace SoftKitty
 
         private void Update()
         {
-            if (!actor || !actor.isActiveAndEnabled || actor.mData != unit || Time.timeAsDouble + 0.000001 >= endsAt)
+            if (!Owner() || Time.timeAsDouble + 0.000001 >= endsAt)
                 enabled = false;
         }
 
@@ -111,8 +118,7 @@ namespace SoftKitty
                 slot.original.Clear();
             }
             activeSlots = 0;
-            unit = null;
-            actor = null;
+            unitId = 0;
         }
     }
 }

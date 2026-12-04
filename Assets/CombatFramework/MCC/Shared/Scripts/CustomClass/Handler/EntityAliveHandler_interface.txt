@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"entity","Label":"角色","ToolTips":"按运行时实例检查在场状态与当前生命。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"logic","Label":"判断","ToolTips":"角色退场后视为死亡或退场。","Type":7,"Index":0,"VisibleBind":"","EnumOptions":["存活","死亡或退场"]}]}

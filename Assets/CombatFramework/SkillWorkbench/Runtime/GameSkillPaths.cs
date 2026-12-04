@@ -43,6 +43,36 @@ namespace SoftKitty
             "切场景不再自动释放逻辑配置；彻底退出战斗回大厅时，请主动调用 NsLibSkillAssetLoader.ReleaseAll()（仅清预加载包可调用 NsLibSkillAssetLoader.ReleasePreloadedBundles()）。")]
         public bool persistLogicLoaderAcrossScenes;
 
+        [Header("被动技能系统")]
+        [InspectorName("被动派生最大链式深度"), Tooltip("被动技能造成的伤害、状态或调起的派生技能再次触发其他被动的最大链式深度，防止死循环。"), Min(0)]
+        public int maxPassiveChainDepth = 3;
+        public static int MaxPassiveChainDepth => Current ? Mathf.Max(0, Current.maxPassiveChainDepth) : 3;
+        [InspectorName("被动伤害默认不触发输出型被动"), Tooltip("开启时，被动技能或派生技能造成的结算默认不再次触发进攻视角下的伤害/暴击被动；单张被动图可显式放开并受最大链式深度封顶保护。")]
+        public bool blockPassiveDamageSelfTriggerByDefault = true;
+        public static bool BlockPassiveDamageSelfTriggerByDefault => !Current || Current.blockPassiveDamageSelfTriggerByDefault;
+
+        [Header("受击系统"), InspectorName("受击派生最大链式深度"), Tooltip("受击图发射反击投射物等派生攻击再次触发对方受击的最大链式深度，防止互射反击死循环。"), Min(0)]
+        public int maxReactionChainDepth = 2;
+        public static int MaxReactionChainDepth => Current ? Mathf.Max(0, Current.maxReactionChainDepth) : 2;
+
+        [SerializeField, HideInInspector] public SkillLibraryCharacter[] characters = System.Array.Empty<SkillLibraryCharacter>();
+        private System.Collections.Generic.Dictionary<string, SkillLibraryCharacter> characterIndex;
+        private SkillLibraryCharacter[] indexedCharacters;
+
+        public SkillLibraryCharacter FindCharacter(string entityUid)
+        {
+            if (string.IsNullOrEmpty(entityUid)) return null;
+            if (characterIndex == null || characters != indexedCharacters)
+            {
+                indexedCharacters = characters;
+                characterIndex = new System.Collections.Generic.Dictionary<string, SkillLibraryCharacter>(System.StringComparer.Ordinal);
+                foreach (var character in characters ?? System.Array.Empty<SkillLibraryCharacter>())
+                    if (character && !string.IsNullOrEmpty(character.entityUid) && !characterIndex.ContainsKey(character.entityUid))
+                        characterIndex.Add(character.entityUid, character);
+            }
+            return characterIndex.TryGetValue(entityUid, out var result) ? result : null;
+        }
+
         private static SkillPresentationLoadMode? overrideLoadMode;
         public static bool UseAsyncPresentation =>
             (overrideLoadMode ?? (Current ? Current.presentationLoadMode : SkillPresentationLoadMode.Sync)) == SkillPresentationLoadMode.Async;
@@ -72,6 +102,8 @@ namespace SoftKitty
 
 #if UNITY_EDITOR
         [Header("工作台目录"), InspectorName("游戏内容根目录"), Tooltip("选择存放本游戏内容的总文件夹。工作台查找本游戏的资源和引用时会搜索此目录。")] public UnityEditor.DefaultAsset contentFolder;
+        [InspectorName("受击目录"), Tooltip("选择存放受击图与受击条件配置的文件夹。新建或复制受击图时默认保存到这里。")] public UnityEditor.DefaultAsset hitReactionFolder;
+        [InspectorName("被动技能目录"), Tooltip("选择存放被动技能图与被动条件配置的文件夹。新建或复制被动技能时默认保存到这里。")] public UnityEditor.DefaultAsset passiveSkillFolder;
         [InspectorName("技能目录"), Tooltip("选择存放技能图的文件夹。技能库从这里及子目录读取技能，新建或复制技能时默认保存到这里。")] public UnityEditor.DefaultAsset skillFolder;
         [InspectorName("旧技能目录"), Tooltip("分批迁移时，技能库同时读取此目录。新建技能仍保存到上面的技能目录。迁完可以清空。")] public UnityEditor.DefaultAsset legacySkillFolder;
         [InspectorName("角色目录"), Tooltip("选择存放角色配置资产的文件夹。工作台按阵营列出这里的角色，供技能归属和试放选择。")] public UnityEditor.DefaultAsset roleFolder;
@@ -117,6 +149,39 @@ namespace SoftKitty
             [InspectorName("角色标识"), Tooltip("填写 H5 加载此角色使用的标识。导出文件名也采用此标识。")] public string binding;
         }
         public static string PathOf(Object value) => value ? UnityEditor.AssetDatabase.GetAssetPath(value) : "";
+        private void OnValidate()
+        {
+            characterIndex = null;
+            UnityEditor.EditorApplication.delayCall -= SyncAfterValidation;
+            UnityEditor.EditorApplication.delayCall += SyncAfterValidation;
+        }
+
+        private void SyncAfterValidation()
+        {
+            if (this && this == Current && !UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode) SyncCharacters();
+        }
+
+        public void SyncCharacters()
+        {
+            var found = Find("t:SkillLibraryCharacter", roleFolder)
+                .Select(UnityEditor.AssetDatabase.GUIDToAssetPath)
+                .OrderBy(path => path, System.StringComparer.Ordinal)
+                .Select(UnityEditor.AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>).Where(character => character).ToArray();
+            characterIndex = null;
+            if (characters != null && characters.SequenceEqual(found)) return;
+            UnityEditor.Undo.RecordObject(this, "同步角色配置表");
+            characters = found;
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+
+        public static string[] FindHitReactions(string filter) =>
+            Find(filter, Current ? Current.hitReactionFolder : null)
+                .Where(guid => UnityEditor.AssetDatabase.GetMainAssetTypeAtPath(UnityEditor.AssetDatabase.GUIDToAssetPath(guid)) == typeof(HitReactionGraph)).ToArray();
+
+        public static string[] FindPassives(string filter) =>
+            Find(filter, Current ? Current.passiveSkillFolder : null)
+                .Where(guid => UnityEditor.AssetDatabase.GetMainAssetTypeAtPath(UnityEditor.AssetDatabase.GUIDToAssetPath(guid)) == typeof(PassiveSkillGraph)).ToArray();
+
         public static string[] FindSkills(string filter)
         {
             var profile = Current;
@@ -124,14 +189,18 @@ namespace SoftKitty
             var folders = new[] { PathOf(profile.skillFolder), PathOf(profile.legacySkillFolder) }
                 .Where(path => !string.IsNullOrEmpty(path) && UnityEditor.AssetDatabase.IsValidFolder(path)).Distinct().ToArray();
             return folders.Length == 0 ? System.Array.Empty<string>() :
-                UnityEditor.AssetDatabase.FindAssets(filter, folders).Distinct().ToArray();
+                UnityEditor.AssetDatabase.FindAssets(filter, folders).Distinct()
+                    .Where(guid => {
+                        var type = UnityEditor.AssetDatabase.GetMainAssetTypeAtPath(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
+                        return type != typeof(HitReactionGraph) && type != typeof(PassiveSkillGraph);
+                    }).ToArray();
         }
         public static string[] FindContent(string filter)
         {
             var profile = Current;
             if (!profile) return System.Array.Empty<string>();
             var roots = new System.Collections.Generic.HashSet<string>();
-            foreach (var folder in new[] { profile.contentFolder, profile.skillFolder, profile.legacySkillFolder, profile.roleFolder, profile.formulaFolder, profile.artFolder })
+            foreach (var folder in new[] { profile.contentFolder, profile.hitReactionFolder, profile.passiveSkillFolder, profile.skillFolder, profile.legacySkillFolder, profile.roleFolder, profile.formulaFolder, profile.artFolder })
             {
                 var path = PathOf(folder);
                 if (folder && UnityEditor.AssetDatabase.IsValidFolder(path)) roots.Add(path);

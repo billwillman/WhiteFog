@@ -46,12 +46,15 @@ namespace SoftKitty
             EditorGUIUtility.PingObject(asset);
         }
 
-        private void DrawMotion(Action action, GraphObject skill)
+        private void DrawMotion(Action action, GraphObject skill, bool chooseSource = true)
         {
             var binding = SkillMotion.For(action, skill as OriginalSkillGraph);
-            int mode = SkillFieldHelp.Popup("动作来源", (int)binding.source, MotionSources, "选择通过角色 Animator Controller 中的状态播放动作，或直接播放指定的动画片段。");
-            if (mode != (int)binding.source)
-                Change(() => { binding.source = (SkillMotion.Source)mode; action.motion = binding; });
+            if (chooseSource)
+            {
+                int mode = SkillFieldHelp.Popup("动作来源", (int)binding.source, MotionSources, "选择通过角色 Animator Controller 中的状态播放动作，或直接播放指定的动画片段。");
+                if (mode != (int)binding.source)
+                    Change(() => { binding.source = (SkillMotion.Source)mode; action.motion = binding; });
+            }
 
             if (binding.source == SkillMotion.Source.AnimationClip)
             {

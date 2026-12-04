@@ -31,7 +31,9 @@ namespace WhiteFog.Tests
                 Require(launches.Length == 2, "Expected two projectile nodes on the reference skill");
                 foreach (var n in launches)
                 {
-                    Require(n.socketBake?.enabled != true, "Existing skill must default off");
+                    if (n.socketBake?.enabled == true)
+                        Require(n.socketBake.tracks?.Length > 0 && n.socketBake.sourceHash == SkillWorkbench.SocketStamp(flight, n),
+                            "Saved socket bake is missing or stale: " + n.Uid);
                     n.socketBake = new SkillSocketBake { enabled = true };
                     Bake(flight, n);
                     var recorded = n.socketBake.tracks.Single();
@@ -54,7 +56,12 @@ namespace WhiteFog.Tests
                     var before = n.WaitTime;
                     n.WaitTime += .03f;
                     Require(n.socketBake.sourceHash != SkillWorkbench.SocketStamp(flight, n), "Schedule edit must invalidate bake");
+                    var save = typeof(SkillWorkbench).GetMethod("SaveSkillAndLevels", BindingFlags.Static | BindingFlags.NonPublic);
+                    save.Invoke(null, new object[] { flight });
+                    Require(n.socketBake.sourceHash == SkillWorkbench.SocketStamp(flight, n) &&
+                        Mathf.Abs(n.socketBake.tracks.Single().start - n.WaitTime) < .0001f, "Save did not refresh shifted launch");
                     n.WaitTime = before;
+                    save.Invoke(null, new object[] { flight });
                     Debug.Log($"SOCKET_BAKE {n.Uid} t={recorded.start:F3} pose={recorded.samples[0].position:F5}");
                 }
                 Require(Vector3.Distance(launches[0].socketBake.tracks[0].samples[0].position,
