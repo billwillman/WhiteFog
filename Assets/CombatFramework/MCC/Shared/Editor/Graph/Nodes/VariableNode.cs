@@ -101,6 +101,22 @@ namespace SoftKitty
             FormatType();
             renameButton.style.display = DisplayStyle.None;
             extensionContainer.Add(baseSettings);
+            var variables = new IMGUIContainer(() =>
+            {
+                using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                SkillWorkbench.DrawDeclaredVariablePicker(mainDataObject, m_data, key =>
+                {
+                    SkillWorkbench.EditGraphVariables(mainDataObject, () =>
+                    {
+                        m_data.Type = VariableType.DynamicVariable;
+                        m_data.VariableUid = key;
+                        uidField.SetValueWithoutNotify(key);
+                    });
+                    EditorApplication.delayCall += () => MasterGraphWindow.ReloadGraph(mainDataObject);
+                });
+            });
+            variables.style.width = 260;
+            extensionContainer.Add(variables);
             if (mainDataObject is PassiveSkillGraph passive)
             {
                 var snapPanel = new IMGUIContainer(() =>

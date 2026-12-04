@@ -1360,6 +1360,11 @@ namespace SoftKitty
             }
             else if (variable != null && (variable.Type == VariableType.Constant || variable.Type == VariableType.DynamicVariable))
             {
+                DrawDeclaredVariablePicker(graph, variable, key => Change(() =>
+                {
+                    variable.Type = VariableType.DynamicVariable;
+                    variable.VariableUid = key;
+                }));
                 string sourceLabel = variable.Type == VariableType.DynamicVariable ? " · " + variable.VariableUid + " 默认值"
                     : a.ClassName == "SkillImpact" && index == 3 ? " · 常量" : "";
                 float num = SkillFieldHelp.DelayedFloatField(label + sourceLabel, variable.Constant, help);

@@ -147,17 +147,28 @@ namespace SoftKitty
             string description = SkillFieldHelp.DelayedTextField("中文说明", effect.chineseDescription ?? "", "写下状态的中文名称和主要作用，例如「灼烧（持续扣血）」。选择状态时会和原显示名、UID 一起显示。").Trim();
             float duration = Mathf.Max(.01f, SkillFieldHelp.DelayedFloatField("持续时间（秒）", effect.duration, "这个状态施加后默认保留多少秒。到期时状态结束，重复施加时还会受刷新或累加规则影响。"));
             bool interruptOnEnter = SkillFieldHelp.Toggle("进入状态时打断施法", effect.interruptCastOnEnter, "角色获得这个状态时，中断它正在进行的施法。适合制作眩晕等控制效果。");
-            bool layered = SkillFieldHelp.Toggle("允许叠层", effect.layered, "同一个状态再次施加时允许增加层数，最多增加到层数上限。");
+            bool layered = SkillFieldHelp.Toggle("允许叠层", effect.layered, "同一个状态再次施加时允许增加层数，最多增加到层数上限。未勾选时只有 1 层，重复施加会更新本次施加者快照与传入变量。");
+            var mode = effect.stackingMode;
+            if (layered)
+            {
+                mode = (BuffStackingMode)SkillFieldHelp.Popup("叠层模式", (int)mode,
+                    new[] { "共用层数（原版合并结算）", "每层独立实例（独立快照、参数与计时）" },
+                    "共用层数：旧资产默认模式，所有层共用 1 个剩余计时器与首次施加者快照，每跳执行 1 次周期图（Layer = 当前层数）。\n\n" +
+                    "每层独立实例：每次施加新建一层，独立保存施加者快照、本次传入变量和剩余时间；每跳按层逐次执行周期图（Layer = 1，TotalLayers = 当前总层数，避免 × Layer 模板翻倍），满层替换与单层驱散均作用于最早到期的一层。");
+                if (mode == BuffStackingMode.IndependentInstances)
+                    EditorGUILayout.HelpBox("每层独立保存快照、传入变量与剩余时间；每跳按层逐次结算（Layer = 1，TotalLayers = 当前总层数），满层重施与单层驱散均作用于最早到期的一层。", MessageType.None);
+            }
+            bool sharedTimer = !layered || mode == BuffStackingMode.SharedCounter;
             int layers = layered ? Mathf.Max(1, SkillFieldHelp.DelayedIntField("层数上限", effect.maxLayer, "允许叠层时，同一实体身上这个状态最多可以同时保留多少层。")) : effect.maxLayer;
             if (!layered && layers > 1) EditorGUILayout.LabelField("已存层数上限", layers + "（启用叠层时生效）");
-            bool refresh = SkillFieldHelp.Toggle("重复施加时补回时长", effect.canBeRefreshed, "再次施加时，如果剩余时间短于初始持续时间，就把它补回初始值。");
-            bool extend = SkillFieldHelp.Toggle("重复施加时累加时长", effect.canBeExtended, "再次施加时，在剩余时间上加上一次完整的状态持续时间。");
+            bool refresh = sharedTimer ? SkillFieldHelp.Toggle("重复施加时补回时长", effect.canBeRefreshed, "再次施加时，如果剩余时间短于初始持续时间，就把它补回初始值。") : effect.canBeRefreshed;
+            bool extend = sharedTimer ? SkillFieldHelp.Toggle("重复施加时累加时长", effect.canBeExtended, "再次施加时，在剩余时间上加上一次完整的状态持续时间。") : effect.canBeExtended;
             bool dispel = SkillFieldHelp.Toggle("允许驱散一层", effect.canBeDispelled, "允许「驱散一层」操作扣除一层该状态。最后一层被驱散时，状态结束。");
             var effectGraph = (GraphObject)SkillFieldHelp.ObjectField("周期效果图", effect.DesignGraph, typeof(GraphObject), false, "选择状态按周期执行的 MCC 图，例如周期扣血或回复。共用这个图的状态会使用同一份图逻辑。");
             if (EditorGUI.EndChangeCheck())
             {
                 Undo.RegisterCompleteObjectUndo(db, "编辑 Buff 定义");
-                effect.name = label; effect.duration = duration; effect.layered = layered; effect.maxLayer = layers;
+                effect.name = label; effect.duration = duration; effect.layered = layered; effect.stackingMode = mode; effect.maxLayer = layers;
                 effect.chineseDescription = description;
                 effect.canBeRefreshed = refresh; effect.canBeExtended = extend; effect.canBeDispelled = dispel;
                 effect.interruptCastOnEnter = interruptOnEnter;
@@ -165,26 +176,7 @@ namespace SoftKitty
                 MarkBuffDirty(db);
             }
             SkillPrefabField.DrawBuffVfx(db, effect);
-            var declared = effectGraph && effectGraph.RootSet != null ? effectGraph.RootSet.Variables
-                .Where(v => v.Type == VariableType.DynamicVariable && v.VariableUid != "Layer").Select(v => v.VariableUid).ToHashSet() : null;
-            foreach (var saved in effect.DynamicVariables.Where(v => declared == null || !declared.Contains(v.uid)))
-                EditorGUILayout.LabelField("已存参数 · " + saved.uid, saved.value + "（当前图未使用此覆盖值）");
-            if (declared == null) { EditorGUILayout.HelpBox("请先绑定有效的周期效果图。", MessageType.Warning); return; }
-            foreach (var variable in effectGraph.RootSet.Variables.Where(v => v.Type == VariableType.DynamicVariable)
-                .GroupBy(v => v.VariableUid).Select(g => g.First()))
-            {
-                string key = variable.VariableUid;
-                if (string.IsNullOrWhiteSpace(key)) continue;
-                if (key == "Layer") { EditorGUILayout.LabelField("Layer", "由 MCC 传入实际层数"); continue; }
-                var parameter = effect.DynamicVariables.Find(v => v.uid == key);
-                float old = parameter == null ? variable.Constant : parameter.value;
-                float value = SkillFieldHelp.DelayedFloatField(key + (parameter == null ? "（使用图默认值）" : ""), old, "给这个状态的周期效果图传入该参数。尚未填写覆盖值时使用图中声明的默认值。");
-                if (value == old) continue;
-                Undo.RegisterCompleteObjectUndo(db, "编辑状态参数");
-                if (parameter == null) effect.DynamicVariables.Add(new DynamicFloat { uid = key, value = value });
-                else parameter.value = value;
-                MarkBuffDirty(db);
-            }
+            DrawBuffVariables(db, effect, effectGraph);
         }
 
         private void DrawBuffGraphLinks(OverTimeEffectObject db, OverTimeEffect effect, GraphObject effectGraph)
@@ -256,6 +248,7 @@ namespace SoftKitty
             var mapping = db.IdManager.idToKey.Find(k => k.id == Mathf.FloorToInt(variable.Constant));
             var effect = mapping == null ? null : db.overTimeEffects.Find(e => e.uid == mapping.key);
             if (effect == null) { EditorGUILayout.HelpBox("当前状态 ID 没有对应定义。", MessageType.Warning); return; }
+            DrawBuffOverrides(graph, action, Change);
             if (GUILayout.Button("查看 Buff：" + BuffChoiceLabel(effect))) { selectedBuffUid = effect.uid; page = BuffPage; }
         }
     }

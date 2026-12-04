@@ -39,6 +39,8 @@ namespace SoftKitty
             mRuntime.castProjectileHits = new HashSet<ulong>();
             mRuntime.Hash = Action.NextExecutionHash();
             var vars = mRuntime.RootState.DynamicVariableDic;
+            if (context.SlotVariables != null)
+                foreach (var input in context.SlotVariables) vars[input.Key] = input.Value;
             vars["skill.level"] = level;
             if (graph.levels) graph.levels.Read(level, vars);
             vars["passive.value"] = vars["passive.damage"] = context.Value;

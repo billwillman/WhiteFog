@@ -19,6 +19,7 @@ namespace SoftKitty
         public string hitReactionStageId, customStageTag;
         public bool markCritical;
         public PassiveSnapshotMode passiveSnapshotMode;
+        public List<SkillDynamicVariableOverride> buffVariableOverrides = new List<SkillDynamicVariableOverride>();
         [SerializeReference] public SkillCooldownModifySettings cooldownModify;
         [SerializeReference] public DerivedSkillSettings derivedSkill;
         [SerializeReference] public HitKnockbackSettings knockback;
@@ -132,6 +133,9 @@ namespace SoftKitty
             customStageTag = _source.customStageTag;
             markCritical = _source.markCritical;
             passiveSnapshotMode = _source.passiveSnapshotMode;
+            buffVariableOverrides = _source.buffVariableOverrides != null
+                ? _source.buffVariableOverrides.ConvertAll(v => v?.Copy())
+                : new List<SkillDynamicVariableOverride>();
             cooldownModify = _source.cooldownModify?.Copy();
             derivedSkill = _source.derivedSkill?.Copy();
             knockback = _source.knockback?.Copy();

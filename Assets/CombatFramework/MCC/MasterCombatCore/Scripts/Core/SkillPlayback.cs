@@ -105,7 +105,8 @@ namespace SoftKitty
                 do
                 {
                     yield return null;
-                    bool released = (cast.projectileContact || cast.deathrattleCast || cast.isPassiveHost) && cast.CasterSnapshot != null &&
+                    bool released = (cast.projectileContact || cast.deathrattleCast || cast.isPassiveHost || cast.isBuffTick) &&
+                        cast.CasterSnapshot != null &&
                         (casterId == 0 || casterId == cast.CasterSnapshot.DealerId);
                     if (cast.CastInterrupted || (!released && GameManager.GetEntityByRuntimeId(casterId)?.AvailableForInteraction != true &&
                         !cast.AllowsPresentation(casterId))) yield break;

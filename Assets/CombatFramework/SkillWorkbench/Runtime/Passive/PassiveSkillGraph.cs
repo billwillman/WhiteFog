@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SoftKitty
@@ -69,6 +70,7 @@ namespace SoftKitty
     public sealed class PassiveSkillGraph : GraphObject
     {
         public SkillLevelTable levels;
+        public List<SkillDynamicVariableDef> dynamicVariables = new List<SkillDynamicVariableDef>();
         public PassiveTriggerEntrySettings entry = new PassiveTriggerEntrySettings();
 
         public static bool IsAllowedActionClass(string key) => key is "ModifySkillCooldown" or "TriggerDerivedSkill"

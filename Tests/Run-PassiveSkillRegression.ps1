@@ -31,7 +31,8 @@ try {
         if (![IO.Directory]::Exists($to)) { Copy-Tree $from $to }
     }
     foreach ($suite in @(
-        @('PassiveSkillRegression','^PASSIVE_REGRESSION PASS\b'),
+        @('BuffAndPassiveVariableRegression','^BUFF_DYNAMIC_VARIABLES_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
+        @('PassiveSkillRegression','^PASSIVE_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
         @('HitReactionRegression','^HIT_REGRESSION PASS assertions=611 leakedRefCounts=0$'),
         @('AllSkillsAsyncRegression','^ALL_SKILLS_ASYNC_REGRESSION PASS skills=37/37 .*leakedRefCounts=0\b')
     )) {
@@ -42,7 +43,11 @@ try {
         try {
             if (!$process.WaitForExit(1200000)) { $process.Kill(); $process.WaitForExit(); throw "Suite timeout. See $log" }
             $result = Select-String -LiteralPath $log -Pattern $suite[1]
-            if ($process.ExitCode -ne 0 -or !$result) { throw "Suite failed. See $log" }
+            if ($process.ExitCode -ne 0 -or !$result) {
+                Select-String -LiteralPath $log -Pattern 'error CS|REGRESSION FAIL' | Select-Object -Last 15 | ForEach-Object { $_.Line }
+                Get-Content -LiteralPath $log -Tail 30 | Where-Object { $_.Length -lt 500 }
+                throw "Suite failed: $($suite[0])"
+            }
             $result.Line
         } finally { $process.Dispose() }
     }
@@ -56,5 +61,10 @@ try {
         }
         $mirror.Delete($true)
     }
-    Write-Output "Regression logs: $($logs.FullName)"
+    $logs.Refresh()
+    if ($logs.Exists) {
+        if ($logs.Parent.FullName -ne $tempRoot -or $logs.Name -notmatch '^PassiveRegressionLogs-[0-9a-f]{32}$' -or
+            ($logs.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Unexpected log directory' }
+        $logs.Delete($true)
+    }
 }

@@ -26,6 +26,7 @@ namespace SoftKitty
         internal sealed class TrialPassiveSlot
         {
             public SkillPassiveBinding binding = new();
+            public List<SkillDynamicVariableOverride> variableOverrides = new();
             public int level = 1;
             public bool enabled = true;
         }
@@ -181,6 +182,8 @@ namespace SoftKitty
             {
                 using var box = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
                 SkillPassiveField.Draw("被动技能", slot.binding, v => slot.binding = v);
+                if (SkillPassiveField.Resolve(slot.binding) is PassiveSkillGraph passive)
+                    DrawVariableOverrides(passive.dynamicVariables, slot.variableOverrides, write => write());
                 using var row = new EditorGUILayout.HorizontalScope();
                 slot.level = Mathf.Max(1, EditorGUILayout.IntField("等级", slot.level));
                 slot.enabled = GUILayout.Toggle(slot.enabled, "启用");
@@ -208,7 +211,7 @@ namespace SoftKitty
                 {
                     if (slot?.enabled != true) continue;
                     var asset = SkillPassiveField.Resolve(slot.binding) as PassiveSkillGraph;
-                    if (!asset || PassiveSkillRunner.Equip(id, asset, slot.level, false) == 0)
+                    if (!asset || PassiveSkillRunner.Equip(id, asset, slot.level, false, slot.variableOverrides) == 0)
                         passiveNotices.Add(actor.name + " · 无法挂载被动技能：" + slot.binding?.path);
                 }
             }

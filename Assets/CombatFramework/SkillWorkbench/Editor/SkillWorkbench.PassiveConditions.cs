@@ -47,6 +47,7 @@ namespace SoftKitty
                 }
             }
             foreach (var bound in BoundLevelTables(asset)) DrawLevelTable(bound);
+            DrawVariableDeclarations(asset.dynamicVariables, asset, BoundLevelTables(asset), Change);
             using (var data = new SerializedObject(asset))
             {
                 var entry = data.FindProperty("entry");

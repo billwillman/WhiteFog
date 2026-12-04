@@ -16,6 +16,10 @@ namespace SoftKitty
         public static Dictionary<GraphObject, Root> runtimeInitializedGraph = new Dictionary<GraphObject, Root>();
         protected GraphRuntimeState mRuntime;
         private bool executing;
+        private bool needsHost;
+        private GraphObject graph;
+
+        internal bool Matches(OverTimeEffect setting, GraphObject designGraph) => mSetting == setting && graph == designGraph;
         #endregion
 
         /// <summary>
@@ -28,26 +32,39 @@ namespace SoftKitty
         public void Execute(string _uid, int _layer, Entity _dealer, Entity _target)
             => Execute(_uid, _layer, _dealer, _target, null);
 
-        internal void Execute(string _uid, int _layer, Entity _dealer, Entity _target, ulong? eventId)
+        internal void Execute(string _uid, int _layer, Entity _dealer, Entity _target, ulong? eventId, OverTimeEffectLayer layer = null)
         {
+            if (currentRootInstance == null) return;
             // A damage callback can synchronously tick the same Buff on another target.
             if (executing)
             {
-                new OverTimeEffectInstance(mSetting).Execute(_uid, _layer, _dealer, _target, eventId);
+                new OverTimeEffectInstance(mSetting).Execute(_uid, _layer, _dealer, _target, eventId, layer);
                 return;
             }
 
             executing = true;
             try
             {
-#if MASTER_COMBAT_CORE
-                foreach (var parameter in mSetting.DynamicVariables)
-                    if (parameter.uid != "Layer") mRuntime.RootState.SetDynamicVariableFloat(parameter.uid, parameter.value);
-#endif
-                mRuntime.RootState.SetDynamicVariableFloat("Layer", _layer);
                 var effect = _target?.GetOverTimeEffect(_uid);
-                mRuntime.CasterSnapshot = effect?.casterSnapshot;
-                mRuntime.passiveContext = effect?.passiveSource ?? default;
+                var values = mRuntime.RootState.DynamicVariableDic;
+                values.Clear();
+                if (mSetting.DynamicVariables != null)
+                    foreach (var parameter in mSetting.DynamicVariables)
+                        if (parameter != null && !string.IsNullOrWhiteSpace(parameter.uid) &&
+                            parameter.uid != "Layer" && parameter.uid != "TotalLayers")
+                            values[parameter.uid] = parameter.value;
+                if (mSetting.DeclaredVariables != null)
+                    foreach (var def in mSetting.DeclaredVariables)
+                        if (def != null && !SkillDynamicVariables.IsReservedKey(def.uid, false))
+                            values[def.uid] = SkillDynamicVariableDef.Normalize(def.type, def.defaultValue);
+                var variables = layer == null ? effect?.sharedVariables : layer.variables;
+                if (variables != null)
+                    foreach (var input in variables) values[input.Key] = input.Value;
+                values["Layer"] = layer == null ? _layer : 1;
+                values["TotalLayers"] = effect?.layer ?? _layer;
+                mRuntime.CasterSnapshot = layer == null ? effect?.casterSnapshot : layer.casterSnapshot;
+                mRuntime.passiveContext = layer == null ? effect?.passiveSource ?? default : layer.passiveSource;
+                mRuntime.isBuffTick = true;
                 mRuntime.RootState.passiveChainDepth = mRuntime.passiveContext.PassiveChainDepth;
                 mRuntime.RootState.isPassiveDerivedCast = mRuntime.passiveContext.IsDerivedFromPassive;
                 mRuntime.sourceCastVersion = mRuntime.passiveContext.SourceCastVersion;
@@ -65,6 +82,7 @@ namespace SoftKitty
                 mRuntime.CasterSnapshot = null;
                 mRuntime.passiveContext = default;
                 mRuntime.RootState.InvolvedEntityDic?.Clear();
+                mRuntime.RootState.DynamicVariableDic?.Clear();
                 executing = false;
             }
         }
@@ -83,7 +101,10 @@ namespace SoftKitty
             bool _triggered = TestTriggers(_hash);
             if (_triggered)
             {
-                currentRootInstance.ExecuteAllAction(mRuntime);
+                if (needsHost)
+                    OverTimeEffectTickHost.Run(graph, currentRootInstance, mRuntime);
+                else
+                    currentRootInstance.ExecuteAllAction(mRuntime);
             }
 #if MASTER_COMBAT_CORE
 #if UNITY_EDITOR
@@ -169,7 +190,8 @@ namespace SoftKitty
         {
 #if MASTER_COMBAT_CORE
             mSetting = _setting;
-            GraphObject _graph = (GraphObject)_setting.DesignGraph;
+            GraphObject _graph = graph = (GraphObject)_setting.DesignGraph;
+            if (!graph || graph.RootSet == null) return;
             if (!runtimeInitializedGraph.ContainsKey(_graph))
             {
                 string _className = "SoftKitty." + _graph.RootSet.ClassName + "Root";
@@ -204,6 +226,9 @@ namespace SoftKitty
             if (runtimeInitializedGraph.ContainsKey(_graph))
             {
                 currentRootInstance = runtimeInitializedGraph[_graph];
+                needsHost = currentRootInstance.Actions.Exists(action => action != null &&
+                    (action.WaitTime > 0f || action.Type != ActionType.Only_Once ||
+                     action.ClassName == "FormulaImpact" || action.ClassName == "SkillImpact" || action.ClassName == "SelectTarget"));
                 mRuntime = new GraphRuntimeState();
                 currentRootInstance.InitRuntimeState(ref mRuntime);
                 mRuntime.RootState.instanceUid = mSetting.uid;

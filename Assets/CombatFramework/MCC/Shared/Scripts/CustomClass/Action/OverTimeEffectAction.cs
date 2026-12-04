@@ -36,7 +36,7 @@ namespace SoftKitty{
                         var snap = _runtime.isPassiveHost
                             ? _runtime.ResolvePassiveActionSnapshot(passiveSnapshotMode, dealer?.RuntimeId ?? 0, dealer)
                             : _runtime.CasterSnapshot;
-                        entity(_runtime).AddOverTimeEffect(_effectId, dealer, snap);
+                        entity(_runtime).AddOverTimeEffect(_effectId, dealer, snap, buffVariableOverrides);
                         if (SGD_Settings.Instance.DebugLevel >= 3)
                             Debug.Log("<OverTimeEffectAction> [Node:" + Uid + "] Executed() > (Entity)" + entity(_runtime).uid + ".AddOverTimeEffect("
                                 + _effectId + ")");

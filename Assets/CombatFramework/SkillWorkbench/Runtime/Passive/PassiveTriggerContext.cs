@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SoftKitty
@@ -19,6 +20,14 @@ namespace SoftKitty
         public int SourceSkillInstanceId, SourceSkillSourceId;
         public uint CombatEventSeed;
         internal PassiveBuffChangeTiming BuffTiming;
+
+        internal IReadOnlyDictionary<string, float> SlotVariables;
+
+        public bool TryGetVariable(string key, out float value)
+        {
+            value = 0f;
+            return key != null && SlotVariables != null && SlotVariables.TryGetValue(key, out value);
+        }
 
         internal void SetSource(GraphObject graph)
         {

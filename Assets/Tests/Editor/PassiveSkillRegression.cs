@@ -43,7 +43,7 @@ namespace SoftKitty.Tests
     }
 
     [InitializeOnLoad]
-    public static class PassiveSkillRegression
+    public static partial class PassiveSkillRegression
     {
         private const string Key = "SoftKitty.Tests.Passive.";
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -66,7 +66,9 @@ namespace SoftKitty.Tests
 
         static PassiveSkillRegression() => EditorApplication.playModeStateChanged += ModeChanged;
 
-        public static void RunFromCommandLine()
+        public static void RunFromCommandLine() => RunSuite(false);
+
+        internal static void RunSuite(bool variables)
         {
             var project = Path.GetDirectoryName(Path.GetFullPath(Application.dataPath));
             if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate" }.Any(name =>
@@ -77,7 +79,13 @@ namespace SoftKitty.Tests
                 var folder = "__PassiveTest" + Guid.NewGuid().ToString("N");
                 AssetDatabase.CreateFolder("Assets/Resources", folder);
                 SessionState.SetString(Key + "folder", "Assets/Resources/" + folder);
-                EditorChecks();
+                SessionState.SetBool(Key + "variables", variables);
+                if (variables)
+                {
+                    VariableEditorChecks();
+                    StartRuntimeChecks();
+                }
+                else EditorChecks();
             }
             catch (Exception error) { Finish(error.ToString()); }
         }
@@ -86,7 +94,8 @@ namespace SoftKitty.Tests
         {
             try
             {
-                CreateFixtures();
+                if (VariableSuite) CreateVariableFixtures();
+                else CreateFixtures();
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 Check(EditorSceneManager.SaveScene(scene, Folder + "/Battle.unity"), "保存测试场景");
                 EditorSceneManager.playModeStartScene = Load<SceneAsset>("Battle.unity");
@@ -107,7 +116,7 @@ namespace SoftKitty.Tests
                 lastFrame = -1;
                 Application.logMessageReceived += CaptureError;
                 PassiveSkillRunner.OnPassiveTriggered += notices.Add;
-                checks.Push(RuntimeChecks());
+                checks.Push(VariableSuite ? VariableRuntimeChecks() : RuntimeChecks());
                 EditorApplication.update += Tick;
             }
             if (mode == PlayModeStateChange.EnteredEditMode)
@@ -150,10 +159,13 @@ namespace SoftKitty.Tests
         {
             int count = Math.Max(assertions, SessionState.GetInt(Key + "assertions", 0));
             EditorSceneManager.playModeStartScene = null;
+            if (VariableSuite) RemoveVariableFixtures();
             if (Folder.StartsWith("Assets/Resources/__PassiveTest", StringComparison.Ordinal)) AssetDatabase.DeleteAsset(Folder);
             SessionState.EraseBool(Key + "active");
-            if (string.IsNullOrEmpty(error)) Debug.Log($"PASSIVE_REGRESSION PASS assertions={count} leakedRefCounts=0");
-            else Debug.LogError("PASSIVE_REGRESSION FAIL " + error);
+            string suite = VariableSuite ? "BUFF_DYNAMIC_VARIABLES_REGRESSION" : "PASSIVE_REGRESSION";
+            SessionState.EraseBool(Key + "variables");
+            if (string.IsNullOrEmpty(error)) Debug.Log($"{suite} PASS assertions={count} leakedRefCounts=0");
+            else Debug.LogError(suite + " FAIL " + error);
             EditorApplication.Exit(string.IsNullOrEmpty(error) ? 0 : 1);
         }
 

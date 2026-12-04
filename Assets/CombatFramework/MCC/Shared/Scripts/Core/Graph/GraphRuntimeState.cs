@@ -54,7 +54,7 @@ namespace SoftKitty
         public SkillAttributeSnapshot TargetSnapshot => passiveContext.TargetSnapshot;
         internal GraphInstance ExecutionHost => isPassiveHost ? PassiveSkillRunner.FindHost(passiveRunId) :
             RootState.RootInstance.GetComponent<GraphInstance>();
-        internal bool isPassiveHost, detachedDerived, deathrattleCast;
+        internal bool isPassiveHost, detachedDerived, deathrattleCast, isBuffTick;
         internal bool trackPassiveDerivedFlights;
         internal int[] passiveConditionUpdates;
         internal bool passiveEntryEvaluation => passiveConditionUpdates != null;
@@ -311,7 +311,7 @@ namespace SoftKitty
 
         internal bool HasDetachedDealer(Action action)
         {
-            if (!projectileContact || CasterSnapshot == null) return false;
+            if ((!projectileContact && !isBuffTick) || CasterSnapshot == null) return false;
             var bindings = action.inputPort[1].connectedNodes;
             return bindings.Count == 1 && AttributeSelector(bindings[0]) is EntityClass role && role.Type == EntityType.Dealer;
         }

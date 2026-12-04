@@ -275,6 +275,8 @@ namespace SoftKitty
         private AttributeChangeEvent AttributeChangeCallback;
         private OverTimeEffectChangeEvent OverTimeEffectChangeCallback;
         private static OverTimeEffectTickEvent OverTimeEffectTickCallback;
+        private static System.Action<string, OverTimeEffectLayer, Entity> OverTimeEffectLayerTickCallback;
+        private static ulong nextBuffLayerId;
         private AttributeData nullPlaceHolder = null;
         private bool runtimeInited = false;
         #endregion
@@ -930,54 +932,163 @@ namespace SoftKitty
         /// <param name="_dealer"></param>
         /// <returns></returns>
         public OverTimeEffectData AddOverTimeEffect(int _id, Entity _dealer)
-            => AddOverTimeEffect(_id, _dealer, null);
+            => AddOverTimeEffect(_id, _dealer, snapshot: null);
 
-        internal OverTimeEffectData AddOverTimeEffect(int _id, Entity _dealer, SkillAttributeSnapshot snapshot)
+        public OverTimeEffectData AddOverTimeEffect(int _id, Entity _dealer,
+            IReadOnlyList<SkillDynamicVariableOverride> overrides = null, IDictionary<string, float> runtimeVariables = null)
+            => AddOverTimeEffect(_id, _dealer, null, overrides, runtimeVariables);
+
+        internal OverTimeEffectData AddOverTimeEffect(int _id, Entity _dealer, SkillAttributeSnapshot snapshot,
+            IReadOnlyList<SkillDynamicVariableOverride> overrides = null, IDictionary<string, float> runtimeVariables = null)
         {
-            OverTimeEffectData _newEffect = null;
-            OverTimeEffect _setting = GameManager.GetOverTimeEffect(_id);
-            if (_setting != null)
+            var setting = GameManager.GetOverTimeEffect(_id);
+            if (setting == null) return null;
+            var vars = SkillDynamicVariables.BuildEffectiveMap(setting.DynamicVariables, setting.DeclaredVariables,
+                overrides, runtimeVariables, isPassive: false);
+            float duration = ResolveBuffDuration(setting, vars);
+            bool added = !mOverTimeEffect.TryGetValue(_id, out var effect);
+            if (snapshot == null && _dealer != null && (added || !setting.layered || setting.UsesIndependentLayers))
+                snapshot = SkillAttributeSnapshot.Capture(_dealer);
+            if (added)
             {
-                if (mOverTimeEffect.TryGetValue(_id, out _newEffect))
-                {
-                    int oldLayers = _newEffect.layer;
-                    if (_setting.layered && _newEffect.layer < _setting.maxLayer)
-                    {
-                        _newEffect.layer++;
-                    }
-                    if (_setting.canBeExtended)
-                    {
-                        _newEffect.timer += _setting.duration;
-                    }
-                    if (_setting.canBeRefreshed && _newEffect.timer < _setting.duration)
-                    {
-                        _newEffect.timer = _setting.duration;
-                    }
-                    int layers = _newEffect.layer;
-                    if (PassiveSkillRunner.HasActivePassives || _newEffect.passiveSource.IsDerivedFromPassive || CombatPassiveEventBus.Current.IsDerivedFromPassive)
-                        _newEffect.passiveSource = CombatPassiveEventBus.Current;
-                    OnOverTimeChange(_setting.uid, _newEffect, OverTimeEffectEventType.Update);
-                    if (PassiveSkillRunner.HasActivePassives)
-                    {
-                        CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, layers, PassiveBuffChangeTiming.AddedOrRefreshed, _dealer?.RegisteredId ?? 0, _newEffect.casterSnapshot);
-                        if (oldLayers != layers)
-                            CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, layers, PassiveBuffChangeTiming.LayerChanged, _dealer?.RegisteredId ?? 0, _newEffect.casterSnapshot);
-                    }
-                }
-                else
-                {
-                    _newEffect = new OverTimeEffectData(_setting.uid, _setting.duration, _dealer?.uid);
-                    _newEffect.casterSnapshot = snapshot ?? SkillAttributeSnapshot.Capture(_dealer);
-                    if (PassiveSkillRunner.HasActivePassives || CombatPassiveEventBus.Current.IsDerivedFromPassive)
-                        _newEffect.passiveSource = CombatPassiveEventBus.Current;
-                    mOverTimeEffect.Add(_id, _newEffect);
-                    if (_setting.interruptCastOnEnter) InterruptCast(_dealer);
-                    OnOverTimeChange(_setting.uid, _newEffect, OverTimeEffectEventType.Add);
-                    if (PassiveSkillRunner.HasActivePassives)
-                        CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, _newEffect.layer, PassiveBuffChangeTiming.AddedOrRefreshed, _dealer?.RegisteredId ?? 0, _newEffect.casterSnapshot);
-                }
+                effect = new OverTimeEffectData(setting.uid, duration, _dealer?.uid);
+                mOverTimeEffect.Add(_id, effect);
             }
-            return _newEffect;
+            int oldLayers = effect.layer;
+            var source = CombatPassiveEventBus.Current;
+            if (setting.UsesIndependentLayers)
+            {
+                var layers = effect.independentLayers ??= new List<OverTimeEffectLayer>();
+                if (layers.Count >= Mathf.Max(1, setting.maxLayer))
+                    RemoveBuffLayer(effect, EarliestBuffLayer(layers));
+                if (unchecked(++nextBuffLayerId) == 0) ++nextBuffLayerId;
+                var layer = new OverTimeEffectLayer
+                {
+                    layerId = nextBuffLayerId, timer = duration, casterRuntimeId = snapshot?.DealerId ?? _dealer?.RuntimeId ?? 0,
+                    dealerUid = _dealer?.uid, casterSnapshot = snapshot, passiveSource = source, variables = vars
+                };
+                layers.Add(layer);
+                SummarizeBuffLayers(effect);
+                if (setting.attributeModifiers?.Count > 0)
+                    WriteBuffModifiers(setting, LayerModifierPrefix(effect, layer), vars, 1);
+            }
+            else
+            {
+                if (!added)
+                {
+                    if (setting.layered && effect.layer < setting.maxLayer) effect.layer++;
+                    if (setting.canBeExtended) effect.timer += duration;
+                    if (setting.canBeRefreshed && effect.timer < duration) effect.timer = duration;
+                }
+                if (added || !setting.layered)
+                {
+                    effect.casterSnapshot = snapshot;
+                    effect.dealer = _dealer?.uid;
+                }
+                effect.passiveSource = source;
+                if (vars != null || !setting.layered) effect.sharedVariables = vars;
+                UpdateSharedBuffModifiers(setting, effect);
+                snapshot = effect.casterSnapshot;
+            }
+
+            int count = effect.layer;
+            if (added && setting.interruptCastOnEnter) InterruptCast(_dealer);
+            OnOverTimeChange(setting.uid, effect, added ? OverTimeEffectEventType.Add : OverTimeEffectEventType.Update);
+            if (PassiveSkillRunner.HasActivePassives)
+            {
+                ulong casterId = _dealer?.RegisteredId ?? snapshot?.DealerId ?? 0;
+                CombatPassiveEventBus.NotifyBuffChanged(this, setting.uid, count, PassiveBuffChangeTiming.AddedOrRefreshed,
+                    casterId, snapshot);
+                if (!added && oldLayers != count)
+                    CombatPassiveEventBus.NotifyBuffChanged(this, setting.uid, count, PassiveBuffChangeTiming.LayerChanged,
+                        casterId, snapshot);
+            }
+            return effect;
+        }
+
+        private static float ResolveBuffDuration(OverTimeEffect setting, Dictionary<string, float> vars)
+            => !string.IsNullOrWhiteSpace(setting.durationVariableUid) && vars != null
+                && vars.TryGetValue(setting.durationVariableUid, out float duration) && duration > 0f ? duration : setting.duration;
+
+        private static OverTimeEffectLayer EarliestBuffLayer(List<OverTimeEffectLayer> layers)
+        {
+            var earliest = layers[0];
+            foreach (var layer in layers)
+                if (layer.timer < earliest.timer || (layer.timer == earliest.timer && layer.layerId < earliest.layerId))
+                    earliest = layer;
+            return earliest;
+        }
+
+        private static void SummarizeBuffLayers(OverTimeEffectData effect)
+        {
+            var layers = effect.independentLayers;
+            effect.layer = layers.Count;
+            effect.timer = layers.Count == 0 ? 0f : layers[0].timer;
+            foreach (var layer in layers) effect.timer = Mathf.Max(effect.timer, layer.timer);
+            if (layers.Count == 0) return;
+            effect.casterSnapshot = layers[0].casterSnapshot;
+            effect.dealer = layers[0].dealerUid;
+            effect.passiveSource = layers[0].passiveSource;
+        }
+
+        private static string LayerModifierPrefix(OverTimeEffectData effect, OverTimeEffectLayer layer)
+            => $"{effect.uid}#L{layer.layerId}#";
+
+        private void RemoveBuffLayer(OverTimeEffectData effect, OverTimeEffectLayer layer)
+        {
+            effect.independentLayers.Remove(layer);
+            RemoveBuffModifiers(LayerModifierPrefix(effect, layer));
+        }
+
+        private void UpdateSharedBuffModifiers(OverTimeEffect setting, OverTimeEffectData effect)
+        {
+            if (setting.attributeModifiers?.Count > 0)
+                WriteBuffModifiers(setting, setting.uid + "#S#", effect.sharedVariables, effect.layer);
+        }
+
+        private void WriteBuffModifiers(OverTimeEffect setting, string prefix, Dictionary<string, float> vars, int count)
+        {
+            for (int i = 0; i < setting.attributeModifiers.Count; i++)
+            {
+                var mod = setting.attributeModifiers[i];
+                if (mod == null || string.IsNullOrEmpty(mod.attributeUid) ||
+                    (mod.operation != BasicMathFunction.Add && mod.operation != BasicMathFunction.Multiply)) continue;
+                var attribute = GameManager.GetAttribute(mod.attributeUid);
+                if (attribute == null || attribute.uid != mod.attributeUid || attribute.stringValue) continue;
+                float value = mod.constantValue;
+                if (mod.readVariable && !string.IsNullOrEmpty(mod.variableUid))
+                {
+                    if (vars != null && vars.TryGetValue(mod.variableUid, out float input)) value = input;
+                    else if (setting.DeclaredVariables?.Find(def => def != null && def.uid == mod.variableUid) is SkillDynamicVariableDef def)
+                        value = SkillDynamicVariableDef.Normalize(def.type, def.defaultValue);
+                }
+                value = mod.operation == BasicMathFunction.Add ? value * count : Mathf.Pow(value, count);
+                int id = attribute.id;
+                if (!TempAttributes.TryGetValue(id, out var sources))
+                    TempAttributes.Add(id, sources = new Dictionary<string, TempAttribute>());
+                // The status tick owns expiry. Wall-clock expiry could remove a modifier before its final tick.
+                sources[prefix + i] = new TempAttribute(value, float.PositiveInfinity, mod.operation);
+            }
+        }
+
+        private void RemoveBuffModifiers(string prefix)
+        {
+            if (TempAttributes.Count == 0) return;
+            using (ListPool<string>.Get(out var keys))
+            using (ListPool<int>.Get(out var empty))
+            {
+                nextTempAttributeExpiry = float.PositiveInfinity;
+                foreach (var group in TempAttributes)
+                {
+                    keys.Clear();
+                    foreach (var source in group.Value)
+                        if (source.Key.StartsWith(prefix, System.StringComparison.Ordinal)) keys.Add(source.Key);
+                        else nextTempAttributeExpiry = Mathf.Min(nextTempAttributeExpiry, source.Value.timeStamp);
+                    foreach (var key in keys) group.Value.Remove(key);
+                    if (group.Value.Count == 0) empty.Add(group.Key);
+                }
+                foreach (int id in empty) TempAttributes.Remove(id);
+            }
         }
 
         /// <summary>
@@ -990,6 +1101,10 @@ namespace SoftKitty
         {
             return AddOverTimeEffect(GameManager.OverTimeEffectData.GetId(_uid), _dealer);
         }
+
+        public OverTimeEffectData AddOverTimeEffect(string _uid, Entity _dealer,
+            IReadOnlyList<SkillDynamicVariableOverride> overrides = null, IDictionary<string, float> runtimeVariables = null)
+            => AddOverTimeEffect(GameManager.OverTimeEffectData.GetId(_uid), _dealer, overrides, runtimeVariables);
 
         /// <summary>
         /// Dispels an over-time effect by its string UID. The success depends on the settings, and it only removes one layer of the effect.
@@ -1008,27 +1123,29 @@ namespace SoftKitty
         /// <returns></returns>
         public OverTimeEffectData DispellOverTimeEffect(int _id)
         {
-            OverTimeEffectData _effect = null;
-            OverTimeEffect _setting = GameManager.GetOverTimeEffect(_id);
-            if (_setting != null)
+            var setting = GameManager.GetOverTimeEffect(_id);
+            if (setting == null || !setting.canBeDispelled || !mOverTimeEffect.TryGetValue(_id, out var effect)) return null;
+            if (effect.independentLayers != null)
             {
-                if (_setting.canBeDispelled && mOverTimeEffect.TryGetValue(_id, out _effect))
-                {
-
-                    _effect.layer--;
-                    if (_effect.layer <= 0)
-                    {
-                        RemoveOverTimeEffect(_id);
-                    }
-                    else
-                    {
-                        OnOverTimeChange(_setting.uid, _effect, OverTimeEffectEventType.Update);
-                        if (PassiveSkillRunner.HasActivePassives)
-                            CombatPassiveEventBus.NotifyBuffChanged(this, _setting.uid, _effect.layer, PassiveBuffChangeTiming.LayerChanged, _effect.casterSnapshot?.DealerId ?? 0, _effect.casterSnapshot);
-                    }
-                }
+                RemoveBuffLayer(effect, EarliestBuffLayer(effect.independentLayers));
+                SummarizeBuffLayers(effect);
             }
-            return _effect;
+            else
+            {
+                effect.layer--;
+                if (effect.layer > 0) UpdateSharedBuffModifiers(setting, effect);
+            }
+            if (effect.layer <= 0) RemoveOverTimeEffect(_id);
+            else NotifyBuffTickUpdate(effect, true);
+            return effect;
+        }
+
+        private void NotifyBuffTickUpdate(OverTimeEffectData effect, bool layersChanged)
+        {
+            OnOverTimeChange(effect.uid, effect, OverTimeEffectEventType.Update);
+            if (layersChanged && PassiveSkillRunner.HasActivePassives)
+                CombatPassiveEventBus.NotifyBuffChanged(this, effect.uid, effect.layer, PassiveBuffChangeTiming.LayerChanged,
+                    effect.casterSnapshot?.DealerId ?? 0, effect.casterSnapshot);
         }
 
         /// <summary>
@@ -1050,8 +1167,9 @@ namespace SoftKitty
             {
                 var effect = mOverTimeEffect[_id];
                 string uid = GameManager.OverTimeEffectData.GetStringKey(_id);
-                OnOverTimeChange(uid, effect, OverTimeEffectEventType.Remove);
                 mOverTimeEffect.Remove(_id);
+                RemoveBuffModifiers(uid + "#");
+                OnOverTimeChange(uid, effect, OverTimeEffectEventType.Remove);
                 if (PassiveSkillRunner.HasActivePassives)
                     CombatPassiveEventBus.NotifyBuffChanged(this, uid, 0, PassiveBuffChangeTiming.Removed, effect.casterSnapshot?.DealerId ?? 0, effect.casterSnapshot);
             }
@@ -1065,38 +1183,59 @@ namespace SoftKitty
         {
             RemoveExpiredTempAttributes();
             if (mOverTimeEffect.Count == 0) return;
-            List<int> _keys = new List<int>(mOverTimeEffect.Keys);
-            foreach (var _key in _keys)
+            using (ListPool<int>.Get(out var keys))
             {
-                if (mOverTimeEffect.ContainsKey(_key))
-                {//Without this check, effect being Dispell by another script could cause error.
-                    if (mOverTimeEffect[_key].timer > 0F)
+                keys.AddRange(mOverTimeEffect.Keys);
+                foreach (int key in keys)
+                {
+                    if (!mOverTimeEffect.TryGetValue(key, out var effect)) continue;
+                    if (effect.independentLayers != null)
                     {
-                        var effect = mOverTimeEffect[_key];
-                        if (OverTimeEffectTickCallback != null)
-                        {
-                            // Effects restored from older saves only carry the definition UID.
-                            Entity dealer = null;
-                            if (effect.casterSnapshot != null)
-                                dealer = GameManager.GetEntityByRuntimeId(effect.casterSnapshot.DealerId);
-                            else if (!string.IsNullOrEmpty(effect.dealer))
-                                dealer = GameManager.GetEntity(effect.dealer);
-                            OverTimeEffectTickCallback(effect.uid, effect.layer, dealer, this);
-                        }
-                        if (mOverTimeEffect.ContainsKey(_key))
-                        {
-                            mOverTimeEffect[_key].timer -= _timerChange;
-                            if (mOverTimeEffect[_key].timer <= 0F)
-                            {
-                                RemoveOverTimeEffect(_key);
-                            }
-                            else
-                            {
-                                OnOverTimeChange(GameManager.OverTimeEffectData.GetStringKey(_key), mOverTimeEffect[_key], OverTimeEffectEventType.Update);
-                            }
-                        }
+                        TickIndependentBuff(key, effect, _timerChange);
+                        continue;
                     }
+                    if (effect.timer <= 0f) continue;
+                    if (OverTimeEffectTickCallback != null)
+                    {
+                        Entity dealer = effect.casterSnapshot != null
+                            ? GameManager.GetEntityByRuntimeId(effect.casterSnapshot.DealerId)
+                            : string.IsNullOrEmpty(effect.dealer) ? null : GameManager.GetEntity(effect.dealer);
+                        OverTimeEffectTickCallback(effect.uid, effect.layer, dealer, this);
+                    }
+                    if (GetOverTimeEffect(key) != effect) continue;
+                    effect.timer -= _timerChange;
+                    if (effect.timer <= 0f) RemoveOverTimeEffect(key);
+                    else NotifyBuffTickUpdate(effect, false);
                 }
+            }
+        }
+
+        private void TickIndependentBuff(int key, OverTimeEffectData effect, float elapsed)
+        {
+            var setting = GameManager.GetOverTimeEffect(key);
+            if (setting == null) return;
+            var layers = effect.independentLayers;
+            using (ListPool<OverTimeEffectLayer>.Get(out var tickLayers))
+            {
+                tickLayers.AddRange(layers);
+                foreach (var layer in tickLayers)
+                {
+                    if (GetOverTimeEffect(key) != effect) return;
+                    if (layers.Contains(layer) && (layer.timer > 0f || setting.permanent))
+                        OverTimeEffectLayerTickCallback?.Invoke(effect.uid, layer, this);
+                }
+
+                if (GetOverTimeEffect(key) != effect || setting.permanent) return;
+                int before = layers.Count;
+                foreach (var layer in tickLayers)
+                {
+                    if (!layers.Contains(layer)) continue;
+                    layer.timer -= elapsed;
+                    if (layer.timer <= 0f) RemoveBuffLayer(effect, layer);
+                }
+                SummarizeBuffLayers(effect);
+                if (effect.layer == 0) RemoveOverTimeEffect(key);
+                else NotifyBuffTickUpdate(effect, before != effect.layer);
             }
         }
 
@@ -1490,9 +1629,13 @@ namespace SoftKitty
         /// <summary>
         /// Clear the registered callback for tick of over-time effects on all entites.
         /// </summary>
+        internal static void RegisterOverTimeLayerTickCallback(System.Action<string, OverTimeEffectLayer, Entity> callback)
+            => OverTimeEffectLayerTickCallback = callback;
+
         public static void ClearOverTimeTickCallback()
         {
             OverTimeEffectTickCallback = null;
+            OverTimeEffectLayerTickCallback = null;
         }
 
         /// <summary>

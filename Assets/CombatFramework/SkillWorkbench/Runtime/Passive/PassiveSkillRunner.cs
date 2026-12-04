@@ -23,6 +23,7 @@ namespace SoftKitty
             internal HandlerRuntimeState[] handlers;
             internal bool[] latched;
             internal PassiveSkillHost.LatchReset reset;
+            internal Dictionary<string, float> variables;
         }
 
         // The no-passive branch reads a primitive without initializing the registry.
@@ -108,17 +109,26 @@ namespace SoftKitty
         }
 
         public static ulong Equip(ulong ownerRuntimeId, SkillPassiveBinding binding, int skillLevel = 1)
+            => Equip(ownerRuntimeId, binding, skillLevel, null);
+
+        public static ulong Equip(ulong ownerRuntimeId, SkillPassiveBinding binding, int skillLevel = 1,
+            IReadOnlyList<SkillDynamicVariableOverride> variableOverrides = null, IDictionary<string, float> runtimeVariables = null)
         {
             if (binding == null) return 0;
             var lease = binding.Copy();
             var graph = lease.LoadGraph(out bool release);
-            return Add(ownerRuntimeId, graph, skillLevel, lease, release);
+            return Add(ownerRuntimeId, graph, skillLevel, lease, release, true, variableOverrides, runtimeVariables);
         }
 
         public static ulong Equip(ulong ownerRuntimeId, PassiveSkillGraph graph, int skillLevel = 1) =>
             Equip(ownerRuntimeId, graph, skillLevel, true);
 
-        internal static ulong Equip(ulong ownerRuntimeId, PassiveSkillGraph graph, int skillLevel, bool enterImmediately)
+        public static ulong Equip(ulong ownerRuntimeId, PassiveSkillGraph graph, int skillLevel = 1,
+            IReadOnlyList<SkillDynamicVariableOverride> variableOverrides = null, IDictionary<string, float> runtimeVariables = null)
+            => Equip(ownerRuntimeId, graph, skillLevel, true, variableOverrides, runtimeVariables);
+
+        internal static ulong Equip(ulong ownerRuntimeId, PassiveSkillGraph graph, int skillLevel, bool enterImmediately,
+            IReadOnlyList<SkillDynamicVariableOverride> variableOverrides = null, IDictionary<string, float> runtimeVariables = null)
         {
             var binding = new SkillPassiveBinding();
 #if UNITY_EDITOR
@@ -128,10 +138,11 @@ namespace SoftKitty
                 if (!string.IsNullOrEmpty(binding.path)) binding.guid = UnityEditor.AssetDatabase.AssetPathToGUID(binding.path);
             }
 #endif
-            return Add(ownerRuntimeId, graph, skillLevel, binding, false, enterImmediately);
+            return Add(ownerRuntimeId, graph, skillLevel, binding, false, enterImmediately, variableOverrides, runtimeVariables);
         }
 
-        private static ulong Add(ulong owner, PassiveSkillGraph graph, int level, SkillPassiveBinding lease, bool release, bool enterImmediately = true)
+        private static ulong Add(ulong owner, PassiveSkillGraph graph, int level, SkillPassiveBinding lease, bool release, bool enterImmediately,
+            IReadOnlyList<SkillDynamicVariableOverride> variableOverrides, IDictionary<string, float> runtimeVariables)
         {
             try
             {
@@ -142,7 +153,9 @@ namespace SoftKitty
                 var actor = GameManager.FindEntityInstance(owner);
                 var runner = For(actor ? actor.gameObject.scene : SceneManager.GetActiveScene());
                 var slot = new Slot { id = NextId(), owner = owner, graph = graph, scene = runner.sceneId,
-                    level = Mathf.Max(1, level), lease = lease };
+                    level = Mathf.Max(1, level), lease = lease,
+                    variables = SkillDynamicVariables.BuildEffectiveMap(null, graph.dynamicVariables, variableOverrides,
+                        runtimeVariables, isPassive: true) };
                 if (release) lease.TryGetAddress(out slot.address);
                 Registry.slots.Add(slot.id, slot);
                 Registry.ordered = null;
@@ -306,6 +319,7 @@ namespace SoftKitty
                 if (context.TargetSnapshot?.DealerId != targetId)
                     context.TargetSnapshot = target != null ? SkillAttributeSnapshot.Capture(target)
                         : (context.SourceSnapshot?.DealerId == targetId ? context.SourceSnapshot : null);
+                context.SlotVariables = slot.variables;
                 if (entry.conditionAsset && !entry.conditionAsset.Evaluate(in context, owner, target)) return;
                 if (!Registry.slots.ContainsKey(slot.id)) return;
                 host = Registry.scenes[slot.scene].Rent();

@@ -271,6 +271,18 @@ namespace SoftKitty
         private void DrawFormulaLinks()
         {
             RefreshKnockbackInputs();
+            extensionContainer.Q<IMGUIContainer>("buffVariables")?.RemoveFromHierarchy();
+            if (m_data.ClassName == "OverTimeEffect")
+            {
+                var buffPanel = new IMGUIContainer(() =>
+                {
+                    using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                    SkillWorkbench.DrawBuffOverrides(mainDataObject, m_data,
+                        write => SkillWorkbench.EditGraphVariables(mainDataObject, write));
+                }) { name = "buffVariables" };
+                buffPanel.style.width = 290;
+                extensionContainer.Add(buffPanel);
+            }
             extensionContainer.Q<IMGUIContainer>("reactionSettings")?.RemoveFromHierarchy();
             if (mainDataObject is HitReactionGraph reaction)
             {
