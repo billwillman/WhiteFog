@@ -29,6 +29,8 @@ namespace SoftKitty
     {
         public SkillAttributeSnapshot CasterSnapshot { get; internal set; }
         public bool isHitReaction;
+        public bool isPassiveDerivedCast;
+        public int passiveChainDepth;
         public SkillAttributeSnapshot AttackerSnapshot;
         public int hitReactionDepth;
         public CombatRoll RandomKey;

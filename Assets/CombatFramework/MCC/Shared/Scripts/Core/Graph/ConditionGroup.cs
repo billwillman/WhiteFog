@@ -65,7 +65,7 @@ namespace SoftKitty
             int _match = 0;
             foreach (var obj in Handlers)
             {
-                obj.Update(_runtime);
+                if (!_runtime.passiveEntryEvaluation) obj.Update(_runtime);
                 switch (Type)
                 {
                     case LogicType.And:
@@ -88,7 +88,7 @@ namespace SoftKitty
         }
         public override void Update(GraphRuntimeState _runtime)
         {
-            foreach (var obj in Handlers) obj.Update(_runtime);
+            foreach (var obj in Handlers) obj.UpdateTriggerCondition(_runtime);
         }
 
         public override void Init()

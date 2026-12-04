@@ -190,6 +190,7 @@ public static class LocalBattleSkillExport
 
     private static string Compile(Package pkg, GraphObject asset)
     {
+        if (asset is PassiveSkillGraph) throw new InvalidDataException(asset.name + " 是被动技能，无法作为 H5 主动技能导出。");
         if (asset && (asset.castWithoutTarget || asset.RootSet.Actions.Any(a => a.ClassName == "BoneHitbox" ||
             ((SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a)) && SkillProjectile.DirectionalFor(a)))))
             throw new InvalidDataException(asset.name + " 使用了 H5 战斗包尚未支持的无目标施法、定向投射物或骨骼命中盒。");

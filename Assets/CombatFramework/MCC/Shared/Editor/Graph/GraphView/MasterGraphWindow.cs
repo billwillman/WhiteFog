@@ -158,17 +158,25 @@ namespace SoftKitty
             foreach (string obj in guids)
             {
                 string key = AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Action.cs", "");
+                if (graphObject is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
                 if (graphObject is HitReactionGraph ? key == "TriggerHitReaction" : SkillWorkbench.ReactionOnly(key)) continue;
                 graphObject.ActionClassNames.Add(key);
             }
+
+            // Unit Tag actions ship in GameplayTags while their MCC interface lives in the action catalog.
+            if (graphObject is PassiveSkillGraph && !graphObject.ActionClassNames.Contains("SetUnitTag"))
+                graphObject.ActionClassNames.Add("SetUnitTag");
 
             graphObject.HandlerClassNames.Clear();
             _rootPath = "Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Handler/";
             guids = AssetDatabase.FindAssets("t:Script", new[] { _rootPath });
             foreach (string obj in guids)
             {
-                graphObject.HandlerClassNames.Add(AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Handler.cs", ""));
+                string key = AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Handler.cs", "");
+                if (!(graphObject is PassiveSkillGraph) && key is "TriggerSkill" or "PassiveConditionAsset") continue;
+                graphObject.HandlerClassNames.Add(key);
             }
+            if (graphObject is PassiveSkillGraph && !graphObject.HandlerClassNames.Contains("CheckUnitTag")) graphObject.HandlerClassNames.Add("CheckUnitTag");
         }
 
 

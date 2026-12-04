@@ -527,7 +527,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 6846958080053739565
       projectileSnap: {fileID: 11400000, guid: d03701268776ef649b07eacec80e9a6f, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -3185,3 +3185,28 @@ MonoBehaviour:
         Groups: []
         Branchs: []
         ActiveTriggers: []
+    - rid: 6846958080053739565
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 7c4f67db1b2825decb6c964095280da3
+        tracks:
+        - sourceUid: Node1
+          statePath: Base Layer.chr_male_001@jian_baihong_22030
+          layer: Base Layer
+          clipName: chr_male_001@jian_baihong_22030
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.379
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}

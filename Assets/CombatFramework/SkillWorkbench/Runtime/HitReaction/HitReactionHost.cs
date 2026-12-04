@@ -25,6 +25,12 @@ namespace SoftKitty
             mRuntime.ReactionGraphAddress = address;
             mRuntime.BindReactionRun(ownerId, runId);
             mRuntime.SetReactionContext(context);
+            if (context.passiveSource.IsDerivedFromPassive)
+            {
+                mRuntime.passiveContext = context.passiveSource;
+                mRuntime.RootState.isPassiveDerivedCast = true;
+                mRuntime.RootState.passiveChainDepth = context.passiveSource.PassiveChainDepth;
+            }
             mRuntime.sourceCastVersion = GraphRuntimeState.NextCastVersion();
             mRuntime.sourceGraphInstanceId = gameObject.GetInstanceID();
             mRuntime.RootState.RootInstance = gameObject;

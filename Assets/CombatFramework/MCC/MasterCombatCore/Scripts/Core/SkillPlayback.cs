@@ -87,6 +87,11 @@ namespace SoftKitty
 
         public void ScheduleReleases(GraphRuntimeState cast, Entity caster, float wait, int count, float interval, System.Action release)
         {
+            if ((cast.isPassiveHost || cast.deathrattleCast) && wait <= 0f && count == 1)
+            {
+                if (!cast.CastInterrupted) release();
+                return;
+            }
             Schedule(WaitForRelease(cast, caster?.RuntimeId ?? 0, wait, count, interval, release));
         }
 
@@ -100,7 +105,7 @@ namespace SoftKitty
                 do
                 {
                     yield return null;
-                    bool released = cast.projectileContact && cast.CasterSnapshot != null &&
+                    bool released = (cast.projectileContact || cast.deathrattleCast) && cast.CasterSnapshot != null &&
                         (casterId == 0 || casterId == cast.CasterSnapshot.DealerId);
                     if (cast.CastInterrupted || (!released && GameManager.GetEntityByRuntimeId(casterId)?.AvailableForInteraction != true &&
                         !cast.AllowsPresentation(casterId))) yield break;
@@ -142,6 +147,20 @@ namespace SoftKitty
                 count--;
             }
             if (!Busy && Time.time >= retireAt) Destroy(gameObject);
+        }
+
+        // Commit an immediate passive impact up to its first authored wait in the caller's stack.
+        internal void ScheduleImpact(IEnumerator routine, bool synchronous)
+        {
+            if (!synchronous) { Schedule(routine); return; }
+            if (routine.MoveNext()) Schedule(ResumeImpact(routine));
+            else (routine as System.IDisposable)?.Dispose();
+        }
+
+        private static IEnumerator ResumeImpact(IEnumerator routine)
+        {
+            try { do { yield return routine.Current; } while (routine.MoveNext()); }
+            finally { (routine as System.IDisposable)?.Dispose(); }
         }
 
         public void Schedule(IEnumerator routine) => StartCoroutine(Track(routine));

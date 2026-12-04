@@ -103,6 +103,7 @@ namespace SoftKitty
                 List<string> _dropDowns = new List<string>();
                 for (int i = 0; i < _data.CustomInterface.Elements.Length; i++)
                 {
+                    if (mainDataObject is PassiveSkillGraph && SkillWorkbench.PassiveDirectField(_data, _data.CustomInterface.Elements[i])) continue;
                     if (GraphEditorText.IsLegacyProjectileField(_data, _data.CustomInterface.Elements[i])) continue;
                     int _index = _data.CustomInterface.Elements[i].Index;
                     string _uid = _data.CustomInterface.Elements[i].Uid;

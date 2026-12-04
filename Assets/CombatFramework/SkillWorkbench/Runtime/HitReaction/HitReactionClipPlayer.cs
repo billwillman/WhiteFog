@@ -43,7 +43,7 @@ namespace SoftKitty
             return true;
         }
 
-        private static bool HasCastMotion(EntityComponent actor)
+        internal static bool HasCastMotion(EntityComponent actor)
         {
             if (actor.HasPendingMotion || actor.HasActiveSkillState) return true;
             foreach (var player in actor.GetComponentsInChildren<SkillClipPlayer>(true))

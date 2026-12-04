@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"target","Label":"作用角色","ToolTips":"未接线时使用 Dealer。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"amount","Label":"调整数值","ToolTips":"未接线时为 1。固定值单位为秒，百分比范围为 0～100，20 表示 20%。","Type":4,"Index":1,"VisibleBind":"","EnumOptions":[]}]}

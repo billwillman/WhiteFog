@@ -13,7 +13,7 @@ namespace SoftKitty
         {
             string[] types = { "GraphObject", "DataObject", "SGD_Settings", "GameSkillPaths", "SkillTargetRule",
                 "SkillLevelTable", "SkillDamageFlow", "SkillProjectileSnap", "SkillLibraryCharacter", "GameplayTagData",
-                "HitReactionConditionAsset", "HitReactionGraph" };
+                "HitReactionConditionAsset", "HitReactionGraph", "PassiveSkillGraph", "PassiveConditionAssetBase" };
             var misplaced = types.SelectMany(type => AssetDatabase.FindAssets("t:" + type, new[] { "Assets" }))
                 .Distinct().Select(AssetDatabase.GUIDToAssetPath)
                 .Where(path => path.EndsWith(".asset", System.StringComparison.OrdinalIgnoreCase) && !GameSkillContentEditor.IsResourcePath(path))
@@ -30,6 +30,7 @@ namespace SoftKitty
             SkillPrefabField.CheckBuild();
             SkillAnimationClipField.CheckBuild();
             SkillHitReactionField.CheckBuild();
+            SkillPassiveField.CheckBuild();
         }
 
         internal static void CheckPreloadedConfiguration()

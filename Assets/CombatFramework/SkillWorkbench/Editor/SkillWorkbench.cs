@@ -31,9 +31,9 @@ namespace SoftKitty
         private float cursor;
         private string message = "";
         private static readonly string[] Modes = { "单次", "执行多次", "持续执行" };
-        internal const int SkillPage = 0, HitReactionPage = 1, BuffPage = 2, FormulaPage = 3,
-            PreviewPage = 4, AttributePage = 5, RolePage = 6, TagPage = 7;
-        private static readonly string[] Pages = { "技能编辑", "受击处理", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag" };
+        internal const int SkillPage = 0, PassivePage = 1, HitReactionPage = 2, BuffPage = 3, FormulaPage = 4,
+            PreviewPage = 5, AttributePage = 6, RolePage = 7, TagPage = 8;
+        private static readonly string[] Pages = { "技能编辑", "被动技能", "受击处理", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag" };
 
         [MenuItem("Window/Soft Kitty/技能工作台")]
         private static void FromMenu() => Open(Selection.activeObject as GraphObject);
@@ -70,7 +70,12 @@ namespace SoftKitty
                 OpenFormulas(formula, false);
                 return;
             }
-            if (asset is HitReactionGraph reaction)
+            if (asset is PassiveSkillGraph passive)
+            {
+                passiveGraph = passive;
+                page = PassivePage;
+            }
+            else if (asset is HitReactionGraph reaction)
             {
                 reactionGraph = reaction;
                 page = HitReactionPage;
@@ -83,8 +88,8 @@ namespace SoftKitty
             if (asset != graph)
             {
                 selectedBuffUid = null;
-                friendlyTrial = new TrialRole();
-                enemyTrial = new TrialRole();
+                friendlyTrial = new TrialRole { passives = friendlyTrial.passives };
+                enemyTrial = new TrialRole { passives = enemyTrial.passives };
                 trialOpening = null;
                 previewDamageReport = null;
                 measuredHits = null;
@@ -101,7 +106,7 @@ namespace SoftKitty
             if (asset) FocusLibraryRole(asset.libraryCharacter);
             motionBrowserController = null;
             if (executor && executor.mGraph != graph) { executor = null; dealer = null; target = null; }
-            selection = asset is HitReactionGraph ? asset.RootSet?.Uid : null;
+            selection = asset is HitReactionGraph or PassiveSkillGraph ? asset.RootSet?.Uid : null;
             cursor = 0;
             scroll = Vector2.zero;
             previewScroll = Vector2.zero;
@@ -118,7 +123,15 @@ namespace SoftKitty
 
         private void OnConfigurationChanged()
         {
+            passiveGraph = null;
+            passiveLibrary = null;
+            passivePreviewChoices = null;
+            passivePreviewSkill = null;
             reactionGraph = null;
+            friendlyTrial = new TrialRole();
+            enemyTrial = new TrialRole();
+            sceneDealerPassives.Clear();
+            sceneTargetPassives.Clear();
             SelectGraph(null);
             library = projectSkills = null;
             libraryCharacters = null;
@@ -131,7 +144,7 @@ namespace SoftKitty
             Repaint();
         }
 
-        private void OnProjectChange() { nativeDamageGraphs = null; reactionLibrary = null; projectSkills = null; library = null; libraryCharacters = null; RefreshMotionTimings(); }
+        private void OnProjectChange() { nativeDamageGraphs = null; passivePreviewChoices = null; passiveLibrary = null; reactionLibrary = null; projectSkills = null; library = null; libraryCharacters = null; RefreshMotionTimings(); }
         private void OnEnable()
         {
             GameSkillContentEditor.ConfigurationChanged += OnConfigurationChanged;
@@ -144,6 +157,7 @@ namespace SoftKitty
         {
             GameSkillContentEditor.ConfigurationChanged -= OnConfigurationChanged;
             ResetReactionTrial();
+            PassiveSkillRunner.OnPassiveTriggered -= RecordPassiveTrigger;
             ReleasePreviewCamera();
             Undo.undoRedoPerformed -= RefreshMotionTimings;
             Undo.postprocessModifications -= OnMotionAssetEdited;
@@ -167,11 +181,11 @@ namespace SoftKitty
                 int nextPage = GUILayout.Toolbar(page, Pages, GUILayout.Height(26));
                 if (nextPage != page)
                 {
-                    if (nextPage == SkillPage && (graph is HitReactionGraph || !graph && ordinaryGraph)) SelectGraph(ordinaryGraph);
-                    if (nextPage == HitReactionPage && graph != reactionGraph)
+                    if (nextPage == SkillPage && (graph is HitReactionGraph or PassiveSkillGraph || !graph && ordinaryGraph)) SelectGraph(ordinaryGraph);
+                    if (nextPage == PassivePage && graph != passiveGraph || nextPage == HitReactionPage && graph != reactionGraph)
                     {
                         var previousSkill = ordinaryGraph;
-                        SelectGraph(reactionGraph);
+                        SelectGraph(nextPage == PassivePage ? (GraphObject)passiveGraph : reactionGraph);
                         ordinaryGraph = previousSkill;
                     }
                     page = nextPage;
@@ -189,6 +203,7 @@ namespace SoftKitty
                 EditorGUILayout.HelpBox("总配置已绑定。MCC 当前仍在使用另一份数据设置。请重开工程使新设置生效，再编辑战斗数据或试放。", MessageType.Warning);
                 return;
             }
+            if (page == PassivePage) { DrawPassivePage(); return; }
             if (page == HitReactionPage)
             {
                 DrawHitReactionPage();
@@ -869,11 +884,17 @@ namespace SoftKitty
         private void ShowConditionMenu(Func<string, Handler> add)
         {
             var menu = new GenericMenu();
+            Handler AddWithDefaults(string key)
+            {
+                var handler = add(key);
+                if (graph is PassiveSkillGraph passive) ConfigurePassiveHandler(passive, handler);
+                return handler;
+            }
             void Relation(string label, TagCompareHandler.logics comparison)
             {
                 menu.AddItem(new GUIContent("目标阵营/" + label), false, () => Change(() =>
                 {
-                    var h = add("TagCompare");
+                    var h = AddWithDefaults("TagCompare");
                     h.IntValues[1] = (int)comparison;
                 }));
             }
@@ -882,7 +903,8 @@ namespace SoftKitty
             foreach (var file in Directory.GetFiles(Application.dataPath + "/CombatFramework/MCC/Shared/Scripts/CustomClass/Handler", "*Handler_interface.txt").OrderBy(x => x))
             {
                 string key = Path.GetFileName(file).Replace("Handler_interface.txt", "");
-                menu.AddItem(new GUIContent(GraphEditorText.Localize(key)), false, () => Change(() => add(key)));
+                if (!(graph is PassiveSkillGraph) && key is "TriggerSkill" or "PassiveConditionAsset") continue;
+                menu.AddItem(new GUIContent(GraphEditorText.Localize(key)), false, () => Change(() => AddWithDefaults(key)));
             }
             menu.ShowAsContext();
         }
@@ -890,10 +912,10 @@ namespace SoftKitty
         private void DrawEntryConditions(Root root, List<Trigger> triggers)
         {
             bool reaction = graph is HitReactionGraph;
-            if (GUILayout.Button(reaction ? "添加受击入口条件" : "添加技能入口条件")) ShowConditionMenu(key => AddCondition(root, key, reaction));
+            if (GUILayout.Button(graph is PassiveSkillGraph ? "添加被动入口条件" : reaction ? "添加受击入口条件" : "添加技能入口条件")) ShowConditionMenu(key => AddCondition(root, key, reaction));
             if (GUILayout.Button("添加入口条件组")) Change(() => AddGroup(root, AddEntryTrigger(root), 0));
             if (triggers.Count > 0)
-                EditorGUILayout.LabelField(reaction ? "每次触发受击图时检查入口条件。" : "施法入口每次尝试前都会清除条件记录。跨施法累计可使用角色的 Buff 层数。", EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField(graph is PassiveSkillGraph ? "角色装备期间保留累计次数和入口复位状态。" : reaction ? "每次触发受击图时检查入口条件。" : "施法入口每次尝试前都会清除条件记录。跨施法累计可使用角色的 Buff 层数。", EditorStyles.wordWrappedMiniLabel);
             foreach (var trigger in triggers)
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
@@ -949,6 +971,7 @@ namespace SoftKitty
                             EditorGUILayout.HelpBox("两名实体须在相同标签序号填写阵营值。同值表示同阵营，异值表示不同阵营。", MessageType.None);
                         DrawEntityInputs(handler, 0, context ?? owner);
                         DrawFields(handler, 0);
+                        if (graph is PassiveSkillGraph) DrawPassiveHandler(graph, handler, Change);
                         DrawHandlerOutput(handler);
                     }
                     else if (condition is ConditionGroup nested)
@@ -1006,6 +1029,7 @@ namespace SoftKitty
                     case NodeInterfaceElementType.Bool_Variable: Fill(action.BoolValues, i, false); break;
                     case NodeInterfaceElementType.Input_Entity:
                         var entity = new EntityClass(root) { Type = (field.Uid == "entityA" || field.Uid == "caster" || action.ClassName == "TriggerHitReaction" && field.Uid == "dealer") ? EntityType.Dealer : EntityType.Target, Position = inputPosition };
+                        if (action.ClassName == "ModifySkillCooldown" && field.Uid == "target") entity.Type = EntityType.Dealer;
                         if (field.Uid == "redirectTarget") entity.Type = EntityType.NextCastTarget;
                         root.Entities.Add(entity);
                         Wire(entity, action, i + offset);
@@ -1013,6 +1037,13 @@ namespace SoftKitty
                     case NodeInterfaceElementType.Input_Float:
                         var value = new VariableClass(root) { Position = inputPosition };
                         if ((action.ClassName, field.Uid) is ("HitKnockback", "multiplier") or ("PlaySound", "volumn") or ("Transform", "magnification")) value.Constant = 1f;
+                        if (action.ClassName == "ModifySkillCooldown" && field.Uid == "amount") value.Constant = 1f;
+                        if (action.ClassName == "TriggerDerivedSkill" && field.Uid == "skillLevel")
+                        {
+                            value.Type = VariableType.DynamicVariable;
+                            value.VariableUid = "skill.level";
+                            value.Constant = 1f;
+                        }
                         root.Variables.Add(value);
                         Wire(value, action, i + offset);
                         break;
@@ -1070,6 +1101,7 @@ namespace SoftKitty
         {
             EditorGUILayout.Space();
             EditorGUILayout.LabelField(ActionName(action) + " · " + action.Uid, EditorStyles.boldLabel);
+            if (graph is PassiveSkillGraph) LockPassiveImpact(action);
             var sources = executionSources[action.Uid + "#0"];
             if (action.ClassName == "TriggerHitReaction")
             {
@@ -1110,6 +1142,7 @@ namespace SoftKitty
             if (graph is HitReactionGraph reaction) DrawReactionSettings(reaction, action, Change);
             bool reactionAnimation = graph is HitReactionGraph && action.ClassName == "Animation";
             if (reactionAnimation) DrawReactionAnimationSource(action);
+            if (graph is PassiveSkillGraph) DrawPassiveActionOptions(action);
             DrawFields(action, 1);
             if (SkillMotion.UsesBinding(action) && !UsesHitSlot(action)) DrawMotion(action, graph, !reactionAnimation);
             else if (!launch && action.ClassName == "OriginalSkillVisual") DrawVisualAction(action);
@@ -1171,6 +1204,9 @@ namespace SoftKitty
             foreach (var field in action.CustomInterface.Elements)
             {
                 if (!Visible(action, field.VisibleBind)) continue;
+                if (graph is PassiveSkillGraph && (PassiveDirectField(action, field) ||
+                    action.ClassName == "ModifySkillCooldown" && field.Uid == "amount" && action is Action cd &&
+                    (cd.cooldownModify?.mode == SkillCooldownModifySettings.Mode.ResetCooldown || cd.cooldownModify?.amountFormula))) continue;
                 if (graph is HitReactionGraph && action.ClassName == "Animation" && field.Uid is "AnimType" or "hitSlotId") continue;
                 if (action is Action knock && knock.ClassName == "HitKnockback" && field.Uid == "multiplier" &&
                     knock.knockback?.distanceMode != HitKnockbackSettings.DistanceMode.FixedDistance) continue;
@@ -1226,13 +1262,17 @@ namespace SoftKitty
                         EditValue(action.BoolValues, i, false, v => SkillFieldHelp.Toggle(label, v, help)); break;
                     case NodeInterfaceElementType.Enum:
                         if (GraphEditorText.IsHitMode(action, field))
-                            EditValue(action.IntValues, i, 0, value =>
+                        {
+                            int current = GraphEditorText.HitModeIndex(action.IntValues.ElementAtOrDefault(i));
+                            int next = SkillFieldHelp.Popup(GraphEditorText.HitModeLabel, current,
+                                GraphEditorText.HitModeOptions, GraphEditorText.HitModeHelp);
+                            if (next != current) Change(() =>
                             {
-                                int current = GraphEditorText.HitModeIndex(value);
-                                int next = SkillFieldHelp.Popup(GraphEditorText.HitModeLabel, current,
-                                    GraphEditorText.HitModeOptions, GraphEditorText.HitModeHelp);
-                                return next == current ? value : GraphEditorText.HitModeValue(next);
+                                Fill(action.IntValues, i, 0);
+                                action.IntValues[i] = GraphEditorText.HitModeValue(next);
+                                if (action is Action node && SkillProjectile.IsImpactLaunch(node)) TryAutoBakeSocket(graph, node);
                             });
+                        }
                         else
                             EditValue(action.IntValues, i, 0, v => SkillFieldHelp.Popup(label, v, field.EnumOptions.Select(GraphEditorText.Localize).ToArray(), help));
                         break;
@@ -1304,7 +1344,7 @@ namespace SoftKitty
                 EditorGUILayout.HelpBox("此实例会接收消息。关闭「发送消息」后可按规则选择多个表现挂载角色。", MessageType.Info);
             var recipient = a is Action action && IsRuleRecipient(action, entityField) ? action : null;
             bool impactInput = a.ClassName == "FormulaImpact" || a.ClassName == "SkillImpact";
-            if (entity != null || presentation != null || recipient != null || projectile != null || (entityField != null && impactInput))
+            if (entity != null || presentation != null || recipient != null || projectile != null || (entityField != null && (impactInput || graph is PassiveSkillGraph)))
             {
                 DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet),
                     projectile, presentation, recipient, a, index);
@@ -1380,6 +1420,8 @@ namespace SoftKitty
             }
             EditorGUILayout.LabelField("试放对象", EditorStyles.boldLabel);
             dealer = (EntityComponent)SkillFieldHelp.ObjectField("施法者（谁出招）", dealer, typeof(EntityComponent), true, "从 Hierarchy 把出招角色拖到这里。该角色须有 MCC 的 EntityComponent。");
+            DrawPassiveSlots("施法者", sceneDealerPassives, ref showDealerPassives);
+            DrawPassiveSlots("主目标", sceneTargetPassives, ref showTargetPassives);
             var rule = graph.CastSelection;
             bool usesRoster = rule != null && (!rule.sceneEnemies || rule.priorities.Any(p => p is TargetListOrder));
             if (usesRoster)

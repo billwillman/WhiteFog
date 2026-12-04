@@ -88,8 +88,10 @@ namespace SoftKitty
                     impact.Hash = runtime.Hash;
                     var host = style == SkillPlayback.Style.Direct ? playback : playback.ProjectileHost();
                     if (style != SkillPlayback.Style.Direct) impact.BeginTracedFlight(Uid);
-                    if (isReaction && style != SkillPlayback.Style.Direct && style != SkillPlayback.Style.Projectile)
+                    if ((isReaction || impact.RootState.isPassiveDerivedCast) && style != SkillPlayback.Style.Direct && style != SkillPlayback.Style.Projectile)
                     {
+                        if (impact.passiveGraphAddress != null)
+                            host = PassiveGraphReference.ForSettlement(host, impact.passiveGraphAddress, playback.transform.position);
                         impact = impact.ForFlight();
                         context.RootInstance = host.gameObject;
                     }
@@ -104,8 +106,8 @@ namespace SoftKitty
                         return;
                     }
                     var confirmed = EmitsSettledHit ? ProjectileAction.ContactHandler(this, skill, host, impact, dealer.Value, null) : null;
-                    host.Schedule(Strike(host, dealer, aimed, context, stages, count, weights, impact, nativeGraph, program, confirmed: confirmed,
-                        reactionInputs: style == SkillPlayback.Style.Direct && isReaction ? runtime.RootState : (RootRuntimeState?)null));
+                    host.ScheduleImpact(Strike(host, dealer, aimed, context, stages, count, weights, impact, nativeGraph, program, confirmed: confirmed,
+                        reactionInputs: style == SkillPlayback.Style.Direct && isReaction ? runtime.RootState : (RootRuntimeState?)null), runtime.isPassiveHost && style == SkillPlayback.Style.Direct);
                 });
             }
             catch (Exception e) { Debug.LogError(instance.mGraph.name + " · " + Uid + "：" + e.Message, instance); }
@@ -118,13 +120,14 @@ namespace SoftKitty
             {
                 var arrival = flight.ForCast(null);
                 arrival.projectileContact = true;
-                arrival.RootState.RootInstance = host.gameObject;
+                var settlement = PassiveGraphReference.ForSettlement(host, arrival.passiveGraphAddress, point);
+                arrival.RootState.RootInstance = settlement.gameObject;
                 arrival.RootState.SetInvolvedEntity("Target", hit);
                 arrival.hitPoint = point;
                 arrival.contactDirection = contact.Direction;
                 arrival.contactNumber = contact.Number;
                 if (contact.RollNumber > 0) arrival.SetContactKey(hit.CombatRandomId, contact.RollNumber);
-                host.Schedule(Strike(host, dealer, new SkillEntityHandle(hit), arrival.RootState, stages, count, weights,
+                settlement.Schedule(Strike(settlement, dealer, new SkillEntityHandle(hit), arrival.RootState, stages, count, weights,
                     arrival, nativeGraph, program, point));
             };
         }
@@ -148,6 +151,8 @@ namespace SoftKitty
                 SkillEntityHandle struck = default;
                 yield return host.Flight(style, origin, victim.Value, victim.Actor, distance / Mathf.Max(.1f, FloatValues[1]), FloatValues[2], projectile ?? new SkillProjectile(), dealer.Value, hit => struck = new SkillEntityHandle(hit));
                 if (struck.Value == null) yield break;
+                if (PassiveSkillRunner.HasActivePassives)
+                    CombatPassiveEventBus.NotifyCombatContact(cast, dealer.Id, struck.Value, struck.Position, 1);
                 cast.trace?.Add(SkillCastTrace.Event.Contact, Uid, struck.Value, cast);
                 victim = struck;
                 context.SetInvolvedEntity("Target", victim.Value);
@@ -167,11 +172,14 @@ namespace SoftKitty
                 if (hp == null || !victim.CanSettle(style)) return;
                 var point = victim.Position;
                 float before = target.GetAttributeFloat("chp");
+                using var scope = PassiveSkillRunner.HasActivePassives ? CombatPassiveEventBus.Enter(cast, victim.Id) : default;
                 SkillDefence.SpendShield(hp, input.Absorbed);
                 SkillPlayback.ApplySettledDamage(dealer.Value, target, hp, input.Damage);
                 float after = target.GetAttributeFloat("chp");
                 float lost = Mathf.Max(0f, before - after);
                 input.Reactions?.Health(input.Damage, input.Absorbed, lost, after <= 0f);
+                if (PassiveSkillRunner.HasActivePassives && before > 0 && after <= 0 && target.GetAttributeFloat("chp") <= 0)
+                    CombatPassiveEventBus.NotifyDeath(target, dealer.Id != 0 ? dealer.Id : cast.CasterSnapshot?.DealerId ?? 0);
                 cast.TraceLoss(Uid, target, before, segmentIndex);
                 cast.onDamageSettled?.Invoke(segmentIndex, target, lost, input.Absorbed);
                 if (victim.Value != null) confirmed?.Invoke(target, point);
@@ -179,7 +187,7 @@ namespace SoftKitty
             }
             var vars = context.DynamicVariableDic;
             var targetKey = TargetRoll(cast, victim.Value);
-            bool observe = outputPort.Count > 0 && outputPort[0].connectedNodes.Exists(n => n is TriggerHitReactionAction);
+            bool observe = (outputPort.Count > 0 && outputPort[0].connectedNodes.Exists(n => n is TriggerHitReactionAction)) || PassiveSkillRunner.HasActivePassives;
             bool vulnerabilityEnabled = false;
             for (int s = 1; stages != null && s < stages.Count; s++)
             {
@@ -257,6 +265,8 @@ namespace SoftKitty
 
         private void NotifyStage(GraphRuntimeState state, ulong victimId, ulong attackerId, int index, HitReactionStageDispatch.Notice notice)
         {
+            if (PassiveSkillRunner.HasActivePassives)
+                CombatPassiveEventBus.NotifyCombatStage(state, victimId, attackerId, index, notice);
             if (outputPort.Count == 0) return;
             foreach (var next in outputPort[0].connectedNodes)
             {

@@ -14,6 +14,7 @@ namespace SoftKitty
         public uint SourceCastVersion;
         public string TriggerStageUid;
         public ulong CombatEventSeed;
+        internal PassiveTriggerContext passiveSource;
 
         public Entity Victim => GameManager.GetEntityByRuntimeId(VictimRuntimeId);
         public Entity Attacker => GameManager.GetEntityByRuntimeId(AttackerRuntimeId);

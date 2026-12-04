@@ -21,6 +21,7 @@ namespace SoftKitty
             foreach (var file in Directory.GetFiles(folder, "*Action_interface.txt").OrderBy(f => f))
             {
                 string key = Path.GetFileName(file).Replace("Action_interface.txt", "");
+                if (graph is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
                 if (key == "TriggerHitReaction" && !CanAddReactionFeedback(graph, parent)) continue;
                 if (ReactionOnly(key) && !(graph is HitReactionGraph)) continue;
                 if (key == "RedirectProjectile" && !projectileContact) continue;
@@ -383,7 +384,7 @@ namespace SoftKitty
                         else
                             using (new EditorGUI.DisabledScope(!bound))
                                 if (GUILayout.Button("复写", GUILayout.Width(70)))
-                                    Change(() => node.SetProjectileOverride(field, defaults));
+                                    SetOverride(defaults);
                     }
                     if (!overridden) return;
                     using (new EditorGUILayout.HorizontalScope())
@@ -393,14 +394,19 @@ namespace SoftKitty
                         using (var change = new EditorGUI.ChangeCheckScope())
                         {
                             draw(effective);
-                            if (change.changed) Change(() => node.SetProjectileOverride(field, effective));
+                            if (change.changed) SetOverride(effective);
                         }
                         if (GUILayout.Button("取消复写", GUILayout.Width(70)))
                         {
                             GUI.FocusControl(null);
-                            Change(() => node.SetProjectileOverride(field, null));
+                            SetOverride(null);
                         }
                     }
+                    void SetOverride(SkillProjectile value) => Change(() =>
+                    {
+                        node.SetProjectileOverride(field, value);
+                        if (field == ProjectileField.LaunchBone) BakeProjectileBinding(node);
+                    });
                 }, effective);
             }
         }
@@ -449,8 +455,8 @@ namespace SoftKitty
             }
             Change(() =>
             {
-                SetProjectileSnap(node, asset, impactNode);
                 node.ClearProjectileOverrides();
+                SetProjectileSnap(node, asset, impactNode);
             });
         }
 
@@ -704,7 +710,13 @@ namespace SoftKitty
             }
         }
 
-        private static void SetProjectileSnap(Action node, SkillProjectileSnap snap, bool impactNode)
+        private void BakeProjectileBinding(Action node)
+        {
+            if (node.projectileSnap && (node.socketBake?.enabled == true || !string.IsNullOrEmpty(BakeBone(node))))
+                TryAutoBakeSocket(graph, node);
+        }
+
+        private void SetProjectileSnap(Action node, SkillProjectileSnap snap, bool impactNode)
         {
             node.projectileSnap = snap;
             node.requiresProjectileSnap = true;
@@ -714,6 +726,7 @@ namespace SoftKitty
                 node.IntValues[0] = (int)SkillPlayback.Style.Projectile;
                 node.EnsureArrivalPort();
             }
+            BakeProjectileBinding(node);
         }
 
         private void DrawBoneHitbox(Action node)
@@ -739,7 +752,11 @@ namespace SoftKitty
                 int chosen = SkillFieldHelp.Popup("命中盒挂点", index, labels, "选择运行时随骨骼移动的盒子。挂点路径须能在施法者身上唯一匹配。");
                 if (chosen != index)
                 {
-                    Change(() => SkillPrefabField.ConfigureBoneHitbox(settings, prefab, chosen > 0 ? boxes[chosen - 1] : null));
+                    Change(() =>
+                    {
+                        SkillPrefabField.ConfigureBoneHitbox(settings, prefab, chosen > 0 ? boxes[chosen - 1] : null);
+                        if (chosen > 0) TryAutoBakeSocket(graph, node);
+                    });
                     currentBox = SkillPrefabField.ResolveBoneHitboxCollider(settings, out prefab);
                 }
                 if (currentBox) EditorGUILayout.LabelField("盒子尺寸（局部）", currentBox.size.ToString("0.###"));

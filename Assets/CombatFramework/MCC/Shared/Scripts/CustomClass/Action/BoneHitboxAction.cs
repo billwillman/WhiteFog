@@ -85,7 +85,7 @@ namespace SoftKitty
             uint ordinal = 0;
             host.ScheduleReleases(state, source, WaitTime, FormulaImpactAction.SegmentCount(this), Interval, () =>
             {
-                if (!state.RootState.isHitReaction && owner.Value?.CastInterruptionVersion != version) return;
+                if (!state.detachedDerived && !state.RootState.isHitReaction && owner.Value?.CastInterruptionVersion != version) return;
                 var release = state.ForRelease(Uid, ordinal++);
                 if (ConditionsMet(ref release)) Execute(release);
             });
@@ -263,7 +263,7 @@ namespace SoftKitty
         {
             var caster = GameManager.FindEntityInstance(id);
             return SkillProjectile.IsLive(caster) && !state.CastInterrupted &&
-                (state.RootState.isHitReaction || caster.mData.CastInterruptionVersion == version);
+                (state.detachedDerived || state.RootState.isHitReaction || caster.mData.CastInterruptionVersion == version);
         }
 
         private static BoxCollider FindBox(ulong id, int boxId)

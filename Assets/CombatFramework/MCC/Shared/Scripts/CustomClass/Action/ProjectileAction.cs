@@ -176,10 +176,15 @@ namespace SoftKitty
             if (shot.IsDirectional && SkillProjectile.IsImpactLaunch(node) && node.FloatValues[0] > 0)
                 shot.maxDistance = Mathf.Min(shot.maxDistance, node.FloatValues[0]);
             if (!TryMuzzle(node, shot, caster, state, out var muzzle)) return;
+            // Count this flight on its derived cast. The scene host still owns visuals and contact branches.
+            var scheduler = state.trackPassiveDerivedFlights ? SkillPlayback.On(state.ExecutionHost) : host;
             state = state.ForFlight();
-            host.Schedule(Fly(host, state.ReactionGraphAddress, shot, muzzle, new ProjectileSource(caster.mData), caster.transform.rotation,
+            ulong attackerId = caster.RegisteredRuntimeId;
+            scheduler.Schedule(Fly(host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle, new ProjectileSource(caster.mData), caster.transform.rotation,
                 caster.gameObject.scene.GetPhysicsScene(), new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits, (hit, point, contact) =>
             {
+                if (PassiveSkillRunner.HasActivePassives)
+                    CombatPassiveEventBus.NotifyCombatContact(state, attackerId, hit, point, contact.Number);
                 state.trace?.Add(SkillCastTrace.Event.Contact, node.Uid, hit, state, via: contact.ArrivedVia, viaTrigger: contact.ArrivedViaTrigger);
                 early?.Invoke(hit, point, contact);
                 settle?.Invoke(hit, point, contact);
@@ -192,10 +197,13 @@ namespace SoftKitty
         {
             var notify = BuildContactHandler(node, skill, host, state, source, fallback);
             state = state.ForFlight();
-            if (effectContact && state.trace != null)
+            ulong attackerId = source?.RegisteredId ?? state.CasterSnapshot?.DealerId ?? 0;
+            if (effectContact && (notify != null || state.trace != null || PassiveSkillRunner.HasActivePassives))
                 return (target, point) =>
                 {
-                    state.trace.Add(SkillCastTrace.Event.Contact, node.Uid, target, state);
+                    if (PassiveSkillRunner.HasActivePassives)
+                        CombatPassiveEventBus.NotifyCombatContact(state, attackerId, target, point, 1);
+                    state.trace?.Add(SkillCastTrace.Event.Contact, node.Uid, target, state);
                     notify?.Invoke(target, point, null);
                 };
             if (notify == null) return null;
@@ -355,7 +363,7 @@ namespace SoftKitty
             return anchor.position + actor.transform.rotation * shot.impactOffset;
         }
 
-        private static IEnumerator Fly(SkillPlayback flightHost, string graphAddress, SkillProjectile shot, Pose muzzle, ProjectileSource source,
+        private static IEnumerator Fly(SkillPlayback flightHost, string graphAddress, string passiveAddress, SkillProjectile shot, Pose muzzle, ProjectileSource source,
             Quaternion launchFacing, PhysicsScene physics, SkillEntityHandle aim, SkillTargetRoster targets, HashSet<ulong> castHits, System.Action<Entity, Vector3, ProjectileContact> impact)
         {
             if (!shot.IsDirectional && !aim.Actor) yield break;
@@ -396,6 +404,7 @@ namespace SoftKitty
             var projectileNode = new GameObject("投射物", typeof(BaseResLoaderAsyncMono));
             projectileNode.transform.SetParent(flightHost.transform, false);
             HitReactionGraphReference.Retain(projectileNode, graphAddress);
+            PassiveGraphReference.Retain(projectileNode, passiveAddress);
             projectileNode.transform.SetPositionAndRotation(point, facing);
             SkillPlayback.TrackTemporaryObject(projectileNode);
             var projectileLoader = projectileNode.GetComponent<BaseResLoaderAsyncMono>();

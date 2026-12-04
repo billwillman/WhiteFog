@@ -19,6 +19,8 @@ MonoBehaviour:
   cooldownCatalog: {fileID: 11400000, guid: 30f58cc5fd2b4a18a205711f4b066158, type: 2}
   presentationLoadMode: 0
   persistLogicLoaderAcrossScenes: 0
+  maxPassiveChainDepth: 3
+  blockPassiveDamageSelfTriggerByDefault: 1
   maxReactionChainDepth: 2
   characters:
   - {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
@@ -30,6 +32,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2459c4c84ccb9304da06ec63a1fc858e, type: 2}
   contentFolder: {fileID: 102900000, guid: d99d19fde1714daa9750665d422430ea, type: 3}
   hitReactionFolder: {fileID: 102900000, guid: f38a38ec452c72a43b92084f3b9efc9a, type: 3}
+  passiveSkillFolder: {fileID: 102900000, guid: fa50ad723a1d4e24d879876a32fe8f26, type: 3}
   skillFolder: {fileID: 102900000, guid: 9370f46243df4409ba4f00a936b49485, type: 3}
   legacySkillFolder: {fileID: 0}
   roleFolder: {fileID: 102900000, guid: cda999ecf0774c89813f4ebf166b9a64, type: 3}

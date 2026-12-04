@@ -105,7 +105,11 @@ namespace SoftKitty
                 if (SkillProjectile.OverlapsTarget(target, center, facing, cue.hitBoxSize, ~0))
                     impact(target.mData, center);
             }
-            if (cue.hitDelay > 0) host.ProjectileHost().Schedule(DelayedHit(cue.hitDelay, TestHit));
+            if (cue.hitDelay > 0)
+            {
+                var timer = state.detachedDerived ? host : host.ProjectileHost();
+                timer.Schedule(DelayedHit(cue.hitDelay, TestHit));
+            }
             else TestHit();
         }
 
@@ -215,6 +219,8 @@ namespace SoftKitty
                 }
                 void PlayMotion(EntityComponent actor)
                 {
+                    if (state.detachedDerived && actor.RegisteredRuntimeId == state.CasterSnapshot?.DealerId &&
+                        HitReactionClipPlayer.HasCastMotion(actor)) return;
                     state.RecordSocketMotion(actor.mData, Uid);
                     string context = instance.mGraph.name + " · " + Uid;
                     if (!actor.PlaySkillMotion(binding, state, out var error, context) && error != null)

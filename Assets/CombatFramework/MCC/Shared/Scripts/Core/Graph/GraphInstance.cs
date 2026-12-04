@@ -127,6 +127,7 @@ namespace SoftKitty
             var go = new GameObject(skill.name + " · 命中");
             UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, projectileHost.scene);
             HitReactionGraphReference.Retain(go, state.ReactionGraphAddress);
+            PassiveGraphReference.Retain(go, state.passiveGraphAddress);
             go.transform.position = point;
             var instance = go.AddComponent<GraphInstance>();
             instance.mGraph = skill;

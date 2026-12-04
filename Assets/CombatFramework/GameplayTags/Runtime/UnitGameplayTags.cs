@@ -28,6 +28,14 @@ namespace SoftKitty
 
         public static void RemoveAt(Entity unit, int index)
         {
+            string removed = PassiveSkillRunner.HasActivePassives ? unit.Tags[index] : null;
+            RemoveSlot(unit, index);
+            if (removed != null && !IsVacant(removed) && !unit.Tags.Contains(removed))
+                CombatPassiveEventBus.NotifyUnitTagChanged(unit, removed, true);
+        }
+
+        private static void RemoveSlot(Entity unit, int index)
+        {
             if (index == unit.Tags.Count - 1) unit.Tags.RemoveAt(index);
             else unit.Tags[index] = VacantSlot(unit.Tags[index]) + Guid.NewGuid().ToString("N");
             while (unit.Tags.Count > 0 && IsVacant(unit.Tags[unit.Tags.Count - 1])) unit.Tags.RemoveAt(unit.Tags.Count - 1);
@@ -40,7 +48,14 @@ namespace SoftKitty
             var key = definition.StorageKey;
             if (remove)
             {
-                for (int i = unit.Tags.LastIndexOf(key); i >= 0; i = unit.Tags.LastIndexOf(key)) RemoveAt(unit, i);
+                int index = unit.Tags.LastIndexOf(key);
+                if (index < 0) return;
+                do
+                {
+                    RemoveSlot(unit, index);
+                    index = unit.Tags.LastIndexOf(key);
+                } while (index >= 0);
+                if (PassiveSkillRunner.HasActivePassives) CombatPassiveEventBus.NotifyUnitTagChanged(unit, key, true);
             }
             else if (!unit.Tags.Contains(key))
             {
@@ -48,6 +63,7 @@ namespace SoftKitty
                 int vacant = unit.Tags.FindIndex(tag => tag != null && tag.StartsWith(prefix, StringComparison.Ordinal));
                 if (vacant < 0) unit.Tags.Add(key);
                 else unit.Tags[vacant] = key;
+                if (PassiveSkillRunner.HasActivePassives) CombatPassiveEventBus.NotifyUnitTagChanged(unit, key, false);
             }
         }
 

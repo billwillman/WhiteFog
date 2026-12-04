@@ -18,6 +18,8 @@ namespace SoftKitty
         public HitReactionSubTiming hitReactionTiming;
         public string hitReactionStageId, customStageTag;
         public bool markCritical;
+        [SerializeReference] public SkillCooldownModifySettings cooldownModify;
+        [SerializeReference] public DerivedSkillSettings derivedSkill;
         [SerializeReference] public HitKnockbackSettings knockback;
         [SerializeReference] public HitBoneTiltSettings tilt;
         [SerializeReference] public HitLagSettings lag;
@@ -128,6 +130,8 @@ namespace SoftKitty
             hitReactionStageId = _source.hitReactionStageId;
             customStageTag = _source.customStageTag;
             markCritical = _source.markCritical;
+            cooldownModify = _source.cooldownModify?.Copy();
+            derivedSkill = _source.derivedSkill?.Copy();
             knockback = _source.knockback?.Copy();
             tilt = _source.tilt?.Copy();
             lag = _source.lag?.Copy();
@@ -188,6 +192,8 @@ namespace SoftKitty
             inputPort.Add(new PortSetting("Action", "ActionIn", new string[2] { "RootOut", "BranchOutAction" }, false));
             CustomInit("Action", ClassName);
             EnsureExecutionConditionPort();
+            if (ClassName == "ModifySkillCooldown") cooldownModify ??= new SkillCooldownModifySettings();
+            if (ClassName == "TriggerDerivedSkill") derivedSkill ??= new DerivedSkillSettings();
             if (ClassName == "TriggerHitReaction") hitReactionBinding ??= new SkillHitReactionBinding();
             if (ClassName == "HitKnockback")
             {
@@ -275,7 +281,14 @@ namespace SoftKitty
 
         public static void ExecuteChecked(NodeBase node, GraphRuntimeState state)
         {
-            if (!(node is Action action) || action.ConditionsMet(ref state)) node?.Execute(state);
+            if (state.isPassiveHost && state.CastInterrupted) return;
+            if (node is Action action && !action.ConditionsMet(ref state)) return;
+            if (state.RootState.isPassiveDerivedCast || PassiveSkillRunner.HasActivePassives)
+            {
+                using var scope = CombatPassiveEventBus.Enter(state);
+                node?.Execute(state);
+            }
+            else node?.Execute(state);
         }
 
         public Action Copy(bool _runtime=false)
@@ -294,6 +307,15 @@ namespace SoftKitty
         protected void RunTimed(GraphInstance _instance, GraphRuntimeState _runtime, System.Action onComplete = null)
         {
             _runtime.NodeStates[NodeIndex].lastBool = true;
+            if (_runtime.isPassiveHost && WaitTime <= 0f && Type == ActionType.Only_Once)
+            {
+                try
+                {
+                    if (!_runtime.CastInterrupted) ExecuteChecked(this, _runtime.ForRelease(Uid, 0));
+                }
+                finally { onComplete?.Invoke(); }
+                return;
+            }
             _instance.StartActionCoroutine(WaitTime, Type == ActionType.Multiple_Time ? Count : 1, Type == ActionType.For_X_Seconds ? KeepTime : 0F, Type == ActionType.Only_Once ?0.01F:Interval, this, _runtime, onComplete);
         }
 

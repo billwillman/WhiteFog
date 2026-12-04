@@ -36,13 +36,19 @@ namespace SoftKitty{
                 return;
             }
             var bound = SkillPlayback.ReadEntity(this, 1, _runtime);
-            var direct = AnimType == AnimTypes.SkillMotionBinding || AnimType == AnimTypes.CharacterHitSlot || _runtime.RootState.isHitReaction ? SkillPlayback.FindActor(bound) :
+            var direct = AnimType == AnimTypes.SkillMotionBinding || AnimType == AnimTypes.CharacterHitSlot || (_runtime.detachedDerived || _runtime.RootState.isHitReaction) ? SkillPlayback.FindActor(bound) :
                 bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
             PlayOn(direct, _runtime);
         }
 
         private void PlayOn(EntityComponent actor, GraphRuntimeState _runtime)
         {
+            if (_runtime.detachedDerived && actor && actor.RegisteredRuntimeId == _runtime.CasterSnapshot?.DealerId &&
+                HitReactionClipPlayer.HasCastMotion(actor))
+            {
+                _runtime.RecordSocketMotion(actor.mData, Uid, virtualClock: true);
+                return;
+            }
             if (AnimType == AnimTypes.SkillMotionBinding || AnimType == AnimTypes.CharacterHitSlot)
             {
                 if (actor)

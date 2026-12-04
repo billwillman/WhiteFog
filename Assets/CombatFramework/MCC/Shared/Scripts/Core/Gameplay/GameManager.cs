@@ -78,6 +78,8 @@ namespace SoftKitty
             if (id == 0) return;
             runtimeEntities[id].SceneOwners++;
             actor.RegisteredRuntimeId = id;
+            if (PassiveSkillRunner.HasActivePassives && runtimeEntities[id].SceneOwners == 1)
+                CombatPassiveEventBus.NotifyBattleEnter(id, actor.gameObject.scene);
         }
 
         private static void ReleaseSceneEntity(EntityComponent actor)

@@ -5,6 +5,8 @@ namespace SoftKitty
     [System.Serializable]
     public class Handler : Condition
     {
+        [SerializeReference] public TriggerSkillFilterSettings skillFilter;
+        public PassiveConditionAssetBase passiveConditionAsset;
         public HandlerStateType StateType = HandlerStateType.Default;
         public int xTimeCount = 1;
         public int HandlerIndex = 0;
@@ -28,6 +30,8 @@ namespace SoftKitty
             this.ClassName = _source.ClassName;
             this.StateType = _source.StateType;
             this.xTimeCount = _source.xTimeCount;
+            skillFilter = _source.skillFilter?.Copy();
+            passiveConditionAsset = _source.passiveConditionAsset;
         }
 
         public Handler()
@@ -52,6 +56,7 @@ namespace SoftKitty
         {
             inputPort.Clear();
             CustomInit("Handler", ClassName);
+            if (ClassName == "TriggerSkill") skillFilter ??= new TriggerSkillFilterSettings();
         }
 
         public Handler Copy(bool _runtime = false)
@@ -86,7 +91,7 @@ namespace SoftKitty
             else if (StateType == HandlerStateType.Every_X_Time)
             {
                 bool _active = _runtime.HandlerStates[HandlerIndex].TriggeredCount >= xTimeCount;
-                if (_runtime.HandlerStates[HandlerIndex].Active) ResetRuntime(_runtime);
+                if (_runtime.passiveEntryEvaluation ? _active : _runtime.HandlerStates[HandlerIndex].Active) ResetRuntime(_runtime);
                 return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _active);
             }
             else if (StateType == HandlerStateType.Default)

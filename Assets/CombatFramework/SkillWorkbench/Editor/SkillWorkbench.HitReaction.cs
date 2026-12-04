@@ -35,7 +35,7 @@ namespace SoftKitty
 
         internal static bool CanAddReactionFeedback(GraphObject asset, NodeBase parent)
         {
-            if (asset is HitReactionGraph) return false;
+            if (asset is HitReactionGraph or PassiveSkillGraph) return false;
             if (parent is Root || parent is Branch) return IsNativeDamageGraph(asset);
             if (!(parent is Action action)) return false;
             if (action.ClassName == "FormulaImpact" && action.calculation?.EffectiveMode != SkillCalculation.Mode.SharedFlow) return false;
@@ -44,7 +44,14 @@ namespace SoftKitty
         }
 
         private Action AddWorkspaceAction(Root root, string key, int stage, float time, NodeBase after = null, int output = 0)
-            => AddConfiguredAction(root, key, stage, time, after, output, graph is HitReactionGraph);
+        {
+            bool heal = graph is PassiveSkillGraph && key == "CappedHeal";
+            var action = AddConfiguredAction(root, heal ? "SkillVital" : key, stage, time, after, output, graph is HitReactionGraph);
+            if (heal) action.IntValues[0] = 1;
+            if (graph is PassiveSkillGraph passive) ConfigurePassiveAction(passive, action);
+            TryAutoBakeSocket(graph, action);
+            return action;
+        }
 
         // Branches forward the incoming event. Selection, contact and wall events supply
         // fresh roles to their own children, even when nested under an older wall event.

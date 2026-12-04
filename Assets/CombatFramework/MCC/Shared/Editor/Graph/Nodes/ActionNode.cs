@@ -53,6 +53,13 @@ namespace SoftKitty
                 if (m_data.ClassName == "Projectile") m_data.requiresProjectileSnap = true;
                 DeleteAllCustomPort(m_data,1);
                 m_data.ResetInputPortSetting();
+                if (mainDataObject is PassiveSkillGraph passive)
+                {
+                    SkillWorkbench.InitializePassiveInputs(passive, m_data);
+                    EditorUtility.SetDirty(passive);
+                    MasterGraphWindow.ReloadGraph(passive);
+                    return;
+                }
                 RefreshProjectilePort();
                 LoadClassInterface(m_data,"Action",1);
                 DrawFormulaLinks();
@@ -115,6 +122,11 @@ namespace SoftKitty
 
         private void InitializeSelectionRule()
         {
+            if (mainDataObject is PassiveSkillGraph)
+            {
+                SkillWorkbench.LockPassiveImpact(m_data);
+                if (m_data.ClassName == "SelectTarget") m_data.selectionRules ??= SkillTargetSelection.CreateForHitReaction(false);
+            }
             if (mainDataObject is HitReactionGraph && m_data.ClassName == "SelectTarget" && m_data.selectionRules == null)
                 m_data.selectionRules = SkillTargetSelection.CreateForHitReaction(
                     SkillWorkbench.AfterProjectileContact(mainDataObject.RootSet, m_data));
@@ -163,7 +175,8 @@ namespace SoftKitty
         {
             extensionContainer.Q<VisualElement>("hitLinks")?.RemoveFromHierarchy();
             var type = baseSettings.Q<DropdownField>("Type");
-            bool allowFeedback = m_data.ClassName == "TriggerHitReaction" || sources.Any(source => SkillWorkbench.CanAddReactionFeedback(mainDataObject, source));
+            bool allowFeedback = mainDataObject is not PassiveSkillGraph &&
+                (m_data.ClassName == "TriggerHitReaction" || sources.Any(source => SkillWorkbench.CanAddReactionFeedback(mainDataObject, source)));
             if (allowFeedback && !type.choices.Contains("TriggerHitReaction")) type.choices.Add("TriggerHitReaction");
             if (!allowFeedback) type.choices.Remove("TriggerHitReaction");
             bool emits = SkillWorkbench.IsHitSource(m_data, mainDataObject);
@@ -314,7 +327,7 @@ namespace SoftKitty
                 motionGui.style.width = 250;
                 extensionContainer.Add(motionGui);
             }
-            if (SkillWorkbench.ReactionOnly(m_data.ClassName) || m_data.ClassName == "TriggerHitReaction" || m_data.ClassName == "BoneHitbox" || m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || SkillPresentationTargets.Input(m_data) >= 0)
+            if (m_data.ClassName is "ModifySkillCooldown" or "TriggerDerivedSkill" || SkillWorkbench.ReactionOnly(m_data.ClassName) || m_data.ClassName == "TriggerHitReaction" || m_data.ClassName == "BoneHitbox" || m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || SkillPresentationTargets.Input(m_data) >= 0)
             {
                 var edit = new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))
                     { name = "formulaLinks", text = "编辑动作属性" };

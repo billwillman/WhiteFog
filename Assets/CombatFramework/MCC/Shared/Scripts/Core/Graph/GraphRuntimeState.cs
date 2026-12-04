@@ -49,6 +49,27 @@ namespace SoftKitty
         private uint castVersion;
         private static uint nextCastVersion;
         internal uint sourceCastVersion;
+        internal PassiveTriggerContext passiveContext;
+        public PassiveTriggerContext PassiveContext => passiveContext;
+        public SkillAttributeSnapshot TargetSnapshot => passiveContext.TargetSnapshot;
+        internal GraphInstance ExecutionHost => isPassiveHost ? PassiveSkillRunner.FindHost(passiveRunId) :
+            RootState.RootInstance.GetComponent<GraphInstance>();
+        internal bool isPassiveHost, detachedDerived, deathrattleCast;
+        internal bool trackPassiveDerivedFlights;
+        internal int[] passiveConditionUpdates;
+        internal bool passiveEntryEvaluation => passiveConditionUpdates != null;
+        internal ulong passiveRunId;
+        internal string passiveGraphAddress;
+
+        // Struct copies (cast, release, selection, flight and direct impact) inherit provenance.
+        internal void InheritPassiveSource(in GraphRuntimeState source)
+        {
+            passiveContext = source.passiveContext;
+            RootState.isPassiveDerivedCast = source.RootState.isPassiveDerivedCast;
+            RootState.passiveChainDepth = source.RootState.passiveChainDepth;
+            detachedDerived = source.detachedDerived;
+            passiveGraphAddress = source.passiveGraphAddress;
+        }
 
         internal static uint NextCastVersion()
         {
@@ -112,11 +133,11 @@ namespace SoftKitty
         internal Dictionary<ulong, SkillSocketBake.Playback> socketMotions;
         internal uint releaseOrdinal;
 
-        internal void RecordSocketMotion(Entity actor, string uid)
+        internal void RecordSocketMotion(Entity actor, string uid, bool virtualClock = false)
         {
             if (actor != null && socketMotions != null)
                 socketMotions[actor.RuntimeId] = new SkillSocketBake.Playback(
-                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId);
+                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId, virtualClock);
         }
         internal ProjectileContact projectileHit;
         private ulong selectedTargetId;
@@ -159,8 +180,10 @@ namespace SoftKitty
             ReactionContext = source.ReactionContext;
         }
         internal CombatRoll EventKey => releaseKey ?? RootState.RandomKey;
-        public bool CastInterrupted => reactionOwnerId != 0 ? HitReactionRunner.IsReactionInterrupted(reactionOwnerId, reactionRunId) :
-            castOwnerId != 0 && GameManager.GetEntityByRuntimeId(castOwnerId)?.CastInterruptionVersion != castVersion;
+        public bool CastInterrupted => passiveRunId != 0 ? !PassiveSkillRunner.IsRunning(passiveRunId) :
+            reactionOwnerId != 0 ? HitReactionRunner.IsReactionInterrupted(reactionOwnerId, reactionRunId) :
+            castOwnerId != 0 && (detachedDerived ? GameManager.GetEntityByRuntimeId(castOwnerId) == null :
+                GameManager.GetEntityByRuntimeId(castOwnerId)?.CastInterruptionVersion != castVersion);
 
         internal GraphRuntimeState ForRelease(string nodeUid, uint ordinal)
         {
@@ -208,6 +231,9 @@ namespace SoftKitty
         internal GraphRuntimeState ForFlight()
         {
             var flight = ForCast(null);
+            flight.passiveRunId = 0;
+            flight.trackPassiveDerivedFlights = false;
+            flight.isPassiveHost = false;
             flight.contactDirection = default;
             flight.hitPoint = flight.hitOrigin = null;
             flight.contactNumber = 0;

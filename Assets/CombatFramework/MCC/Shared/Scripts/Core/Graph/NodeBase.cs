@@ -110,7 +110,7 @@ namespace SoftKitty
             if (SGD_Settings.Instance.DebugLevel >= 3) Debug.Log("<Node>" + Uid + " -> GetConditionActive()");
             if (_runtime.NodeStates[NodeIndex].lastHash == _runtime.Hash) return _runtime.NodeStates[NodeIndex].lastBool;
             
-            Update(_runtime);
+            if (!_runtime.passiveEntryEvaluation) Update(_runtime);
             return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, isActive(_runtime));
         }
 
@@ -129,6 +129,17 @@ namespace SoftKitty
         public virtual void ResetRuntime(GraphRuntimeState _runtime)
         {
 
+        }
+
+        internal void UpdateTriggerCondition(GraphRuntimeState state)
+        {
+            // One event can reach a shared MCC condition through multiple entry or reset links.
+            if (state.passiveEntryEvaluation)
+            {
+                if (state.passiveConditionUpdates[NodeIndex] == state.Hash) return;
+                state.passiveConditionUpdates[NodeIndex] = state.Hash;
+            }
+            Update(state);
         }
 
         public virtual void Update(GraphRuntimeState _runtime)

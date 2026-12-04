@@ -247,8 +247,174 @@ namespace SoftKitty
         private EntityComponent lastCaster, lastReceiver;
         private string demoResult;
 
+        [SerializeField] private GraphObject passivePreviewSkill;
+        [SerializeField] private bool passiveStandby, simulateAsEnemy;
+        [SerializeField] private string passiveEventUid = "";
+        [SerializeField] private float passiveEventValue = 10;
+        [SerializeField] private bool passiveEventFlag;
+        [SerializeField] private string passiveTrialBuff, passiveTrialTag;
+        private GraphObject[] passivePreviewChoices;
+        private ulong trialHeroId, trialEnemyId;
+
+        private void DrawPassivePreview(PassiveSkillGraph passive)
+        {
+            DrawTrialRole(false);
+            DrawTrialRole(true);
+            void EnsureMounted(TrialRole role)
+            {
+                var slot = role.passives.Find(s => SkillPassiveField.Resolve(s.binding) == passive);
+                if (slot == null)
+                {
+                    var binding = SkillPassiveField.Bind<SkillPassiveBinding>(passive);
+                    if (binding == null) { ShowNotification(new GUIContent("请将被动技能保存至 Assets/Resources/")); return; }
+                    role.passives.Add(new TrialPassiveSlot { binding = binding });
+                }
+                else slot.enabled = true;
+                role.showPassives = true;
+            }
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("将当前被动挂载到友方")) EnsureMounted(friendlyTrial);
+                if (GUILayout.Button("将当前被动挂载到敌方")) EnsureMounted(enemyTrial);
+            }
+            passivePreviewChoices ??= GameSkillPaths.FindSkills("t:GraphObject").Select(AssetDatabase.GUIDToAssetPath)
+                .Select(AssetDatabase.LoadAssetAtPath<GraphObject>).Where(SkillPassiveField.IsActiveSkill).OrderBy(g => g.name).ToArray();
+            int index = System.Array.IndexOf(passivePreviewChoices, passivePreviewSkill) + 1;
+            index = EditorGUILayout.Popup("联动主动技能", index, passivePreviewChoices.Select(g => g.name).Prepend("选择主动技能").ToArray());
+            passivePreviewSkill = index == 0 ? null : passivePreviewChoices[index - 1];
+            if (passivePreviewSkill) demoSkillLevel = Mathf.Max(1, EditorGUILayout.IntField("联动技能等级", demoSkillLevel));
+            previewTargetPair = EditorGUILayout.Toggle("试放目标 A、B", previewTargetPair);
+            using (new EditorGUI.DisabledScope(demoQueued || EditorApplication.isPaused || Application.isPlaying && !InPreviewStage))
+            {
+                if (passivePreviewSkill && GUILayout.Button("打开角色预览并施放联动技能"))
+                { previewMode = 0; passiveStandby = false; QueueDemoPreview(); }
+                if (GUILayout.Button("打开角色预览（仅挂载被动待命）"))
+                { previewMode = 0; passiveStandby = true; QueueDemoPreview(); }
+            }
+            if (!string.IsNullOrEmpty(demoResult)) EditorGUILayout.HelpBox(demoResult, MessageType.Info);
+            if (!Application.isPlaying || !InPreviewStage) return;
+            var hero = GameManager.FindEntityInstance(trialHeroId);
+            var monster = GameManager.FindEntityInstance(trialEnemyId);
+            if (!hero || !monster) return;
+            DrawStageCamera();
+            simulateAsEnemy = EditorGUILayout.Popup("模拟操作方", simulateAsEnemy ? 1 : 0, new[] { "友方", "敌方" }) == 1;
+            var actor = simulateAsEnemy ? monster : hero;
+            var other = simulateAsEnemy ? hero : monster;
+            EditorGUILayout.LabelField("双方生命", $"{actor.name} {actor.GetAttributeFloat("chp"):0.##} · {other.name} {other.GetAttributeFloat("chp"):0.##}");
+            if (GUILayout.Button("模拟主动技能施放"))
+            {
+                if (passivePreviewSkill) CastPreviewActors(actor, other, out demoResult);
+                else CombatPassiveEventBus.NotifySkillCast(actor.mData, other.mData, null, GraphRuntimeState.NextCastVersion());
+            }
+            passiveEventValue = EditorGUILayout.FloatField("事件数值 / 模拟伤害", passiveEventValue);
+            if (GUILayout.Button("对敌造成普通伤害")) SimulatePassiveHit(actor, other, false, false);
+            if (GUILayout.Button("对敌造成暴击伤害")) SimulatePassiveHit(actor, other, true, false);
+            if (GUILayout.Button("对自身造成伤害")) SimulatePassiveHit(other, actor, false, false);
+            if (GUILayout.Button("对自身造成致命一击")) SimulatePassiveHit(other, actor, false, true);
+            var entry = passive.entry;
+            if (entry.eventType == PassiveTriggerEvent.OnCombatStage && GUILayout.Button("模拟所选结算时机（仅发送事件）"))
+            {
+                var state = new GraphRuntimeState { sourceCastVersion = GraphRuntimeState.NextCastVersion() };
+                state.passiveContext.SetSource(passivePreviewSkill);
+                if (entry.stageMode == PassiveStageMode.Contact)
+                    CombatPassiveEventBus.NotifyCombatContact(state, actor.mData.RuntimeId, other.mData, other.transform.position, 1);
+                else
+                    CombatPassiveEventBus.NotifyCombatStage(state, other.mData.RuntimeId, actor.mData.RuntimeId, 1,
+                        new HitReactionStageDispatch.Notice { stageId = entry.stageId, timing = entry.stageTiming, raw = passiveEventValue,
+                            lost = passiveEventValue, critical = entry.ReferenceDamageFlow?.stages.Find(s => s?.id == entry.stageId)?.markCritical == true,
+                            lethal = entry.stageTiming == HitReactionSubTiming.LethalHit },
+                        entry.stageMode == PassiveStageMode.CustomStageTag ? entry.customStageTag : null);
+            }
+            passiveEventUid = EditorGUILayout.TextField("自定义事件名", passiveEventUid);
+            passiveEventFlag = EditorGUILayout.Toggle("事件布尔参数", passiveEventFlag);
+            if (GUILayout.Button("发送自定义事件"))
+                CombatPassiveEventBus.NotifyCustomEvent(actor.mData, passiveEventUid, passiveEventValue, other.mData, passiveEventFlag);
+            if (entry.eventType == PassiveTriggerEvent.OnBuffChanged)
+            {
+                string uid = entry.buffUid;
+                if (string.IsNullOrEmpty(uid))
+                {
+                    var buffs = GameManager.OverTimeEffectData?.overTimeEffects;
+                    if (buffs?.Count > 0)
+                    {
+                        int choice = EditorGUILayout.Popup("试放状态", Mathf.Max(0, buffs.FindIndex(b => b.uid == passiveTrialBuff)),
+                            buffs.Select(b => b.name).ToArray());
+                        uid = passiveTrialBuff = buffs[choice].uid;
+                    }
+                }
+                using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(uid)))
+                {
+                    if (GUILayout.Button("施加监听状态")) actor.mData.AddOverTimeEffect(uid, other.mData);
+                    if (GUILayout.Button("移除监听状态")) actor.mData.RemoveOverTimeEffect(uid);
+                }
+            }
+            if (entry.eventType == PassiveTriggerEvent.OnUnitTagChanged)
+            {
+                string tag = entry.unitTagGuid;
+                if (string.IsNullOrEmpty(tag)) tag = passiveTrialTag = GameplayTagEditor.Field(passiveTrialTag);
+                using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(tag)))
+                {
+                    if (GUILayout.Button("添加试放标签")) UnitGameplayTags.Set(actor.mData, tag, false);
+                    if (GUILayout.Button("移除试放标签")) UnitGameplayTags.Set(actor.mData, tag, true);
+                }
+            }
+            if (entry.eventType == PassiveTriggerEvent.OnAttributeChanged && GUILayout.Button("调整监听属性"))
+            {
+                var attribute = actor.mData.GetAttributeData(entry.attributeUid);
+                attribute?.SetValue(attribute.floatValue + passiveEventValue, other.mData);
+            }
+        }
+
+        private void SimulatePassiveHit(EntityComponent source, EntityComponent receiver, bool critical, bool lethal)
+        {
+            var targetData = receiver.mData;
+            if (!targetData.AvailableForInteraction) return;
+            var hp = targetData.GetAttributeData("chp");
+            var state = new GraphRuntimeState { sourceCastVersion = GraphRuntimeState.NextCastVersion() };
+            state.passiveContext.SetSource(passivePreviewSkill);
+            float before = hp.floatValue;
+            float amount = lethal ? before + SkillDefence.ShieldAbsorption(hp, float.MaxValue) : Mathf.Max(0, passiveEventValue);
+            var stages = passiveGraph.entry.ReferenceDamageFlow?.stages;
+            ulong attacker = source.mData.RuntimeId, victim = targetData.RuntimeId;
+            CombatPassiveEventBus.NotifyCombatContact(state, attacker, targetData, receiver.transform.position, 1);
+            float absorbed = SkillDefence.ShieldAbsorption(hp, amount);
+            void Emit(SkillDamageFlow.Stage stage, HitReactionSubTiming timing, float lost = 0)
+            {
+                var notice = new HitReactionStageDispatch.Notice { stageId = stage?.id, timing = timing, raw = amount, absorbed = absorbed,
+                    critical = critical, lethal = hp.floatValue <= 0, lost = lost };
+                CombatPassiveEventBus.NotifyCombatStage(state, victim, attacker, 1, notice);
+            }
+            using var scope = CombatPassiveEventBus.Enter(state, victim);
+            if (stages != null)
+                foreach (var stage in stages)
+                {
+                    if (stage == null) continue;
+                    if (stage.kind == SkillDamageFlow.Kind.HitChance) Emit(stage, HitReactionSubTiming.HitChancePass);
+                    if (stage.kind == SkillDamageFlow.Kind.ModifyDamage && (!stage.conditionChance || critical && stage.markCritical))
+                        Emit(stage, stage.conditionChance ? HitReactionSubTiming.ModifyChanceTriggered : HitReactionSubTiming.ModifyCompleted);
+                    if (stage.kind == SkillDamageFlow.Kind.Shield && absorbed > 0)
+                        Emit(stage, amount > absorbed ? HitReactionSubTiming.ShieldBroken : HitReactionSubTiming.ShieldAbsorbedAll);
+                }
+            SkillDefence.SpendShield(hp, absorbed);
+            SkillPlayback.ApplySettledDamage(source.mData, targetData, hp, amount - absorbed);
+            var health = stages?.FirstOrDefault(s => s?.kind == SkillDamageFlow.Kind.ApplyHealth);
+            float loss = Mathf.Max(0, before - hp.floatValue);
+            Emit(health, loss > 0 ? HitReactionSubTiming.HealthLost : HitReactionSubTiming.ZeroHealthLoss, loss);
+            if (hp.floatValue <= 0) Emit(health, HitReactionSubTiming.LethalHit, loss);
+            if (hp.floatValue <= 0) CombatPassiveEventBus.NotifyDeath(targetData, attacker);
+            demoResult = $"{receiver.name} 生命 {before:0.##} → {hp.floatValue:0.##}";
+        }
+
         private void DrawPreviewPage()
         {
+            if (graph is PassiveSkillGraph passive)
+            {
+                using var view = new EditorGUILayout.ScrollViewScope(previewScroll);
+                previewScroll = view.scrollPosition;
+                DrawPassivePreview(passive);
+                DrawPreviewContactLog();
+                return;
+            }
             if (graph is HitReactionGraph reaction)
             {
                 using var scrollView = new EditorGUILayout.ScrollViewScope(previewScroll);
@@ -289,6 +455,7 @@ namespace SoftKitty
 
         private void DrawPreviewContactLog()
         {
+            DrawPassiveReadout();
             if (timelineTrialSkill != graph || timelineTrial == null) return;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("上次试放的接触与扣血", EditorStyles.boldLabel);
@@ -403,7 +570,8 @@ namespace SoftKitty
         {
             if (!graph || demoQueued) return;
             if (Application.isPlaying && !InPreviewStage) return;
-            if (!(graph is HitReactionGraph) && !ValidatePreviewLevel(graph, demoSkillLevel, out demoResult)) return;
+            var toCast = graph is PassiveSkillGraph ? (passiveStandby ? null : passivePreviewSkill) : graph;
+            if (toCast && !(toCast is HitReactionGraph) && !ValidatePreviewLevel(toCast, demoSkillLevel, out demoResult)) return;
             ResetReactionTrial();
             if (!Application.isPlaying)
             {
@@ -444,7 +612,7 @@ namespace SoftKitty
             if (monitorCamera && (page != PreviewPage || (previewMode == 1 && (!dealer || !sceneTarget)))) monitorCamera.enabled = false;
             if (demoQueued && InPreviewStage && !EditorApplication.isPaused && Time.timeSinceLevelLoad > 0)
             {
-                if (graph is HitReactionGraph)
+                if (graph is HitReactionGraph or PassiveSkillGraph || friendlyTrial.passives.Count != 0 || enemyTrial.passives.Count != 0)
                 {
                     SkillPreviewResources.EnsureInitialized();
                     if (SkillPreviewResources.IsLoading) return;
@@ -519,8 +687,12 @@ namespace SoftKitty
                             lastReceiver.gameObject.SetActive(false);
                             lastReceiver = null;
                         }
+                        trialHeroId = hero.mData.RuntimeId;
+                        trialEnemyId = monster.mData.RuntimeId;
                         quickOpponent = lastReceiver;
-                        if (graph is HitReactionGraph reaction) StartReactionTrial(reaction, hero, monster);
+                        MountPreviewPassives((hero, friendlyTrial.passives), (monster, enemyTrial.passives), (quickSecondTarget, enemyTrial.passives));
+                        if (graph is PassiveSkillGraph && passiveStandby) demoResult = "被动技能已挂载待命";
+                        else if (graph is HitReactionGraph reaction) StartReactionTrial(reaction, hero, monster);
                         else CastPreviewActors(lastCaster, lastReceiver, out demoResult);
                         Repaint();
                     }
@@ -575,21 +747,23 @@ namespace SoftKitty
             var extraTargets = previewMode == 0
                 ? (quickSecondTarget ? new[] { quickSecondTarget } : System.Array.Empty<EntityComponent>())
                 : sceneExtraTargets.Where(actor => actor && actor.gameObject.scene == caster.gameObject.scene).ToArray();
-            GraphObject playbackGraph = graph;
+            GraphObject playbackGraph = graph is PassiveSkillGraph ? passivePreviewSkill : graph;
+            if (!playbackGraph) { result = "请选择联动技能"; return; }
             if (previewMode == 0 && !damage)
             {
                 SkillBundleMotionPreview.EndTrial();
-                var profile = useOriginalPreviewMotion ? SkillBundleMotionPreview.Find(graph) : null;
+                var profile = useOriginalPreviewMotion ? SkillBundleMotionPreview.Find(playbackGraph) : null;
                 if (profile)
                 {
-                    try { playbackGraph = profile.Begin((OriginalSkillGraph)graph,caster.SkillAnimator); }
+                    try { playbackGraph = profile.Begin((OriginalSkillGraph)playbackGraph,caster.SkillAnimator); }
                     catch (System.Exception error) { result = error.Message; return; }
                 }
             }
+            if (previewMode == 1) MountPreviewPassives((caster, sceneDealerPassives), (receiver, sceneTargetPassives));
             var targets = SkillCastTargets.Resolve(playbackGraph, caster.mData, receiver ? receiver.mData : null, extraTargets.Select(actor => actor.mData).ToArray());
             lastCaster = caster;
             lastReceiver = SkillPlayback.FindActor(targets.Primary);
-            var observed = graph.castWithoutTarget && previewMode == 0 ? quickOpponent : lastReceiver;
+            var observed = playbackGraph.castWithoutTarget && previewMode == 0 ? quickOpponent : lastReceiver;
             healthBefore = observed ? observed.GetAttributeFloat("chp") : 0;
             trialOpening = lastReceiver ? "施放者 " + OpeningStats(caster) + "\n主目标 " + OpeningStats(lastReceiver) : null;
             var trace = new SkillCastTrace();

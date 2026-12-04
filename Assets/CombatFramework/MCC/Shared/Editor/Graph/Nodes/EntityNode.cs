@@ -36,13 +36,27 @@ namespace SoftKitty
             }
             baseSettings.Q<DropdownField>("Type").choices.Clear();
             baseSettings.Q<DropdownField>("Type").choices.AddRange(Enum.GetNames(typeof(EntityType)));
-            baseSettings.Q<DropdownField>("Type").index = (int)m_data.Type;
+            if (mainDataObject is PassiveSkillGraph passive)
+            {
+                var field = baseSettings.Q<DropdownField>("Type");
+                field.choices.Remove(nameof(EntityType.NextCastTarget));
+                void UpdateSelectedRole()
+                {
+                    const string selected = nameof(EntityType.SelectedTarget);
+                    if (!SkillWorkbench.PassiveSelectionAvailable(passive, m_data)) field.choices.Remove(selected);
+                    else if (!field.choices.Contains(selected)) field.choices.Add(selected);
+                }
+                UpdateSelectedRole();
+                field.RegisterCallback<PointerDownEvent>(_ => UpdateSelectedRole(), TrickleDown.TrickleDown);
+                field.formatSelectedValueCallback = SkillWorkbench.PassiveRole;
+                field.formatListItemCallback = SkillWorkbench.PassiveRole;
+            }
             baseSettings.Q<DropdownField>("Type").value = m_data.Type.ToString();
             baseSettings.Q<DropdownField>("Type").RegisterValueChangedCallback(x =>
             {
                 if (x.target is not DropdownField) return;
                 Undo.RecordObject(mainDataObject, "修改实体绑定");
-                m_data.Type = (EntityType)((DropdownField)x.target).index;
+                m_data.Type = (EntityType)Enum.Parse(typeof(EntityType), x.newValue);
                 mainDataObject.InvalidateCompiledGraph();
                 EditorUtility.SetDirty(mainDataObject);
                 FormatType();

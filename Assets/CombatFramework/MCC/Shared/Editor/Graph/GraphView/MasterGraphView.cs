@@ -459,7 +459,10 @@ namespace SoftKitty
 
                 foreach (EntityType _type in Enum.GetValues(typeof(EntityType)))
                 {
-                    evt.menu.AppendAction("创建节点/实体/" + (graph is HitReactionGraph ? GraphEditorText.ReactionRole(_type.ToString()).Replace(" / ", "、") : GraphEditorText.Localize(_type.ToString())), (e) =>
+                    if (graph is PassiveSkillGraph passive && (_type == EntityType.NextCastTarget ||
+                        _type == EntityType.SelectedTarget && !SkillWorkbench.PassiveSelectionAvailable(passive,
+                            (evt.target as NodeBaseEditor ?? (evt.target as VisualElement)?.GetFirstAncestorOfType<NodeBaseEditor>())?.baseData))) continue;
+                    evt.menu.AppendAction("创建节点/实体/" + (graph is PassiveSkillGraph ? SkillWorkbench.PassiveRole(_type.ToString()) : graph is HitReactionGraph ? GraphEditorText.ReactionRole(_type.ToString()).Replace(" / ", "、") : GraphEditorText.Localize(_type.ToString())), (e) =>
                     {
                         CreateEntity(e, _type);
                     });
@@ -509,7 +512,16 @@ namespace SoftKitty
                     Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
                     Action _data = new Action(graph.RootSet);
                     _data.Position = _pos;
-                    CreateAction(_data);
+                    if (graph is PassiveSkillGraph passive)
+                    {
+                        _data.ClassName = "OverTimeEffect";
+                        _data.ResetInputPortSetting();
+                        SkillWorkbench.InitializePassiveInputs(passive, _data);
+                        graph.RootSet.Actions.Add(_data);
+                        EditorUtility.SetDirty(graph);
+                        MasterGraphWindow.ReloadGraph(graph);
+                    }
+                    else CreateAction(_data);
                 });
                 evt.menu.AppendAction("创建节点/条件", (e) =>
                 {
@@ -517,7 +529,15 @@ namespace SoftKitty
                     Handler _data = new Handler(graph.RootSet);
                     if (graph is HitReactionGraph) SkillWorkbench.SetReactionHandlerDefault(_data);
                     _data.Position = _pos;
-                    CreateHandler(_data);
+                    if (graph is PassiveSkillGraph passive)
+                    {
+                        _data.ResetInputPortSetting();
+                        SkillWorkbench.InitializePassiveInputs(passive, _data);
+                        graph.RootSet.Handlers.Add(_data);
+                        EditorUtility.SetDirty(graph);
+                        MasterGraphWindow.ReloadGraph(graph);
+                    }
+                    else CreateHandler(_data);
 
                 });
                 evt.menu.AppendAction("创建节点/条件组", (e) =>

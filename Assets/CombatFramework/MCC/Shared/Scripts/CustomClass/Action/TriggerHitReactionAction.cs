@@ -46,6 +46,10 @@ namespace SoftKitty
                 context.IsCritical = markCritical || Read("hit.critical", Read("hit.isCrit")) > 0f;
                 context.IsLethal = Read("hit.isLethal") > 0f || context.Victim?.GetAttributeFloat("chp") <= 0f;
                 if (markCritical) vars["hit.isCrit"] = vars["hit.critical"] = 1f;
+                if (PassiveSkillRunner.HasActivePassives && !string.IsNullOrEmpty(customStageTag))
+                    CombatPassiveEventBus.NotifyCombatStage(state, context.VictimRuntimeId, context.AttackerRuntimeId, context.HitSegment,
+                        new HitReactionStageDispatch.Notice { raw = context.RawDamage, absorbed = context.ShieldAbsorbed,
+                            lost = context.DamageAmount, critical = context.IsCritical, lethal = context.IsLethal }, customStageTag);
             }
             HitReactionRunner.TryStart(hitReactionBinding, in context, out _);
         }
@@ -91,6 +95,7 @@ namespace SoftKitty
                 HitSegment = segment, TriggerStageUid = stage, SourceCastVersion = state.sourceCastVersion,
                 SourceGraphInstanceId = state.sourceGraphInstanceId,
                 ReactionDepth = state.RootState.hitReactionDepth + (state.RootState.isHitReaction ? 1 : 0),
+                passiveSource = state.RootState.isPassiveDerivedCast ? CombatPassiveEventBus.Source(state) : default,
                 CombatEventSeed = state.EventKey.With("hitReaction").With(Uid).With(stage).With((uint)segment)
                     .With(victim ? victim.mData.CombatRandomId : null).With((uint)state.contactNumber).Key
             };
