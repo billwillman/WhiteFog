@@ -186,6 +186,7 @@ namespace SoftKitty
         /// </summary>
         public string dealer;
         [System.NonSerialized] internal SkillAttributeSnapshot casterSnapshot;
+        [System.NonSerialized] internal PassiveTriggerContext passiveSource;
 
         /// <summary>
         /// Retrieves a copy of the data.
@@ -199,6 +200,7 @@ namespace SoftKitty
             _copy.layer = layer;
             _copy.dealer = dealer;
             _copy.casterSnapshot = casterSnapshot;
+            _copy.passiveSource = passiveSource;
             return _copy;
         }
 

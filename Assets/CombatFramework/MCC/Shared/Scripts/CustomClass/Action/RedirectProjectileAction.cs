@@ -15,6 +15,7 @@ namespace SoftKitty
         internal string ArrivedVia, ArrivedViaTrigger;
         internal readonly int Number;
         internal int RollNumber;
+        internal UnityEngine.Vector3 Direction;
         private readonly SkillTargetRoster targets;
         internal ProjectileContact(ulong candidateId, HashSet<ulong> visited, SkillTargetRoster targets, int number)
         {

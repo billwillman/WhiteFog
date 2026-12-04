@@ -176,11 +176,17 @@ namespace SoftKitty
         public AttributeData(string _uid, float _float, string _string) { uid = _uid; floatValue = _float; stringValue = _string; }
 
         private AttributeChangeEvent AttributeChangeCallback;
+        // AttributeData already binds its entity's OnAttributeChange delegate at runtime.
+        private void NotifyPassiveChange(float previous, Entity dealer)
+        {
+            if (!PassiveSkillRunner.HasActivePassives) return;
+            if (previous != floatValue && AttributeChangeCallback?.Target is Entity owner)
+                CombatPassiveEventBus.NotifyAttributeChanged(owner, uid, previous, floatValue, dealer);
+        }
         private bool runtimeInited = false;
         [SerializeReference]
         private Attribute mAttributeSetting=null;
         private int _id = -1;
-        private float _oldValue;
         private void RuntimeInit()
         {
             if (_id == -1) _id = id;
@@ -317,9 +323,11 @@ namespace SoftKitty
         /// <param name="_value"></param>
         public void SetValue(float _value, Entity _dealer=null)
         {
-            _oldValue = GetFloat();
+            float previous = floatValue;
+            float oldValue = GetFloat();
             floatValue = _value;
-            if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value- _oldValue, _dealer);
+            if (PassiveSkillRunner.HasActivePassives) NotifyPassiveChange(previous, _dealer);
+            if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value- oldValue, _dealer);
            
         }
 
@@ -329,9 +337,11 @@ namespace SoftKitty
         /// <param name="_value"></param>
         public void SetValue(int _value, Entity _dealer=null)
         {
-            _oldValue = GetInt();
+            float previous = floatValue;
+            float oldValue = GetInt();
             floatValue = _value;
-            if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value - _oldValue, _dealer);
+            if (PassiveSkillRunner.HasActivePassives) NotifyPassiveChange(previous, _dealer);
+            if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value - oldValue, _dealer);
         }
 
         /// <summary>
@@ -349,7 +359,9 @@ namespace SoftKitty
         /// <param name="_value"></param>
         public float AddValue(float _value, Entity _dealer=null)
         {
+            float previous = floatValue;
             floatValue += _value;
+            if (PassiveSkillRunner.HasActivePassives) NotifyPassiveChange(previous, _dealer);
             if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value, _dealer);
             return floatValue;
         }
@@ -360,7 +372,9 @@ namespace SoftKitty
         /// <param name="_value"></param>
         public int AddValue(int _value, Entity _dealer = null)
         {
+            float previous = floatValue;
             floatValue += _value;
+            if (PassiveSkillRunner.HasActivePassives) NotifyPassiveChange(previous, _dealer);
             if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value, _dealer);
             return Mathf.FloorToInt(floatValue);
         }
@@ -371,7 +385,9 @@ namespace SoftKitty
         /// <param name="_value"></param>
         public float AddValueClamp(float _value,float _min, float _max, Entity _dealer = null)
         {
+            float previous = floatValue;
             floatValue = Mathf.Clamp(floatValue + _value, _min, _max);
+            if (PassiveSkillRunner.HasActivePassives) NotifyPassiveChange(previous, _dealer);
             if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value, _dealer);
             return floatValue;
         }
@@ -382,7 +398,9 @@ namespace SoftKitty
         /// <param name="_value"></param>
         public int AddValueClamp(int _value, int _min, int _max, Entity _dealer = null)
         {
+            float previous = floatValue;
             floatValue = Mathf.Clamp(floatValue + _value, _min, _max);
+            if (PassiveSkillRunner.HasActivePassives) NotifyPassiveChange(previous, _dealer);
             if (AttributeChangeCallback != null) AttributeChangeCallback(uid, _value, _dealer);
             return Mathf.FloorToInt(floatValue);
         }

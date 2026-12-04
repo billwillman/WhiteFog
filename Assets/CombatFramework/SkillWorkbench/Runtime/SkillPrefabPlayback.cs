@@ -358,6 +358,7 @@ namespace SoftKitty
             bool clearRootPose)
         {
             ownerLoader = loader;
+            actorOwned = loader.TryGetComponent<EntityComponent>(out _);
             slotKey = "slot_" + GetInstanceID().ToString();
             address = prefabAddress;
             startedAt = triggerTime;
@@ -414,6 +415,34 @@ namespace SoftKitty
 
             state = SlotState.Delivering;
             return Deliver(prefab, isAsyncCallback: true);
+        }
+
+        private bool actorOwned;
+        private ulong lagOwnerId;
+        private Dictionary<int, float> originalParticleSpeeds;
+
+        // Includes world-parented slots following an actor by RuntimeId. A particle belongs to its nearest slot.
+        internal void ApplyHitLag(float scale)
+        {
+            if (!instance || state != SlotState.Active || (scale >= 1f && originalParticleSpeeds == null)) return;
+            originalParticleSpeeds ??= new Dictionary<int, float>();
+            foreach (var particle in instance.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                if (particle.GetComponentInParent<SkillOwnedPrefabSlot>() != this) continue;
+                int id = particle.GetInstanceID();
+                var main = particle.main;
+                if (!originalParticleSpeeds.TryGetValue(id, out var baseline))
+                    originalParticleSpeeds.Add(id, baseline = main.simulationSpeed);
+                main.simulationSpeed = baseline * scale;
+            }
+            if (timed && scale < 1f) expireAt += (1f - scale) * Time.deltaTime;
+            if (scale >= 1f) originalParticleSpeeds = null;
+        }
+
+        internal static void RestoreLag(ulong id)
+        {
+            foreach (var slot in FindObjectsOfType<SkillOwnedPrefabSlot>(true))
+                if (slot.lagOwnerId == id && slot.originalParticleSpeeds != null) slot.ApplyHitLag(1f);
         }
 
         private bool SyncActorFollow()
@@ -557,6 +586,11 @@ namespace SoftKitty
 
             if (!SyncActorFollow()) return;
 
+            if (actorOwned && UnitHitLagDriver.HasLagHistory && ownerLoader)
+            {
+                lagOwnerId = hasActorFollow ? followActor.Id : ownerLoader.GetComponent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
+                ApplyHitLag(UnitHitLagDriver.GetTimeScale(lagOwnerId));
+            }
             if (timed && CombatClock.Now() >= expireAt)
                 DisposeSlot();
         }

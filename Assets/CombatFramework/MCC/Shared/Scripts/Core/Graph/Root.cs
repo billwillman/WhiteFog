@@ -28,6 +28,13 @@ namespace SoftKitty
     public struct RootRuntimeState
     {
         public SkillAttributeSnapshot CasterSnapshot { get; internal set; }
+        public bool isHitReaction;
+        public bool isPassiveDerivedCast;
+        public int passiveChainDepth;
+        public SkillAttributeSnapshot AttackerSnapshot;
+        internal SkillAttributeSnapshot PassiveTargetSnapshot;
+        internal bool PassiveFormulaReadsTargetSnapshot;
+        public int hitReactionDepth;
         public CombatRoll RandomKey;
         public GameObject RootInstance;
         public string instanceUid;

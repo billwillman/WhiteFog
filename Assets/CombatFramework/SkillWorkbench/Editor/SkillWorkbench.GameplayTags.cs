@@ -104,7 +104,7 @@ namespace SoftKitty
         {
             Open(null);
             var window = GetWindow<SkillWorkbench>();
-            window.page = 6;
+            window.page = TagPage;
             window.Repaint();
         }
 

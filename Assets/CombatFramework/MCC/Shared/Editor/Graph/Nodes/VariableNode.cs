@@ -101,6 +101,24 @@ namespace SoftKitty
             FormatType();
             renameButton.style.display = DisplayStyle.None;
             extensionContainer.Add(baseSettings);
+            if (mainDataObject is PassiveSkillGraph passive)
+            {
+                var snapPanel = new IMGUIContainer(() =>
+                {
+                    if (m_data.Type != VariableType.Attribute) return;
+                    using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                    SkillWorkbench.DrawPassiveConditionSnapshotField(passive, m_data.passiveSnapshotMode, mode =>
+                    {
+                        Undo.RegisterCompleteObjectUndo(passive, "修改属性变量取值时机");
+                        m_data.passiveSnapshotMode = mode;
+                        passive.InvalidateCompiledGraph();
+                        EditorUtility.SetDirty(passive);
+                        if (passive.autoSave) passive.pendingSave = true;
+                    });
+                });
+                snapPanel.style.width = 250;
+                extensionContainer.Add(snapPanel);
+            }
             RefreshExpandedState();
         }
 

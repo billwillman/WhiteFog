@@ -5,7 +5,7 @@ function makeBattleCamera(degrees,offset,eyeDistance=0,yawDegrees=0){
   matrix[6]=-s*depthScale;matrix[10]=c*depthScale;matrix[14]=-1.05*matrix[6];matrix[15]=1;
   if(eyeDistance){
     const yaw=yawDegrees*Math.PI/180,cy=Math.cos(yaw),sy=Math.sin(yaw);
-    const near=3,far=70,depthFactor=(far+near)/(far-near),depthOffset=2*far*near/(far-near);
+    const near=3,far=220,depthFactor=(far+near)/(far-near),depthOffset=2*far*near/(far-near);
     matrix[7]=-s/eyeDistance;matrix[11]=c/eyeDistance;matrix[15]=1-1.05*matrix[7];
     matrix[6]=depthFactor*matrix[7];matrix[10]=depthFactor*matrix[11];matrix[14]=depthFactor*matrix[15]-depthOffset/eyeDistance;
     const forwardW=matrix[11],forwardDepth=matrix[10];

@@ -23,7 +23,7 @@ namespace SoftKitty
 
         public override void Run(GraphInstance instance, GraphRuntimeState state)
         {
-            state.selectionInstance = instance;
+            if (!state.isPassiveHost) state.selectionInstance = instance;
             var contact = state.projectileHit;
             if (contact == null || !CanSteer(this, new HashSet<NodeBase>())) { base.Run(instance, state); return; }
             contact.Hold();
@@ -50,7 +50,7 @@ namespace SoftKitty
 
         private void RunSelected(GraphRuntimeState state)
         {
-            var instance = state.selectionInstance ? state.selectionInstance : state.RootState.RootInstance.GetComponent<GraphInstance>();
+            var instance = state.selectionInstance ? state.selectionInstance : state.ExecutionHost;
             foreach (var next in outputPort[0].connectedNodes) next.Run(instance, state);
         }
     }

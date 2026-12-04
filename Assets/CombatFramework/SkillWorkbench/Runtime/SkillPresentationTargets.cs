@@ -30,14 +30,15 @@ namespace SoftKitty
         public static bool UsesRule(Action action) => Input(action) >= 0 &&
             action.BoolValues.Count > ModeSlot(action) && action.BoolValues[ModeSlot(action)];
 
-        public static void SetRuleMode(Action action, bool enabled)
+        public static void SetRuleMode(Action action, bool enabled, bool isHitReaction = false, bool afterProjectileContact = false)
         {
             if (Input(action) < 0 || UsesRule(action) == enabled) return;
             int slot = ModeSlot(action);
             while (action.BoolValues.Count <= slot) action.BoolValues.Add(false);
             action.BoolValues[slot] = enabled;
             if (enabled && !action.selectionRuleAsset && action.selectionRules == null)
-                action.selectionRules = new SkillTargetSelection { sceneEnemies = true };
+                action.selectionRules = isHitReaction ? SkillTargetSelection.CreateForHitReaction(afterProjectileContact) :
+                    new SkillTargetSelection { sceneEnemies = true };
         }
 
         public static IEnumerable<EntityComponent> Select(Action action, GraphRuntimeState state)

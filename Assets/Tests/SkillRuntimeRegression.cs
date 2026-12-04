@@ -389,24 +389,31 @@ namespace WhiteFog.Tests
                     return cast.TryCastSkill(caster.mData, victim.mData);
                 }
 
-                // A) Async mode + unbaked + no Weapon/BladeBox on caster -> logs Error instructing Bake, deals 0 damage, triggers 0 loads
+                // A) Async mode + unbaked + no Weapon/BladeBox on caster -> logs Error instructing Bake, deals 0 damage, triggers 0 prefab loads (only active AnimationClip if playing)
                 GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
                 float hp0 = victim.GetAttributeFloat("chp");
                 Require(CastMelee(), "Unbaked async melee cast did not start.");
                 float waitErrorEnd = Time.time + 0.12f;
                 await Until(() => Time.time >= waitErrorEnd, "Wait for unbaked release.");
                 Require(!string.IsNullOrEmpty(capturedError), "Expected Debug.LogError prompting Bake when BoneHitbox is unbaked in Async mode.");
-                Require(Mathf.Approximately(victim.GetAttributeFloat("chp"), hp0) && LoaderEntryCount(caster.ResourceLoader) == 0,
+                var casterClipPlayer = caster.SkillAnimator ? caster.SkillAnimator.GetComponent<SkillClipPlayer>() : null;
+                int activeClipRefA = casterClipPlayer && casterClipPlayer.enabled && !casterClipPlayer.IsLoadingClip ? 1 : 0;
+                Require(Mathf.Approximately(victim.GetAttributeFloat("chp"), hp0) && LoaderEntryCount(caster.ResourceLoader) == activeClipRefA,
                     "Unbaked BoneHitbox in Async mode must not deal damage or trigger prefab loads.");
 
-                // B) Async mode + Baked enabled -> hits cleanly without any weapon model/collider on caster!
+                // B) Async mode + Baked enabled -> hits cleanly without any weapon model/collider on caster, and releases AnimationClip RefCount when motion ends!
                 capturedError = null;
                 hitboxNode.socketBake.enabled = true;
                 meleeSkill.InvalidateCompiledGraph();
                 Require(CastMelee(), "Baked async melee cast did not start.");
                 await Until(() => hp0 - victim.GetAttributeFloat("chp") >= 8.99f, "Baked BoneHitbox in Async mode did not hit.");
+                casterClipPlayer = caster.SkillAnimator ? caster.SkillAnimator.GetComponent<SkillClipPlayer>() : null;
+                if (casterClipPlayer)
+                    await Until(() => !casterClipPlayer.enabled && !casterClipPlayer.IsLoadingClip, "Baked melee async AnimationClip did not finish.");
                 Require(capturedError == null && LoaderEntryCount(caster.ResourceLoader) == 0,
-                    "Baked BoneHitbox must execute purely from baked samples with zero errors or prefab loads.");
+                    "Baked BoneHitbox must execute purely from baked samples with zero errors or residual loader entries.");
+                if (!string.IsNullOrEmpty(meleeClipAPath))
+                    RequireClipRefZero(meleeClipAPath, "Baked melee async AnimationClip leaked RefCount");
             }
             finally
             {

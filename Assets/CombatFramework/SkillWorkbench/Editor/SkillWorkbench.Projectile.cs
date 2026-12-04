@@ -15,15 +15,23 @@ namespace SoftKitty
         private static readonly string[] VisualLabels = { "播放角色动画", "播放施法特效", "挂接武器特效", "产生投射物", "收招标记", "位移标记", "播放轨道特效" };
         private static string VisualLabel(int stage) => stage >= 0 && stage < VisualLabels.Length ? VisualLabels[stage] : "未知表现";
 
-        private static void AddActionChoices(GenericMenu menu, System.Action<string, int> choose, bool projectileContact = false)
+        private void AddActionChoices(GenericMenu menu, System.Action<string, int> choose, bool projectileContact = false, NodeBase parent = null)
         {
             string folder = Application.dataPath + "/CombatFramework/MCC/Shared/Scripts/CustomClass/Action";
             foreach (var file in Directory.GetFiles(folder, "*Action_interface.txt").OrderBy(f => f))
             {
                 string key = Path.GetFileName(file).Replace("Action_interface.txt", "");
+                if (graph is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
+                if (key == "TriggerHitReaction" && !CanAddReactionFeedback(graph, parent)) continue;
+                if (ReactionOnly(key) && !(graph is HitReactionGraph)) continue;
                 if (key == "RedirectProjectile" && !projectileContact) continue;
                 if (key == "OriginalSkillVisual")
                 {
+                    if (graph is HitReactionGraph)
+                    {
+                        menu.AddItem(new GUIContent("施法特效"), false, () => choose(key, 1));
+                        menu.AddItem(new GUIContent("武器挂点特效"), false, () => choose(key, 2));
+                    }
                     menu.AddItem(new GUIContent("挂点特效（可配置命中盒）"), false, () => choose(key, 6));
                 }
                 else if (key == "SkillSignal")
@@ -38,7 +46,8 @@ namespace SoftKitty
                 }
                 else
                 {
-                    string label = key == "Animation" ? "播放角色动画" : GraphEditorText.Localize(key);
+                    string label = ReactionActionLabel(key) ?? (key == "Animation" ? "播放角色动画" : GraphEditorText.Localize(key));
+                    if (graph is HitReactionGraph && key == "Projectile") label = "产生反击投射物";
                     if (projectileContact)
                     {
                         switch (key)
@@ -74,7 +83,7 @@ namespace SoftKitty
             LayoutNodes(root).Select(LayoutRect).Concat(root.Notes.Select(n => new Rect(n.Position, n.Size)))
                 .Concat(root.Groups.Select(g => g.Position));
 
-        internal static Action AddConfiguredAction(Root root, string key, int stage, float time, NodeBase after = null, int output = 0)
+        internal static Action AddConfiguredAction(Root root, string key, int stage, float time, NodeBase after = null, int output = 0, bool isHitReaction = false)
         {
             bool placeGroup = after != null || key == "CappedHeal";
             var existing = placeGroup ? new HashSet<NodeBase>(LayoutNodes(root)) : null;
@@ -114,7 +123,7 @@ namespace SoftKitty
             if (SkillProjectile.IsLaunch(node)) node.requiresProjectileSnap = true;
             if (after != null)
             {
-                if (ExecutionOrigins(root, after).Any(a => a is Action { ClassName: "SelectTarget" }))
+                if (!isHitReaction && ExecutionOrigins(root, after).Any(a => a is Action { ClassName: "SelectTarget" }))
                 {
                     foreach (var port in node.inputPort.Where(p => p.Type == "EntityIn"))
                     {
@@ -128,6 +137,7 @@ namespace SoftKitty
                 node.inputPort[0].uid.Remove(root.Uid + "#0");
                 Wire(after, node, 0, output);
             }
+            if (isHitReaction) ConfigureReactionAction(root, node, key, stage);
             if (placeGroup)
             {
                 var added = LayoutNodes(root).Where(n => !existing.Contains(n)).ToList();
@@ -374,7 +384,7 @@ namespace SoftKitty
                         else
                             using (new EditorGUI.DisabledScope(!bound))
                                 if (GUILayout.Button("复写", GUILayout.Width(70)))
-                                    Change(() => node.SetProjectileOverride(field, defaults));
+                                    SetOverride(defaults);
                     }
                     if (!overridden) return;
                     using (new EditorGUILayout.HorizontalScope())
@@ -384,14 +394,19 @@ namespace SoftKitty
                         using (var change = new EditorGUI.ChangeCheckScope())
                         {
                             draw(effective);
-                            if (change.changed) Change(() => node.SetProjectileOverride(field, effective));
+                            if (change.changed) SetOverride(effective);
                         }
                         if (GUILayout.Button("取消复写", GUILayout.Width(70)))
                         {
                             GUI.FocusControl(null);
-                            Change(() => node.SetProjectileOverride(field, null));
+                            SetOverride(null);
                         }
                     }
+                    void SetOverride(SkillProjectile value) => Change(() =>
+                    {
+                        node.SetProjectileOverride(field, value);
+                        if (field == ProjectileField.LaunchBone) BakeProjectileBinding(node);
+                    });
                 }, effective);
             }
         }
@@ -440,8 +455,8 @@ namespace SoftKitty
             }
             Change(() =>
             {
-                SetProjectileSnap(node, asset, impactNode);
                 node.ClearProjectileOverrides();
+                SetProjectileSnap(node, asset, impactNode);
             });
         }
 
@@ -695,7 +710,13 @@ namespace SoftKitty
             }
         }
 
-        private static void SetProjectileSnap(Action node, SkillProjectileSnap snap, bool impactNode)
+        private void BakeProjectileBinding(Action node)
+        {
+            if (node.projectileSnap && (node.socketBake?.enabled == true || !string.IsNullOrEmpty(BakeBone(node))))
+                TryAutoBakeSocket(graph, node);
+        }
+
+        private void SetProjectileSnap(Action node, SkillProjectileSnap snap, bool impactNode)
         {
             node.projectileSnap = snap;
             node.requiresProjectileSnap = true;
@@ -705,6 +726,7 @@ namespace SoftKitty
                 node.IntValues[0] = (int)SkillPlayback.Style.Projectile;
                 node.EnsureArrivalPort();
             }
+            BakeProjectileBinding(node);
         }
 
         private void DrawBoneHitbox(Action node)
@@ -730,7 +752,11 @@ namespace SoftKitty
                 int chosen = SkillFieldHelp.Popup("命中盒挂点", index, labels, "选择运行时随骨骼移动的盒子。挂点路径须能在施法者身上唯一匹配。");
                 if (chosen != index)
                 {
-                    Change(() => SkillPrefabField.ConfigureBoneHitbox(settings, prefab, chosen > 0 ? boxes[chosen - 1] : null));
+                    Change(() =>
+                    {
+                        SkillPrefabField.ConfigureBoneHitbox(settings, prefab, chosen > 0 ? boxes[chosen - 1] : null);
+                        if (chosen > 0) TryAutoBakeSocket(graph, node);
+                    });
                     currentBox = SkillPrefabField.ResolveBoneHitboxCollider(settings, out prefab);
                 }
                 if (currentBox) EditorGUILayout.LabelField("盒子尺寸（局部）", currentBox.size.ToString("0.###"));
@@ -754,6 +780,7 @@ namespace SoftKitty
 
         internal static string HitActionPrerequisite(Action node, GraphObject skill)
         {
+            if (node.ClassName == "HitKnockback") return node.knockback?.enableWallCheck == true ? null : "开启防穿墙检测后可连接撞墙动作。";
             if (!IsHitSource(node, skill))
                 return node.calculation?.EffectiveMode == SkillCalculation.Mode.NativeGraph
                     ? "当前使用 MCC 原生伤害图。结算成功后的动作在图内的成功分支配置。"
@@ -832,7 +859,7 @@ namespace SoftKitty
                         if (GUILayout.Button("编辑 " + label)) { selection = uid; Repaint(); }
                     }
                 }
-            if (requirement == null && GUILayout.Button("添加动作 · " + HitEventName(node))) ShowHitActionMenu(node);
+            if (requirement == null && GUILayout.Button(node.ClassName == "HitKnockback" ? "添加撞墙后动作（击退途中碰到后方阻挡物时触发）" : "添加动作 · " + HitEventName(node))) ShowHitActionMenu(node);
         }
 
         private void ShowHitActionMenu(Action source)
@@ -840,8 +867,8 @@ namespace SoftKitty
             var menu = new GenericMenu();
             AddBranchChoice(menu, source, 0);
             AddActionChoices(menu, (key, stage) =>
-                Change(() => selection = AddConfiguredAction(graph.RootSet, key, stage, 0, source).Uid),
-                CanContinueProjectile(graph.RootSet, source));
+                Change(() => selection = AddWorkspaceAction(graph.RootSet, key, stage, 0, source).Uid),
+                CanContinueProjectile(graph.RootSet, source), source);
             menu.ShowAsContext();
         }
 
@@ -877,7 +904,7 @@ namespace SoftKitty
                 out bool fxChanged, out var fxPrefab);
             if (fxChanged)
                 fx.duration = SkillPrefabField.DefaultDuration(fxPrefab);
-            fx.onTarget = SkillFieldHelp.Popup("挂接对象", fx.onTarget ? 1 : 0, new[] { "施法者", "目标" }, "决定去哪个角色身上找挂点。选「施法者」，从出招角色取位置；选「目标」，从表现目标取位置。") == 1;
+            fx.onTarget = SkillFieldHelp.Popup("挂接对象", fx.onTarget ? 1 : 0, graph is HitReactionGraph ? new[] { "受击者自身", "表现目标" } : new[] { "施法者", "目标" }, "决定从哪个角色取得挂点位置。") == 1;
             fx.bone = SkillFieldHelp.TextField("挂点", fx.bone ?? "", "填写模型中骨骼或子物体的名字，例如 vfx_p_hit。特效从这个位置出现。留空时使用角色物体的位置。");
             fx.followBone = SkillFieldHelp.Toggle("跟随位置", fx.followBone, "开启后，特效跟着挂点移动，延迟判定也取挂点当时的位置。关闭后，特效和判定中心使用特效出现时记录的位置。");
             fx.followRotation = SkillFieldHelp.Toggle("使用挂点旋转", fx.followRotation, "开启后用挂点的朝向生成特效，同时跟随位置时还会跟着挂点转动。关闭时使用角色朝向生成特效。");

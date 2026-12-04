@@ -19,6 +19,8 @@ namespace SoftKitty
         private readonly Dictionary<string, PreloadedAsset> preloadedAssets = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, Object> sharedCustomFieldAssets = new(StringComparer.OrdinalIgnoreCase);
 
+        internal static event System.Action BeforeInstanceDestroyed;
+
         public static bool IsConfigured =>
             SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader;
 
@@ -51,6 +53,11 @@ namespace SoftKitty
         public static void ReleasePreloadedBundles()
         {
             if (activeInstance) activeInstance.ReleaseAllBundles(false);
+        }
+
+        public static void ReleaseLoadedAsset(string path)
+        {
+            if (activeInstance) activeInstance.ReleaseAsset(path);
         }
 
         public readonly struct PreloadedAsset
@@ -229,7 +236,11 @@ namespace SoftKitty
         }
         private void OnDestroy()
         {
-            if (activeInstance == this) activeInstance = null;
+            if (activeInstance == this)
+            {
+                BeforeInstanceDestroyed?.Invoke();
+                activeInstance = null;
+            }
             ReleaseAllLoadedAsset();
         }
     }

@@ -23,8 +23,18 @@ namespace SoftKitty
         }
 
         [Serializable]
+        internal sealed class TrialPassiveSlot
+        {
+            public SkillPassiveBinding binding = new();
+            public int level = 1;
+            public bool enabled = true;
+        }
+
+        [Serializable]
         private sealed class TrialRole
         {
+            public List<TrialPassiveSlot> passives = new();
+            public bool showPassives;
             public SkillLibraryCharacter selected;
             public string templateUid;
             public bool expanded;
@@ -113,6 +123,7 @@ namespace SoftKitty
                 foreach (var field in config.values) EditorGUILayout.LabelField("已存覆盖 · " + field.uid, field.value.ToString());
                 return;
             }
+            DrawPassiveSlots(side, config.passives, ref config.showPassives);
             config.expanded = EditorGUILayout.Foldout(config.expanded, name + "（" + template.uid + "） · 临时基础值", true);
             if (!config.expanded) return;
             using (new EditorGUI.IndentLevelScope())
@@ -153,6 +164,79 @@ namespace SoftKitty
                     }
                 }
             }
+        }
+
+        [SerializeField] private List<TrialPassiveSlot> sceneDealerPassives = new(), sceneTargetPassives = new();
+        private bool showDealerPassives, showTargetPassives;
+        private readonly Dictionary<ulong, string> passiveTrialActors = new();
+        private readonly List<string> passiveNotices = new();
+        private readonly List<PassiveSkillRunner.EquippedPassiveInfo> passiveInfos = new();
+        private float passiveTrialStart;
+
+        private static void DrawPassiveSlots(string side, List<TrialPassiveSlot> slots, ref bool expanded)
+        {
+            expanded = EditorGUILayout.Foldout(expanded, side + " · 试放挂载被动技能（" + slots.Count + "）", true);
+            if (!expanded) return;
+            foreach (var slot in slots.ToArray())
+            {
+                using var box = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
+                SkillPassiveField.Draw("被动技能", slot.binding, v => slot.binding = v);
+                using var row = new EditorGUILayout.HorizontalScope();
+                slot.level = Mathf.Max(1, EditorGUILayout.IntField("等级", slot.level));
+                slot.enabled = GUILayout.Toggle(slot.enabled, "启用");
+                if (GUILayout.Button("移除")) slots.Remove(slot);
+            }
+            if (GUILayout.Button("添加被动技能")) slots.Add(new TrialPassiveSlot());
+        }
+
+        internal void MountPreviewPassives(params (EntityComponent actor, List<TrialPassiveSlot> slots)[] participants)
+        {
+            PassiveSkillRunner.OnPassiveTriggered -= RecordPassiveTrigger;
+            passiveTrialActors.Clear();
+            passiveNotices.Clear();
+            passiveTrialStart = Time.time;
+            PassiveSkillRunner.OnPassiveTriggered += RecordPassiveTrigger;
+            var roles = participants.Where(p => p.actor && p.actor.isActiveAndEnabled && p.actor.mData != null)
+                .GroupBy(p => p.actor.mData.RuntimeId).ToArray();
+            foreach (var role in roles)
+            {
+                ulong id = role.Key;
+                var actor = role.First().actor;
+                passiveTrialActors[id] = actor.name;
+                PassiveSkillRunner.ClearEquipped(id);
+                foreach (var slot in role.Select(p => p.slots).Where(s => s != null).Distinct().SelectMany(s => s))
+                {
+                    if (slot?.enabled != true) continue;
+                    var asset = SkillPassiveField.Resolve(slot.binding) as PassiveSkillGraph;
+                    if (!asset || PassiveSkillRunner.Equip(id, asset, slot.level, false) == 0)
+                        passiveNotices.Add(actor.name + " · 无法挂载被动技能：" + slot.binding?.path);
+                }
+            }
+            foreach (var role in roles)
+            {
+                var actor = role.First().actor;
+                if (actor && actor.isActiveAndEnabled && GameManager.GetEntityByRuntimeId(role.Key) != null)
+                    CombatPassiveEventBus.NotifyBattleEnter(role.Key, actor.gameObject.scene);
+            }
+        }
+
+        private void RecordPassiveTrigger(PassiveSkillRunner.PassiveTriggeredNotice notice)
+        {
+            if (!passiveTrialActors.TryGetValue(notice.OwnerRuntimeId, out var actor)) return;
+            passiveNotices.Add($"[被动触发] 约 {Time.time - passiveTrialStart:0.00} 秒 · {actor} 触发《{notice.PassiveName}》Lv.{notice.Level}（第 {notice.TriggerCount} 次）");
+            Repaint();
+        }
+
+        private void DrawPassiveReadout()
+        {
+            if (!Application.isPlaying) return;
+            foreach (var pair in passiveTrialActors)
+            {
+                PassiveSkillRunner.GetEquippedInfos(pair.Key, passiveInfos);
+                foreach (var info in passiveInfos)
+                    EditorGUILayout.LabelField(pair.Value, $"《{info.Name}》Lv.{info.Level} · 已触发 {info.TriggerCount} 次 · 冷却剩余 {info.CooldownRemaining:0.0}s");
+            }
+            foreach (var notice in passiveNotices) EditorGUILayout.LabelField(notice, EditorStyles.wordWrappedLabel);
         }
 
         private static string OpeningStats(EntityComponent actor)

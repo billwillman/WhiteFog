@@ -84,10 +84,22 @@ namespace SoftKitty
         public readonly struct Playback
         {
             public readonly string source;
-            public readonly float started;
             public readonly int graphId;
-            public Playback(int graphId, string source, float started)
-            { this.graphId = graphId; this.source = source; this.started = started; }
+            public readonly bool virtualClock;
+            private readonly float startTime;
+            private readonly ulong actorId;
+            private readonly double initialLag;
+            public float started => startTime + (float)(UnitHitLagDriver.AccumulatedDelay(actorId) - initialLag);
+
+            public Playback(int graphId, string source, float started, ulong actorId = 0, bool virtualClock = false)
+            {
+                this.graphId = graphId;
+                this.source = source;
+                this.actorId = actorId;
+                this.virtualClock = virtualClock;
+                startTime = started;
+                initialLag = UnitHitLagDriver.AccumulatedDelay(actorId);
+            }
         }
 
         internal bool Resolve(GraphRuntimeState state, EntityComponent actor, out Track track, out float time)
@@ -107,10 +119,10 @@ namespace SoftKitty
                 if (item.sourceUid != played.source || (!item.useMotionClock && item.ordinal != state.releaseOrdinal)) continue;
                 if (item.useStateClock)
                 {
-                    var animator = actor.SkillAnimator;
+                    var animator = played.virtualClock ? null : actor.SkillAnimator;
                     if (!animator || !animator.runtimeAnimatorController)
                     {
-                        if (!GameSkillPaths.UseAsyncPresentation) continue;
+                        if (!played.virtualClock && !GameSkillPaths.UseAsyncPresentation) continue;
                         time = Time.time - played.started;
                         if (!item.loop && time > item.duration) continue;
                     }
@@ -122,6 +134,8 @@ namespace SoftKitty
                         if (!info.IsName(item.statePath)) continue;
                         time = info.normalizedTime * item.duration;
                         speed = animator.speed * info.speed * info.speedMultiplier;
+                        float scale = UnitHitLagDriver.GetTimeScale(state.TimingOwnerId);
+                        if (scale > 0f && scale < 1f) speed /= scale; // The sweep already advances by scaled delta time.
                     }
                 }
                 else time = item.useMotionClock ? Time.time - played.started : item.start;

@@ -405,7 +405,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 6846958080053739520
       castTargetIndex: 1
       projectileSnap: {fileID: 11400000, guid: 9a231b6c2e921e249aae1d67b7485d1c, type: 2}
       requiresProjectileSnap: 1
@@ -710,7 +710,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 6846958080053739521
       castTargetIndex: 2
       projectileSnap: {fileID: 11400000, guid: 9a231b6c2e921e249aae1d67b7485d1c, type: 2}
       requiresProjectileSnap: 1
@@ -1014,7 +1014,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 6846958080053739522
       projectileSnap: {fileID: 11400000, guid: cec801c066ca83343aa1bbf26cde07ee, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -1122,7 +1122,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 6846958080053739523
       castTargetIndex: 2
       projectileSnap: {fileID: 11400000, guid: cec801c066ca83343aa1bbf26cde07ee, type: 2}
       requiresProjectileSnap: 1
@@ -3941,3 +3941,103 @@ MonoBehaviour:
         flowSource: 1
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
+    - rid: 6846958080053739520
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 17e611bd9af445320bf2e10299c6ff89
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@anqi_meihua_22040
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.451
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 6846958080053739521
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 17e611bd9af445320bf2e10299c6ff89
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@anqi_meihua_22040
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.451
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 6846958080053739522
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 720b494276bac25e1ce4e5a88a088c49
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@anqi_meihua_22040
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.561
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 6846958080053739523
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 720b494276bac25e1ce4e5a88a088c49
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@anqi_meihua_22040
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.561
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}

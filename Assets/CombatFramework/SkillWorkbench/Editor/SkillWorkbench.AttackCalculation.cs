@@ -20,8 +20,10 @@ namespace SoftKitty
         private static IEnumerable<SkillLevelTable> BoundLevelTables(GraphObject skill)
         {
             if (!skill || skill.RootSet == null) return Enumerable.Empty<SkillLevelTable>();
-            return skill.RootSet.Actions.Where(a => a.ClassName == "FormulaImpact")
-                .Select(a => a.calculation?.levels).Where(table => table).Distinct();
+            var tables = skill.RootSet.Actions.Where(a => a.ClassName == "FormulaImpact")
+                .Select(a => a.calculation?.levels).Where(table => table);
+            if (skill is PassiveSkillGraph passive && passive.levels) tables = tables.Append(passive.levels);
+            return tables.Distinct();
         }
 
         private static void SaveSkillAndLevels(GraphObject skill)
@@ -30,6 +32,7 @@ namespace SoftKitty
             if (skill && skill.RootSet != null)
                 foreach (var flow in skill.RootSet.Actions.Select(a => a.calculation?.ActiveFlow).Where(f => f && f.ownsFormulas).Distinct())
                     AssetDatabase.SaveAssetIfDirty(flow);
+            RefreshSocketsBeforeSave(skill);
             AssetDatabase.SaveAssetIfDirty(skill);
         }
 

@@ -403,7 +403,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 6846958080053739553
       projectileSnap: {fileID: 11400000, guid: 9b050985f67b9a640985e0548053527c, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -817,7 +817,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 6846958080053739554
       castTargetIndex: 2
       projectileSnap: {fileID: 11400000, guid: 9b050985f67b9a640985e0548053527c, type: 2}
       requiresProjectileSnap: 1
@@ -4011,3 +4011,53 @@ MonoBehaviour:
         flowSource: 1
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
+    - rid: 6846958080053739553
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: b9c2e211588d7b7a5babeae0c74b1f14
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@anqi_furong_23050
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.443
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 6846958080053739554
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: b9c2e211588d7b7a5babeae0c74b1f14
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@anqi_furong_23050
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.443
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}

@@ -29,14 +29,20 @@ namespace SoftKitty
         }
 
         internal static float ApplyVulnerability(AttributeData attribute, float amount)
+            => ApplyVulnerability(attribute, amount, out _);
+
+        internal static float ApplyVulnerability(AttributeData attribute, float amount, out bool active)
         {
-            if (amount <= 0 || !states.TryGetValue(attribute, out var s)) return amount;
-            return Time.time < s.weakUntil ? Mathf.Floor(amount * (1f + s.bonusPercent * .01f) + .5f) : amount;
+            active = false;
+            if (amount <= 0 || attribute == null || !states.TryGetValue(attribute, out var s) || Time.time >= s.weakUntil)
+                return amount;
+            active = s.bonusPercent > 0f;
+            return Mathf.Floor(amount * (1f + s.bonusPercent * .01f) + .5f);
         }
 
         internal static float ShieldAbsorption(AttributeData attribute, float amount)
         {
-            if (amount <= 0 || !states.TryGetValue(attribute, out var s) || Time.time >= s.shieldUntil) return 0;
+            if (amount <= 0 || attribute == null || !states.TryGetValue(attribute, out var s) || Time.time >= s.shieldUntil) return 0;
             return Mathf.Min(s.shield, amount);
         }
 

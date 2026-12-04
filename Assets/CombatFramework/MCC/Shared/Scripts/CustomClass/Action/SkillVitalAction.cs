@@ -10,12 +10,14 @@ namespace SoftKitty
         public override void Execute(GraphRuntimeState runtime)
         {
             var entity = SkillPlayback.ReadEntity(this, 1, runtime);
-            if (entity == null || !entity.AvailableForInteraction || inputPort[2].connectedNodes.Count == 0) return;
+            if (entity == null || inputPort[2].connectedNodes.Count == 0) return;
+            if (!entity.AvailableForInteraction && !(runtime.isPassiveHost && runtime.passiveContext.IsLethal &&
+                runtime.passiveContext.VictimRuntimeId == entity.RegisteredId && runtime.CasterSnapshot?.DealerId == entity.RegisteredId)) return;
             var health = entity.GetAttributeData("chp");
             if (health == null) return;
             float amount = Mathf.Max(0, GetVariableValue(inputPort[2].connectedNodes[0], runtime));
             var actor = SkillPlayback.FindActor(entity);
-            var host = SkillPlayback.On(runtime.RootState.RootInstance.GetComponent<GraphInstance>());
+            var host = SkillPlayback.On(runtime.ExecutionHost);
             if (IntValues[0] == 0)
             {
                 SkillDefence.Shield(health, amount, FloatValues[0]);

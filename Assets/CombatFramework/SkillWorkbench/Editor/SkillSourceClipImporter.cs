@@ -327,6 +327,7 @@ namespace SoftKitty
                     SkillWorkbench.BindEntityRole(root,impact,2,EntityType.Target);
                 }
                 selector.WaitTime = flight.releaseSeconds;
+                foreach (var node in root.Actions) SkillWorkbench.TryAutoBakeSocket(graph, node, importing: true);
                 foreach (var cue in flight.handCues ?? Array.Empty<HandCue>())
                 {
                     var prefab = RequiredEffect(cue.prefab);

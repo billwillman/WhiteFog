@@ -15,7 +15,8 @@ public static class GraphAssetOpener
 
         if (graphData != null)
         {
-            SoftKitty.MasterGraphWindow.OpenWindow(graphData);
+            if (graphData is SoftKitty.HitReactionGraph or SoftKitty.PassiveSkillGraph) SoftKitty.SkillWorkbench.Open(graphData);
+            else SoftKitty.MasterGraphWindow.OpenWindow(graphData);
             return true; 
         }
 

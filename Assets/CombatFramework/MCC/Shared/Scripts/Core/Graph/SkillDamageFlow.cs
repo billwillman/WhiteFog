@@ -17,6 +17,7 @@ namespace SoftKitty
             public Kind kind;
             public SkillFormula formula;
             public SkillFormula conditionChance;
+            public bool markCritical;
         }
 
         public List<Stage> stages = new List<Stage>();

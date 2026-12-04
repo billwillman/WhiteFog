@@ -45,18 +45,25 @@ namespace SoftKitty
                     if (parameter.uid != "Layer") mRuntime.RootState.SetDynamicVariableFloat(parameter.uid, parameter.value);
 #endif
                 mRuntime.RootState.SetDynamicVariableFloat("Layer", _layer);
-                mRuntime.CasterSnapshot = _target?.GetOverTimeEffect(_uid)?.casterSnapshot;
+                var effect = _target?.GetOverTimeEffect(_uid);
+                mRuntime.CasterSnapshot = effect?.casterSnapshot;
+                mRuntime.passiveContext = effect?.passiveSource ?? default;
+                mRuntime.RootState.passiveChainDepth = mRuntime.passiveContext.PassiveChainDepth;
+                mRuntime.RootState.isPassiveDerivedCast = mRuntime.passiveContext.IsDerivedFromPassive;
+                mRuntime.sourceCastVersion = mRuntime.passiveContext.SourceCastVersion;
                 var dealer = mRuntime.CasterSnapshot == null ? _dealer
                     : GameManager.GetEntityByRuntimeId(mRuntime.CasterSnapshot.DealerId);
                 SetDealer(dealer);
                 SetTarget(_target);
                 mRuntime.EnsureCasterSnapshot(dealer);
+                using var scope = PassiveSkillRunner.HasActivePassives ? CombatPassiveEventBus.Enter(mRuntime) : default;
                 bool triggered = IfTriggerThenPerformAction(eventId);
                 if (SGD_Settings.Instance.DebugLevel >= 2) Debug.Log("<OverTimeEffectInstance> -> Perform() > isTriggered:" + triggered);
             }
             finally
             {
                 mRuntime.CasterSnapshot = null;
+                mRuntime.passiveContext = default;
                 mRuntime.RootState.InvolvedEntityDic?.Clear();
                 executing = false;
             }
