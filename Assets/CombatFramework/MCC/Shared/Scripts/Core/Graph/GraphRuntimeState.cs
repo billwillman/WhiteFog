@@ -259,13 +259,23 @@ namespace SoftKitty
             return flight;
         }
 
+        internal ulong ResolvePortEntityId(Action action, int port, string defaultRole)
+        {
+            if (action.inputPort.Count > port && action.inputPort[port].Type == "EntityIn" && action.inputPort[port].connectedNodes.Count > 0)
+            {
+                var selector = AttributeSelector(action.inputPort[port].connectedNodes[0]);
+                return ResolveSelectorId(selector?.GetEntity(this), selector);
+            }
+            return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue(defaultRole, out var id) ? id : 0;
+        }
+
         internal bool TryPrepareImpact(Action action, Entity source, Entity target, out GraphRuntimeState impact)
         {
             impact = this;
             if (isPassiveHost)
             {
-                ulong sourceId = source?.RuntimeId ?? action.BoundEntityId(1, this, "Dealer");
-                ulong targetId = target?.RuntimeId ?? action.BoundEntityId(2, this, "Target");
+                ulong sourceId = source?.RuntimeId ?? ResolvePortEntityId(action, 1, "Dealer");
+                ulong targetId = target?.RuntimeId ?? ResolvePortEntityId(action, 2, "Target");
                 var passiveSnap = ResolvePassiveActionSnapshot(action.passiveSnapshotMode, sourceId, source);
                 if (passiveSnap == null) return false;
                 impact.CasterSnapshot = passiveSnap;

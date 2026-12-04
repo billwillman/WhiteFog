@@ -559,6 +559,8 @@ namespace SoftKitty.Tests
             Clear();
             yield return BakedDerivedLifetime();
             Clear();
+            yield return WhiteBoxSnapshots();
+            Clear();
             yield return PreviewAndLifetime();
         }
 
@@ -1105,6 +1107,133 @@ namespace SoftKitty.Tests
             yield return Wait(() => far.GetAttributeFloat("chp") == farHp - 6, "第二次烘焙投射物命中");
             Object.DestroyImmediate(far.gameObject);
             Object.DestroyImmediate(rig);
+        }
+
+        private static IEnumerator WhiteBoxSnapshots()
+        {
+            string stat = GameManager.AttributeData.AttributeList.Where(a => !a.stringValue && a.uid != "hp" && a.uid != "chp" &&
+                hero.mData.GetAttributeData(a.uid) != null).OrderByDescending(a => a.uid == "atk").First().uid;
+            float baseStat = hero.GetAttributeFloat(stat);
+            float maxHp = hero.GetAttributeFloat("hp");
+
+            SkillDamageFlow StatFlow(EntityType role)
+            {
+                var f = New<SkillFormula>();
+                var r = f.RootSet;
+                var who = new EntityClass(r) { Type = role }; r.Entities.Add(who);
+                var read = new VariableClass(r) { Type = VariableType.Attribute, AttributeKey = stat }; r.Variables.Add(read);
+                Link(who, read, 0);
+                f.outputUid = read.Uid;
+                var custom = New<SkillDamageFlow>();
+                custom.stages.Add(new SkillDamageFlow.Stage { id = "base", kind = SkillDamageFlow.Kind.BaseDamage, formula = f });
+                custom.stages.Add(new SkillDamageFlow.Stage { id = "hp", kind = SkillDamageFlow.Kind.ApplyHealth });
+                return custom;
+            }
+
+            var dealerStatFlow = StatFlow(EntityType.Dealer);
+            var targetStatFlow = StatFlow(EntityType.Target);
+            var slowShot = New<SkillProjectileSnap>();
+            slowShot.settings = new SkillProjectile { speed = 6f, hitBoxSize = Vector3.one * .35f, hitTagMode = SkillProjectile.TagMatch.Unrestricted };
+            var activeArrow = New<GraphObject>();
+            Add(activeArrow, "Projectile").projectileSnap = slowShot;
+
+            // 1. Boundary 1: Full-HP high-stat arrow -> mid-air stat drop & HP drop -> live condition + snapshot/live action choice.
+            foreach (var condMode in new[] { PassiveSnapshotMode.CurrentLive, PassiveSnapshotMode.SourceSnapshotOrLive })
+            foreach (var impactMode in new[] { PassiveSnapshotMode.SourceSnapshotOrLive, PassiveSnapshotMode.CurrentLive })
+            {
+                if (condMode == PassiveSnapshotMode.SourceSnapshotOrLive && impactMode == PassiveSnapshotMode.CurrentLive) continue;
+                var onHit = Listener(EventType.OnCombatStage, e => { e.stageMode = PassiveStageMode.Contact; e.stagePerspective = PassiveStagePerspective.AttackerSelf; });
+                var hpCond = SkillWorkbench.AddCondition(onHit.RootSet, "AttributeValue");
+                SkillWorkbench.ConfigurePassiveHandler(onHit, hpCond);
+                hpCond.StringValues[0] = "chp";
+                hpCond.IntValues[0] = (int)AttributeValueHandler.logics.Less;
+                hpCond.passiveSnapshotMode = condMode;
+                Value(onHit, hpCond, 1).Constant = maxHp * .5f;
+                var bonus = Add(onHit, "FormulaImpact");
+                if (condMode == PassiveSnapshotMode.CurrentLive && impactMode == PassiveSnapshotMode.SourceSnapshotOrLive)
+                    Check(bonus.passiveSnapshotMode == PassiveSnapshotMode.SourceSnapshotOrLive && hpCond.passiveSnapshotMode == PassiveSnapshotMode.CurrentLive,
+                        "白盒默认：条件取实时值，自己打出结算沿用触发源快照");
+                bonus.passiveSnapshotMode = impactMode;
+                bonus.calculation.flow = dealerStatFlow;
+                ulong slot = Equip(hero, onHit);
+
+                hero.mData.GetAttributeData("chp").SetValue(maxHp);
+                hero.mData.GetAttributeData(stat).SetValue(20f);
+                enemy.mData.GetAttributeData("chp").SetValue(100f);
+                var castObj = Cast(activeArrow, hero, enemy);
+                // Mutate caster while arrow is still flying in mid-air.
+                hero.mData.GetAttributeData(stat).SetValue(8f);
+                hero.mData.GetAttributeData("chp").SetValue(maxHp * .2f);
+
+                if (condMode == PassiveSnapshotMode.CurrentLive)
+                {
+                    float expectedLoss = impactMode == PassiveSnapshotMode.SourceSnapshotOrLive ? 20f : 8f;
+                    yield return Wait(() => Count(slot) == 1 && Mathf.Abs(100f - enemy.GetAttributeFloat("chp") - expectedLoss) < .01f,
+                        "飞箭半空变残血掉攻 -> 白盒模式 " + impactMode);
+                }
+                else
+                {
+                    yield return Seconds(.45f);
+                    Check(Count(slot) == 0 && Mathf.Abs(enemy.GetAttributeFloat("chp") - 100f) < .01f,
+                        "条件显式切为触发源快照时读取射箭瞬间满血不误触发");
+                }
+                Object.DestroyImmediate(castObj.gameObject);
+                Clear();
+            }
+
+            // 2. Boundary 2: TriggerDerivedSkill defaults to fresh live snapshot vs optional source snapshot inheritance.
+            var derivedStrike = Save(New<GraphObject>(), "DerivedSnapSkill");
+            derivedStrike.useLocalCastRule = true;
+            derivedStrike.localCastRule = SkillTargetSelection.CreateForHitReaction();
+            Add(derivedStrike, "FormulaImpact").calculation.flow = dealerStatFlow;
+            foreach (var deriveMode in new[] { PassiveSnapshotMode.CurrentLive, PassiveSnapshotMode.SourceSnapshotOrLive })
+            {
+                var proc = Listener(EventType.OnCombatStage, e => { e.stageMode = PassiveStageMode.Contact; e.stagePerspective = PassiveStagePerspective.AttackerSelf; });
+                var call = Add(proc, "TriggerDerivedSkill");
+                if (deriveMode == PassiveSnapshotMode.CurrentLive)
+                    Check(call.passiveSnapshotMode == PassiveSnapshotMode.CurrentLive, "TriggerDerivedSkill 默认按派生释放当下重拍");
+                call.passiveSnapshotMode = deriveMode;
+                call.derivedSkill.skillBinding = SkillPassiveField.Bind<SkillGraphBinding>(derivedStrike);
+                ulong slot = Equip(hero, proc);
+
+                hero.mData.GetAttributeData("chp").SetValue(maxHp);
+                hero.mData.GetAttributeData(stat).SetValue(6f);
+                enemy.mData.GetAttributeData("chp").SetValue(100f);
+                var castObj = Cast(activeArrow, hero, enemy);
+                hero.mData.GetAttributeData(stat).SetValue(18f);
+                float expected = deriveMode == PassiveSnapshotMode.CurrentLive ? 18f : 6f;
+                yield return Wait(() => Count(slot) == 1 && Mathf.Abs(100f - enemy.GetAttributeFloat("chp") - expected) < .01f,
+                    "派生技能快照模式 " + deriveMode);
+                Object.DestroyImmediate(castObj.gameObject);
+                Clear();
+            }
+
+            // 3. Dead mid-air projectile shooter: VictimSelf passive reads dead Target's launch snapshot without throwing.
+            var shooter = Actor("hostile", 3.5f);
+            ulong shooterId = shooter.mData.RuntimeId;
+            shooter.mData.GetAttributeData(stat).SetValue(14f);
+            var reflect = Listener(EventType.OnCombatStage, e => { e.stageMode = PassiveStageMode.Contact; e.stagePerspective = PassiveStagePerspective.VictimSelf; });
+            var pickEnemy = Add(reflect, "SelectTarget");
+            var counter = Add(reflect, "FormulaImpact", pickEnemy);
+            SkillWorkbench.BindEntityRole(reflect.RootSet, counter, 1, EntityType.Target);
+            SkillWorkbench.BindEntityRole(reflect.RootSet, counter, 2, EntityType.SelectedTarget);
+            counter.passiveSnapshotMode = PassiveSnapshotMode.SourceSnapshotOrLive;
+            counter.calculation.flow = dealerStatFlow;
+            ulong reflectSlot = Equip(hero, reflect);
+            enemy.mData.GetAttributeData("chp").SetValue(100f);
+            var deadCast = Cast(activeArrow, shooter, hero);
+            // Wait two frames so ProjectileAction finishes release scheduling and the arrow is in flight, then destroy the shooter mid-air.
+            yield return null;
+            yield return null;
+            Object.DestroyImmediate(shooter.gameObject);
+            Check(GameManager.GetEntityByRuntimeId(shooterId) == null, "半空注销发射者");
+            yield return Wait(() => Count(reflectSlot) == 1 && Mathf.Abs(100f - enemy.GetAttributeFloat("chp") - 14f) < .01f,
+                "已注销发射者的在途飞箭命中时安全读取 Target 脱手快照");
+            Object.DestroyImmediate(deadCast.gameObject);
+
+            hero.mData.GetAttributeData(stat).SetValue(baseStat);
+            hero.mData.GetAttributeData("chp").SetValue(maxHp);
+            AssetDatabase.DeleteAsset(Folder + "/DerivedSnapSkill.asset");
         }
 
         private static IEnumerator PreviewAndLifetime()
