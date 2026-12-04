@@ -267,7 +267,7 @@ const firstChapter=(()=>{
       return {key:id,group,state:status,title:id==='marrowEscort'?entry.title+' · 第 '+state.escortLevel+' 阶':entry.title,
         floor:floorNumber?entry.title.split(' · ').at(-1):null,floorNumber,chapterId:trainingRules.towerChapterId(floorNumber),
         bossKind:floorNumber?trainingRules.towerBossKind(floorNumber):'',
-        detail:status==='locked'&&remaining===null?entry.requirement:entry.detail,
+        detail:status==='locked'&&remaining===null&&group!=='tower'?entry.requirement:entry.detail,
         stamp:remaining!==null?'今日剩余探索：'+remaining+' / 3 次':null,
         requirement:remaining!==null&&status==='locked'?entry.requirement:null,
         reward:trainingRules.rewardItems(id==='marrowEscort'?trainingRules.escortReward(state.escortLevel):

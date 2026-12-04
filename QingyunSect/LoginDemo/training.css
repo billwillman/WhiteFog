@@ -182,7 +182,7 @@
 .activity-body:has(.tower-layout){padding:0}
 .tower-layout{display:flex;flex-direction:column;min-height:100%;background:#3d322b}
 .tower-scene{
-  --tower-height:min(125cqw,clamp(193px,calc(100dvh - 340px),640px));
+  --tower-height:min(112cqw,clamp(190px,calc(100dvh - 395px),560px));
   --tower-illustration:url("activity-art/trial-tower.webp");
   position:relative;isolation:isolate;height:var(--tower-height);min-height:var(--tower-height);
   flex:0 0 auto;overflow:hidden;background:#c6c3a6
@@ -230,9 +230,9 @@
 }
 .tower-pick[data-boss=major] .tower-boss-badge{background:linear-gradient(#935238,#6b3021)}
 .tower-pick[data-boss=apex] .tower-boss-badge{border-color:#ffe19f;box-shadow:0 0 6px #ffc373a0}
-.tower-boons{position:relative;display:grid;gap:5px;margin-bottom:9px}
+.tower-boons{position:relative;display:grid;gap:4px;margin-bottom:6px}
 .tower-boon{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 8px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 8px;
   border:1px solid #a386575e;border-radius:5px 10px;color:#f0deba;background:linear-gradient(100deg,#2c3028,#3c3127)
 }
 .tower-boon h4{margin:0;color:#ffe3a6;font:700 12px/1.35 system-ui}
@@ -334,12 +334,22 @@
   background:linear-gradient(#7c716a,#554a43);color:#fff2ce;letter-spacing:.12em;
   box-shadow:inset 0 0 0 2px #e6c98a4d,inset 0 4px 0 #f2e6be22,0 2px 4px #2d221b8c
 }
+#activities-panel .tower-detail .activity-action:disabled{width:min(100%,310px);font-size:14px;letter-spacing:.06em;text-indent:.06em;padding:6px 10px}
 #activities-panel .tower-detail[data-state=available] .activity-action:not(:disabled){
   background:var(--game-cta);color:#261405;border-color:#f2cf88
 }
 #activities-panel .tower-detail[data-state=pending] .activity-action:not(:disabled){
   background:linear-gradient(#f8e1a5,#d5aa62);border-color:#fce0a1;color:#53391e;
   box-shadow:inset 0 0 0 2px #a5743973,inset 0 4px 0 #fff4cc5e,0 2px 4px #2d221b9c
+}
+@media (min-width:400px) and (max-width:440px) and (orientation:portrait){
+  .tower-detail .tower-loot-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  #activities-panel .tower-detail .tower-loot-item{
+    width:100%;min-width:0;grid-template-columns:1fr auto;min-height:40px;padding:2px 4px;font-size:11px
+  }
+  .tower-detail .tower-loot-item .mat-icon{width:18px;height:18px}
+  .tower-detail .tower-loot-count{grid-column:2;grid-row:1}
+  .tower-detail .tower-loot-name{grid-column:1/-1;white-space:normal}
 }
 @media(max-height:650px){
   .tower-scene{--tower-height:min(125cqw,clamp(177px,calc(100dvh - 354px),550px))}

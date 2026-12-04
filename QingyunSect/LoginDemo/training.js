@@ -65,18 +65,18 @@ const trainingRules=(()=>{
       bossName=chapter.apexBoss;bossModel='swordsman';
       detail='闯过护阁剑阵，击破云盾并抵御震地，击败镇阁总首领「'+bossName+'」。';
       reward={cultivation:420+k*14,tickets:2+Math.floor(f/100),sand:4+Math.floor(f/50),
-        marrow:14+Math.floor(k/2),iron:28+k,starstone:12+Math.floor(k/4),seed_lotus:4,seed_zhi:2+Math.floor(f/50)};
+        marrow:14+Math.floor(k/2),iron:28+k,starstone:12+Math.floor(k/4),seed_moon:4,seed_lotus:2+Math.floor(f/50)};
     }else if(bossKind==='major'){
       bossName=towerMajor[majorIndex++%towerMajor.length];bossModel='swordsman';
       detail='击破云盾并抵御震地，击败十层镇关首领「'+bossName+'」。';
       reward={cultivation:240+k*10,tickets:1+Math.floor(f/100),sand:2+Math.floor(f/60),
-        marrow:8+Math.floor(k/3),iron:18+Math.floor(k/2),starstone:6+Math.floor(k/6),seed_lotus:3,
-        ...(f>=30?{seed_zhi:1+Math.floor((f-30)/60)}:{})};
+        marrow:8+Math.floor(k/3),iron:18+Math.floor(k/2),starstone:6+Math.floor(k/6),seed_moon:3,
+        ...(f>=30?{seed_lotus:1+Math.floor((f-30)/60)}:{})};
     }else if(bossKind==='elite'){
       bossName=towerElite[eliteIndex%towerElite.length];bossModel=eliteIndex++%2?'swordsman':'boarBoss';
       detail='击破云盾，抵御震地，击败本层镇守首领「'+bossName+'」。';
       reward={cultivation:180+k*8,marrow:6+Math.floor(k/4),iron:15+Math.floor(k/2),
-        starstone:4+Math.floor(k/8),seed_crimson:2,seed_lotus:2+Math.floor(k/50)};
+        starstone:4+Math.floor(k/8),seed_crimson:2,seed_moon:2+Math.floor(k/50)};
     }else{
       formationIndex++;
       detail=formation.detail;
@@ -108,15 +108,15 @@ const trainingRules=(()=>{
   const towerMilestones=[
     {floor:5,reward:{cultivation:60,marrow:3,starstone:2}},
     {floor:10,reward:{cultivation:120,tickets:1,sand:1,starstone:3}},
-    {floor:20,reward:{cultivation:240,tickets:1,sand:2,starstone:5,seed_lotus:2},gearQuality:3,gearSlot:'weapon'},
-    {floor:35,reward:{cultivation:380,tickets:1,sand:2,starstone:7,seed_zhi:1},gearQuality:3,gearSlot:'robe'},
-    {floor:50,reward:{cultivation:600,tickets:2,sand:3,starstone:10,seed_zhi:2},gearQuality:4,gearSlot:'weapon'},
-    {floor:75,reward:{cultivation:850,tickets:2,sand:4,starstone:14,seed_zhi:2},gearQuality:4,gearSlot:'ring'},
-    {floor:100,reward:{cultivation:1200,tickets:3,sand:5,starstone:20,seed_zhi:3},gearQuality:4,gearSlot:'helm'},
-    {floor:150,reward:{cultivation:1800,tickets:3,sand:6,starstone:28,seed_zhi:4},gearQuality:5,gearSlot:'weapon'},
-    {floor:200,reward:{cultivation:2500,tickets:4,sand:8,starstone:36,seed_zhi:5},gearQuality:5,gearSlot:'robe'},
-    {floor:250,reward:{cultivation:3400,tickets:4,sand:10,starstone:46,seed_zhi:6},gearQuality:5,gearSlot:'pendant'},
-    {floor:300,reward:{cultivation:5000,tickets:6,sand:12,starstone:60,seed_zhi:8},gearQuality:5,gearSlot:'boots'}
+    {floor:20,reward:{cultivation:240,tickets:1,sand:2,starstone:5,seed_moon:2},gearQuality:3,gearSlot:'weapon'},
+    {floor:35,reward:{cultivation:380,tickets:1,sand:2,starstone:7,seed_lotus:1},gearQuality:3,gearSlot:'robe'},
+    {floor:50,reward:{cultivation:600,tickets:2,sand:3,starstone:10,seed_lotus:2},gearQuality:4,gearSlot:'weapon'},
+    {floor:75,reward:{cultivation:850,tickets:2,sand:4,starstone:14,seed_lotus:2},gearQuality:4,gearSlot:'ring'},
+    {floor:100,reward:{cultivation:1200,tickets:3,sand:5,starstone:20,seed_lotus:3},gearQuality:4,gearSlot:'helm'},
+    {floor:150,reward:{cultivation:1800,tickets:3,sand:6,starstone:28,seed_lotus:4},gearQuality:5,gearSlot:'weapon'},
+    {floor:200,reward:{cultivation:2500,tickets:4,sand:8,starstone:36,seed_lotus:5},gearQuality:5,gearSlot:'robe'},
+    {floor:250,reward:{cultivation:3400,tickets:4,sand:10,starstone:46,seed_lotus:6},gearQuality:5,gearSlot:'pendant'},
+    {floor:300,reward:{cultivation:5000,tickets:6,sand:12,starstone:60,seed_lotus:8},gearQuality:5,gearSlot:'boots'}
   ];
   function towerClearedFloor(s){
     for(let floor=towerMax;floor>0;floor--){

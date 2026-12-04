@@ -266,7 +266,10 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     };
     chapters.append(locate);
     scene.append(viewport,progress,chapters);
-    const detail=card(selected,busy);
+    // Published bundles can still pass the unlock requirement as locked tower copy.
+    const preview=selected.state==='locked'?
+      {...selected,detail:trainingRules.activities[selected.key]?.detail??selected.detail}:selected;
+    const detail=card(preview,busy);
     detail.prepend(renderTowerBoons());
     layout.append(scene,detail);
     content.append(layout);
@@ -304,7 +307,7 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
       scene.style.setProperty('--tower-used-height',height+'px');
       step=Math.round(height*.25);
       ground=Math.round(height*.42);
-      const top=Math.max(88,Math.round(height*.13));
+      const top=Math.max(98,Math.round(height*.28));
       stair.style.height=Math.max(height,ground+(visible.length-1)*step+top)+'px';
       for(const row of rows.values())row.remove();
       rows.clear();
@@ -379,7 +382,7 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
           leisure.showExcavation(content,pick,excavation);
           content.querySelector('[data-leisure-action=digVein]')?.focus({preventScroll:true});
         }
-        if((pick.action==='brew'&&Number.isInteger(pick.slot))||pick.action==='tendFire'){
+        if(pick.action==='brew'&&Number.isInteger(pick.slot)){
           content.querySelector('[data-bistro-stove="'+pick.slot+'"]')?.focus({preventScroll:true});
         }else if(focused?.bistroStove!==undefined){
           content.querySelector('[data-bistro-stove="'+focused.bistroStove+'"]')?.focus({preventScroll:true});
