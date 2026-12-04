@@ -44,7 +44,7 @@ namespace SoftKitty
                     release = false;
                 }
                 damage.StartDerived(graph, caster, target, Mathf.Max(1, Mathf.RoundToInt(level)), runtime,
-                    derivedSkill, address, deathrattle);
+                    derivedSkill, passiveSnapshotMode, address, deathrattle);
             }
             finally { binding.ReleaseGraph(release); }
         }

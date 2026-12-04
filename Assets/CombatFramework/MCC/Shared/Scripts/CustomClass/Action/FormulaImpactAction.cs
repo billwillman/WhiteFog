@@ -39,7 +39,7 @@ namespace SoftKitty
                 if (caster != null && impact.CasterSnapshot != null && impact.CasterSnapshot.DealerId != caster.RuntimeId)
                     impact.CasterSnapshot = SkillAttributeSnapshot.Capture(caster);
                 var context = calculation.Capture(impact.RootState, caster, target, level);
-                if (caster == null && isReaction)
+                if (caster == null && (isReaction || runtime.isPassiveHost) && impact.CasterSnapshot != null)
                     context.InvolvedEntityDic["Dealer"] = impact.CasterSnapshot.DealerId;
                 int count = SegmentCount(this);
                 GraphObject nativeGraph = calculation.EffectiveMode == SkillCalculation.Mode.NativeGraph ? calculation.nativeGraph : null;

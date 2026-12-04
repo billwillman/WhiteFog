@@ -88,7 +88,7 @@ namespace SoftKitty
                 }
             });
             extensionContainer.Add(baseSettings);
-            if (mainDataObject is PassiveSkillGraph && m_data.ClassName is "TriggerSkill" or "PassiveConditionAsset")
+            if (mainDataObject is PassiveSkillGraph && m_data.ClassName is "TriggerSkill" or "PassiveConditionAsset" or "AttributeValue")
                 extensionContainer.Add(new IMGUIContainer(() => SkillWorkbench.DrawPassiveHandler(mainDataObject, m_data, write =>
                 {
                     Undo.RegisterCompleteObjectUndo(mainDataObject, "编辑被动条件");

@@ -841,10 +841,11 @@ namespace SoftKitty
 
         private bool derivedEntry;
         private bool startingDeathrattle;
+        private ulong deathrattleCasterId;
         private bool CanStartCast(Entity caster) => caster != null && (caster.AvailableForInteraction ||
-            startingDeathrattle && mRuntime.CasterSnapshot?.DealerId == caster.RegisteredId);
+            startingDeathrattle && deathrattleCasterId == caster.RegisteredId);
         internal void StartDerived(GraphObject graph, Entity caster, Entity target, int level, GraphRuntimeState parent,
-            DerivedSkillSettings settings, string address, bool deathrattle)
+            DerivedSkillSettings settings, PassiveSnapshotMode snapshotMode, string address, bool deathrattle)
         {
             mGraph = graph;
             impactHost = SkillPlayback.On(this);
@@ -853,7 +854,11 @@ namespace SoftKitty
             derivedEntry = true;
             mRuntime.RootState.isPassiveDerivedCast = true;
             mRuntime.RootState.passiveChainDepth = parent.RootState.passiveChainDepth + (parent.isPassiveHost ? 0 : 1);
-            if (parent.CasterSnapshot?.DealerId == caster.RegisteredId) mRuntime.CasterSnapshot = parent.CasterSnapshot;
+            if (snapshotMode == PassiveSnapshotMode.SourceSnapshotOrLive)
+            {
+                var inherited = parent.isPassiveHost ? parent.passiveContext.SourceSnapshot : parent.CasterSnapshot;
+                if (inherited?.DealerId == caster.RegisteredId) mRuntime.CasterSnapshot = inherited;
+            }
             mRuntime.detachedDerived = !settings.useNormalCastGate;
             mRuntime.trackPassiveDerivedFlights = parent.passiveRunId != 0;
             mRuntime.deathrattleCast = deathrattle;
@@ -869,8 +874,13 @@ namespace SoftKitty
             else
             {
                 startingDeathrattle = deathrattle;
+                deathrattleCasterId = deathrattle ? caster.RegisteredId : 0;
                 try { TryCastSkill(targets); }
-                finally { startingDeathrattle = false; }
+                finally
+                {
+                    startingDeathrattle = false;
+                    deathrattleCasterId = 0;
+                }
             }
         }
 

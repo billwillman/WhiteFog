@@ -2,6 +2,12 @@ using System;
 
 namespace SoftKitty
 {
+    public enum PassiveSnapshotMode
+    {
+        CurrentLive = 0,
+        SourceSnapshotOrLive = 1
+    }
+
     [Serializable]
     public sealed class SkillCooldownModifySettings
     {

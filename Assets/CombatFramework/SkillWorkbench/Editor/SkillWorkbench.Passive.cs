@@ -295,6 +295,7 @@ namespace SoftKitty
                 BindEntityRole(root, action, f.Index + 1, role);
             }
             LockPassiveImpact(action);
+            action.passiveSnapshotMode = PassiveSkillGraph.DefaultActionSnapshotMode(graph.entry, action.ClassName);
             if (action.ClassName == "SelectTarget") action.selectionRules = SkillTargetSelection.CreateForHitReaction(false);
             if (action.ClassName == "FormulaImpact")
             {
@@ -379,6 +380,8 @@ namespace SoftKitty
                 _ => action.StringValues.FirstOrDefault(v => !string.IsNullOrEmpty(v))
             };
             return string.Join(" · ", new[] { ActionName(action), string.Join(" → ", roles), detail, string.Join(" / ", values),
+                UsesPassiveSnapshotActive(action) && action.passiveSnapshotMode == PassiveSnapshotMode.SourceSnapshotOrLive &&
+                PassiveSkillGraph.EventCanCarrySourceSnapshot(passiveGraph.entry.eventType) ? "沿用源快照" : null,
                 action.WaitTime > 0 ? $"延迟 {action.WaitTime:0.###} 秒" : null }.Where(s => !string.IsNullOrEmpty(s)));
         }
     }

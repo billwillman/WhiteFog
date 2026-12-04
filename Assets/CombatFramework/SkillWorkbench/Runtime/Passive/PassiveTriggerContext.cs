@@ -6,7 +6,7 @@ namespace SoftKitty
     {
         public PassiveTriggerEvent EventType;
         public ulong SubjectRuntimeId, CounterpartRuntimeId, AttackerRuntimeId, VictimRuntimeId;
-        public SkillAttributeSnapshot OwnerSnapshot, TargetSnapshot;
+        public SkillAttributeSnapshot SourceSnapshot, OwnerSnapshot, TargetSnapshot;
         public Vector3 EventPoint;
         public string StageId, CustomStageTag, AttributeUid, BuffUid, TagStorageKey, CustomEventUid;
         public HitReactionSubTiming StageTiming;
@@ -43,6 +43,7 @@ namespace SoftKitty
 
         internal PassiveTriggerContext SourceOnly() => new PassiveTriggerContext {
             SourcePassiveSlotId = SourcePassiveSlotId,
+            SourceSnapshot = SourceSnapshot,
             IsDerivedFromPassive = IsDerivedFromPassive, PassiveChainDepth = PassiveChainDepth, SourceCastVersion = SourceCastVersion,
             SourceSkillGuid = SourceSkillGuid, SourceSkillPath = SourceSkillPath, SourceSkillInstanceId = SourceSkillInstanceId,
             SourceSkillSourceId = SourceSkillSourceId, CombatEventSeed = CombatEventSeed

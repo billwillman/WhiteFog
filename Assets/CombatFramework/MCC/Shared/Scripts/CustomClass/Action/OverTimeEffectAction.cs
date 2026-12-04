@@ -32,7 +32,11 @@ namespace SoftKitty{
                 switch (action)
                 {
                     case actions.Add_Effect:
-                        entity(_runtime).AddOverTimeEffect(_effectId, _runtime.RootState.GetInvolvedEntity("Dealer"), _runtime.CasterSnapshot);
+                        var dealer = _runtime.RootState.GetInvolvedEntity("Dealer");
+                        var snap = _runtime.isPassiveHost
+                            ? _runtime.ResolvePassiveActionSnapshot(passiveSnapshotMode, dealer?.RuntimeId ?? 0, dealer)
+                            : _runtime.CasterSnapshot;
+                        entity(_runtime).AddOverTimeEffect(_effectId, dealer, snap);
                         if (SGD_Settings.Instance.DebugLevel >= 3)
                             Debug.Log("<OverTimeEffectAction> [Node:" + Uid + "] Executed() > (Entity)" + entity(_runtime).uid + ".AddOverTimeEffect("
                                 + _effectId + ")");

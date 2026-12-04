@@ -18,6 +18,7 @@ namespace SoftKitty
         public HitReactionSubTiming hitReactionTiming;
         public string hitReactionStageId, customStageTag;
         public bool markCritical;
+        public PassiveSnapshotMode passiveSnapshotMode;
         [SerializeReference] public SkillCooldownModifySettings cooldownModify;
         [SerializeReference] public DerivedSkillSettings derivedSkill;
         [SerializeReference] public HitKnockbackSettings knockback;
@@ -130,6 +131,7 @@ namespace SoftKitty
             hitReactionStageId = _source.hitReactionStageId;
             customStageTag = _source.customStageTag;
             markCritical = _source.markCritical;
+            passiveSnapshotMode = _source.passiveSnapshotMode;
             cooldownModify = _source.cooldownModify?.Copy();
             derivedSkill = _source.derivedSkill?.Copy();
             knockback = _source.knockback?.Copy();

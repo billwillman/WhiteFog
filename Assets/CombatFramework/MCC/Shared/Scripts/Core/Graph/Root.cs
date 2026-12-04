@@ -32,6 +32,8 @@ namespace SoftKitty
         public bool isPassiveDerivedCast;
         public int passiveChainDepth;
         public SkillAttributeSnapshot AttackerSnapshot;
+        internal SkillAttributeSnapshot PassiveTargetSnapshot;
+        internal bool PassiveFormulaReadsTargetSnapshot;
         public int hitReactionDepth;
         public CombatRoll RandomKey;
         public GameObject RootInstance;

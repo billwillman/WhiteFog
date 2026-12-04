@@ -209,6 +209,8 @@ namespace SoftKitty
 
         internal static void DrawPassiveHandler(GraphObject owner, Handler handler, System.Action<System.Action> change)
         {
+            if (owner is PassiveSkillGraph passive && handler.ClassName == "AttributeValue")
+                DrawPassiveConditionSnapshotField(passive, handler.passiveSnapshotMode, mode => change(() => handler.passiveSnapshotMode = mode));
             if (handler.ClassName == "TriggerSkill")
             {
                 var f = handler.skillFilter;
@@ -261,8 +263,60 @@ namespace SoftKitty
             }
         }
 
+        internal static bool UsesPassiveSnapshotActive(Action node) => node.ClassName switch
+        {
+            "FormulaImpact" or "TriggerDerivedSkill" => true,
+            "OverTimeEffect" => node.IntValues.FirstOrDefault() == (int)OverTimeEffectAction.actions.Add_Effect,
+            "ModifySkillCooldown" => node.cooldownModify?.mode != SkillCooldownModifySettings.Mode.ResetCooldown && node.cooldownModify?.amountFormula,
+            _ => false
+        };
+
+        internal static bool SupportsPassiveSnapshotSetting(Action node) =>
+            node.ClassName is "FormulaImpact" or "TriggerDerivedSkill" or "OverTimeEffect" or "ModifySkillCooldown";
+
+        internal static void DrawPassiveConditionSnapshotField(PassiveSkillGraph passive, PassiveSnapshotMode current,
+            System.Action<PassiveSnapshotMode> set)
+        {
+            if (!PassiveSkillGraph.EventCanCarrySourceSnapshot(passive.entry.eventType))
+            {
+                if (current == PassiveSnapshotMode.SourceSnapshotOrLive)
+                    EditorGUILayout.LabelField("取值时机", "当前触发时机无上游施法快照，自动取实时值（已保留原设置）", EditorStyles.wordWrappedMiniLabel);
+                return;
+            }
+            int next = SkillFieldHelp.Popup("取值时机", (int)current,
+                new[] { "触发当下实时值", "触发源施法快照（无快照时取实时值）" },
+                "默认读取触发当下的实时属性（如当前残血 chp）；切为「触发源施法快照」时优先读取飞箭或来源技能脱手时的属性快照。");
+            if (next != (int)current) set((PassiveSnapshotMode)next);
+        }
+
+        internal static void DrawPassiveActionSnapshotField(PassiveSkillGraph passive, Action node, System.Action<System.Action> change)
+        {
+            if (!SupportsPassiveSnapshotSetting(node)) return;
+            bool eventSupports = PassiveSkillGraph.EventCanCarrySourceSnapshot(passive.entry.eventType);
+            bool nodeActive = UsesPassiveSnapshotActive(node);
+            if (!eventSupports || !nodeActive)
+            {
+                if (node.passiveSnapshotMode == PassiveSnapshotMode.SourceSnapshotOrLive)
+                {
+                    string reason = !eventSupports ? "当前触发时机无上游施法快照，自动取实时属性（已保留原设置）" :
+                        node.ClassName == "OverTimeEffect" ? "仅「添加状态」模式使用属性快照（已保留原设置）" :
+                        "绑定「调整数值公式」后生效（已保留原设置）";
+                    EditorGUILayout.LabelField("属性快照来源", reason, EditorStyles.wordWrappedMiniLabel);
+                }
+                return;
+            }
+            string liveLabel = node.ClassName == "TriggerDerivedSkill" ? "按派生释放当下重拍" : "按被动触发当下实时属性";
+            int next = SkillFieldHelp.Popup("属性快照来源", (int)node.passiveSnapshotMode,
+                new[] { liveLabel, "沿用触发源施法快照（无快照时取当前值）" },
+                node.ClassName == "TriggerDerivedSkill"
+                    ? "默认将派生技能视为新一次独立出招，按释放当下实时面板重拍快照；做飞箭分裂或同源追击时可选沿用触发源施法快照。"
+                    : "选择本次结算或挂载状态使用的面板来源：沿用触发源飞箭/技能脱手时的快照（无快照时自动取当前值），或按被动触发当下实时面板计算。");
+            if (next != (int)node.passiveSnapshotMode) change(() => node.passiveSnapshotMode = (PassiveSnapshotMode)next);
+        }
+
         private void DrawPassiveActionOptions(Action node)
         {
+            if (graph is PassiveSkillGraph passive) DrawPassiveActionSnapshotField(passive, node, Change);
             if (node.ClassName == "ModifySkillCooldown")
             {
                 var s = node.cooldownModify;

@@ -282,6 +282,24 @@ namespace SoftKitty
                 reactionPanel.style.width = 250;
                 extensionContainer.Add(reactionPanel);
             }
+            extensionContainer.Q<IMGUIContainer>("passiveSnapshot")?.RemoveFromHierarchy();
+            if (mainDataObject is PassiveSkillGraph passiveOwner && SkillWorkbench.SupportsPassiveSnapshotSetting(m_data))
+            {
+                var passivePanel = new IMGUIContainer(() =>
+                {
+                    using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                    SkillWorkbench.DrawPassiveActionSnapshotField(passiveOwner, m_data, write =>
+                    {
+                        Undo.RegisterCompleteObjectUndo(passiveOwner, "修改被动属性快照来源");
+                        write();
+                        passiveOwner.InvalidateCompiledGraph();
+                        EditorUtility.SetDirty(passiveOwner);
+                        if (passiveOwner.autoSave) passiveOwner.pendingSave = true;
+                    });
+                }) { name = "passiveSnapshot" };
+                passivePanel.style.width = 250;
+                extensionContainer.Add(passivePanel);
+            }
             extensionContainer.Q<IMGUIContainer>("projectileAimRule")?.RemoveFromHierarchy();
             if (SkillProjectile.IsLaunch(m_data) || SkillProjectile.IsImpactLaunch(m_data))
             {

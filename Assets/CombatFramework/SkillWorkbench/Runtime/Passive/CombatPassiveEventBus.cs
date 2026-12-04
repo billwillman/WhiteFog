@@ -34,6 +34,7 @@ namespace SoftKitty
         internal static PassiveTriggerContext Source(in GraphRuntimeState state)
         {
             var source = state.passiveContext.SourceOnly();
+            source.SourceSnapshot = state.CasterSnapshot;
             if (source.SourceSkillInstanceId == 0 && state.RootState.RootInstance &&
                 state.RootState.RootInstance.TryGetComponent<GraphInstance>(out var instance)) source.SetSource(instance.mGraph);
             source.IsDerivedFromPassive = state.RootState.isPassiveDerivedCast;
@@ -50,6 +51,7 @@ namespace SoftKitty
             return new PassiveTriggerContext {
                 EventType = type, SubjectRuntimeId = subject.RegisteredId, CounterpartRuntimeId = other,
                 SourcePassiveSlotId = source.SourcePassiveSlotId,
+                SourceSnapshot = source.SourceSnapshot,
                 EventPoint = actor ? actor.transform.position : subject.Position, HpRatio = HitReactionConditionAsset.HpRatio(subject),
                 IsDerivedFromPassive = source.IsDerivedFromPassive, PassiveChainDepth = source.PassiveChainDepth,
                 SourceCastVersion = source.SourceCastVersion, SourceSkillGuid = source.SourceSkillGuid, SourceSkillPath = source.SourceSkillPath,
@@ -139,11 +141,13 @@ namespace SoftKitty
             if (victim.GetAttributeFloat("chp") <= 0f) PassiveSkillRunner.Dispatch(c);
         }
 
-        public static void NotifyBuffChanged(Entity unit, string uid, int layers, PassiveBuffChangeTiming timing, ulong caster)
+        public static void NotifyBuffChanged(Entity unit, string uid, int layers, PassiveBuffChangeTiming timing, ulong caster,
+            SkillAttributeSnapshot casterSnapshot = null)
         {
             if (!PassiveSkillRunner.HasActivePassives) return;
             if (unit == null || unit.RegisteredId == 0) return;
             var c = Create(PassiveTriggerEvent.OnBuffChanged, unit, caster);
+            if (casterSnapshot != null) c.SourceSnapshot = casterSnapshot;
             PassiveSkillRunner.RearmLatched();
             c.BuffUid = uid;
             c.BuffLayers = layers;

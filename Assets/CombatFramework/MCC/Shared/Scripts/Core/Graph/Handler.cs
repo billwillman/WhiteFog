@@ -7,6 +7,7 @@ namespace SoftKitty
     {
         [SerializeReference] public TriggerSkillFilterSettings skillFilter;
         public PassiveConditionAssetBase passiveConditionAsset;
+        public PassiveSnapshotMode passiveSnapshotMode;
         public HandlerStateType StateType = HandlerStateType.Default;
         public int xTimeCount = 1;
         public int HandlerIndex = 0;
@@ -32,6 +33,7 @@ namespace SoftKitty
             this.xTimeCount = _source.xTimeCount;
             skillFilter = _source.skillFilter?.Copy();
             passiveConditionAsset = _source.passiveConditionAsset;
+            passiveSnapshotMode = _source.passiveSnapshotMode;
         }
 
         public Handler()

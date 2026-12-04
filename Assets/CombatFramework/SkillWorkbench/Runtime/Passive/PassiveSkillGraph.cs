@@ -74,5 +74,15 @@ namespace SoftKitty
         public static bool IsAllowedActionClass(string key) => key is "ModifySkillCooldown" or "TriggerDerivedSkill"
             or "OverTimeEffect" or "SkillVital" or "AttributeChange" or "TempAttributeChange" or "SetUnitTag"
             or "FormulaImpact" or "SkillImpact" or "SelectTarget" or "Event";
+
+        public static bool EventCanCarrySourceSnapshot(PassiveTriggerEvent type) =>
+            type is not (PassiveTriggerEvent.OnBattleEnter or PassiveTriggerEvent.OnPeriodicTimer);
+
+        public static PassiveSnapshotMode DefaultActionSnapshotMode(PassiveTriggerEntrySettings entry, string className) =>
+            className is "FormulaImpact" or "OverTimeEffect" or "ModifySkillCooldown" &&
+            entry != null && entry.eventType == PassiveTriggerEvent.OnCombatStage &&
+            entry.stagePerspective == PassiveStagePerspective.AttackerSelf
+                ? PassiveSnapshotMode.SourceSnapshotOrLive
+                : PassiveSnapshotMode.CurrentLive;
     }
 }

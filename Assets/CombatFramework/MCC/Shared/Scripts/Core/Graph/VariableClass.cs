@@ -12,6 +12,7 @@ namespace SoftKitty
         public string AttributeKey = "Attack";
         public string VariableUid = "";
         public float Max = 1F;
+        public PassiveSnapshotMode passiveSnapshotMode;
 
 
         public VariableClass()
@@ -62,6 +63,7 @@ namespace SoftKitty
             _copy.Max = Max;
             _copy.AttributeKey = AttributeKey;
             _copy.VariableUid = VariableUid;
+            _copy.passiveSnapshotMode = passiveSnapshotMode;
             if (_runtime) _copy.InitRuntimeNodeName();
             _copy.mType = NodeType.Variable;
             return _copy;
@@ -90,11 +92,13 @@ namespace SoftKitty
                     if (inputPort[0].uid.Count > 0)
                     {
                         var selector = _runtime.AttributeSelector(inputPort[0].connectedNodes[0]);
-                        return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _runtime.ReadAttribute(selector?.GetEntity(_runtime), selector, AttributeKey));
+                        return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash,
+                            _runtime.ReadNodeAttribute(selector?.GetEntity(_runtime), selector, AttributeKey, passiveSnapshotMode));
                     }
                     else
                     {
-                        return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _runtime.ReadAttribute(GameManager.GetPlayer(), null, AttributeKey));
+                        return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash,
+                            _runtime.ReadNodeAttribute(GameManager.GetPlayer(), null, AttributeKey, passiveSnapshotMode));
                     }
                 case VariableType.DynamicVariable:
                     if (_runtime.RootState.DynamicVariableDic.ContainsKey(VariableUid)) return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _runtime.RootState.DynamicVariableDic[VariableUid]);

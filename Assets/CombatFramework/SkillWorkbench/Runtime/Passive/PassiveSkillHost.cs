@@ -32,6 +32,7 @@ namespace SoftKitty
             mRuntime.RootState.isPassiveDerivedCast = true;
             mRuntime.RootState.passiveChainDepth = context.PassiveChainDepth + 1;
             mRuntime.CasterSnapshot = context.OwnerSnapshot;
+            mRuntime.RootState.PassiveTargetSnapshot = context.TargetSnapshot;
             mRuntime.RootState.InvolvedEntityDic["Dealer"] = owner;
             mRuntime.RootState.InvolvedEntityDic["Target"] = target;
             mRuntime.RootState.RandomKey = new CombatRoll(context.CombatEventSeed);
@@ -100,6 +101,7 @@ namespace SoftKitty
                 state.isPassiveHost = true;
                 state.passiveConditionUpdates = new int[state.NodeStates.Length];
                 state.passiveContext = entry.passiveContext;
+                state.passiveContext.SourceSnapshot = null;
                 state.RootState.RandomKey = entry.RootState.RandomKey;
                 foreach (var role in entry.RootState.InvolvedEntityDic) state.RootState.InvolvedEntityDic.Add(role.Key, role.Value);
                 foreach (var input in entry.RootState.DynamicVariableDic) state.RootState.DynamicVariableDic.Add(input.Key, input.Value);

@@ -252,6 +252,8 @@ namespace SoftKitty
                 flight.wallReactionBranch = false;
                 flight.includeWallMotionDuration = false;
             }
+            flight.RootState.PassiveTargetSnapshot = null;
+            flight.RootState.PassiveFormulaReadsTargetSnapshot = false;
             flight.RootState.RootInstance = null;
             flight.selectionInstance = null;
             return flight;
@@ -260,6 +262,24 @@ namespace SoftKitty
         internal bool TryPrepareImpact(Action action, Entity source, Entity target, out GraphRuntimeState impact)
         {
             impact = this;
+            if (isPassiveHost)
+            {
+                ulong sourceId = source?.RuntimeId ?? action.BoundEntityId(1, this, "Dealer");
+                ulong targetId = target?.RuntimeId ?? action.BoundEntityId(2, this, "Target");
+                var passiveSnap = ResolvePassiveActionSnapshot(action.passiveSnapshotMode, sourceId, source);
+                if (passiveSnap == null) return false;
+                impact.CasterSnapshot = passiveSnap;
+                impact.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic) {
+                    ["Dealer"] = sourceId, ["Target"] = targetId
+                };
+                bool targetMatchesSource = action.passiveSnapshotMode == PassiveSnapshotMode.SourceSnapshotOrLive &&
+                    passiveContext.SourceSnapshot?.DealerId == targetId;
+                impact.RootState.PassiveTargetSnapshot = targetMatchesSource ? passiveContext.SourceSnapshot :
+                    (passiveContext.TargetSnapshot?.DealerId == targetId ? passiveContext.TargetSnapshot :
+                     passiveContext.SourceSnapshot?.DealerId == targetId ? passiveContext.SourceSnapshot : null);
+                impact.RootState.PassiveFormulaReadsTargetSnapshot = targetMatchesSource;
+                return true;
+            }
             if (!RootState.isHitReaction) return source != null || HasDetachedDealer(action);
 
             var snapshot = RootState.AttackerSnapshot;
@@ -303,9 +323,73 @@ namespace SoftKitty
             return selector;
         }
 
+        internal SkillAttributeSnapshot ResolvePassiveActionSnapshot(PassiveSnapshotMode mode, ulong actorId, Entity actor)
+        {
+            if (actorId == 0 && actor != null) actorId = actor.RuntimeId;
+            if (mode == PassiveSnapshotMode.SourceSnapshotOrLive && actorId != 0 && passiveContext.SourceSnapshot?.DealerId == actorId)
+                return passiveContext.SourceSnapshot;
+            if (actor != null) return SkillAttributeSnapshot.Capture(actor);
+            if (actorId != 0)
+            {
+                if (passiveContext.SourceSnapshot?.DealerId == actorId) return passiveContext.SourceSnapshot;
+                if (passiveContext.TargetSnapshot?.DealerId == actorId) return passiveContext.TargetSnapshot;
+                if (CasterSnapshot?.DealerId == actorId) return CasterSnapshot;
+            }
+            return null;
+        }
+
+        private ulong ResolveSelectorId(Entity entity, NodeBase selector)
+        {
+            if (entity != null) return entity.RuntimeId;
+            if (selector is EntityClass role)
+            {
+                if (role.Type == EntityType.Dealer) return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Dealer", out var d) ? d : 0;
+                if (role.Type == EntityType.Target) return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Target", out var t) ? t : 0;
+                if (role.Type == EntityType.SelectedTarget) return selectedTargetId;
+            }
+            return 0;
+        }
+
+        internal SkillAttributeSnapshot ResolvePassiveNodeSnapshot(Entity entity, NodeBase selector, PassiveSnapshotMode mode)
+        {
+            ulong id = ResolveSelectorId(entity, selector);
+            if (id == 0) return null;
+            if (mode == PassiveSnapshotMode.SourceSnapshotOrLive && passiveContext.SourceSnapshot?.DealerId == id)
+                return passiveContext.SourceSnapshot;
+            if (entity != null) return null;
+            if (passiveContext.SourceSnapshot?.DealerId == id) return passiveContext.SourceSnapshot;
+            if (passiveContext.TargetSnapshot?.DealerId == id) return passiveContext.TargetSnapshot;
+            if (RootState.PassiveTargetSnapshot?.DealerId == id) return RootState.PassiveTargetSnapshot;
+            if (CasterSnapshot?.DealerId == id) return CasterSnapshot;
+            return null;
+        }
+
+        internal bool HasNodeSnapshotFor(Entity entity, NodeBase selector, PassiveSnapshotMode mode) =>
+            isPassiveHost ? ResolvePassiveNodeSnapshot(entity, selector, mode) != null : HasSnapshotFor(entity, selector);
+
+        internal float ReadNodeAttribute(Entity entity, NodeBase selector, string key, PassiveSnapshotMode mode)
+        {
+            if (isPassiveHost)
+            {
+                var snap = ResolvePassiveNodeSnapshot(entity, selector, mode);
+                if (snap != null) return snap.GetAttribute(key);
+                if (entity == null) return 0f;
+                AttributeObject.RequireDefinition(key, selector?.Uid ?? "属性读取");
+                return entity.GetAttributeFloat(key);
+            }
+            return ReadAttribute(entity, selector, key);
+        }
+
         public bool HasSnapshotFor(Entity entity, NodeBase selector)
         {
-            if (!RootState.isHitReaction) return CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector);
+            if (!RootState.isHitReaction)
+            {
+                if (CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector)) return true;
+                return RootState.PassiveTargetSnapshot != null && selector is EntityClass { Type: EntityType.Target } &&
+                    (entity == null || RootState.PassiveFormulaReadsTargetSnapshot) &&
+                    RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Target", out var tid) &&
+                    tid == RootState.PassiveTargetSnapshot.DealerId;
+            }
             if (RootState.AttackerSnapshot == null) return false;
             if (selector is EntityClass role)
             {
@@ -318,8 +402,12 @@ namespace SoftKitty
         public float ReadAttribute(Entity entity, NodeBase selector, string key)
         {
             if (HasSnapshotFor(entity, selector))
-                return (RootState.isHitReaction ? RootState.AttackerSnapshot : CasterSnapshot).GetAttribute(key);
-            if (RootState.isHitReaction && entity == null) return 0f;
+            {
+                if (RootState.isHitReaction) return RootState.AttackerSnapshot.GetAttribute(key);
+                if (CasterSnapshot != null && CasterSnapshot.IsSource(entity, selector)) return CasterSnapshot.GetAttribute(key);
+                return RootState.PassiveTargetSnapshot.GetAttribute(key);
+            }
+            if ((RootState.isHitReaction || RootState.isPassiveDerivedCast) && entity == null) return 0f;
             AttributeObject.RequireDefinition(key, selector?.Uid ?? "属性读取");
             return entity.GetAttributeFloat(key);
         }

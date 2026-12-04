@@ -56,6 +56,7 @@ namespace SoftKitty
                 SetDealer(dealer);
                 SetTarget(_target);
                 mRuntime.EnsureCasterSnapshot(dealer);
+                using var scope = PassiveSkillRunner.HasActivePassives ? CombatPassiveEventBus.Enter(mRuntime) : default;
                 bool triggered = IfTriggerThenPerformAction(eventId);
                 if (SGD_Settings.Instance.DebugLevel >= 2) Debug.Log("<OverTimeEffectInstance> -> Perform() > isTriggered:" + triggered);
             }

@@ -59,6 +59,8 @@ namespace SoftKitty
                 if (subject != null) shield = Mathf.Max(shield, SkillDefence.ShieldAbsorption(subject.GetAttributeData("chp"), float.MaxValue));
                 if (subject == null && context.TargetSnapshot?.DealerId == context.SubjectRuntimeId)
                     context.TargetSnapshot.TryGetAttribute("shield", out shield);
+                else if (subject == null && context.SourceSnapshot?.DealerId == context.SubjectRuntimeId)
+                    context.SourceSnapshot.TryGetAttribute("shield", out shield);
                 if ((shield > 0f) != (shieldRequirement == HitShieldRequirement.HasShield)) return false;
             }
             if (filterSourceSkills && (allowedSkills?.Length > 0 || !(requiredCooldownTags?.Length > 0)) &&

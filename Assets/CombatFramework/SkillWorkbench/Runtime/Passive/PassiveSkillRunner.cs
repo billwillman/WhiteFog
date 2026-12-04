@@ -304,7 +304,8 @@ namespace SoftKitty
                 var target = GameManager.GetEntityByRuntimeId(targetId);
                 context.OwnerSnapshot = SkillAttributeSnapshot.Capture(owner);
                 if (context.TargetSnapshot?.DealerId != targetId)
-                    context.TargetSnapshot = target == null ? null : SkillAttributeSnapshot.Capture(target);
+                    context.TargetSnapshot = target != null ? SkillAttributeSnapshot.Capture(target)
+                        : (context.SourceSnapshot?.DealerId == targetId ? context.SourceSnapshot : null);
                 if (entry.conditionAsset && !entry.conditionAsset.Evaluate(in context, owner, target)) return;
                 if (!Registry.slots.ContainsKey(slot.id)) return;
                 host = Registry.scenes[slot.scene].Rent();

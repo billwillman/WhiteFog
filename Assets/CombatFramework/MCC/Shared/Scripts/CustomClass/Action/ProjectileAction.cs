@@ -168,6 +168,7 @@ namespace SoftKitty
         {
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             if (state.RootState.isHitReaction) state.EnsureCasterSnapshot(state.ReactionContext.Victim ?? state.RootState.GetInvolvedEntity("Dealer"));
+            else state.EnsureCasterSnapshot(caster.mData);
             var actions = BuildContactHandler(node, skill, host, state, caster.mData, fallback);
             var early = node.ClassName == "FormulaImpact" && node.outputPort.Count > 0 &&
                 node.outputPort[0].connectedNodes.Exists(n => n is TriggerHitReactionAction reaction && reaction.MatchesContact(node, true))
