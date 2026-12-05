@@ -1,0 +1,819 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0885d84686b04a1e9e606d5c8a9e9167, type: 3}
+  m_Name: "\u4E2D\u6BD2_\u7ED3\u675F\u7ED3\u7B97\u8054\u52A8"
+  m_EditorClassIdentifier: 
+  RootSet:
+    mType: 0
+    Name: Root
+    Uid: Node0
+    Position: {x: 0, y: 0}
+    NodeIndex: 0
+    inputPort:
+    - Name: Trigger
+      Type: RootIn
+      acceptedTypes:
+      - TriggerOut
+      uid: []
+      connectedNodes: []
+      allowMutipleConnection: 1
+      createByDefault: 1
+    outputPort:
+    - Name: Action
+      Type: RootOut
+      acceptedTypes:
+      - ActionIn
+      - BranchInAction
+      uid:
+      - Node1#0
+      connectedNodes: []
+      allowMutipleConnection: 1
+      createByDefault: 1
+    minimized: 0
+    InstanceCache: 0
+    mRoot:
+      rid: -2
+    ClassName: Combat
+    IntValues: 
+    FloatValues: []
+    StringValues: []
+    BoolValues: 
+    CustomInterface:
+      Elements:
+      - Uid: Element2
+        Label: 
+        ToolTips: 
+        Type: 6
+        Index: 0
+        VisibleBind: 
+        EnumOptions: []
+      - Uid: Element0
+        Label: When the conditions matchs,
+        ToolTips: 
+        Type: 5
+        Index: 0
+        VisibleBind: 
+        EnumOptions: []
+      - Uid: Element1
+        Label: The actions will be performed.
+        ToolTips: 
+        Type: 5
+        Index: 1
+        VisibleBind: 
+        EnumOptions: []
+    Actions:
+    - mType: 0
+      Name: Action
+      Uid: Node1
+      Position: {x: 416, y: 320}
+      NodeIndex: 0
+      inputPort:
+      - Name: Action
+        Type: ActionIn
+        acceptedTypes:
+        - RootOut
+        - BranchOutAction
+        uid:
+        - Node0#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      - Name: 1
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node2#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      - Name: 2
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node3#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      - Name: 3
+        Type: CustomVariable
+        acceptedTypes:
+        - Variable
+        uid:
+        - Node4#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
+        Type: ConditionIn
+        acceptedTypes:
+        - ConditionOut
+        uid: []
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      outputPort: []
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: 6846958103146528769
+      ClassName: FormulaImpact
+      IntValues: 00000000
+      FloatValues:
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      StringValues: []
+      BoolValues: 0000
+      CustomInterface:
+        Elements:
+        - Uid: caster
+          Label: "\u65BD\u52A0\u8005"
+          ToolTips: "\u65BD\u52A0\u8005"
+          Type: 8
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: target
+          Label: "\u53D7\u672F\u8005"
+          ToolTips: "\u53D7\u672F\u8005"
+          Type: 8
+          Index: 1
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: level
+          Label: "\u6280\u80FD\u7B49\u7EA7"
+          ToolTips: "\u4ECE\u8C03\u7528\u65B9\u4F20\u5165\u6280\u80FD\u7B49\u7EA7\uFF0C\u67E5\u8BE5\u52A8\u4F5C\u7684\u7B49\u7EA7\u8868\u3002"
+          Type: 4
+          Index: 2
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: style
+          Label: "\u547D\u4E2D\u65B9\u5F0F"
+          ToolTips: "\u76F4\u63A5\u7ED3\u7B97\u6309\u5F53\u524D\u8F93\u5165\u6267\u884C\u3002\u300C\u4EA7\u751F\u6295\u5C04\u7269\u300D\u4F7F\u7528\u6240\u9009\u7684\u6295\u5C04\u7269\u914D\u7F6E\uFF0C\u63A5\u89E6\u6709\u6548\u53D7\u51FB\u4F53\u540E\u6267\u884C\u3002"
+          Type: 7
+          Index: 0
+          VisibleBind: 
+          EnumOptions:
+          - "\u76F4\u63A5\u7ED3\u7B97"
+          - "\u4EA7\u751F\u6295\u5C04\u7269"
+        - Uid: range
+          Label: "\u5C04\u7A0B\uFF08\u7C73\uFF0C0 \u4E3A\u4E0D\u9650\uFF09"
+          ToolTips: "\u5C04\u7A0B\uFF08\u7C73\uFF0C0 \u4E3A\u4E0D\u9650\uFF09"
+          Type: 2
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: speed
+          Label: "\u98DE\u884C\u901F\u5EA6\uFF08\u7C73/\u79D2\uFF09"
+          ToolTips: "\u98DE\u884C\u901F\u5EA6\uFF08\u7C73/\u79D2\uFF09"
+          Type: 2
+          Index: 1
+          VisibleBind: '!style#0'
+          EnumOptions: []
+        - Uid: arc
+          Label: "\u5F27\u7EBF\u9AD8\u5EA6\uFF08\u7C73\uFF09"
+          ToolTips: "\u5F27\u7EBF\u9AD8\u5EA6\uFF08\u7C73\uFF09"
+          Type: 2
+          Index: 2
+          VisibleBind: '!style#0'
+          EnumOptions: []
+        - Uid: miss
+          Label: "\u8D85\u51FA\u5C04\u7A0B\u65F6\u63D0\u793A"
+          ToolTips: "\u8D85\u51FA\u5C04\u7A0B\u65F6\u63D0\u793A"
+          Type: 0
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: weak
+          Label: "\u9996\u6B21\u547D\u4E2D\u65F6\u65BD\u52A0\u6613\u4F24"
+          ToolTips: "\u4EC5\u672C\u6B21\u65BD\u653E\u9996\u6B21\u5224\u5B9A\u6210\u529F\u65F6\u65BD\u52A0\u3002"
+          Type: 0
+          Index: 1
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: percent
+          Label: "\u989D\u5916\u53D7\u4F24\u767E\u5206\u6BD4"
+          ToolTips: "\u989D\u5916\u53D7\u4F24\u767E\u5206\u6BD4"
+          Type: 2
+          Index: 3
+          VisibleBind: weak
+          EnumOptions: []
+        - Uid: duration
+          Label: "\u6613\u4F24\u65F6\u957F\uFF08\u79D2\uFF09"
+          ToolTips: "\u6613\u4F24\u65F6\u957F\uFF08\u79D2\uFF09"
+          Type: 2
+          Index: 4
+          VisibleBind: weak
+          EnumOptions: []
+        - Uid: delay
+          Label: "\u9996\u6BB5\u547D\u4E2D\u540E\u7ED3\u7B97\u5EF6\u8FDF\uFF08\u79D2\uFF09"
+          ToolTips: "\u9996\u6BB5\u5224\u5B9A\u6210\u529F\u540E\u81F3\u8BFB\u53D6\u9632\u5FA1\u5E76\u7ED3\u7B97\u7684\u65F6\u95F4\u3002"
+          Type: 2
+          Index: 5
+          VisibleBind: 
+          EnumOptions: []
+      Type: 0
+      includeInReactionDuration: 0
+      Count: 1
+      WaitTime: 0
+      KeepTime: 0
+      Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 1
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
+      calculation:
+        rid: 6846958103146528770
+      motion:
+        rid: -2
+      selectionRules:
+        rid: -2
+      selectionRuleAsset: {fileID: 0}
+      projectile:
+        rid: -2
+      boneHitbox:
+        rid: -2
+      socketBake:
+        rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
+      projectileSnap: {fileID: 0}
+      requiresProjectileSnap: 0
+      projectileSpeedOverride: 0
+      projectileOverrideMask: 0
+      projectileHitNumber: 0
+      projectileOverrides:
+        rid: -2
+      visualEffect:
+        rid: -2
+      audioBinding:
+        rid: -2
+      prefabBinding:
+        rid: -2
+    Triggers: []
+    ConditionGroups: []
+    Handlers: []
+    Maths: []
+    Variables:
+    - mType: 0
+      Name: Variable
+      Uid: Node4
+      Position: {x: 0, y: 944}
+      NodeIndex: 0
+      inputPort:
+      - Name: Entity
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid: []
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 0
+      outputPort:
+      - Name: Variable
+        Type: Variable
+        acceptedTypes:
+        - Variable
+        - MathIn
+        - CustomVariable
+        - BranchInValue
+        uid:
+        - Node1#3
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: 6846958103146528769
+      Type: 2
+      Constant: 1
+      AttributeKey: Attack
+      VariableUid: skill.level
+      Max: 1
+      passiveSnapshotMode: 0
+    Entities:
+    - mType: 0
+      Name: Entity (Player)
+      Uid: Node2
+      Position: {x: 0, y: 464}
+      NodeIndex: 0
+      inputPort: []
+      outputPort:
+      - Name: Entity
+        Type: EntityOut
+        acceptedTypes:
+        - EntityIn
+        - BranchInEntity
+        uid:
+        - Node1#1
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: 6846958103146528769
+      Type: 1
+      EntityUid: 
+    - mType: 0
+      Name: Entity (Player)
+      Uid: Node3
+      Position: {x: 0, y: 704}
+      NodeIndex: 0
+      inputPort: []
+      outputPort:
+      - Name: Entity
+        Type: EntityOut
+        acceptedTypes:
+        - EntityIn
+        - BranchInEntity
+        uid:
+        - Node1#2
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: 6846958103146528769
+      Type: 2
+      EntityUid: 
+    Notes: []
+    Groups: []
+    Branchs: []
+    ActiveTriggers: []
+  combatRandomId: 
+  libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
+  previewAsOpponent: 0
+  castTargetLimit: 1
+  primaryTargetRule: {fileID: 0}
+  useLocalCastRule: 0
+  localCastRule:
+    rid: -2
+  castWithoutTarget: 0
+  autoSave: 0
+  NodeIconSprites: []
+  ActionClassNames: []
+  HandlerClassNames: []
+  RootClassNames: []
+  pendingSave: 0
+  summaryNoteId: 
+  levels: {fileID: 11400000, guid: 8c9a2ffc244e0e14c9d2f0700f2f3e48, type: 2}
+  dynamicVariables: []
+  entry:
+    eventType: 5
+    stagePerspective: 0
+    stageMode: 0
+    referenceDamageFlow: {fileID: 0}
+    stageId: 
+    stageTiming: 0
+    customStageTag: 
+    allyVictimTargetMode: 1
+    overrideDerivedDamageRule: 0
+    allowDerivedDamageTrigger: 0
+    castScope: 1
+    otherCastTargetMode: 3
+    battleEnterDelay: 0
+    periodicInterval: 1
+    attributeScope: 1
+    attributeUid: chp
+    changeDirection: 1
+    buffScope: 4
+    buffUid: zszs.poison
+    buffTiming: 2
+    tagScope: 1
+    unitTagGuid: 
+    onTagRemoved: 0
+    deathScope: 0
+    deathTargetMode: 0
+    customEventUid: 
+    acceptSameCampBroadcast: 0
+    priority: 0
+    triggerEveryN: 1
+    procChance: 1
+    cooldownSeconds: 0
+    perTargetCooldownSeconds: 0
+    maxTriggersPerCast: 0
+    maxTriggersPerBattle: 0
+    concurrencyMode: 0
+    conditionAsset: {fileID: 0}
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 6846958103146528769
+      type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        mType: 0
+        Name: Root
+        Uid: Node0
+        Position: {x: 0, y: 0}
+        NodeIndex: 0
+        inputPort:
+        - Name: Trigger
+          Type: RootIn
+          acceptedTypes:
+          - TriggerOut
+          uid: []
+          connectedNodes: []
+          allowMutipleConnection: 1
+          createByDefault: 1
+        outputPort:
+        - Name: Action
+          Type: RootOut
+          acceptedTypes:
+          - ActionIn
+          - BranchInAction
+          uid:
+          - Node1#0
+          connectedNodes: []
+          allowMutipleConnection: 1
+          createByDefault: 1
+        minimized: 0
+        InstanceCache: 0
+        mRoot:
+          rid: -2
+        ClassName: Combat
+        IntValues: 
+        FloatValues: []
+        StringValues: []
+        BoolValues: 
+        CustomInterface:
+          Elements:
+          - Uid: Element2
+            Label: 
+            ToolTips: 
+            Type: 6
+            Index: 0
+            VisibleBind: 
+            EnumOptions: []
+          - Uid: Element0
+            Label: When the conditions matchs,
+            ToolTips: 
+            Type: 5
+            Index: 0
+            VisibleBind: 
+            EnumOptions: []
+          - Uid: Element1
+            Label: The actions will be performed.
+            ToolTips: 
+            Type: 5
+            Index: 1
+            VisibleBind: 
+            EnumOptions: []
+        Actions:
+        - mType: 0
+          Name: Action
+          Uid: Node1
+          Position: {x: 416, y: 320}
+          NodeIndex: 0
+          inputPort:
+          - Name: Action
+            Type: ActionIn
+            acceptedTypes:
+            - RootOut
+            - BranchOutAction
+            uid:
+            - Node0#0
+            connectedNodes: []
+            allowMutipleConnection: 0
+            createByDefault: 1
+          - Name: 1
+            Type: EntityIn
+            acceptedTypes:
+            - EntityOut
+            uid:
+            - Node2#0
+            connectedNodes: []
+            allowMutipleConnection: 0
+            createByDefault: 1
+          - Name: 2
+            Type: EntityIn
+            acceptedTypes:
+            - EntityOut
+            uid:
+            - Node3#0
+            connectedNodes: []
+            allowMutipleConnection: 0
+            createByDefault: 1
+          - Name: 3
+            Type: CustomVariable
+            acceptedTypes:
+            - Variable
+            uid:
+            - Node4#0
+            connectedNodes: []
+            allowMutipleConnection: 0
+            createByDefault: 1
+          - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
+            Type: ConditionIn
+            acceptedTypes:
+            - ConditionOut
+            uid: []
+            connectedNodes: []
+            allowMutipleConnection: 1
+            createByDefault: 1
+          outputPort: []
+          minimized: 0
+          InstanceCache: 0
+          mRoot:
+            rid: 6846958103146528769
+          ClassName: FormulaImpact
+          IntValues: 00000000
+          FloatValues:
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          - 0
+          StringValues: []
+          BoolValues: 0000
+          CustomInterface:
+            Elements:
+            - Uid: caster
+              Label: "\u65BD\u52A0\u8005"
+              ToolTips: "\u65BD\u52A0\u8005"
+              Type: 8
+              Index: 0
+              VisibleBind: 
+              EnumOptions: []
+            - Uid: target
+              Label: "\u53D7\u672F\u8005"
+              ToolTips: "\u53D7\u672F\u8005"
+              Type: 8
+              Index: 1
+              VisibleBind: 
+              EnumOptions: []
+            - Uid: level
+              Label: "\u6280\u80FD\u7B49\u7EA7"
+              ToolTips: "\u4ECE\u8C03\u7528\u65B9\u4F20\u5165\u6280\u80FD\u7B49\u7EA7\uFF0C\u67E5\u8BE5\u52A8\u4F5C\u7684\u7B49\u7EA7\u8868\u3002"
+              Type: 4
+              Index: 2
+              VisibleBind: 
+              EnumOptions: []
+            - Uid: style
+              Label: "\u547D\u4E2D\u65B9\u5F0F"
+              ToolTips: "\u76F4\u63A5\u7ED3\u7B97\u6309\u5F53\u524D\u8F93\u5165\u6267\u884C\u3002\u300C\u4EA7\u751F\u6295\u5C04\u7269\u300D\u4F7F\u7528\u6240\u9009\u7684\u6295\u5C04\u7269\u914D\u7F6E\uFF0C\u63A5\u89E6\u6709\u6548\u53D7\u51FB\u4F53\u540E\u6267\u884C\u3002"
+              Type: 7
+              Index: 0
+              VisibleBind: 
+              EnumOptions:
+              - "\u76F4\u63A5\u7ED3\u7B97"
+              - "\u4EA7\u751F\u6295\u5C04\u7269"
+            - Uid: range
+              Label: "\u5C04\u7A0B\uFF08\u7C73\uFF0C0 \u4E3A\u4E0D\u9650\uFF09"
+              ToolTips: "\u5C04\u7A0B\uFF08\u7C73\uFF0C0 \u4E3A\u4E0D\u9650\uFF09"
+              Type: 2
+              Index: 0
+              VisibleBind: 
+              EnumOptions: []
+            - Uid: speed
+              Label: "\u98DE\u884C\u901F\u5EA6\uFF08\u7C73/\u79D2\uFF09"
+              ToolTips: "\u98DE\u884C\u901F\u5EA6\uFF08\u7C73/\u79D2\uFF09"
+              Type: 2
+              Index: 1
+              VisibleBind: '!style#0'
+              EnumOptions: []
+            - Uid: arc
+              Label: "\u5F27\u7EBF\u9AD8\u5EA6\uFF08\u7C73\uFF09"
+              ToolTips: "\u5F27\u7EBF\u9AD8\u5EA6\uFF08\u7C73\uFF09"
+              Type: 2
+              Index: 2
+              VisibleBind: '!style#0'
+              EnumOptions: []
+            - Uid: miss
+              Label: "\u8D85\u51FA\u5C04\u7A0B\u65F6\u63D0\u793A"
+              ToolTips: "\u8D85\u51FA\u5C04\u7A0B\u65F6\u63D0\u793A"
+              Type: 0
+              Index: 0
+              VisibleBind: 
+              EnumOptions: []
+            - Uid: weak
+              Label: "\u9996\u6B21\u547D\u4E2D\u65F6\u65BD\u52A0\u6613\u4F24"
+              ToolTips: "\u4EC5\u672C\u6B21\u65BD\u653E\u9996\u6B21\u5224\u5B9A\u6210\u529F\u65F6\u65BD\u52A0\u3002"
+              Type: 0
+              Index: 1
+              VisibleBind: 
+              EnumOptions: []
+            - Uid: percent
+              Label: "\u989D\u5916\u53D7\u4F24\u767E\u5206\u6BD4"
+              ToolTips: "\u989D\u5916\u53D7\u4F24\u767E\u5206\u6BD4"
+              Type: 2
+              Index: 3
+              VisibleBind: weak
+              EnumOptions: []
+            - Uid: duration
+              Label: "\u6613\u4F24\u65F6\u957F\uFF08\u79D2\uFF09"
+              ToolTips: "\u6613\u4F24\u65F6\u957F\uFF08\u79D2\uFF09"
+              Type: 2
+              Index: 4
+              VisibleBind: weak
+              EnumOptions: []
+            - Uid: delay
+              Label: "\u9996\u6BB5\u547D\u4E2D\u540E\u7ED3\u7B97\u5EF6\u8FDF\uFF08\u79D2\uFF09"
+              ToolTips: "\u9996\u6BB5\u5224\u5B9A\u6210\u529F\u540E\u81F3\u8BFB\u53D6\u9632\u5FA1\u5E76\u7ED3\u7B97\u7684\u65F6\u95F4\u3002"
+              Type: 2
+              Index: 5
+              VisibleBind: 
+              EnumOptions: []
+          Type: 0
+          includeInReactionDuration: 0
+          Count: 1
+          WaitTime: 0
+          KeepTime: 0
+          Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 1
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
+          calculation:
+            rid: 6846958103146528770
+          motion:
+            rid: -2
+          selectionRules:
+            rid: -2
+          selectionRuleAsset: {fileID: 0}
+          projectile:
+            rid: -2
+          boneHitbox:
+            rid: -2
+          socketBake:
+            rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
+          projectileSnap: {fileID: 0}
+          requiresProjectileSnap: 0
+          projectileSpeedOverride: 0
+          projectileOverrideMask: 0
+          projectileHitNumber: 0
+          projectileOverrides:
+            rid: -2
+          visualEffect:
+            rid: -2
+          audioBinding:
+            rid: -2
+          prefabBinding:
+            rid: -2
+        Triggers: []
+        ConditionGroups: []
+        Handlers: []
+        Maths: []
+        Variables:
+        - mType: 0
+          Name: Variable
+          Uid: Node4
+          Position: {x: 0, y: 944}
+          NodeIndex: 0
+          inputPort:
+          - Name: Entity
+            Type: EntityIn
+            acceptedTypes:
+            - EntityOut
+            uid: []
+            connectedNodes: []
+            allowMutipleConnection: 0
+            createByDefault: 0
+          outputPort:
+          - Name: Variable
+            Type: Variable
+            acceptedTypes:
+            - Variable
+            - MathIn
+            - CustomVariable
+            - BranchInValue
+            uid:
+            - Node1#3
+            connectedNodes: []
+            allowMutipleConnection: 1
+            createByDefault: 1
+          minimized: 0
+          InstanceCache: 0
+          mRoot:
+            rid: 6846958103146528769
+          Type: 2
+          Constant: 1
+          AttributeKey: Attack
+          VariableUid: skill.level
+          Max: 1
+          passiveSnapshotMode: 0
+        Entities:
+        - mType: 0
+          Name: Entity (Player)
+          Uid: Node2
+          Position: {x: 0, y: 464}
+          NodeIndex: 0
+          inputPort: []
+          outputPort:
+          - Name: Entity
+            Type: EntityOut
+            acceptedTypes:
+            - EntityIn
+            - BranchInEntity
+            uid:
+            - Node1#1
+            connectedNodes: []
+            allowMutipleConnection: 1
+            createByDefault: 1
+          minimized: 0
+          InstanceCache: 0
+          mRoot:
+            rid: 6846958103146528769
+          Type: 1
+          EntityUid: 
+        - mType: 0
+          Name: Entity (Player)
+          Uid: Node3
+          Position: {x: 0, y: 704}
+          NodeIndex: 0
+          inputPort: []
+          outputPort:
+          - Name: Entity
+            Type: EntityOut
+            acceptedTypes:
+            - EntityIn
+            - BranchInEntity
+            uid:
+            - Node1#2
+            connectedNodes: []
+            allowMutipleConnection: 1
+            createByDefault: 1
+          minimized: 0
+          InstanceCache: 0
+          mRoot:
+            rid: 6846958103146528769
+          Type: 2
+          EntityUid: 
+        Notes: []
+        Groups: []
+        Branchs: []
+        ActiveTriggers: []
+    - rid: 6846958103146528770
+      type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        mode: 1
+        nativeGraph: {fileID: 0}
+        nativeParameters: []
+        accuracy: {fileID: 0}
+        damage: {fileID: 0}
+        settlement: {fileID: 0}
+        levels: {fileID: 11400000, guid: 8c9a2ffc244e0e14c9d2f0700f2f3e48, type: 2}
+        logicIndex: 1
+        independentSegment: 1
+        flow: {fileID: 11400000, guid: 781c367b08f24fc438c6dacde52a1ccc, type: 2}
+        disabledStageIds: []
+        segmentPercent:
+        - 100
+        flowSource: 1
+        linkedStageAsset: {fileID: 0}
+        disabledLinkedStageIds: []

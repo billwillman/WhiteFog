@@ -1,0 +1,671 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: "\u78A7\u843D\u9EC4\u6CC9\u624B26150_\u539F\u8868\u7B49\u7EA7"
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: ratio
+      value: 7.15
+    - key: flat
+      value: 0
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26150
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.5
+  - level: 2
+    fields:
+    - key: ratio
+      value: 7.15
+    - key: flat
+      value: 7040
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26150
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.5
+  - level: 3
+    fields:
+    - key: ratio
+      value: 7.15
+    - key: flat
+      value: 14080
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26150
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.5
+  - level: 4
+    fields:
+    - key: ratio
+      value: 7.15
+    - key: flat
+      value: 21120
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26150
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.5
+  - level: 5
+    fields:
+    - key: ratio
+      value: 7.15
+    - key: flat
+      value: 28160
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26150
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.5
+  - level: 6
+    fields:
+    - key: ratio
+      value: 7.507
+    - key: flat
+      value: 35200
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 5
+    - key: source.skillId
+      value: 26151
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 7
+    fields:
+    - key: ratio
+      value: 7.507
+    - key: flat
+      value: 42240
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26151
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 8
+    fields:
+    - key: ratio
+      value: 7.507
+    - key: flat
+      value: 49280
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26151
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 9
+    fields:
+    - key: ratio
+      value: 7.507
+    - key: flat
+      value: 56320
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26151
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 10
+    fields:
+    - key: ratio
+      value: 7.507
+    - key: flat
+      value: 63360
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26151
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 11
+    fields:
+    - key: ratio
+      value: 7.865
+    - key: flat
+      value: 70400
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 12
+    fields:
+    - key: ratio
+      value: 7.865
+    - key: flat
+      value: 77440
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 13
+    fields:
+    - key: ratio
+      value: 7.865
+    - key: flat
+      value: 84480
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 14
+    fields:
+    - key: ratio
+      value: 7.865
+    - key: flat
+      value: 91520
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 15
+    fields:
+    - key: ratio
+      value: 7.865
+    - key: flat
+      value: 98560
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 16
+    fields:
+    - key: ratio
+      value: 8.222
+    - key: flat
+      value: 105600
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 17
+    fields:
+    - key: ratio
+      value: 8.222
+    - key: flat
+      value: 112640
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 18
+    fields:
+    - key: ratio
+      value: 8.222
+    - key: flat
+      value: 119680
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 19
+    fields:
+    - key: ratio
+      value: 8.222
+    - key: flat
+      value: 126720
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 20
+    fields:
+    - key: ratio
+      value: 8.222
+    - key: flat
+      value: 133760
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26152
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 3.7
+  - level: 21
+    fields:
+    - key: ratio
+      value: 8.58
+    - key: flat
+      value: 140800
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 22
+    fields:
+    - key: ratio
+      value: 8.58
+    - key: flat
+      value: 147840
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 23
+    fields:
+    - key: ratio
+      value: 8.58
+    - key: flat
+      value: 154880
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 24
+    fields:
+    - key: ratio
+      value: 8.58
+    - key: flat
+      value: 161920
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 25
+    fields:
+    - key: ratio
+      value: 8.58
+    - key: flat
+      value: 168960
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 26
+    fields:
+    - key: ratio
+      value: 8.937
+    - key: flat
+      value: 176000
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 27
+    fields:
+    - key: ratio
+      value: 8.937
+    - key: flat
+      value: 183040
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 28
+    fields:
+    - key: ratio
+      value: 8.937
+    - key: flat
+      value: 190080
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 29
+    fields:
+    - key: ratio
+      value: 8.937
+    - key: flat
+      value: 197120
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 30
+    fields:
+    - key: ratio
+      value: 8.937
+    - key: flat
+      value: 204160
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26153
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 31
+    fields:
+    - key: ratio
+      value: 9.295
+    - key: flat
+      value: 211200
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 32
+    fields:
+    - key: ratio
+      value: 9.295
+    - key: flat
+      value: 218240
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 33
+    fields:
+    - key: ratio
+      value: 9.295
+    - key: flat
+      value: 225280
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 34
+    fields:
+    - key: ratio
+      value: 9.295
+    - key: flat
+      value: 232320
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 35
+    fields:
+    - key: ratio
+      value: 9.295
+    - key: flat
+      value: 239360
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 36
+    fields:
+    - key: ratio
+      value: 9.652
+    - key: flat
+      value: 246400
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 37
+    fields:
+    - key: ratio
+      value: 9.652
+    - key: flat
+      value: 253440
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 38
+    fields:
+    - key: ratio
+      value: 9.652
+    - key: flat
+      value: 260480
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 39
+    fields:
+    - key: ratio
+      value: 9.652
+    - key: flat
+      value: 267520
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 40
+    fields:
+    - key: ratio
+      value: 9.652
+    - key: flat
+      value: 274560
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 26154
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4
+  - level: 41
+    fields:
+    - key: ratio
+      value: 10.01
+    - key: flat
+      value: 281600
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 26155
+    - key: source.tableId
+      value: 6150
+    - key: poisonBonus
+      value: 4

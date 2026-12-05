@@ -207,6 +207,8 @@ namespace SoftKitty.Tests
             yield return CheckPassiveVariableSlots();
             yield return CheckYiyangzhiAndYanghuo();
             yield return CheckFiveProtagonistSkills();
+            yield return CheckFourPurpleSkills();
+            yield return CheckTwoRedPoisonSkills();
             yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "retire tick hosts");
             foreach (var file in new[] { "Periodic.asset", "BurnFlow.asset", "PassiveFlow.asset" })
                 Check((AssetCacheManager.Instance.FindOrgObjCache(Load<ScriptableObject>(file))?.RefCount ?? 0) == 0, "leaked " + file);
@@ -366,6 +368,236 @@ namespace SoftKitty.Tests
             Object.DestroyImmediate(gate);
             Object.DestroyImmediate(graph);
         }
+
+        private static IEnumerator CheckTwoRedPoisonSkills()
+        {
+            const string root = "Assets/Resources/宗师之上/逻辑资源/";
+            const string poison = "zszs.poison";
+            var cooldown = AssetDatabase.LoadAssetAtPath<SkillCooldownCatalog>(root + "技能/共用/技能冷却配置.asset");
+            var expiration = AssetDatabase.LoadAssetAtPath<PassiveSkillGraph>(root + "被动技能/中毒_结束结算联动.asset");
+            Check(cooldown && expiration, "red poison skill fixtures");
+            var actors = new[] { Actor("friendly", 220), Actor("hostile", 224), Actor("hostile", 226),
+                Actor("hostile", 228), Actor("hostile", 230) };
+            var caster = actors[0].mData;
+            var targets = actors.Skip(1).Select(a => a.mData).ToArray();
+            var casts = new List<GameObject>();
+            var hits = new List<(ulong target, float amount)>();
+            float Health(Entity entity) => entity.GetAttributeFloat("chp");
+            foreach (var actor in actors)
+            {
+                actor.mData.GetAttributeData("hp").SetValue(10000);
+                actor.mData.GetAttributeData("chp").SetValue(10000);
+                actor.mData.GetAttributeData("atk").SetValue(100);
+                actor.mData.GetAttributeData("def").SetValue(0);
+            }
+            actors[2].SetPosition(new Vector3(1.4f, 0, 226), false);
+            actors[3].SetPosition(new Vector3(-1.4f, 0, 228), false);
+            Physics.SyncTransforms();
+
+            void Cast(string name, int id)
+            {
+                var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>($"{root}技能/{name}/{name}.asset");
+                Check(graph && graph.sourceId == id, name + " graph");
+                SkillCooldownService.ModifyCooldown(cooldown, caster, new SkillCooldownModifySettings {
+                    scope = SkillCooldownModifySettings.Scope.SpecificSkill,
+                    mode = SkillCooldownModifySettings.Mode.ResetCooldown,
+                    targetSourceId = id
+                }, 1, default);
+                var go = new GameObject("Poison regression " + name);
+                casts.Add(go);
+                SceneManager.MoveGameObjectToScene(go, battle);
+                var damage = go.AddComponent<CombatDamage>();
+                damage.enabled = false;
+                damage.PhysicsDetection = false;
+                damage.mGraph = graph;
+                damage.Init();
+                damage.SetDynamicValue("skill.level", 1);
+                var observations = hits;
+                var roster = SkillCastTargets.Resolve(graph, caster, targets[0], targets.Skip(1).ToArray());
+                Check(SkillCooldownService.TryCast(cooldown, damage, roster,
+                    (_, target, amount, _) => observations.Add((target.RuntimeId, amount))), "cast " + name);
+            }
+
+            try
+            {
+                Equip(actors[0], expiration);
+                Cast("青冥九针", 26130);
+                yield return Wait(() => targets.Take(3).All(target => target.GetOverTimeEffectLayer(poison) == 1),
+                    "青冥九针 applies poison to the selected targets");
+                yield return Seconds(.85f);
+                Check(hits.Count == 3 && hits.All(hit => Near(hit.amount, 585)),
+                    "青冥九针 barrage settles only the first wave");
+                foreach (var target in targets.Take(3))
+                    Check(Near(Health(target), 9415) && target.GetOverTimeEffectLayer(poison) == 1,
+                        "青冥九针 settles 585 and applies one poison layer");
+                Check(Near(Health(targets[3]), 10000) && targets[3].GetOverTimeEffectLayer(poison) == 0,
+                    "青冥九针 excludes the fourth target");
+
+                caster.GetAttributeData("atk").SetValue(250);
+                for (int tick = 1; tick <= 5; tick++)
+                {
+                    foreach (var target in targets.Take(3)) target.UpdateOverTimeEffect(1f);
+                    yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(),
+                        "青冥九针 poison damage settles");
+                    float expected = 9415 - 40 * tick - (tick == 5 ? 160 : 0);
+                    foreach (var target in targets.Take(3))
+                        Check(Near(Health(target), expected) && target.GetOverTimeEffectLayer(poison) == (tick < 5 ? 1 : 0),
+                            $"青冥九针 tick {tick} snapshot, expected HP {expected}, actual {Health(target)}");
+                }
+
+                caster.GetAttributeData("atk").SetValue(100);
+                foreach (var target in targets) target.GetAttributeData("chp").SetValue(10000);
+                hits = new List<(ulong target, float amount)>();
+                Cast("碧落黄泉手", 26150);
+                yield return Wait(() => targets[0].GetOverTimeEffectLayer(poison) == 1, "碧落黄泉手 clean target poison");
+                yield return Seconds(.55f);
+                Check(hits.Count == 1 && Near(hits[0].amount, 715) && Near(Health(targets[0]), 9285),
+                    $"碧落黄泉手 clean target expected 715, actual {10000 - Health(targets[0])}, segments {hits.Count}");
+
+                hits = new List<(ulong target, float amount)>();
+                Cast("碧落黄泉手", 26150);
+                yield return Wait(() => hits.Count >= 2, "碧落黄泉手 existing poison bonus");
+                Check(hits.Count == 2 && Near(hits[0].amount, 715) && Near(hits[1].amount, 350) &&
+                    Near(Health(targets[0]), 8220) && targets[0].GetOverTimeEffectLayer(poison) == 1,
+                    $"碧落黄泉手 existing poison expected a 350 bonus and one layer, actual HP {Health(targets[0])}");
+                Check(targets.Skip(1).All(target => Near(Health(target), 10000) && target.GetOverTimeEffectLayer(poison) == 0),
+                    "碧落黄泉手 affects only the primary target at Lv.1");
+            }
+            finally
+            {
+                PassiveSkillRunner.ClearEquipped(caster.RuntimeId);
+                foreach (var cast in casts) if (cast) Object.DestroyImmediate(cast);
+                foreach (var actor in actors) if (actor) Object.DestroyImmediate(actor.gameObject);
+            }
+        }
+
+
+        private static IEnumerator CheckFourPurpleSkills()
+        {
+            const string root = "Assets/Resources/宗师之上/逻辑资源/";
+            const string magmaUid = "zszs.rongyan";
+            const string formationUid = "zszs.tiangang";
+            var catalog = AssetDatabase.LoadAssetAtPath<SkillCooldownCatalog>(root + "技能/共用/技能冷却配置.asset");
+            var passive = AssetDatabase.LoadAssetAtPath<PassiveSkillGraph>(root + "被动技能/九宫八卦掌_吸血联动.asset");
+            Check(catalog && passive, "four purple skill fixtures");
+            var actors = new[] { Actor("friendly", 180), Actor("hostile", 184), Actor("hostile", 186),
+                Actor("hostile", 188), Actor("hostile", 190) };
+            var caster = actors[0].mData;
+            var targets = actors.Skip(1).Select(a => a.mData).ToArray();
+            var casts = new List<GameObject>();
+            var hits = new List<(ulong target, float amount)>();
+            float Health(Entity entity) => entity.GetAttributeFloat("chp");
+            foreach (var actor in actors)
+            {
+                actor.mData.GetAttributeData("hp").SetValue(10000);
+                actor.mData.GetAttributeData("chp").SetValue(10000);
+                actor.mData.GetAttributeData("atk").SetValue(100);
+                actor.mData.GetAttributeData("def").SetValue(0);
+            }
+            actors[2].SetPosition(new Vector3(1.4f, 0, 186), false);
+            actors[3].SetPosition(new Vector3(-1.4f, 0, 188), false);
+            Physics.SyncTransforms();
+
+            void ResetHealth()
+            {
+                caster.GetAttributeData("chp").SetValue(1000);
+                foreach (var target in targets) target.GetAttributeData("chp").SetValue(10000);
+                hits = new List<(ulong target, float amount)>();
+            }
+
+            void Cast(string name, int id, int level = 1)
+            {
+                var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>($"{root}技能/{name}/{name}.asset");
+                Check(graph && graph.sourceId == id, name + " graph");
+                SkillCooldownService.ModifyCooldown(catalog, caster, new SkillCooldownModifySettings {
+                    scope = SkillCooldownModifySettings.Scope.SpecificSkill,
+                    mode = SkillCooldownModifySettings.Mode.ResetCooldown,
+                    targetSourceId = id
+                }, 1, default);
+                var go = new GameObject("Four purple regression " + name);
+                casts.Add(go);
+                SceneManager.MoveGameObjectToScene(go, battle);
+                var damage = go.AddComponent<CombatDamage>();
+                damage.enabled = false;
+                damage.PhysicsDetection = false;
+                damage.mGraph = graph;
+                damage.Init();
+                damage.SetDynamicValue("skill.level", level);
+                var observations = hits;
+                var roster = SkillCastTargets.Resolve(graph, caster, targets[0], targets.Skip(1).ToArray());
+                Check(SkillCooldownService.TryCast(catalog, damage, roster,
+                    (_, target, amount, _) => observations.Add((target.RuntimeId, amount))), "cast " + name);
+            }
+
+            void ExpectTargets(int count, float expectedLoss, string label)
+            {
+                for (int i = 0; i < targets.Length; i++)
+                    Check(Near(10000 - Health(targets[i]), i < count ? expectedLoss : 0),
+                        $"{label} target {i} HP lost {10000 - Health(targets[i])}");
+            }
+
+            try
+            {
+                Equip(actors[0], passive);
+                ResetHealth();
+                Cast("裂地神拳", 24030);
+                yield return Wait(() => targets[1].GetOverTimeEffect(magmaUid) != null, "裂地神拳 two contacts and magma");
+                ExpectTargets(2, 300, "裂地神拳 impact");
+                Check(Near(Health(caster), 1000), "九宫八卦掌 passive ignores other source skills");
+                caster.GetAttributeData("atk").SetValue(200);
+                foreach (var target in targets.Take(2)) target.UpdateOverTimeEffect(1f);
+                yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "裂地神拳 first magma tick");
+                ExpectTargets(2, 350, "裂地神拳 first snapshot tick");
+                foreach (var target in targets.Take(2)) target.UpdateOverTimeEffect(1f);
+                yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "裂地神拳 second magma tick");
+                Check(targets.All(target => target.GetOverTimeEffect(magmaUid) == null), "熔岩 expires after two ticks");
+                ExpectTargets(2, 400, "裂地神拳 total snapshot ticks");
+                caster.GetAttributeData("atk").SetValue(100);
+                foreach (var target in targets) target.RemoveOverTimeEffect(magmaUid);
+
+                ResetHealth();
+                Cast("九宫八卦掌", 24070);
+                yield return Wait(() => hits.Count == 6, "九宫八卦掌 six contacts");
+                ExpectTargets(3, 270, "九宫八卦掌");
+                float baseHeal = Health(caster) - 1000;
+                Check(Near(baseHeal, .08f * 3 * 270), $"九宫八卦掌 base heal {baseHeal}");
+
+                ResetHealth();
+                Cast("天罡北斗阵", 24050);
+                yield return Wait(() => caster.GetOverTimeEffect(formationUid) != null, "天罡 Lv.1 applied");
+                var marker = caster.GetOverTimeEffect(formationUid);
+                Check(marker != null && Near(marker.timer, 2), "天罡 Lv.1 duration");
+                yield return Wait(() => hits.Count == 3, "天罡北斗阵 three hits");
+                ExpectTargets(3, 270, "天罡北斗阵");
+                Check(Near(Health(caster), 1000), "formation damage does not lifesteal");
+                ResetHealth();
+                Cast("九宫八卦掌", 24070);
+                yield return Wait(() => hits.Count == 6, "九宫八卦掌 six contacts during 天罡");
+                ExpectTargets(3, 270, "九宫八卦掌 with 天罡");
+                Check(Near(Health(caster) - 1000, 2 * baseHeal), "天罡 doubles actual health-loss healing");
+
+                ResetHealth();
+                Cast("天罡北斗阵", 24050, 6);
+                yield return Wait(() => Near(caster.GetOverTimeEffect(formationUid)?.timer ?? 0, 3), "天罡 Lv.6 refreshed");
+                marker = caster.GetOverTimeEffect(formationUid);
+                Check(marker != null && Near(marker.timer, 3), "天罡 Lv.6 duration");
+                yield return Wait(() => hits.Count == 3, "天罡北斗阵 Lv.6");
+                ResetHealth();
+                Cast("震天铁掌", 24060);
+                yield return Wait(() => hits.Count == 6, "震天铁掌 two waves plus extra segments");
+                ExpectTargets(2, 370, "震天铁掌");
+                foreach (var target in targets.Take(2))
+                    Check(hits.Where(hit => hit.target == target.RuntimeId).Select(hit => hit.amount).OrderBy(amount => amount)
+                        .Zip(new[] { 70f, 150f, 150f }, Near).All(equal => equal), "震天铁掌 damage segment shares");
+            }
+            finally
+            {
+                PassiveSkillRunner.ClearEquipped(caster.RuntimeId);
+                foreach (var cast in casts) if (cast) Object.DestroyImmediate(cast);
+                foreach (var actor in actors) if (actor) Object.DestroyImmediate(actor.gameObject);
+            }
+        }
+
 
         private static IEnumerator CheckFiveProtagonistSkills()
         {

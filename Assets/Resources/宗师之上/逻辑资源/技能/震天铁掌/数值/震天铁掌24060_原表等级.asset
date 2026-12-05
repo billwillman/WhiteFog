@@ -1,0 +1,239 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: ratio
+      value: 3
+    - key: flat
+      value: 0
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 24060
+    - key: source.tableId
+      value: 4060
+  - level: 2
+    fields:
+    - key: ratio
+      value: 3
+    - key: flat
+      value: 400
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 24060
+    - key: source.tableId
+      value: 4060
+  - level: 3
+    fields:
+    - key: ratio
+      value: 3
+    - key: flat
+      value: 800
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 24060
+    - key: source.tableId
+      value: 4060
+  - level: 4
+    fields:
+    - key: ratio
+      value: 3
+    - key: flat
+      value: 1200
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 24060
+    - key: source.tableId
+      value: 4060
+  - level: 5
+    fields:
+    - key: ratio
+      value: 3
+    - key: flat
+      value: 1600
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 24060
+    - key: source.tableId
+      value: 4060
+  - level: 6
+    fields:
+    - key: ratio
+      value: 3.15
+    - key: flat
+      value: 2000
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 5
+    - key: source.skillId
+      value: 24061
+    - key: source.tableId
+      value: 4060
+  - level: 7
+    fields:
+    - key: ratio
+      value: 3.15
+    - key: flat
+      value: 2400
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 24061
+    - key: source.tableId
+      value: 4060
+  - level: 8
+    fields:
+    - key: ratio
+      value: 3.15
+    - key: flat
+      value: 2800
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 24061
+    - key: source.tableId
+      value: 4060
+  - level: 9
+    fields:
+    - key: ratio
+      value: 3.15
+    - key: flat
+      value: 3200
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 24061
+    - key: source.tableId
+      value: 4060
+  - level: 10
+    fields:
+    - key: ratio
+      value: 3.15
+    - key: flat
+      value: 3600
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 24061
+    - key: source.tableId
+      value: 4060
+  - level: 11
+    fields:
+    - key: ratio
+      value: 3.3
+    - key: flat
+      value: 4000
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 24062
+    - key: source.tableId
+      value: 4060
+  - level: 12
+    fields:
+    - key: ratio
+      value: 3.3
+    - key: flat
+      value: 4400
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 24062
+    - key: source.tableId
+      value: 4060
+  - level: 13
+    fields:
+    - key: ratio
+      value: 3.3
+    - key: flat
+      value: 4800
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 24062
+    - key: source.tableId
+      value: 4060
+  - level: 14
+    fields:
+    - key: ratio
+      value: 3.3
+    - key: flat
+      value: 5200
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 24062
+    - key: source.tableId
+      value: 4060
+  - level: 15
+    fields:
+    - key: ratio
+      value: 3.3
+    - key: flat
+      value: 5600
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 24062
+    - key: source.tableId
+      value: 4060
+  - level: 16
+    fields:
+    - key: ratio
+      value: 3.6
+    - key: flat
+      value: 6000
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 24063
+    - key: source.tableId
+      value: 4060

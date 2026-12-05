@@ -192,6 +192,41 @@ MonoBehaviour:
     baseSeconds: 11
     tags:
     - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 24030
+    baseSeconds: 9
+    tags:
+    - kungfu.active
+    - quality.purple
+    - school.shaolin
+  - graph: {fileID: 0}
+    sourceId: 24050
+    baseSeconds: 9
+    tags:
+    - kungfu.active
+    - quality.purple
+  - graph: {fileID: 0}
+    sourceId: 24060
+    baseSeconds: 9
+    tags:
+    - kungfu.active
+    - quality.purple
+  - graph: {fileID: 0}
+    sourceId: 24070
+    baseSeconds: 9
+    tags:
+    - kungfu.active
+    - quality.purple
+  - graph: {fileID: 0}
+    sourceId: 26130
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 26150
+    baseSeconds: 11
+    tags:
+    - kungfu.active
   eventRules:
   - emitterGraph: {fileID: 0}
     emitterSourceId: 24120

@@ -1,0 +1,150 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: material_0
+  m_Shader: {fileID: 4800000, guid: 9eecc7617763451ebff0b477fcb16ab5, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords:
+  - _BUFFRIMLIGHT_ON
+  - _ISADDRIMLIGHT_ON
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 2000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: acf0085d62f84ec44b93ba6bddb49372, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ControlMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DissolveTex:
+        m_Texture: {fileID: 2800000, guid: 6b46d1fec40ae5b48b99bcea06a6e6be, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EmissionTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _EnvMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IceColorTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _IceTexNoise:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RampLight:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Alpahtest: 0
+    - _BuffRimLightCutoff: 0
+    - _BuffRimLightHeight: 0
+    - _BuffRimLightNoiseSpeed: 0.5
+    - _BuffRimLightNoiseTill: 10
+    - _BuffRimLightOffset: -0.01
+    - _BuffRimLightScanOffset: 0
+    - _BuffRimLightSpeed: 1
+    - _BuffRimLightTex: 0
+    - _Cull: 2
+    - _CullMode: 2
+    - _Cutoff: 0.5
+    - _DepthBias: 0
+    - _DissolveAmount: -0.1
+    - _DissolveEdge: 0.05
+    - _DissolveFlow: 1
+    - _DissolveSpread: 0.2
+    - _DstBlend: 0
+    - _Emission: 0
+    - _EnableDissolve: 0
+    - _EnableIce: 0
+    - _Expose: 1
+    - _HighlightScaler: 0
+    - _HitFresnelPow: 0.25
+    - _IceColorInt: 0.5
+    - _IceControl: 0
+    - _IceFresnelMul: 12
+    - _IceFresnelPow: 1.2
+    - _IsAddRimLight: 1
+    - _IsBuffRimLight: 1
+    - _IsHit: 0
+    - _ObjectScale: 2
+    - _OutlineColorLerp: 0.5
+    - _RenderMode: 1
+    - _RimToonThesHold: 0.397
+    - _RoughnessAdjust: 1
+    - _STilling: 100
+    - _SelfShadow: 1
+    - _Slope_ScaledBias: 4
+    - _SpecSize: 0.453
+    - _SrcBlend: 1
+    - _Swaying: 0
+    - _SwayingAmount: 0.05
+    - _SwayingOffset: 0.3
+    - _SwayingRigidness: 1
+    - _SwayingSpeed: 0.5
+    - _TODInt: 0
+    - _ToonHardness: 10.3
+    - _ToonThesHold: 0.684
+    - _ZTest: 4
+    - _ZWrite: 1
+    - _group7: 1
+    - _normalizeViewNormalXYScale: 30
+    m_Colors:
+    - _AmbientColor: {r: 0, g: 0, b: 0, a: 1}
+    - _BaseColor: {r: 0.49771142, g: 0.5979123, b: 0.6981132, a: 1}
+    - _BuffRimLightColor: {r: 0.16993847, g: 0.32301185, b: 0.38679248, a: 1}
+    - _BuffRimLightFalloff: {r: 0.2, g: 0.21, b: 0.17, a: 0.2}
+    - _DialogueLightColor: {r: 1.5, g: 1.5, b: 1.5, a: 0.2}
+    - _DialogueLightDir: {r: 0, g: 1, b: 0, a: 0}
+    - _DissolveCol: {r: 1, g: 1, b: 0.6, a: 1}
+    - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
+    - _EnvColor: {r: 1, g: 1, b: 1, a: 1}
+    - _HighLightColor: {r: 1, g: 1, b: 1, a: 1}
+    - _HitColor: {r: 1, g: 0, b: 0, a: 1}
+    - _IceCol: {r: 0, g: 0.5, b: 1, a: 1}
+    - _IceCol2: {r: 0, g: 0.08, b: 0.5, a: 1}
+    - _IceNoiseOffset: {r: 0.7, g: 0.7, b: 0, a: 0}
+    - _IcePosition: {r: 0.76, g: -0.3, b: 0, a: 0}
+    - _IceTexColor: {r: 1, g: 1, b: 1, a: 0.7}
+    - _OutlineColor: {r: 0.065300316, g: 0.11900527, b: 0.2264151, a: 1}
+    - _RimLightColor: {r: 1.5058824, g: 3.7960784, b: 5.992157, a: 0.5}
+    - _RimLightDir: {r: 0.79, g: 0.72, b: -0.7, a: 1}
+    - _ShadowColor: {r: 0.81671154, g: 0.93686724, b: 1, a: 1}
+    - _SkinColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []
+--- !u!114 &1344538474019688396
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  version: 7
