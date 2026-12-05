@@ -346,6 +346,9 @@ namespace SoftKitty
                             if (key == "hit.raw" || key == "hit.value") return "上一步伤害";
                             if (key == "hit.total") return "基础伤害";
                             if (key == "hit.share") return "当前段系数";
+                            if (key == SkillDynamicVariables.CastTargetCountKey) return "本次施法选中人数";
+                            if (key == SkillDynamicVariables.SelectedTargetCountKey) return "本次选择目标人数";
+                            if (key == SkillDynamicVariables.CountedTargetCountKey) return "统计目标人数";
                             if (key == null || !key.StartsWith("level.", StringComparison.Ordinal)) return key ?? "〔未指定参数〕";
                             string column = key.Substring("level.".Length);
                             var caption = LevelColumns.FirstOrDefault(c => c.key == column).title;
@@ -410,6 +413,20 @@ namespace SoftKitty
             {
                 using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
                 {
+                    DrawDeclaredVariablePicker(formulaGraph, variable, pickedKey =>
+                    {
+                        Undo.RegisterCompleteObjectUndo(formulaGraph, "选择公式读取变量");
+                        variable.Type = VariableType.DynamicVariable;
+                        variable.VariableUid = pickedKey;
+                        if (formulaGraph is SkillFormula edited) edited.Invalidate();
+                        EditorUtility.SetDirty(formulaGraph);
+                    }, contextNode: variable, clearToConstant: () =>
+                    {
+                        Undo.RegisterCompleteObjectUndo(formulaGraph, "切换公式变量为常量");
+                        variable.Type = VariableType.Constant;
+                        if (formulaGraph is SkillFormula edited) edited.Invalidate();
+                        EditorUtility.SetDirty(formulaGraph);
+                    });
                     float saved = SkillFieldHelp.DelayedFloatField("图内默认值", variable.Constant, "保存到图资产中的数值。常量直接使用该值；动态变量没有收到外部输入时使用该值。");
                     if (saved != variable.Constant)
                     {

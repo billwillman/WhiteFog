@@ -49,6 +49,8 @@ namespace SoftKitty
             var action = AddConfiguredAction(root, heal ? "SkillVital" : key, stage, time, after, output, graph is HitReactionGraph);
             if (heal) action.IntValues[0] = 1;
             if (graph is PassiveSkillGraph passive) ConfigurePassiveAction(passive, action);
+            else if (!(graph is HitReactionGraph) && !HasCastTargetRoster(graph) && action.ClassName is "SelectTarget" or "CountTargets")
+                action.selectionRules = SkillTargetSelection.CreateForHitReaction(AfterProjectileContact(root, action));
             TryAutoBakeSocket(graph, action);
             return action;
         }
@@ -75,7 +77,7 @@ namespace SoftKitty
                 if (!seen.Add(parent)) continue;
                 if (parent is Action a && (SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a) ||
                     a.ClassName == "RedirectProjectile")) return true;
-                if (parent is Branch || parent is Action { ClassName: "SelectTarget" })
+                if (parent is Branch || parent is Action { ClassName: "SelectTarget" or "CountTargets" })
                     foreach (var node in sources[parent.Uid + (parent is Branch ? "#1" : "#0")]) pending.Push(node);
             }
             return false;
@@ -103,6 +105,7 @@ namespace SoftKitty
             switch (key)
             {
                 case "SelectTarget":
+                case "CountTargets":
                     action.selectionRules = SkillTargetSelection.CreateForHitReaction(AfterProjectileContact(root, action));
                     break;
                 case "OriginalSkillVisual":

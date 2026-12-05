@@ -468,93 +468,95 @@ namespace SoftKitty
                     });
                 }
 
-                foreach (BranchType _type in Enum.GetValues(typeof(BranchType)))
+                if (!(graph is SkillFormula))
                 {
-                    evt.menu.AppendAction("创建节点/分支/" + GraphEditorText.Localize(_type.ToString()), (e) =>
+                    foreach (BranchType _type in Enum.GetValues(typeof(BranchType)))
                     {
-                        CreateBranch(e, _type);
+                        evt.menu.AppendAction("创建节点/分支/" + GraphEditorText.Localize(_type.ToString()), (e) =>
+                        {
+                            CreateBranch(e, _type);
+                        });
+                    }
+
+                    if (graph is HitReactionGraph reaction && (evt.target is RootNode || evt.target is GraphView))
+                    {
+                        foreach (string key in graph.ActionClassNames.Where(SkillWorkbench.ReactionOnly))
+                            evt.menu.AppendAction("受击入口添加/" + SkillWorkbench.ReactionActionLabel(key), e =>
+                            {
+                                Undo.RegisterCompleteObjectUndo(graph, "添加受击动作");
+                                SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, 0, isHitReaction: true);
+                                reaction.RefreshAutoDuration();
+                                graph.InvalidateCompiledGraph();
+                                EditorUtility.SetDirty(graph);
+                                MasterGraphWindow.ReloadGraph(graph);
+                            });
+                    }
+                    if (evt.target is NodeBaseEditor parent && SkillWorkbench.CanAddReactionFeedback(graph, parent.baseData))
+                    {
+                        for (int i = 0; i < parent.baseData.outputPort.Count; i++)
+                        {
+                            int port = i;
+                            var setting = parent.baseData.outputPort[i];
+                            if (setting.Type != "RootOut" && setting.Type != "BranchOutAction") continue;
+                            evt.menu.AppendAction("添加受击反馈（触发受击图）/" + setting.Name, e =>
+                            {
+                                Undo.RegisterCompleteObjectUndo(graph, "添加受击反馈");
+                                SkillWorkbench.AddConfiguredAction(graph.RootSet, "TriggerHitReaction", 0, 0f, parent.baseData, port);
+                                graph.InvalidateCompiledGraph();
+                                EditorUtility.SetDirty(graph);
+                                MasterGraphWindow.ReloadGraph(graph);
+                            });
+                        }
+                    }
+                    evt.menu.AppendAction("创建节点/动作", (e) =>
+                    {
+                        Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
+                        Action _data = new Action(graph.RootSet);
+                        _data.Position = _pos;
+                        if (graph is PassiveSkillGraph passive)
+                        {
+                            _data.ClassName = "OverTimeEffect";
+                            _data.ResetInputPortSetting();
+                            SkillWorkbench.InitializePassiveInputs(passive, _data);
+                            graph.RootSet.Actions.Add(_data);
+                            EditorUtility.SetDirty(graph);
+                            MasterGraphWindow.ReloadGraph(graph);
+                        }
+                        else CreateAction(_data);
+                    });
+                    evt.menu.AppendAction("创建节点/条件", (e) =>
+                    {
+                        Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
+                        Handler _data = new Handler(graph.RootSet);
+                        if (graph is HitReactionGraph) SkillWorkbench.SetReactionHandlerDefault(_data);
+                        _data.Position = _pos;
+                        if (graph is PassiveSkillGraph passive)
+                        {
+                            _data.ResetInputPortSetting();
+                            SkillWorkbench.InitializePassiveInputs(passive, _data);
+                            graph.RootSet.Handlers.Add(_data);
+                            EditorUtility.SetDirty(graph);
+                            MasterGraphWindow.ReloadGraph(graph);
+                        }
+                        else CreateHandler(_data);
+
+                    });
+                    evt.menu.AppendAction("创建节点/条件组", (e) =>
+                    {
+                        Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
+                        ConditionGroup _data = new ConditionGroup(graph.RootSet);
+                        _data.Position = _pos;
+                        CreateConditionGroup(_data);
+                    });
+                    evt.menu.AppendAction("创建节点/触发器", (e) =>
+                    {
+                        Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
+                        Trigger _data = new Trigger(graph.RootSet);
+                        _data.Position = _pos;
+                        CreateTrigger(_data);
+
                     });
                 }
-
-
-                if (graph is HitReactionGraph reaction && (evt.target is RootNode || evt.target is GraphView))
-                {
-                    foreach (string key in graph.ActionClassNames.Where(SkillWorkbench.ReactionOnly))
-                        evt.menu.AppendAction("受击入口添加/" + SkillWorkbench.ReactionActionLabel(key), e =>
-                        {
-                            Undo.RegisterCompleteObjectUndo(graph, "添加受击动作");
-                            SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, 0, isHitReaction: true);
-                            reaction.RefreshAutoDuration();
-                            graph.InvalidateCompiledGraph();
-                            EditorUtility.SetDirty(graph);
-                            MasterGraphWindow.ReloadGraph(graph);
-                        });
-                }
-                if (evt.target is NodeBaseEditor parent && SkillWorkbench.CanAddReactionFeedback(graph, parent.baseData))
-                {
-                    for (int i = 0; i < parent.baseData.outputPort.Count; i++)
-                    {
-                        int port = i;
-                        var setting = parent.baseData.outputPort[i];
-                        if (setting.Type != "RootOut" && setting.Type != "BranchOutAction") continue;
-                        evt.menu.AppendAction("添加受击反馈（触发受击图）/" + setting.Name, e =>
-                        {
-                            Undo.RegisterCompleteObjectUndo(graph, "添加受击反馈");
-                            SkillWorkbench.AddConfiguredAction(graph.RootSet, "TriggerHitReaction", 0, 0f, parent.baseData, port);
-                            graph.InvalidateCompiledGraph();
-                            EditorUtility.SetDirty(graph);
-                            MasterGraphWindow.ReloadGraph(graph);
-                        });
-                    }
-                }
-                evt.menu.AppendAction("创建节点/动作", (e) =>
-                {
-                    Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
-                    Action _data = new Action(graph.RootSet);
-                    _data.Position = _pos;
-                    if (graph is PassiveSkillGraph passive)
-                    {
-                        _data.ClassName = "OverTimeEffect";
-                        _data.ResetInputPortSetting();
-                        SkillWorkbench.InitializePassiveInputs(passive, _data);
-                        graph.RootSet.Actions.Add(_data);
-                        EditorUtility.SetDirty(graph);
-                        MasterGraphWindow.ReloadGraph(graph);
-                    }
-                    else CreateAction(_data);
-                });
-                evt.menu.AppendAction("创建节点/条件", (e) =>
-                {
-                    Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
-                    Handler _data = new Handler(graph.RootSet);
-                    if (graph is HitReactionGraph) SkillWorkbench.SetReactionHandlerDefault(_data);
-                    _data.Position = _pos;
-                    if (graph is PassiveSkillGraph passive)
-                    {
-                        _data.ResetInputPortSetting();
-                        SkillWorkbench.InitializePassiveInputs(passive, _data);
-                        graph.RootSet.Handlers.Add(_data);
-                        EditorUtility.SetDirty(graph);
-                        MasterGraphWindow.ReloadGraph(graph);
-                    }
-                    else CreateHandler(_data);
-
-                });
-                evt.menu.AppendAction("创建节点/条件组", (e) =>
-                {
-                    Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
-                    ConditionGroup _data = new ConditionGroup(graph.RootSet);
-                    _data.Position = _pos;
-                    CreateConditionGroup(_data);
-                });
-                evt.menu.AppendAction("创建节点/触发器", (e) =>
-                {
-                    Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
-                    Trigger _data = new Trigger(graph.RootSet);
-                    _data.Position = _pos;
-                    CreateTrigger(_data);
-
-                });
 
                 if (evt.target is Node || evt.target is CustomStickyNote)
                 {

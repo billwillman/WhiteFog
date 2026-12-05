@@ -311,7 +311,7 @@ namespace SoftKitty
             }
             LockPassiveImpact(action);
             action.passiveSnapshotMode = PassiveSkillGraph.DefaultActionSnapshotMode(graph.entry, action.ClassName);
-            if (action.ClassName == "SelectTarget") action.selectionRules = SkillTargetSelection.CreateForHitReaction(false);
+            if (action.ClassName is "SelectTarget" or "CountTargets") action.selectionRules = SkillTargetSelection.CreateForHitReaction(false);
             if (action.ClassName == "FormulaImpact")
             {
                 action.calculation ??= new SkillCalculation { mode = SkillCalculation.Mode.SharedFlow, flow = GameSkillPaths.Current?.defaultDamageFlow };
@@ -371,7 +371,9 @@ namespace SoftKitty
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
                     EditorGUILayout.LabelField(node is Branch ? p == 0 ? "成立时" : "否则" :
-                        action.ClassName == "SelectTarget" ? "找到目标时 / 每个选中目标" : HitEventName(action), EditorStyles.miniBoldLabel);
+                        action.ClassName == "SelectTarget" ? "找到目标时 / 每个选中目标" :
+                        action.ClassName == "CountTargets" ? "统计完成后（写入 target.count，执行一次）" :
+                        HitEventName(action), EditorStyles.miniBoldLabel);
                     DrawPassiveChildren(node, p, visited, path);
                     if (reachable && GUILayout.Button("添加子动作")) PassiveActionMenu(node, p);
                 }
@@ -387,6 +389,8 @@ namespace SoftKitty
                 PassiveTargetLabel(passiveGraph.entry) : PassiveRole(e.Type.ToString()));
             var values = root.Variables.Where(v => inputs.Contains(v.Uid + "#0")).Select(v => v.Type == VariableType.DynamicVariable ? v.VariableUid : v.Constant.ToString("0.##"));
             string detail = action.ClassName switch {
+                "SelectTarget" => action.EffectiveSelection != null ? $"最多 {action.EffectiveSelection.Limit} 人" : null,
+                "CountTargets" => action.EffectiveSelection != null ? $"上限 {action.EffectiveSelection.Limit} 人 → target.count" : null,
                 "OverTimeEffect" => BoundBuffId(action) is VariableClass buffId && buffId.Type == VariableType.Constant
                     ? GameManager.OverTimeEffectData?.overTimeEffects.Find(b => b.uid == GameManager.OverTimeEffectData.GetStringKey((int)buffId.Constant))?.name ?? "待绑定状态" : null,
                 "SetUnitTag" => GameplayTagEditor.Label(action.StringValues.FirstOrDefault()),

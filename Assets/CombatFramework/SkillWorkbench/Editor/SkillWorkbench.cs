@@ -581,16 +581,17 @@ namespace SoftKitty
         }
 
         internal static bool IsHitSource(NodeBase source, GraphObject skill) => source is Action action &&
-            (action.ClassName == "HitKnockback" && action.knockback?.enableWallCheck == true || action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
+            (action.ClassName == "HitKnockback" && action.knockback?.enableWallCheck == true || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
              OriginalSkillVisualAction.EffectFor(action, skill as OriginalSkillGraph)?.triggerHit == true);
 
         internal static string HitSourceLabel(Action action) =>
-            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "HitKnockback" || action.ClassName == "BoneHitbox" || action.ClassName == "SelectTarget" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
+            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "HitKnockback" || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
                 SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) ? "投射物" : "轨道特效") + " " + action.Uid;
 
         internal static string HitEventName(Action source)
         {
             if (source.ClassName == "HitKnockback") return "撞墙触发";
+            if (source.ClassName == "CountTargets") return "统计完成后";
             if (source.ClassName == "SelectTarget") return source.EffectiveSelection?.Limit > 1 ? "每个选中目标" : "找到目标时";
             if (source.ClassName == "BoneHitbox") return "骨骼命中盒碰到受击体时";
             if (source.EmitsSettledHit) return "每段伤害结算成功时";
@@ -775,10 +776,11 @@ namespace SoftKitty
             if (action.ClassName == "OriginalSkillVisual" && SkillPrefabField.TimelineInfo(action, graph, out var vfxName, out var vfxSeconds))
                 return $"　·　{vfxName} · {vfxSeconds:0.00} 秒";
             if (action.ClassName == "FormulaImpact") return "　·　" + CalculationSource(action);
-            if (action.ClassName == "SelectTarget" && action.EffectiveSelection != null)
+            if (action.ClassName is "SelectTarget" or "CountTargets" && action.EffectiveSelection != null)
             {
                 var rules = action.EffectiveSelection;
-                return "　·　最多 " + rules.Limit + " 个目标　·　AND 条件 " + rules.filters.Count + " 项　" + string.Join(" → ", rules.priorities.Select(p => p?.Label));
+                string head = action.ClassName == "CountTargets" ? "统计上限 " + rules.Limit + " 人 → target.count" : "最多 " + rules.Limit + " 个目标";
+                return "　·　" + head + "　·　AND 条件 " + rules.filters.Count + " 项　" + string.Join(" → ", rules.priorities.Select(p => p?.Label));
             }
             if (action.ClassName == "RedirectProjectile")
             {
@@ -985,7 +987,7 @@ namespace SoftKitty
                         if (handler.ClassName == "TagCompare")
                             EditorGUILayout.HelpBox("两名实体须在相同标签序号填写阵营值。同值表示同阵营，异值表示不同阵营。", MessageType.None);
                         DrawEntityInputs(handler, 0, context ?? owner);
-                        DrawFields(handler, 0);
+                        DrawFields(handler, 0, context ?? owner);
                         if (graph is PassiveSkillGraph) DrawPassiveHandler(graph, handler, Change);
                         DrawHandlerOutput(handler);
                     }
@@ -1139,11 +1141,12 @@ namespace SoftKitty
                 { selection = source.Uid; Repaint(); }
             }
             bool afterSelection = sources.OfType<Action>().Any(p => p.ClassName == "SelectTarget");
-            if (action.ClassName == "SelectTarget") DrawTargetSelection(action);
+            bool afterCount = sources.OfType<Action>().Any(p => p.ClassName == "CountTargets");
+            if (action.ClassName is "SelectTarget" or "CountTargets") DrawTargetSelection(action);
             if (action.ClassName == "BoneHitbox") DrawBoneHitbox(action);
             if (launch) DrawProjectile(action);
             DrawActionConditions(action);
-            Edit(afterSelection ? "选定后延迟（秒）" : afterHit ? "命中后延迟（秒）" : "开始时间（秒）", action.WaitTime, x => action.WaitTime = x,
+            Edit(afterSelection ? "选定后延迟（秒）" : afterCount ? "统计后延迟（秒）" : afterHit ? "命中后延迟（秒）" : "开始时间（秒）", action.WaitTime, x => action.WaitTime = x,
                 afterHit ? "从上游确认命中开始计时。填 0 会在命中后立即执行本动作；填 0.2 会在命中后再等 0.2 秒。" : "从上游触发这个动作起，等待多少秒开始执行。直接连到技能根节点时，从施法开始计时。例如填 1.003，轨道特效在施法约 1.003 秒后出现。");
             var mode = (ActionType)SkillFieldHelp.Popup("执行方式", (int)action.Type, Modes, "选择本动作只执行一次、按指定次数重复，或在指定时长内按间隔重复。重复动作每次执行前都会检查自己的前置条件。");
             if (mode != action.Type) Change(() => action.Type = mode);
@@ -1158,7 +1161,7 @@ namespace SoftKitty
             bool reactionAnimation = graph is HitReactionGraph && action.ClassName == "Animation";
             if (reactionAnimation) DrawReactionAnimationSource(action);
             if (graph is PassiveSkillGraph) DrawPassiveActionOptions(action);
-            DrawFields(action, 1);
+            DrawFields(action, 1, action);
             if (SkillMotion.UsesBinding(action)) DrawMotion(action, graph, !reactionAnimation);
             else if (!launch && action.ClassName == "OriginalSkillVisual") DrawVisualAction(action);
             else if ((action.ClassName == "SkillImpact" || action.ClassName == "FormulaImpact") &&
@@ -1214,7 +1217,7 @@ namespace SoftKitty
             }
         }
 
-        private void DrawFields(CustomNode action, int offset)
+        private void DrawFields(CustomNode action, int offset, NodeBase owner = null)
         {
             foreach (var field in action.CustomInterface.Elements)
             {
@@ -1237,7 +1240,7 @@ namespace SoftKitty
                     case NodeInterfaceElementType.Input_Float:
                         if (action is Action stateAction && stateAction.ClassName == "OverTimeEffect" &&
                             i + offset == 2 && DrawBuffChoice(stateAction)) break;
-                        DrawBinding(action, i + offset, label, help);
+                        DrawBinding(action, i + offset, label, help, owner);
                         break;
                     case NodeInterfaceElementType.String_Variable:
                         if (action.ClassName == "PlaySound" && field.Uid == "path" && action is Action soundAction)
@@ -1379,7 +1382,7 @@ namespace SoftKitty
                 {
                     variable.Type = VariableType.DynamicVariable;
                     variable.VariableUid = key;
-                }));
+                }), contextNode: owner ?? a, clearToConstant: () => Change(() => variable.Type = VariableType.Constant));
                 string sourceLabel = variable.Type == VariableType.DynamicVariable ? " · " + variable.VariableUid + " 默认值"
                     : a.ClassName == "SkillImpact" && index == 3 ? " · 常量" : "";
                 float num = SkillFieldHelp.DelayedFloatField(label + sourceLabel, variable.Constant, help);

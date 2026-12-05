@@ -141,6 +141,16 @@ namespace SoftKitty
         internal List<TargetCandidate> PickMany(GraphRuntimeState state) =>
             PickMany(state.RootState.GetInvolvedEntity("Dealer"), state.orderedTargets, state.RootState.GetInvolvedEntity("Target"), state, Limit);
 
+        internal int CountMatches(GraphRuntimeState state)
+        {
+            var matches = PickMany(state);
+            int count = 0;
+            for (int i = 0; i < matches.Count; i++)
+                if (matches[i].Actor && matches[i].Actor.isActiveAndEnabled && matches[i].Actor.mData != null)
+                    count++;
+            return count;
+        }
+
         internal List<Entity> PickForCast(Entity dealer, IReadOnlyList<Entity> roster, int limit)
         {
             return PickMany(dealer, roster, null, default, limit).ConvertAll(candidate => candidate.Actor.mData);

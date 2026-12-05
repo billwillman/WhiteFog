@@ -228,7 +228,8 @@ namespace SoftKitty
                 currentRootInstance = runtimeInitializedGraph[_graph];
                 needsHost = currentRootInstance.Actions.Exists(action => action != null &&
                     (action.WaitTime > 0f || action.Type != ActionType.Only_Once ||
-                     action.ClassName == "FormulaImpact" || action.ClassName == "SkillImpact" || action.ClassName == "SelectTarget"));
+                     action.ClassName == "FormulaImpact" || action.ClassName == "SkillImpact" ||
+                     action.ClassName == "SelectTarget" || action.ClassName == "CountTargets"));
                 mRuntime = new GraphRuntimeState();
                 currentRootInstance.InitRuntimeState(ref mRuntime);
                 mRuntime.RootState.instanceUid = mSetting.uid;

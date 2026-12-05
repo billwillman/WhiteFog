@@ -194,16 +194,37 @@ namespace SoftKitty
             return release;
         }
 
-        internal GraphRuntimeState ForSelectedTarget(Entity target, string nodeUid, int encounterOrder)
+        internal GraphRuntimeState ForSelectedTarget(Entity target, string nodeUid, int encounterOrder, int selectedCount = 1)
         {
             var branch = this;
             branch.selectedTarget = target;
             branch.releaseKey = EventKey.With("select").With(nodeUid).With(target.CombatRandomId).With((uint)encounterOrder);
             branch.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic);
-            branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic);
+            branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic)
+            {
+                [SkillDynamicVariables.SelectedTargetCountKey] = Mathf.Max(0, selectedCount)
+            };
             branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
             branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
             for (int i = 0; i < branch.NodeStates.Length; i++) branch.NodeStates[i].lastHash = ~Hash;
+            return branch;
+        }
+
+        internal GraphRuntimeState ForCountedTargets(string nodeUid, int countedTargets)
+        {
+            var branch = this;
+            branch.releaseKey = EventKey.With("countTargets").With(nodeUid).With((uint)Mathf.Max(0, countedTargets));
+            branch.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic);
+            branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic)
+            {
+                [SkillDynamicVariables.CountedTargetCountKey] = Mathf.Max(0, countedTargets)
+            };
+            if (HandlerStates != null) branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
+            if (NodeStates != null)
+            {
+                branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
+                for (int i = 0; i < branch.NodeStates.Length; i++) branch.NodeStates[i].lastHash = ~Hash;
+            }
             return branch;
         }
 

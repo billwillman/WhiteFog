@@ -22,6 +22,7 @@ namespace SoftKitty
             state.RootState.RootInstance = go;
             state.RootState.DynamicVariableDic = new Dictionary<string, float>(state.RootState.DynamicVariableDic);
             state.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(state.RootState.InvolvedEntityDic);
+            state.castProjectileHits ??= new HashSet<ulong>();
             state.NodeStates = (NodeRuntimeState[])state.NodeStates.Clone();
             state.HandlerStates = (HandlerRuntimeState[])state.HandlerStates.Clone();
             host.mRuntime = state;

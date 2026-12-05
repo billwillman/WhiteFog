@@ -31,6 +31,7 @@ try {
         if (![IO.Directory]::Exists($to)) { Copy-Tree $from $to }
     }
     foreach ($suite in @(
+        @('TargetCountRegression','^TARGET_COUNT_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
         @('BuffAndPassiveVariableRegression','^BUFF_DYNAMIC_VARIABLES_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
         @('PassiveSkillRegression','^PASSIVE_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
         @('HitReactionRegression','^HIT_REGRESSION PASS assertions=[1-9]\d* leakedRefCounts=0$'),

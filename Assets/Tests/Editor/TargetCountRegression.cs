@@ -1,0 +1,1026 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using SoftKitty.MasterCombatCore;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace SoftKitty.Tests
+{
+    [InitializeOnLoad]
+    public static class TargetCountRegression
+    {
+        private const string Key = "SoftKitty.Tests.TargetCount.";
+        private const string TestBuffUid = "test.target-count.periodic";
+        private static string Folder => SessionState.GetString(Key + "folder", "");
+        private static readonly Stack<IEnumerator> routines = new();
+        private static int assertions;
+        private static int lastFrame;
+        private static double deadline;
+        private static string failure;
+        private static Scene battle;
+        private static string templateUid;
+
+        static TargetCountRegression() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+
+        public static void RunFromCommandLine()
+        {
+            var project = Path.GetDirectoryName(Path.GetFullPath(Application.dataPath));
+            if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate" }.Any(name =>
+                string.Equals(project, Path.GetFullPath(Path.Combine(Path.GetTempPath(), name)), StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidOperationException("请通过 Tests/Run-PassiveSkillRegression.ps1 在隔离镜像中运行。");
+
+            assertions = 0;
+            failure = null;
+            try
+            {
+                string folder = "__TargetCountTest" + Guid.NewGuid().ToString("N");
+                AssetDatabase.CreateFolder("Assets/Resources", folder);
+                SessionState.SetString(Key + "folder", "Assets/Resources/" + folder);
+                RunEditorChecks();
+                PrepareRuntimeFixtures();
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                Check(EditorSceneManager.SaveScene(scene, Folder + "/TargetCountBattle.unity"), "保存测试场景");
+                EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(Folder + "/TargetCountBattle.unity");
+                SessionState.SetInt(Key + "assertions", assertions);
+                SessionState.SetBool(Key + "active", true);
+                EditorApplication.EnterPlaymode();
+            }
+            catch (Exception ex)
+            {
+                Finish(ex.ToString());
+            }
+        }
+
+        private static void OnPlayModeChanged(PlayModeStateChange mode)
+        {
+            if (!SessionState.GetBool(Key + "active", false)) return;
+            if (mode == PlayModeStateChange.EnteredPlayMode)
+            {
+                assertions = SessionState.GetInt(Key + "assertions", 0);
+                failure = null;
+                lastFrame = -1;
+                deadline = EditorApplication.timeSinceStartup + 90;
+                Application.logMessageReceived += OnLog;
+                routines.Clear();
+                routines.Push(RunPlayModeChecks());
+                EditorApplication.update += Step;
+            }
+            else if (mode == PlayModeStateChange.EnteredEditMode)
+            {
+                Finish(SessionState.GetString(Key + "result", ""));
+            }
+        }
+
+        private static void OnLog(string condition, string stackTrace, LogType type)
+        {
+            if (type is LogType.Error or LogType.Exception && string.IsNullOrEmpty(failure))
+                failure = condition + "\n" + stackTrace;
+        }
+
+        private static void Step()
+        {
+            if (Time.frameCount == lastFrame) return;
+            lastFrame = Time.frameCount;
+            try
+            {
+                if (!string.IsNullOrEmpty(failure)) throw new InvalidOperationException(failure);
+                if (EditorApplication.timeSinceStartup > deadline) throw new TimeoutException("TargetCountRegression 超时");
+                while (routines.Count > 0)
+                {
+                    var top = routines.Peek();
+                    if (!top.MoveNext())
+                    {
+                        (routines.Pop() as IDisposable)?.Dispose();
+                        continue;
+                    }
+                    if (top.Current is IEnumerator nested) routines.Push(nested);
+                    else break;
+                }
+                if (routines.Count > 0) return;
+            }
+            catch (Exception ex)
+            {
+                failure = ex.ToString();
+            }
+
+            EditorApplication.update -= Step;
+            Application.logMessageReceived -= OnLog;
+            while (routines.Count > 0) (routines.Pop() as IDisposable)?.Dispose();
+            SessionState.SetInt(Key + "assertions", assertions);
+            SessionState.SetString(Key + "result", failure ?? "");
+            EditorApplication.ExitPlaymode();
+        }
+
+        private static void Finish(string error)
+        {
+            int count = Math.Max(assertions, SessionState.GetInt(Key + "assertions", 0));
+            int leaked = 0;
+            EditorSceneManager.playModeStartScene = null;
+            try
+            {
+                var db = GameManager.OverTimeEffectData;
+                if (db)
+                {
+                    db.overTimeEffects.RemoveAll(e => e != null && e.uid == TestBuffUid);
+                    db.IdManager.idToKey.RemoveAll(k => k != null && k.key == TestBuffUid);
+                    db.GenerateUniqueHash();
+                    EditorUtility.SetDirty(db);
+                }
+                if (!string.IsNullOrEmpty(Folder) && AssetDatabase.IsValidFolder(Folder) && AssetCacheManager.Instance != null)
+                {
+                    foreach (string guid in AssetDatabase.FindAssets("", new[] { Folder }))
+                    {
+                        var asset = AssetDatabase.LoadMainAssetAtPath(AssetDatabase.GUIDToAssetPath(guid));
+                        if (asset) leaked += AssetCacheManager.Instance.FindOrgObjCache(asset)?.RefCount ?? 0;
+                    }
+                }
+                if (Folder.StartsWith("Assets/Resources/__TargetCountTest", StringComparison.Ordinal) &&
+                    AssetDatabase.IsValidFolder(Folder) && !AssetDatabase.DeleteAsset(Folder))
+                    throw new IOException("未能清理测试目录：" + Folder);
+            }
+            catch (Exception cleanup)
+            {
+                error = string.IsNullOrEmpty(error) ? cleanup.ToString() : error + "\n" + cleanup;
+            }
+
+            SessionState.EraseBool(Key + "active");
+            SessionState.EraseString(Key + "result");
+            if (string.IsNullOrEmpty(error) && leaked == 0)
+                Debug.Log($"TARGET_COUNT_REGRESSION PASS assertions={count} leakedRefCounts={leaked}");
+            else
+            {
+                string flat = (error ?? "").Replace("\r", "").Replace("\n", " | ");
+                if (flat.Length > 420) flat = flat.Substring(0, 420);
+                Debug.LogError($"TARGET_COUNT_REGRESSION FAIL leakedRefCounts={leaked} {flat}");
+            }
+            EditorApplication.Exit(string.IsNullOrEmpty(error) && leaked == 0 ? 0 : 1);
+        }
+
+        private static void Check(bool condition, string reason)
+        {
+            if (!condition) throw new InvalidOperationException(reason);
+            assertions++;
+        }
+
+        private static T NewGraph<T>(string name) where T : ScriptableObject
+        {
+            var asset = ScriptableObject.CreateInstance<T>();
+            asset.name = name;
+            if (asset is GraphObject graph) graph.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+            return asset;
+        }
+
+        private static T SaveAsset<T>(T asset, string name) where T : ScriptableObject
+        {
+            string path = Folder + "/" + name + ".asset";
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+
+        private static void WireNodes(NodeBase from, NodeBase to, int inputPort, int outputPort = 0)
+        {
+            from.outputPort[outputPort].uid.Add(to.Uid + "#" + inputPort);
+            to.inputPort[inputPort].uid.Add(from.Uid + "#" + outputPort);
+        }
+
+        private static VariableClass BoundValue(GraphObject graph, CustomNode node, int port) =>
+            graph.RootSet.Variables.Single(v => node.inputPort[port].uid.Contains(v.Uid + "#0"));
+
+        private static SkillFormula CreateDividedConstantFormula(string name, float numerator, string denominatorVarUid, float fallback = 1f)
+        {
+            var formula = NewGraph<SkillFormula>(name);
+            var num = new VariableClass(formula.RootSet) { Type = VariableType.Constant, Constant = numerator };
+            formula.RootSet.Variables.Add(num);
+            var den = new VariableClass(formula.RootSet)
+            {
+                Type = VariableType.DynamicVariable,
+                VariableUid = denominatorVarUid,
+                Constant = fallback
+            };
+            formula.RootSet.Variables.Add(den);
+            var div = new MathClass(formula.RootSet) { Type = MathType.Divide };
+            formula.RootSet.Maths.Add(div);
+            WireNodes(num, div, 0);
+            WireNodes(den, div, 1);
+            formula.outputUid = div.Uid;
+            return SaveAsset(formula, name);
+        }
+
+        private static SkillDamageFlow CreateSimpleFlow(string name, SkillFormula baseFormula)
+        {
+            var flow = NewGraph<SkillDamageFlow>(name);
+            flow.stages.Add(new SkillDamageFlow.Stage
+            {
+                id = "base",
+                label = "基础伤害",
+                kind = SkillDamageFlow.Kind.BaseDamage,
+                formula = baseFormula
+            });
+            flow.stages.Add(new SkillDamageFlow.Stage
+            {
+                id = "apply",
+                label = "扣减生命",
+                kind = SkillDamageFlow.Kind.ApplyHealth
+            });
+            return SaveAsset(flow, name);
+        }
+
+        private static Action AddGraphAction(GraphObject graph, string key, NodeBase after = null, int output = 0)
+        {
+            var action = SkillWorkbench.AddConfiguredAction(graph.RootSet, key, 0, 0f, after, output, graph is HitReactionGraph);
+            if (graph is PassiveSkillGraph passive) SkillWorkbench.ConfigurePassiveAction(passive, action);
+            else if (!(graph is HitReactionGraph) && !SkillWorkbench.HasCastTargetRoster(graph) && action.ClassName is "SelectTarget" or "CountTargets")
+                action.selectionRules = SkillTargetSelection.CreateForHitReaction(SkillWorkbench.AfterProjectileContact(graph.RootSet, action));
+            return action;
+        }
+
+        private static void WireLinearHealthAdd(GraphObject graph, NodeBase parent, int parentOutPort, EntityType targetRole,
+            float baseConst, float perCount, string countVarUid, float varFallback = 0f)
+        {
+            var addHp = SkillWorkbench.AddConfiguredAction(graph.RootSet, "AttributeChange", 0, 0f, parent, parentOutPort, graph is HitReactionGraph);
+            if (graph is PassiveSkillGraph passive) SkillWorkbench.ConfigurePassiveAction(passive, addHp);
+            SkillWorkbench.BindEntityRole(graph.RootSet, addHp, 1, targetRole);
+            addHp.StringValues[0] = "chp";
+            addHp.IntValues[0] = (int)AttributeChangeAction.operations.Add;
+
+            var existingVar = BoundValue(graph, addHp, 2);
+            existingVar.outputPort[0].uid.Remove(addHp.Uid + "#2");
+            addHp.inputPort[2].uid.Clear();
+
+            existingVar.Type = VariableType.Constant;
+            existingVar.Constant = baseConst;
+
+            var countVar = new VariableClass(graph.RootSet)
+            {
+                Type = VariableType.DynamicVariable,
+                VariableUid = countVarUid,
+                Constant = varFallback
+            };
+            graph.RootSet.Variables.Add(countVar);
+            var coeff = new VariableClass(graph.RootSet)
+            {
+                Type = VariableType.Constant,
+                Constant = perCount
+            };
+            graph.RootSet.Variables.Add(coeff);
+            var mul = new MathClass(graph.RootSet) { Type = MathType.Multiply };
+            graph.RootSet.Maths.Add(mul);
+            var sum = new MathClass(graph.RootSet) { Type = MathType.Add };
+            graph.RootSet.Maths.Add(sum);
+            WireNodes(countVar, mul, 0);
+            WireNodes(coeff, mul, 1);
+            WireNodes(existingVar, sum, 0);
+            WireNodes(mul, sum, 1);
+            WireNodes(sum, addHp, 2);
+        }
+
+        private static void RunEditorChecks()
+        {
+            // 1. Reserved keys & native parameter guards.
+            var emptyDefs = new List<SkillDynamicVariableDef>();
+            var emptyTables = Array.Empty<SkillLevelTable>();
+            foreach (string reserved in new[]
+            {
+                SkillDynamicVariables.CastTargetCountKey,
+                SkillDynamicVariables.SelectedTargetCountKey,
+                SkillDynamicVariables.CountedTargetCountKey
+            })
+            {
+                Check(SkillDynamicVariables.IsReservedKey(reserved, false), "未拦截保留键 " + reserved);
+                Check(SkillDynamicVariables.IsReservedKey(reserved, true), "被动未拦截保留键 " + reserved);
+                Check(SkillWorkbench.VariableNameIssue(reserved, emptyDefs, emptyTables) != null, "工作台允许声明保留键 " + reserved);
+                Check(SkillCalculation.IsNativeParameterReserved(reserved), "原生伤害图参数未保护保留键 " + reserved);
+            }
+
+            // 2. Action creation & ActionClassNames convergence across Active, Passive, Buff, HitReaction, and Formula.
+            var active = SaveAsset(NewGraph<GraphObject>("EditorActive"), "EditorActive");
+            var freeActive = SaveAsset(NewGraph<GraphObject>("EditorFreeActive"), "EditorFreeActive");
+            freeActive.castWithoutTarget = true;
+            var passive = SaveAsset(NewGraph<PassiveSkillGraph>("EditorPassive"), "EditorPassive");
+            var reaction = SaveAsset(NewGraph<HitReactionGraph>("EditorReaction"), "EditorReaction");
+            var buffGraph = SaveAsset(NewGraph<GraphObject>("EditorBuffGraph"), "EditorBuffGraph");
+            var formulaOnly = SaveAsset(NewGraph<SkillFormula>("EditorFormulaOnly"), "EditorFormulaOnly");
+
+            var db = GameManager.OverTimeEffectData;
+            Check(db != null, "缺少 OverTimeEffectData");
+            db.overTimeEffects.Add(new OverTimeEffect
+            {
+                uid = TestBuffUid,
+                name = "人数回归状态",
+                duration = 3f,
+                DesignGraph = buffGraph
+            });
+            db.GetId(TestBuffUid);
+
+            foreach (var g in new GraphObject[] { active, freeActive, passive, reaction, buffGraph })
+            {
+                Check(SkillWorkbench.CanCreateTargetCountAction(g, "SelectTarget"), g.name + " 应允许 SelectTarget");
+                Check(SkillWorkbench.CanCreateTargetCountAction(g, "CountTargets"), g.name + " 应允许 CountTargets");
+                MasterGraphWindow.OpenWindow(g);
+                Check(g.ActionClassNames.Contains("SelectTarget") && g.ActionClassNames.Contains("CountTargets"),
+                    g.name + " 节点图动作列表缺少 SelectTarget 或 CountTargets");
+                MasterGraphWindow.CloseIfEditing(g);
+            }
+
+            Check(!SkillWorkbench.CanCreateTargetCountAction(formulaOnly, "SelectTarget") &&
+                  !SkillWorkbench.CanCreateTargetCountAction(formulaOnly, "CountTargets"), "公式图不应允许创建选目标或统计人数动作");
+            MasterGraphWindow.OpenWindow(formulaOnly);
+            Check(formulaOnly.ActionClassNames.Count == 0 && formulaOnly.HandlerClassNames.Count == 0, "公式图不应暴露动作或条件列表");
+            MasterGraphWindow.CloseIfEditing(formulaOnly);
+
+            // 3. Cast roster presence & rule defaults across all 4 graph types + castWithoutTarget.
+            Check(SkillWorkbench.HasCastTargetRoster(active), "先选目标主动技能应有施法名单");
+            Check(!SkillWorkbench.HasCastTargetRoster(freeActive), "无目标出招技能不应有施法名单");
+            Check(!SkillWorkbench.HasCastTargetRoster(passive), "被动技能不应有施法名单");
+            Check(!SkillWorkbench.HasCastTargetRoster(reaction), "受击图不应有施法名单");
+            Check(SkillWorkbench.IsBuffDesignGraph(buffGraph) && !SkillWorkbench.HasCastTargetRoster(buffGraph), "Buff 周期图不应有施法名单");
+
+            var invalidRosterRule = SaveAsset(NewGraph<SkillTargetRule>("RosterOnlyRule"), "RosterOnlyRule");
+            invalidRosterRule.settings = new SkillTargetSelection
+            {
+                sceneEnemies = false,
+                maxTargets = 3,
+                filters = { new TargetAlive() },
+                priorities = { new TargetListOrder() }
+            };
+            var validSceneRule = SaveAsset(NewGraph<SkillTargetRule>("SceneEnemyRule"), "SceneEnemyRule");
+            validSceneRule.settings = SkillTargetSelection.CreateForHitReaction(false);
+            Check(!SkillWorkbench.SceneEnemyRuleAllowed(invalidRosterRule, false) &&
+                  SkillWorkbench.SceneEnemyRuleAllowed(validSceneRule, false), "无施法名单规则校验不准确");
+
+            // 4. Context-scoped variable visibility across all 4 graph types, entry triggers, branches, and formulas.
+            static string[] Keys(GraphObject g, NodeBase ctx) =>
+                SkillWorkbench.GetContextBuiltInVariables(g, ctx).Select(i => i.uid).ToArray();
+
+            // 4a. Active skill (!castWithoutTarget):
+            var activeEntryCond = SkillWorkbench.AddCondition(active.RootSet, "VariableCompare");
+            var activeTrigger = active.RootSet.Triggers.Single();
+            var activeRootAction = AddGraphAction(active, "AttributeChange");
+            var activeSelect = AddGraphAction(active, "SelectTarget");
+            activeSelect.selectionRules.sceneEnemies = true;
+            activeSelect.selectionRules.maxTargets = 3;
+            var activeSelectChild = AddGraphAction(active, "FormulaImpact", activeSelect);
+            var activeCount = AddGraphAction(active, "CountTargets");
+            activeCount.selectionRules.sceneEnemies = true;
+            activeCount.selectionRules.maxTargets = 3;
+            activeCount.selectionRules.filters.Add(new TargetInRadius { radius = 8f });
+            var activeCountBranch = SkillWorkbench.AddExecutionBranch(active.RootSet, activeCount, 0);
+            var activeCountChild = AddGraphAction(active, "AttributeChange", activeCountBranch, 0);
+            var chainedCountUnderSelect = AddGraphAction(active, "CountTargets", activeSelect);
+            var chainedLeaf = AddGraphAction(active, "AttributeChange", chainedCountUnderSelect);
+
+            Check(Keys(active, activeTrigger).SequenceEqual(new[] { SkillDynamicVariables.CastTargetCountKey }),
+                "主动技能入口条件应仅暴露 cast.targetCount");
+            Check(Keys(active, activeRootAction).SequenceEqual(new[] { SkillDynamicVariables.CastTargetCountKey }),
+                "主动技能主时间轴动作应仅暴露 cast.targetCount");
+            Check(Keys(active, activeSelectChild).SequenceEqual(new[]
+                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.SelectedTargetCountKey }),
+                "主动技能 SelectTarget 下游应暴露 cast.targetCount 与 select.count");
+            Check(Keys(active, activeCountBranch).SequenceEqual(new[]
+                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.CountedTargetCountKey }) &&
+                  Keys(active, activeCountChild).SequenceEqual(new[]
+                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.CountedTargetCountKey }),
+                "主动技能 CountTargets 下游分支与动作应暴露 cast.targetCount 与 target.count");
+            Check(Keys(active, chainedLeaf).SequenceEqual(new[]
+                {
+                    SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.SelectedTargetCountKey,
+                    SkillDynamicVariables.CountedTargetCountKey
+                }), "SelectTarget -> CountTargets 串联下游应同时暴露三个人数变量");
+
+            // SelectedTarget entity role must be available after SelectTarget (and preserved through CountTargets),
+            // but NEVER fabricated by standalone CountTargets.
+            var activeSources = SkillWorkbench.ExecutionSources(active.RootSet);
+            SkillWorkbench.TargetSourceText(active, activeSelectChild, activeSources, EntityType.SelectedTarget, out bool selectHasRole);
+            SkillWorkbench.TargetSourceText(active, activeCountChild, activeSources, EntityType.SelectedTarget, out bool countHasRole);
+            SkillWorkbench.TargetSourceText(active, chainedLeaf, activeSources, EntityType.SelectedTarget, out bool chainedHasRole);
+            Check(selectHasRole && !countHasRole && chainedHasRole,
+                "CountTargets 不应伪造 SelectedTarget，且串联时应保留上游 SelectedTarget");
+
+            // Switching active skill to castWithoutTarget hides cast.targetCount, reports issue on existing binding, and restores cleanly.
+            var entryVar = BoundValue(active, activeEntryCond, 0);
+            entryVar.Type = VariableType.DynamicVariable;
+            entryVar.VariableUid = SkillDynamicVariables.CastTargetCountKey;
+            Check(SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, entryVar.VariableUid) == null, "启用选目标时不应误报 cast.targetCount 问题");
+            active.castWithoutTarget = true;
+            Check(Keys(active, activeTrigger).Length == 0 &&
+                  Keys(active, activeCountChild).SequenceEqual(new[] { SkillDynamicVariables.CountedTargetCountKey }),
+                "切为无需目标出招后应隐藏 cast.targetCount");
+            Check(SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, entryVar.VariableUid) != null &&
+                  entryVar.VariableUid == SkillDynamicVariables.CastTargetCountKey,
+                "切为无需目标出招后应保留原绑定并提示未启用原因");
+            active.castWithoutTarget = false;
+            Check(SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, entryVar.VariableUid) == null,
+                "切回先选目标出招后应恢复 cast.targetCount 有效状态");
+
+            // 4b. Passive, Buff, and HitReaction graphs:
+            foreach (var g in new GraphObject[] { passive, buffGraph, reaction })
+            {
+                SkillWorkbench.AddCondition(g.RootSet, "VariableCompare");
+                var trig = g.RootSet.Triggers.Single();
+                var rootAct = AddGraphAction(g, "AttributeChange");
+                var sel = AddGraphAction(g, "SelectTarget");
+                var selChild = AddGraphAction(g, "FormulaImpact", sel);
+                var cnt = AddGraphAction(g, "CountTargets");
+                var cntChild = AddGraphAction(g, "AttributeChange", cnt);
+
+                Check(sel.selectionRules != null && sel.selectionRules.sceneEnemies &&
+                      cnt.selectionRules != null && cnt.selectionRules.sceneEnemies,
+                    g.name + " 的 SelectTarget/CountTargets 必须默认使用场景敌方实体");
+                Check(Keys(g, trig).Length == 0 && Keys(g, rootAct).Length == 0,
+                    g.name + " 入口条件与根动作不应暴露任何选目标人数变量");
+                Check(Keys(g, selChild).SequenceEqual(new[] { SkillDynamicVariables.SelectedTargetCountKey }),
+                    g.name + " SelectTarget 下游应仅暴露 select.count");
+                Check(Keys(g, cntChild).SequenceEqual(new[] { SkillDynamicVariables.CountedTargetCountKey }),
+                    g.name + " CountTargets 下游应仅暴露 target.count");
+
+                var src = SkillWorkbench.ExecutionSources(g.RootSet);
+                SkillWorkbench.TargetSourceText(g, selChild, src, EntityType.SelectedTarget, out bool sRole);
+                SkillWorkbench.TargetSourceText(g, cntChild, src, EntityType.SelectedTarget, out bool cRole);
+                Check(sRole && !cRole, g.name + " SelectedTarget 可用性校验失败");
+            }
+
+            // 4c. SkillFormula context inheritance & expression labels:
+            var activeSelectFormula = CreateDividedConstantFormula("EditorActiveSelectFormula", 100f, SkillDynamicVariables.SelectedTargetCountKey);
+            activeSelectChild.calculation.flow = CreateSimpleFlow("EditorActiveSelectFlow", activeSelectFormula);
+
+            var reactionRootImpact = AddGraphAction(reaction, "FormulaImpact");
+            var reactionRootFormula = CreateDividedConstantFormula("EditorReactionRootFormula", 50f, SkillDynamicVariables.CastTargetCountKey);
+            reactionRootImpact.calculation.flow = CreateSimpleFlow("EditorReactionRootFlow", reactionRootFormula);
+
+            var reactionCount = reaction.RootSet.Actions.First(a => a.ClassName == "CountTargets");
+            var reactionCountImpact = AddGraphAction(reaction, "FormulaImpact", reactionCount);
+            var reactionCountFormula = CreateDividedConstantFormula("EditorReactionCountFormula", 50f, SkillDynamicVariables.CountedTargetCountKey);
+            reactionCountImpact.calculation.flow = CreateSimpleFlow("EditorReactionCountFlow", reactionCountFormula);
+
+            Check(Keys(activeSelectFormula, null).SequenceEqual(new[]
+                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.SelectedTargetCountKey }),
+                "绑定主动技能 SelectTarget 下游的公式应暴露 cast.targetCount 与 select.count");
+            Check(Keys(reactionRootFormula, null).Length == 0 &&
+                  SkillWorkbench.TargetCountVariableIssue(reactionRootFormula, null, SkillDynamicVariables.CastTargetCountKey) != null,
+                "绑定受击图根动作的公式不应暴露选目标人数变量");
+            Check(Keys(reactionCountFormula, null).SequenceEqual(new[] { SkillDynamicVariables.CountedTargetCountKey }),
+                "绑定受击图 CountTargets 下游的公式应仅暴露 target.count");
+
+            Check(SkillWorkbench.FormulaExpression(activeSelectFormula).Contains("本次选择目标人数") &&
+                  SkillWorkbench.FormulaExpression(reactionRootFormula).Contains("本次施法选中人数") &&
+                  SkillWorkbench.FormulaExpression(reactionCountFormula).Contains("统计目标人数"),
+                "公式可读表达式未显示中文目标人数标签");
+
+            // 5. Save, unload, and reload persistence check for CountTargets.
+            EditorUtility.SetDirty(active);
+            AssetDatabase.SaveAssets();
+            string activePath = AssetDatabase.GetAssetPath(active);
+            string countUid = activeCount.Uid;
+            Resources.UnloadAsset(active);
+            var reloaded = AssetDatabase.LoadAssetAtPath<GraphObject>(activePath);
+            var reloadedCount = reloaded.RootSet.Actions.Single(a => a.Uid == countUid);
+            Check(reloadedCount.ClassName == "CountTargets" &&
+                  reloadedCount.outputPort.Count == 1 &&
+                  reloadedCount.outputPort[0].Name == "统计完成后" &&
+                  reloadedCount.selectionRules.Limit == 3 &&
+                  reloadedCount.selectionRules.filters.Any(f => f is TargetInRadius r && Mathf.Approximately(r.radius, 8f)),
+                "保存重开后 CountTargets 端口或规则丢失");
+        }
+
+        private static void PrepareRuntimeFixtures()
+        {
+            var castShareFlow = CreateSimpleFlow("CastShareFlow",
+                CreateDividedConstantFormula("CastShareFormula", 60f, SkillDynamicVariables.CastTargetCountKey));
+            var selectShareFlow60 = CreateSimpleFlow("SelectShareFlow60",
+                CreateDividedConstantFormula("SelectShareFormula60", 60f, SkillDynamicVariables.SelectedTargetCountKey));
+            var selectShareFlow30 = CreateSimpleFlow("SelectShareFlow30",
+                CreateDividedConstantFormula("SelectShareFormula30", 30f, SkillDynamicVariables.SelectedTargetCountKey));
+            var selectShareFlow12 = CreateSimpleFlow("SelectShareFlow12",
+                CreateDividedConstantFormula("SelectShareFormula12", 12f, SkillDynamicVariables.SelectedTargetCountKey));
+
+            // Runtime 1A: Active skill with CastSelection (limit 3) + Entry Trigger Condition (cast.targetCount >= 2) + 60 / cast.targetCount.
+            var gatedCast = SaveAsset(NewGraph<GraphObject>("RuntimeGatedCast"), "RuntimeGatedCast");
+            gatedCast.useLocalCastRule = true;
+            gatedCast.localCastRule = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 3,
+                filters = { new TargetAlive() },
+                priorities = { new TargetNearest() }
+            };
+            var gateCond = SkillWorkbench.AddCondition(gatedCast.RootSet, "VariableCompare");
+            gateCond.IntValues[0] = (int)VariableCompareHandler.logics.Greater_Or_Equal;
+            var gateVar = BoundValue(gatedCast, gateCond, 0);
+            gateVar.Type = VariableType.DynamicVariable;
+            gateVar.VariableUid = SkillDynamicVariables.CastTargetCountKey;
+            BoundValue(gatedCast, gateCond, 1).Constant = 2f;
+            var gatedImpact = AddGraphAction(gatedCast, "FormulaImpact");
+            gatedImpact.IntValues[0] = (int)SkillPlayback.Style.Direct;
+            gatedImpact.calculation.flow = castShareFlow;
+
+            // Runtime 1B: Active skill without entry gate (limit 3) + 60 / cast.targetCount (handles 1-target full 60 damage).
+            var ungatedCast = SaveAsset(NewGraph<GraphObject>("RuntimeUngatedCast"), "RuntimeUngatedCast");
+            ungatedCast.useLocalCastRule = true;
+            ungatedCast.localCastRule = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 3,
+                filters = { new TargetAlive() },
+                priorities = { new TargetNearest() }
+            };
+            var ungatedImpact = AddGraphAction(ungatedCast, "FormulaImpact");
+            ungatedImpact.IntValues[0] = (int)SkillPlayback.Style.Direct;
+            ungatedImpact.calculation.flow = castShareFlow;
+
+            // Runtime 2: Active skill SelectTarget (limit 3) -> 60 / select.count on each SelectedTarget, plus sibling isolation check.
+            var selectSkill = SaveAsset(NewGraph<GraphObject>("RuntimeSelectSkill"), "RuntimeSelectSkill");
+            selectSkill.useLocalCastRule = true;
+            selectSkill.localCastRule = SkillTargetSelection.CreateForHitReaction(false);
+            var selectNode = AddGraphAction(selectSkill, "SelectTarget");
+            selectNode.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 3,
+                filters = { new TargetAlive() },
+                priorities = { new TargetNearest() }
+            };
+            var selectImpact = AddGraphAction(selectSkill, "FormulaImpact", selectNode);
+            selectImpact.IntValues[0] = (int)SkillPlayback.Style.Direct;
+            SkillWorkbench.BindEntityRole(selectSkill.RootSet, selectImpact, 1, EntityType.Dealer);
+            SkillWorkbench.BindEntityRole(selectSkill.RootSet, selectImpact, 2, EntityType.SelectedTarget);
+            selectImpact.calculation.flow = selectShareFlow60;
+            // Sibling root action reads select.count with fallback 7 (must stay 7 because sibling is NOT under SelectTarget!).
+            var siblingCheck = AddGraphAction(selectSkill, "AttributeChange");
+            siblingCheck.WaitTime = 0.02f;
+            SkillWorkbench.BindEntityRole(selectSkill.RootSet, siblingCheck, 1, EntityType.Dealer);
+            siblingCheck.StringValues[0] = "chp";
+            siblingCheck.IntValues[0] = (int)AttributeChangeAction.operations.Add;
+            var siblingVar = BoundValue(selectSkill, siblingCheck, 2);
+            siblingVar.Type = VariableType.DynamicVariable;
+            siblingVar.VariableUid = SkillDynamicVariables.SelectedTargetCountKey;
+            siblingVar.Constant = 7f;
+
+            // Runtime 2B: SelectTarget with Limit == 1 (single-target branch isolation & select.count == 1).
+            var singleSelectSkill = SaveAsset(NewGraph<GraphObject>("RuntimeSingleSelectSkill"), "RuntimeSingleSelectSkill");
+            singleSelectSkill.useLocalCastRule = true;
+            singleSelectSkill.localCastRule = SkillTargetSelection.CreateForHitReaction(false);
+            var singleSelect = AddGraphAction(singleSelectSkill, "SelectTarget");
+            singleSelect.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 1,
+                filters = { new TargetAlive() },
+                priorities = { new TargetNearest() }
+            };
+            var singleImpact = AddGraphAction(singleSelectSkill, "FormulaImpact", singleSelect);
+            singleImpact.IntValues[0] = (int)SkillPlayback.Style.Direct;
+            SkillWorkbench.BindEntityRole(singleSelectSkill.RootSet, singleImpact, 1, EntityType.Dealer);
+            SkillWorkbench.BindEntityRole(singleSelectSkill.RootSet, singleImpact, 2, EntityType.SelectedTarget);
+            singleImpact.calculation.flow = selectShareFlow60;
+
+            // Runtime 3: Active skill (castWithoutTarget = true) CountTargets (limit 3, radius 6m) -> single execution (10 + 20 * target.count) + Branch (target.count == 0 ? +5 : +1).
+            var countSkill = SaveAsset(NewGraph<GraphObject>("RuntimeCountSkill"), "RuntimeCountSkill");
+            countSkill.castWithoutTarget = true;
+            var countNode = AddGraphAction(countSkill, "CountTargets");
+            countNode.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 3,
+                filters = { new TargetAlive(), new TargetInRadius { radius = 6f } },
+                priorities = { new TargetNearest() }
+            };
+            WireLinearHealthAdd(countSkill, countNode, 0, EntityType.Dealer, 10f, 20f, SkillDynamicVariables.CountedTargetCountKey, -99f);
+            var zeroBranch = SkillWorkbench.AddExecutionBranch(countSkill.RootSet, countNode, 0);
+            var zeroCond = SkillWorkbench.AddHandler(countSkill.RootSet, zeroBranch, "VariableCompare", 0);
+            zeroCond.IntValues[0] = (int)VariableCompareHandler.logics.Equal;
+            var zeroLeft = BoundValue(countSkill, zeroCond, 0);
+            zeroLeft.Type = VariableType.DynamicVariable;
+            zeroLeft.VariableUid = SkillDynamicVariables.CountedTargetCountKey;
+            zeroLeft.Constant = -1f;
+            BoundValue(countSkill, zeroCond, 1).Constant = 0f;
+            WireLinearHealthAdd(countSkill, zeroBranch, 0, EntityType.Dealer, 5f, 0f, SkillDynamicVariables.CountedTargetCountKey);
+            WireLinearHealthAdd(countSkill, zeroBranch, 1, EntityType.Dealer, 1f, 0f, SkillDynamicVariables.CountedTargetCountKey);
+
+            // Runtime 4: PassiveSkillGraph with CountTargets (10 * target.count + 0-target +3 branch) & SelectTarget (30 / select.count).
+            var runtimePassive = SaveAsset(NewGraph<PassiveSkillGraph>("RuntimePassiveTargetCount"), "RuntimePassiveTargetCount");
+            runtimePassive.entry.eventType = PassiveTriggerEvent.OnCustomEvent;
+            runtimePassive.entry.customEventUid = "target-count-passive";
+            var pCount = AddGraphAction(runtimePassive, "CountTargets");
+            pCount.selectionRules.maxTargets = 3;
+            WireLinearHealthAdd(runtimePassive, pCount, 0, EntityType.Dealer, 0f, 10f, SkillDynamicVariables.CountedTargetCountKey, -99f);
+            var pZeroBranch = SkillWorkbench.AddExecutionBranch(runtimePassive.RootSet, pCount, 0);
+            var pZeroCond = SkillWorkbench.AddHandler(runtimePassive.RootSet, pZeroBranch, "VariableCompare", 0);
+            SkillWorkbench.ConfigurePassiveHandler(runtimePassive, pZeroCond);
+            pZeroCond.IntValues[0] = (int)VariableCompareHandler.logics.Equal;
+            var pZeroVar = BoundValue(runtimePassive, pZeroCond, 0);
+            pZeroVar.Type = VariableType.DynamicVariable;
+            pZeroVar.VariableUid = SkillDynamicVariables.CountedTargetCountKey;
+            pZeroVar.Constant = -1f;
+            BoundValue(runtimePassive, pZeroCond, 1).Constant = 0f;
+            WireLinearHealthAdd(runtimePassive, pZeroBranch, 0, EntityType.Dealer, 3f, 0f, SkillDynamicVariables.CountedTargetCountKey);
+
+            var pSelect = AddGraphAction(runtimePassive, "SelectTarget");
+            pSelect.selectionRules.maxTargets = 3;
+            var pImpact = AddGraphAction(runtimePassive, "FormulaImpact", pSelect);
+            SkillWorkbench.BindEntityRole(runtimePassive.RootSet, pImpact, 1, EntityType.Dealer);
+            SkillWorkbench.BindEntityRole(runtimePassive.RootSet, pImpact, 2, EntityType.SelectedTarget);
+            pImpact.calculation.flow = selectShareFlow30;
+
+            // Runtime 5: Buff periodic DesignGraph with CountTargets (4 * target.count, +2 when 0) & SelectTarget (12 / select.count).
+            var runtimeBuffGraph = SaveAsset(NewGraph<GraphObject>("RuntimeBuffTargetCount"), "RuntimeBuffTargetCount");
+            var db = GameManager.OverTimeEffectData;
+            var buff = db.overTimeEffects.Single(e => e.uid == TestBuffUid);
+            buff.DesignGraph = runtimeBuffGraph;
+            var bCount = AddGraphAction(runtimeBuffGraph, "CountTargets");
+            bCount.selectionRules.maxTargets = 3;
+            WireLinearHealthAdd(runtimeBuffGraph, bCount, 0, EntityType.Target, 0f, 4f, SkillDynamicVariables.CountedTargetCountKey, -99f);
+            var bZeroBranch = SkillWorkbench.AddExecutionBranch(runtimeBuffGraph.RootSet, bCount, 0);
+            var bZeroCond = SkillWorkbench.AddHandler(runtimeBuffGraph.RootSet, bZeroBranch, "VariableCompare", 0);
+            bZeroCond.IntValues[0] = (int)VariableCompareHandler.logics.Equal;
+            var bZeroVar = BoundValue(runtimeBuffGraph, bZeroCond, 0);
+            bZeroVar.Type = VariableType.DynamicVariable;
+            bZeroVar.VariableUid = SkillDynamicVariables.CountedTargetCountKey;
+            bZeroVar.Constant = -1f;
+            BoundValue(runtimeBuffGraph, bZeroCond, 1).Constant = 0f;
+            WireLinearHealthAdd(runtimeBuffGraph, bZeroBranch, 0, EntityType.Target, 2f, 0f, SkillDynamicVariables.CountedTargetCountKey);
+
+            var bSelect = AddGraphAction(runtimeBuffGraph, "SelectTarget");
+            bSelect.selectionRules.maxTargets = 3;
+            var bImpact = AddGraphAction(runtimeBuffGraph, "FormulaImpact", bSelect);
+            bImpact.IntValues[0] = (int)SkillPlayback.Style.Direct;
+            SkillWorkbench.BindEntityRole(runtimeBuffGraph.RootSet, bImpact, 1, EntityType.Dealer);
+            SkillWorkbench.BindEntityRole(runtimeBuffGraph.RootSet, bImpact, 2, EntityType.SelectedTarget);
+            bImpact.calculation.flow = selectShareFlow12;
+            db.GenerateUniqueHash();
+            EditorUtility.SetDirty(db);
+
+            // Runtime 6: HitReactionGraph with CountTargets (5 * target.count, +2 when 0) & SelectTarget (30 / select.count).
+            var runtimeReaction = SaveAsset(NewGraph<HitReactionGraph>("RuntimeReactionTargetCount"), "RuntimeReactionTargetCount");
+            runtimeReaction.entry.minTriggerInterval = 0f;
+            runtimeReaction.entry.overrideDuration = true;
+            runtimeReaction.entry.manualDuration = 0.05f;
+            var rCount = AddGraphAction(runtimeReaction, "CountTargets");
+            rCount.selectionRules.maxTargets = 3;
+            WireLinearHealthAdd(runtimeReaction, rCount, 0, EntityType.Dealer, 0f, 5f, SkillDynamicVariables.CountedTargetCountKey, -99f);
+            var rZeroBranch = SkillWorkbench.AddExecutionBranch(runtimeReaction.RootSet, rCount, 0);
+            var rZeroCond = SkillWorkbench.AddHandler(runtimeReaction.RootSet, rZeroBranch, "VariableCompare", 0, isHitReaction: true);
+            rZeroCond.IntValues[0] = (int)VariableCompareHandler.logics.Equal;
+            var rZeroVar = BoundValue(runtimeReaction, rZeroCond, 0);
+            rZeroVar.Type = VariableType.DynamicVariable;
+            rZeroVar.VariableUid = SkillDynamicVariables.CountedTargetCountKey;
+            rZeroVar.Constant = -1f;
+            BoundValue(runtimeReaction, rZeroCond, 1).Constant = 0f;
+            WireLinearHealthAdd(runtimeReaction, rZeroBranch, 0, EntityType.Dealer, 2f, 0f, SkillDynamicVariables.CountedTargetCountKey);
+
+            var rSelect = AddGraphAction(runtimeReaction, "SelectTarget");
+            rSelect.selectionRules.maxTargets = 3;
+            var rImpact = AddGraphAction(runtimeReaction, "FormulaImpact", rSelect);
+            rImpact.IntValues[0] = (int)SkillPlayback.Style.Direct;
+            SkillWorkbench.BindEntityRole(runtimeReaction.RootSet, rImpact, 1, EntityType.Dealer);
+            SkillWorkbench.BindEntityRole(runtimeReaction.RootSet, rImpact, 2, EntityType.SelectedTarget);
+            rImpact.calculation.flow = selectShareFlow30;
+
+            foreach (var dirty in new Object[] { gatedCast, ungatedCast, selectSkill, singleSelectSkill, countSkill, runtimePassive, runtimeBuffGraph, runtimeReaction, db })
+                if (dirty) EditorUtility.SetDirty(dirty);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static EntityComponent SpawnActor(string campTag, Vector3 pos, string id)
+        {
+            var go = new GameObject(id);
+            go.SetActive(false);
+            SceneManager.MoveGameObjectToScene(go, battle);
+            var actor = go.AddComponent<EntityComponent>();
+            actor.uid = templateUid;
+            var col = go.AddComponent<BoxCollider>();
+            col.center = Vector3.up * 0.85f;
+            col.size = new Vector3(0.6f, 1.7f, 0.6f);
+            go.AddComponent<DamageReciever>();
+            go.SetActive(true);
+            actor.SetPosition(pos, false);
+            actor.mData.CombatInstanceId = id;
+            actor.mData.Tags.Clear();
+            actor.mData.Tags.Add(campTag);
+            actor.mData.SetAttributeValue("hp", 500f);
+            actor.mData.SetAttributeValue("chp", 500f);
+            if (actor.mData.GetAttributeData("def") != null) actor.mData.SetAttributeValue("def", 0f);
+            Physics.SyncTransforms();
+            return actor;
+        }
+
+        private static IEnumerator WaitUntilReady(Func<bool> predicate, string label, float seconds = 4f)
+        {
+            float until = Time.realtimeSinceStartup + seconds;
+            while (!predicate())
+            {
+                if (Time.realtimeSinceStartup >= until) throw new TimeoutException(label);
+                yield return null;
+            }
+        }
+
+        private static CombatDamage CreateEmitter(GraphObject skill)
+        {
+            var go = new GameObject("Emitter_" + skill.name);
+            SceneManager.MoveGameObjectToScene(go, battle);
+            var emitter = go.AddComponent<CombatDamage>();
+            emitter.enabled = false;
+            emitter.PhysicsDetection = false;
+            emitter.mGraph = skill;
+            emitter.Init();
+            return emitter;
+        }
+
+        private static void ResetHp(float heroHp, EntityComponent hero, params EntityComponent[] enemies)
+        {
+            hero.mData.SetAttributeValue("chp", heroHp);
+            foreach (var e in enemies)
+                if (e && e.gameObject.activeSelf) e.mData.SetAttributeValue("chp", 200f);
+        }
+
+        private static IEnumerator RunPlayModeChecks()
+        {
+            battle = SceneManager.GetActiveScene();
+            float originalInterval = GameManager.OverTimeEffectData.OverTimeEffectInterval;
+            GameManager.OverTimeEffectData.OverTimeEffectInterval = 100f;
+            try
+            {
+            SkillPreviewResources.EnsureInitialized();
+            yield return WaitUntilReady(() => !SkillPreviewResources.IsLoading, "等待预览资源初始化");
+
+            var seed = GameManager.EntityManagerData.EntityData.EntityList.Select(e => GameManager.GetEntity(e.uid))
+                .First(e => e != null && !GameManager.GetEntityInstance(e.uid) && e.GetAttributeData("chp") != null);
+            templateUid = seed.uid;
+            seed.MultipleInstances = true;
+
+            var hero = SpawnActor("friendly", Vector3.zero, "Hero");
+            var e1 = SpawnActor("hostile", new Vector3(0, 0, 2f), "E1");
+            var e2 = SpawnActor("hostile", new Vector3(0, 0, 3f), "E2");
+            var e3 = SpawnActor("hostile", new Vector3(0, 0, 4f), "E3");
+            var e4 = SpawnActor("hostile", new Vector3(0, 0, 5f), "E4");
+            yield return null;
+
+            T Load<T>(string name) where T : Object => AssetDatabase.LoadAssetAtPath<T>(Folder + "/" + name + ".asset");
+
+            // =========================================================================
+            // 1. Active Skill CastSelection (limit 3) + Entry Condition + cast.targetCount (4 -> 3 -> 2 -> 1)
+            // =========================================================================
+            var gatedCast = Load<GraphObject>("RuntimeGatedCast");
+            var ungatedCast = Load<GraphObject>("RuntimeUngatedCast");
+            var gatedEmitter = CreateEmitter(gatedCast);
+            var ungatedEmitter = CreateEmitter(ungatedCast);
+
+            // 4 live enemies -> capped at limit 3 -> cast.targetCount == 3 -> primary E1 loses 60 / 3 = 20 HP.
+            ResetHp(100f, hero, e1, e2, e3, e4);
+            Check(gatedEmitter.TryCastSkill(hero.mData, null), "4 怪时入口条件 cast.targetCount>=2 应通过");
+            yield return WaitUntilReady(() => Mathf.Abs(e1.GetAttributeFloat("chp") - 180f) < 0.05f, "4 怪截断为 3 人时主目标扣血 20");
+
+            // Kill E4 -> 3 live enemies -> cast.targetCount == 3 -> E1 loses 20 HP.
+            e4.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2, e3);
+            Check(gatedEmitter.TryCastSkill(hero.mData, null), "3 怪时入口条件应通过");
+            yield return WaitUntilReady(() => Mathf.Abs(e1.GetAttributeFloat("chp") - 180f) < 0.05f, "3 怪时主目标扣血 20");
+
+            // Kill E3 -> 2 live enemies -> cast.targetCount == 2 -> E1 loses 60 / 2 = 30 HP.
+            e3.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2);
+            Check(gatedEmitter.TryCastSkill(hero.mData, null), "2 怪时入口条件应通过");
+            yield return WaitUntilReady(() => Mathf.Abs(e1.GetAttributeFloat("chp") - 170f) < 0.05f, "2 怪时主目标扣血 30");
+
+            // Kill E2 -> 1 live enemy -> cast.targetCount == 1 -> blocked by entry condition cast.targetCount >= 2!
+            e2.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1);
+            Check(!gatedEmitter.TryCastSkill(hero.mData, null), "仅剩 1 怪时技能入口条件 cast.targetCount>=2 必须拦截施法");
+            yield return null;
+            yield return null;
+            Check(Mathf.Abs(e1.GetAttributeFloat("chp") - 200f) < 0.05f, "被技能入口条件拦截后不应扣血");
+
+            // Ungated cast with 1 live enemy -> cast.targetCount == 1 -> E1 takes full 60 / 1 = 60 HP!
+            Check(ungatedEmitter.TryCastSkill(hero.mData, null), "无门槛主动技能在 1 怪时应正常释放");
+            yield return WaitUntilReady(() => Mathf.Abs(e1.GetAttributeFloat("chp") - 140f) < 0.05f, "1 怪时 cast.targetCount=1 应吃满 60 伤害");
+
+            // =========================================================================
+            // 2. Active Skill SelectTarget (select.count = 3 / 2 / 1 + sibling isolation + Limit=1)
+            // =========================================================================
+            var selectEmitter = CreateEmitter(Load<GraphObject>("RuntimeSelectSkill"));
+            var singleSelectEmitter = CreateEmitter(Load<GraphObject>("RuntimeSingleSelectSkill"));
+
+            // Revive all 4 -> SelectTarget (limit 3) hits E1, E2, E3 for 20 each, E4 untouched, hero gains fallback +7 (unpolluted).
+            ResetHp(100f, hero, e1, e2, e3, e4);
+            Check(selectEmitter.TryCastSkill(hero.mData, null), "释放 SelectTarget 技能 (4 怪)");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 180f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 180f) < 0.05f &&
+                Mathf.Abs(e3.GetAttributeFloat("chp") - 180f) < 0.05f &&
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 107f) < 0.05f, "SelectTarget 4->3 分摊与旁路隔离");
+            Check(Mathf.Abs(e4.GetAttributeFloat("chp") - 200f) < 0.05f, "第 4 个怪不应被上限 3 的 SelectTarget 选中");
+
+            // 2 live enemies -> E1 & E2 lose 30 each, hero +7.
+            e3.mData.SetAttributeValue("chp", 0f);
+            e4.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2);
+            Check(selectEmitter.TryCastSkill(hero.mData, null), "释放 SelectTarget 技能 (2 怪)");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 170f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 170f) < 0.05f &&
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 107f) < 0.05f, "SelectTarget 2 人分摊各 30");
+
+            // 1 live enemy -> E1 loses 60, hero +7; also verify Limit=1 SelectTarget deals 60.
+            e2.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1);
+            Check(selectEmitter.TryCastSkill(hero.mData, null), "释放 SelectTarget 技能 (1 怪)");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 140f) < 0.05f &&
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 107f) < 0.05f, "SelectTarget 1 人吃满 60");
+
+            ResetHp(100f, hero, e1);
+            Check(singleSelectEmitter.TryCastSkill(hero.mData, null), "释放 Limit=1 SelectTarget 技能");
+            yield return WaitUntilReady(() => Mathf.Abs(e1.GetAttributeFloat("chp") - 140f) < 0.05f, "Limit=1 SelectTarget 应写入 select.count=1");
+
+            // =========================================================================
+            // 3. Active Skill CountTargets (target.count = 3 / 2 / 1 / 0, single execution!)
+            // =========================================================================
+            var countEmitter = CreateEmitter(Load<GraphObject>("RuntimeCountSkill"));
+
+            // 4 live enemies within 6m -> capped at 3 -> hero gains (10 + 20*3) + 1 = +71 ONCE!
+            ResetHp(100f, hero, e1, e2, e3, e4);
+            Check(countEmitter.TryCastSkill(hero.mData, null), "释放 CountTargets 技能 (4 怪)");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 171f) < 0.05f, "CountTargets 4->3 单次执行应加 71");
+
+            // Move E3 & E4 outside 6m radius -> 2 enemies in radius -> hero gains (10 + 20*2) + 1 = +51.
+            e3.SetPosition(new Vector3(0, 0, 10f), false);
+            e4.SetPosition(new Vector3(0, 0, 11f), false);
+            Physics.SyncTransforms();
+            ResetHp(100f, hero, e1, e2, e3, e4);
+            Check(countEmitter.TryCastSkill(hero.mData, null), "释放 CountTargets 技能 (半径内 2 怪)");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 151f) < 0.05f, "CountTargets 2 人应加 51");
+
+            // Kill E2 -> 1 enemy in radius -> hero gains (10 + 20*1) + 1 = +31.
+            e2.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1);
+            Check(countEmitter.TryCastSkill(hero.mData, null), "释放 CountTargets 技能 (半径内 1 怪)");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 131f) < 0.05f, "CountTargets 1 人应加 31");
+
+            // Kill E1 -> 0 enemies in radius -> target.count == 0 -> hero gains (10 + 0) + 5 = +15!
+            e1.mData.SetAttributeValue("chp", 0f);
+            hero.mData.SetAttributeValue("chp", 100f);
+            Check(countEmitter.TryCastSkill(hero.mData, null), "释放 CountTargets 技能 (0 怪)");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 115f) < 0.05f, "CountTargets 0 人仍执行一次并命中 ==0 分支 (+15)");
+
+            // Restore positions for E3, E4.
+            e3.SetPosition(new Vector3(0, 0, 4f), false);
+            e4.SetPosition(new Vector3(0, 0, 5f), false);
+            Physics.SyncTransforms();
+
+            // =========================================================================
+            // 4. PassiveSkillGraph: CountTargets (target.count) & SelectTarget (select.count) across 3 / 2 / 1 / 0
+            // =========================================================================
+            var passiveGraph = Load<PassiveSkillGraph>("RuntimePassiveTargetCount");
+            ulong passiveSlot = PassiveSkillRunner.Equip(hero.mData.RuntimeId, passiveGraph, 1);
+            Check(passiveSlot != 0, "装备人数测试被动失败");
+
+            // 3 enemies: hero +30, each enemy -10.
+            e4.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2, e3);
+            CombatPassiveEventBus.NotifyCustomEvent(hero.mData, "target-count-passive", 0f, null, false);
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 130f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 190f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 190f) < 0.05f &&
+                Mathf.Abs(e3.GetAttributeFloat("chp") - 190f) < 0.05f, "被动 3 怪统计与分摊");
+
+            // 2 enemies: hero +20, E1 & E2 -15 each.
+            e3.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2);
+            CombatPassiveEventBus.NotifyCustomEvent(hero.mData, "target-count-passive", 0f, null, false);
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 120f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 185f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 185f) < 0.05f, "被动 2 怪统计与分摊");
+
+            // 1 enemy: hero +10, E1 -30.
+            e2.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1);
+            CombatPassiveEventBus.NotifyCustomEvent(hero.mData, "target-count-passive", 0f, null, false);
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 110f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 170f) < 0.05f, "被动 1 怪统计与分摊");
+
+            // 0 enemies: hero +3 via target.count == 0 branch!
+            e1.mData.SetAttributeValue("chp", 0f);
+            hero.mData.SetAttributeValue("chp", 100f);
+            CombatPassiveEventBus.NotifyCustomEvent(hero.mData, "target-count-passive", 0f, null, false);
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 103f) < 0.05f, "被动 0 怪统计分支");
+            PassiveSkillRunner.ClearEquipped(hero.mData.RuntimeId);
+
+            // =========================================================================
+            // 5. Buff Periodic DesignGraph: CountTargets (target.count) & SelectTarget (select.count) across 3 / 2 / 1 / 0
+            // =========================================================================
+            var buffSetting = GameManager.OverTimeEffectData.overTimeEffects.Single(e => e.uid == TestBuffUid);
+            var buffInstance = new OverTimeEffectInstance(buffSetting);
+            hero.mData.AddOverTimeEffect(TestBuffUid, hero.mData);
+
+            // 3 enemies: hero +12, E1/E2/E3 -4 each.
+            e4.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2, e3);
+            buffInstance.Execute(TestBuffUid, 1, hero.mData, hero.mData);
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 112f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 196f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 196f) < 0.05f &&
+                Mathf.Abs(e3.GetAttributeFloat("chp") - 196f) < 0.05f, "Buff 周期图 3 怪统计与分摊");
+
+            // 2 enemies: hero +8, E1/E2 -6 each.
+            e3.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2);
+            buffInstance.Execute(TestBuffUid, 1, hero.mData, hero.mData);
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 108f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 194f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 194f) < 0.05f, "Buff 周期图 2 怪统计与分摊");
+
+            // 1 enemy: hero +4, E1 -12.
+            e2.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1);
+            buffInstance.Execute(TestBuffUid, 1, hero.mData, hero.mData);
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 104f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 188f) < 0.05f, "Buff 周期图 1 怪统计与分摊");
+
+            // 0 enemies: hero +2 via target.count == 0 branch!
+            e1.mData.SetAttributeValue("chp", 0f);
+            hero.mData.SetAttributeValue("chp", 100f);
+            buffInstance.Execute(TestBuffUid, 1, hero.mData, hero.mData);
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 102f) < 0.05f, "Buff 周期图 0 怪统计分支");
+            hero.mData.RemoveOverTimeEffect(TestBuffUid);
+
+            // =========================================================================
+            // 6. HitReactionGraph: CountTargets (target.count) & SelectTarget (select.count) across 3 / 2 / 1 / 0
+            // =========================================================================
+            var reactionGraph = Load<HitReactionGraph>("RuntimeReactionTargetCount");
+            HitReactionContext MakeHit(EntityComponent attacker) => new()
+            {
+                VictimRuntimeId = hero.mData.RuntimeId,
+                AttackerRuntimeId = attacker ? attacker.mData.RuntimeId : 0,
+                HitDirection = -hero.transform.forward,
+                HitPoint = hero.transform.position,
+                DamageAmount = 5f,
+                CombatEventSeed = 99,
+                HitSegment = 1,
+                SourceCastVersion = 42
+            };
+
+            // 3 enemies: hero +15, E1/E2/E3 -10 each.
+            e4.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2, e3);
+            Check(HitReactionRunner.TryStart(reactionGraph, MakeHit(e1), out ulong rRun1) && rRun1 != 0, "启动受击图 (3 怪)");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 115f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 190f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 190f) < 0.05f &&
+                Mathf.Abs(e3.GetAttributeFloat("chp") - 190f) < 0.05f, "受击图 3 怪统计与反击分摊");
+            HitReactionRunner.Cancel(hero.mData.RuntimeId, rRun1);
+
+            // 2 enemies: hero +10, E1/E2 -15 each.
+            e3.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1, e2);
+            Check(HitReactionRunner.TryStart(reactionGraph, MakeHit(e1), out ulong rRun2) && rRun2 != 0, "启动受击图 (2 怪)");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 110f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 185f) < 0.05f &&
+                Mathf.Abs(e2.GetAttributeFloat("chp") - 185f) < 0.05f, "受击图 2 怪统计与反击分摊");
+            HitReactionRunner.Cancel(hero.mData.RuntimeId, rRun2);
+
+            // 1 enemy: hero +5, E1 -30.
+            e2.mData.SetAttributeValue("chp", 0f);
+            ResetHp(100f, hero, e1);
+            Check(HitReactionRunner.TryStart(reactionGraph, MakeHit(e1), out ulong rRun3) && rRun3 != 0, "启动受击图 (1 怪)");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 105f) < 0.05f &&
+                Mathf.Abs(e1.GetAttributeFloat("chp") - 170f) < 0.05f, "受击图 1 怪统计与反击分摊");
+            HitReactionRunner.Cancel(hero.mData.RuntimeId, rRun3);
+
+            // 0 enemies: hero +2 via target.count == 0 branch!
+            e1.mData.SetAttributeValue("chp", 0f);
+            hero.mData.SetAttributeValue("chp", 100f);
+            Check(HitReactionRunner.TryStart(reactionGraph, MakeHit(null), out ulong rRun4) && rRun4 != 0, "启动受击图 (0 怪)");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 102f) < 0.05f, "受击图 0 怪统计分支");
+            HitReactionRunner.Cancel(hero.mData.RuntimeId, rRun4);
+
+            Object.DestroyImmediate(gatedEmitter.gameObject);
+            Object.DestroyImmediate(ungatedEmitter.gameObject);
+            Object.DestroyImmediate(selectEmitter.gameObject);
+            Object.DestroyImmediate(singleSelectEmitter.gameObject);
+            Object.DestroyImmediate(countEmitter.gameObject);
+            GameManager.DeleteAllEntityInstance();
+            yield return null;
+            yield return null;
+            }
+            finally
+            {
+                GameManager.OverTimeEffectData.OverTimeEffectInterval = originalInterval;
+            }
+        }
+    }
+}

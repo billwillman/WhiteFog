@@ -163,7 +163,7 @@ namespace SoftKitty
                         break;
                 }
                 showPassiveVariables = EditorGUILayout.Foldout(showPassiveVariables, "可读取的动态变量", true);
-                if (showPassiveVariables) EditorGUILayout.HelpBox("skill.level 装备等级 · level.<列名> 等级表数值\npassive.value / passive.damage 事件值 · passive.raw 原始伤害 · passive.shield 吸收量 · passive.hpRatio 生命比例 · passive.isCrit 暴击 · passive.stacks 层数 · passive.removedStacks 本次移除层数 · passive.removeReason 移除原因(1自然到期/2被驱散/4提前移除) · passive.flag 布尔参数 · passive.triggerCount 次数 · passive.chainDepth 链深", MessageType.None);
+                if (showPassiveVariables) EditorGUILayout.HelpBox("skill.level 装备等级 · level.<列名> 等级表数值\npassive.value / passive.damage 事件值 · passive.raw 原始伤害 · passive.shield 吸收量 · passive.hpRatio 生命比例 · passive.isCrit 暴击 · passive.stacks 层数 · passive.removedStacks 本次移除层数 · passive.removeReason 移除原因(1自然到期/2被驱散/4提前移除) · passive.flag 布尔参数 · passive.triggerCount 次数 · passive.chainDepth 链深\nselect.count 选择目标分支实际人数 · target.count 统计目标人数分支结果", MessageType.None);
                 EditorGUILayout.LabelField("触发闸门、内置冷却与优先级", EditorStyles.boldLabel);
                 Field("priority", "优先级（高值先执行）"); Field("triggerEveryN", "每满足几次触发"); Field("procChance", "触发概率");
                 Field("cooldownSeconds", "内置冷却（秒）"); Field("perTargetCooldownSeconds", "单目标冷却（秒）");

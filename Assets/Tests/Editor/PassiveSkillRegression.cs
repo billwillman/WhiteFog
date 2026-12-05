@@ -50,7 +50,7 @@ namespace SoftKitty.Tests
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         private static string Folder => SessionState.GetString(Key + "folder", "");
         private static readonly string[] Allowed = { "ModifySkillCooldown", "TriggerDerivedSkill", "OverTimeEffect", "SkillVital",
-            "AttributeChange", "TempAttributeChange", "SetUnitTag", "FormulaImpact", "SkillImpact", "SelectTarget", "Event" };
+            "AttributeChange", "TempAttributeChange", "SetUnitTag", "FormulaImpact", "SkillImpact", "SelectTarget", "CountTargets", "Event" };
         private static readonly string[] Forbidden = { "Animation", "OriginalSkillVisual", "PlaySound", "Flash", "SkillSignal",
             "Projectile", "RedirectProjectile", "BoneHitbox", "Instantiate", "Destroy", "Transform", "Teleport", "SendMessage",
             "CustomData", "HitKnockback", "HitBoneTilt", "HitLag", "InterruptHitReaction", "TriggerHitReaction" };
@@ -244,7 +244,7 @@ namespace SoftKitty.Tests
                 menu, (System.Action<string,int>)((key, _) => offered.Add(key)), false, passive.RootSet });
             foreach (var item in (IEnumerable)typeof(GenericMenu).GetProperty("menuItems", Fields).GetValue(menu))
                 ((GenericMenu.MenuFunction)item.GetType().GetField("func", Fields).GetValue(item))();
-            Check(offered.Count == 12 && offered.Contains("CappedHeal") && Allowed.All(offered.Contains), "工作台被动菜单完整白名单");
+            Check(offered.Count == 13 && offered.Contains("CappedHeal") && Allowed.All(offered.Contains), "工作台被动菜单完整白名单");
             foreach (var key in Allowed.Concat(Forbidden)) Check(PassiveSkillGraph.IsAllowedActionClass(key) == Allowed.Contains(key), key + " 动作白名单");
             foreach (var g in new GraphObject[] { active, reaction, passive })
             {
@@ -277,7 +277,7 @@ namespace SoftKitty.Tests
                             (rescue || key == "Event" && field.Uid == "entityArg" ? EntityType.Target : EntityType.Dealer);
                         Check(role == expected, key + " 默认实体 " + field.Uid);
                     }
-                    if (key == "SelectTarget") Check(a.selectionRules.sceneEnemies && a.selectionRules.filters.Single() is TargetAlive &&
+                    if (key is "SelectTarget" or "CountTargets") Check(a.selectionRules.sceneEnemies && a.selectionRules.filters.Single() is TargetAlive &&
                         a.selectionRules.priorities.Single() is TargetNearest, "被动选目标默认值");
                     if (key is "FormulaImpact" or "SkillImpact") Check(a.IntValues[0] == (int)SkillPlayback.Style.Direct, "被动结算方式");
                     if (key == "TriggerDerivedSkill") Check(Value(passive, a, 3).VariableUid == "skill.level", "派生技能等级输入");

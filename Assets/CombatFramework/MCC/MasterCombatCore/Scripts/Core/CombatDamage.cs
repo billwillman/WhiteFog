@@ -968,7 +968,10 @@ namespace SoftKitty
                 cast.socketMotions = new Dictionary<ulong, SkillSocketBake.Playback>();
             trace?.Begin();
             cast.orderedTargets = SkillTargetRoster.Capture(targets);
-            if (mGraph.RootSet.Actions.Exists(node => node.ClassName == "SelectTarget" || SkillPresentationTargets.UsesRule(node) ||
+            if (!released && !(mGraph is HitReactionGraph or PassiveSkillGraph))
+                cast.RootState.DynamicVariableDic[SkillDynamicVariables.CastTargetCountKey] =
+                    mGraph.castWithoutTarget ? 0 : (cast.orderedTargets?.Count ?? (GetTargetEntity() != null ? 1 : 0));
+            if (mGraph.RootSet.Actions.Exists(node => node.ClassName is "SelectTarget" or "CountTargets" || SkillPresentationTargets.UsesRule(node) ||
                 ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
                  (node.ActiveAimRule || node.aimConditions?.Count > 0))))
                 cast.castProjectileHits = new HashSet<ulong>();
@@ -988,11 +991,25 @@ namespace SoftKitty
         /// </summary>
         /// <param name="_hash"></param>
         /// <returns></returns>
+        private bool UsesActiveCastTargetCount =>
+            mGraph && !(mGraph is HitReactionGraph or PassiveSkillGraph) &&
+            !(impactHost && !derivedEntry) &&
+            !(projectileLaunched && ProjectileMode != ProjectileModes.Disable);
+
+        private int ResolveCastTargetCount(IReadOnlyList<Entity> targets)
+        {
+            if (!mGraph || mGraph.castWithoutTarget) return 0;
+            if (targets != null) return targets.Count;
+            return GetTargetEntity() != null ? 1 : 0;
+        }
+
         public bool isTriggered(int _hash)
         {
             if (!inited) return false;
             SetCastRandomKey(unchecked((uint)_hash));
             PrepareCastSnapshot(null);
+            if (UsesActiveCastTargetCount)
+                mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetCountKey, ResolveCastTargetCount(null));
             return TestTriggers(_hash);
         }
 
@@ -1021,6 +1038,8 @@ namespace SoftKitty
             if (!inited) return false;
             SetCastRandomKey(eventId);
             PrepareCastSnapshot(snapshot);
+            if (UsesActiveCastTargetCount)
+                mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetCountKey, ResolveCastTargetCount(targets));
             int _hash = currentRootInstance.GenerateInstanceHash();
             mRuntime.Hash = _hash;
             bool _triggered = TestTriggers(_hash);

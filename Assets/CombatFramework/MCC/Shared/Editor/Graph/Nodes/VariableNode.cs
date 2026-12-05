@@ -113,6 +113,10 @@ namespace SoftKitty
                         uidField.SetValueWithoutNotify(key);
                     });
                     EditorApplication.delayCall += () => MasterGraphWindow.ReloadGraph(mainDataObject);
+                }, contextNode: m_data, clearToConstant: () =>
+                {
+                    SkillWorkbench.EditGraphVariables(mainDataObject, () => m_data.Type = VariableType.Constant);
+                    EditorApplication.delayCall += () => MasterGraphWindow.ReloadGraph(mainDataObject);
                 });
             });
             variables.style.width = 260;

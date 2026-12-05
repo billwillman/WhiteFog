@@ -22,6 +22,7 @@ namespace SoftKitty
             {
                 string key = Path.GetFileName(file).Replace("Action_interface.txt", "");
                 if (graph is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
+                if (key is "SelectTarget" or "CountTargets" && !CanCreateTargetCountAction(graph, key)) continue;
                 if (key == "TriggerHitReaction" && !CanAddReactionFeedback(graph, parent)) continue;
                 if (ReactionOnly(key) && !(graph is HitReactionGraph)) continue;
                 if (key == "RedirectProjectile" && !projectileContact) continue;
@@ -794,7 +795,7 @@ namespace SoftKitty
             if ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
                 (!node.projectileSnap || node.projectileSnap.settings == null))
                 return "请先绑定投射物配置。";
-            if (node.ClassName == "SelectTarget" && node.EffectiveSelection == null)
+            if (node.ClassName is "SelectTarget" or "CountTargets" && node.EffectiveSelection == null)
                 return "请先配置选目标规则。";
             if (node.ClassName == "BoneHitbox")
             {
@@ -885,7 +886,7 @@ namespace SoftKitty
                 if (node is Action action && (SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) &&
                     action.projectileSnap && action.projectileSnap.settings != null &&
                     !SkillProjectile.DirectionalFor(action) && !SkillProjectile.PiercesFor(action)) return true;
-                if (!(node is Action { ClassName: "RedirectProjectile" } || node is Action { ClassName: "SelectTarget" } selector && selector.EffectiveSelection != null ||
+                if (!(node is Action { ClassName: "RedirectProjectile" } || node is Action { ClassName: "SelectTarget" or "CountTargets" } selector && selector.EffectiveSelection != null ||
                     node is Branch { Type: BranchType.Action })) continue;
                 for (int port = 0; port < node.inputPort.Count; port++)
                     foreach (var owner in sources[node.Uid + "#" + port]) pending.Push(owner);

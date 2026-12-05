@@ -186,13 +186,173 @@ namespace SoftKitty
             }));
         }
 
+        private static bool ActionUsesFormula(Action a, SkillFormula formula) =>
+            a != null && formula && (a.ClassName == "FormulaImpact" && a.calculation != null &&
+                a.calculation.ActiveStages().Any(s => s != null && (s.formula == formula || s.conditionChance == formula)) ||
+                a.ClassName == "ModifySkillCooldown" && a.cooldownModify?.amountFormula == formula);
+
         private static bool GraphUsesFormula(GraphObject owner, SkillFormula formula)
-            => owner && formula && owner.RootSet != null && owner.RootSet.Actions.Any(a =>
-                a != null && a.ClassName == "FormulaImpact" && a.calculation != null &&
-                a.calculation.ActiveStages().Any(s => s.formula == formula));
+            => owner && formula && owner.RootSet != null && owner.RootSet.Actions.Any(a => ActionUsesFormula(a, formula));
+
+        internal static bool IsBuffDesignGraph(GraphObject asset) =>
+            asset && !(asset is PassiveSkillGraph or HitReactionGraph or SkillFormula) &&
+            (GameManager.OverTimeEffectData?.overTimeEffects?.Any(e => e != null && e.DesignGraph == asset) == true ||
+             Resources.FindObjectsOfTypeAll<SkillWorkbench>().Any(w => w && w.page == BuffPage && w.graph == asset));
+
+        internal static bool HasCastTargetRoster(GraphObject asset) =>
+            asset && !(asset is PassiveSkillGraph or HitReactionGraph or SkillFormula) &&
+            !asset.castWithoutTarget && !IsBuffDesignGraph(asset) && !IsNativeDamageGraph(asset);
+
+        internal static bool CanCreateTargetCountAction(GraphObject asset, string actionClassName)
+        {
+            if (!asset || asset is SkillFormula) return false;
+            if (asset is PassiveSkillGraph) return PassiveSkillGraph.IsAllowedActionClass(actionClassName);
+            return actionClassName is "SelectTarget" or "CountTargets";
+        }
+
+        private static IEnumerable<(GraphObject owner, Action action)> FindFormulaActionOwners(SkillFormula formula)
+        {
+            if (!formula) yield break;
+            var seen = new HashSet<(GraphObject, string)>();
+            foreach (var w in Resources.FindObjectsOfTypeAll<SkillWorkbench>())
+            {
+                if (!w || !w.graph || w.graph.RootSet == null || w.graph is SkillFormula) continue;
+                if (w.formulaGraph == formula && !string.IsNullOrEmpty(w.formulaActionUid) &&
+                    w.graph.RootSet.Actions.Find(a => a.Uid == w.formulaActionUid) is Action focused &&
+                    seen.Add((w.graph, focused.Uid)))
+                    yield return (w.graph, focused);
+            }
+            var candidates = Resources.FindObjectsOfTypeAll<GraphObject>()
+                .Concat(GameManager.OverTimeEffectData?.overTimeEffects?.Select(e => e?.DesignGraph as GraphObject)
+                    ?? Enumerable.Empty<GraphObject>())
+                .Where(g => g && !(g is SkillFormula) && g.RootSet?.Actions != null)
+                .Distinct();
+            foreach (var g in candidates)
+                foreach (var a in g.RootSet.Actions)
+                    if (ActionUsesFormula(a, formula) && seen.Add((g, a.Uid)))
+                        yield return (g, a);
+        }
+
+        private static IEnumerable<(GraphObject owner, Action action)> FindNativeDamageGraphOwners(GraphObject nativeGraph)
+        {
+            if (!nativeGraph) yield break;
+            foreach (var g in Resources.FindObjectsOfTypeAll<GraphObject>())
+            {
+                if (!g || g == nativeGraph || g.RootSet?.Actions == null) continue;
+                foreach (var a in g.RootSet.Actions)
+                    if (a != null && a.ClassName == "FormulaImpact" &&
+                        a.calculation?.EffectiveMode == SkillCalculation.Mode.NativeGraph &&
+                        a.calculation.nativeGraph == nativeGraph)
+                        yield return (g, a);
+            }
+        }
+
+        internal static bool CanReadCastTargetCount(GraphObject asset)
+        {
+            if (!asset || asset is PassiveSkillGraph or HitReactionGraph || IsBuffDesignGraph(asset)) return false;
+            if (asset is SkillFormula formula)
+            {
+                var owners = FindFormulaActionOwners(formula).ToArray();
+                if (owners.Length > 0) return owners.Any(pair => CanReadCastTargetCount(pair.owner));
+                return Resources.FindObjectsOfTypeAll<SkillWorkbench>()
+                    .Any(w => w && !w.formulaFromBuff && w.graph && !(w.graph is SkillFormula) && CanReadCastTargetCount(w.graph));
+            }
+            if (IsNativeDamageGraph(asset))
+                return FindNativeDamageGraphOwners(asset).Any(pair => CanReadCastTargetCount(pair.owner));
+            return !asset.castWithoutTarget;
+        }
+
+        internal static bool HasUpstreamAction(GraphObject asset, NodeBase contextNode, string actionClassName)
+        {
+            if (!asset || string.IsNullOrEmpty(actionClassName)) return false;
+            if (asset is SkillFormula formula)
+                return FindFormulaActionOwners(formula).Any(pair => HasUpstreamAction(pair.owner, pair.action, actionClassName));
+            var root = asset.RootSet;
+            if (root == null) return false;
+            if (contextNode is Trigger or Root) return false;
+
+            bool WalkExecutionParents(NodeBase start)
+            {
+                var sources = ExecutionSources(root);
+                var pending = new Stack<NodeBase>();
+                var visited = new HashSet<NodeBase>();
+                void PushParents(NodeBase n)
+                {
+                    for (int p = 0; p < n.inputPort.Count; p++)
+                        foreach (var parent in sources[n.Uid + "#" + p])
+                            pending.Push(parent);
+                }
+                PushParents(start);
+                while (pending.Count > 0)
+                {
+                    var parent = pending.Pop();
+                    if (!visited.Add(parent)) continue;
+                    if (parent is Action a && a.ClassName == actionClassName) return true;
+                    if (parent is Root or Trigger) continue;
+                    PushParents(parent);
+                }
+                return IsNativeDamageGraph(asset) &&
+                    FindNativeDamageGraphOwners(asset).Any(pair => HasUpstreamAction(pair.owner, pair.action, actionClassName));
+            }
+
+            if (contextNode is Action or Branch)
+                return WalkExecutionParents(contextNode);
+
+            if (contextNode != null)
+            {
+                var nodes = LayoutNodes(root).ToLookup(n => n.Uid);
+                var forward = new Stack<NodeBase>();
+                var seen = new HashSet<NodeBase>();
+                var consumers = new List<NodeBase>();
+                forward.Push(contextNode);
+                while (forward.Count > 0)
+                {
+                    var current = forward.Pop();
+                    if (!seen.Add(current)) continue;
+                    if (current is Trigger or Action or Branch { Type: BranchType.Action })
+                    {
+                        consumers.Add(current);
+                        continue;
+                    }
+                    foreach (var link in current.outputPort.SelectMany(p => p.uid))
+                        foreach (var next in nodes[root.GetNodeName(link)])
+                            forward.Push(next);
+                }
+                if (consumers.Count > 0)
+                    return consumers.Any(c => !(c is Trigger) && WalkExecutionParents(c));
+                return root.Actions.Exists(a => a != null && a.ClassName == actionClassName);
+            }
+            return false;
+        }
+
+        internal static IReadOnlyList<(string uid, string label)> GetContextBuiltInVariables(GraphObject graph, NodeBase contextNode)
+        {
+            var list = new List<(string uid, string label)>(3);
+            if (CanReadCastTargetCount(graph))
+                list.Add((SkillDynamicVariables.CastTargetCountKey, "本次施法选中人数 (" + SkillDynamicVariables.CastTargetCountKey + ")"));
+            if (HasUpstreamAction(graph, contextNode, "SelectTarget"))
+                list.Add((SkillDynamicVariables.SelectedTargetCountKey, "本次选择目标实际人数 (" + SkillDynamicVariables.SelectedTargetCountKey + ")"));
+            if (HasUpstreamAction(graph, contextNode, "CountTargets"))
+                list.Add((SkillDynamicVariables.CountedTargetCountKey, "统计目标实际人数 (" + SkillDynamicVariables.CountedTargetCountKey + ")"));
+            return list;
+        }
+
+        internal static string TargetCountVariableIssue(GraphObject graph, NodeBase contextNode, string variableUid)
+        {
+            if (string.IsNullOrEmpty(variableUid)) return null;
+            if (variableUid == SkillDynamicVariables.CastTargetCountKey && !CanReadCastTargetCount(graph))
+                return graph && !(graph is PassiveSkillGraph or HitReactionGraph or SkillFormula) && !IsBuffDesignGraph(graph) && graph.castWithoutTarget
+                    ? "当前技能设为『无需目标，直接出招』，不会执行施法选目标（运行时回退使用默认值；切回『先选目标再出招』后生效）。"
+                    : "当前图没有主动施法选目标名单，cast.targetCount 在此上下文不会生成（运行时回退使用默认值）。";
+            if (variableUid == SkillDynamicVariables.SelectedTargetCountKey && !HasUpstreamAction(graph, contextNode, "SelectTarget"))
+                return "当前位置上游未经过『选择目标』动作，select.count 在此上下文未生成（运行时回退使用默认值；连入『选择目标』下游后生效）。";
+            if (variableUid == SkillDynamicVariables.CountedTargetCountKey && !HasUpstreamAction(graph, contextNode, "CountTargets"))
+                return "当前位置上游未经过『统计目标人数』动作，target.count 在此上下文未生成（运行时回退使用默认值；连入『统计目标人数』下游后生效）。";
+            return null;
+        }
 
         internal static void DrawDeclaredVariablePicker(GraphObject graph, VariableClass node,
-            System.Action<string> select)
+            System.Action<string> select, NodeBase contextNode = null, System.Action clearToConstant = null)
         {
             if (!graph || (node.Type != VariableType.Constant && node.Type != VariableType.DynamicVariable)) return;
             IEnumerable<SkillDynamicVariableDef> choices;
@@ -200,9 +360,9 @@ namespace SoftKitty
                 choices = passive.dynamicVariables;
             else if (graph is SkillFormula formula)
             {
-                var fromPassives = Resources.FindObjectsOfTypeAll<SkillWorkbench>()
-                    .Select(w => w.graph as PassiveSkillGraph)
-                    .Where(p => GraphUsesFormula(p, formula))
+                var fromPassives = FindFormulaActionOwners(formula)
+                    .Select(pair => pair.owner as PassiveSkillGraph)
+                    .Where(p => p)
                     .SelectMany(p => p.dynamicVariables);
                 var fromBuffs = GameManager.OverTimeEffectData?.overTimeEffects
                     .Where(e => e.DesignGraph is GraphObject dg && GraphUsesFormula(dg, formula))
@@ -212,19 +372,50 @@ namespace SoftKitty
             else
                 choices = GameManager.OverTimeEffectData?.overTimeEffects.Where(e => e.DesignGraph == graph)
                     .SelectMany(BuffInputs);
-            if (choices == null) return;
-            var defs = choices.Where(d => d != null && !SkillDynamicVariables.IsReservedKey(d.uid, false))
+
+            var builtIns = GetContextBuiltInVariables(graph, contextNode ?? node);
+            var defs = (choices ?? Enumerable.Empty<SkillDynamicVariableDef>())
+                .Where(d => d != null && !SkillDynamicVariables.IsReservedKey(d.uid, false))
                 .GroupBy(d => d.uid).Select(g => g.First()).ToArray();
-            if (defs.Length == 0) return;
-            int current = node.Type == VariableType.DynamicVariable
-                ? Array.FindIndex(defs, d => d.uid == node.VariableUid) + 1
-                : 0;
-            string header = node.Type == VariableType.DynamicVariable && current == 0 && !string.IsNullOrEmpty(node.VariableUid)
-                ? "当前：" + node.VariableUid
-                : "选择已声明变量";
-            var labels = defs.Select(d => $"{d.uid} ({d.type})").Prepend(header).ToArray();
-            int picked = EditorGUILayout.Popup("读取已声明变量", current, labels);
-            if (picked > 0 && picked != current) select(defs[picked - 1].uid);
+            string issue = node.Type == VariableType.DynamicVariable
+                ? TargetCountVariableIssue(graph, contextNode ?? node, node.VariableUid) : null;
+            if (builtIns.Count == 0 && defs.Length == 0 && issue == null) return;
+
+            var keys = new List<string> { "" };
+            var labels = new List<string> { clearToConstant != null ? "固定常量" : "选择可读变量" };
+            foreach (var item in builtIns)
+            {
+                keys.Add(item.uid);
+                labels.Add(item.label);
+            }
+            foreach (var def in defs)
+            {
+                keys.Add(def.uid);
+                labels.Add($"{def.uid} ({def.type})");
+            }
+            int current = 0;
+            if (node.Type == VariableType.DynamicVariable)
+            {
+                int found = keys.FindIndex(1, k => k == node.VariableUid);
+                if (found > 0) current = found;
+                else if (!string.IsNullOrEmpty(node.VariableUid))
+                {
+                    if (clearToConstant != null)
+                    {
+                        current = keys.Count;
+                        keys.Add(node.VariableUid);
+                        labels.Add("当前：" + node.VariableUid + (issue != null ? "（未启用）" : ""));
+                    }
+                    else labels[0] = "当前：" + node.VariableUid + (issue != null ? "（未启用）" : "");
+                }
+            }
+            int picked = EditorGUILayout.Popup("读取变量", current, labels.ToArray());
+            if (picked != current)
+            {
+                if (picked == 0 && clearToConstant != null) clearToConstant();
+                else if (picked > 0 && !string.IsNullOrEmpty(keys[picked])) select(keys[picked]);
+            }
+            if (issue != null) EditorGUILayout.HelpBox(issue, MessageType.Warning);
         }
 
         internal static void EditGraphVariables(GraphObject graph, System.Action write)

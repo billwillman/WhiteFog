@@ -125,9 +125,10 @@ namespace SoftKitty
             if (mainDataObject is PassiveSkillGraph)
             {
                 SkillWorkbench.LockPassiveImpact(m_data);
-                if (m_data.ClassName == "SelectTarget") m_data.selectionRules ??= SkillTargetSelection.CreateForHitReaction(false);
+                if (m_data.ClassName is "SelectTarget" or "CountTargets")
+                    m_data.selectionRules ??= SkillTargetSelection.CreateForHitReaction(false);
             }
-            if (mainDataObject is HitReactionGraph && m_data.ClassName == "SelectTarget" && m_data.selectionRules == null)
+            else if (!SkillWorkbench.HasCastTargetRoster(mainDataObject) && m_data.ClassName is "SelectTarget" or "CountTargets" && m_data.selectionRules == null)
                 m_data.selectionRules = SkillTargetSelection.CreateForHitReaction(
                     SkillWorkbench.AfterProjectileContact(mainDataObject.RootSet, m_data));
         }
@@ -185,7 +186,7 @@ namespace SoftKitty
             if (input.Count > 0)
             {
                 bool onlyHits = parents.Length > 0 && sources.All(s => SkillWorkbench.IsHitSource(s, mainDataObject));
-                input[0].portName = onlyHits ? (parents.Any(p => p.ClassName == "SelectTarget") ? "事件输入" : "命中输入") : GraphEditorText.Localize(m_data.inputPort[0].Name);
+                input[0].portName = onlyHits ? (parents.Any(p => p.ClassName is "SelectTarget" or "CountTargets") ? "事件输入" : "命中输入") : GraphEditorText.Localize(m_data.inputPort[0].Name);
                 input[0].portColor = parents.Length > 0 ? color : portColors[m_data.inputPort[0].Type];
             }
             if (output.Count > 0)
@@ -368,7 +369,7 @@ namespace SoftKitty
                 motionGui.style.width = 250;
                 extensionContainer.Add(motionGui);
             }
-            if (m_data.ClassName is "ModifySkillCooldown" or "TriggerDerivedSkill" || SkillWorkbench.ReactionOnly(m_data.ClassName) || m_data.ClassName == "TriggerHitReaction" || m_data.ClassName == "BoneHitbox" || m_data.ClassName == "SelectTarget" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || SkillPresentationTargets.Input(m_data) >= 0)
+            if (m_data.ClassName is "ModifySkillCooldown" or "TriggerDerivedSkill" || SkillWorkbench.ReactionOnly(m_data.ClassName) || m_data.ClassName == "TriggerHitReaction" || m_data.ClassName == "BoneHitbox" || m_data.ClassName is "SelectTarget" or "CountTargets" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || SkillPresentationTargets.Input(m_data) >= 0)
             {
                 var edit = new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))
                     { name = "formulaLinks", text = "编辑动作属性" };

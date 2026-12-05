@@ -217,6 +217,12 @@ namespace SoftKitty
                 EnsureArrivalPort();
                 outputPort[0].Name = "找到目标时";
             }
+            if (ClassName == "CountTargets")
+            {
+                selectionRules ??= new SkillTargetSelection();
+                EnsureArrivalPort();
+                outputPort[0].Name = "统计完成后";
+            }
             if (ClassName == "BoneHitbox")
             {
                 boneHitbox ??= new SkillBoneHitbox();

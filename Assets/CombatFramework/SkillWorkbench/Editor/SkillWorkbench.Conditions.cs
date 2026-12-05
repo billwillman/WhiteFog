@@ -101,7 +101,7 @@ namespace SoftKitty
 
         private static IEnumerable<NodeBase> ExecutionOrigins(Root root, NodeBase node)
         {
-            if (!(node is Branch)) { yield return node; yield break; }
+            if (!(node is Branch) && !(node is Action { ClassName: "CountTargets" })) { yield return node; yield break; }
             var sources = ExecutionSources(root);
             var visited = new HashSet<NodeBase>();
             var pending = new Stack<NodeBase>();
@@ -113,6 +113,10 @@ namespace SoftKitty
                 if (source is Branch branch)
                 {
                     foreach (var parent in sources[branch.Uid + "#1"]) pending.Push(parent);
+                }
+                else if (source is Action { ClassName: "CountTargets" } countAction)
+                {
+                    foreach (var parent in sources[countAction.Uid + "#0"]) pending.Push(parent);
                 }
                 else yield return source;
             }

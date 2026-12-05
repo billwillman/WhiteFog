@@ -80,12 +80,17 @@ namespace SoftKitty
 
     public static class SkillDynamicVariables
     {
+        public const string CastTargetCountKey = "cast.targetCount";
+        public const string SelectedTargetCountKey = "select.count";
+        public const string CountedTargetCountKey = "target.count";
+
         public static bool IsReservedKey(string key, bool isPassive)
         {
             if (string.IsNullOrWhiteSpace(key)) return true;
             string k = key.Trim();
             if (k == "skill.level" || k.StartsWith("level.", StringComparison.Ordinal) ||
-                k.StartsWith("hit.", StringComparison.Ordinal))
+                k.StartsWith("hit.", StringComparison.Ordinal) ||
+                k == CastTargetCountKey || k == SelectedTargetCountKey || k == CountedTargetCountKey)
                 return true;
             return k == "Layer" || k == "TotalLayers" || k.StartsWith("passive.", StringComparison.Ordinal);
         }
