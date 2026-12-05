@@ -35,9 +35,34 @@ namespace SoftKitty
             SkillResourceAddresses.TryGetFileName(path, out address);
     }
 
-    [Serializable]
-    public sealed class SkillMotion
+    public readonly struct SkillClipBlendSettings
     {
+        public readonly bool enabled;
+        public readonly float blendInSeconds;
+        public readonly float crossfadeSeconds;
+        public readonly float blendOutSeconds;
+        public readonly float earlyExitSeconds;
+
+        public SkillClipBlendSettings(bool enabled, float blendInSeconds, float crossfadeSeconds, float blendOutSeconds, float earlyExitSeconds)
+        {
+            this.enabled = enabled;
+            this.blendInSeconds = Mathf.Max(0f, blendInSeconds);
+            this.crossfadeSeconds = Mathf.Max(0f, crossfadeSeconds);
+            this.blendOutSeconds = Mathf.Max(0f, blendOutSeconds);
+            this.earlyExitSeconds = Mathf.Max(0f, earlyExitSeconds);
+        }
+
+        public static SkillClipBlendSettings None => default;
+    }
+
+    [Serializable]
+    public sealed class SkillMotion : ISerializationCallbackReceiver
+    {
+        public const float DefaultClipBlendInSeconds = 0.20f;
+        public const float DefaultClipCrossfadeSeconds = 0.15f;
+        public const float DefaultClipBlendOutSeconds = 0.25f;
+        public const float DefaultClipEarlyExitSeconds = 0f;
+
         public enum Source { AnimatorState, AnimationClip }
         public Source source;
         public string layer = "Base Layer";
@@ -49,6 +74,34 @@ namespace SoftKitty
 #endif
         [NonSerialized] public AnimationClip transientClip;
         public float transitionSeconds = .04f;
+        public bool enableClipBlend = true;
+        public float clipBlendInSeconds = DefaultClipBlendInSeconds;
+        public float clipCrossfadeSeconds = DefaultClipCrossfadeSeconds;
+        public float clipBlendOutSeconds = DefaultClipBlendOutSeconds;
+        public float clipEarlyExitSeconds = DefaultClipEarlyExitSeconds;
+        [SerializeField, HideInInspector] private int clipBlendVersion = 1;
+
+        public SkillClipBlendSettings EffectiveClipBlend => enableClipBlend
+            ? new SkillClipBlendSettings(true, clipBlendInSeconds, clipCrossfadeSeconds, clipBlendOutSeconds, clipEarlyExitSeconds)
+            : SkillClipBlendSettings.None;
+
+        public void OnBeforeSerialize()
+        {
+            if (clipBlendVersion < 1) clipBlendVersion = 1;
+        }
+
+        public void OnAfterDeserialize()
+        {
+            if (clipBlendVersion < 1)
+            {
+                clipBlendVersion = 1;
+                enableClipBlend = true;
+                clipBlendInSeconds = DefaultClipBlendInSeconds;
+                clipCrossfadeSeconds = DefaultClipCrossfadeSeconds;
+                clipBlendOutSeconds = DefaultClipBlendOutSeconds;
+                clipEarlyExitSeconds = DefaultClipEarlyExitSeconds;
+            }
+        }
 
         [NonSerialized] private string cachedLayer;
         [NonSerialized] private string cachedState;
@@ -166,7 +219,7 @@ namespace SoftKitty
                             initialTime %= directClip.length;
                     }
                     if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
-                    player.Play(animator, directClip, cast, initialTime);
+                    player.Play(animator, directClip, cast, initialTime, EffectiveClipBlend);
                     return true;
                 }
 
@@ -189,7 +242,7 @@ namespace SoftKitty
                     loader = animator.GetComponent<BaseResLoaderAsyncMono>();
                 }
                 if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
-                if (!player.PlayAddress(animator, loader, address, cast, initialTime))
+                if (!player.PlayAddress(animator, loader, address, cast, initialTime, EffectiveClipBlend))
                 {
                     error = "动作片段加载失败：" + address;
                     return false;

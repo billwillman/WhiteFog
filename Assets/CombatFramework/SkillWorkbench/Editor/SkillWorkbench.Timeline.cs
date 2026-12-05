@@ -143,8 +143,49 @@ namespace SoftKitty
         {
             if (!SkillMotion.UsesBinding(action)) return null;
             var motion = SkillMotion.For(action, graph as OriginalSkillGraph);
-            if (motion.source == SkillMotion.Source.AnimationClip) return SkillMotionTimeline.Clip(SkillAnimationClipField.Resolve(motion));
             var runtime = MotionController(graph, action);
+            if (motion.source == SkillMotion.Source.AnimationClip)
+            {
+                var clip = SkillAnimationClipField.Resolve(motion);
+                if (graph is HitReactionGraph)
+                    return SkillMotionTimeline.Clip(clip);
+
+                float? nextCutoff = null;
+                bool crossfadeFromPrior = false;
+                if (graph?.RootSet != null && graph.RootSet.outputPort.Count > 0 &&
+                    graph.RootSet.outputPort[0].uid.Contains(action.Uid + "#0"))
+                {
+                    var role = MotionEntity(graph, action);
+                    foreach (var other in graph.RootSet.Actions)
+                    {
+                        if (other == null || other == action || !SkillMotion.UsesBinding(other)) continue;
+                        if (!graph.RootSet.outputPort[0].uid.Contains(other.Uid + "#0")) continue;
+                        if (MotionEntity(graph, other) != role) continue;
+
+                        if (other.WaitTime > action.WaitTime + 0.0001f)
+                        {
+                            float delta = other.WaitTime - action.WaitTime;
+                            if (!nextCutoff.HasValue || delta < nextCutoff.Value)
+                                nextCutoff = delta;
+                        }
+                        else if (other.WaitTime < action.WaitTime - 0.0001f)
+                        {
+                            var priorMotion = SkillMotion.For(other, graph as OriginalSkillGraph);
+                            var priorClip = SkillAnimationClipField.Resolve(priorMotion);
+                            if (priorMotion.source == SkillMotion.Source.AnimationClip && priorClip)
+                            {
+                                float priorTail = priorClip.isLooping ? float.PositiveInfinity :
+                                    priorClip.length + (priorMotion.enableClipBlend && runtime
+                                        ? Mathf.Max(0f, priorMotion.clipBlendOutSeconds - Mathf.Clamp(priorMotion.clipEarlyExitSeconds, 0f, priorClip.length))
+                                        : 0f);
+                                if (other.WaitTime + priorTail > action.WaitTime + 0.001f)
+                                    crossfadeFromPrior = true;
+                            }
+                        }
+                    }
+                }
+                return SkillMotionTimeline.Clip(clip, motion, runtime, nextCutoff, crossfadeFromPrior);
+            }
             var key = (runtime, motion.StatePath, motion.transitionSeconds);
             if (motionTimings.TryGetValue(key, out var existing)) return existing;
             var controller = runtime is AnimatorOverrideController wrapped ? wrapped.runtimeAnimatorController : runtime;

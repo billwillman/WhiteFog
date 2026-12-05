@@ -211,6 +211,7 @@ namespace SoftKitty.Tests
             yield return CheckTwoRedPoisonSkills();
             yield return CheckCrossBatchStatusSynergies();
             yield return CheckTwoPurpleSwordSkills();
+            yield return CheckSkillClipPlayerBlendingAndComboRefCounts();
             yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "retire tick hosts");
             foreach (var file in new[] { "Periodic.asset", "BurnFlow.asset", "PassiveFlow.asset" })
                 Check((AssetCacheManager.Instance.FindOrgObjCache(Load<ScriptableObject>(file))?.RefCount ?? 0) == 0, "leaked " + file);
@@ -219,6 +220,140 @@ namespace SoftKitty.Tests
             {
                 GameManager.OverTimeEffectData.OverTimeEffectInterval = originalInterval;
             }
+        }
+
+        private static IEnumerator CheckSkillClipPlayerBlendingAndComboRefCounts()
+        {
+            var huanying = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/幻影剑诀/幻影剑诀.asset");
+            var canglang = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/沧浪剑法/沧浪剑法.asset");
+            var kuangfeng = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/狂风快剑/狂风快剑.asset");
+            Check(huanying && canglang && kuangfeng, "load three sword skills for clip blend check");
+
+            var hyMotion = SkillMotion.For(huanying.RootSet.Actions.First(SkillMotion.UsesBinding), huanying);
+            var clMotion = SkillMotion.For(canglang.RootSet.Actions.First(SkillMotion.UsesBinding), canglang);
+            var kfMotion = SkillMotion.For(kuangfeng.RootSet.Actions.First(SkillMotion.UsesBinding), kuangfeng);
+            Check(hyMotion.enableClipBlend &&
+                  Near(hyMotion.clipBlendInSeconds, SkillMotion.DefaultClipBlendInSeconds) &&
+                  Near(hyMotion.clipCrossfadeSeconds, SkillMotion.DefaultClipCrossfadeSeconds) &&
+                  Near(hyMotion.clipBlendOutSeconds, SkillMotion.DefaultClipBlendOutSeconds) &&
+                  Near(hyMotion.clipEarlyExitSeconds, SkillMotion.DefaultClipEarlyExitSeconds),
+                  "existing skill asset defaults to enableClipBlend=true with reference blend values");
+
+            var customMotion = hyMotion.Copy();
+            customMotion.enableClipBlend = false;
+            customMotion.clipBlendInSeconds = 0.11f;
+            customMotion.clipCrossfadeSeconds = 0.22f;
+            customMotion.clipBlendOutSeconds = 0.33f;
+            customMotion.clipEarlyExitSeconds = 0.09f;
+            var roundtrip = JsonUtility.FromJson<SkillMotion>(JsonUtility.ToJson(customMotion));
+            Check(!roundtrip.enableClipBlend &&
+                  Near(roundtrip.clipBlendInSeconds, 0.11f) &&
+                  Near(roundtrip.clipCrossfadeSeconds, 0.22f) &&
+                  Near(roundtrip.clipBlendOutSeconds, 0.33f) &&
+                  Near(roundtrip.clipEarlyExitSeconds, 0.09f),
+                  "SkillMotion preserves unchecked enableClipBlend and custom blend durations across serialization");
+
+            var heroActor = Actor("friendly", 70f);
+            var rigObj = Object.Instantiate(GameSkillPaths.Current.previewHero, heroActor.transform, false);
+            var animator = rigObj.GetComponentInChildren<Animator>(true);
+            Check(animator && animator.runtimeAnimatorController != null, "previewHero has runtimeAnimatorController");
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            GraphRuntimeState MakeCastState()
+            {
+                var root = new GraphRuntimeState();
+                root.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
+                root.RootState.DynamicVariableDic = new Dictionary<string, float>();
+                return root.ForCast(heroActor.mData);
+            }
+
+            try
+            {
+                var hyClip = SkillAnimationClipField.Resolve(hyMotion);
+                Check(hyClip != null && !hyClip.isLooping, "resolve jian_huanying_24120 clip");
+                yield return null;
+                animator.Update(0f);
+
+                var allBones = animator.GetComponentsInChildren<Transform>(true);
+                var idleRotations = allBones.ToDictionary(t => t, t => t.localRotation);
+
+                var testBlend = new SkillClipBlendSettings(true, 0.12f, 0.12f, 0.25f, 0f);
+                var player = animator.gameObject.AddComponent<SkillClipPlayer>();
+                player.Play(animator, hyClip, MakeCastState(), initialTime: Math.Max(0d, hyClip.length - 0.04d), blend: testBlend);
+                Check(player.enabled && Near(player.OutputWeight, 1f), "SkillClipPlayer full weight near end of clip");
+                yield return null;
+
+                Transform testBone = allBones.OrderByDescending(b => Quaternion.Angle(b.localRotation, idleRotations[b])).First();
+                Quaternion qSkillEnd = testBone.localRotation;
+                float totalArc = Quaternion.Angle(qSkillEnd, idleRotations[testBone]);
+                Check(totalArc > 5f, $"selected bone {testBone.name} differs between skill tail and idle_yj ({totalArc:0.0} deg)");
+
+                yield return Wait(() => player.IsFadingOut && player.OutputWeight > 0.15f && player.OutputWeight < 0.85f,
+                    "enter mid fade-out back to idle_yj");
+                Quaternion qMid = testBone.localRotation;
+                Quaternion qIdleNow = idleRotations[testBone];
+                float dSkillToMid = Quaternion.Angle(qSkillEnd, qMid);
+                float dMidToIdle = Quaternion.Angle(qMid, qIdleNow);
+                Check(!player.IsPlayingOrLoading && player.IsFadingOut, "IsPlayingOrLoading yields during FadingOut");
+                Check(dSkillToMid > 0.5f && dMidToIdle > 0.5f && (dSkillToMid + dMidToIdle) <= totalArc + 8f,
+                    $"mid fade-out bone {testBone.name} interpolates smoothly toward idle_yj (d1={dSkillToMid:0.1}, d2={dMidToIdle:0.1}, arc={totalArc:0.1})");
+
+                yield return Wait(() => !player.enabled, "natural completion of fade-out to idle_yj");
+                Check(Near(player.OutputWeight, 0f) && player.OutgoingClipCount == 0, "OutputWeight=0 and 0 outgoing clips after fade-out");
+
+                AssetCacheManager.Instance.ClearUnUsed();
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+                try
+                {
+                    var fastComboMotionA = clMotion.Copy();
+                    fastComboMotionA.clipBlendInSeconds = 0.15f;
+                    fastComboMotionA.clipCrossfadeSeconds = 0.20f;
+                    fastComboMotionA.clipBlendOutSeconds = 0.15f;
+
+                    var fastComboMotionB = hyMotion.Copy();
+                    fastComboMotionB.clipBlendInSeconds = 0.15f;
+                    fastComboMotionB.clipCrossfadeSeconds = 0.20f;
+                    fastComboMotionB.clipBlendOutSeconds = 0.15f;
+
+                    var fastComboMotionC = kfMotion.Copy();
+                    fastComboMotionC.clipBlendInSeconds = 0.15f;
+                    fastComboMotionC.clipCrossfadeSeconds = 0.20f;
+                    fastComboMotionC.clipBlendOutSeconds = 0.15f;
+
+                    Check(heroActor.PlaySkillMotion(fastComboMotionA, MakeCastState(), out string errA) && errA == null, "play combo A");
+                    yield return Wait(() => !player.IsLoadingClip && player.enabled && player.CurrentTime > 0.05d, "combo A playing");
+
+                    Check(heroActor.PlaySkillMotion(fastComboMotionB, MakeCastState(), out string errB) && errB == null, "play combo B");
+                    yield return Wait(() => !player.IsLoadingClip && player.OutgoingClipCount >= 1, "combo A->B crossfading");
+                    Check(player.OutputWeight > 0.2f, "combo A->B preserves positive output weight without snapping to 0");
+
+                    Check(heroActor.PlaySkillMotion(fastComboMotionC, MakeCastState(), out string errC) && errC == null, "play combo C mid A->B");
+                    yield return Wait(() => !player.IsLoadingClip && player.OutgoingClipCount >= 1, "combo B->C crossfading");
+                    yield return Wait(() => player.OutgoingClipCount == 0, "combo outgoing slots released after crossfade");
+
+                    Check(fastComboMotionC.clipBinding.TryGetAddress(out string addrC), "addrC");
+                    Check(player.PlayAddress(animator, heroActor.ResourceLoader, addrC, MakeCastState(),
+                        initialTime: Math.Max(0d, fastComboMotionC.clipBinding.clipLength - 0.06d),
+                        blend: fastComboMotionC.EffectiveClipBlend), "seek combo C near end");
+                    yield return Wait(() => !player.IsLoadingClip && !player.enabled, "combo C finished fade-out");
+
+                    foreach (var m in new[] { clMotion, hyMotion, kfMotion })
+                    {
+                        var asset = SkillAnimationClipField.Resolve(m);
+                        int refCount = AssetCacheManager.Instance.FindOrgObjCache(asset)?.RefCount ?? 0;
+                        Check(refCount == 0, $"combo clip {asset.name} RefCount == 0 (got {refCount})");
+                    }
+                }
+                finally
+                {
+                    GameSkillPaths.SetPresentationLoadModeOverride(null);
+                }
+            }
+            finally
+            {
+                if (heroActor) Object.Destroy(heroActor.gameObject);
+            }
+            yield return null;
         }
 
         private static void CheckBuffRefreshAndMutation(Entity target)

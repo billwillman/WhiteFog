@@ -19,6 +19,106 @@ namespace SoftKitty
         private Camera monitorCamera;
         private RenderTexture monitor;
         [SerializeField] private bool showGamePreview;
+        [SerializeField] private GraphObject comboLeadSkill;
+        [SerializeField] private float comboChainDelay = 0.80f;
+        private bool comboFollowupPending;
+        private float comboFollowupAtTime;
+        private GraphObject pendingInitialCastOverride;
+
+        private static bool HasBlendedClipMotion(GraphObject skill)
+        {
+            if (!skill || skill is HitReactionGraph or PassiveSkillGraph || skill.RootSet?.Actions == null)
+                return false;
+            var original = skill as OriginalSkillGraph;
+            foreach (var action in skill.RootSet.Actions)
+            {
+                if (!SkillMotion.UsesBinding(action)) continue;
+                var motion = SkillMotion.For(action, original);
+                if (motion.source == SkillMotion.Source.AnimationClip && motion.enableClipBlend)
+                    return true;
+            }
+            return false;
+        }
+
+        private void DrawComboPreviewBox(bool inStage)
+        {
+            if (!HasBlendedClipMotion(graph))
+                return;
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("连招换招预演（3B 交叉融合）", EditorStyles.boldLabel);
+                passivePreviewChoices ??= GameSkillPaths.FindSkills("t:GraphObject").Select(AssetDatabase.GUIDToAssetPath)
+                    .Select(AssetDatabase.LoadAssetAtPath<GraphObject>).Where(SkillPassiveField.IsActiveSkill).OrderBy(g => g.name).ToArray();
+                int leadIndex = comboLeadSkill ? System.Array.IndexOf(passivePreviewChoices, comboLeadSkill) + 1 : 0;
+                if (leadIndex < 0) leadIndex = 0;
+                var leadLabels = passivePreviewChoices.Select(g => g.name).Prepend("本技能自身连发（" + graph.name + "）").ToArray();
+                int nextLead = SkillFieldHelp.Popup("前置起手技能", leadIndex, leadLabels,
+                    "先施放前置起手技能，经过下方的换招介入时刻后，不重置角色 Animator 直接衔接施放当前技能，用于可视化调校「换招融合时长」。");
+                comboLeadSkill = nextLead <= 0 ? null : passivePreviewChoices[nextLead - 1];
+
+                comboChainDelay = SkillFieldHelp.Slider("换招介入时刻（秒）", comboChainDelay, 0.05f, 3.0f,
+                    "从前置起手技能开播起经过多少秒后直接插播当前技能，复现固定帧位的 3B 双槽换招混合。");
+
+                using (new EditorGUI.DisabledScope(demoQueued || EditorApplication.isPaused || (Application.isPlaying && !inStage) ||
+                    TrialTemplate(false) == null || TrialTemplate(true) == null))
+                {
+                    var lead = comboLeadSkill ? comboLeadSkill : graph;
+                    if (GUILayout.Button($"试放连招衔接（{lead.name} → {comboChainDelay:0.00}s → {graph.name}）"))
+                        QueueComboPreview(lead);
+                }
+
+                if (inStage && Application.isPlaying && !EditorApplication.isPaused && lastCaster)
+                {
+                    if (GUILayout.Button("趁当前动作未完立即续放本招（不重置姿态）"))
+                    {
+                        comboFollowupPending = false;
+                        TriggerFollowupWithoutReset();
+                    }
+                    var clipPlayer = lastCaster.SkillAnimator ? lastCaster.SkillAnimator.GetComponent<SkillClipPlayer>() : null;
+                    if (clipPlayer && clipPlayer.enabled)
+                    {
+                        string phaseText = clipPlayer.IsLoadingClip ? "异步加载中"
+                            : clipPlayer.IsFadingOut ? "切回待机中"
+                            : clipPlayer.OutgoingClipCount > 0 ? $"换招交叉混合中（旧槽 {clipPlayer.OutgoingClipCount}）"
+                            : "正片播放中";
+                        EditorGUILayout.LabelField("实时动作层",
+                            $"{phaseText} · 输出权重 {clipPlayer.OutputWeight:0.00} · 片段时刻 {clipPlayer.CurrentTime:0.00}s",
+                            EditorStyles.miniLabel);
+                    }
+                }
+            }
+        }
+
+        private void QueueComboPreview(GraphObject leadSkill)
+        {
+            if (!leadSkill || !graph || demoQueued) return;
+            if (!ValidatePreviewLevel(leadSkill, ResolveMinimumPreviewLevel(leadSkill, demoSkillLevel), out demoResult)) return;
+            if (!ValidatePreviewLevel(graph, demoSkillLevel, out demoResult)) return;
+            pendingInitialCastOverride = leadSkill;
+            comboFollowupPending = true;
+            QueueDemoPreview();
+        }
+
+        private void TriggerFollowupWithoutReset()
+        {
+            if (!lastCaster || !graph) return;
+            SkillCooldownService.ModifyCooldown(
+                GameSkillPaths.Current?.cooldownCatalog,
+                lastCaster.mData,
+                new SkillCooldownModifySettings
+                {
+                    scope = SkillCooldownModifySettings.Scope.AllCoolingSkills,
+                    mode = SkillCooldownModifySettings.Mode.ResetCooldown
+                },
+                0f,
+                default);
+            var target = graph.castWithoutTarget ? quickOpponent : lastReceiver;
+            if (target && target.GetAttributeFloat("chp") < 10f)
+                target.SetAttributeValue("chp", Mathf.Max(50f, healthBefore));
+            CastPreviewActors(lastCaster, lastReceiver, out demoResult);
+            Repaint();
+        }
         private Camera stageCamera;
         private Rect savedStageRect;
         private RenderTexture savedStageTarget;
@@ -515,7 +615,12 @@ namespace SoftKitty
             if (demoQueued) EditorGUILayout.LabelField("正在准备试放角色…");
             else if (!EditorApplication.isPaused && TrialTemplate(false) != null && TrialTemplate(true) != null
                 && GUILayout.Button(inStage && Application.isPlaying ? "再次试放所选技能" : "打开角色预览并试放"))
+            {
+                pendingInitialCastOverride = null;
+                comboFollowupPending = false;
                 QueueDemoPreview();
+            }
+            DrawComboPreviewBox(inStage);
             if (Application.isPlaying && EditorApplication.isPaused) EditorGUILayout.HelpBox("Play 已暂停，继续播放后可以试放。", MessageType.Info);
             if (!string.IsNullOrEmpty(demoResult)) EditorGUILayout.HelpBox(demoResult, MessageType.Info);
             if (inStage && !string.IsNullOrEmpty(trialOpening)) EditorGUILayout.LabelField("本次开场实值", trialOpening, EditorStyles.wordWrappedLabel);
@@ -594,12 +699,19 @@ namespace SoftKitty
                 if (!EditorApplication.isPlayingOrWillChangePlaymode)
                 {
                     demoQueued = false;
+                    comboFollowupPending = false;
+                    pendingInitialCastOverride = null;
                     followupVictim = followupAttacker = 0;
                     if (monitor) ReleasePreviewCamera();
                 }
                 return;
             }
             UpdateReactionCombo();
+            if (comboFollowupPending && !demoQueued && InPreviewStage && !EditorApplication.isPaused && Time.time >= comboFollowupAtTime)
+            {
+                comboFollowupPending = false;
+                TriggerFollowupWithoutReset();
+            }
             if (stageCamera && (!InPreviewStage || previewMode != 0))
                 RestoreStageOutput();
             if (stageCamera && !showGamePreview)
@@ -689,6 +801,29 @@ namespace SoftKitty
                         MountPreviewPassives((hero, friendlyTrial.passives), (monster, enemyTrial.passives), (quickSecondTarget, enemyTrial.passives));
                         if (graph is PassiveSkillGraph && passiveStandby) demoResult = "被动技能已挂载待命";
                         else if (graph is HitReactionGraph reaction) StartReactionTrial(reaction, hero, monster);
+                        else if (pendingInitialCastOverride)
+                        {
+                            var lead = pendingInitialCastOverride;
+                            pendingInitialCastOverride = null;
+                            var savedGraph = graph;
+                            int savedLevel = demoSkillLevel;
+                            try
+                            {
+                                graph = lead;
+                                demoSkillLevel = ResolveMinimumPreviewLevel(lead, savedLevel);
+                                CastPreviewActors(lastCaster, lastReceiver, out demoResult);
+                            }
+                            finally
+                            {
+                                graph = savedGraph;
+                                demoSkillLevel = savedLevel;
+                            }
+                            if (comboFollowupPending)
+                            {
+                                comboFollowupAtTime = Time.time + Mathf.Max(0.05f, comboChainDelay);
+                                demoResult = $"已起手「{lead.name}」，将于 {comboChainDelay:0.00} 秒后衔接「{graph.name}」";
+                            }
+                        }
                         else CastPreviewActors(lastCaster, lastReceiver, out demoResult);
                         Repaint();
                     }
@@ -771,6 +906,17 @@ namespace SoftKitty
                 { info = table.name + "没有 " + level + " 级，请选择已配置的等级。"; return false; }
             info = "";
             return true;
+        }
+
+        private static int ResolveMinimumPreviewLevel(GraphObject skill, int preferred)
+        {
+            if (ValidatePreviewLevel(skill, preferred, out _)) return preferred;
+            foreach (var table in BoundLevelTables(skill))
+            {
+                if (table.rows.Count > 0)
+                    return table.rows.Min(r => r.level);
+            }
+            return 1;
         }
 
         private static bool UsesSkillLevel(GraphObject skill) => skill && skill.RootSet != null &&

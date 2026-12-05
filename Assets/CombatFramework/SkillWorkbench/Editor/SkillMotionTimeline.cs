@@ -20,8 +20,15 @@ namespace SoftKitty
         internal string note;
         internal bool complete;
 
-        internal string Description => string.Join(" → ", bands.Where(b => !b.blend).Select(b => b.name)) +
-            (string.IsNullOrEmpty(note) ? "" : " · " + note);
+        internal string Description
+        {
+            get
+            {
+                string sequence = string.Join(" → ", bands.Where(b => !b.blend).Select(b => b.name));
+                if (string.IsNullOrEmpty(sequence) && bands.Count > 0) sequence = bands[0].name;
+                return sequence + (string.IsNullOrEmpty(note) ? "" : " · " + note);
+            }
+        }
 
         internal void Mark(float time, string name, bool blend)
         {
@@ -30,12 +37,64 @@ namespace SoftKitty
             bands.Add(new Band { name = name, start = time, blend = blend });
         }
 
-        internal static SkillMotionTimeline Clip(AnimationClip clip)
+        internal static SkillMotionTimeline Clip(
+            AnimationClip clip,
+            SkillMotion binding = null,
+            RuntimeAnimatorController runtime = null,
+            float? predecessorCutoff = null,
+            bool crossfadeFromPrior = false)
         {
             var result = new SkillMotionTimeline();
-            if (clip && clip.legacy) result.note = "Animator 无法播放 Legacy 片段";
-            else if (clip) { result.Mark(0, clip.name, false); result.seconds = clip.length; result.complete = true; }
-            else result.note = "未指定动画片段";
+            if (clip && clip.legacy)
+            {
+                result.note = "Animator 无法播放 Legacy 片段";
+                return result;
+            }
+            if (!clip)
+            {
+                result.note = "未指定动画片段";
+                return result;
+            }
+
+            bool useBlend = binding != null && binding.enableClipBlend && runtime != null;
+            if (!useBlend)
+            {
+                float plainEnd = predecessorCutoff.HasValue ? Mathf.Min(clip.length, Mathf.Max(0f, predecessorCutoff.Value)) : clip.length;
+                result.Mark(0, clip.name, false);
+                result.seconds = plainEnd;
+                result.complete = !clip.isLooping;
+                if (clip.isLooping) result.note = "循环片段，结束时间待定";
+                else if (predecessorCutoff.HasValue && plainEnd < clip.length - 0.001f) result.note = $"在 {plainEnd:0.##}s 被后续动作接管";
+                return result;
+            }
+
+            float enterSec = crossfadeFromPrior
+                ? Mathf.Max(0f, binding.clipCrossfadeSeconds)
+                : Mathf.Max(0f, binding.clipBlendInSeconds);
+            float exitSec = !clip.isLooping ? Mathf.Max(0f, binding.clipBlendOutSeconds) : 0f;
+            float earlySec = exitSec > 0f ? Mathf.Clamp(binding.clipEarlyExitSeconds, 0f, clip.length) : 0f;
+            float fadeOutStart = clip.isLooping ? clip.length : Mathf.Max(0f, clip.length - earlySec);
+            float naturalEnd = clip.isLooping ? clip.length : fadeOutStart + exitSec;
+            float totalEnd = predecessorCutoff.HasValue ? Mathf.Min(naturalEnd, Mathf.Max(0f, predecessorCutoff.Value)) : naturalEnd;
+
+            float bodyStart = Mathf.Min(enterSec, Mathf.Min(fadeOutStart, totalEnd));
+            float bodyEnd = Mathf.Min(fadeOutStart, totalEnd);
+            if (bodyStart > 0.001f)
+                result.bands.Add(new Band { name = (crossfadeFromPrior ? "换招融合 → " : "待机 → ") + clip.name, start = 0f, blend = true });
+            if (bodyEnd > bodyStart + 0.001f || result.bands.Count == 0)
+                result.bands.Add(new Band { name = clip.name, start = bodyStart, blend = false });
+            if (!clip.isLooping && !predecessorCutoff.HasValue && exitSec > 0.001f && totalEnd > bodyEnd + 0.001f)
+                result.bands.Add(new Band { name = clip.name + " → 待机", start = bodyEnd, blend = true });
+
+            result.seconds = totalEnd;
+            result.complete = !clip.isLooping;
+            if (clip.isLooping)
+                result.note = enterSec > 0.001f ? $"{(crossfadeFromPrior ? "换招" : "切入")} {enterSec:0.##}s · 循环片段不自动切出" : "循环片段，结束时间待定";
+            else if (predecessorCutoff.HasValue && totalEnd < naturalEnd - 0.001f)
+                result.note = $"{(crossfadeFromPrior ? "换招" : "切入")} {enterSec:0.##}s · 在 {totalEnd:0.##}s 被后续动作接管";
+            else
+                result.note = $"{(crossfadeFromPrior ? "换招" : "切入")} {enterSec:0.##}s · 正片 {clip.length:0.##}s · 切出 {exitSec:0.##}s" +
+                              (earlySec > 0.001f ? $"（提前 {earlySec:0.##}s）" : "");
             return result;
         }
 

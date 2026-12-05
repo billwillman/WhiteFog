@@ -60,6 +60,8 @@ namespace SoftKitty
             {
                 if (!string.IsNullOrEmpty(binding.state)) EditorGUILayout.LabelField("已存 Animator State", binding.StatePath + "（状态模式生效）");
                 SkillAnimationClipField.DrawMotionClip("Animation Clip", action, binding, Change);
+                if (!(skill is HitReactionGraph))
+                    DrawClipBlendSettings(action, skill, binding);
                 DrawMotionResult(MotionTimeline(action));
                 return;
             }
@@ -174,6 +176,169 @@ namespace SoftKitty
             }
             DrawMotionParameters(runtime, controller);
             DrawMotionResult(MotionTimeline(action));
+        }
+
+        private void DrawClipBlendSettings(Action action, GraphObject skill, SkillMotion binding)
+        {
+            bool enableBlend = SkillFieldHelp.Toggle(
+                "动作过渡融合",
+                binding.enableClipBlend,
+                "开启后，动作起手从角色当前底层姿态平滑切入，技能未播完直接放下一招时在双槽混合器内交叉过渡（3B），非循环片段结束时平滑淡出回底层 Animator 当前状态。关闭则保持 0 秒直接硬切，已填写的融合时长仍会保留。");
+            if (enableBlend != binding.enableClipBlend)
+                Change(() => { binding.enableClipBlend = enableBlend; action.motion = binding; });
+
+            if (!binding.enableClipBlend)
+                return;
+
+            var clip = SkillAnimationClipField.Resolve(binding);
+            bool isLooping = clip ? clip.isLooping : binding.clipBinding?.isLooping == true;
+            float clipLength = clip ? clip.length : (binding.clipBinding?.clipLength ?? 0f);
+            var runtimeController = DefaultMotionController(skill, action);
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                float blendIn = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField(
+                    "切入融合时长（秒）",
+                    binding.clipBlendInSeconds,
+                    "角色处于底层待机或移动状态时起手进入本动作，输出权重从 0 升至 1 的时长。填 0 表示起手立即硬切。"));
+                float crossfade = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField(
+                    "换招融合时长（秒）",
+                    binding.clipCrossfadeSeconds,
+                    "角色上一条技能动画尚未播完或尚未淡出完就触发本动作时，混合器内旧片段（1→0）与本片段（0→1）交叉过渡的时长。填 0 表示换招直接覆盖。"));
+
+                float blendOut = binding.clipBlendOutSeconds;
+                float earlyExit = binding.clipEarlyExitSeconds;
+                if (isLooping)
+                {
+                    EditorGUILayout.LabelField("切出融合", "循环片段不自动切回待机", EditorStyles.miniLabel);
+                }
+                else
+                {
+                    blendOut = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField(
+                        "切出融合时长（秒）",
+                        binding.clipBlendOutSeconds,
+                        "非循环片段结束回到底层 Animator 当前状态（如待机）时，输出权重从 1 降至 0 的时长。填 0 表示播完立即切回。"));
+                    if (blendOut > 0f)
+                    {
+                        float maxEarly = clipLength > 0f ? clipLength : 60f;
+                        earlyExit = Mathf.Clamp(SkillFieldHelp.DelayedFloatField(
+                            "提前切出时间（秒）",
+                            binding.clipEarlyExitSeconds,
+                            "填 0 表示完整播完 100% 正片后停在尾帧再淡出回待机（对齐 1.3.0 原作）；大于 0 表示距片尾还剩多少秒时提前开始淡出，适合跳过动作末尾多余的静止定帧。"), 0f, maxEarly);
+                    }
+                }
+
+                if (!Mathf.Approximately(blendIn, binding.clipBlendInSeconds) ||
+                    !Mathf.Approximately(crossfade, binding.clipCrossfadeSeconds) ||
+                    !Mathf.Approximately(blendOut, binding.clipBlendOutSeconds) ||
+                    !Mathf.Approximately(earlyExit, binding.clipEarlyExitSeconds))
+                {
+                    Change(() =>
+                    {
+                        binding.clipBlendInSeconds = blendIn;
+                        binding.clipCrossfadeSeconds = crossfade;
+                        binding.clipBlendOutSeconds = blendOut;
+                        binding.clipEarlyExitSeconds = earlyExit;
+                        action.motion = binding;
+                    });
+                }
+
+                bool hasCustom = !Mathf.Approximately(binding.clipBlendInSeconds, SkillMotion.DefaultClipBlendInSeconds) ||
+                                 !Mathf.Approximately(binding.clipCrossfadeSeconds, SkillMotion.DefaultClipCrossfadeSeconds) ||
+                                 !Mathf.Approximately(binding.clipBlendOutSeconds, SkillMotion.DefaultClipBlendOutSeconds) ||
+                                 !Mathf.Approximately(binding.clipEarlyExitSeconds, SkillMotion.DefaultClipEarlyExitSeconds);
+
+                if (runtimeController == null)
+                {
+                    EditorGUILayout.HelpBox("当前所选角色的预览模型未绑定 Animator Controller，运行时无底层状态机时自动按 0 秒直通播放。", MessageType.None);
+                }
+                else if (clipLength > 0.001f)
+                {
+                    DrawClipBlendEnvelope(clipLength, isLooping, binding);
+                }
+
+                if (hasCustom)
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        GUILayout.FlexibleSpace();
+                        if (GUILayout.Button("恢复参考默认值", EditorStyles.miniButton, GUILayout.Width(108)))
+                        {
+                            Change(() =>
+                            {
+                                binding.clipBlendInSeconds = SkillMotion.DefaultClipBlendInSeconds;
+                                binding.clipCrossfadeSeconds = SkillMotion.DefaultClipCrossfadeSeconds;
+                                binding.clipBlendOutSeconds = SkillMotion.DefaultClipBlendOutSeconds;
+                                binding.clipEarlyExitSeconds = SkillMotion.DefaultClipEarlyExitSeconds;
+                                action.motion = binding;
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        private static void DrawClipBlendEnvelope(float clipLength, bool isLooping, SkillMotion binding)
+        {
+            float blendIn = Mathf.Max(0f, binding.clipBlendInSeconds);
+            float crossfade = Mathf.Max(0f, binding.clipCrossfadeSeconds);
+            float blendOut = isLooping ? 0f : Mathf.Max(0f, binding.clipBlendOutSeconds);
+            float earlyExit = blendOut > 0f ? Mathf.Clamp(binding.clipEarlyExitSeconds, 0f, clipLength) : 0f;
+            float outStart = isLooping ? clipLength : Mathf.Max(0f, clipLength - earlyExit);
+            float total = Mathf.Max(0.05f, isLooping ? Mathf.Max(clipLength, Mathf.Max(blendIn, crossfade)) : outStart + blendOut);
+            float inEnd = Mathf.Min(blendIn, outStart);
+
+            var bar = GUILayoutUtility.GetRect(10f, 30f, GUILayout.ExpandWidth(true));
+            if (Event.current.type == EventType.Repaint)
+            {
+                EditorGUI.DrawRect(bar, new Color(0.12f, 0.16f, 0.18f));
+                float X(float sec) => bar.x + Mathf.Clamp01(sec / total) * bar.width;
+                float yTop = bar.y + 4f;
+                float yBot = bar.yMax - 3f;
+
+                var prevColor = Handles.color;
+                //Blend-in ramp (0 -> 1)
+                if (inEnd > 0.001f)
+                {
+                    Handles.color = new Color(0.95f, 0.73f, 0.42f, 0.85f);
+                    Handles.DrawAAConvexPolygon(
+                        new Vector3(X(0f), yBot, 0f),
+                        new Vector3(X(inEnd), yTop, 0f),
+                        new Vector3(X(inEnd), yBot, 0f));
+                }
+                // Full weight plateau (1.0)
+                if (outStart > inEnd + 0.001f)
+                {
+                    EditorGUI.DrawRect(Rect.MinMaxRect(X(inEnd), yTop, X(outStart), yBot), new Color(0.31f, 0.72f, 0.62f, 0.85f));
+                }
+                // Blend-out ramp (1 -> 0)
+                if (!isLooping && blendOut > 0.001f && total > outStart + 0.001f)
+                {
+                    Handles.color = new Color(0.95f, 0.73f, 0.42f, 0.85f);
+                    Handles.DrawAAConvexPolygon(
+                        new Vector3(X(outStart), yTop, 0f),
+                        new Vector3(X(total), yBot, 0f),
+                        new Vector3(X(outStart), yBot, 0f));
+                }
+                // 3B crossfade indicator bar along top edge
+                if (crossfade > 0.001f)
+                {
+                    float crossEnd = Mathf.Min(crossfade, total);
+                    EditorGUI.DrawRect(Rect.MinMaxRect(X(0f), bar.y + 1f, Mathf.Max(X(0f) + 2f, X(crossEnd)), bar.y + 3f),
+                        new Color(0.42f, 0.84f, 0.98f, 0.95f));
+                }
+                // Clip natural end marker
+                if (!isLooping && Mathf.Abs(total - clipLength) > 0.002f)
+                {
+                    EditorGUI.DrawRect(new Rect(X(clipLength) - 0.5f, bar.y + 1f, 1.5f, bar.height - 2f), new Color(1f, 1f, 1f, 0.65f));
+                }
+                Handles.color = prevColor;
+            }
+
+            string summary = isLooping
+                ? $"切入 {blendIn:0.##}s  |  顶青线：换招交叉 {crossfade:0.##}s  |  单圈 {clipLength:0.##}s（循环）"
+                : $"切入 {blendIn:0.##}s  |  顶青线：换招交叉 {crossfade:0.##}s  |  白线：正片尾 {clipLength:0.##}s  |  切出 {blendOut:0.##}s → 总 {total:0.##}s";
+            EditorGUILayout.LabelField(summary, EditorStyles.wordWrappedMiniLabel);
         }
     }
 }

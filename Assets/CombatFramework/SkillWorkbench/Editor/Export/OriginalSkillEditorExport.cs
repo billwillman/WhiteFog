@@ -116,7 +116,9 @@ public static class OriginalSkillEditorExport
             var controller = (runtime is AnimatorOverrideController wrap ? wrap.runtimeAnimatorController : runtime) as AnimatorController;
             bool direct = m.source == SkillMotion.Source.AnimationClip;
             var resolvedClip = SkillAnimationClipField.Resolve(m);
-            var t = direct ? SkillMotionTimeline.Clip(resolvedClip) : SkillMotionTimeline.Sample(runtime, controller, m, new Dictionary<string, object>());
+            var t = direct
+                ? SkillMotionTimeline.Clip(resolvedClip, graph is HitReactionGraph ? null : m, runtime)
+                : SkillMotionTimeline.Sample(runtime, controller, m, new Dictionary<string, object>());
             info.complete = t.complete; info.duration = t.seconds; info.timing = t.Description;
             info.bands = t.bands.Select(b => new Band { name = b.name, start = b.start, blend = b.blend }).ToArray();
             Add("动作来源", direct ? "直接播放 Animation Clip" : "Animator State");
