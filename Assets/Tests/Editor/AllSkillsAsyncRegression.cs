@@ -50,8 +50,6 @@ namespace WhiteFog.Tests
         private static bool isBatchRun;
         private static bool startedFromEditMode;
         private static float savedTimeScale = 1f;
-        private static bool savedUseOriginalMotion = true;
-        private static bool hasSavedWorkbenchMotion;
         private static int progressId = -1;
 
         private static GraphObject[] skills = Array.Empty<GraphObject>();
@@ -399,8 +397,6 @@ namespace WhiteFog.Tests
             AssetCacheManager.Instance.ClearUnUsed();
 
             workbench = EditorWindow.GetWindow<SkillWorkbench>("技能工作台");
-            savedUseOriginalMotion = GetField<bool>(workbench, "useOriginalPreviewMotion");
-            hasSavedWorkbenchMotion = true;
 
             Debug.Log($"[ASYNC-ALL] BOOTSTRAP PASS loader=NsLibSkillAssetLoader async=true skills={skills.Length} auditedAssets={presentationAssetPaths.Count}");
             currentIndex = 0;
@@ -440,7 +436,6 @@ namespace WhiteFog.Tests
             SetField(workbench, "previewTargetPair", true);
             SetField(workbench, "demoRange", 6f);
             SetField(workbench, "demoSkillLevel", ResolveValidSkillLevel(skill));
-            SetField(workbench, "useOriginalPreviewMotion", false);
 
             workbench.QueueDemoPreview();
             currentPlayWindowSeconds = ComputeSkillPlayWindow(skill);
@@ -615,7 +610,6 @@ namespace WhiteFog.Tests
                 }
             }
 
-            SkillBundleMotionPreview.EndTrial();
             cleanupTargetFrame = Time.frameCount + 2;
             phase = Phase.WaitingForDestroyFrames;
         }
@@ -734,12 +728,6 @@ namespace WhiteFog.Tests
             Application.logMessageReceived -= OnLogMessageReceived;
             GameSkillPaths.SetPresentationLoadModeOverride(null);
             Time.timeScale = savedTimeScale > 0f ? savedTimeScale : 1f;
-
-            if (hasSavedWorkbenchMotion && workbench)
-            {
-                SetField(workbench, "useOriginalPreviewMotion", savedUseOriginalMotion);
-                hasSavedWorkbenchMotion = false;
-            }
 
             if (progressId >= 0 && Progress.Exists(progressId))
             {

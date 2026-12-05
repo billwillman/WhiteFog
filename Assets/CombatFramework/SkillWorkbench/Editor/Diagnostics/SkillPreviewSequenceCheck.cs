@@ -188,12 +188,10 @@ namespace SoftKitty
             EntityComponent receiver, EntityComponent extra)
         {
             var window=GetWindow<SkillWorkbench>();
-            if (!SkillBundleMotionPreview.Find(selected)) throw new InvalidOperationException("工程未找到匹配此招的原包动作试放配置。");
             window.graph=selected;
             window.previewMode=0;
             window.demoSkillLevel=1;
             window.quickSecondTarget=extra;
-            window.useOriginalPreviewMotion=true;
             window.CastPreviewActors(caster,receiver,out string result);
             if (window.timelineTrialSkill!=selected || window.timelineTrial==null)
                 throw new InvalidOperationException(result);

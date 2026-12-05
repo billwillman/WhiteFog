@@ -478,8 +478,6 @@ namespace SoftKitty
             }
         }
 
-        private bool useOriginalPreviewMotion = true;
-
         private void DrawQuickPreview()
         {
             if (!(graph is OriginalSkillGraph))
@@ -488,8 +486,6 @@ namespace SoftKitty
 
             }
             else EditorGUILayout.LabelField("来源", "原始版本 " + ((OriginalSkillGraph)graph).sourceVersion + " · " + ((OriginalSkillGraph)graph).sourceId);
-            if (SkillBundleMotionPreview.Find(graph))
-                useOriginalPreviewMotion = EditorGUILayout.Toggle("原包动作与 Avatar", useOriginalPreviewMotion);
             if (!(graph is OriginalSkillGraph)) previewDirection = SkillFieldHelp.Popup("本次施放方向", previewDirection,
                 new[] { graph.previewAsOpponent ? "按技能默认（怪物 → 主角）" : "按技能默认（主角 → 怪物）", "主角 → 怪物", "怪物 → 主角" }, "在快速试放中指定谁出招、谁受击。也可以让试放沿用技能的默认施放方。");
             bool reverse = PreviewAsOpponent;
@@ -749,16 +745,6 @@ namespace SoftKitty
                 : sceneExtraTargets.Where(actor => actor && actor.gameObject.scene == caster.gameObject.scene).ToArray();
             GraphObject playbackGraph = graph is PassiveSkillGraph ? passivePreviewSkill : graph;
             if (!playbackGraph) { result = "请选择联动技能"; return; }
-            if (previewMode == 0 && !damage)
-            {
-                SkillBundleMotionPreview.EndTrial();
-                var profile = useOriginalPreviewMotion ? SkillBundleMotionPreview.Find(playbackGraph) : null;
-                if (profile)
-                {
-                    try { playbackGraph = profile.Begin((OriginalSkillGraph)playbackGraph,caster.SkillAnimator); }
-                    catch (System.Exception error) { result = error.Message; return; }
-                }
-            }
             if (previewMode == 1) MountPreviewPassives((caster, sceneDealerPassives), (receiver, sceneTargetPassives));
             var targets = SkillCastTargets.Resolve(playbackGraph, caster.mData, receiver ? receiver.mData : null, extraTargets.Select(actor => actor.mData).ToArray());
             lastCaster = caster;
@@ -776,7 +762,6 @@ namespace SoftKitty
                 string primary = lastReceiver ? PreviewActorName(lastReceiver) + " · " + lastReceiver.mData.CombatRandomId : "无";
                 trialContext = $"{PreviewModes[previewMode]} · {caster.gameObject.scene.name}　主目标：{primary}";
             }
-            else if (playbackGraph != graph) SkillBundleMotionPreview.EndTrial();
         }
 
         private static bool ValidatePreviewLevel(GraphObject skill, int level, out string info)

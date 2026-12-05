@@ -997,17 +997,21 @@ namespace SoftKitty.Tests
 
             try
             {
-                var previewRig = Object.Instantiate(GameSkillPaths.Current.previewHero);
+                var dummyTransient = new AnimationClip { name = "dummy_transient_preview" };
                 try
                 {
-                    var previewAnimator = previewRig.GetComponentInChildren<Animator>(true);
                     foreach (var graph in new[] { canglang, huanying })
                     {
-                        var profile = SkillBundleMotionPreview.Find(graph);
-                        Check(profile != null, graph.name + " bound in SkillBundleMotionPreview");
-                        var trial = profile.Begin(graph, previewAnimator);
+                        var trial = Object.Instantiate(graph);
+                        trial.hideFlags = HideFlags.DontSave;
                         try
                         {
+                            foreach (var action in trial.RootSet.Actions)
+                                if (SkillMotion.UsesBinding(action))
+                                {
+                                    action.motion ??= SkillMotion.For(action, trial);
+                                    action.motion.transientClip = dummyTransient;
+                                }
                             var launches = trial.RootSet.Actions.Where(SkillProjectile.IsLaunch).ToArray();
                             Check(launches.Length == 2, graph.name + " two projectile launches");
                             foreach (var launch in launches)
@@ -1017,13 +1021,13 @@ namespace SoftKitty.Tests
                         }
                         finally
                         {
-                            SkillBundleMotionPreview.EndTrial();
+                            Object.Destroy(trial);
                         }
                     }
                 }
                 finally
                 {
-                    if (previewRig) Object.Destroy(previewRig);
+                    Object.Destroy(dummyTransient);
                 }
 
                 foreach (var tier in new[] {
@@ -1083,7 +1087,6 @@ namespace SoftKitty.Tests
             }
             finally
             {
-                SkillBundleMotionPreview.EndTrial();
                 foreach (var cast in casts) if (cast) Object.Destroy(cast);
                 foreach (var actor in actors) if (actor) Object.Destroy(actor.gameObject);
             }
