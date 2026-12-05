@@ -326,6 +326,15 @@ namespace SoftKitty.Tests
             var old = Folder + "/Before/Active.asset";
             Check(AssetDatabase.MoveAsset(AssetDatabase.GetAssetPath(active), old) == "", "准备目录移动用例");
             var mounted = Save(New<PassiveSkillGraph>(), "Before/Mounted");
+            mounted.entry.eventType = EventType.OnBuffChanged;
+            mounted.entry.buffTiming = PassiveBuffChangeTiming.Removed;
+            EditorUtility.SetDirty(mounted);
+            AssetDatabase.SaveAssetIfDirty(mounted);
+            var mountedPath = AssetDatabase.GetAssetPath(mounted);
+            File.WriteAllLines(mountedPath, File.ReadAllLines(mountedPath).Where(line => !line.Contains("buffRemoveReasons:")));
+            AssetDatabase.ImportAsset(mountedPath, ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            mounted = AssetDatabase.LoadAssetAtPath<PassiveSkillGraph>(mountedPath);
+            Check(mounted && mounted.entry.buffRemoveReasons == PassiveBuffRemoveReasonFlags.All, "旧被动资产缺少 buffRemoveReasons 字段时默认全选兼容");
             var holder = New<PassiveSkillBindingFixture>();
             holder.equipped = new[] { SkillPassiveField.Bind<SkillPassiveBinding>(mounted) };
             Save(holder, "Equipment");
@@ -638,8 +647,10 @@ namespace SoftKitty.Tests
             var buffSlots = new Dictionary<PassiveBuffChangeTiming, ulong>();
             foreach (PassiveBuffChangeTiming timing in Enum.GetValues(typeof(PassiveBuffChangeTiming)))
                 buffSlots[timing] = Equip(hero, Listener(EventType.OnBuffChanged, e => { e.buffUid = buff.uid; e.buffTiming = timing; }));
-            bool layered = buff.layered;
+            bool layered = buff.layered, canDispel = buff.canBeDispelled, permanent = buff.permanent;
             int maxLayers = buff.maxLayer;
+            float oldDuration = buff.duration;
+            var oldStacking = buff.stackingMode;
             try
             {
                 buff.layered = true;
@@ -650,8 +661,87 @@ namespace SoftKitty.Tests
                 Check(Count(buffSlots[PassiveBuffChangeTiming.AddedOrRefreshed]) == 2 &&
                     Count(buffSlots[PassiveBuffChangeTiming.LayerChanged]) == 1 && Count(buffSlots[PassiveBuffChangeTiming.Removed]) == 1,
                     "实际施加、叠层、移除 Buff 的次数");
+
+                Clear();
+                buff.canBeDispelled = true;
+                buff.permanent = false;
+                buff.duration = 2f;
+                buff.stackingMode = BuffStackingMode.SharedCounter;
+                var removeProbe = New<PassiveRegressionCondition>(); removeProbe.accept = true;
+                var layerProbe = New<PassiveRegressionCondition>(); layerProbe.accept = true;
+                ulong layerListener = Equip(hero, Listener(EventType.OnBuffChanged, e =>
+                { e.buffUid = buff.uid; e.buffTiming = PassiveBuffChangeTiming.LayerChanged; e.conditionAsset = layerProbe; }));
+                ulong allRemoved = Equip(hero, Listener(EventType.OnBuffChanged, e =>
+                { e.buffUid = buff.uid; e.buffTiming = PassiveBuffChangeTiming.Removed; e.conditionAsset = removeProbe; }));
+                ulong expiredOnly = Equip(hero, Listener(EventType.OnBuffChanged, e =>
+                { e.buffUid = buff.uid; e.buffTiming = PassiveBuffChangeTiming.Removed; e.buffRemoveReasons = PassiveBuffRemoveReasonFlags.Expired; }));
+                ulong nonNatural = Equip(hero, Listener(EventType.OnBuffChanged, e =>
+                {
+                    e.buffUid = buff.uid;
+                    e.buffTiming = PassiveBuffChangeTiming.Removed;
+                    e.buffRemoveReasons = PassiveBuffRemoveReasonFlags.Dispelled | PassiveBuffRemoveReasonFlags.Cleared;
+                }));
+                var clearedVarCheck = Listener(EventType.OnBuffChanged, e =>
+                { e.buffUid = buff.uid; e.buffTiming = PassiveBuffChangeTiming.Removed; e.buffRemoveReasons = PassiveBuffRemoveReasonFlags.Cleared; });
+                var stacksCond = SkillWorkbench.AddCondition(clearedVarCheck.RootSet, "VariableCompare");
+                Value(clearedVarCheck, stacksCond, 0).Type = VariableType.DynamicVariable;
+                Value(clearedVarCheck, stacksCond, 0).VariableUid = "passive.removedStacks";
+                stacksCond.IntValues[0] = (int)VariableCompareHandler.logics.Equal;
+                Value(clearedVarCheck, stacksCond, 1).Constant = 2f;
+                var reasonCond = SkillWorkbench.AddCondition(clearedVarCheck.RootSet, "VariableCompare");
+                Value(clearedVarCheck, reasonCond, 0).Type = VariableType.DynamicVariable;
+                Value(clearedVarCheck, reasonCond, 0).VariableUid = "passive.removeReason";
+                reasonCond.IntValues[0] = (int)VariableCompareHandler.logics.Equal;
+                Value(clearedVarCheck, reasonCond, 1).Constant = (float)PassiveBuffRemoveReasonFlags.Cleared;
+                ulong clearedOnly = Equip(hero, clearedVarCheck);
+                ulong noneSelected = Equip(hero, Listener(EventType.OnBuffChanged, e =>
+                { e.buffUid = buff.uid; e.buffTiming = PassiveBuffChangeTiming.Removed; e.buffRemoveReasons = PassiveBuffRemoveReasonFlags.None; }));
+
+                // 1) 提前移除 / 引爆（2 层直接清空）
+                hero.mData.AddOverTimeEffect(buff.uid, ally.mData);
+                hero.mData.AddOverTimeEffect(buff.uid, ally.mData);
+                hero.mData.RemoveOverTimeEffect(buff.uid);
+                Check(Count(allRemoved) == 1 && Count(nonNatural) == 1 && Count(clearedOnly) == 1 &&
+                    Count(expiredOnly) == 0 && Count(noneSelected) == 0 &&
+                    removeProbe.last.BuffLayers == 0 && removeProbe.last.BuffRemovedLayers == 2 &&
+                    removeProbe.last.BuffRemoveReason == PassiveBuffRemoveReasonFlags.Cleared,
+                    "提前引爆 2 层时多选原因路由与 passive.removedStacks / passive.removeReason 变量读取");
+
+                // 2) 驱散：先 2 -> 1（仅触发层数变化，不触发移除），再 1 -> 0（触发被驱散移除）
+                hero.mData.AddOverTimeEffect(buff.uid, ally.mData);
+                hero.mData.AddOverTimeEffect(buff.uid, ally.mData);
+                hero.mData.DispellOverTimeEffect(buff.uid);
+                Check(Count(allRemoved) == 1 && Count(nonNatural) == 1 && Count(layerListener) == 3 &&
+                    layerProbe.last.BuffLayers == 1 && layerProbe.last.BuffRemovedLayers == 1,
+                    "多层 Buff 驱散单层未归零时仅触发层数变化并记录掉层数");
+                hero.mData.DispellOverTimeEffect(buff.uid);
+                Check(Count(allRemoved) == 2 && Count(nonNatural) == 2 && Count(clearedOnly) == 1 &&
+                    Count(expiredOnly) == 0 && Count(noneSelected) == 0 &&
+                    removeProbe.last.BuffLayers == 0 && removeProbe.last.BuffRemovedLayers == 1 &&
+                    removeProbe.last.BuffRemoveReason == PassiveBuffRemoveReasonFlags.Dispelled,
+                    "驱散扣至 0 层时仅匹配含 Dispelled 的被动");
+
+                // 3) 自然到期（覆盖共用计时与每层独立实例两种叠层模式）
+                foreach (var mode in new[] { BuffStackingMode.SharedCounter, BuffStackingMode.IndependentInstances })
+                {
+                    buff.stackingMode = mode;
+                    int prevAll = Count(allRemoved), prevExpired = Count(expiredOnly), prevNonNatural = Count(nonNatural);
+                    hero.mData.AddOverTimeEffect(buff.uid, ally.mData);
+                    hero.mData.AddOverTimeEffect(buff.uid, ally.mData);
+                    hero.mData.UpdateOverTimeEffect(buff.duration + .1f);
+                    Check(Count(allRemoved) == prevAll + 1 && Count(expiredOnly) == prevExpired + 1 &&
+                        Count(nonNatural) == prevNonNatural && Count(clearedOnly) == 1 && Count(noneSelected) == 0 &&
+                        removeProbe.last.BuffLayers == 0 && removeProbe.last.BuffRemovedLayers == 2 &&
+                        removeProbe.last.BuffRemoveReason == PassiveBuffRemoveReasonFlags.Expired,
+                        mode + " 自然到期归零时仅匹配含 Expired 的被动并准确记录到期层数");
+                }
             }
-            finally { buff.layered = layered; buff.maxLayer = maxLayers; }
+            finally
+            {
+                buff.layered = layered; buff.maxLayer = maxLayers; buff.canBeDispelled = canDispel;
+                buff.permanent = permanent; buff.duration = oldDuration; buff.stackingMode = oldStacking;
+            }
+            Clear();
             ulong gained = Equip(hero, Listener(EventType.OnUnitTagChanged));
             ulong lost = Equip(hero, Listener(EventType.OnUnitTagChanged, e => e.onTagRemoved = true));
             var tag = Taco.Gameplay.GameplayTagData.Shared.FromStorage("character");

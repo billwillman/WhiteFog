@@ -9,6 +9,18 @@ namespace SoftKitty
 {
     public partial class SkillWorkbench
     {
+        private static readonly string[] BuffRemoveReasonLabels = { "自然到期", "被驱散", "被提前移除 / 引爆" };
+
+        private static string FormatBuffRemoveReasons(PassiveBuffRemoveReasonFlags flags)
+        {
+            if (flags == PassiveBuffRemoveReasonFlags.None) return "未勾选";
+            var names = new List<string>(3);
+            if ((flags & PassiveBuffRemoveReasonFlags.Expired) != 0) names.Add(BuffRemoveReasonLabels[0]);
+            if ((flags & PassiveBuffRemoveReasonFlags.Dispelled) != 0) names.Add(BuffRemoveReasonLabels[1]);
+            if ((flags & PassiveBuffRemoveReasonFlags.Cleared) != 0) names.Add(BuffRemoveReasonLabels[2]);
+            return string.Join("、", names);
+        }
+
         private static T ResourcePicker<T>(string label, T current) where T : UnityEngine.Object
         {
             var next = (T)EditorGUILayout.ObjectField(label, current, typeof(T), false);
@@ -105,6 +117,23 @@ namespace SoftKitty
                         Scope("buffScope");
                         DrawUidPopup(P("buffUid"), "监听状态", GameManager.OverTimeEffectData?.overTimeEffects.Select(b => (b.uid, b.name)), "任意状态");
                         Popup("buffTiming", "变化时机", "获得或刷新", "层数变化", "移除");
+                        var reasons = P("buffRemoveReasons");
+                        int savedMask = reasons.intValue & (int)PassiveBuffRemoveReasonFlags.All;
+                        if ((PassiveBuffChangeTiming)P("buffTiming").intValue == PassiveBuffChangeTiming.Removed)
+                        {
+                            reasons.intValue = SkillFieldHelp.MaskField("移除原因", savedMask, BuffRemoveReasonLabels,
+                                "可多选组合允许触发此被动的移除原因：\n" +
+                                "• 自然到期：状态倒计时走完归零结束\n" +
+                                "• 被驱散：被『驱散一层（Dispell）』扣至 0 层\n" +
+                                "• 被提前移除 / 引爆：被『移除整个状态（Remove）』直接清空或引爆\n" +
+                                "默认全选（任意原因移除均触发，兼容旧配置）。") & (int)PassiveBuffRemoveReasonFlags.All;
+                            if (reasons.intValue == 0)
+                                EditorGUILayout.HelpBox("未勾选任何移除原因，此被动当前不会触发。", MessageType.Warning);
+                        }
+                        else if (savedMask != (int)PassiveBuffRemoveReasonFlags.All)
+                            EditorGUILayout.LabelField("已存移除原因",
+                                FormatBuffRemoveReasons((PassiveBuffRemoveReasonFlags)savedMask) + "（切回「移除」时生效）",
+                                EditorStyles.wordWrappedMiniLabel);
                         break;
                     case PassiveTriggerEvent.OnUnitTagChanged:
                         Scope("tagScope");
@@ -134,7 +163,7 @@ namespace SoftKitty
                         break;
                 }
                 showPassiveVariables = EditorGUILayout.Foldout(showPassiveVariables, "可读取的动态变量", true);
-                if (showPassiveVariables) EditorGUILayout.HelpBox("skill.level 装备等级 · level.<列名> 等级表数值\npassive.value / passive.damage 事件值 · passive.raw 原始伤害 · passive.shield 吸收量 · passive.hpRatio 生命比例 · passive.isCrit 暴击 · passive.stacks 层数 · passive.flag 布尔参数 · passive.triggerCount 次数 · passive.chainDepth 链深", MessageType.None);
+                if (showPassiveVariables) EditorGUILayout.HelpBox("skill.level 装备等级 · level.<列名> 等级表数值\npassive.value / passive.damage 事件值 · passive.raw 原始伤害 · passive.shield 吸收量 · passive.hpRatio 生命比例 · passive.isCrit 暴击 · passive.stacks 层数 · passive.removedStacks 本次移除层数 · passive.removeReason 移除原因(1自然到期/2被驱散/4提前移除) · passive.flag 布尔参数 · passive.triggerCount 次数 · passive.chainDepth 链深", MessageType.None);
                 EditorGUILayout.LabelField("触发闸门、内置冷却与优先级", EditorStyles.boldLabel);
                 Field("priority", "优先级（高值先执行）"); Field("triggerEveryN", "每满足几次触发"); Field("procChance", "触发概率");
                 Field("cooldownSeconds", "内置冷却（秒）"); Field("perTargetCooldownSeconds", "单目标冷却（秒）");

@@ -60,7 +60,8 @@ namespace SoftKitty
                          (entry.changeDirection == PassiveValueChangeDirection.Decrease) == (c.Value < 0f));
                 case PassiveTriggerEvent.OnBuffChanged:
                     return (subject & entry.buffScope) != 0 && (string.IsNullOrEmpty(entry.buffUid) || entry.buffUid == c.BuffUid) &&
-                        entry.buffTiming == c.BuffTiming;
+                        entry.buffTiming == c.BuffTiming &&
+                        (entry.buffTiming != PassiveBuffChangeTiming.Removed || ((entry.buffRemoveReasons & PassiveBuffRemoveReasonFlags.All) & c.BuffRemoveReason) != 0);
                 case PassiveTriggerEvent.OnUnitTagChanged:
                     return (subject & entry.tagScope) != 0 && entry.onTagRemoved == c.BoolFlag &&
                         (string.IsNullOrEmpty(entry.unitTagGuid) || entry.unitTagGuid == c.TagStorageKey ||

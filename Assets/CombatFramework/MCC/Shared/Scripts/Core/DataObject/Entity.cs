@@ -1135,17 +1135,17 @@ namespace SoftKitty
                 effect.layer--;
                 if (effect.layer > 0) UpdateSharedBuffModifiers(setting, effect);
             }
-            if (effect.layer <= 0) RemoveOverTimeEffect(_id);
-            else NotifyBuffTickUpdate(effect, true);
+            if (effect.layer <= 0) RemoveOverTimeEffectInternal(_id, PassiveBuffRemoveReasonFlags.Dispelled, 1);
+            else NotifyBuffTickUpdate(effect, true, 1);
             return effect;
         }
 
-        private void NotifyBuffTickUpdate(OverTimeEffectData effect, bool layersChanged)
+        private void NotifyBuffTickUpdate(OverTimeEffectData effect, bool layersChanged, int removedLayers = 0)
         {
             OnOverTimeChange(effect.uid, effect, OverTimeEffectEventType.Update);
             if (layersChanged && PassiveSkillRunner.HasActivePassives)
                 CombatPassiveEventBus.NotifyBuffChanged(this, effect.uid, effect.layer, PassiveBuffChangeTiming.LayerChanged,
-                    effect.casterSnapshot?.DealerId ?? 0, effect.casterSnapshot);
+                    effect.casterSnapshot?.DealerId ?? 0, effect.casterSnapshot, removedLayers, PassiveBuffRemoveReasonFlags.None);
         }
 
         /// <summary>
@@ -1161,17 +1161,24 @@ namespace SoftKitty
         /// Completely removes an over-time effect by its integer ID, ensuring success and removing all layers.
         /// </summary>
         /// <param name="_id"></param>
-        public void RemoveOverTimeEffect(int _id)
+        public void RemoveOverTimeEffect(int _id) =>
+            RemoveOverTimeEffectInternal(_id, PassiveBuffRemoveReasonFlags.Cleared);
+
+        private void RemoveOverTimeEffectInternal(int _id, PassiveBuffRemoveReasonFlags _reason, int _removedLayersOverride = -1)
         {
-            if (mOverTimeEffect.ContainsKey(_id))
+            if (mOverTimeEffect.TryGetValue(_id, out var effect))
             {
-                var effect = mOverTimeEffect[_id];
+                int removedLayers = _removedLayersOverride >= 0 ? _removedLayersOverride : Mathf.Max(1, effect.layer);
                 string uid = GameManager.OverTimeEffectData.GetStringKey(_id);
                 mOverTimeEffect.Remove(_id);
                 RemoveBuffModifiers(uid + "#");
                 OnOverTimeChange(uid, effect, OverTimeEffectEventType.Remove);
                 if (PassiveSkillRunner.HasActivePassives)
-                    CombatPassiveEventBus.NotifyBuffChanged(this, uid, 0, PassiveBuffChangeTiming.Removed, effect.casterSnapshot?.DealerId ?? 0, effect.casterSnapshot);
+                {
+                    var reason = (_reason & PassiveBuffRemoveReasonFlags.All) != 0 ? _reason : PassiveBuffRemoveReasonFlags.Cleared;
+                    CombatPassiveEventBus.NotifyBuffChanged(this, uid, 0, PassiveBuffChangeTiming.Removed,
+                        effect.casterSnapshot?.DealerId ?? 0, effect.casterSnapshot, removedLayers, reason);
+                }
             }
         }
 
@@ -1204,7 +1211,7 @@ namespace SoftKitty
                     }
                     if (GetOverTimeEffect(key) != effect) continue;
                     effect.timer -= _timerChange;
-                    if (effect.timer <= 0f) RemoveOverTimeEffect(key);
+                    if (effect.timer <= 0f) RemoveOverTimeEffectInternal(key, PassiveBuffRemoveReasonFlags.Expired);
                     else NotifyBuffTickUpdate(effect, false);
                 }
             }
@@ -1234,8 +1241,8 @@ namespace SoftKitty
                     if (layer.timer <= 0f) RemoveBuffLayer(effect, layer);
                 }
                 SummarizeBuffLayers(effect);
-                if (effect.layer == 0) RemoveOverTimeEffect(key);
-                else NotifyBuffTickUpdate(effect, before != effect.layer);
+                if (effect.layer == 0) RemoveOverTimeEffectInternal(key, PassiveBuffRemoveReasonFlags.Expired, Mathf.Max(1, before));
+                else NotifyBuffTickUpdate(effect, before != effect.layer, before - effect.layer);
             }
         }
 

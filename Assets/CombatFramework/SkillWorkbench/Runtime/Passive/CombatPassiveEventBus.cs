@@ -142,7 +142,12 @@ namespace SoftKitty
         }
 
         public static void NotifyBuffChanged(Entity unit, string uid, int layers, PassiveBuffChangeTiming timing, ulong caster,
-            SkillAttributeSnapshot casterSnapshot = null)
+            SkillAttributeSnapshot casterSnapshot = null) =>
+            NotifyBuffChanged(unit, uid, layers, timing, caster, casterSnapshot, 0,
+                timing == PassiveBuffChangeTiming.Removed ? PassiveBuffRemoveReasonFlags.Cleared : PassiveBuffRemoveReasonFlags.None);
+
+        public static void NotifyBuffChanged(Entity unit, string uid, int layers, PassiveBuffChangeTiming timing, ulong caster,
+            SkillAttributeSnapshot casterSnapshot, int removedLayers, PassiveBuffRemoveReasonFlags removeReason)
         {
             if (!PassiveSkillRunner.HasActivePassives) return;
             if (unit == null || unit.RegisteredId == 0) return;
@@ -151,7 +156,9 @@ namespace SoftKitty
             PassiveSkillRunner.RearmLatched();
             c.BuffUid = uid;
             c.BuffLayers = layers;
+            c.BuffRemovedLayers = Mathf.Max(0, removedLayers);
             c.BuffTiming = timing;
+            c.BuffRemoveReason = removeReason;
             PassiveSkillRunner.Dispatch(c);
         }
 

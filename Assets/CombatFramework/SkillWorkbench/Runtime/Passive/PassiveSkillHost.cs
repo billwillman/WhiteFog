@@ -50,6 +50,8 @@ namespace SoftKitty
             vars["passive.hpRatio"] = context.HpRatio;
             vars["passive.isCrit"] = context.IsCritical ? 1f : 0f;
             vars["passive.stacks"] = context.BuffLayers;
+            vars["passive.removedStacks"] = context.BuffRemovedLayers;
+            vars["passive.removeReason"] = (int)context.BuffRemoveReason;
             vars["passive.triggerCount"] = triggerCount;
             vars["passive.chainDepth"] = mRuntime.RootState.passiveChainDepth;
 

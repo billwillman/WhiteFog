@@ -22,6 +22,15 @@ namespace SoftKitty
     [Flags] public enum PassiveActorScopeFlags { None = 0, Self = 1, Ally = 2, Enemy = 4 }
     public enum PassiveValueChangeDirection { Any, Decrease, Increase }
     public enum PassiveBuffChangeTiming { AddedOrRefreshed, LayerChanged, Removed }
+    [Flags]
+    public enum PassiveBuffRemoveReasonFlags
+    {
+        None = 0,
+        Expired = 1 << 0,
+        Dispelled = 1 << 1,
+        Cleared = 1 << 2,
+        All = Expired | Dispelled | Cleared
+    }
     public enum PassiveDeathScope { SelfKillEnemy, AllyKillEnemy, AnyEnemyDeath, AllyDeath, SelfLethalOrDeath }
     public enum PassiveConcurrencyMode { AllowConcurrent, IgnoreWhileRunning, RestartCurrent }
 
@@ -50,6 +59,7 @@ namespace SoftKitty
         public PassiveActorScopeFlags buffScope = PassiveActorScopeFlags.Self;
         public string buffUid = "";
         public PassiveBuffChangeTiming buffTiming;
+        public PassiveBuffRemoveReasonFlags buffRemoveReasons = PassiveBuffRemoveReasonFlags.All;
         public PassiveActorScopeFlags tagScope = PassiveActorScopeFlags.Self;
         public string unitTagGuid = "";
         public bool onTagRemoved;

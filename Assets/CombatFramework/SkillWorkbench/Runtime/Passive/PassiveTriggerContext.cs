@@ -13,13 +13,14 @@ namespace SoftKitty
         public HitReactionSubTiming StageTiming;
         public bool IsContact, IsCritical, IsLethal, BoolFlag, IsDerivedFromPassive;
         public float Value, RawDamage, ShieldAbsorbed, HpRatio;
-        public int BuffLayers, HitSegment, PassiveChainDepth;
+        public int BuffLayers, BuffRemovedLayers, HitSegment, PassiveChainDepth;
         public uint SourceCastVersion;
         public ulong SourcePassiveSlotId;
         public string SourceSkillGuid, SourceSkillPath;
         public int SourceSkillInstanceId, SourceSkillSourceId;
         public uint CombatEventSeed;
         internal PassiveBuffChangeTiming BuffTiming;
+        public PassiveBuffRemoveReasonFlags BuffRemoveReason;
 
         internal IReadOnlyDictionary<string, float> SlotVariables;
 
