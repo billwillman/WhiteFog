@@ -401,7 +401,7 @@ namespace SoftKitty
             { "Z axis position offset from the target entity.", "相对目标实体的 Z 轴偏移。" },
             { "operation of the input value and existing value.", "选择输入值和原值之间的运算方式。" },
             { "the maxmium height of the range.", "高度范围的上限。" },
-            { "uid of the OverTimeEffect,", "持续效果的 UID。" },
+            { "uid of the OverTimeEffect,", "填写状态库中目标 Buff 的唯一标识 UID（如 zszs.burn）。同一状态的多层（含每层独立实例）复用同一个 UID，按层数判断会统计该 UID 下的总层数。" },
         };
 
         internal static string Localize(string text)

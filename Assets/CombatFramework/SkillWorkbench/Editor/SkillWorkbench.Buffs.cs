@@ -26,6 +26,10 @@ namespace SoftKitty
             "原版高级伤害图可查看能量盾结算。多盾额度、优先级和驱散按实例回收需单独设计。",
             "冰霜图先减速，达到阈值后冻结。冻结行为由对应的角色控制器执行。"
         };
+        private const string BuffUidHelp =
+            "在状态库中唯一标识这一 Buff 的英文代号（如 zszs.burn），技能施加、驱散与条件判断均按此 UID 识别，后续修改显示名不会影响已有技能引用。\n\n" +
+            "• 多层复用同一个 UID：同一个状态叠多层（包括不同技能施加不同倍率、各自独立倒计时的多层状态）无需新建多个 UID，共用同一个 UID 并在下方勾选『允许叠层』（可选『共用层数』或『每层独立实例』）即可。\n" +
+            "• 何时新建不同 UID：仅当策划规则上属于不同状态、层数上限互不占用，或技能条件需要专门区分它们时，才创建新的 UID。";
 
         private static string BuffChoiceLabel(OverTimeEffect effect)
         {
@@ -69,7 +73,8 @@ namespace SoftKitty
             int selected = string.IsNullOrEmpty(selectedBuffUid) ? 0 : db.overTimeEffects.FindIndex(x => x.uid == selectedBuffUid) + 1;
             bool missing = selected == 0 && !string.IsNullOrEmpty(selectedBuffUid);
             if (missing) { selected = names.Length; names = names.Append("缺少状态 · " + selectedBuffUid).ToArray(); }
-            selected = SkillFieldHelp.Popup("选择状态", selected, names, "选择要查看或编辑的 Buff。列表中的 UID 可用于区分同名状态。");
+            selected = SkillFieldHelp.Popup("选择状态", selected, names,
+                "选择要查看或编辑的 Buff。列表中的 UID 是状态库内的唯一英文标识（用于区分同名状态，改显示名不影响已有技能引用）；同一个状态叠多层共用同一个 UID，无需新建多个 UID。");
             if (missing && selected == names.Length - 1)
             {
                 EditorGUILayout.HelpBox("当前状态库缺少所选 UID。可重新绑定原状态库，或选择另一项状态。", MessageType.Warning);
@@ -112,7 +117,8 @@ namespace SoftKitty
                 if (GUILayout.Button("查看 MCC 能量盾结算图")) MasterGraphWindow.OpenWindow(preset);
                 return;
             }
-            newBuffUid = SkillFieldHelp.TextField("新状态 UID", newBuffUid, "在状态库中唯一标识这一 Buff，供技能图引用。创建时必须填写，且不能与已有状态重复。").Trim();
+            newBuffUid = SkillFieldHelp.TextField("新状态 UID", newBuffUid,
+                "创建时必须填写且不能与已有状态重复。\n\n" + BuffUidHelp).Trim();
             newBuffName = SkillFieldHelp.TextField("显示名", newBuffName, "在状态库中显示给制作者看的名字。技能引用通过状态 UID 识别。").Trim();
             bool duplicate = db.overTimeEffects.Exists(x => x.uid == newBuffUid) || db.IdManager.idToKey.Exists(x => x.key == newBuffUid);
             if (duplicate) EditorGUILayout.HelpBox("这个 UID 已存在，请使用新 UID。", MessageType.Warning);
@@ -179,6 +185,8 @@ namespace SoftKitty
 
         private void DrawBuffFields(OverTimeEffectObject db, OverTimeEffect effect)
         {
+            using (new SkillFieldHelp.Row("状态 UID", BuffUidHelp))
+                EditorGUILayout.LabelField("状态 UID", effect.uid);
             var previousGraph = effect.DesignGraph as GraphObject;
             EditorGUI.BeginChangeCheck();
             string label = SkillFieldHelp.DelayedTextField("显示名", effect.name, "在状态库中显示给制作者看的名字。技能引用通过状态 UID 识别。");
@@ -323,7 +331,8 @@ namespace SoftKitty
                 label = variable.Constant == -1 ? "请选择状态" : "未映射 ID " + variable.Constant });
             current = Mathf.Max(current, 0);
             int picked = SkillFieldHelp.Popup(variable.outputPort[0].uid.Count > 1 ? "状态（共用数值节点）" : "状态",
-                current, choices.Select(x => x.label).ToArray(), "选择这个动作要施加、驱散或移除的状态。若数值节点被多个动作共用，修改会影响其他引用。");
+                current, choices.Select(x => x.label).ToArray(),
+                "选择这个动作要施加、驱散或移除的状态（底层按状态 UID 匹配，同一状态叠多层或不同技能施加独立层时均选择同一个状态）。若数值节点被多个动作共用，修改会影响其他引用。");
             if (picked != current) Change(() => variable.Constant = choices[picked].id);
             return true;
         }
