@@ -206,6 +206,7 @@ namespace SoftKitty.Tests
             CheckLegacyBuffs(target, ally.mData);
             yield return CheckPassiveVariableSlots();
             yield return CheckYiyangzhiAndYanghuo();
+            yield return CheckFiveProtagonistSkills();
             yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "retire tick hosts");
             foreach (var file in new[] { "Periodic.asset", "BurnFlow.asset", "PassiveFlow.asset" })
                 Check((AssetCacheManager.Instance.FindOrgObjCache(Load<ScriptableObject>(file))?.RefCount ?? 0) == 0, "leaked " + file);
@@ -364,6 +365,197 @@ namespace SoftKitty.Tests
             PassiveSkillRunner.Unequip(owner.RuntimeId, a);
             Object.DestroyImmediate(gate);
             Object.DestroyImmediate(graph);
+        }
+
+        private static IEnumerator CheckFiveProtagonistSkills()
+        {
+            const string root = "Assets/Resources/宗师之上/逻辑资源/";
+            const string burn = "zszs.burn";
+            var catalog = AssetDatabase.LoadAssetAtPath<SkillCooldownCatalog>(root + "技能/共用/技能冷却配置.asset");
+            var actors = new[] { Actor("friendly", 100), Actor("hostile", 104), Actor("hostile", 106),
+                Actor("hostile", 108), Actor("hostile", 110) };
+            var caster = actors[0].mData;
+            var targets = actors.Skip(1).Select(a => a.mData).ToArray();
+            var casts = new List<GameObject>();
+            var passives = new List<PassiveSkillGraph>();
+            var hits = new List<(int segment, ulong target, float amount)>();
+            void ConfigureRoster(float center)
+            {
+                foreach (var actor in actors)
+                {
+                    actor.mData.GetAttributeData("hp").SetValue(10000);
+                    actor.mData.GetAttributeData("chp").SetValue(10000);
+                    actor.mData.GetAttributeData("atk").SetValue(10);
+                    actor.mData.GetAttributeData("def").SetValue(1);
+                }
+                actors[2].SetPosition(new Vector3(1.4f, 0, center + 6), false);
+                actors[3].SetPosition(new Vector3(-1.4f, 0, center + 8), false);
+                Physics.SyncTransforms();
+            }
+            void ReplaceRoster(float center)
+            {
+                foreach (var actor in actors) Object.DestroyImmediate(actor.gameObject);
+                actors = new[] { Actor("friendly", center), Actor("hostile", center + 4), Actor("hostile", center + 6),
+                    Actor("hostile", center + 8), Actor("hostile", center + 10) };
+                caster = actors[0].mData;
+                targets = actors.Skip(1).Select(a => a.mData).ToArray();
+                ConfigureRoster(center);
+            }
+            ConfigureRoster(100);
+
+            void ResetHealth()
+            {
+                caster.GetAttributeData("chp").SetValue(1000);
+                foreach (var target in targets) target.GetAttributeData("chp").SetValue(10000);
+                hits = new List<(int segment, ulong target, float amount)>();
+            }
+
+            void Cast(string name, int id, bool freshCooldown = false)
+            {
+                var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>($"{root}技能/{name}/{name}.asset");
+                Check(graph && graph.sourceId == id, name + " graph");
+                if (freshCooldown)
+                {
+                    SkillCooldownService.ModifyCooldown(catalog, caster, new SkillCooldownModifySettings {
+                        scope = SkillCooldownModifySettings.Scope.SpecificSkill,
+                        mode = SkillCooldownModifySettings.Mode.ResetCooldown,
+                        targetSourceId = id
+                    }, 1, default);
+                }
+                var observations = hits;
+                var go = new GameObject("Cast " + name);
+                casts.Add(go);
+                SceneManager.MoveGameObjectToScene(go, battle);
+                var damage = go.AddComponent<CombatDamage>();
+                damage.enabled = false;
+                damage.PhysicsDetection = false;
+                damage.mGraph = graph;
+                damage.Init();
+                damage.SetDynamicValue("skill.level", 1);
+                var roster = SkillCastTargets.Resolve(graph, caster, targets[0], targets.Skip(1).ToArray());
+                Check(SkillCooldownService.TryCast(catalog, damage, roster,
+                    (segment, target, amount, _) => observations.Add((segment, target.RuntimeId, amount))), "cast " + name);
+            }
+
+            float Health(Entity entity) => entity.GetAttributeFloat("chp");
+            void ExpectHeal(float points, string label) => Check(Near(Health(caster), 1000 + points),
+                $"{label} heal {points}, actual {Health(caster) - 1000}");
+
+            ulong EquipWindow(string name)
+            {
+                var path = "Assets/Resources/宗师之上/逻辑资源/被动技能/" + name + "_灼烧联动.asset";
+                Check(GameSkillPaths.FindPassives("t:PassiveSkillGraph").Any(g => AssetDatabase.GUIDToAssetPath(g) == path), name + " indexed in passiveSkillFolder");
+                var asset = AssetDatabase.LoadAssetAtPath<PassiveSkillGraph>(path);
+                Check(asset && Near(asset.entry.procChance, .5f) && Near(asset.entry.cooldownSeconds, .5f), name + " passive settings");
+                var copy = Object.Instantiate(asset);
+                passives.Add(copy);
+                copy.entry.procChance = 1;
+                return Equip(actors[0], copy);
+            }
+
+            try
+            {
+                ResetHealth();
+                targets[0].AddOverTimeEffect("zszs.yanghuo", caster);
+                targets[1].AddOverTimeEffect(burn, caster);
+                Cast("醉梦罗汉拳", 24040);
+                yield return Wait(() => hits.Count >= 3, "醉梦罗汉拳 three contacts");
+                ExpectHeal(12, "醉梦罗汉拳");
+                Check(hits.Select(h => h.target).SequenceEqual(targets.Take(3).Select(t => t.RuntimeId)) &&
+                    targets.Take(3).All(t => Health(t) < 10000) && Near(Health(targets[3]), 10000), "醉梦罗汉拳 ordered roster");
+                targets[1].RemoveOverTimeEffect(burn);
+
+                ResetHealth();
+                Cast("达摩渡世拳", 25040);
+                yield return Wait(() => hits.Count >= 3, "达摩渡世拳 two main contacts and bonus");
+                yield return new WaitForSeconds(.3f);
+                ExpectHeal(9, "达摩渡世拳");
+                Check(hits.Count == 3 && Near(Health(targets[0]), 9956 - 11) &&
+                    Near(Health(targets[1]), 9956) && Near(Health(targets[2]), 10000), $"达摩渡世拳 damage/no cosmetic duplicate ({hits.Count}, {Health(targets[0])}, {Health(targets[1])}, {Health(targets[2])})");
+                targets[0].RemoveOverTimeEffect("zszs.yanghuo");
+
+                ResetHealth();
+                var nanming = EquipWindow("南明离火棍");
+                Cast("南明离火棍", 25020);
+                yield return Wait(() => hits.Count >= 3, "南明离火棍 three damage segments");
+                var marker = caster.GetOverTimeEffect("zszs.nanming.window");
+                Check(hits.Count == 3 && hits.All(h => h.target == targets[0].RuntimeId)
+                    && marker != null && Near(marker.timer, 4) && targets[0].GetOverTimeEffect(burn) == null,
+                    "南明离火棍 four-second window without self-proc");
+                Cast("流风回雪扇", 26140);
+                Check(targets[0].GetOverTimeEffect(burn) == null, "南明离火 excludes 逍遥");
+                Cast("醉梦罗汉拳", 24040, true);
+                yield return Wait(() => targets[0].GetOverTimeEffect(burn) != null, "南明离火 proc");
+                var status = targets[0].GetOverTimeEffect(burn);
+                Check(status.IndependentLayerCount == 1 && Near(status.timer, 2) &&
+                    status.TryGetLayerVariable(0, "burnRatio", out var nanmingRatio) && Near(nanmingRatio, .6f) &&
+                    Near(targets[0].GetAttributeFloat("atk"), 10), "南明离火 burn variables and attack");
+                Cast("醉梦罗汉拳", 24040, true);
+                Check(status.IndependentLayerCount == 1, "南明离火 0.5s proc cooldown");
+                yield return new WaitForSeconds(2.6f);
+                float before = Health(targets[0]);
+                targets[0].UpdateOverTimeEffect(1);
+                yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "南明离火 burn tick");
+                Check(Near(Health(targets[0]), before - 5), "南明离火 60% snapshot tick");
+                targets[0].UpdateOverTimeEffect(1);
+                yield return Wait(() => targets[0].GetOverTimeEffect(burn) == null &&
+                    !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "南明离火 burn expires");
+                Check(Near(Health(targets[0]), before - 10), "南明离火 second snapshot tick");
+                caster.UpdateOverTimeEffect(4);
+                Check(caster.GetOverTimeEffect("zszs.nanming.window") == null, "南明离火 window expired");
+                hits.Clear();
+                Cast("醉梦罗汉拳", 24040, true);
+                Check(targets[0].GetOverTimeEffect(burn) == null, "南明离火 no proc after expiry");
+                Check(PassiveSkillRunner.Unequip(caster.RuntimeId, nanming), "unequip 南明离火棍");
+                yield return null;
+                ReplaceRoster(130);
+
+                ResetHealth();
+                var wuxiang = EquipWindow("无相劫指");
+                Cast("无相劫指", 26010);
+                yield return Wait(() => hits.Count >= 2, "无相劫指 dual-target hit");
+                Check(hits.Count == 2 && Near(caster.GetOverTimeEffect("zszs.wuxiang.window")?.timer ?? 0f, 4f)
+                    && targets[0].GetOverTimeEffect(burn) == null, "无相劫指 four-second window without self-proc");
+                Cast("流风回雪扇", 26140, true);
+                yield return Wait(() => targets[0].GetOverTimeEffect(burn) != null, "无相劫指 accepts 逍遥");
+                status = targets[0].GetOverTimeEffect(burn);
+                Check(status.IndependentLayerCount == 1 && Near(status.timer, 2) &&
+                    status.TryGetLayerVariable(0, "burnRatio", out var wuxiangRatio) && Near(wuxiangRatio, .9f),
+                    "无相劫指 90% burn variables");
+                yield return new WaitForSeconds(2.6f);
+                before = Health(targets[0]);
+                targets[0].UpdateOverTimeEffect(1);
+                yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "无相劫指 burn tick");
+                Check(Near(Health(targets[0]), before - 8), "无相劫指 90% snapshot tick");
+                targets[0].UpdateOverTimeEffect(1);
+                yield return Wait(() => targets[0].GetOverTimeEffect(burn) == null &&
+                    !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "无相劫指 burn expires");
+                Check(Near(Health(targets[0]), before - 16), "无相劫指 second snapshot tick");
+                Check(PassiveSkillRunner.Unequip(caster.RuntimeId, wuxiang), "unequip 无相劫指");
+
+                ReplaceRoster(160);
+                foreach (var scenario in new[] { (uid: "", hp: 0f), (uid: "zszs.bleed", hp: 12f), (uid: "poison", hp: 24f) })
+                {
+                    ResetHealth();
+                    if (scenario.uid.Length > 0) targets[0].AddOverTimeEffect(scenario.uid, caster);
+                    Cast("流风回雪扇", 26140, true);
+                    yield return Wait(() => hits.Count >= 2, "流风回雪扇 two direct contacts " + scenario.uid);
+                    Check(hits.Count == 2 && Near(Health(targets[0]), 9936) && Near(Health(targets[1]), 9936), $"流风回雪扇 direct damage {scenario.uid}: {hits.Count} hits, HP {Health(targets[0])}/{Health(targets[1])}, amounts {string.Join(",", hits.Select(h => h.amount))}");
+                    ExpectHeal(scenario.hp, "流风回雪扇 " + scenario.uid);
+                    if (scenario.uid.Length > 0) targets[0].RemoveOverTimeEffect(scenario.uid);
+                }
+            }
+            finally
+            {
+                PassiveSkillRunner.ClearEquipped(caster.RuntimeId);
+                foreach (var cast in casts) if (cast) Object.Destroy(cast);
+                foreach (var actor in actors) if (actor) Object.Destroy(actor.gameObject);
+                foreach (var passive in passives) if (passive) Object.Destroy(passive);
+            }
+            yield return null;
+            yield return Wait(() => SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
+                SkillSoundPlayback.ActiveNodeCount(battle) == 0 &&
+                !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "drain five skills presentation and ticks");
         }
 
         private static IEnumerator CheckYiyangzhiAndYanghuo()

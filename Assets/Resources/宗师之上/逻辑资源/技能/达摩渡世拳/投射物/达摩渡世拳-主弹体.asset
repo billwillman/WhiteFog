@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fead20ef971451f9156121c8580af59, type: 3}
+  m_Name: "\u8FBE\u6469\u6E21\u4E16\u62F3-\u4E3B\u5F39\u4F53"
+  m_EditorClassIdentifier: 
+  settings:
+    launchDirection: 0
+    maxDistance: 10
+    pierce: 0
+    repeatHits: 0
+    maxHitActors: 3
+    hitsPerActor: 2
+    repeatInterval: 0.5
+    trajectory: 0
+    progressMode: 0
+    flightSeconds: 0.5
+    sineAmplitude: {x: 0, y: 1, z: 0}
+    sineHalfWaves: 1
+    pathPoints: []
+    hitRecipients: 0
+    hitTags: []
+    hitTagMode: 0
+    hitRelation: 0
+    hitTagConditions: []
+    prefabBinding:
+      path: 
+      guid: 
+    trailBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u8FBE\u6469\u6E21\u4E16\u62F3/\u7279\u6548/vfx_cha_damodushiquan_trail02.prefab"
+      guid: 0048220eed29c47449f6bc3dea85d908
+    impactBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u8FBE\u6469\u6E21\u4E16\u62F3/\u7279\u6548/vfx_cha_damodushiquan_hit.prefab"
+      guid: 4b72602dd44d80041a1632f9ff342c57
+    launchBone: root
+    targetBone: root
+    launchOffset: {x: 0, y: 0, z: 0}
+    impactOffset: {x: 0, y: 0, z: 0}
+    path: 1
+    speed: 13
+    acceleration: 20
+    trailSeconds: 0.3
+    impactScale: 1
+    impactDuration: 0.8
+    trackingTimeout: 10
+    hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
+    hitBoxOffset: {x: 0, y: 0, z: 0}
+    hitLayers:
+      serializedVersion: 2
+      m_Bits: 4294967295
+    hitBoxStart: 0
+    hitBoxSeconds: 0

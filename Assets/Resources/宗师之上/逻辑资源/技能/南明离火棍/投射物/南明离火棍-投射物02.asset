@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fead20ef971451f9156121c8580af59, type: 3}
+  m_Name: "\u5357\u660E\u79BB\u706B\u68CD-\u6295\u5C04\u726902"
+  m_EditorClassIdentifier: 
+  settings:
+    launchDirection: 0
+    maxDistance: 10
+    pierce: 0
+    repeatHits: 0
+    maxHitActors: 3
+    hitsPerActor: 2
+    repeatInterval: 0.5
+    trajectory: 0
+    progressMode: 0
+    flightSeconds: 0.5
+    sineAmplitude: {x: 0, y: 1, z: 0}
+    sineHalfWaves: 1
+    pathPoints: []
+    hitRecipients: 0
+    hitTags: []
+    hitTagMode: 0
+    hitRelation: 0
+    hitTagConditions: []
+    prefabBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5357\u660E\u79BB\u706B\u68CD/\u7279\u6548/eff_cha_nanminglihuo_trail01.prefab"
+      guid: 6bc63f650702ac6499416d2b0245a520
+    trailBinding:
+      path: 
+      guid: 
+    impactBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5357\u660E\u79BB\u706B\u68CD/\u7279\u6548/eff_cha_nanminglihuo_hit.prefab"
+      guid: a83b27101fa34fb4ba3e4ef4fa31c059
+    launchBone: root
+    targetBone: vfx_p_hit
+    launchOffset: {x: 0, y: 1, z: 1}
+    impactOffset: {x: 0, y: 0, z: 0}
+    path: 1
+    speed: 10
+    acceleration: 30
+    trailSeconds: 0
+    impactScale: 1
+    impactDuration: 0.8
+    trackingTimeout: 10
+    hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
+    hitBoxOffset: {x: 0, y: 0, z: 0}
+    hitLayers:
+      serializedVersion: 2
+      m_Bits: 4294967295
+    hitBoxStart: 0
+    hitBoxSeconds: 0
