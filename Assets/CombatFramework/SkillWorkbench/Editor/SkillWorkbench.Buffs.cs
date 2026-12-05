@@ -12,6 +12,7 @@ namespace SoftKitty
         [SerializeField] private string selectedBuffUid;
         private int buffTemplate;
         private bool showBuffCreation;
+        private bool showBuffTimeline = true;
         private string newBuffUid = "", newBuffName = "";
         private static readonly string[] BuffTypes = { "属性增减", "持续伤害", "持续治疗", "吸收护盾", "行为控制" };
         private const string Presets = "Assets/Resources/逻辑资源/Common/Presets/";
@@ -46,7 +47,11 @@ namespace SoftKitty
             {
                 EditorGUILayout.LabelField("状态库", db.name + "  ·  公共节拍 " + db.OverTimeEffectInterval + " 秒");
                 if (!EditorApplication.isPlaying && GUILayout.Button("保存状态库", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+                {
+                    var currentEffect = string.IsNullOrEmpty(selectedBuffUid) ? null : db.overTimeEffects.Find(x => x.uid == selectedBuffUid);
+                    if (currentEffect?.DesignGraph is GraphObject boundGraph) SaveSkillAndLevels(boundGraph);
                     AssetDatabase.SaveAssetIfDirty(db);
+                }
             }
             if (EditorApplication.isPlaying)
                 EditorGUILayout.HelpBox("Play 中可查看状态定义。退出 Play 后可新建和修改状态。", MessageType.Info);
@@ -73,12 +78,27 @@ namespace SoftKitty
             if (selected == 0)
             {
                 selectedBuffUid = null;
+                BindBuffGraph(null);
                 return;
             }
             var effect = db.overTimeEffects[selected - 1];
             selectedBuffUid = effect.uid;
+            BindBuffGraph(effect.DesignGraph as GraphObject);
             EditorGUILayout.Space();
             DrawBuffSettings(db, effect);
+        }
+
+        private void BindBuffGraph(GraphObject effectGraph)
+        {
+            if (graph == effectGraph) return;
+            if (graph && !(graph is HitReactionGraph or PassiveSkillGraph) &&
+                GameManager.OverTimeEffectData?.overTimeEffects.Any(e => e.DesignGraph == graph) != true)
+                ordinaryGraph = graph;
+            graph = effectGraph;
+            selection = null;
+            cursor = 0f;
+            showConditions = false;
+            motionTimings.Clear();
         }
 
         private void DrawBuffCreation(OverTimeEffectObject db)
@@ -136,12 +156,30 @@ namespace SoftKitty
         {
             using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
                 DrawBuffFields(db, effect);
-            if (effect.DesignGraph is GraphObject effectGraph && effectGraph.RootSet != null)
+            if (effect.DesignGraph is GraphObject effectGraph)
                 DrawBuffGraphLinks(db, effect, effectGraph);
+            else if (!EditorApplication.isPlaying && GUILayout.Button("新建空白周期效果图"))
+            {
+                string path = GameSkillContentEditor.SaveAssetPath("新建周期效果图", effect.uid + "_Effect", "asset", "选择周期效果图的保存位置");
+                if (!string.IsNullOrEmpty(path))
+                {
+                    var created = CreateInstance<GraphObject>();
+                    created.RootSet = EmptyRoot();
+                    AssetDatabase.CreateAsset(created, AssetDatabase.GenerateUniqueAssetPath(path));
+                    Undo.RegisterCreatedObjectUndo(created, "新建周期效果图");
+                    Undo.RegisterCompleteObjectUndo(db, "绑定周期效果图");
+                    effect.DesignGraph = created;
+                    MarkBuffDirty(db);
+                    BindBuffGraph(created);
+                    showBuffTimeline = true;
+                    GUIUtility.ExitGUI();
+                }
+            }
         }
 
-        private static void DrawBuffFields(OverTimeEffectObject db, OverTimeEffect effect)
+        private void DrawBuffFields(OverTimeEffectObject db, OverTimeEffect effect)
         {
+            var previousGraph = effect.DesignGraph as GraphObject;
             EditorGUI.BeginChangeCheck();
             string label = SkillFieldHelp.DelayedTextField("显示名", effect.name, "在状态库中显示给制作者看的名字。技能引用通过状态 UID 识别。");
             string description = SkillFieldHelp.DelayedTextField("中文说明", effect.chineseDescription ?? "", "写下状态的中文名称和主要作用，例如「灼烧（持续扣血）」。选择状态时会和原显示名、UID 一起显示。").Trim();
@@ -174,6 +212,11 @@ namespace SoftKitty
                 effect.interruptCastOnEnter = interruptOnEnter;
                 effect.DesignGraph = effectGraph;
                 MarkBuffDirty(db);
+                if (effectGraph != previousGraph)
+                {
+                    BindBuffGraph(effectGraph);
+                    GUIUtility.ExitGUI();
+                }
             }
             SkillPrefabField.DrawBuffVfx(db, effect);
             DrawBuffVariables(db, effect, effectGraph);
@@ -181,12 +224,15 @@ namespace SoftKitty
 
         private void DrawBuffGraphLinks(OverTimeEffectObject db, OverTimeEffect effect, GraphObject effectGraph)
         {
-            string users = string.Join("、", db.overTimeEffects.Where(e => e.DesignGraph == effectGraph).Select(e => e.uid));
-            EditorGUILayout.LabelField("本库共用此图", users, EditorStyles.wordWrappedLabel);
+            var sharedUsers = db.overTimeEffects.Where(e => e.DesignGraph == effectGraph).Select(e => e.uid).ToArray();
+            EditorGUILayout.LabelField("本库共用此图", string.Join("、", sharedUsers), EditorStyles.wordWrappedLabel);
+            if (sharedUsers.Length > 1)
+                EditorGUILayout.HelpBox("当前周期效果图被多个状态共用，在下方时间轴修改节点会影响所有共用状态；如需单独定制可点「复制成此状态的专用图」。", MessageType.None);
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (!EditorApplication.isPlaying && GUILayout.Button("打开状态节点树")) MasterGraphWindow.OpenWindow(effectGraph);
+                if (!EditorApplication.isPlaying && GUILayout.Button("打开状态节点树")) MasterGraphWindow.OpenWindow(effectGraph, selection);
                 if (GUILayout.Button("查看公式与数值")) { OpenFormulas(effectGraph, true); }
+                if (!EditorApplication.isPlaying && GUILayout.Button("保存周期图")) SaveSkillAndLevels(effectGraph);
                 if (!EditorApplication.isPlaying && GUILayout.Button("复制成此状态的专用图"))
                 {
                     string path = GameSkillContentEditor.SaveAssetPath("保存独立效果图", effect.uid + "_Effect", "asset", "选择新图的目录");
@@ -198,13 +244,55 @@ namespace SoftKitty
                         if (AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(effectGraph), path))
                         {
                             Undo.RegisterCompleteObjectUndo(db, "引用专用效果图");
-                            effect.DesignGraph = AssetDatabase.LoadAssetAtPath<GraphObject>(path);
+                            var copied = AssetDatabase.LoadAssetAtPath<GraphObject>(path);
+                            effect.DesignGraph = copied;
                             MarkBuffDirty(db);
+                            BindBuffGraph(copied);
+                            GUIUtility.ExitGUI();
                         }
                         else ShowNotification(new GUIContent("复制失败，原引用仍然有效"));
                     }
                 }
             }
+
+            EditorGUILayout.Space(4);
+            showBuffTimeline = EditorGUILayout.Foldout(showBuffTimeline, $"周期执行时间轴与动作配置 · {effectGraph.name}", true);
+            if (!showBuffTimeline) return;
+
+            if (MasterGraphWindow.IsEditing(effectGraph))
+            {
+                EditorGUILayout.HelpBox("该周期效果图正在节点图窗口编辑。切回工作台会保存当前节点图。", MessageType.Info);
+                if (GUILayout.Button("切回工作台编辑")) MasterGraphWindow.CloseIfEditing(effectGraph);
+                return;
+            }
+            if (effectGraph.RootSet == null || effectGraph.RootSet.Uid != "Node0")
+            {
+                if (!EditorApplication.isPlaying && GUILayout.Button("初始化周期效果图时间轴"))
+                {
+                    BindBuffGraph(effectGraph);
+                    Change(() => effectGraph.RootSet = EmptyRoot());
+                }
+                return;
+            }
+
+            BindBuffGraph(effectGraph);
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                DrawSkillWorkspace(effectGraph.RootSet, position.width - 28f);
+        }
+
+        private void DrawBuffEntryInspector(Root root)
+        {
+            EditorGUILayout.LabelField("周期触发入口与条件", EditorStyles.boldLabel);
+            foreach (var table in BoundLevelTables(graph)) DrawLevelTable(table);
+            EditorGUILayout.HelpBox(
+                "每到状态公共节拍触发一次本图：\n" +
+                "• 施法者（自己 / Dealer）：施加该层状态的角色（优先读取施加时属性快照）；\n" +
+                "• 触发目标（Target）：当前持有该状态的受术者；\n" +
+                "• 可读内置变量：Layer（共用层数下为当前层数，每层独立实例下为 1）、TotalLayers（当前总层数）及上方声明的动态变量。",
+                MessageType.None);
+            var entries = root.Triggers.Where(t => root.inputPort[0].uid.Contains(t.Uid + "#0")).ToList();
+            showConditions = EditorGUILayout.Foldout(showConditions, "周期入口条件   " + entries.Sum(t => t.inputPort[0].uid.Count) + " 项", true);
+            if (showConditions) DrawEntryConditions(root, entries);
         }
 
         internal static Action AddBuffAction(Root root, int id, int operation, EntityType recipient, float time)
@@ -249,7 +337,14 @@ namespace SoftKitty
             var effect = mapping == null ? null : db.overTimeEffects.Find(e => e.uid == mapping.key);
             if (effect == null) { EditorGUILayout.HelpBox("当前状态 ID 没有对应定义。", MessageType.Warning); return; }
             DrawBuffOverrides(graph, action, Change);
-            if (GUILayout.Button("查看 Buff：" + BuffChoiceLabel(effect))) { selectedBuffUid = effect.uid; page = BuffPage; }
+            if (GUILayout.Button("查看 Buff：" + BuffChoiceLabel(effect)))
+            {
+                if (graph && !(graph is HitReactionGraph or PassiveSkillGraph)) ordinaryGraph = graph;
+                selectedBuffUid = effect.uid;
+                page = BuffPage;
+                BindBuffGraph(effect.DesignGraph as GraphObject);
+                GUIUtility.ExitGUI();
+            }
         }
     }
 }

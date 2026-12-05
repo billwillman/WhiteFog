@@ -181,12 +181,19 @@ namespace SoftKitty
                 int nextPage = GUILayout.Toolbar(page, Pages, GUILayout.Height(26));
                 if (nextPage != page)
                 {
-                    if (nextPage == SkillPage && (graph is HitReactionGraph or PassiveSkillGraph || !graph && ordinaryGraph)) SelectGraph(ordinaryGraph);
+                    string prevBuffUid = selectedBuffUid;
+                    if ((nextPage == SkillPage || nextPage == PreviewPage) &&
+                        (graph is HitReactionGraph or PassiveSkillGraph || page == BuffPage && graph != ordinaryGraph || !graph && ordinaryGraph))
+                    {
+                        SelectGraph(ordinaryGraph);
+                        selectedBuffUid = prevBuffUid;
+                    }
                     if (nextPage == PassivePage && graph != passiveGraph || nextPage == HitReactionPage && graph != reactionGraph)
                     {
                         var previousSkill = ordinaryGraph;
                         SelectGraph(nextPage == PassivePage ? (GraphObject)passiveGraph : reactionGraph);
                         ordinaryGraph = previousSkill;
+                        selectedBuffUid = prevBuffUid;
                     }
                     page = nextPage;
                 }
@@ -373,6 +380,11 @@ namespace SoftKitty
                 if (graph is HitReactionGraph reaction)
                 {
                     using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawReactionEntry(reaction);
+                    return;
+                }
+                if (page == BuffPage)
+                {
+                    using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawBuffEntryInspector(root);
                     return;
                 }
                 EditorGUILayout.LabelField("技能属性与入口条件", EditorStyles.boldLabel);
@@ -614,8 +626,9 @@ namespace SoftKitty
             EditorGUILayout.Space();
             EditorGUILayout.BeginHorizontal();
             var reaction = graph as HitReactionGraph;
-            GUILayout.Label(reaction ? "受击时间轴" : "施法时间轴", EditorStyles.boldLabel);
-            if (GUILayout.Toggle(selection == root.Uid, reaction ? "受击入口" : "技能属性与入口条件", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
+            bool buffMode = page == BuffPage;
+            GUILayout.Label(reaction ? "受击时间轴" : buffMode ? "周期执行时间轴" : "施法时间轴", EditorStyles.boldLabel);
+            if (GUILayout.Toggle(selection == root.Uid, reaction ? "受击入口" : buffMode ? "周期触发入口条件" : "技能属性与入口条件", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
                 selection = root.Uid;
             if (!EditorApplication.isPlaying && GUILayout.Button("添加动作", GUILayout.Width(95)))
             {
@@ -630,7 +643,7 @@ namespace SoftKitty
                 AddActionChoices(menu, (key, stage) => Change(() =>
                     selection = AddWorkspaceAction(root, key, stage, cursor).Uid), parent: root);
                 var cooldown = GameSkillPaths.Current?.cooldownCatalog;
-                if (cooldown && !reaction)
+                if (cooldown && !reaction && !buffMode)
                     foreach (var rule in cooldown.eventRules)
                     {
                         if (rule == null || !rule.AppliesTo(graph) || string.IsNullOrEmpty(rule.eventUid) || rule.amountSeconds <= 0) continue;
@@ -692,7 +705,7 @@ namespace SoftKitty
                 bool absolute = start == root;
                 bool reference = IsSourceTime(action);
                 var parent = start as Action;
-                string origin = parent == null ? (absolute ? (reaction ? "受击开始" : "施法开始") : "未连接到入口") :
+                string origin = parent == null ? (absolute ? (reaction ? "受击开始" : buffMode ? "每跳触发" : "施法开始") : "未连接到入口") :
                     parent.Uid + " · " + (IsHitSource(parent, graph) ? HitEventName(parent) : "动作输出");
                 if (!string.IsNullOrEmpty(branch)) origin += " · " + branch;
                 string delay = action.WaitTime > 0 ? $"延迟 {action.WaitTime:0.###} 秒执行" : "立即执行";
@@ -912,10 +925,11 @@ namespace SoftKitty
         private void DrawEntryConditions(Root root, List<Trigger> triggers)
         {
             bool reaction = graph is HitReactionGraph;
-            if (GUILayout.Button(graph is PassiveSkillGraph ? "添加被动入口条件" : reaction ? "添加受击入口条件" : "添加技能入口条件")) ShowConditionMenu(key => AddCondition(root, key, reaction));
+            bool buffMode = page == BuffPage;
+            if (GUILayout.Button(graph is PassiveSkillGraph ? "添加被动入口条件" : reaction ? "添加受击入口条件" : buffMode ? "添加周期入口条件" : "添加技能入口条件")) ShowConditionMenu(key => AddCondition(root, key, reaction));
             if (GUILayout.Button("添加入口条件组")) Change(() => AddGroup(root, AddEntryTrigger(root), 0));
             if (triggers.Count > 0)
-                EditorGUILayout.LabelField(graph is PassiveSkillGraph ? "角色装备期间保留累计次数和入口复位状态。" : reaction ? "每次触发受击图时检查入口条件。" : "施法入口每次尝试前都会清除条件记录。跨施法累计可使用角色的 Buff 层数。", EditorStyles.wordWrappedMiniLabel);
+                EditorGUILayout.LabelField(graph is PassiveSkillGraph ? "角色装备期间保留累计次数和入口复位状态。" : reaction ? "每次触发受击图时检查入口条件。" : buffMode ? "每次周期结算触发该效果图前检查入口条件。" : "施法入口每次尝试前都会清除条件记录。跨施法累计可使用角色的 Buff 层数。", EditorStyles.wordWrappedMiniLabel);
             foreach (var trigger in triggers)
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
