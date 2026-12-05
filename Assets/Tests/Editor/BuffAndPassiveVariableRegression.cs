@@ -209,6 +209,7 @@ namespace SoftKitty.Tests
             yield return CheckFiveProtagonistSkills();
             yield return CheckFourPurpleSkills();
             yield return CheckTwoRedPoisonSkills();
+            yield return CheckCrossBatchStatusSynergies();
             yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "retire tick hosts");
             foreach (var file in new[] { "Periodic.asset", "BurnFlow.asset", "PassiveFlow.asset" })
                 Check((AssetCacheManager.Instance.FindOrgObjCache(Load<ScriptableObject>(file))?.RefCount ?? 0) == 0, "leaked " + file);
@@ -367,6 +368,127 @@ namespace SoftKitty.Tests
             PassiveSkillRunner.Unequip(owner.RuntimeId, a);
             Object.DestroyImmediate(gate);
             Object.DestroyImmediate(graph);
+        }
+
+        private static IEnumerator CheckCrossBatchStatusSynergies()
+        {
+            const string root = "Assets/Resources/宗师之上/逻辑资源/技能/";
+            const string magma = "zszs.rongyan";
+            const string poison = "zszs.poison";
+            var catalog = AssetDatabase.LoadAssetAtPath<SkillCooldownCatalog>(root + "共用/技能冷却配置.asset");
+            Check(catalog, "cross-batch cooldown catalog");
+            var dealerActor = Actor("friendly", 260);
+            var targetActor = Actor("hostile", 264);
+            var dealer = dealerActor.mData;
+            var target = targetActor.mData;
+            void SetStats(Entity actor)
+            {
+                actor.GetAttributeData("hp").SetValue(100000);
+                actor.GetAttributeData("chp").SetValue(100000);
+                actor.GetAttributeData("atk").SetValue(100);
+                actor.GetAttributeData("def").SetValue(0);
+            }
+
+            SetStats(dealer);
+            SetStats(target);
+            EntityComponent controlActor = null;
+            var casts = new List<GameObject>();
+            List<(ulong targetId, float amount)> Cast(string name, int id, int level = 1)
+            {
+                var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>($"{root}{name}/{name}.asset");
+                Check(graph && graph.sourceId == id, name + " synergy graph");
+                SkillCooldownService.ModifyCooldown(catalog, dealer, new SkillCooldownModifySettings
+                {
+                    scope = SkillCooldownModifySettings.Scope.SpecificSkill,
+                    mode = SkillCooldownModifySettings.Mode.ResetCooldown,
+                    targetSourceId = id
+                }, 1, default);
+                var go = new GameObject("Cross-batch synergy " + name);
+                casts.Add(go);
+                SceneManager.MoveGameObjectToScene(go, battle);
+                var damage = go.AddComponent<CombatDamage>();
+                damage.enabled = false;
+                damage.PhysicsDetection = false;
+                damage.mGraph = graph;
+                damage.Init();
+                damage.SetDynamicValue("skill.level", level);
+                var hits = new List<(ulong targetId, float amount)>();
+                var roster = controlActor
+                    ? SkillCastTargets.Resolve(graph, dealer, target, new[] { controlActor.mData })
+                    : SkillCastTargets.Direct(graph, dealer, target);
+                Check(SkillCooldownService.TryCast(catalog, damage, roster,
+                    (_, receiver, amount, _) => hits.Add((receiver.RuntimeId, amount))), "cast " + name);
+                return hits;
+            }
+
+            IEnumerator ExpectHitAndHeal(string name, int id, float heal, int level = 1)
+            {
+                dealer.GetAttributeData("chp").SetValue(1000);
+                target.GetAttributeData("chp").SetValue(target.GetAttributeFloat("hp"));
+                float targetBefore = target.GetAttributeFloat("chp");
+                int segments = controlActor ? 3 : 1;
+                var hits = Cast(name, id, level);
+                yield return Wait(() => hits.Count >= segments, $"{name} Lv.{level} synergy hits");
+                yield return Seconds(.3f);
+                float actualHeal = dealer.GetAttributeFloat("chp") - 1000;
+                Check(hits.Count == segments && Near(actualHeal, heal),
+                    $"{name} Lv.{level} expected {segments} segments and {heal} heal, got {hits.Count} and {actualHeal}");
+                var primary = hits.Where(hit => hit.targetId == target.RuntimeId).Select(hit => hit.amount).ToArray();
+                Check(primary.Length == (controlActor ? 2 : 1), name + " hit the selected target");
+                if (controlActor)
+                {
+                    var control = controlActor.mData;
+                    var secondary = hits.Single(hit => hit.targetId == control.RuntimeId);
+                    Check(Near(primary[1], 120) && Near(targetBefore - target.GetAttributeFloat("chp"), primary[0] + 120) &&
+                        Near(secondary.amount, primary[0]) && Near(100000 - control.GetAttributeFloat("chp"), secondary.amount),
+                        "达摩渡世拳 adds a 120% attack damage segment only to the magma target");
+                }
+            }
+
+            try
+            {
+                Cast("裂地神拳", 24030);
+                yield return Wait(() => target.GetOverTimeEffectLayer(magma) == 1, "裂地神拳 applies magma");
+                Check(new[] { "burn", "zszs.ranmu.burning", "zszs.yanghuo", "zszs.burn", "poison", poison,
+                    "frost", "zszs.bleed", "zszs.slow", "zszs.canglang.slow" }
+                    .All(uid => target.GetOverTimeEffectLayer(uid) == 0), "magma is the target's only abnormal status");
+
+                yield return ExpectHitAndHeal("醉梦罗汉拳", 24040, 60);
+                yield return ExpectHitAndHeal("醉梦罗汉拳", 24040, 80, level: 11);
+                yield return ExpectHitAndHeal("醉梦罗汉拳", 24040, 80, level: 16);
+                controlActor = Actor("hostile", 266);
+                controlActor.SetPosition(new Vector3(1.4f, 0, 266), false);
+                Physics.SyncTransforms();
+                SetStats(controlActor.mData);
+                yield return ExpectHitAndHeal("达摩渡世拳", 25040, 90);
+                Object.DestroyImmediate(controlActor.gameObject);
+                controlActor = null;
+                yield return ExpectHitAndHeal("流风回雪扇", 26140, 120);
+
+                target.RemoveOverTimeEffect(magma);
+                yield return ExpectHitAndHeal("醉梦罗汉拳", 24040, 40, level: 11);
+                Cast("青冥九针", 26130);
+                yield return Wait(() => target.GetOverTimeEffectLayer(poison) == 1, "青冥九针 applies poison");
+                Check(target.GetOverTimeEffectLayer("poison") == 0, "青冥九针 does not apply Demo poison");
+                yield return ExpectHitAndHeal("流风回雪扇", 26140, 240);
+                foreach (var tier in new[] { (level: 6, heal: 275f), (level: 21, heal: 310f), (level: 41, heal: 345f) })
+                    yield return ExpectHitAndHeal("流风回雪扇", 26140, tier.heal, tier.level);
+
+                target.RemoveOverTimeEffect(poison);
+                target.AddOverTimeEffect("poison", dealer);
+                foreach (var tier in new[] { (level: 1, heal: 240f), (level: 6, heal: 275f), (level: 21, heal: 310f), (level: 41, heal: 345f) })
+                    yield return ExpectHitAndHeal("流风回雪扇", 26140, tier.heal, tier.level);
+            }
+            finally
+            {
+                foreach (var cast in casts) if (cast) Object.DestroyImmediate(cast);
+                if (controlActor) Object.DestroyImmediate(controlActor.gameObject);
+                if (dealerActor) Object.DestroyImmediate(dealerActor.gameObject);
+                if (targetActor) Object.DestroyImmediate(targetActor.gameObject);
+            }
+
+            yield return Wait(() => SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
+                SkillSoundPlayback.ActiveNodeCount(battle) == 0, "drain cross-batch synergy presentation");
         }
 
         private static IEnumerator CheckTwoRedPoisonSkills()

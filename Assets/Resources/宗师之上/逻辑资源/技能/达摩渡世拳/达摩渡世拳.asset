@@ -3328,6 +3328,7 @@ MonoBehaviour:
         - Node32#0
         - Node34#0
         - Node36#0
+        - Node141#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3372,6 +3373,7 @@ MonoBehaviour:
         - Node49#0
         - Node51#0
         - Node53#0
+        - Node142#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3416,6 +3418,7 @@ MonoBehaviour:
         - Node66#0
         - Node68#0
         - Node70#0
+        - Node143#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3460,6 +3463,7 @@ MonoBehaviour:
         - Node92#0
         - Node94#0
         - Node96#0
+        - Node144#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3504,6 +3508,7 @@ MonoBehaviour:
         - Node109#0
         - Node111#0
         - Node113#0
+        - Node145#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3548,6 +3553,7 @@ MonoBehaviour:
         - Node126#0
         - Node128#0
         - Node130#0
+        - Node146#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -5970,6 +5976,522 @@ MonoBehaviour:
       StateType: 0
       xTimeCount: 1
       HandlerIndex: 0
+    - mType: 8
+      Name: Condition
+      Uid: Node141
+      Position: {x: 840, y: 13230}
+      NodeIndex: 0
+      inputPort:
+      - Name: 0
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node31#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      outputPort:
+      - Name: Condition
+        Type: ConditionOut
+        acceptedTypes:
+        - TriggerIn
+        - ConditionIn
+        - BranchIn
+        uid:
+        - Node29#0
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: -2
+      ClassName: OverTimeEffect
+      IntValues: 000000000000000000000000
+      FloatValues: []
+      StringValues:
+      - zszs.rongyan
+      BoolValues: 
+      CustomInterface:
+        Elements:
+        - Uid: entity
+          Label: Entity
+          ToolTips: Entity to check OverTimeEffect state,
+          Type: 8
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: uid
+          Label: uid
+          ToolTips: uid of the OverTimeEffect,
+          Type: 1
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: logic
+          Label: Compare method
+          ToolTips: Comparation logic.
+          Type: 7
+          Index: 0
+          VisibleBind: 
+          EnumOptions:
+          - Exist
+          - Nonexist
+          - Layer_Greater_Than
+          - Layer_Less_Than
+        - Uid: layerGreater
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 1
+          VisibleBind: logic#2
+          EnumOptions: []
+        - Uid: layerLess
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 2
+          VisibleBind: logic#3
+          EnumOptions: []
+      ClassType: 0
+      skillFilter:
+        rid: -2
+      passiveConditionAsset: {fileID: 0}
+      passiveSnapshotMode: 0
+      StateType: 0
+      xTimeCount: 1
+      HandlerIndex: 0
+    - mType: 8
+      Name: Condition
+      Uid: Node142
+      Position: {x: 840, y: 14929}
+      NodeIndex: 0
+      inputPort:
+      - Name: 0
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node48#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      outputPort:
+      - Name: Condition
+        Type: ConditionOut
+        acceptedTypes:
+        - TriggerIn
+        - ConditionIn
+        - BranchIn
+        uid:
+        - Node46#0
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: -2
+      ClassName: OverTimeEffect
+      IntValues: 000000000000000000000000
+      FloatValues: []
+      StringValues:
+      - zszs.rongyan
+      BoolValues: 
+      CustomInterface:
+        Elements:
+        - Uid: entity
+          Label: Entity
+          ToolTips: Entity to check OverTimeEffect state,
+          Type: 8
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: uid
+          Label: uid
+          ToolTips: uid of the OverTimeEffect,
+          Type: 1
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: logic
+          Label: Compare method
+          ToolTips: Comparation logic.
+          Type: 7
+          Index: 0
+          VisibleBind: 
+          EnumOptions:
+          - Exist
+          - Nonexist
+          - Layer_Greater_Than
+          - Layer_Less_Than
+        - Uid: layerGreater
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 1
+          VisibleBind: logic#2
+          EnumOptions: []
+        - Uid: layerLess
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 2
+          VisibleBind: logic#3
+          EnumOptions: []
+      ClassType: 0
+      skillFilter:
+        rid: -2
+      passiveConditionAsset: {fileID: 0}
+      passiveSnapshotMode: 0
+      StateType: 0
+      xTimeCount: 1
+      HandlerIndex: 0
+    - mType: 8
+      Name: Condition
+      Uid: Node143
+      Position: {x: 840, y: 15313}
+      NodeIndex: 0
+      inputPort:
+      - Name: 0
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node65#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      outputPort:
+      - Name: Condition
+        Type: ConditionOut
+        acceptedTypes:
+        - TriggerIn
+        - ConditionIn
+        - BranchIn
+        uid:
+        - Node63#0
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: -2
+      ClassName: OverTimeEffect
+      IntValues: 000000000000000000000000
+      FloatValues: []
+      StringValues:
+      - zszs.rongyan
+      BoolValues: 
+      CustomInterface:
+        Elements:
+        - Uid: entity
+          Label: Entity
+          ToolTips: Entity to check OverTimeEffect state,
+          Type: 8
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: uid
+          Label: uid
+          ToolTips: uid of the OverTimeEffect,
+          Type: 1
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: logic
+          Label: Compare method
+          ToolTips: Comparation logic.
+          Type: 7
+          Index: 0
+          VisibleBind: 
+          EnumOptions:
+          - Exist
+          - Nonexist
+          - Layer_Greater_Than
+          - Layer_Less_Than
+        - Uid: layerGreater
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 1
+          VisibleBind: logic#2
+          EnumOptions: []
+        - Uid: layerLess
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 2
+          VisibleBind: logic#3
+          EnumOptions: []
+      ClassType: 0
+      skillFilter:
+        rid: -2
+      passiveConditionAsset: {fileID: 0}
+      passiveSnapshotMode: 0
+      StateType: 0
+      xTimeCount: 1
+      HandlerIndex: 0
+    - mType: 8
+      Name: Condition
+      Uid: Node144
+      Position: {x: 840, y: 23238}
+      NodeIndex: 0
+      inputPort:
+      - Name: 0
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node91#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      outputPort:
+      - Name: Condition
+        Type: ConditionOut
+        acceptedTypes:
+        - TriggerIn
+        - ConditionIn
+        - BranchIn
+        uid:
+        - Node89#0
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: -2
+      ClassName: OverTimeEffect
+      IntValues: 000000000000000000000000
+      FloatValues: []
+      StringValues:
+      - zszs.rongyan
+      BoolValues: 
+      CustomInterface:
+        Elements:
+        - Uid: entity
+          Label: Entity
+          ToolTips: Entity to check OverTimeEffect state,
+          Type: 8
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: uid
+          Label: uid
+          ToolTips: uid of the OverTimeEffect,
+          Type: 1
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: logic
+          Label: Compare method
+          ToolTips: Comparation logic.
+          Type: 7
+          Index: 0
+          VisibleBind: 
+          EnumOptions:
+          - Exist
+          - Nonexist
+          - Layer_Greater_Than
+          - Layer_Less_Than
+        - Uid: layerGreater
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 1
+          VisibleBind: logic#2
+          EnumOptions: []
+        - Uid: layerLess
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 2
+          VisibleBind: logic#3
+          EnumOptions: []
+      ClassType: 0
+      skillFilter:
+        rid: -2
+      passiveConditionAsset: {fileID: 0}
+      passiveSnapshotMode: 0
+      StateType: 0
+      xTimeCount: 1
+      HandlerIndex: 0
+    - mType: 8
+      Name: Condition
+      Uid: Node145
+      Position: {x: 840, y: 23885}
+      NodeIndex: 0
+      inputPort:
+      - Name: 0
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node108#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      outputPort:
+      - Name: Condition
+        Type: ConditionOut
+        acceptedTypes:
+        - TriggerIn
+        - ConditionIn
+        - BranchIn
+        uid:
+        - Node106#0
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: -2
+      ClassName: OverTimeEffect
+      IntValues: 000000000000000000000000
+      FloatValues: []
+      StringValues:
+      - zszs.rongyan
+      BoolValues: 
+      CustomInterface:
+        Elements:
+        - Uid: entity
+          Label: Entity
+          ToolTips: Entity to check OverTimeEffect state,
+          Type: 8
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: uid
+          Label: uid
+          ToolTips: uid of the OverTimeEffect,
+          Type: 1
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: logic
+          Label: Compare method
+          ToolTips: Comparation logic.
+          Type: 7
+          Index: 0
+          VisibleBind: 
+          EnumOptions:
+          - Exist
+          - Nonexist
+          - Layer_Greater_Than
+          - Layer_Less_Than
+        - Uid: layerGreater
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 1
+          VisibleBind: logic#2
+          EnumOptions: []
+        - Uid: layerLess
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 2
+          VisibleBind: logic#3
+          EnumOptions: []
+      ClassType: 0
+      skillFilter:
+        rid: -2
+      passiveConditionAsset: {fileID: 0}
+      passiveSnapshotMode: 0
+      StateType: 0
+      xTimeCount: 1
+      HandlerIndex: 0
+    - mType: 8
+      Name: Condition
+      Uid: Node146
+      Position: {x: 840, y: 25058}
+      NodeIndex: 0
+      inputPort:
+      - Name: 0
+        Type: EntityIn
+        acceptedTypes:
+        - EntityOut
+        uid:
+        - Node125#0
+        connectedNodes: []
+        allowMutipleConnection: 0
+        createByDefault: 1
+      outputPort:
+      - Name: Condition
+        Type: ConditionOut
+        acceptedTypes:
+        - TriggerIn
+        - ConditionIn
+        - BranchIn
+        uid:
+        - Node123#0
+        connectedNodes: []
+        allowMutipleConnection: 1
+        createByDefault: 1
+      minimized: 0
+      InstanceCache: 0
+      mRoot:
+        rid: -2
+      ClassName: OverTimeEffect
+      IntValues: 000000000000000000000000
+      FloatValues: []
+      StringValues:
+      - zszs.rongyan
+      BoolValues: 
+      CustomInterface:
+        Elements:
+        - Uid: entity
+          Label: Entity
+          ToolTips: Entity to check OverTimeEffect state,
+          Type: 8
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: uid
+          Label: uid
+          ToolTips: uid of the OverTimeEffect,
+          Type: 1
+          Index: 0
+          VisibleBind: 
+          EnumOptions: []
+        - Uid: logic
+          Label: Compare method
+          ToolTips: Comparation logic.
+          Type: 7
+          Index: 0
+          VisibleBind: 
+          EnumOptions:
+          - Exist
+          - Nonexist
+          - Layer_Greater_Than
+          - Layer_Less_Than
+        - Uid: layerGreater
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 1
+          VisibleBind: logic#2
+          EnumOptions: []
+        - Uid: layerLess
+          Label: Layer
+          ToolTips: The layer count to compare with.
+          Type: 3
+          Index: 2
+          VisibleBind: logic#3
+          EnumOptions: []
+      ClassType: 0
+      skillFilter:
+        rid: -2
+      passiveConditionAsset: {fileID: 0}
+      passiveSnapshotMode: 0
+      StateType: 0
+      xTimeCount: 1
+      HandlerIndex: 0
     Maths:
     - mType: 0
       Name: Math
@@ -7415,6 +7937,7 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node30#0
+        - Node141#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -7531,6 +8054,7 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node47#0
+        - Node142#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -7647,6 +8171,7 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node64#0
+        - Node143#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -7946,6 +8471,7 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node90#0
+        - Node144#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -8062,6 +8588,7 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node107#0
+        - Node145#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -8178,6 +8705,7 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node124#0
+        - Node146#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
