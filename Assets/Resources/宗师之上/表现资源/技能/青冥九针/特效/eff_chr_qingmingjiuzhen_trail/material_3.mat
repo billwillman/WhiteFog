@@ -83,6 +83,7 @@ Material:
     - _ColorControlTexUscroll: -0.5
     - _ColorControlTexVscroll: 0
     - _Contrast: 1
+    - _Cull: 0
     - _DetailAddorMultiply: 1
     - _DetailAlphaIgnore: 1
     - _DetailChoiceRGB: 0.02
@@ -109,10 +110,10 @@ Material:
     - _DissolveTexVscroll: 0
     - _DistForceU: 0.565
     - _DistForceV: 0
-    - _DistTime: 0.5
-    - _DistTime1: 0
     - _DistortParticleSystemControl: 0
     - _DistortPolar: 0
+    - _DistTime: 0.5
+    - _DistTime1: 0
     - _FlowDeadZone: 0.05
     - _FlowMapDistForceU: 1
     - _FlowMapDistForceV: 1
@@ -148,11 +149,11 @@ Material:
     - _Stencil: 0
     - _StencilComp: 8
     - _StencilOp: 0
-    - _UVParticleControl: 0
     - _U_Mirror: 0
     - _Uscroll: -1
     - _UsePolar: 0
     - _UseTODColor: 0
+    - _UVParticleControl: 0
     - _V_Mirror: 0
     - _VertexAnimLerp: 0
     - _VertexAnimParticleSystemControl: 0
@@ -163,12 +164,12 @@ Material:
     - _ZTest: 4
     - _ZWrite: 0
     m_Colors:
-    - _BackColor: {r: 0.28235295, g: 1.4980392, b: 1.0588236, a: 1}
-    - _BackColor1: {r: 0.14117648, g: 0.47058824, b: 0.4745098, a: 1}
-    - _Color: {r: 0.01568627, g: 0.12841888, b: 0.17254902, a: 0.19215687}
-    - _Color1: {r: 0, g: 0.2509804, b: 0.38431373, a: 1}
+    - _BackColor: {r: 0.282353, g: 1.498039, b: 1.058824, a: 1}
+    - _BackColor1: {r: 0.1411765, g: 0.4705882, b: 0.4745098, a: 1}
+    - _Color: {r: 0.01568627, g: 0.1284189, b: 0.172549, a: 0.1921569}
+    - _Color1: {r: 0, g: 0.2509804, b: 0.3843137, a: 1}
     - _DistRGBA: {r: 1, g: 1, b: 0, a: 0}
-    - _EdageColor: {r: 0.011764706, g: 0.047058824, b: 0.036280762, a: 1}
+    - _EdageColor: {r: 0.01176471, g: 0.04705882, b: 0.03628076, a: 1}
     - _MaskRGBA: {r: 1, g: 1, b: 1, a: 0}
     - _MaskSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _MaskTilingOffset: {r: 1, g: 1, b: 0, a: 0}
@@ -176,16 +177,3 @@ Material:
     - _VertexAnimSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _VertexAnimSpeedB: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
---- !u!114 &8578079971301756769
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  version: 7

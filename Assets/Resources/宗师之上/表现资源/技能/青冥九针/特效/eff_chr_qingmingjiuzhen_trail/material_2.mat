@@ -1,18 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:yousandi.cn,2023:
---- !u!114 &-6184334789609404072
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  version: 7
 --- !u!21 &2100000
 Material:
   serializedVersion: 8
@@ -93,6 +80,7 @@ Material:
     - _ColorControlTexUscroll: 0
     - _ColorControlTexVscroll: 0
     - _Contrast: 1
+    - _Cull: 0
     - _DetailAddorMultiply: 0
     - _DetailAlphaIgnore: 0
     - _DetailChoiceRGB: 0
@@ -119,10 +107,10 @@ Material:
     - _DissolveTexVscroll: 0
     - _DistForceU: 1
     - _DistForceV: 1
-    - _DistTime: 0.1
-    - _DistTime1: 0.1
     - _DistortParticleSystemControl: 0
     - _DistortPolar: 0
+    - _DistTime: 0.1
+    - _DistTime1: 0.1
     - _FlowDeadZone: 0.05
     - _FlowMapDistForceU: 1
     - _FlowMapDistForceV: 1
@@ -158,11 +146,11 @@ Material:
     - _Stencil: 0
     - _StencilComp: 8
     - _StencilOp: 0
-    - _UVParticleControl: 0
     - _U_Mirror: 0
     - _Uscroll: 0
     - _UsePolar: 0
     - _UseTODColor: 0
+    - _UVParticleControl: 0
     - _V_Mirror: 0
     - _VertexAnimLerp: 0
     - _VertexAnimParticleSystemControl: 0
@@ -175,8 +163,8 @@ Material:
     m_Colors:
     - _BackColor: {r: 1, g: 1, b: 1, a: 1}
     - _BackColor1: {r: 1, g: 1, b: 1, a: 1}
-    - _Color: {r: 0.02674794, g: 0.25261945, b: 0.18426359, a: 0.5254902}
-    - _Color1: {r: 12.54902, g: 47.937256, b: 28.360785, a: 1}
+    - _Color: {r: 0.02674794, g: 0.2526194, b: 0.1842636, a: 0.5254902}
+    - _Color1: {r: 12.54902, g: 47.93726, b: 28.36078, a: 1}
     - _DistRGBA: {r: 0, g: 0, b: 0, a: 1}
     - _EdageColor: {r: 1, g: 1, b: 1, a: 1}
     - _MaskRGBA: {r: 0, g: 0, b: 0, a: 1}

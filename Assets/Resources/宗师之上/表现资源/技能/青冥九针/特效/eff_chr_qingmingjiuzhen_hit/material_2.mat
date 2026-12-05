@@ -82,6 +82,7 @@ Material:
     - _ColorControlTexUscroll: 0
     - _ColorControlTexVscroll: 0
     - _Contrast: 1
+    - _Cull: 0
     - _DetailAddorMultiply: 0.5
     - _DetailAlphaIgnore: 0
     - _DetailChoiceRGB: 0.5
@@ -108,10 +109,10 @@ Material:
     - _DissolveTexVscroll: 0
     - _DistForceU: 1
     - _DistForceV: 1
-    - _DistTime: 0.1
-    - _DistTime1: 0.1
     - _DistortParticleSystemControl: 0
     - _DistortPolar: 0
+    - _DistTime: 0.1
+    - _DistTime1: 0.1
     - _FlowDeadZone: 0.05
     - _FlowMapDistForceU: 1
     - _FlowMapDistForceV: 1
@@ -147,11 +148,11 @@ Material:
     - _Stencil: 1
     - _StencilComp: 8
     - _StencilOp: 0
-    - _UVParticleControl: 0
     - _U_Mirror: 0
     - _Uscroll: 0
     - _UsePolar: 0
     - _UseTODColor: 0
+    - _UVParticleControl: 0
     - _V_Mirror: 0
     - _VertexAnimLerp: 0
     - _VertexAnimParticleSystemControl: 0
@@ -164,10 +165,10 @@ Material:
     m_Colors:
     - _BackColor: {r: 1, g: 1, b: 1, a: 1}
     - _BackColor1: {r: 1, g: 1, b: 1, a: 1}
-    - _Color: {r: 0.7490196, g: 0.13713232, b: 0, a: 1}
-    - _Color1: {r: 66.76079, g: 95.87451, b: 10.541177, a: 1}
+    - _Color: {r: 0.7490196, g: 0.1371323, b: 0, a: 1}
+    - _Color1: {r: 66.76079, g: 95.87451, b: 10.54118, a: 1}
     - _DistRGBA: {r: 0, g: 0, b: 0, a: 1}
-    - _EdageColor: {r: 0, g: 0.06334227, b: 0.11320752, a: 1}
+    - _EdageColor: {r: 0, g: 0.06334227, b: 0.1132075, a: 1}
     - _MaskRGBA: {r: 1, g: 1, b: 1, a: 0}
     - _MaskSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _MaskTilingOffset: {r: 1, g: 1, b: 0, a: 0}
@@ -175,16 +176,3 @@ Material:
     - _VertexAnimSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _VertexAnimSpeedB: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
---- !u!114 &185998154664345880
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  version: 7

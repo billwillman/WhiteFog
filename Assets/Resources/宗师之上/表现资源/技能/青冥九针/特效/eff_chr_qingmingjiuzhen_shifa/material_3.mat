@@ -1,18 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:yousandi.cn,2023:
---- !u!114 &-306753095307602191
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  version: 7
 --- !u!21 &2100000
 Material:
   serializedVersion: 8
@@ -31,7 +18,7 @@ Material:
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: 2000
+  m_CustomRenderQueue: 3000
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -92,6 +79,7 @@ Material:
     - _ColorControlTexUscroll: 0
     - _ColorControlTexVscroll: 0
     - _Contrast: 1
+    - _Cull: 0
     - _DetailAddorMultiply: 0
     - _DetailAlphaIgnore: 0
     - _DetailChoiceRGB: 0
@@ -118,10 +106,10 @@ Material:
     - _DissolveTexVscroll: 0
     - _DistForceU: 1
     - _DistForceV: 1
-    - _DistTime: 0.1
-    - _DistTime1: 0.1
     - _DistortParticleSystemControl: 0
     - _DistortPolar: 0
+    - _DistTime: 0.1
+    - _DistTime1: 0.1
     - _FlowDeadZone: 0.05
     - _FlowMapDistForceU: 1
     - _FlowMapDistForceV: 1
@@ -157,11 +145,11 @@ Material:
     - _Stencil: 0
     - _StencilComp: 8
     - _StencilOp: 0
-    - _UVParticleControl: 0
     - _U_Mirror: 0
     - _Uscroll: 0
     - _UsePolar: 0
     - _UseTODColor: 0
+    - _UVParticleControl: 0
     - _V_Mirror: 0
     - _VertexAnimLerp: 0
     - _VertexAnimParticleSystemControl: 0
@@ -174,8 +162,8 @@ Material:
     m_Colors:
     - _BackColor: {r: 1, g: 1, b: 1, a: 1}
     - _BackColor1: {r: 1, g: 1, b: 1, a: 1}
-    - _Color: {r: 0.46139956, g: 0.8396796, b: 0.8962264, a: 1}
-    - _Color1: {r: 23.592157, g: 47.937256, b: 13.050981, a: 1}
+    - _Color: {r: 0.4613996, g: 0.8396796, b: 0.8962264, a: 1}
+    - _Color1: {r: 23.59216, g: 47.93726, b: 13.05098, a: 1}
     - _DistRGBA: {r: 0, g: 0, b: 0, a: 1}
     - _EdageColor: {r: 1, g: 1, b: 1, a: 1}
     - _MaskRGBA: {r: 0, g: 0, b: 0, a: 1}

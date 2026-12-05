@@ -8,21 +8,21 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: material_1
-  m_Shader: {fileID: 4800000, guid: 2ddc51bdc463420197b2e00864c193c4, type: 3}
+  m_Shader: {fileID: 4800000, guid: 2140a2e8b7ee4de4f85e721b8cd36782, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
-  m_InvalidKeywords:
+  m_ValidKeywords:
   - _USE_COLORCONTROL
   - _USE_CUTOUT
   - _USE_CUTOUT_DETAILTEX
+  m_InvalidKeywords:
   - _USE_CUTOUT_TEX
   - _USE_CUTOUT_THRESHOLD
   - _USE_VERTEXANIM
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
-  m_CustomRenderQueue: 2000
+  m_CustomRenderQueue: 3000
   stringTagMap: {}
   disabledShaderPasses: []
   m_LockedProperties: 
@@ -79,6 +79,7 @@ Material:
     - _ColorControlTexVscroll: 0
     - _Comp: 0
     - _Contrast: 1
+    - _Cull: 0
     - _CustomLightShadow: 0
     - _DetailAddorMultiply: 1
     - _DetailAlphaIgnore: 0
@@ -102,9 +103,9 @@ Material:
     - _DissolveTexVscroll: 0
     - _DistForceU: 0.565
     - _DistForceV: 0
+    - _DistortParticleSystemControl: 0
     - _DistTime: 0
     - _DistTime1: 0
-    - _DistortParticleSystemControl: 0
     - _FlowMapDistForceU: 1
     - _FlowMapDistForceV: 1
     - _FlowMapDistSpeedX: 0.1
@@ -132,10 +133,10 @@ Material:
     - _SequenceRowCount: 1
     - _SequenceSpeed: 1
     - _Stencil: 0
-    - _UVParticleControl: 0
     - _U_Mirror: 0
     - _Uscroll: -0.5
     - _UseTODColor: 0
+    - _UVParticleControl: 0
     - _V_Mirror: 0
     - _VertexAnimLerp: 0
     - _VertexAnimParticleSystemControl: 0
@@ -146,11 +147,11 @@ Material:
     - _ZWrite: 0
     m_Colors:
     - _BackColor: {r: 0.5095865, g: 0.7202193, b: 0.754717, a: 1}
-    - _BackColor1: {r: 0.14117648, g: 0.47058824, b: 0.4745098, a: 1}
-    - _Color: {r: 0.3105724, g: 1.0093603, b: 1.0592737, a: 1}
-    - _Color1: {r: 10.2926, g: 22.306126, b: 26.566036, a: 1}
+    - _BackColor1: {r: 0.1411765, g: 0.4705882, b: 0.4745098, a: 1}
+    - _Color: {r: 0.3105724, g: 1.00936, b: 1.059274, a: 1}
+    - _Color1: {r: 10.2926, g: 22.30613, b: 26.56604, a: 1}
     - _DistRGBA: {r: 1, g: 1, b: 0, a: 0}
-    - _EdageColor: {r: 0.6623606, g: 6.6415095, b: 4.674177, a: 1}
+    - _EdageColor: {r: 0.6623606, g: 6.64151, b: 4.674177, a: 1}
     - _MaskRGBA: {r: 1, g: 1, b: 1, a: 0}
     - _MaskSpeed: {r: 0, g: 0, b: 0, a: 0}
     - _RimLightColor: {r: 1, g: 1, b: 0, a: 1}
@@ -159,16 +160,3 @@ Material:
     - _VertexAnimSpeed: {r: 1, g: 0, b: 0, a: 0}
     - _VertexAnimSpeedB: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
---- !u!114 &5519330956111482034
-MonoBehaviour:
-  m_ObjectHideFlags: 11
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  version: 7
