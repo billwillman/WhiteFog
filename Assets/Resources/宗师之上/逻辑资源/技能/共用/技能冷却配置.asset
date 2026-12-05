@@ -122,6 +122,7 @@ MonoBehaviour:
     - quality.purple
     - school.jian
     - kungfu.active
+    - skill.kuangfeng
   - graph: {fileID: 0}
     sourceId: 24100
     baseSeconds: 9
@@ -129,6 +130,7 @@ MonoBehaviour:
     - quality.purple
     - school.jian
     - kungfu.active
+    - skill.xuantie
   - graph: {fileID: 0}
     sourceId: 24110
     baseSeconds: 9
@@ -136,6 +138,7 @@ MonoBehaviour:
     - quality.purple
     - school.jian
     - kungfu.active
+    - skill.canglang
   - graph: {fileID: 0}
     sourceId: 24120
     baseSeconds: 9
@@ -236,3 +239,24 @@ MonoBehaviour:
     requiredTags:
     - quality.purple
     - school.jian
+  - emitterGraph: {fileID: 0}
+    emitterSourceId: 24120
+    eventUid: zszs.skill.24120.extra_kuangfeng
+    amountSeconds: 1
+    excludeSourceId: 24120
+    requiredTags:
+    - skill.kuangfeng
+  - emitterGraph: {fileID: 0}
+    emitterSourceId: 24120
+    eventUid: zszs.skill.24120.extra_xuantie
+    amountSeconds: 1
+    excludeSourceId: 24120
+    requiredTags:
+    - skill.xuantie
+  - emitterGraph: {fileID: 0}
+    emitterSourceId: 24120
+    eventUid: zszs.skill.24120.extra_canglang
+    amountSeconds: 1
+    excludeSourceId: 24120
+    requiredTags:
+    - skill.canglang

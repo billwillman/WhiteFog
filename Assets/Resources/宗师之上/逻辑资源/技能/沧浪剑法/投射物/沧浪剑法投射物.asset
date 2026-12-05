@@ -14,15 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   settings:
     launchDirection: 0
-    maxDistance: 10
+    maxDistance: 15
     pierce: 0
     repeatHits: 0
     maxHitActors: 3
     hitsPerActor: 2
     repeatInterval: 0.5
     trajectory: 0
-    progressMode: 1
-    flightSeconds: 0.35
+    progressMode: 0
+    flightSeconds: 0.5
     sineAmplitude: {x: 0, y: 1, z: 0}
     sineHalfWaves: 1
     pathPoints: []
@@ -35,19 +35,19 @@ MonoBehaviour:
       path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6CA7\u6D6A\u5251\u6CD5/\u7279\u6548/eff_chr_canglangjianfatrail.prefab"
       guid: 57ac9ee14a57a8f40a6849758d595aa4
     trailBinding:
-      path: 
-      guid: 
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u6CA7\u6D6A\u5251\u6CD5/\u7279\u6548/eff_chr_canglangjianfatrail_d.prefab"
+      guid: fdeb0e5c25dab944a8a483b0eaaa3082
     impactBinding:
       path: 
       guid: 
-    launchBone: weapon_r
+    launchBone: root
     targetBone: vfx_p_hit
-    launchOffset: {x: 0, y: 0, z: 0}
+    launchOffset: {x: 0, y: 0, z: 0.5}
     impactOffset: {x: 0, y: 0, z: 0}
-    path: 0
+    path: 1
     speed: 15
-    acceleration: 0
-    trailSeconds: 0
+    acceleration: 40
+    trailSeconds: 0.3
     impactScale: 1
     impactDuration: 0
     trackingTimeout: 10

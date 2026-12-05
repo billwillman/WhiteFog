@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: d1d12a6ce195ad4f9e2446c59304ef36
+  Hash: 04a6b1ae0f1fe0c4d6621058a0b1a84b
   overTimeEffects:
   - uid: burn
     name: Burn
@@ -226,15 +226,15 @@ MonoBehaviour:
     fold: 0
   - uid: zszs.canglang.slow
     name: "\u6CA7\u6D6A\u51CF\u901F"
-    chineseDescription: "\u76EE\u6807\u79FB\u901F\u964D\u4F4E 15%\uFF0C\u6301\u7EED
-      4 \u79D2"
-    iconPath: 
+    chineseDescription: "\u964D\u4F4E\u76EE\u6807\u79FB\u52A8\u901F\u5EA6\uFF0815%\uFF5E25%\uFF0C\u6301\u7EED
+      4\uFF5E5 \u79D2\uFF09\u3002"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/jiansu.png"
     category: Debuff
     directRefIcon: {fileID: 0}
-    iconLoadMethod: 0
+    iconLoadMethod: 2
     permanent: 0
     duration: 4
-    durationVariableUid: 
+    durationVariableUid: duration
     interruptCastOnEnter: 0
     layered: 0
     stackingMode: 0
@@ -244,12 +244,25 @@ MonoBehaviour:
     canBeDispelled: 1
     backGroundColor: {r: 0, g: 0, b: 0, a: 0}
     frameColor: {r: 0, g: 0, b: 0, a: 0}
-    DesignGraph: {fileID: 11400000, guid: e8ab0589da1e44ea997818ab4d438a51, type: 2}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
     DynamicVariables:
     - uid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
       value: 0.85
-    DeclaredVariables: []
-    attributeModifiers: []
+    - uid: duration
+      value: 4
+    DeclaredVariables:
+    - uid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
+      type: 0
+      defaultValue: 0.85
+    - uid: duration
+      type: 0
+      defaultValue: 4
+    attributeModifiers:
+    - attributeUid: speed
+      operation: 1
+      readVariable: 1
+      variableUid: "\u6BCF\u5C42\u79FB\u901F\u500D\u7387"
+      constantValue: 0.85
     mCustomField: []
     fold: 0
   - uid: zszs.yanghuo

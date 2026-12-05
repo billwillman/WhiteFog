@@ -210,6 +210,7 @@ namespace SoftKitty.Tests
             yield return CheckFourPurpleSkills();
             yield return CheckTwoRedPoisonSkills();
             yield return CheckCrossBatchStatusSynergies();
+            yield return CheckTwoPurpleSwordSkills();
             yield return Wait(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "retire tick hosts");
             foreach (var file in new[] { "Periodic.asset", "BurnFlow.asset", "PassiveFlow.asset" })
                 Check((AssetCacheManager.Instance.FindOrgObjCache(Load<ScriptableObject>(file))?.RefCount ?? 0) == 0, "leaked " + file);
@@ -910,6 +911,190 @@ namespace SoftKitty.Tests
             yield return Wait(() => SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
                 SkillSoundPlayback.ActiveNodeCount(battle) == 0 &&
                 !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "drain five skills presentation and ticks");
+        }
+
+        private static IEnumerator CheckTwoPurpleSwordSkills()
+        {
+            const string root = "Assets/Resources/宗师之上/逻辑资源/";
+            const string slowUid = "zszs.canglang.slow";
+            var catalog = AssetDatabase.LoadAssetAtPath<SkillCooldownCatalog>(root + "技能/共用/技能冷却配置.asset");
+            var canglang = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(root + "技能/沧浪剑法/沧浪剑法.asset");
+            var huanying = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(root + "技能/幻影剑诀/幻影剑诀.asset");
+            var taiji = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(root + "技能/太极剑法/太极剑法.asset");
+            var kuangfeng = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(root + "技能/狂风快剑/狂风快剑.asset");
+            var xuantie = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(root + "技能/玄铁剑法/玄铁剑法.asset");
+            var zuimeng = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(root + "技能/醉梦罗汉拳/醉梦罗汉拳.asset");
+            Check(catalog && canglang && huanying && taiji && kuangfeng && xuantie && zuimeng, "purple sword regression fixtures");
+
+            var actors = new[] { Actor("friendly", 300), Actor("hostile", 304), Actor("hostile", 306),
+                Actor("hostile", 308), Actor("hostile", 310) };
+            var caster = actors[0].mData;
+            var targets = actors.Skip(1).Select(a => a.mData).ToArray();
+            var casts = new List<GameObject>();
+            var hits = new List<(ulong target, float amount)>();
+            float Health(Entity entity) => entity.GetAttributeFloat("chp");
+            float Speed(Entity entity) => entity.GetAttributeFloat("speed");
+
+            foreach (var actor in actors)
+            {
+                actor.mData.GetAttributeData("hp").SetValue(100000);
+                actor.mData.GetAttributeData("chp").SetValue(100000);
+                actor.mData.GetAttributeData("atk").SetValue(100);
+                actor.mData.GetAttributeData("def").SetValue(0);
+                actor.mData.GetAttributeData("speed").SetValue(100);
+            }
+            actors[2].SetPosition(new Vector3(1.4f, 0, 306), false);
+            actors[3].SetPosition(new Vector3(-1.4f, 0, 308), false);
+            Physics.SyncTransforms();
+
+            void ResetTargets()
+            {
+                caster.GetAttributeData("chp").SetValue(1000);
+                foreach (var target in targets)
+                {
+                    target.RemoveOverTimeEffect(slowUid);
+                    target.GetAttributeData("chp").SetValue(100000);
+                }
+                hits = new List<(ulong target, float amount)>();
+            }
+
+            void SetCooldown(int sourceId, float seconds)
+            {
+                SkillCooldownService.ModifyCooldown(catalog, caster, new SkillCooldownModifySettings
+                {
+                    scope = SkillCooldownModifySettings.Scope.SpecificSkill,
+                    mode = SkillCooldownModifySettings.Mode.ResetCooldown,
+                    targetSourceId = sourceId
+                }, 1, default);
+                if (seconds > 0f)
+                {
+                    SkillCooldownService.ModifyCooldown(catalog, caster, new SkillCooldownModifySettings
+                    {
+                        scope = SkillCooldownModifySettings.Scope.SpecificSkill,
+                        mode = SkillCooldownModifySettings.Mode.ExtendFlatSeconds,
+                        targetSourceId = sourceId
+                    }, seconds, default);
+                }
+            }
+
+            void CastGraph(OriginalSkillGraph graph, int level)
+            {
+                SetCooldown(graph.sourceId, 0f);
+                var go = new GameObject($"SwordCast_{graph.name}_Lv{level}");
+                casts.Add(go);
+                SceneManager.MoveGameObjectToScene(go, battle);
+                var damage = go.AddComponent<CombatDamage>();
+                damage.enabled = false;
+                damage.PhysicsDetection = false;
+                damage.mGraph = graph;
+                damage.Init();
+                damage.SetDynamicValue("skill.level", level);
+                var observations = hits;
+                var roster = SkillCastTargets.Resolve(graph, caster, targets[0], targets.Skip(1).ToArray());
+                Check(SkillCooldownService.TryCast(catalog, damage, roster,
+                    (_, target, amount, _) => observations.Add((target.RuntimeId, amount))), $"cast {graph.name} Lv.{level}");
+            }
+
+            try
+            {
+                var previewRig = Object.Instantiate(GameSkillPaths.Current.previewHero);
+                try
+                {
+                    var previewAnimator = previewRig.GetComponentInChildren<Animator>(true);
+                    foreach (var graph in new[] { canglang, huanying })
+                    {
+                        var profile = SkillBundleMotionPreview.Find(graph);
+                        Check(profile != null, graph.name + " bound in SkillBundleMotionPreview");
+                        var trial = profile.Begin(graph, previewAnimator);
+                        try
+                        {
+                            var launches = trial.RootSet.Actions.Where(SkillProjectile.IsLaunch).ToArray();
+                            Check(launches.Length == 2, graph.name + " two projectile launches");
+                            foreach (var launch in launches)
+                                Check(launch.socketBake?.enabled == true && launch.socketBake.tracks?.Length > 0 &&
+                                      launch.socketBake.sourceHash == SkillWorkbench.SocketStamp(trial, launch),
+                                      graph.name + " transientClip preview preserves valid socket stamp");
+                        }
+                        finally
+                        {
+                            SkillBundleMotionPreview.EndTrial();
+                        }
+                    }
+                }
+                finally
+                {
+                    if (previewRig) Object.Destroy(previewRig);
+                }
+
+                foreach (var tier in new[] {
+                    (level: 1, loss: 270f, speed: 85f, minTimer: 3.1f, maxTimer: 4.01f),
+                    (level: 6, loss: 2083.5f, speed: 80f, minTimer: 3.1f, maxTimer: 4.01f),
+                    (level: 11, loss: 3897f, speed: 80f, minTimer: 4.1f, maxTimer: 5.01f),
+                    (level: 16, loss: 5724f, speed: 75f, minTimer: 4.1f, maxTimer: 5.01f)
+                })
+                {
+                    ResetTargets();
+                    CastGraph(canglang, tier.level);
+                    yield return Wait(() => hits.Count == 6, $"沧浪剑法 Lv.{tier.level} six contacts");
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var slow = targets[i].GetOverTimeEffect(slowUid);
+                        Check(Near(100000f - Health(targets[i]), tier.loss) &&
+                              slow != null && slow.timer >= tier.minTimer && slow.timer <= tier.maxTimer &&
+                              Near(Speed(targets[i]), tier.speed),
+                              $"沧浪剑法 Lv.{tier.level} target {i} loss={100000f - Health(targets[i])}, speed={Speed(targets[i])}, timer={slow?.timer}");
+                    }
+                    Check(Near(Health(targets[3]), 100000f) && targets[3].GetOverTimeEffect(slowUid) == null && Near(Speed(targets[3]), 100f),
+                        $"沧浪剑法 Lv.{tier.level} excludes 4th target");
+                }
+
+                foreach (var target in targets.Take(3)) target.UpdateOverTimeEffect(5f);
+                Check(targets.Take(3).All(t => t.GetOverTimeEffect(slowUid) == null && Near(Speed(t), 100f)),
+                    "沧浪减速 Lv.16 expires at 5s and restores speed to 100");
+
+                foreach (var tier in new[] {
+                    (level: 1, loss: 300f, taijiLeft: 8f, kuangfengLeft: 8f, xuantieLeft: 8f, canglangLeft: 8f),
+                    (level: 6, loss: 2315f, taijiLeft: 8f, kuangfengLeft: 7f, xuantieLeft: 8f, canglangLeft: 8f),
+                    (level: 11, loss: 4330f, taijiLeft: 8f, kuangfengLeft: 7f, xuantieLeft: 7f, canglangLeft: 8f),
+                    (level: 16, loss: 6360f, taijiLeft: 8f, kuangfengLeft: 7f, xuantieLeft: 7f, canglangLeft: 7f)
+                })
+                {
+                    ResetTargets();
+                    foreach (int id in new[] { 24040, 24080, 24090, 24100, 24110 }) SetCooldown(id, 9f);
+                    float castTime = Time.time;
+                    CastGraph(huanying, tier.level);
+                    yield return null;
+                    float dt = Time.time - castTime;
+
+                    Check(Mathf.Abs(SkillCooldownService.Remaining(catalog, caster, huanying) - (9f - dt)) < .08f &&
+                          Mathf.Abs(SkillCooldownService.Remaining(catalog, caster, zuimeng) - (9f - dt)) < .08f &&
+                          Mathf.Abs(SkillCooldownService.Remaining(catalog, caster, taiji) - (tier.taijiLeft - dt)) < .08f &&
+                          Mathf.Abs(SkillCooldownService.Remaining(catalog, caster, kuangfeng) - (tier.kuangfengLeft - dt)) < .08f &&
+                          Mathf.Abs(SkillCooldownService.Remaining(catalog, caster, xuantie) - (tier.xuantieLeft - dt)) < .08f &&
+                          Mathf.Abs(SkillCooldownService.Remaining(catalog, caster, canglang) - (tier.canglangLeft - dt)) < .08f,
+                          $"幻影剑诀 Lv.{tier.level} cooldown reductions");
+
+                    yield return Wait(() => hits.Count == 4, $"幻影剑诀 Lv.{tier.level} four contacts");
+                    Check(Near(100000f - Health(targets[0]), tier.loss) &&
+                          Near(100000f - Health(targets[1]), tier.loss) &&
+                          Near(Health(targets[2]), 100000f) && Near(Health(targets[3]), 100000f),
+                          $"幻影剑诀 Lv.{tier.level} dual-target damage");
+                }
+            }
+            finally
+            {
+                SkillBundleMotionPreview.EndTrial();
+                foreach (var cast in casts) if (cast) Object.Destroy(cast);
+                foreach (var actor in actors) if (actor) Object.Destroy(actor.gameObject);
+            }
+
+            yield return null;
+            yield return Wait(() =>
+                SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
+                SkillSoundPlayback.ActiveNodeCount(battle) == 0 &&
+                !Object.FindObjectsOfType<SkillOwnedPrefabSlot>(true).Any(s => s && !s.IsDisposed && s.gameObject.name != "原作怪物模型") &&
+                !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(),
+                "drain purple sword world VFX, trail slots and sounds");
         }
 
         private static IEnumerator CheckYiyangzhiAndYanghuo()
