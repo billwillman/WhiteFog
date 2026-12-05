@@ -109,14 +109,7 @@ namespace SoftKitty
                     action.visualEffect = new OriginalSkillGraph.EffectCue { followBone = stage != 6 };
                     break;
                 case "Animation":
-                    var slot = FindLibraryRoles().SelectMany(role => role.hitMotionSlots ?? Array.Empty<HitMotionSlot>())
-                        .FirstOrDefault(s => !string.IsNullOrEmpty(s?.slotId));
-                    if (slot != null)
-                    {
-                        action.IntValues[0] = (int)AnimationAction.AnimTypes.CharacterHitSlot;
-                        action.StringValues[2] = slot.slotId;
-                    }
-                    else action.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip };
+                    action.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip };
                     break;
                 case "TempAttributeChange":
                     action.FloatValues[0] = 1f;
@@ -160,9 +153,6 @@ namespace SoftKitty
             }
             return false;
         }
-
-        private static bool UsesHitSlot(Action action) => action.ClassName == "Animation" &&
-            action.IntValues.FirstOrDefault() == (int)AnimationAction.AnimTypes.CharacterHitSlot;
 
         private void DrawHitReactionPage()
         {
@@ -409,7 +399,7 @@ namespace SoftKitty
                 if (!Mathf.Approximately(e.manualDuration, new HitReactionEntrySettings().manualDuration))
                     EditorGUILayout.LabelField($"已存手动总时长 {e.manualDuration:0.###} 秒，切回手动指定时生效。", EditorStyles.wordWrappedMiniLabel);
                 float total = asset.ComputeAutoDuration(includeWallBranches: true), main = asset.ComputeAutoDuration(false);
-                using (new SkillFieldHelp.Row("自动总时长", "黄色时间轴参考线标记预计结束时点。角色槽位动作按运行时实际片段时长保障播放。"))
+                using (new SkillFieldHelp.Row("自动总时长", "黄色时间轴参考线标记预计结束时点。受击动画按运行时实际片段或状态时长顺延。"))
                     EditorGUILayout.LabelField("自动总时长", $"{total:0.###} 秒" + (total > main ? $"（主线 {main:0.###}，撞墙延长 {total-main:0.###}）" : ""));
             }
             var root = asset.RootSet;

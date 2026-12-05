@@ -51,7 +51,7 @@ namespace SoftKitty
                         new HitReactionStageDispatch.Notice { raw = context.RawDamage, absorbed = context.ShieldAbsorbed,
                             lost = context.DamageAmount, critical = context.IsCritical, lethal = context.IsLethal }, customStageTag);
             }
-            HitReactionRunner.TryStart(hitReactionBinding, in context, out _);
+            HitReactionRunner.TryStartByKey(hitReactionKey, in context, SourceLabel(state), out _);
         }
 
         internal void Contact(GraphRuntimeState state, bool fromFormula)
@@ -61,7 +61,13 @@ namespace SoftKitty
             ulong attacker = roles["Dealer"];
             var context = Context(state, roles["Target"], attacker != 0 ? attacker : state.CasterSnapshot?.DealerId ?? 0,
                 fromFormula ? "ProjectileContact" : "Contact", 1);
-            HitReactionRunner.TryStart(hitReactionBinding, in context, out _);
+            HitReactionRunner.TryStartByKey(hitReactionKey, in context, SourceLabel(state), out _);
+        }
+
+        internal string SourceLabel(GraphRuntimeState state)
+        {
+            var graph = state.RootState.RootInstance?.GetComponent<GraphInstance>()?.mGraph;
+            return graph ? $"{graph.name} · {Uid}" : Uid;
         }
 
         private ulong AttackerId(GraphRuntimeState state)

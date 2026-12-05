@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
@@ -10,11 +11,18 @@ namespace SoftKitty
     {
         internal static HitReactionGraph Resolve(SkillHitReactionBinding binding)
         {
-            if (string.IsNullOrEmpty(binding?.guid))
-                return string.IsNullOrWhiteSpace(binding?.path) ? null : AssetDatabase.LoadAssetAtPath<HitReactionGraph>(binding.path);
+            if (binding == null) return null;
+            if (string.IsNullOrEmpty(binding.guid))
+            {
+                if (string.IsNullOrWhiteSpace(binding.path) || !ValidPath(binding.path)) return null;
+                var byPath = AssetDatabase.LoadAssetAtPath<HitReactionGraph>(binding.path);
+                return byPath && AssetDatabase.IsMainAsset(byPath) ? byPath : null;
+            }
             string path = AssetDatabase.GUIDToAssetPath(binding.guid);
-            if (string.IsNullOrEmpty(path) || AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets) != binding.guid) return null;
-            return AssetDatabase.LoadAssetAtPath<HitReactionGraph>(path);
+            if (!ValidPath(path) || !string.Equals(AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets),
+                binding.guid, StringComparison.OrdinalIgnoreCase)) return null;
+            var graph = AssetDatabase.LoadAssetAtPath<HitReactionGraph>(path);
+            return graph && AssetDatabase.IsMainAsset(graph) ? graph : null;
         }
 
         private static bool ValidPath(string path) => GameSkillContentEditor.IsResourcePath(path) &&
@@ -25,26 +33,26 @@ namespace SoftKitty
         {
             if (!asset) return new SkillHitReactionBinding();
             string path = AssetDatabase.GetAssetPath(asset);
-            return ValidPath(path)
+            return ValidPath(path) && AssetDatabase.IsMainAsset(asset)
                 ? new SkillHitReactionBinding { path = path, guid = AssetDatabase.AssetPathToGUID(path) } : null;
         }
 
-        internal static void Draw(Action action, System.Action<System.Action> change)
+        internal static void Draw(HitReactionSlot slot, System.Action<System.Action> change)
         {
-            var binding = action.hitReactionBinding;
+            var binding = slot.binding;
             var current = Resolve(binding);
             var picked = (HitReactionGraph)SkillFieldHelp.ObjectField("受击图", current, typeof(HitReactionGraph), false,
                 "选择 Assets/Resources/ 下的受击图。移动或重命名后按 GUID 同步路径。");
             if (picked != current)
             {
                 var next = FromGraph(picked);
-                if (next != null) change(() => action.hitReactionBinding = next);
+                if (next != null) change(() => slot.binding = next);
                 else EditorWindow.focusedWindow?.ShowNotification(new GUIContent("请选择 Assets/Resources/ 下的受击图"));
             }
-            if (binding?.HasValue == true && (!current || !ValidPath(AssetDatabase.GetAssetPath(current))))
+            if (binding?.HasValue == true && !current)
             {
                 EditorGUILayout.HelpBox("受击图缺失或目录无效：" + binding.path + " · " + binding.guid, MessageType.Warning);
-                if (GUILayout.Button("清除失效引用")) change(() => action.hitReactionBinding = new SkillHitReactionBinding());
+                if (GUILayout.Button("清除失效引用")) change(() => slot.binding = new SkillHitReactionBinding());
             }
         }
 
@@ -64,33 +72,51 @@ namespace SoftKitty
 
         internal static void SyncAllBindings(List<string> errors = null)
         {
-            foreach (string id in AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets" }))
+            foreach (string id in AssetDatabase.FindAssets("t:SkillLibraryCharacter", new[] { "Assets" }))
             {
                 string owner = AssetDatabase.GUIDToAssetPath(id);
-                var graph = AssetDatabase.LoadAssetAtPath<GraphObject>(owner);
-                if (graph?.RootSet?.Actions == null) continue;
+                var character = AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(owner);
+                if (!character || character.hitReactionSlots == null) continue;
                 bool changed = false;
-                foreach (var action in graph.RootSet.Actions.Where(a => a?.ClassName == "TriggerHitReaction"))
+                var keys = new HashSet<string>(StringComparer.Ordinal);
+                for (int i = 0; i < character.hitReactionSlots.Length; i++)
                 {
-                    var binding = action.hitReactionBinding;
+                    var slot = character.hitReactionSlots[i];
+                    if (string.IsNullOrWhiteSpace(slot?.key))
+                        errors?.Add($"{owner} · 受击图绑定第 {i + 1} 行：未填写受击 Key");
+                    else if (!keys.Add(slot.key))
+                        errors?.Add($"{owner} · 受击图绑定第 {i + 1} 行：受击 Key '{slot.key}' 重复");
+                    if (slot == null || slot.ignore) continue;
+
+                    var binding = slot.binding;
                     var target = Resolve(binding);
-                    string path = AssetDatabase.GetAssetPath(target);
-                    if (!target || !ValidPath(path))
+                    if (!target)
                     {
-                        errors?.Add($"{owner} · {action.Uid}：受击图未绑定、GUID 失效或位于 Resources 外（{binding?.guid} / {binding?.path}）");
+                        errors?.Add($"{owner} · 受击 Key '{slot.key}'：受击图未绑定、GUID 失效或目录无效（{binding?.guid} / {binding?.path}）");
                         continue;
                     }
+                    string path = AssetDatabase.GetAssetPath(target);
                     string guid = AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets);
                     if (path == binding.path && guid == binding.guid) continue;
-                    if (!changed) Undo.RecordObject(graph, "同步受击图路径");
+                    if (!changed) Undo.RecordObject(character, "同步受击图路径");
                     binding.path = path;
                     binding.guid = guid;
                     changed = true;
                 }
                 if (!changed) continue;
-                graph.InvalidateCompiledGraph();
-                EditorUtility.SetDirty(graph);
-                AssetDatabase.SaveAssetIfDirty(graph);
+                EditorUtility.SetDirty(character);
+                AssetDatabase.SaveAssetIfDirty(character);
+            }
+
+            if (errors == null || !AssetDatabase.IsValidFolder("Assets/Resources")) return;
+            foreach (string id in AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets/Resources" }))
+            {
+                string owner = AssetDatabase.GUIDToAssetPath(id);
+                var graph = AssetDatabase.LoadAssetAtPath<GraphObject>(owner);
+                if (graph?.RootSet?.Actions == null) continue;
+                foreach (var action in graph.RootSet.Actions)
+                    if (action?.ClassName == "TriggerHitReaction" && string.IsNullOrWhiteSpace(action.hitReactionKey))
+                        errors.Add($"{owner} · 节点 {action.Uid}：受击反馈节点未填写受击 Key");
             }
         }
 

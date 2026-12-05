@@ -18,7 +18,7 @@ namespace SoftKitty
             if (!actor) return;
             var settings = tilt ?? new HitBoneTiltSettings();
             bool yieldToAnimation = settings.coexistence == HitBoneTiltSettings.Coexistence.WhenBodyAnimSkippedOrAbsent;
-            if (yieldToAnimation && actor.TryGetComponent<HitReactionClipPlayer>(out var clip) && clip.IsPlayingOrLoading) return;
+            if (yieldToAnimation && actor.TryGetComponent<HitReactionClipPlayer>(out var clip) && clip.HasMatchedMotion) return;
             var hit = runtime.ReactionContext;
             float angle = settings.fixedAngle;
             if (settings.angleMode == HitBoneTiltSettings.AngleMode.ByMaxHpDamageRatio)
@@ -29,7 +29,8 @@ namespace SoftKitty
             }
             if (hit.IsCritical && settings.amplifyCritical) angle *= settings.critMultiplier;
             UnitHitBoneTiltDriver.Apply(id, hit.HitDirection, Mathf.Clamp(angle, 0f, 55f), settings.duration,
-                runtime.ReactionRunId, runtime.ReactionOwnerId, yieldToAnimation);
+                runtime.ReactionRunId, runtime.ReactionOwnerId, yieldToAnimation,
+                !runtime.wallReactionBranch || runtime.CountsWallMotion(this));
         }
     }
 }

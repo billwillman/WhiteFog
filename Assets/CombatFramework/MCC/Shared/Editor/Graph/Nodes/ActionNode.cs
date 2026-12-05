@@ -330,6 +330,17 @@ namespace SoftKitty
                 aim.style.width = 250;
                 extensionContainer.Add(aim);
             }
+            extensionContainer.Q<IMGUIContainer>("hitReactionKey")?.RemoveFromHierarchy();
+            if (m_data.ClassName == "TriggerHitReaction")
+            {
+                var keyField = new IMGUIContainer(() =>
+                {
+                    using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                    SkillWorkbench.DrawHitReactionKeyField(mainDataObject, m_data, compact: true);
+                }) { name = "hitReactionKey" };
+                keyField.style.width = 250;
+                extensionContainer.Add(keyField);
+            }
             extensionContainer.Q<IMGUIContainer>("motionSummary")?.RemoveFromHierarchy();
             extensionContainer.Q<VisualElement>("formulaLinks")?.RemoveFromHierarchy();
             if (SkillWorkbench.IsSourceTime(m_data))
@@ -340,7 +351,7 @@ namespace SoftKitty
                 extensionContainer.Add(help);
                 return;
             }
-            if (SkillMotion.UsesBinding(m_data) && !(m_data.ClassName == "Animation" && m_data.IntValues[0] == (int)AnimationAction.AnimTypes.CharacterHitSlot))
+            if (SkillMotion.UsesBinding(m_data))
             {
                 var motionGui = new IMGUIContainer(() =>
                 {

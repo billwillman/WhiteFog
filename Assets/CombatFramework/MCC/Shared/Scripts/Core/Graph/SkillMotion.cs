@@ -79,8 +79,7 @@ namespace SoftKitty
 
         public static bool UsesBinding(Action action) =>
             (action.ClassName == "Animation" && action.IntValues.Count > 0 &&
-                (action.IntValues[0] == (int)AnimationAction.AnimTypes.SkillMotionBinding ||
-                 action.IntValues[0] == (int)AnimationAction.AnimTypes.CharacterHitSlot)) ||
+                action.IntValues[0] == (int)AnimationAction.AnimTypes.SkillMotionBinding) ||
             (action.ClassName == "OriginalSkillVisual" && action.IntValues.Count > 0 && action.IntValues[0] == 0);
 
         public static SkillMotion For(Action action, OriginalSkillGraph graph)

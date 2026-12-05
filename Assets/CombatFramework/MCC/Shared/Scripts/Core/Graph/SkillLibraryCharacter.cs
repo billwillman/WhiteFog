@@ -1,13 +1,15 @@
+using System;
 using UnityEngine;
 
 namespace SoftKitty
 {
     [System.Serializable]
-    public sealed class HitMotionSlot
+    public sealed class HitReactionSlot
     {
-        public string slotId = "";
+        public string key = "";
         public string displayName = "";
-        public SkillMotion motion = new SkillMotion();
+        public bool ignore;
+        public SkillHitReactionBinding binding = new SkillHitReactionBinding();
     }
 
     [System.Serializable]
@@ -21,18 +23,18 @@ namespace SoftKitty
     [CreateAssetMenu(fileName = "新角色", menuName = "Soft Kitty/技能库角色")]
     public sealed class SkillLibraryCharacter : ScriptableObject
     {
-        public HitMotionSlot[] hitMotionSlots = System.Array.Empty<HitMotionSlot>();
+        public HitReactionSlot[] hitReactionSlots = Array.Empty<HitReactionSlot>();
         public HitTiltBoneEntry[] hitTiltBones = System.Array.Empty<HitTiltBoneEntry>();
 
-        public bool TryGetHitMotion(string slotId, out SkillMotion motion)
+        public bool TryFindHitReactionSlot(string key, out HitReactionSlot slot)
         {
-            motion = null;
-            if (string.IsNullOrEmpty(slotId) || hitMotionSlots == null) return false;
-            foreach (var slot in hitMotionSlots)
-                if (slot != null && slot.slotId == slotId)
+            slot = null;
+            if (string.IsNullOrWhiteSpace(key) || hitReactionSlots == null) return false;
+            foreach (var candidate in hitReactionSlots)
+                if (candidate != null && string.Equals(candidate.key, key, StringComparison.Ordinal))
                 {
-                    motion = slot.motion;
-                    return motion != null;
+                    slot = candidate;
+                    return true;
                 }
             return false;
         }

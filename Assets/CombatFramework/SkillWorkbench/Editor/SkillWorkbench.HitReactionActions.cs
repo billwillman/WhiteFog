@@ -128,52 +128,95 @@ namespace SoftKitty
         {
             var type = (AnimationAction.AnimTypes)action.IntValues.FirstOrDefault();
             var motion = SkillMotion.For(action, null);
-            var labels = new List<string> { "按角色受击动作槽位", "直接播放 Animation Clip", "Animator State" };
-            var types = new List<AnimationAction.AnimTypes> { AnimationAction.AnimTypes.CharacterHitSlot,
-                AnimationAction.AnimTypes.SkillMotionBinding, AnimationAction.AnimTypes.SkillMotionBinding };
+            var labels = new List<string> { "直接播放 Animation Clip", "Animator State" };
+            var types = new List<AnimationAction.AnimTypes> { AnimationAction.AnimTypes.SkillMotionBinding, AnimationAction.AnimTypes.SkillMotionBinding };
             if (type == AnimationAction.AnimTypes.Legacy || !string.IsNullOrEmpty(action.StringValues.ElementAtOrDefault(0)))
             { labels.Add("已有 Legacy 动画"); types.Add(AnimationAction.AnimTypes.Legacy); }
             if (type == AnimationAction.AnimTypes.Mecanim || !string.IsNullOrEmpty(action.StringValues.ElementAtOrDefault(1)))
             { labels.Add("已有 Mecanim 状态"); types.Add(AnimationAction.AnimTypes.Mecanim); }
             int index = type == AnimationAction.AnimTypes.SkillMotionBinding
-                ? (motion.source == SkillMotion.Source.AnimationClip ? 1 : 2) : types.IndexOf(type);
-            int next = SkillFieldHelp.Popup("受击动画来源", index, labels.ToArray(), "槽位按播放角色的配置解析。直接播放使用本节点保存的片段或状态。");
-            if (next != index) Change(() =>
+                ? (motion.source == SkillMotion.Source.AnimationClip ? 0 : 1) : types.IndexOf(type);
+            int next = SkillFieldHelp.Popup("受击动画来源", index, labels.ToArray(), "按节点指定的 Animation Clip 或 Animator State 播放受击动作。");
+            if (next >= 0 && next != index) Change(() =>
             {
                 Fill(action.IntValues, 0, 0);
                 action.IntValues[0] = (int)types[next];
-                if (next == 1 || next == 2)
+                if (next < 2)
                 {
-                    motion.source = next == 1 ? SkillMotion.Source.AnimationClip : SkillMotion.Source.AnimatorState;
+                    motion.source = next == 0 ? SkillMotion.Source.AnimationClip : SkillMotion.Source.AnimatorState;
                     action.motion = motion;
                 }
             });
-            string id = action.StringValues.ElementAtOrDefault(2) ?? "";
-            if (!UsesHitSlot(action))
-            {
-                if (id.Length != 0) EditorGUILayout.LabelField("已保存的角色槽位", id + "（槽位模式生效）");
-                return;
-            }
-            var slots = LibraryRoles.SelectMany(r => r.hitMotionSlots ?? Array.Empty<HitMotionSlot>())
-                .Where(s => !string.IsNullOrEmpty(s?.slotId)).GroupBy(s => s.slotId).Select(g => g.First()).OrderBy(s => s.slotId).ToArray();
-            int slot = Array.FindIndex(slots, s => s.slotId == id);
+        }
+
+        internal static void EditHitReactionKey(GraphObject owner, Action action, string key)
+        {
+            if (!owner || key == (action.hitReactionKey ?? "")) return;
+            Undo.RegisterCompleteObjectUndo(owner, "修改受击 Key");
+            action.hitReactionKey = key;
+            owner.InvalidateCompiledGraph();
+            EditorUtility.SetDirty(owner);
+            if (owner.autoSave) owner.pendingSave = true;
+            InternalEditorUtility.RepaintAllViews();
+        }
+
+        internal static void DrawHitReactionKeyField(GraphObject owner, Action action, SkillLibraryCharacter[] roles = null, bool compact = false)
+        {
+            roles ??= FindLibraryRoles().ToArray();
+            string key = action.hitReactionKey ?? "";
             using (new EditorGUILayout.HorizontalScope())
             {
-                string picked = EditorGUILayout.DelayedTextField("受击槽位 ID", id);
-                if (picked != id) Change(() => { Fill(action.StringValues, 2, ""); action.StringValues[2] = picked; });
-                if (slots.Length > 0 && GUILayout.Button("从角色槽位选取", GUILayout.ExpandWidth(false)))
+                float prevWidth = EditorGUIUtility.labelWidth;
+                if (compact) EditorGUIUtility.labelWidth = 58f;
+                try
                 {
+                    string entered = EditorGUILayout.DelayedTextField("受击 Key", key);
+                    EditHitReactionKey(owner, action, entered);
+                }
+                finally { EditorGUIUtility.labelWidth = prevWidth; }
+                if (EditorGUILayout.DropdownButton(new GUIContent(compact ? "选" : "选择已有 Key"), FocusType.Keyboard, GUILayout.ExpandWidth(false)))
+                {
+                    var keys = roles.Where(r => r).SelectMany(role => role.hitReactionSlots ?? Array.Empty<HitReactionSlot>())
+                        .Select(slot => slot?.key).Concat(ReactionKeyPresets.Select(preset => preset.key))
+                        .Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.Ordinal)
+                        .OrderBy(value => value, StringComparer.Ordinal);
                     var menu = new GenericMenu();
-                    foreach (var s in slots)
-                        menu.AddItem(new GUIContent(s.displayName + " · " + s.slotId), id == s.slotId,
-                            () => Change(() => { Fill(action.StringValues, 2, ""); action.StringValues[2] = s.slotId; }));
+                    foreach (string value in keys)
+                        menu.AddItem(new GUIContent(value.Replace('/', '／')), value == key, () => EditHitReactionKey(owner, action, value));
                     menu.ShowAsContext();
                 }
             }
-            if (slot < 0) EditorGUILayout.HelpBox("当前角色库未定义此槽位，可在「角色属性」为受击角色配置。", MessageType.Info);
-            if (motion.CheckConfigOnly() == null)
-                EditorGUILayout.LabelField("槽位缺失时的备用动作", motion.source == SkillMotion.Source.AnimationClip ?
-                    SkillAnimationClipField.NameOf(motion) : motion.StatePath);
+        }
+
+        private void DrawFeedbackKey(Action action, bool disabled)
+        {
+            var roles = LibraryRoles.Where(role => role).ToArray();
+            using (new EditorGUI.DisabledScope(disabled))
+                DrawHitReactionKeyField(graph, action, roles, compact: false);
+            string key = action.hitReactionKey;
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                EditorGUILayout.HelpBox("受击反馈节点未填写受击 Key。请填写 Key，并在受击角色的绑定表中配置响应。", MessageType.Warning);
+                return;
+            }
+            var missing = new List<string>();
+            foreach (var role in roles)
+            {
+                if (!role.TryFindHitReactionSlot(key, out var slot))
+                {
+                    if (role.camp == SkillLibraryCharacter.Camp.Enemy) missing.Add(role.name);
+                    continue;
+                }
+                var bound = slot.ignore ? null : SkillHitReactionField.Resolve(slot.binding);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField(role.name, slot.ignore ? "显式忽略" : bound ? bound.name : "受击图未绑定或已失效");
+                    if (bound && GUILayout.Button("打开受击图", GUILayout.ExpandWidth(false)))
+                    { SelectGraph(bound); GUIUtility.ExitGUI(); }
+                }
+            }
+            if (missing.Count > 0)
+                EditorGUILayout.HelpBox("未配置此 Key 的敌方角色：" + string.Join("、", missing), MessageType.Warning);
         }
 
         private static float Nonnegative(string label, float value) => Mathf.Max(0f, EditorGUILayout.DelayedFloatField(label, value));
@@ -183,15 +226,7 @@ namespace SoftKitty
             var sources = parents.Distinct().ToArray();
             bool nativeOuter = sources.OfType<Action>().Any(a => a.ClassName == "FormulaImpact" &&
                 a.calculation?.EffectiveMode == SkillCalculation.Mode.NativeGraph);
-            using (new EditorGUI.DisabledScope(nativeOuter)) SkillHitReactionField.Draw(action, Change);
-            var bound = SkillHitReactionField.Resolve(action.hitReactionBinding);
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (bound && GUILayout.Button("打开受击图")) { SelectGraph(bound); GUIUtility.ExitGUI(); }
-                if (!nativeOuter && ReactionFolderReady(GameSkillPaths.Current) && GUILayout.Button("新建受击图"))
-                    ReactionTemplateMenu(asset => Change(() => action.hitReactionBinding = SkillHitReactionField.FromGraph(asset)));
-            }
-            if (!nativeOuter && !ReactionFolderReady(GameSkillPaths.Current)) DrawReactionFolder(GameSkillPaths.Current);
+            DrawFeedbackKey(action, nativeOuter);
             if (sources.Length != 1)
             {
                 EditorGUILayout.HelpBox("单个受击反馈节点对应一个触发时机，请连接一个命中或结算分支。已保存的配置保留。", MessageType.Info);

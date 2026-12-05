@@ -91,6 +91,48 @@ namespace SoftKitty
             return StartRun(graph, context, lease, release, out runId);
         }
 
+        public static bool TryStartByKey(string key, in HitReactionContext context, string sourceLabel, out ulong runId)
+        {
+            runId = 0;
+            ulong owner = context.VictimRuntimeId;
+            if (clearing || owner == 0 || exiting.Contains(owner) || !GameManager.FindEntityInstance(owner)) return false;
+            if (string.IsNullOrWhiteSpace(key))
+            {
+                Debug.LogError($"[HitReaction] 受击反馈节点未填写受击 Key（来源：{sourceLabel}）");
+                return false;
+            }
+
+            var paths = GameSkillPaths.Current;
+            var character = paths ? paths.FindCharacterForVictim(owner) : null;
+            string entityUid = GameManager.GetEntityByRuntimeId(owner)?.uid ?? "";
+            if (!character)
+            {
+                Debug.LogError($"[HitReaction] 受击实体 '{entityUid}' (RuntimeId={owner}) 未配置角色资产 (SkillLibraryCharacter)，无法解析受击 Key '{key}'（来源：{sourceLabel}）");
+                return false;
+            }
+            if (!character.TryFindHitReactionSlot(key, out var slot))
+            {
+                Debug.LogError($"[HitReaction] 角色 '{character.name}' (entityUid='{entityUid}') 未配置受击 Key '{key}'（来源：{sourceLabel}）");
+                return false;
+            }
+            if (slot.ignore) return false;
+            if (slot.binding == null || !slot.binding.HasValue)
+            {
+                Debug.LogError($"[HitReaction] 角色 '{character.name}' (entityUid='{entityUid}') 的受击 Key '{key}' 未绑定受击图资产（来源：{sourceLabel}）");
+                return false;
+            }
+
+            var lease = slot.binding.Copy();
+            var graph = lease.LoadGraph(out var release);
+            if (!graph)
+            {
+                lease.ReleaseGraph(release);
+                Debug.LogError($"[HitReaction] 角色 '{character.name}' 的受击 Key '{key}' 受击图加载失败（path='{lease.path}', guid='{lease.guid}'，来源：{sourceLabel}）");
+                return false;
+            }
+            return StartRun(graph, context, lease, release, out runId);
+        }
+
         public static bool TryStart(HitReactionGraph graph, in HitReactionContext context, out ulong runId) =>
             StartRun(graph, context, null, false, out runId);
 
@@ -292,7 +334,8 @@ namespace SoftKitty
             foreach (var owner in actorIds)
             {
                 if (!victims.TryGetValue(owner, out var state)) continue;
-                if (!GameManager.FindEntityInstance(owner)) { ClearVictim(owner); continue; }
+                var actor = GameManager.FindEntityInstance(owner);
+                if (!actor) { ClearVictim(owner); continue; }
                 runIds.Clear();
                 runIds.AddRange(state.runs.Keys);
                 foreach (var id in runIds)
@@ -300,7 +343,10 @@ namespace SoftKitty
                     if (!state.runs.TryGetValue(id, out var run) || run.frame == Time.frameCount) continue;
                     run.endsAt += (1f - UnitHitLagDriver.GetTimeScale(owner)) * Time.deltaTime;
                     state.runs[id] = run;
-                    if (CombatClock.Now() >= run.endsAt) Cancel(owner, id, HitReactionEndReason.Completed);
+                    if (CombatClock.Now() < run.endsAt) continue;
+                    if (!run.manual && actor && actor.TryGetComponent<HitReactionClipPlayer>(out var player) &&
+                        player.IsWaitingForDuration(owner, id)) continue;
+                    Cancel(owner, id, HitReactionEndReason.Completed);
                 }
             }
         }

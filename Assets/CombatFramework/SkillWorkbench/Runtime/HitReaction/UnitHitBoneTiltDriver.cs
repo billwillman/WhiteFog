@@ -18,7 +18,7 @@ namespace SoftKitty
         {
             public int scene, startedFrame;
             public ulong ownerId, runId;
-            public bool yieldToAnimation;
+            public bool yieldToAnimation, waitedForModel, countDuration;
             public Vector3 worldAxis;
             public float angle, duration, remaining;
             public Pose first, second;
@@ -34,7 +34,7 @@ namespace SoftKitty
             Apply(victimRuntimeId, hitDirection, degrees, duration, reactionRunId, victimRuntimeId, false);
 
         internal static void Apply(ulong victimRuntimeId, Vector3 hitDirection, float degrees, float duration,
-            ulong reactionRunId, ulong reactionOwnerId, bool yieldToAnimation)
+            ulong reactionRunId, ulong reactionOwnerId, bool yieldToAnimation, bool countDuration = false)
         {
             var actor = GameManager.FindEntityInstance(victimRuntimeId);
             if (reactionOwnerId == 0) reactionOwnerId = victimRuntimeId;
@@ -55,6 +55,8 @@ namespace SoftKitty
             tilt.runId = reactionRunId;
             if (victimRuntimeId != reactionOwnerId) HitReactionRunner.TrackMotion(reactionOwnerId, reactionRunId, victimRuntimeId);
             tilt.yieldToAnimation = yieldToAnimation;
+            tilt.waitedForModel = false;
+            tilt.countDuration = countDuration && victimRuntimeId == reactionOwnerId;
         }
 
         private static void Restore(EntityComponent actor, Tilt tilt)
@@ -101,7 +103,7 @@ namespace SoftKitty
             var animator = actor.SkillAnimator;
             var root = animator ? animator.transform : actor.transform;
             var bones = root.GetComponentsInChildren<Transform>(false);
-            var character = GameSkillPaths.Current?.FindCharacter(actor.mData.uid);
+            var character = GameSkillPaths.Current?.FindCharacter(actor);
             Transform first = null, second = null;
             float a = 0, b = 0;
             bool human = animator && animator.avatar && animator.isHuman;
@@ -163,16 +165,25 @@ namespace SoftKitty
             {
                 var tilt = states[id];
                 var actor = GameManager.FindEntityInstance(id);
-                if (!actor || tilt.remaining <= 0f || (tilt.runId != 0 && HitReactionRunner.IsReactionInterrupted(tilt.ownerId, tilt.runId)) ||
-                    tilt.yieldToAnimation && actor.TryGetComponent<HitReactionClipPlayer>(out var clip) && clip.IsPlayingOrLoading)
+                if (!actor || tilt.remaining <= 0f || (tilt.runId != 0 && HitReactionRunner.IsReactionInterrupted(tilt.ownerId, tilt.runId)))
                 {
                     Clear(id, actor);
                     continue;
                 }
+                if (tilt.yieldToAnimation && actor.TryGetComponent<HitReactionClipPlayer>(out var clip))
+                {
+                    if (clip.HasMatchedMotion) { Clear(id, actor); continue; }
+                    if (afterAnimation && clip.IsWaitingForModel) { tilt.waitedForModel = true; continue; }
+                }
                 if (!afterAnimation) Restore(actor, tilt);
                 else
                 {
-                    if (tilt.startedFrame != Time.frameCount)
+                    if (tilt.waitedForModel)
+                    {
+                        if (tilt.countDuration) HitReactionRunner.ExtendActiveReactionDuration(id, tilt.runId, tilt.remaining);
+                        tilt.waitedForModel = false;
+                    }
+                    else if (tilt.startedFrame != Time.frameCount)
                         tilt.remaining -= UnitHitLagDriver.EffectiveDeltaTime(id);
                     if (tilt.remaining > 0f) ApplyPose(actor, tilt);
                     else Clear(id, actor);

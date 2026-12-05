@@ -278,7 +278,7 @@ namespace SoftKitty
                 hit.ShieldAbsorbed = notice.absorbed;
                 hit.IsCritical = notice.critical;
                 hit.IsLethal = notice.lethal;
-                HitReactionRunner.TryStart(action.hitReactionBinding, in hit, out _);
+                HitReactionRunner.TryStartByKey(action.hitReactionKey, in hit, action.SourceLabel(state), out _);
             }
         }
 

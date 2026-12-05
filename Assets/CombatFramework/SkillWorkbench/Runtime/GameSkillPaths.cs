@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.CompilerServices;
 using Taco.Gameplay;
 using UnityEngine;
@@ -71,6 +72,44 @@ namespace SoftKitty
                         characterIndex.Add(character.entityUid, character);
             }
             return characterIndex.TryGetValue(entityUid, out var result) ? result : null;
+        }
+
+        public SkillLibraryCharacter FindCharacterForVictim(ulong victimRuntimeId) =>
+            FindCharacter(GameManager.FindEntityInstance(victimRuntimeId));
+
+        public SkillLibraryCharacter FindCharacter(EntityComponent actor)
+        {
+            string uid = actor ? actor.mData?.uid : null;
+            if (string.IsNullOrEmpty(uid) || characters == null) return null;
+            SkillLibraryCharacter first = null;
+            Transform[] models = null;
+            foreach (var character in characters)
+            {
+                if (!character || !string.Equals(character.entityUid, uid, System.StringComparison.Ordinal)) continue;
+                if (!first) { first = character; continue; }
+                if (models == null)
+                {
+                    var model = actor.ActiveModelInstance;
+                    models = (model ? model.transform : actor.transform).GetComponentsInChildren<Transform>(false);
+                    if (MatchesModel(first, models)) return first;
+                }
+                if (MatchesModel(character, models)) return character;
+            }
+            return first;
+        }
+
+        private static bool MatchesModel(SkillLibraryCharacter character, Transform[] models)
+        {
+            string fileName = Path.GetFileNameWithoutExtension(character.enemyPreviewModelBinding?.path);
+            if (string.IsNullOrEmpty(fileName)) return false;
+            const string cloneSuffix = "(Clone)";
+            foreach (var model in models)
+            {
+                string name = model.name;
+                if (name.EndsWith(cloneSuffix, System.StringComparison.Ordinal)) name = name.Substring(0, name.Length - cloneSuffix.Length);
+                if (string.Equals(name, fileName, System.StringComparison.Ordinal)) return true;
+            }
+            return false;
         }
 
         private static SkillPresentationLoadMode? overrideLoadMode;
@@ -169,6 +208,11 @@ namespace SoftKitty
                 .Select(UnityEditor.AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>).Where(character => character).ToArray();
             characterIndex = null;
             if (characters != null && characters.SequenceEqual(found)) return;
+            if (UnityEditor.EditorApplication.isPlaying)
+            {
+                characters = found;
+                return;
+            }
             UnityEditor.Undo.RecordObject(this, "同步角色配置表");
             characters = found;
             UnityEditor.EditorUtility.SetDirty(this);

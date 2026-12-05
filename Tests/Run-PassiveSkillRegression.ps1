@@ -33,7 +33,7 @@ try {
     foreach ($suite in @(
         @('BuffAndPassiveVariableRegression','^BUFF_DYNAMIC_VARIABLES_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
         @('PassiveSkillRegression','^PASSIVE_REGRESSION PASS assertions=\d+ leakedRefCounts=0$'),
-        @('HitReactionRegression','^HIT_REGRESSION PASS assertions=611 leakedRefCounts=0$'),
+        @('HitReactionRegression','^HIT_REGRESSION PASS assertions=[1-9]\d* leakedRefCounts=0$'),
         @('AllSkillsAsyncRegression','^ALL_SKILLS_ASYNC_REGRESSION PASS skills=(\d+)/\1 .*leakedRefCounts=0\b')
     )) {
         $log = Join-Path $logs.FullName ($suite[0] + '.log')

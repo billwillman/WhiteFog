@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using SoftKitty;
 using SoftKitty.MasterCombatCore;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.Build;
 using UnityEditor.Compilation;
 using UnityEditor.SceneManagement;
@@ -28,6 +29,7 @@ namespace WhiteFog.Tests
         const string Menu = "Tools/技能工作台/受击系统验证：一键运行受击全链路回归测试";
         const string Key = "WhiteFog.Tests.HitReaction.";
         const string Folder = "Assets/Resources/__HitReactionTestTemp";
+        const string RoutingKey = "shared_hit";
         const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         static readonly Stack<IEnumerator> routines = new();
         static readonly List<Object> transient = new();
@@ -287,48 +289,72 @@ namespace WhiteFog.Tests
             throw new InvalidOperationException("构建检查未拒绝：" + string.Join(", ", evidence));
         }
 
+        static HashSet<string> HitReactionBuildErrors()
+        {
+            try { SkillHitReactionField.CheckBuild(); }
+            catch (BuildFailedException e) { return new HashSet<string>(e.Message.Split('\n'), StringComparer.Ordinal); }
+            return new HashSet<string>(StringComparer.Ordinal);
+        }
+
         static IEnumerator EditorChecks()
         {
+            var projectErrors = HitReactionBuildErrors();
             var reaction = Asset<HitReactionGraph>("Reaction");
             var ordinary = Asset<OriginalSkillGraph>("Ordinary");
             var trigger = Add(ordinary, "TriggerHitReaction");
-            trigger.hitReactionBinding = new SkillHitReactionBinding { path = AssetDatabase.GetAssetPath(reaction) };
-            Check(SkillHitReactionField.Resolve(trigger.hitReactionBinding) == reaction, "仅路径受击绑定");
-            SkillHitReactionField.SyncAllBindings();
-            string guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(reaction));
-            Check(trigger.hitReactionBinding.guid == guid, "仅路径受击绑定未补存 GUID");
+            trigger.hitReactionKey = RoutingKey;
+            Save(ordinary);
+            var role = Asset<SkillLibraryCharacter>("Role");
+            var slot = new HitReactionSlot { key = RoutingKey, binding = SkillHitReactionField.FromGraph(reaction) };
+            role.hitReactionSlots = new[] { slot };
+            Save(role);
+            string guid = slot.binding.guid;
+            Check(!string.IsNullOrEmpty(guid) && SkillHitReactionField.Resolve(slot.binding) == reaction &&
+                role.TryFindHitReactionSlot(RoutingKey, out var found) && found == slot &&
+                !role.TryFindHitReactionSlot(RoutingKey.ToUpperInvariant(), out _), "角色绑定保留 GUID 并按大小写精确匹配");
+
             string moved = Folder + "/Moved.asset";
             Check(AssetDatabase.MoveAsset(AssetDatabase.GetAssetPath(reaction), moved) == "", "移动受击图");
-            while (trigger.hitReactionBinding.path != moved) yield return null;
-            SkillHitReactionField.CheckBuild();
-            Check(trigger.hitReactionBinding.path == moved && trigger.hitReactionBinding.guid == guid, "受击图路径随 GUID 修复");
+            while (slot.binding.path != moved) yield return null;
+            Check(projectErrors.SetEquals(HitReactionBuildErrors()), "移动后有效角色绑定应通过构建校验");
+            Check(slot.binding.guid == guid && File.ReadAllText(AssetDatabase.GetAssetPath(role)).Contains(moved),
+                "角色受击图路径随 GUID 修复并写回磁盘");
             var replacement = Asset<HitReactionGraph>("Replacement");
             Check(AssetDatabase.DeleteAsset(moved), "删除原受击图");
             Check(AssetDatabase.MoveAsset(AssetDatabase.GetAssetPath(replacement), moved) == "" &&
                 AssetDatabase.AssetPathToGUID(moved) != guid, "同路径替代资产的 GUID 必须独立");
             reaction = replacement;
-            Check(!SkillHitReactionField.Resolve(trigger.hitReactionBinding), "误绑同路径替代资产");
-            Reject(SkillHitReactionField.CheckBuild, AssetDatabase.GetAssetPath(ordinary), guid);
-            trigger.hitReactionBinding = SkillHitReactionField.FromGraph(reaction);
-            SkillHitReactionField.CheckBuild();
+            Check(!SkillHitReactionField.Resolve(slot.binding), "误绑同路径替代资产");
+            Reject(SkillHitReactionField.CheckBuild, AssetDatabase.GetAssetPath(role), RoutingKey, guid);
+            slot.binding = SkillHitReactionField.FromGraph(reaction);
+
+            trigger.hitReactionKey = " ";
+            Save(ordinary);
+            Reject(SkillHitReactionField.CheckBuild, AssetDatabase.GetAssetPath(ordinary), trigger.Uid, "未填写受击 Key");
+            trigger.hitReactionKey = RoutingKey;
+            Check(new ActionNodeData(trigger).hitReactionKey == RoutingKey, "复制节点遗失受击 Key");
+            role.hitReactionSlots = new[] { slot, new HitReactionSlot { key = RoutingKey, ignore = true }, new HitReactionSlot { ignore = true } };
+            Reject(SkillHitReactionField.CheckBuild, AssetDatabase.GetAssetPath(role), "重复", "未填写受击 Key");
+            role.hitReactionSlots = new[] { slot };
+            Save(role);
+            Save(ordinary);
+            Check(projectErrors.SetEquals(HitReactionBuildErrors()), "修复测试夹具的 Key 后应通过构建校验");
 
             var clip = new AnimationClip();
             AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Marker", typeof(Transform), "m_LocalPosition.x"),
                 AnimationCurve.Linear(0, 0, 2, .25f));
             AssetDatabase.CreateAsset(clip, Folder + "/Initial.anim");
-            var role = Asset<SkillLibraryCharacter>("Role");
-            role.hitMotionSlots = new[] { new HitMotionSlot { slotId = "hurt", motion = new SkillMotion {
-                source = SkillMotion.Source.AnimationClip, clipBinding = SkillAnimationClipField.FromClip(clip) } } };
-            EditorUtility.SetDirty(role);
-            AssetDatabase.SaveAssetIfDirty(role);
-            Check(AssetDatabase.MoveAsset(Folder + "/Initial.anim", Folder + "/Reaction.anim") == "", "移动受击槽动画");
-            var binding = role.hitMotionSlots[0].motion.clipBinding;
-            while (binding.path != Folder + "/Reaction.anim") yield return null;
+            var motion = Add(reaction, "Animation").motion;
+            motion.clipBinding = SkillAnimationClipField.FromClip(clip);
+            Save(reaction);
+            Check(AssetDatabase.MoveAsset(Folder + "/Initial.anim", Folder + "/Reaction.anim") == "", "移动受击图中的动画片段");
+            while (motion.clipBinding.path != Folder + "/Reaction.anim") yield return null;
             SkillAnimationClipField.CheckBuild();
-            Check(binding.path == Folder + "/Reaction.anim" && SkillAnimationClipField.Resolve(binding) == clip, "角色受击槽位路径");
+            var binding = motion.clipBinding;
+            Check(SkillAnimationClipField.Resolve(binding) == clip, "受击图动画片段按 GUID 同步路径");
             string originalGuid = binding.guid;
             binding.guid = Guid.NewGuid().ToString("N");
-            try { Reject(SkillAnimationClipField.CheckBuild, AssetDatabase.GetAssetPath(role)); }
+            try { Reject(SkillAnimationClipField.CheckBuild, moved); }
             finally { binding.guid = originalGuid; }
 
             var condition = Asset<HitReactionConditionAsset>("Condition");
@@ -355,7 +381,7 @@ namespace WhiteFog.Tests
                 profile.catalogOutput = "";
                 var ids = GameSkillPaths.FindSkills("t:GraphObject");
                 Check(ids.Contains(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(ordinary))) &&
-                    !ids.Contains(trigger.hitReactionBinding.guid), "普通技能查询混入受击图");
+                    !ids.Contains(slot.binding.guid), "普通技能查询混入受击图");
                 var snap = Asset<SkillProjectileSnap>("Shot");
                 snap.settings = new SkillProjectile { speed = 10, hitBoxSize = Vector3.one * .2f, hitTagMode = SkillProjectile.TagMatch.Unrestricted };
                 Save(snap);
@@ -373,7 +399,7 @@ namespace WhiteFog.Tests
                 var original = File.ReadAllBytes(path);
                 Check(SkillWorkbench.CanAddReactionFeedback(ordinary, ordinary.RootSet.Actions[0]), "投射物接触口缺少受击反馈入口");
                 var feedback = Add(ordinary, "TriggerHitReaction", ordinary.RootSet.Actions[0]);
-                feedback.hitReactionBinding = SkillHitReactionField.FromGraph(reaction);
+                feedback.hitReactionKey = RoutingKey;
                 profile.battleOutput = Path.Combine(Scratch, "wired");
                 LocalBattleSkillExport.Export(ordinary);
                 string js = File.ReadAllText(Path.Combine(profile.battleOutput, "skills/1.js"));
@@ -467,20 +493,9 @@ namespace WhiteFog.Tests
             }
             Check(Role(New("RedirectProjectile", contactBranch), 1) == EntityType.NextCastTarget &&
                 Role(New("RedirectProjectile", selectedAfterContact), 1) == EntityType.SelectedTarget, "续飞目标");
-            var profile = GameSkillPaths.Current;
-            var roleFolder = profile.roleFolder;
-            try
-            {
-                profile.roleFolder = null;
-                var clip = New("Animation");
-                Check(clip.IntValues[0] == (int)AnimationAction.AnimTypes.SkillMotionBinding &&
-                    clip.motion.source == SkillMotion.Source.AnimationClip, "角色库无受击槽位时应可直接选片段");
-                profile.roleFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(Folder);
-                var slot = New("Animation");
-                Check(slot.IntValues[0] == (int)AnimationAction.AnimTypes.CharacterHitSlot && slot.StringValues[2] == "hurt",
-                    "按绑定的角色目录选择首个有效受击槽位");
-            }
-            finally { profile.roleFolder = roleFolder; }
+            var clip = New("Animation");
+            Check(clip.IntValues[0] == (int)AnimationAction.AnimTypes.SkillMotionBinding &&
+                clip.motion.source == SkillMotion.Source.AnimationClip, "新建受击动画默认使用独立片段");
             var handler = SkillWorkbench.AddCondition(root, "AttributeValue", true);
             Check(Role(handler, 0) == EntityType.Dealer && handler.StringValues[0] == "chp", "入口属性条件");
             var buff = SkillWorkbench.AddCondition(root, "OverTimeEffect", true);
@@ -617,6 +632,87 @@ namespace WhiteFog.Tests
             graph.entry.manualDuration = seconds;
         }
 
+        internal static IDisposable UseFixtureRoles(string folder, string entityUid) => new FixtureRoles(folder, entityUid);
+
+        private sealed class FixtureRoles : IDisposable
+        {
+            private readonly GameSkillPaths profile = GameSkillPaths.Current;
+
+            internal FixtureRoles(string folder, string entityUid)
+            {
+                var fixtures = AssetDatabase.LoadAssetAtPath<DefaultAsset>(folder);
+                if (!profile || !fixtures) throw new InvalidOperationException("无法索引受击回归的临时角色目录：" + folder);
+                var roleFolder = profile.roleFolder;
+                try
+                {
+                    foreach (string guid in GameSkillPaths.Find("t:SkillLibraryCharacter", fixtures))
+                        AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(AssetDatabase.GUIDToAssetPath(guid)).entityUid = entityUid;
+                    profile.roleFolder = fixtures;
+                    profile.SyncCharacters();
+                }
+                finally { profile.roleFolder = roleFolder; }
+            }
+
+            public void Dispose()
+            {
+                if (profile) profile.SyncCharacters();
+            }
+        }
+
+        static SkillPrefabBinding CreateModel(string name, RuntimeAnimatorController controller = null)
+        {
+            var model = new GameObject(name);
+            try
+            {
+                if (controller)
+                {
+                    model.AddComponent<Animator>().runtimeAnimatorController = controller;
+                    Child(model.transform, "Spine", Vector3.up);
+                }
+                return SkillPrefabField.FromPrefab(PrefabUtility.SaveAsPrefabAsset(model, $"{Folder}/{name}.prefab"));
+            }
+            finally { Object.DestroyImmediate(model); }
+        }
+
+        static void CreateRoleFixtures(HitReactionGraph counter)
+        {
+            AssetDatabase.CreateFolder(Folder, "Roles");
+            var a = Load<HitReactionGraph>("HealthLost.asset");
+            var b = Load<HitReactionGraph>("ShieldBroken.asset");
+            void Role(string name, SkillPrefabBinding model, params HitReactionSlot[] slots)
+            {
+                var role = ScriptableObject.CreateInstance<SkillLibraryCharacter>();
+                role.camp = SkillLibraryCharacter.Camp.Enemy;
+                role.enemyPreviewModelBinding = model;
+                role.hitReactionSlots = slots;
+                AssetDatabase.CreateAsset(role, $"{Folder}/Roles/{name}.asset");
+            }
+            HitReactionSlot Slot(string key, HitReactionGraph graph) =>
+                new HitReactionSlot { key = key, binding = SkillHitReactionField.FromGraph(graph) };
+            var defaults = Timings.Select(timing => Slot(timing.ToString(), Load<HitReactionGraph>(timing + ".asset")))
+                .Append(Slot(counter.name, counter)).Append(Slot(RoutingKey, a)).ToArray();
+            Role("A_Default", CreateModel("RouteA"), defaults);
+            Role("B_Other", CreateModel("RouteB"), Slot(RoutingKey, b));
+            Role("C_Missing", CreateModel("RouteMissing"));
+            Role("D_Ignore", CreateModel("RouteIgnore"), new HitReactionSlot {
+                key = RoutingKey, ignore = true, binding = new SkillHitReactionBinding { guid = "invalid-test-guid" }
+            });
+
+            var clip = Load<AnimationClip>("Reaction.anim");
+            var complete = AnimatorController.CreateAnimatorControllerAtPath(Folder + "/Reaction.controller");
+            var states = complete.layers[0].stateMachine;
+            states.defaultState = states.AddState("Idle");
+            states.defaultState.motion = clip;
+            states.AddState("Hit").motion = clip;
+            Save(complete);
+            var idleOnly = AnimatorController.CreateAnimatorControllerAtPath(Folder + "/IdleOnly.controller");
+            var idle = idleOnly.layers[0].stateMachine;
+            idle.defaultState = idle.AddState("Idle");
+            idle.defaultState.motion = clip;
+            Save(idleOnly);
+            CreateModel("IdleOnly", idleOnly);
+        }
+
         static void CreateFixtures()
         {
             var flow = Asset<SkillDamageFlow>("Flow");
@@ -653,10 +749,11 @@ namespace WhiteFog.Tests
             var launch = Add(counter, "Projectile");
             launch.projectileSnap = shot;
             var contact = Add(counter, "TriggerHitReaction", launch);
-            contact.hitReactionBinding = SkillHitReactionField.FromGraph(counter);
+            contact.hitReactionKey = counter.name;
             contact.hitReactionMode = HitReactionTriggerMode.Contact;
             Add(counter, "Event", launch).StringValues[0] = "counter-contact";
             Save(counter);
+            CreateRoleFixtures(counter);
             var particle = new GameObject("Blade");
             try
             {
@@ -791,6 +888,7 @@ namespace WhiteFog.Tests
             int oldVSync = QualitySettings.vSyncCount;
             try
             {
+                using var roles = UseFixtureRoles(Folder + "/Roles", template);
                 seed.MultipleInstances = true;
                 QualitySettings.vSyncCount = 0;
                 Application.targetFrameRate = 90;
@@ -800,11 +898,14 @@ namespace WhiteFog.Tests
                 GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync);
                 var failures = new List<string>();
                 var cases = new (string name, IEnumerator test)[] {
-                    ("Damage stages", DamageStages(type.FullName)), ("Multi-node reentry", MultiNodeReentry()), ("Reentry and tags", Policies()),
+                    ("Key routing", KeyRouting()), ("Damage stages", DamageStages(type.FullName)),
+                    ("Multi-node reentry", MultiNodeReentry()), ("Reentry and tags", Policies()),
                     ("Reaction selection and impacts", ReactionImpacts()), ("Released counter impacts", ReleasedCounterImpacts()),
                     ("RuntimeId and GC", Lifecycle()), ("Projectiles and snapshot", Projectiles()),
                     ("Rigs and weapon sweep", TiltRigs()), ("Hit lag", LagChannels()), ("Knockback", Knockback()),
-                    ("Active cast and lethal hit", CastYieldAndDeath()), ("Sync references", MediaAudit(SkillPresentationLoadMode.Sync)),
+                    ("Active cast and lethal hit", CastYieldAndDeath()), ("Animator state restart", AnimatorStateRestart()),
+                    ("Model wait and tilt fallback", ModelWaitAndTilt()), ("Async clip auto duration", AsyncClipDuration()),
+                    ("Sync references", MediaAudit(SkillPresentationLoadMode.Sync)),
                     ("Async references", MediaAudit(SkillPresentationLoadMode.Async))
                 };
                 foreach (var item in cases)
@@ -848,6 +949,88 @@ namespace WhiteFog.Tests
             finally { while (pending.Count > 0) (pending.Pop() as IDisposable)?.Dispose(); }
         }
 
+        private sealed class ExpectedErrors : ILogHandler, IDisposable
+        {
+            private readonly ILogHandler original = Debug.unityLogger.logHandler;
+            private readonly string expected;
+            internal int Matched { get; private set; }
+            internal int Errors { get; private set; }
+
+            internal ExpectedErrors(string expected = null)
+            {
+                this.expected = expected;
+                Debug.unityLogger.logHandler = this;
+            }
+
+            public void LogFormat(LogType logType, Object context, string format, params object[] args)
+            {
+                if (logType == LogType.Error)
+                {
+                    Errors++;
+                    if (expected != null && string.Format(format, args) == expected) { Matched++; return; }
+                }
+                original.LogFormat(logType, context, format, args);
+            }
+
+            public void LogException(Exception exception, Object context) => original.LogException(exception, context);
+            public void Dispose() => Debug.unityLogger.logHandler = original;
+        }
+
+        static ulong SpawnWithModel(float z, string name)
+        {
+            var actor = Actor(z);
+            var binding = SkillPrefabField.FromPrefab(Load<GameObject>(name + ".prefab"));
+            Check(actor.LoadModelPrefab(binding) && actor.ActiveModelInstance, "安装受击路由测试模型 " + name);
+            return actor.RegisteredRuntimeId;
+        }
+
+        static IEnumerator KeyRouting()
+        {
+            ulong attacker = Actor().RegisteredRuntimeId;
+            ulong a = SpawnWithModel(2, "RouteA"), b = SpawnWithModel(4, "RouteB");
+            ulong missing = SpawnWithModel(6, "RouteMissing"), ignored = SpawnWithModel(8, "RouteIgnore");
+            Check(GameSkillPaths.Current.FindCharacter(template).name == "A_Default" &&
+                GameSkillPaths.Current.FindCharacterForVictim(attacker).name == "A_Default", "没有外观匹配时回退第一份角色配置");
+            var skill = Memory<OriginalSkillGraph>();
+            skill.name = "Key routing";
+            var trigger = Add(skill, "TriggerHitReaction");
+            trigger.hitReactionMode = HitReactionTriggerMode.DirectBranch;
+            trigger.hitReactionKey = RoutingKey;
+            void HitWithSkill(ulong id) => Cast(skill, GameManager.FindEntityInstance(attacker), GameManager.FindEntityInstance(id));
+            HitWithSkill(a);
+            HitWithSkill(b);
+            yield return Until(() => Hosts(a).Length == 1 && Hosts(b).Length == 1, "同 Key 未为两个受击角色派发");
+            Check(Hosts(a).Single().mGraph == Load<HitReactionGraph>("HealthLost.asset") &&
+                Hosts(b).Single().mGraph == Load<HitReactionGraph>("ShieldBroken.asset"), "共用 entityUid 的角色应按外观路由到各自独立的受击图");
+
+            string label = $"{skill.name} · {trigger.Uid}";
+            using (var logs = new ExpectedErrors($"[HitReaction] 角色 'C_Missing' (entityUid='{template}') 未配置受击 Key '{RoutingKey}'（来源：{label}）"))
+            {
+                HitWithSkill(missing);
+                yield return Until(() => logs.Matched > 0, "未配置 Key 时缺少预期的 LogType.Error");
+                yield return null;
+                Check(logs.Matched == 1 && logs.Errors == 1 && Hosts(missing).Length == 0, "漏配 Key 应报一次精确错误且不启动受击");
+            }
+            using (var logs = new ExpectedErrors())
+            {
+                var context = Hit(GameManager.FindEntityInstance(ignored));
+                Check(!HitReactionRunner.TryStartByKey(RoutingKey, in context, label, out ulong runId) && runId == 0,
+                    "显式忽略的 Key 应静默跳过，并且不尝试加载已损坏的保留绑定");
+                HitWithSkill(ignored);
+                yield return Seconds(.1f);
+                Check(logs.Errors == 0 && Hosts(ignored).Length == 0, "显式忽略的 Key 经技能触发后无错误或受击");
+            }
+            using (var logs = new ExpectedErrors($"[HitReaction] 受击反馈节点未填写受击 Key（来源：{label}）"))
+            {
+                var context = Hit(GameManager.FindEntityInstance(a));
+                Check(!HitReactionRunner.TryStartByKey(" ", in context, label, out _) && logs.Matched == 1,
+                    "空白受击 Key 应在查表前报告配置错误");
+                Remove(GameManager.FindEntityInstance(a));
+                Check(!HitReactionRunner.TryStartByKey("", in context, label, out _) && logs.Errors == 1,
+                    "已注销的受击者不报告漏配错误");
+            }
+        }
+
         static IEnumerator DamageStages(string generated)
         {
             var flow = Load<SkillDamageFlow>("Flow.asset");
@@ -857,7 +1040,7 @@ namespace WhiteFog.Tests
             foreach (var timing in Timings)
             {
                 var node = Add(skill, "TriggerHitReaction", impact);
-                node.hitReactionBinding = SkillHitReactionField.FromGraph(Load<HitReactionGraph>(timing + ".asset"));
+                node.hitReactionKey = timing.ToString();
                 node.hitReactionMode = HitReactionTriggerMode.Stage;
                 node.hitReactionStageId = Stage(timing);
                 node.hitReactionTiming = timing;
@@ -910,7 +1093,7 @@ namespace WhiteFog.Tests
             flow.generatedType = "";
             var native = Memory<GraphObject>();
             var direct = Add(native, "TriggerHitReaction");
-            direct.hitReactionBinding = SkillHitReactionField.FromGraph(Load<HitReactionGraph>("HealthLost.asset"));
+            direct.hitReactionKey = Timing.HealthLost.ToString();
             direct.hitReactionMode = HitReactionTriggerMode.DirectBranch;
             direct.customStageTag = "native-branch";
             var nativeSkill = Memory<OriginalSkillGraph>();
@@ -962,7 +1145,7 @@ namespace WhiteFog.Tests
                 {
                     graph.entry = new HitReactionEntrySettings { overrideDuration = true, manualDuration = 4, minTriggerInterval = .3f };
                     var trigger = Add(skill, "TriggerHitReaction", impact);
-                    trigger.hitReactionBinding = SkillHitReactionField.FromGraph(graph);
+                    trigger.hitReactionKey = graph.name;
                     trigger.hitReactionMode = HitReactionTriggerMode.Stage;
                     trigger.hitReactionTiming = graph == shield ? Timing.ShieldBroken : Timing.HealthLost;
                     trigger.hitReactionStageId = Stage(trigger.hitReactionTiming);
@@ -1104,7 +1287,7 @@ namespace WhiteFog.Tests
             shot.projectileSnap = Load<SkillProjectileSnap>("Shot.asset");
             var contact = Add(graph, "TriggerHitReaction", shot);
             contact.hitReactionMode = HitReactionTriggerMode.Contact;
-            contact.hitReactionBinding = SkillHitReactionField.FromGraph(reaction);
+            contact.hitReactionKey = reaction.name;
             return graph;
         }
 
@@ -1183,7 +1366,7 @@ namespace WhiteFog.Tests
                     feedback.hitReactionMode = HitReactionTriggerMode.Stage;
                     feedback.hitReactionStageId = "hp";
                     feedback.hitReactionTiming = Timing.HealthLost;
-                    feedback.hitReactionBinding = SkillHitReactionField.FromGraph(Load<HitReactionGraph>("HealthLost.asset"));
+                    feedback.hitReactionKey = Timing.HealthLost.ToString();
                 }
                 else
                 {
@@ -1271,7 +1454,7 @@ namespace WhiteFog.Tests
                     feedback.hitReactionMode = HitReactionTriggerMode.Stage;
                     feedback.hitReactionStageId = "hp";
                     feedback.hitReactionTiming = Timing.HealthLost;
-                    feedback.hitReactionBinding = SkillHitReactionField.FromGraph(Load<HitReactionGraph>("HealthLost.asset"));
+                    feedback.hitReactionKey = Timing.HealthLost.ToString();
                 }
                 var hit = Hit(victim, attacker);
                 hit.AttackerSnapshot = SkillAttributeSnapshot.Capture(attacker.mData);
@@ -1685,6 +1868,105 @@ namespace WhiteFog.Tests
                 actor.TryGetComponent<HitReactionClipPlayer>(out var deathPlayer) && Field<AnimationClipPlayable>(deathPlayer, "motion").IsValid(), "致死受击未同时执行闪亮、微倾和死亡动画");
             Check(actor.GetAttributeFloat("chp") == 0 && !actor.mData.AvailableForInteraction, "致死受击期间角色状态");
             Remove(actor); Remove(other); Object.Destroy(cast.gameObject);
+        }
+
+        static HitReactionGraph StateReaction()
+        {
+            var graph = Memory<HitReactionGraph>();
+            graph.entry.minTriggerInterval = 0f;
+            Add(graph, "Animation").motion = new SkillMotion { state = "Hit", transitionSeconds = .04f };
+            return graph;
+        }
+
+        static Animator AnimatorFor(ulong actor) => GameManager.FindEntityInstance(actor).SkillAnimator;
+        static HitReactionClipPlayer ClipPlayerFor(ulong actor) => GameManager.FindEntityInstance(actor).GetComponent<HitReactionClipPlayer>();
+
+        static IEnumerator AnimatorStateRestart()
+        {
+            ulong id = Actor().RegisteredRuntimeId;
+            AnimatorFor(id).runtimeAnimatorController = Load<RuntimeAnimatorController>("Reaction.controller");
+            int idle = Animator.StringToHash("Base Layer.Idle"), hit = Animator.StringToHash("Base Layer.Hit");
+            AnimatorStateInfo Current() => AnimatorFor(id).GetCurrentAnimatorStateInfo(0);
+            yield return Until(() => Current().fullPathHash == idle, "模型未进入初始待机状态");
+
+            var graph = StateReaction();
+            Check(graph.ResolveDuration() == 0f, "Animator State 测试应从零秒静态估算开始");
+            var context = Hit(GameManager.FindEntityInstance(id));
+            ulong first = Start(graph, context);
+            yield return Until(() => Current().fullPathHash == hit && Current().normalizedTime > .30f, "自动时长应撑到首次真实状态时长顺延");
+            Check(!HitReactionRunner.IsReactionInterrupted(id, first), "受击状态尚未播完却提前结束");
+
+            ulong second = Start(graph, context);
+            Check(first != second && HitReactionRunner.IsReactionInterrupted(id, first), "同级重入未顶替旧受击实例");
+            yield return Until(() => Current().fullPathHash == hit && Current().normalizedTime < .20f,
+                "连续两次进入同一 Animator State 时未从头重播");
+            yield return Until(() => HitReactionRunner.IsReactionInterrupted(id, second) && Current().fullPathHash == idle,
+                "受击完成后未恢复进入连击前的待机状态");
+        }
+
+        static ulong ActorWithPendingModel()
+        {
+            var actor = Actor();
+            Object.DestroyImmediate(actor.SkillAnimator);
+            // Hold the model slot in Loading until the test explicitly releases it to the real async loader.
+            var placeholder = Child(actor.transform, "Pending model", Vector3.zero).gameObject.AddComponent<SkillOwnedPrefabSlot>();
+            placeholder.enabled = false;
+            var state = typeof(SkillOwnedPrefabSlot).GetField("state", Fields);
+            state.SetValue(placeholder, Enum.Parse(state.FieldType, "Loading"));
+            typeof(EntityComponent).GetField("modelSlot", Fields).SetValue(actor, placeholder);
+            return actor.RegisteredRuntimeId;
+        }
+
+        static IEnumerator ModelWaitAndTilt()
+        {
+            ulong id = ActorWithPendingModel();
+            var graph = StateReaction();
+            var tilt = Add(graph, "HitBoneTilt");
+            tilt.tilt = new HitBoneTiltSettings { duration = .15f, coexistence = HitBoneTiltSettings.Coexistence.WhenBodyAnimSkippedOrAbsent };
+            var context = Hit(GameManager.FindEntityInstance(id));
+            ulong run = Start(graph, context);
+            yield return Until(() => ClipPlayerFor(id)?.IsWaitingForModel == true, "受击动画未等待异步模型");
+            yield return Seconds(.25f);
+            Check(ClipPlayerFor(id).IsWaitingForModel && !HitReactionRunner.IsReactionInterrupted(id, run) &&
+                Quaternion.Angle(GameManager.FindEntityInstance(id).transform.Find("Spine").localRotation, Quaternion.identity) < .01f,
+                "等待模型期间应保留受击和微倾计时，暂不旋转骨骼");
+
+            GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+            try
+            {
+                var model = SkillPrefabField.FromPrefab(Load<GameObject>("IdleOnly.prefab"));
+                Check(GameManager.FindEntityInstance(id).LoadModelPrefab(model), "无法发起异步替换模型");
+                yield return Until(() => AnimatorFor(id) && !ClipPlayerFor(id).IsPlayingOrLoading &&
+                    Quaternion.Angle(AnimatorFor(id).transform.Find("Spine").localRotation, Quaternion.identity) > .01f,
+                    "模型缺少受击 State 时微倾未接管");
+                Check(!HitReactionRunner.IsReactionInterrupted(id, run), "延迟接管的微倾被受击收口提前清理");
+                yield return Until(() => HitReactionRunner.IsReactionInterrupted(id, run) &&
+                    Quaternion.Angle(AnimatorFor(id).transform.Find("Spine").localRotation, Quaternion.identity) < .01f,
+                    "微倾播完后未恢复骨骼姿态");
+            }
+            finally { GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync); }
+        }
+
+        static IEnumerator AsyncClipDuration()
+        {
+            ulong id = Actor().RegisteredRuntimeId;
+            var graph = Memory<HitReactionGraph>();
+            var motion = Motion();
+            motion.clipBinding.clipLength = 0f;
+            Add(graph, "Animation").motion = motion;
+            Check(graph.ResolveDuration() == 0f, "异步片段测试应从零秒静态估算开始");
+            GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+            try
+            {
+                ulong run = Start(graph, Hit(GameManager.FindEntityInstance(id)));
+                yield return Until(() => ClipPlayerFor(id) && Field<AnimationClipPlayable>(ClipPlayerFor(id), "motion").IsValid(),
+                    "零秒静态估算提前收口，异步受击片段未能播放");
+                yield return Seconds(.1f);
+                Check(!HitReactionRunner.IsReactionInterrupted(id, run), "异步片段未按实际时长顺延受击");
+                yield return Until(() => HitReactionRunner.IsReactionInterrupted(id, run) &&
+                    !ClipPlayerFor(id).IsPlayingOrLoading, "异步受击片段未自然结束");
+            }
+            finally { GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Sync); }
         }
 
         static IEnumerator MediaAudit(SkillPresentationLoadMode mode)

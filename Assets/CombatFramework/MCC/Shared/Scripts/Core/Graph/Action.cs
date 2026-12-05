@@ -13,7 +13,7 @@ namespace SoftKitty
         public float WaitTime = 0F;
         public float KeepTime = 0F;
         public float Interval = 0F;
-        [SerializeReference] public SkillHitReactionBinding hitReactionBinding;
+        public string hitReactionKey = "";
         public HitReactionTriggerMode hitReactionMode;
         public HitReactionSubTiming hitReactionTiming;
         public string hitReactionStageId, customStageTag;
@@ -126,7 +126,7 @@ namespace SoftKitty
             this.KeepTime = _source.KeepTime;
             this.Interval = _source.Interval;
             includeInReactionDuration = _source.includeInReactionDuration;
-            hitReactionBinding = _source.hitReactionBinding?.Copy();
+            hitReactionKey = _source.hitReactionKey ?? "";
             hitReactionMode = _source.hitReactionMode;
             hitReactionTiming = _source.hitReactionTiming;
             hitReactionStageId = _source.hitReactionStageId;
@@ -200,7 +200,6 @@ namespace SoftKitty
             EnsureExecutionConditionPort();
             if (ClassName == "ModifySkillCooldown") cooldownModify ??= new SkillCooldownModifySettings();
             if (ClassName == "TriggerDerivedSkill") derivedSkill ??= new DerivedSkillSettings();
-            if (ClassName == "TriggerHitReaction") hitReactionBinding ??= new SkillHitReactionBinding();
             if (ClassName == "HitKnockback")
             {
                 knockback ??= new HitKnockbackSettings();

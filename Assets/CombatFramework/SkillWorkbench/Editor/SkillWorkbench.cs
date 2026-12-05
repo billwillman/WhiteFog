@@ -1158,7 +1158,7 @@ namespace SoftKitty
             if (reactionAnimation) DrawReactionAnimationSource(action);
             if (graph is PassiveSkillGraph) DrawPassiveActionOptions(action);
             DrawFields(action, 1);
-            if (SkillMotion.UsesBinding(action) && !UsesHitSlot(action)) DrawMotion(action, graph, !reactionAnimation);
+            if (SkillMotion.UsesBinding(action)) DrawMotion(action, graph, !reactionAnimation);
             else if (!launch && action.ClassName == "OriginalSkillVisual") DrawVisualAction(action);
             else if ((action.ClassName == "SkillImpact" || action.ClassName == "FormulaImpact") &&
                      action.IntValues.ElementAtOrDefault(0) != (int)SkillPlayback.Style.Direct) DrawProjectile(action, true);
@@ -1221,7 +1221,7 @@ namespace SoftKitty
                 if (graph is PassiveSkillGraph && (PassiveDirectField(action, field) ||
                     action.ClassName == "ModifySkillCooldown" && field.Uid == "amount" && action is Action cd &&
                     (cd.cooldownModify?.mode == SkillCooldownModifySettings.Mode.ResetCooldown || cd.cooldownModify?.amountFormula))) continue;
-                if (graph is HitReactionGraph && action.ClassName == "Animation" && field.Uid is "AnimType" or "hitSlotId") continue;
+                if (graph is HitReactionGraph && action.ClassName == "Animation" && field.Uid == "AnimType") continue;
                 if (action is Action knock && knock.ClassName == "HitKnockback" && field.Uid == "multiplier" &&
                     knock.knockback?.distanceMode != HitKnockbackSettings.DistanceMode.FixedDistance) continue;
                 if (GraphEditorText.IsLegacyProjectileField(action, field)) continue;

@@ -46,6 +46,7 @@ namespace SoftKitty.Tests
     public static partial class PassiveSkillRegression
     {
         private const string Key = "SoftKitty.Tests.Passive.";
+        private const string ContactReactionKey = "passive_contact";
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         private static string Folder => SessionState.GetString(Key + "folder", "");
         private static readonly string[] Allowed = { "ModifySkillCooldown", "TriggerDerivedSkill", "OverTimeEffect", "SkillVital",
@@ -119,6 +120,13 @@ namespace SoftKitty.Tests
                 checks.Push(VariableSuite ? VariableRuntimeChecks() : RuntimeChecks());
                 EditorApplication.update += Tick;
             }
+            if (mode == PlayModeStateChange.ExitingPlayMode && checks.Count > 0)
+            {
+                EditorApplication.update -= Tick;
+                Application.logMessageReceived -= CaptureError;
+                PassiveSkillRunner.OnPassiveTriggered -= notices.Add;
+                while (checks.Count > 0) (checks.Pop() as IDisposable)?.Dispose();
+            }
             if (mode == PlayModeStateChange.EnteredEditMode)
                 Finish(SessionState.GetString(Key + "result", "意外退出 Play"));
         }
@@ -160,7 +168,13 @@ namespace SoftKitty.Tests
             int count = Math.Max(assertions, SessionState.GetInt(Key + "assertions", 0));
             EditorSceneManager.playModeStartScene = null;
             if (VariableSuite) RemoveVariableFixtures();
-            if (Folder.StartsWith("Assets/Resources/__PassiveTest", StringComparison.Ordinal)) AssetDatabase.DeleteAsset(Folder);
+            try
+            {
+                if (Folder.StartsWith("Assets/Resources/__PassiveTest", StringComparison.Ordinal) &&
+                    AssetDatabase.IsValidFolder(Folder) && !AssetDatabase.DeleteAsset(Folder))
+                    throw new IOException("未能清理被动测试资产目录：" + Folder);
+            }
+            catch (Exception cleanup) { error += "\n" + cleanup; }
             SessionState.EraseBool(Key + "active");
             string suite = VariableSuite ? "BUFF_DYNAMIC_VARIABLES_REGRESSION" : "PASSIVE_REGRESSION";
             SessionState.EraseBool(Key + "variables");
@@ -404,8 +418,14 @@ namespace SoftKitty.Tests
             signal.StringValues[0] = "passive-regression-contact";
             EditorUtility.SetDirty(reaction);
             var contact = Add(derived, "TriggerHitReaction", launch);
-            contact.hitReactionBinding = SkillHitReactionField.FromGraph(reaction);
+            contact.hitReactionKey = ContactReactionKey;
             contact.hitReactionMode = HitReactionTriggerMode.Contact;
+            AssetDatabase.CreateFolder(Folder, "Roles");
+            var reactionRole = New<SkillLibraryCharacter>();
+            reactionRole.hitReactionSlots = new[] { new HitReactionSlot {
+                key = ContactReactionKey, binding = SkillHitReactionField.FromGraph(reaction)
+            } };
+            AssetDatabase.CreateAsset(reactionRole, Folder + "/Roles/ReactionRole.asset");
             Save(derived, "Derived");
             CreateDerivedFixtures(snap);
             var preview = New<PassiveSkillGraph>();
@@ -547,6 +567,7 @@ namespace SoftKitty.Tests
             var seed = GameManager.EntityManagerData.EntityData.EntityList.Select(e => GameManager.GetEntity(e.uid))
                 .First(e => e != null && !GameManager.GetEntityInstance(e.uid) && e.GetAttributeData("chp") != null && e.GetAttributeFloat("hp") >= 10);
             template = seed.uid;
+            using var roles = WhiteFog.Tests.HitReactionRegression.UseFixtureRoles(Folder + "/Roles", template);
             seed.MultipleInstances = true;
             hero = Actor("friendly", 0); enemy = Actor("hostile", 2); ally = Actor("friendly", -5);
             source = Load<GraphObject>("Source.asset");

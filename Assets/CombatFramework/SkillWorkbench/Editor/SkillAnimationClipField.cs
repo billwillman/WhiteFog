@@ -398,15 +398,6 @@ namespace SoftKitty
                     graph.InvalidateCompiledGraph();
                     MarkModified(graph, saveImmediately);
                 }
-                foreach (var character in Characters())
-                {
-                    bool changed = false;
-                    foreach (var slot in character.hitMotionSlots ?? Array.Empty<HitMotionSlot>())
-                        changed |= SyncMotion(slot?.motion, () => Undo.RecordObject(character, "同步受击槽位动画引用"));
-                    if (!changed) continue;
-                    MarkModified(character, saveImmediately);
-                    updatedCount++;
-                }
             }
             finally
             {
@@ -414,10 +405,6 @@ namespace SoftKitty
             }
             return updatedCount;
         }
-
-        private static IEnumerable<SkillLibraryCharacter> Characters() =>
-            AssetDatabase.FindAssets("t:SkillLibraryCharacter", new[] { "Assets" })
-                .Select(AssetDatabase.GUIDToAssetPath).Select(AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>).Where(c => c);
 
         private static void MarkModified(UnityEngine.Object asset, bool saveImmediately)
         {
@@ -528,11 +515,6 @@ namespace SoftKitty
                 }
             }
 
-            foreach (var character in Characters())
-                foreach (var slot in character.hitMotionSlots ?? Array.Empty<HitMotionSlot>())
-                {
-                    ValidateMotion(AssetDatabase.GetAssetPath(character) + " · " + slot?.slotId, slot?.motion, true);
-                }
             if (errors.Count > 0)
                 throw new BuildFailedException("技能动作 AnimationClip 资源校验未通过：\n" + string.Join("\n", errors));
         }
