@@ -669,7 +669,7 @@ MonoBehaviour:
     - mType: 0
       Name: Condition
       Uid: Node5
-      Position: {x: -1380, y: 695}
+      Position: {x: -1379, y: 695}
       NodeIndex: 0
       inputPort:
       - Name: 0
@@ -1596,10 +1596,44 @@ MonoBehaviour:
     rid: -2
   castWithoutTarget: 0
   autoSave: 0
-  NodeIconSprites: []
-  ActionClassNames: []
-  HandlerClassNames: []
-  RootClassNames: []
+  NodeIconSprites:
+  - {fileID: 580834057, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 1828930907, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -450080446, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 936707919, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -910347496, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 2009228480, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -787081704, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  ActionClassNames:
+  - AttributeChange
+  - Event
+  - FormulaImpact
+  - ModifySkillCooldown
+  - OverTimeEffect
+  - SelectTarget
+  - SkillImpact
+  - SkillVital
+  - TempAttributeChange
+  - TriggerDerivedSkill
+  - SetUnitTag
+  HandlerClassNames:
+  - AngleDifference
+  - AttributeValue
+  - CustomData
+  - Distance
+  - EntityAlive
+  - EntityExist
+  - HeightDifference
+  - OverTimeEffect
+  - PassiveConditionAsset
+  - Raycast
+  - TagCompare
+  - Tag
+  - TriggerSkill
+  - VariableCompare
+  - CheckUnitTag
+  RootClassNames:
+  - Combat
   pendingSave: 0
   summaryNoteId: 
   levels: {fileID: 0}

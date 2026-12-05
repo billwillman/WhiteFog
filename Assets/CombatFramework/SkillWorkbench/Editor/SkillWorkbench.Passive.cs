@@ -55,7 +55,11 @@ namespace SoftKitty
             }
             using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
             {
-                if (GUILayout.Button("被动技能库", EditorStyles.toolbarButton)) showPassiveLibrary = !showPassiveLibrary;
+                if (GUILayout.Button("被动技能库", EditorStyles.toolbarButton))
+                {
+                    showPassiveLibrary = !showPassiveLibrary;
+                    if (showPassiveLibrary) passiveLibrary = null;
+                }
                 if (GUILayout.Button("新建被动技能", EditorStyles.toolbarButton))
                 {
                     var menu = new GenericMenu();
@@ -84,16 +88,27 @@ namespace SoftKitty
                 if (GUILayout.Button("新建被动条件配置", EditorStyles.toolbarButton)) CreatePassiveCondition();
                 if (passiveGraph && GUILayout.Button("定位被动技能", EditorStyles.toolbarButton)) LocateMotion(passiveGraph);
             }
-            if ((showPassiveLibrary || !passiveGraph) && DrawRoleSelector(true))
+            if (showPassiveLibrary || !passiveGraph)
             {
-                filter = EditorGUILayout.TextField("查找被动技能", filter);
-                passiveLibrary ??= GameSkillPaths.FindPassives("t:PassiveSkillGraph").Select(AssetDatabase.GUIDToAssetPath)
-                    .Select(AssetDatabase.LoadAssetAtPath<PassiveSkillGraph>).Where(g => g).OrderBy(g => g.name).ToArray();
-                foreach (var skill in passiveLibrary.Where(g => g.libraryCharacter == (libraryCamp == 2 ? null : selectedLibraryCharacter) &&
-                    g.name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0))
-                    if (GUILayout.Button(skill.name, EditorStyles.miniButton)) SelectGraph(skill);
+                if (DrawRoleSelector(true))
+                {
+                    filter = SkillFieldHelp.TextField("查找被动技能", filter, "按名称筛选当前角色或未归属分类下的被动技能。清空后显示全部。");
+                    if (passiveLibrary == null && !EditorApplication.isUpdating)
+                        passiveLibrary = GameSkillPaths.FindPassives("t:PassiveSkillGraph").Select(AssetDatabase.GUIDToAssetPath)
+                            .Select(AssetDatabase.LoadAssetAtPath<PassiveSkillGraph>).Where(g => g).OrderBy(g => g.name).ToArray();
+                    bool any = false;
+                    foreach (var skill in (passiveLibrary ?? Array.Empty<PassiveSkillGraph>()).Where(g =>
+                        g.libraryCharacter == (libraryCamp == 2 ? null : selectedLibraryCharacter) &&
+                        g.name.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0))
+                    {
+                        any = true;
+                        if (GUILayout.Button(new GUIContent(skill.name, AssetDatabase.GetAssetPath(skill)), EditorStyles.miniButton))
+                            SelectGraph(skill);
+                    }
+                    if (!any) EditorGUILayout.HelpBox("当前列表没有匹配的被动技能。", MessageType.Info);
+                }
+                return;
             }
-            if (!passiveGraph) return;
             if (MasterGraphWindow.IsEditing(passiveGraph))
             {
                 if (GUILayout.Button("切回工作台编辑")) MasterGraphWindow.CloseIfEditing(passiveGraph);

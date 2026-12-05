@@ -114,6 +114,7 @@ namespace SoftKitty
             demoSkillLevel = 1;
             formulaSampleLevel = 1;
             showLibrary = false;
+            showPassiveLibrary = false;
             message = "";
             demoQueued = false;
             demoResult = null;
