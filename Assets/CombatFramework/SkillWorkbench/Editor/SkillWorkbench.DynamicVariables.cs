@@ -281,14 +281,14 @@ namespace SoftKitty
             if (!effect.permanent)
             {
                 string duration = VariablePopup("持续时长变量", effect.durationVariableUid, numbers, "使用固定持续时间",
-                    "可选绑定一个已声明的数值变量作为本次施加的持续时间（秒）。有效值 > 0 时优先生效，例如一阳指不同阶段分别传入 2 秒或 3 秒阳火。");
+                    "可选绑定一个已声明的数值变量作为本次施加的持续时间（秒）。有效值 > 0 时优先生效，例如不同技能阶段分别传入 2 秒或 3 秒持续时间。");
                 if (duration != (effect.durationVariableUid ?? "")) ChangeBuff(() => effect.durationVariableUid = duration);
             }
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField("状态期属性修正", EditorStyles.boldLabel);
                 SkillFieldHelp.Button("状态期属性修正",
-                    "状态存续期间对受术者数值属性施加临时修正（如阳火减攻 atk · Multiply · 读取 attackRatio）。\n" +
+                    "状态存续期间对受术者数值属性施加临时修正（如状态期减攻 atk · Multiply · 读取倍率变量）。\n" +
                     "• 每层独立实例下，各层独立挂接并在该层驱散、替换或到期当帧精准移除；\n" +
                     "• 单层或共用层数下按层数合并，状态移除当帧清理。");
             }
