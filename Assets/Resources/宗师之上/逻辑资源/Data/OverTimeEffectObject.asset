@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: 2be63a0644db4fc58a3b285238664f27
+  Hash: 3cd0c0bbb1c59100953637edbae20a99
   overTimeEffects:
   - uid: burn
     name: Burn
