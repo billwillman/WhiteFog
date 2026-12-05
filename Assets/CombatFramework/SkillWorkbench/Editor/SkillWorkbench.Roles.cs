@@ -13,14 +13,27 @@ namespace SoftKitty
             ("light_hit", "轻受击"), ("heavy_hit", "重受击"), ("shield_break", "破盾受击"), ("knockdown", "击倒")
         };
         private static readonly string[] ReactionResponses = { "绑定受击图", "显式忽略此 Key" };
+        private const string HitSlotsHelp =
+            "配置该角色被技能命中时，不同『受击 Key』（如轻受击 light_hit、重受击 heavy_hit）各自触发哪张受击图。\n\n" +
+            "• 每个角色/怪物拥有独立的绑定表，同一技能打在不同体型或品种的怪物上可播放各自专属的受击表现。\n" +
+            "• 角色未登记某个 Key 时，被该 Key 命中不会播放受击，并会打印 Debug.LogError 提醒补配。\n" +
+            "• 若 Boss 或霸体怪设计上免疫某类受击且不希望报错，请添加该 Key 并将响应方式设为『显式忽略此 Key』。";
+        private const string TiltBonesHelp =
+            "配合受击图中的『程序化骨骼微倾』节点使用：指定角色挨打瞬间，用代码驱动哪 1～2 根骨骼顺着受击方向后仰回弹（无需制作受击动画）。\n\n" +
+            "• 绝大多数角色无需配置（保持 0 即可）：留空时系统会自动查找骨骼——人形（Humanoid）自动弯曲腰部 Spine（占 30%）与胸口 Chest（占 70%）；非人形（Generic）自动按 Bip01 Spine / Spine 等常见躯干骨骼名查找。\n" +
+            "• 何时需要配置：仅当特殊异形怪（如蜘蛛、史莱姆、机关兽、飞剑灵体等）骨骼命名不规则，导致挨打无后仰或歪错部位时，点『添加骨骼覆盖』手动指定该模型上要晃动的 1～2 根骨骼名称与分担权重。";
 
         private void DrawRoleReactionSettings(SkillLibraryCharacter role)
         {
             void EditRole(System.Action write) => EditRoleData(role, "编辑角色受击配置", write);
             var slots = role.hitReactionSlots ?? Array.Empty<HitReactionSlot>();
-            showHitSlots = EditorGUILayout.Foldout(showHitSlots, "受击图绑定表 · " + slots.Length, true);
+            using (new SkillFieldHelp.Row("受击图绑定表", HitSlotsHelp))
+                showHitSlots = EditorGUILayout.Foldout(showHitSlots, "受击图绑定表 · " + slots.Length, true);
             if (showHitSlots)
             {
+                EditorGUILayout.HelpBox(
+                    "按『受击 Key』为当前角色绑定专属受击图。未配置的 Key 在命中时会打印报错且不播受击；免疫某受击的怪物请添加该 Key 并选『显式忽略此 Key』。",
+                    MessageType.Info);
                 void Add(string key, string label) => EditRole(() => role.hitReactionSlots = slots.Append(new HitReactionSlot {
                     key = key, displayName = label
                 }).ToArray());
@@ -41,9 +54,12 @@ namespace SoftKitty
                     if (GUILayout.Button("移除绑定 " + (i + 1)))
                     { EditRole(() => role.hitReactionSlots = slots.Where((s, n) => n != i).ToArray()); break; }
                     if (slot == null) continue;
-                    string key = EditorGUILayout.DelayedTextField("受击 Key", slot.key ?? "");
-                    string label = EditorGUILayout.DelayedTextField("显示名称", slot.displayName ?? "");
-                    bool ignore = EditorGUILayout.Popup("响应方式", slot.ignore ? 1 : 0, ReactionResponses) == 1;
+                    string key = SkillFieldHelp.DelayedTextField("受击 Key", slot.key ?? "",
+                        "与技能『添加受击反馈（触发受击图）』节点中填写的受击 Key 严格对应（区分大小写，如 light_hit、heavy_hit）。角色受击时按此 Key 查找本绑定表。");
+                    string label = SkillFieldHelp.DelayedTextField("显示名称", slot.displayName ?? "",
+                        "仅用于在编辑器内备注该受击条目的中文说明（如『轻受击』『破盾硬直』），不影响运行时匹配。");
+                    bool ignore = SkillFieldHelp.Popup("响应方式", slot.ignore ? 1 : 0, ReactionResponses,
+                        "• 绑定受击图：被该 Key 命中时播放下方绑定的受击图。\n• 显式忽略此 Key：用于霸体怪或免疫该类受击的角色，被命中时静默跳过，不播受击也不打印未配置报错。") == 1;
                     if (key != slot.key || label != slot.displayName || ignore != slot.ignore)
                         EditRole(() => { slot.key = key; slot.displayName = label; slot.ignore = ignore; });
                     if (string.IsNullOrWhiteSpace(key) || slots.Count(s => string.Equals(s?.key, key, StringComparison.Ordinal)) > 1)
@@ -66,9 +82,14 @@ namespace SoftKitty
                 if (needsFolder) DrawReactionFolder(profile);
             }
             var bones = role.hitTiltBones ?? Array.Empty<HitTiltBoneEntry>();
-            showTiltBones = EditorGUILayout.Foldout(showTiltBones, "受击程序化微倾骨骼覆盖 · " + bones.Length, true);
+            using (new SkillFieldHelp.Row("受击程序化微倾骨骼覆盖", TiltBonesHelp))
+                showTiltBones = EditorGUILayout.Foldout(showTiltBones, "受击程序化微倾骨骼覆盖 · " + bones.Length, true);
             if (!showTiltBones) return;
-            EditorGUILayout.HelpBox("留空时 Humanoid 自动使用 Spine（0.3）和 Chest（0.7），Generic 按 Bip01 Spine / Spine 等名称查找。覆盖时按列表顺序使用前两根有效骨骼。", MessageType.Info);
+            EditorGUILayout.HelpBox(
+                "【作用】配合受击图中的『程序化骨骼微倾』节点，指定挨打瞬间用代码往后仰/晃动哪几根骨头（无需受击动画）。\n" +
+                "【默认无需填写（保持 0 即可）】留空时系统自动找骨骼：人形自动弯腰部 Spine（30%）+ 胸口 Chest（70%）；非人形自动查找 Bip01 Spine / Spine 等躯干骨骼。\n" +
+                "【何时填写】仅当蜘蛛、史莱姆、机关兽等异形怪骨骼命名特殊，导致挨打不后仰或歪错部位时，点下方『添加骨骼覆盖』指定最多 2 根有效骨骼。",
+                MessageType.Info);
             for (int i = 0; i < bones.Length; i++)
             {
                 var bone = bones[i];
@@ -76,9 +97,14 @@ namespace SoftKitty
                 if (GUILayout.Button("移除骨骼 " + (i + 1)))
                 { EditRole(() => role.hitTiltBones = bones.Where((b, n) => n != i).ToArray()); break; }
                 if (bone == null) continue;
-                string name = EditorGUILayout.DelayedTextField("骨骼名称", bone.boneName);
-                var human = (HumanBodyBones)EditorGUILayout.EnumPopup("Humanoid 骨骼", bone.humanBone);
-                float weight = Nonnegative("权重", bone.weight);
+                string name = SkillFieldHelp.DelayedTextField("骨骼名称", bone.boneName,
+                    "填写该角色模型子层级（Hierarchy）中实际要受击后仰的骨骼节点名称（不能填根节点，如填 Body_01、Bone_Shell）。优先按此名称精确查找；留空时若为 Humanoid 模型则使用下方 Humanoid 骨骼槽位。");
+                HumanBodyBones human;
+                using (new SkillFieldHelp.Row("Humanoid 骨骼",
+                    "仅当模型为 Humanoid 人形且上方『骨骼名称』未匹配/留空时生效（默认 Last Bone 表示不按人形槽位查找）。非人形异形怪（Generic）请直接填写上方『骨骼名称』。"))
+                    human = (HumanBodyBones)EditorGUILayout.EnumPopup("Humanoid 骨骼", bone.humanBone);
+                float weight = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField("权重", bone.weight,
+                    "必须大于 0 才生效。配置 2 根骨骼时按权重比例分担总后仰角度（例如腰部 0.3、胸口 0.7）；只配 1 根骨骼时填 1 即可。列表超过 2 项时只取前 2 根有效骨骼。"));
                 if (name != bone.boneName || human != bone.humanBone || weight != bone.weight)
                     EditRole(() => { bone.boneName = name; bone.humanBone = human; bone.weight = weight; });
             }

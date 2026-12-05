@@ -255,8 +255,8 @@ namespace SoftKitty
             }
             string content = GameSkillPaths.PathOf(profile.contentFolder);
             if (GameSkillContentEditor.IsResourcePath(content) && AssetDatabase.IsValidFolder(content) &&
-                GUILayout.Button("在游戏内容根目录创建并绑定「受击」目录"))
-                Bind(AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(content, "受击")));
+                GUILayout.Button("在逻辑资源目录创建并绑定「受击」目录"))
+                Bind(AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(EnsureFolder(content, "逻辑资源"), "受击")));
         }
 
         private void ReactionTemplateMenu(System.Action<HitReactionGraph> created)

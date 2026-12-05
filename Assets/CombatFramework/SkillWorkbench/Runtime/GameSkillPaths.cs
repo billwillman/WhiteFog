@@ -141,8 +141,8 @@ namespace SoftKitty
 
 #if UNITY_EDITOR
         [Header("工作台目录"), InspectorName("游戏内容根目录"), Tooltip("选择存放本游戏内容的总文件夹。工作台查找本游戏的资源和引用时会搜索此目录。")] public UnityEditor.DefaultAsset contentFolder;
-        [InspectorName("受击目录"), Tooltip("选择存放受击图与受击条件配置的文件夹。新建或复制受击图时默认保存到这里。")] public UnityEditor.DefaultAsset hitReactionFolder;
-        [InspectorName("被动技能目录"), Tooltip("选择存放被动技能图与被动条件配置的文件夹。新建或复制被动技能时默认保存到这里。")] public UnityEditor.DefaultAsset passiveSkillFolder;
+        [InspectorName("受击目录"), Tooltip("选择存放受击图与受击条件配置的逻辑资源文件夹（如 逻辑资源/受击）。新建或复制受击图时默认保存到这里。")] public UnityEditor.DefaultAsset hitReactionFolder;
+        [InspectorName("被动技能目录"), Tooltip("选择存放被动技能图与被动条件配置的逻辑资源文件夹（如 逻辑资源/被动技能）。新建或复制被动技能时默认保存到这里。")] public UnityEditor.DefaultAsset passiveSkillFolder;
         [InspectorName("技能目录"), Tooltip("选择存放技能图的文件夹。技能库从这里及子目录读取技能，新建或复制技能时默认保存到这里。")] public UnityEditor.DefaultAsset skillFolder;
         [InspectorName("旧技能目录"), Tooltip("分批迁移时，技能库同时读取此目录。新建技能仍保存到上面的技能目录。迁完可以清空。")] public UnityEditor.DefaultAsset legacySkillFolder;
         [InspectorName("角色目录"), Tooltip("选择存放角色配置资产的文件夹。工作台按阵营列出这里的角色，供技能归属和试放选择。")] public UnityEditor.DefaultAsset roleFolder;

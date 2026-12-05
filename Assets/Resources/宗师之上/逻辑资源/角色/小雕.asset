@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5bb02b15d92b47378162f23b91f68548, type: 3}
   m_Name: "\u5C0F\u96D5"
   m_EditorClassIdentifier: 
+  hitReactionSlots: []
+  hitTiltBones: []
   camp: 1
   entityUid: EnemyBot01
   defaultForPreview: 1

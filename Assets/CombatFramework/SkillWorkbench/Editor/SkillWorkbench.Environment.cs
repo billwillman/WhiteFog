@@ -61,6 +61,8 @@ namespace SoftKitty
                 if (!profile.contentFolder) profile.contentFolder = AssetDatabase.LoadAssetAtPath<DefaultAsset>(content);
                 string logic = EnsureFolder(content, "逻辑资源");
                 DefaultAsset Folder(string name) => AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(logic, name));
+                if (!profile.hitReactionFolder) profile.hitReactionFolder = Folder("受击");
+                if (!profile.passiveSkillFolder) profile.passiveSkillFolder = Folder("被动技能");
                 if (!profile.skillFolder) profile.skillFolder = Folder("技能");
                 if (!profile.roleFolder) profile.roleFolder = Folder("角色");
                 if (!profile.formulaFolder) profile.formulaFolder = Folder("公式");

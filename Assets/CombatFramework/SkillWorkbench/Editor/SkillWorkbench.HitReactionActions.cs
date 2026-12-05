@@ -185,6 +185,9 @@ namespace SoftKitty
                         menu.AddItem(new GUIContent(value.Replace('/', '／')), value == key, () => EditHitReactionKey(owner, action, value));
                     menu.ShowAsContext();
                 }
+                if (!compact)
+                    SkillFieldHelp.Button("受击 Key",
+                        "填写本次命中向受击者发送的语义受击标识（如 light_hit、heavy_hit）。运行时会在受击者角色的『受击图绑定表』中查找同名 Key 并播放该角色自己的受击图；若受击者未配置该 Key，将不播受击并打印报错。");
             }
         }
 

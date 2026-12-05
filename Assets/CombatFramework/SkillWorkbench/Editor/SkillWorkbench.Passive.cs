@@ -38,8 +38,8 @@ namespace SoftKitty
             }
             string content = GameSkillPaths.PathOf(profile.contentFolder);
             if (GameSkillContentEditor.IsResourcePath(content) && AssetDatabase.IsValidFolder(content) &&
-                GUILayout.Button("在游戏内容根目录创建并绑定「被动技能」目录"))
-                Bind(AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(content, "被动技能")));
+                GUILayout.Button("在逻辑资源目录创建并绑定「被动技能」目录"))
+                Bind(AssetDatabase.LoadAssetAtPath<DefaultAsset>(EnsureFolder(EnsureFolder(content, "逻辑资源"), "被动技能")));
         }
 
 

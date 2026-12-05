@@ -70,9 +70,12 @@ namespace SoftKitty
             bool directStateEntry = skill is HitReactionGraph;
             if (directStateEntry)
             {
-                string layerName = EditorGUILayout.DelayedTextField("Layer", binding.layer ?? "Base Layer");
-                string stateName = EditorGUILayout.DelayedTextField("State Name", binding.state ?? "");
-                float transition = Nonnegative("过渡时间（秒）", binding.transitionSeconds);
+                string layerName = SkillFieldHelp.DelayedTextField("Layer", binding.layer ?? "Base Layer",
+                    "受击者 Animator Controller 中播放该动作所在的层名称（默认 Base Layer）。若受击者模型不存在该层，运行时静默跳过动画。");
+                string stateName = SkillFieldHelp.DelayedTextField("State Name", binding.state ?? "",
+                    "受击者 Animator Controller 中的受击状态名（如 Hit_01；子状态机可填 SubMachine.Hit_01）。也可在下方拖入该怪物的 Controller 后从下拉框直接点选；若目标模型缺少此状态，运行时静默跳过动画。");
+                float transition = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField("过渡时间（秒）", binding.transitionSeconds,
+                    "切入该受击状态时的 CrossFade 融合时长（秒）。填 0 表示立即切入；连击重复进入同一受击状态时会自动从第 0 帧重新起播。"));
                 if (layerName != binding.layer || stateName != binding.state || transition != binding.transitionSeconds)
                     Change(() =>
                     {
