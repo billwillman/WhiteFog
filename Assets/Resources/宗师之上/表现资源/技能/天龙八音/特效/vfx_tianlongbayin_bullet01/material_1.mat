@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &-2485636254018179360
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  version: 7
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: material_1
+  m_Shader: {fileID: 4800000, guid: 5bac77e7d8b35ad44af46494cc055b2c, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseTexNoise:
+        m_Texture: {fileID: 2800000, guid: 670c920a7410dfd4eb33b3ae77da9e44, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: -0.65}
+    - _ColorControlTex1:
+        m_Texture: {fileID: 2800000, guid: 29a4e93526936d6488835c609752c039, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ColorControlTex2:
+        m_Texture: {fileID: 2800000, guid: 29a4e93526936d6488835c609752c039, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DissTex:
+        m_Texture: {fileID: 2800000, guid: 76a3ab5cd4f2c07498a089a5f762669b, type: 3}
+        m_Scale: {x: 1, y: 2}
+        m_Offset: {x: 0.1, y: 0.2}
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 874ba7f8368f053439def058842ee380, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0.02, y: 0}
+    - _Tex1:
+        m_Texture: {fileID: 2800000, guid: f6bfe198ea831c046bca2fbfbe72e4dd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: -0.72}
+    - _Tex2:
+        m_Texture: {fileID: 2800000, guid: f6bfe198ea831c046bca2fbfbe72e4dd, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0.39}
+    m_Ints: []
+    m_Floats:
+    - _AlphaControl: 0
+    - _BaseTexNoiseInt: 0.2
+    - _BendOffset: 0
+    - _BendSize: 0
+    - _ChangeAmount: 1
+    - _Revert: 0
+    - _Spread: 0.5
+    m_Colors:
+    - _BaseColor: {r: 0.103773594, g: 0, b: 0, a: 0.6509804}
+    - _BlendPivotPoint: {r: 0, g: 0, b: 0, a: 0}
+    - _Color1: {r: 11.984314, g: 6.27451, b: 0.4392157, a: 1}
+    - _Color2: {r: 5.992157, g: 3.1159217, b: 0.23968641, a: 1}
+    - _Tex1Color: {r: 5.992157, g: 1.2862746, b: 0.3137255, a: 1}
+    - _Tex2Color: {r: 5.992157, g: 1.2249161, b: 0.23968641, a: 1}
+  m_BuildTextureStacks: []

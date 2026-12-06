@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: f6fa41b0436ea660a3450cc8bc940e42
+  Hash: a0a73d6a1d1d9dbbed901d9010dfe8b6
   overTimeEffects:
   - uid: burn
     name: Burn
@@ -799,6 +799,124 @@ MonoBehaviour:
       value: {fileID: 0}
       fold: 0
     fold: 0
+  - uid: zszs.fonu
+    name: "\u4F5B\u6012"
+    chineseDescription: "\u5929\u4F5B\u964D\u4E16\u589E\u76CA\uFF08\u72EC\u7ACB\u5C42\u9636\u68AF\u6301\u7EED\u65F6\u95F4\u5B9E\u73B0\u6BCF3\u79D2\u5931\u53BB1\u5C42\uFF1B\u707C\u70E7\u4F24\u5BB3\u7387\u63D0\u5347\u4E0E\u5F02\u5E38\u6301\u7EED\u5EF6\u957F\u8BCD\u6761\u6302\u8D77\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/zhuoshao.png"
+    category: Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 6
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 1
+    stackingMode: 1
+    maxLayer: 3
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 6
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 6
+    attributeModifiers: []
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_zhuoshao_lod2.prefab"
+      assetGuid: 4e25067f62780464682033289041b380
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
+  - uid: zszs.huanying
+    name: "\u5E7B\u5F71"
+    chineseDescription: "\u5251\u4E8C\u5341\u4E09\u81EA\u8EAB\u589E\u76CA\u6807\u8BB0\uFF08\u6301\u7EED4\uFF5E6\u79D2\uFF1B\u653B\u901F\u63D0\u5347\u4E0E\u53D7\u4F1A\u5FC3/\u5F02\u5E38\u4F24\u5BB3\u964D\u4F4E\u8BCD\u6761\u6302\u8D77\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/gongji_up.png"
+    category: Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 4
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 4
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 4
+    attributeModifiers: []
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_huixin.prefab"
+      assetGuid: f37f74ca57655864e938d910b0c14d2e
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
+  - uid: zszs.qingcheng
+    name: "\u503E\u57CE"
+    chineseDescription: "\u503E\u57CE\u4E00\u5251\u589E\u76CA\uFF08\u91CA\u653E\u5251\u9601\u6B66\u5B66\u4F7F\u81EA\u8EAB\u4F1A\u5FC3\u7387\u63D0\u534715%\uFF5E30%\uFF0C\u6301\u7EED4\uFF5E6\u79D2\uFF1B\u968F\u653B\u901F\u653E\u5927\u8BCD\u6761\u6302\u8D77\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/huixin_up.png"
+    category: Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 4
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 4
+    - uid: critBonus
+      value: 15
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 4
+    - uid: critBonus
+      type: 0
+      defaultValue: 15
+    attributeModifiers:
+    - attributeUid: crit
+      operation: 0
+      readVariable: 1
+      variableUid: critBonus
+      constantValue: 15
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_huixin.prefab"
+      assetGuid: f37f74ca57655864e938d910b0c14d2e
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
   OverTimeEffectInterval: 1
   SearchText: 
   SearchType: 0
@@ -849,4 +967,10 @@ MonoBehaviour:
       key: zszs.yimu
     - id: 21
       key: zszs.xianjian
+    - id: 22
+      key: zszs.fonu
+    - id: 23
+      key: zszs.huanying
+    - id: 24
+      key: zszs.qingcheng
     uiFold: 0

@@ -864,6 +864,12 @@
             "limit": "原表共 41 级。持有仙剑期间主动释放武学额外造成 120%／130%／140% 攻击伤害（内置冷却 0.1 秒），每次按固定基础概率（60%／55%／50%）损毁 1 把；攻速降低损毁率词条先挂起。",
             "levelAssetGuid": "f060bb0b35f09d34693b58c362bac493",
             "levelAssetPath": "Assets/Resources/宗师之上/逻辑资源/技能/天外飞仙/数值/天外飞仙27110_原表等级.asset"
-        }
+        },
+        {"skillId":27010,"levelTableId":7010,"advance":1,"level":0,"targetCount":3,"cooldownMs":12000,"hasLevelRow":true,"rawRatio":9900.0,"rawFlat":0.0,"name":"天佛降世","timing":"825 ms 主目标佛掌；1276 ms 命中音效；1448 ms 对所选目标结算。","limit":"最多3个目标。","levelAssetGuid":"bfee83b749deb0344bbd7a652a4024d3","levelAssetPath":"Assets/Resources/宗师之上/逻辑资源/技能/天佛降世/数值/天佛降世27010_原表等级.asset"},
+        {"skillId":27100,"levelTableId":7100,"advance":1,"level":0,"targetCount":3,"cooldownMs":12000,"hasLevelRow":true,"rawRatio":9900.0,"rawFlat":0.0,"name":"剑二十三","timing":"1081、1444 ms 两波弧线飞剑，接触各结算50%。","limit":"最多3个目标。","levelAssetGuid":"62138172511a13448b41a1c6ff9f8716","levelAssetPath":"Assets/Resources/宗师之上/逻辑资源/技能/剑二十三/数值/剑二十三27100_原表等级.asset"},
+        {"skillId":27120,"levelTableId":7120,"advance":1,"level":0,"targetCount":3,"cooldownMs":12000,"hasLevelRow":true,"rawRatio":9900.0,"rawFlat":0.0,"name":"一剑隔世","timing":"1275 ms 发射，接触后结算主伤害与两次追加伤害。","limit":"第21级起4个目标。","levelAssetGuid":"f093cdad71bd6f747ac1f0eb8d4880ce","levelAssetPath":"Assets/Resources/宗师之上/逻辑资源/技能/一剑隔世/数值/一剑隔世27120_原表等级.asset"},
+        {"skillId":26060,"levelTableId":6060,"advance":1,"level":0,"targetCount":3,"cooldownMs":11000,"hasLevelRow":true,"rawRatio":5850.0,"rawFlat":0.0,"name":"四象镇天印","timing":"728、950、1197、1469 ms 四印发射，每个有效目标结算一次。","limit":"第11级起4个目标。","levelAssetGuid":"9a76abf45f861e748a25602fad29ab93","levelAssetPath":"Assets/Resources/宗师之上/逻辑资源/技能/四象镇天印/数值/四象镇天印26060_原表等级.asset"},
+        {"skillId":26120,"levelTableId":6120,"advance":1,"level":0,"targetCount":3,"cooldownMs":11000,"hasLevelRow":true,"rawRatio":5850.0,"rawFlat":0.0,"name":"倾城一剑","timing":"1476 ms 发射，接触结算。","limit":"最多3个目标。","levelAssetGuid":"d82ede554dd74fb43885f8d5a0c67b7d","levelAssetPath":"Assets/Resources/宗师之上/逻辑资源/技能/倾城一剑/数值/倾城一剑26120_原表等级.asset"},
+        {"skillId":27040,"levelTableId":7040,"advance":1,"level":0,"targetCount":3,"cooldownMs":12000,"hasLevelRow":true,"rawRatio":9900.0,"rawFlat":0.0,"name":"天龙八音","timing":"360、961 ms 音波；961 ms 载体发射，主目标灼烧时扩散。","limit":"最多3个目标。","levelAssetGuid":"09147132cca0515498e5c238bcd3ff09","levelAssetPath":"Assets/Resources/宗师之上/逻辑资源/技能/天龙八音/数值/天龙八音27040_原表等级.asset"}
     ]
 }

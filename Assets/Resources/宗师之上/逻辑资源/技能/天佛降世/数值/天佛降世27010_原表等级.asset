@@ -1,0 +1,835 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: "\u5929\u4F5B\u964D\u4E1627010_\u539F\u8868\u7B49\u7EA7"
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: ratio
+      value: 9.9
+    - key: flat
+      value: 0
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27010
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 2
+    fields:
+    - key: ratio
+      value: 9.9
+    - key: flat
+      value: 23040
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27010
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 3
+    fields:
+    - key: ratio
+      value: 9.9
+    - key: flat
+      value: 46080
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27010
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 4
+    fields:
+    - key: ratio
+      value: 9.9
+    - key: flat
+      value: 69120
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27010
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 5
+    fields:
+    - key: ratio
+      value: 9.9
+    - key: flat
+      value: 92160
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27010
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 6
+    fields:
+    - key: ratio
+      value: 10.395
+    - key: flat
+      value: 115200
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 5
+    - key: source.skillId
+      value: 27011
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 7
+    fields:
+    - key: ratio
+      value: 10.395
+    - key: flat
+      value: 138240
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27011
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 8
+    fields:
+    - key: ratio
+      value: 10.395
+    - key: flat
+      value: 161280
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27011
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 9
+    fields:
+    - key: ratio
+      value: 10.395
+    - key: flat
+      value: 184320
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27011
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 10
+    fields:
+    - key: ratio
+      value: 10.395
+    - key: flat
+      value: 207360
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27011
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.2
+  - level: 11
+    fields:
+    - key: ratio
+      value: 10.89
+    - key: flat
+      value: 230400
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 12
+    fields:
+    - key: ratio
+      value: 10.89
+    - key: flat
+      value: 253440
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 13
+    fields:
+    - key: ratio
+      value: 10.89
+    - key: flat
+      value: 276480
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 14
+    fields:
+    - key: ratio
+      value: 10.89
+    - key: flat
+      value: 299520
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 15
+    fields:
+    - key: ratio
+      value: 10.89
+    - key: flat
+      value: 322560
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 16
+    fields:
+    - key: ratio
+      value: 11.385
+    - key: flat
+      value: 345600
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 17
+    fields:
+    - key: ratio
+      value: 11.385
+    - key: flat
+      value: 368640
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 18
+    fields:
+    - key: ratio
+      value: 11.385
+    - key: flat
+      value: 391680
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 19
+    fields:
+    - key: ratio
+      value: 11.385
+    - key: flat
+      value: 414720
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 20
+    fields:
+    - key: ratio
+      value: 11.385
+    - key: flat
+      value: 437760
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27012
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.25
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 21
+    fields:
+    - key: ratio
+      value: 11.88
+    - key: flat
+      value: 460800
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 22
+    fields:
+    - key: ratio
+      value: 11.88
+    - key: flat
+      value: 483840
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 23
+    fields:
+    - key: ratio
+      value: 11.88
+    - key: flat
+      value: 506880
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 24
+    fields:
+    - key: ratio
+      value: 11.88
+    - key: flat
+      value: 529920
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 25
+    fields:
+    - key: ratio
+      value: 11.88
+    - key: flat
+      value: 552960
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 26
+    fields:
+    - key: ratio
+      value: 12.375
+    - key: flat
+      value: 576000
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 27
+    fields:
+    - key: ratio
+      value: 12.375
+    - key: flat
+      value: 599040
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 28
+    fields:
+    - key: ratio
+      value: 12.375
+    - key: flat
+      value: 622080
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 29
+    fields:
+    - key: ratio
+      value: 12.375
+    - key: flat
+      value: 645120
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 30
+    fields:
+    - key: ratio
+      value: 12.375
+    - key: flat
+      value: 668160
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27013
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.25
+  - level: 31
+    fields:
+    - key: ratio
+      value: 12.87
+    - key: flat
+      value: 691200
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 32
+    fields:
+    - key: ratio
+      value: 12.87
+    - key: flat
+      value: 714240
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 33
+    fields:
+    - key: ratio
+      value: 12.87
+    - key: flat
+      value: 737280
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 34
+    fields:
+    - key: ratio
+      value: 12.87
+    - key: flat
+      value: 760320
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 35
+    fields:
+    - key: ratio
+      value: 12.87
+    - key: flat
+      value: 783360
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 36
+    fields:
+    - key: ratio
+      value: 13.365
+    - key: flat
+      value: 806400
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 37
+    fields:
+    - key: ratio
+      value: 13.365
+    - key: flat
+      value: 829440
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 38
+    fields:
+    - key: ratio
+      value: 13.365
+    - key: flat
+      value: 852480
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 39
+    fields:
+    - key: ratio
+      value: 13.365
+    - key: flat
+      value: 875520
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 40
+    fields:
+    - key: ratio
+      value: 13.365
+    - key: flat
+      value: 898560
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27014
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 2
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3
+  - level: 41
+    fields:
+    - key: ratio
+      value: 13.86
+    - key: flat
+      value: 921600
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27015
+    - key: source.tableId
+      value: 7010
+    - key: fonuStacks
+      value: 3
+    - key: burnDmgBonus
+      value: 0.3
+    - key: abnormalDurBonus
+      value: 0.3

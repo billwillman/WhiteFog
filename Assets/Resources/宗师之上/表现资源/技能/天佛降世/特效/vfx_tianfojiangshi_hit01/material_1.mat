@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: material_1
+  m_Shader: {fileID: 4800000, guid: 2ddc51bdc463420197b2e00864c193c4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BaseMap:
+        m_Texture: {fileID: 2800000, guid: 743fc87b203182447a69ebb58f8471a9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DissolveTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _ReflectMatCapTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AddRimLightControl: 0
+    - _AddRimLightThesHold: -0.05
+    - _AlpahClip: 0
+    - _Alpahtest: 0
+    - _Alpha: 0.346
+    - _AlphaAdjust: 1
+    - _AlphaRange: -1.2
+    - _AlphaReverseDir: 0
+    - _AlphaScale: 3.95
+    - _CelShade: 0
+    - _CelShadeMidPoint: 0
+    - _CelShadeSmoothness: 0
+    - _Cull: 2
+    - _CullMode: 2
+    - _DepthBias: 0
+    - _DissolveAmount: -0.1
+    - _DissolveEdge: 0.05
+    - _DissolveFlow: 1
+    - _DissolveSpread: 0.2
+    - _DstBlend: 0
+    - _EnableDissolve: 0
+    - _IsAddRimLight: 0
+    - _ObjectScale: 2
+    - _OutlineColorLerp: 0.6
+    - _ReflecIntensity: 5
+    - _ReflecPower: 3
+    - _RenderMode: 1
+    - _Slope_ScaledBias: 0
+    - _SrcBlend: 1
+    - _StateFalloffAlpha: 0.1
+    - _StateFalloffPow: 2.8
+    - _ZTest: 4
+    - _ZWrite: 1
+    - _group1: 1
+    - _group5: 1
+    - _group7: 1
+    - _normalizeViewNormalXYScale: 50
+    m_Colors:
+    - _AddRimLight: {r: 1, g: 0, b: -1, a: 0}
+    - _AddRimLightColor: {r: 5.992157, g: 2.8235295, b: 0.3764706, a: 1}
+    - _BaseColor: {r: 1, g: 0.612684, b: 0, a: 1}
+    - _DissolveCol: {r: 1, g: 1, b: 0.6, a: 1}
+    - _OutlineColor: {r: 0.14150941, g: 0.08217632, b: 0.016909916, a: 1}
+    - _ReflecCol: {r: 0, g: 0, b: 0, a: 1}
+    - _SFCol: {r: 0, g: 0, b: 0, a: 1}
+    - _SLCol: {r: 0, g: 0, b: 0, a: 1}
+    - _StateFalloffColor: {r: 422.07227, g: 117.6267, b: 0, a: 1}
+  m_BuildTextureStacks: []
+--- !u!114 &330856281510462218
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  version: 7
