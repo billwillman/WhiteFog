@@ -47,9 +47,8 @@ Shader "WhiteFog/Original Path Flow"
             struct appdata
             {
                 float4 vertex : POSITION;
-                float2 uv0 : TEXCOORD0;
-                float2 uv1 : TEXCOORD1;
-                float2 uv2 : TEXCOORD2;
+                float4 uv01 : TEXCOORD0;
+                float2 uv2 : TEXCOORD1;
             };
 
             struct v2f
@@ -69,9 +68,9 @@ Shader "WhiteFog/Original Path Flow"
                 float bendY = (bendDist * bendDist) * (-_BendSize) * 0.001;
                 float3 bentObj = v.vertex.xyz + unity_WorldToObject._m01_m11_m21 * bendY;
                 o.pos = UnityObjectToClipPos(float4(bentObj, 1.0));
-                float2 u1 = (abs(v.uv1.x) + abs(v.uv1.y)) > 1e-6 ? v.uv1 : v.uv0;
-                float2 u2 = (abs(v.uv2.x) + abs(v.uv2.y)) > 1e-6 ? v.uv2 : v.uv0;
-                o.uv01 = float4(v.uv0, u1);
+                float2 u1 = (abs(v.uv01.z) + abs(v.uv01.w)) > 1e-6 ? v.uv01.zw : v.uv01.xy;
+                float2 u2 = (abs(v.uv2.x) + abs(v.uv2.y)) > 1e-6 ? v.uv2 : v.uv01.xy;
+                o.uv01 = float4(v.uv01.xy, u1);
                 o.uv23 = float4(u2, 0.0, 0.0);
                 return o;
             }

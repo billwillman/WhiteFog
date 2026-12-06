@@ -335,6 +335,139 @@ MonoBehaviour:
     - kungfu.active
     - quality.gold
     - school.shaolin
+  - graph: {fileID: 11400000, guid: 72b7ab1ceb38d064c87b26c027e98dca, type: 2}
+    sourceId: 25030
+    baseSeconds: 10
+    tags:
+    - kungfu.active
+    - quality.orange
+    - school.shaolin
+  - graph: {fileID: 11400000, guid: 873227cde237b044ab99f6d57a1b068c, type: 2}
+    sourceId: 25050
+    baseSeconds: 10
+    tags:
+    - kungfu.active
+    - quality.orange
+    - school.wudang
+  - graph: {fileID: 11400000, guid: 7621f132b61764341a983a18dbe5a9a2, type: 2}
+    sourceId: 25060
+    baseSeconds: 10
+    tags:
+    - kungfu.active
+    - quality.orange
+    - school.wudang
+  - graph: {fileID: 11400000, guid: cde5842975f5fcc499b408de781937f7, type: 2}
+    sourceId: 25070
+    baseSeconds: 10
+    tags:
+    - kungfu.active
+    - quality.orange
+    - school.wudang
+  - graph: {fileID: 11400000, guid: a94155a71c0417b47988f907497a5fb8, type: 2}
+    sourceId: 25080
+    baseSeconds: 10
+    tags:
+    - kungfu.active
+    - quality.orange
+    - school.wudang
+  - graph: {fileID: 11400000, guid: 22ed3d4a1486fd744a35a719cb7ee735, type: 2}
+    sourceId: 26020
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.shaolin
+  - graph: {fileID: 11400000, guid: 407f27245afeaff46b72180e382c9375, type: 2}
+    sourceId: 26030
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.shaolin
+  - graph: {fileID: 11400000, guid: afedf50cd348fce4f8bfbd2c2fcac21b, type: 2}
+    sourceId: 26050
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.wudang
+  - graph: {fileID: 11400000, guid: 05afafd83dc3f5d449ddd3255dcd4e10, type: 2}
+    sourceId: 26070
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.wudang
+  - graph: {fileID: 11400000, guid: 517fb59ddb8a3284cb57d34d8bbcfc1e, type: 2}
+    sourceId: 26090
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.jian
+  - graph: {fileID: 11400000, guid: ede42171a3d6d934ea19e21da8f70eff, type: 2}
+    sourceId: 26160
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.xiaoyao
+  - graph: {fileID: 11400000, guid: 628ad84df406af84397f47885fb0c49b, type: 2}
+    sourceId: 27030
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.shaolin
+  - graph: {fileID: 11400000, guid: 8fe6d02fc9290fb49bfcced00606a06d, type: 2}
+    sourceId: 27050
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.wudang
+  - graph: {fileID: 11400000, guid: 803d6814ce3b19449bc92740802a1210, type: 2}
+    sourceId: 27060
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.wudang
+  - graph: {fileID: 11400000, guid: e76cdfe2190269c44a3426d4298cc7f8, type: 2}
+    sourceId: 27070
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.wudang
+  - graph: {fileID: 11400000, guid: b99550a84363d8542955734ac7b258a5, type: 2}
+    sourceId: 27080
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.wudang
+  - graph: {fileID: 11400000, guid: 54bb67896c22e984094f6415e27a3fe6, type: 2}
+    sourceId: 27160
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.xiaoyao
+  - graph: {fileID: 11400000, guid: 52b10109eff39684eac414aae82a5b83, type: 2}
+    sourceId: 28020
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.dengxian
+  - graph: {fileID: 11400000, guid: 3145e0e705036c8469a769edaf2afa07, type: 2}
+    sourceId: 27130
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.xiaoyao
   eventRules:
   - emitterGraph: {fileID: 0}
     emitterSourceId: 24120

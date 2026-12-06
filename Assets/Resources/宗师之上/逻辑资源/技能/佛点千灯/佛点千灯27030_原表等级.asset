@@ -1,0 +1,1163 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: "\u4F5B\u70B9\u5343\u706F27030_\u539F\u8868\u7B49\u7EA7"
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: ratio
+      value: 11
+    - key: flat
+      value: 0
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27030
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0
+  - level: 2
+    fields:
+    - key: ratio
+      value: 11
+    - key: flat
+      value: 25600
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27030
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0
+  - level: 3
+    fields:
+    - key: ratio
+      value: 11
+    - key: flat
+      value: 51200
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27030
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0
+  - level: 4
+    fields:
+    - key: ratio
+      value: 11
+    - key: flat
+      value: 76800
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27030
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0
+  - level: 5
+    fields:
+    - key: ratio
+      value: 11
+    - key: flat
+      value: 102400
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27030
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0
+  - level: 6
+    fields:
+    - key: ratio
+      value: 11.55
+    - key: flat
+      value: 128000
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 5
+    - key: source.skillId
+      value: 27031
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 7
+    fields:
+    - key: ratio
+      value: 11.55
+    - key: flat
+      value: 153600
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27031
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 8
+    fields:
+    - key: ratio
+      value: 11.55
+    - key: flat
+      value: 179200
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27031
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 9
+    fields:
+    - key: ratio
+      value: 11.55
+    - key: flat
+      value: 204800
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27031
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 10
+    fields:
+    - key: ratio
+      value: 11.55
+    - key: flat
+      value: 230400
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27031
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.2
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 11
+    fields:
+    - key: ratio
+      value: 12.1
+    - key: flat
+      value: 256000
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 12
+    fields:
+    - key: ratio
+      value: 12.1
+    - key: flat
+      value: 281600
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 13
+    fields:
+    - key: ratio
+      value: 12.1
+    - key: flat
+      value: 307200
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 14
+    fields:
+    - key: ratio
+      value: 12.1
+    - key: flat
+      value: 332800
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 15
+    fields:
+    - key: ratio
+      value: 12.1
+    - key: flat
+      value: 358400
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 16
+    fields:
+    - key: ratio
+      value: 12.65
+    - key: flat
+      value: 384000
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 17
+    fields:
+    - key: ratio
+      value: 12.65
+    - key: flat
+      value: 409600
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 18
+    fields:
+    - key: ratio
+      value: 12.65
+    - key: flat
+      value: 435200
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 19
+    fields:
+    - key: ratio
+      value: 12.65
+    - key: flat
+      value: 460800
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 20
+    fields:
+    - key: ratio
+      value: 12.65
+    - key: flat
+      value: 486400
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27032
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.1
+  - level: 21
+    fields:
+    - key: ratio
+      value: 13.2
+    - key: flat
+      value: 512000
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 22
+    fields:
+    - key: ratio
+      value: 13.2
+    - key: flat
+      value: 537600
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 23
+    fields:
+    - key: ratio
+      value: 13.2
+    - key: flat
+      value: 563200
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 24
+    fields:
+    - key: ratio
+      value: 13.2
+    - key: flat
+      value: 588800
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 25
+    fields:
+    - key: ratio
+      value: 13.2
+    - key: flat
+      value: 614400
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 26
+    fields:
+    - key: ratio
+      value: 13.75
+    - key: flat
+      value: 640000
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 27
+    fields:
+    - key: ratio
+      value: 13.75
+    - key: flat
+      value: 665600
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 28
+    fields:
+    - key: ratio
+      value: 13.75
+    - key: flat
+      value: 691200
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 29
+    fields:
+    - key: ratio
+      value: 13.75
+    - key: flat
+      value: 716800
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 30
+    fields:
+    - key: ratio
+      value: 13.75
+    - key: flat
+      value: 742400
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27033
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.3
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 31
+    fields:
+    - key: ratio
+      value: 14.3
+    - key: flat
+      value: 768000
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 32
+    fields:
+    - key: ratio
+      value: 14.3
+    - key: flat
+      value: 793600
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 33
+    fields:
+    - key: ratio
+      value: 14.3
+    - key: flat
+      value: 819200
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 34
+    fields:
+    - key: ratio
+      value: 14.3
+    - key: flat
+      value: 844800
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 35
+    fields:
+    - key: ratio
+      value: 14.3
+    - key: flat
+      value: 870400
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 36
+    fields:
+    - key: ratio
+      value: 14.85
+    - key: flat
+      value: 896000
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 37
+    fields:
+    - key: ratio
+      value: 14.85
+    - key: flat
+      value: 921600
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 38
+    fields:
+    - key: ratio
+      value: 14.85
+    - key: flat
+      value: 947200
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 39
+    fields:
+    - key: ratio
+      value: 14.85
+    - key: flat
+      value: 972800
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 40
+    fields:
+    - key: ratio
+      value: 14.85
+    - key: flat
+      value: 998400
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 27034
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 2
+    - key: burnDmgBonus
+      value: 0.2
+  - level: 41
+    fields:
+    - key: ratio
+      value: 15.4
+    - key: flat
+      value: 1024000
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 27035
+    - key: source.tableId
+      value: 7030
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: foyanStacks
+      value: 2
+    - key: foyanRatio
+      value: 1.4
+    - key: foyanCritDelta
+      value: -5
+    - key: foyanDuration
+      value: 3
+    - key: burnDmgBonus
+      value: 0.2

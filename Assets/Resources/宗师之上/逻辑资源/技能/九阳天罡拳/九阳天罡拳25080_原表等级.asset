@@ -1,0 +1,639 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: "\u4E5D\u9633\u5929\u7F61\u62F325080_\u539F\u8868\u7B49\u7EA7"
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: ratio
+      value: 4.95
+    - key: flat
+      value: 0
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 25080
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 12
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 2
+    fields:
+    - key: ratio
+      value: 4.95
+    - key: flat
+      value: 1760
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 25080
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 12
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 3
+    fields:
+    - key: ratio
+      value: 4.95
+    - key: flat
+      value: 3520
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 25080
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 12
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 4
+    fields:
+    - key: ratio
+      value: 4.95
+    - key: flat
+      value: 5280
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 25080
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 12
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 5
+    fields:
+    - key: ratio
+      value: 4.95
+    - key: flat
+      value: 7040
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 25080
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 12
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 6
+    fields:
+    - key: ratio
+      value: 5.1975
+    - key: flat
+      value: 8800
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 5
+    - key: source.skillId
+      value: 25081
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 7
+    fields:
+    - key: ratio
+      value: 5.1975
+    - key: flat
+      value: 10560
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 25081
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 8
+    fields:
+    - key: ratio
+      value: 5.1975
+    - key: flat
+      value: 12320
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 25081
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 9
+    fields:
+    - key: ratio
+      value: 5.1975
+    - key: flat
+      value: 14080
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 25081
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 10
+    fields:
+    - key: ratio
+      value: 5.1975
+    - key: flat
+      value: 15840
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 25081
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 3
+    - key: refreshChance
+      value: 0.35
+  - level: 11
+    fields:
+    - key: ratio
+      value: 5.445
+    - key: flat
+      value: 17600
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 25082
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 12
+    fields:
+    - key: ratio
+      value: 5.445
+    - key: flat
+      value: 19360
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 25082
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 13
+    fields:
+    - key: ratio
+      value: 5.445
+    - key: flat
+      value: 21120
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 25082
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 14
+    fields:
+    - key: ratio
+      value: 5.445
+    - key: flat
+      value: 22880
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 25082
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 15
+    fields:
+    - key: ratio
+      value: 5.445
+    - key: flat
+      value: 24640
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 25082
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 15
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 16
+    fields:
+    - key: ratio
+      value: 5.6925
+    - key: flat
+      value: 26400
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 25083
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 17
+    fields:
+    - key: ratio
+      value: 5.6925
+    - key: flat
+      value: 28160
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 25083
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 18
+    fields:
+    - key: ratio
+      value: 5.6925
+    - key: flat
+      value: 29920
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 25083
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 19
+    fields:
+    - key: ratio
+      value: 5.6925
+    - key: flat
+      value: 31680
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 25083
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 20
+    fields:
+    - key: ratio
+      value: 5.6925
+    - key: flat
+      value: 33440
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 25083
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.35
+  - level: 21
+    fields:
+    - key: ratio
+      value: 5.94
+    - key: flat
+      value: 35200
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 25084
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.5
+  - level: 22
+    fields:
+    - key: ratio
+      value: 5.94
+    - key: flat
+      value: 36960
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 25084
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.5
+  - level: 23
+    fields:
+    - key: ratio
+      value: 5.94
+    - key: flat
+      value: 38720
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 25084
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.5
+  - level: 24
+    fields:
+    - key: ratio
+      value: 5.94
+    - key: flat
+      value: 40480
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 25084
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.5
+  - level: 25
+    fields:
+    - key: ratio
+      value: 5.94
+    - key: flat
+      value: 42240
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 25084
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 17
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.5
+  - level: 26
+    fields:
+    - key: ratio
+      value: 6.1875
+    - key: flat
+      value: 44000
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 25085
+    - key: source.tableId
+      value: 5080
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+    - key: resistBonus
+      value: 20
+    - key: buffDuration
+      value: 4
+    - key: refreshChance
+      value: 0.5

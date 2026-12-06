@@ -1,0 +1,197 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: material_1
+  m_Shader: {fileID: 4800000, guid: 2140a2e8b7ee4de4f85e721b8cd36782, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _USE_COLORCONTROL
+  - _USE_CUTOUT
+  - _USE_CUTOUT_DETAILTEX
+  m_InvalidKeywords:
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - _USE_CUTOUT_TEX
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: 3000
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _ColorControlTex:
+        m_Texture: {fileID: 2800000, guid: e7a9ebf942dc2c545acd484cca2897fe, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DetailTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DissolveTex:
+        m_Texture: {fileID: 2800000, guid: 22c8afe8c7d3b1642b56fe758e67052f, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _DissolveTexDetail:
+        m_Texture: {fileID: 2800000, guid: 6d02ff2df8b2a7846bcadaefbf2bf32a, type: 3}
+        m_Scale: {x: 1, y: 2}
+        m_Offset: {x: 0, y: 0}
+    - _DistortTexture:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _FlowMapTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Mask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _Texture:
+        m_Texture: {fileID: 2800000, guid: 986a849013ea0b74f803a9bd7d62ea77, type: 3}
+        m_Scale: {x: 1.2, y: 0.7}
+        m_Offset: {x: 0, y: 0.16}
+    - _VertexAnimMask:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VertexAnimTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _VertexAnimTexB:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AlphaAdjust: 1
+    - _AlphaClip: 0
+    - _Brightness: 1
+    - _ColorControlPolar: 0
+    - _ColorControlTexIndependentTiling: 0
+    - _ColorControlTexUscroll: 0
+    - _ColorControlTexVscroll: 0
+    - _Contrast: 1
+    - _DetailAddorMultiply: 0
+    - _DetailAlphaIgnore: 0
+    - _DetailChoiceRGB: 0
+    - _DetailPolar: 0
+    - _DetailTexAngle: 0
+    - _DetailTexRotSpeed: 0
+    - _DetailTexSpeed_U: 0
+    - _DetailTexSpeed_V: 0
+    - _DetailTexStrength: 1
+    - _DifferentFaceColor: 0
+    - _DissipateDetailPolar: 0
+    - _DissipatePolar: 0
+    - _DissipateSoftCutout: 0
+    - _DissloveTexRotSpeed: 0
+    - _Dissolve: 0.1
+    - _DissolveEdageWidth: 0.02
+    - _DissolveTailControl: 0
+    - _DissolveTexAngle: 0
+    - _DissolveTexDetailRotSpeed: 0
+    - _DissolveTexDetailUscroll: -2
+    - _DissolveTexDetailVscroll: 0
+    - _DissolveTexLerp: 0.564
+    - _DissolveTexUscroll: 0
+    - _DissolveTexVscroll: 0
+    - _DistForceU: 0.2
+    - _DistForceV: 0
+    - _DistTime: 1
+    - _DistTime1: 0
+    - _DistortParticleSystemControl: 0
+    - _DistortPolar: 0
+    - _FlowDeadZone: 0.05
+    - _FlowMapDistForceU: 0
+    - _FlowMapDistForceV: 0
+    - _FlowMapDistSpeedX: 0
+    - _FlowMapDistSpeedY: 0
+    - _FlowMapRate: 1
+    - _FlowMapSpeed: 1
+    - _FlowMapStrength: 0.5
+    - _FxCullMode: 0
+    - _FxDstBlend: 10
+    - _FxSrcBlend: 5
+    - _Gradian: 0
+    - _GradianPow: 1
+    - _Hue: 0
+    - _IgnoreShadow: 1
+    - _MainTexAngle: 0.25
+    - _MainTexAngleSpeed: 0
+    - _MainTexStrength: 1
+    - _MaskParticleSystemControl: 0
+    - _MaskPolar: 0
+    - _MaskTexAngle: 0
+    - _MaskU: 0
+    - _MaskV: 0
+    - _ParticleControl: 1
+    - _RimLightAlpha: 1
+    - _RimLightCenterAlpha: 1
+    - _RimLightIntensity: 1
+    - _RimLightPower: 1
+    - _Saturation: 1
+    - _SequenceColCount: 1
+    - _SequenceRowCount: 1
+    - _SequenceSpeed: 1
+    - _Stencil: 1
+    - _StencilComp: 8
+    - _StencilOp: 0
+    - _UVParticleControl: 1
+    - _U_Mirror: 0
+    - _Uscroll: 0
+    - _UsePolar: 0
+    - _UseTODColor: 0
+    - _V_Mirror: 0
+    - _VertexAnimLerp: 0
+    - _VertexAnimParticleSystemControl: 0
+    - _VertexAnimStrength: 0.5
+    - _VertexAnimStrengthB: 0.5
+    - _ViewStrength: 1
+    - _Vscroll: 0
+    - _ZTest: 4
+    - _ZWrite: 0
+    m_Colors:
+    - _BackColor: {r: 1, g: 1, b: 1, a: 1}
+    - _BackColor1: {r: 1, g: 1, b: 1, a: 1}
+    - _Color: {r: 0.16970538, g: 1.6854923, b: 5.6568513, a: 1}
+    - _Color1: {r: 23.968628, g: 12.047059, b: 0.5019608, a: 1}
+    - _DistRGBA: {r: 0.2, g: 0.2, b: 0, a: 0}
+    - _EdageColor: {r: 0.012904933, g: 0.026632419, b: 0.14150941, a: 1}
+    - _MaskRGBA: {r: 0, g: 0, b: 0, a: 1}
+    - _MaskSpeed: {r: 0, g: 0, b: 0, a: 0}
+    - _MaskTilingOffset: {r: 1, g: 1, b: 0, a: 0}
+    - _RimLightColor: {r: 1, g: 1, b: 0, a: 1}
+    - _VertexAnimSpeed: {r: 0, g: 0, b: 0, a: 0}
+    - _VertexAnimSpeedB: {r: 0, g: 0, b: 0, a: 0}
+  m_BuildTextureStacks: []
+--- !u!114 &8807822990200505498
+MonoBehaviour:
+  m_ObjectHideFlags: 11
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0353a89b1f911e48b9e16bdc9f2e058, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  version: 7

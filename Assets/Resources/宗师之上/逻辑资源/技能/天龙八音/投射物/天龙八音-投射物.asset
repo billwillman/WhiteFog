@@ -36,8 +36,8 @@ MonoBehaviour:
     hitRelation: 0
     hitTagConditions: []
     prefabBinding:
-      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5929\u9F99\u516B\u97F3/\u7279\u6548/vfx_tianlongbayin_bullet03.prefab"
-      guid: 6e8b9d152f7dde545bc9464d1fcacb0a
+      path: ""
+      guid: ""
     trailBinding:
       path: 
       guid: 
