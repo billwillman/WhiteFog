@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: 04a6b1ae0f1fe0c4d6621058a0b1a84b
+  Hash: f6fa41b0436ea660a3450cc8bc940e42
   overTimeEffects:
   - uid: burn
     name: Burn
@@ -535,6 +535,270 @@ MonoBehaviour:
       value: {fileID: 0}
       fold: 0
     fold: 0
+  - uid: zszs.zhongji
+    name: "\u91CD\u51FB"
+    chineseDescription: "\u6B66\u5F53\u91CD\u51FB\u6807\u8BB0\uFF08\u6301\u7EED\u671F\u95F4\u89E6\u53D1\u6B66\u5B66\u91CD\u51FB\u52A0\u6210\u6216\u56DE\u8840\u7FFB\u500D\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/gongji_up.png"
+    category: Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 4
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 0
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 4
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 4
+    attributeModifiers: []
+    mCustomField: []
+    fold: 0
+  - uid: zszs.rulai
+    name: "\u5982\u6765"
+    chineseDescription: "\u5343\u624B\u5982\u6765\u638C\u589E\u76CA\uFF08\u6301\u7EED\u671F\u95F4\u81EA\u8EAB\u4F1A\u5FC3\u7387\u63D0\u5347\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/huixin_up.png"
+    category: Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 4
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 4
+    - uid: critBonus
+      value: 20
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 4
+    - uid: critBonus
+      type: 0
+      defaultValue: 20
+    attributeModifiers:
+    - attributeUid: crit
+      operation: 0
+      readVariable: 1
+      variableUid: critBonus
+      constantValue: 20
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_huixin.prefab"
+      assetGuid: f37f74ca57655864e938d910b0c14d2e
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
+  - uid: zszs.foyan
+    name: "\u4F5B\u7131"
+    chineseDescription: "\u4F5B\u7131\u707C\u70E7\uFF08\u6BCF\u5C42\u72EC\u7ACB\u8BA1\u65F6\u4E0E\u5FEB\u7167\uFF0C\u6BCF\u79D2\u9020\u6210\u707C\u70E7\u4F24\u5BB3\u5E76\u964D\u4F4E\u76EE\u6807\u4F1A\u5FC3\u7387\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/zhuoshao.png"
+    category: DoT
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 2
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 1
+    stackingMode: 1
+    maxLayer: 99
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: e69887c07c769d143a6f5806c7bc3829, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 2
+    - uid: burnRatio
+      value: 1.2
+    - uid: critDelta
+      value: -5
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 2
+    - uid: burnRatio
+      type: 0
+      defaultValue: 1.2
+    - uid: critDelta
+      type: 0
+      defaultValue: -5
+    attributeModifiers:
+    - attributeUid: crit
+      operation: 0
+      readVariable: 1
+      variableUid: critDelta
+      constantValue: -5
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_zhuoshao_lod2.prefab"
+      assetGuid: 4e25067f62780464682033289041b380
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
+  - uid: zszs.baoyu.poison
+    name: "\u4E2D\u6BD2"
+    chineseDescription: "\u66B4\u96E8\u68A8\u82B1\u9488\u4E2D\u6BD2\uFF08\u72EC\u7ACB\u5C42\u9636\u68AF\u6301\u7EED\u65F6\u95F4\u5B9E\u73B0\u6BCF2\u79D2\u5931\u53BB1\u5C42\uFF0C\u5168\u90E8\u7ED3\u675F\u65F6\u89E6\u53D1\u6BD2\u53D1\u4F24\u5BB3\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/zhongdu.png"
+    category: DoT
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 6
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 1
+    stackingMode: 1
+    maxLayer: 99
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: e69887c07c769d143a6f5806c7bc3829, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 6
+    - uid: burnRatio
+      value: 0.4
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 6
+    - uid: burnRatio
+      type: 0
+      defaultValue: 0.4
+    attributeModifiers: []
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_zhongdu.prefab"
+      assetGuid: 2ae55870c26e1d0488f4b476df0bf431
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
+  - uid: zszs.dugu
+    name: "\u72EC\u5B64\u7834\u52BF"
+    chineseDescription: "\u72EC\u5B64\u4E5D\u5251\u53D7\u51FB\u51CF\u76CA\u6807\u8BB0\uFF08\u5F02\u5E38\u4F24\u5BB3/\u4F1A\u5FC3\u4F24\u5BB3/\u653B\u901F\u964D\u4F4E\u8BCD\u6761\u6302\u8D77\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/fangyu_down.png"
+    category: Debuff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 4
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 4
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 4
+    attributeModifiers: []
+    mCustomField: []
+    fold: 0
+  - uid: zszs.yimu
+    name: "\u4E59\u6728\u96F7\u7F61"
+    chineseDescription: "\u4E59\u6728\u751F\u96F7\u8BC0\u81EA\u8EAB\u589E\u76CA\u6807\u8BB0\uFF08\u975E\u767B\u4ED9\u6B66\u5B66\u7CFB\u6570\u63D0\u5347\u4E0E\u88AB\u62DB\u67B6\u7387\u964D\u4F4E\u8BCD\u6761\u6302\u8D77\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/gongji_up.png"
+    category: Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 4
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 4
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 4
+    attributeModifiers: []
+    mCustomField: []
+    fold: 0
+  - uid: zszs.xianjian
+    name: "\u4ED9\u5251"
+    chineseDescription: "\u5929\u5916\u98DE\u4ED9\u53EC\u5524\u7684\u4ED9\u5251\uFF08\u4E3B\u52A8\u51FA\u62DB\u65F6\u89E6\u53D1\u4ED9\u5251\u8FFD\u51FB\u5E76\u6309\u6982\u7387\u635F\u6BC11\u628A\uFF09"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/gongji_up.png"
+    category: Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 8
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 1
+    stackingMode: 0
+    maxLayer: 3
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 11400000, guid: 259f34809674f664ca81d738c2a5b553, type: 2}
+    DynamicVariables:
+    - uid: duration
+      value: 8
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 8
+    attributeModifiers: []
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/vfx_cha_buff_huixin.prefab"
+      assetGuid: f37f74ca57655864e938d910b0c14d2e
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
   OverTimeEffectInterval: 1
   SearchText: 
   SearchType: 0
@@ -571,4 +835,18 @@ MonoBehaviour:
       key: zszs.tiangang
     - id: 14
       key: zszs.poison
+    - id: 15
+      key: zszs.zhongji
+    - id: 16
+      key: zszs.rulai
+    - id: 17
+      key: zszs.foyan
+    - id: 18
+      key: zszs.baoyu.poison
+    - id: 19
+      key: zszs.dugu
+    - id: 20
+      key: zszs.yimu
+    - id: 21
+      key: zszs.xianjian
     uiFold: 0

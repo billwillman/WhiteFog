@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fead20ef971451f9156121c8580af59, type: 3}
+  m_Name: "\u4E59\u6728\u751F\u96F7\u8BC0-\u7B2C5\u96F7"
+  m_EditorClassIdentifier: 
+  settings:
+    launchDirection: 0
+    maxDistance: 15
+    pierce: 0
+    repeatHits: 0
+    maxHitActors: 3
+    hitsPerActor: 2
+    repeatInterval: 0.5
+    trajectory: 0
+    progressMode: 0
+    flightSeconds: 0.5
+    sineAmplitude: {x: 0, y: 1, z: 0}
+    sineHalfWaves: 1
+    pathPoints: []
+    hitRecipients: 0
+    hitTags: []
+    hitTagMode: 0
+    hitRelation: 0
+    hitTagConditions: []
+    prefabBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u4E59\u6728\u751F\u96F7\u8BC0/\u7279\u6548/vfx_yimushengleijue_bullet04.prefab"
+      guid: 76036f5f7d74a9f4eb3a84d2859f5f4b
+    trailBinding:
+      path: 
+      guid: 
+    impactBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u4E59\u6728\u751F\u96F7\u8BC0/\u7279\u6548/vfx_yimushengleijue_hit01.prefab"
+      guid: 7128bbe3fdfe15049aabdd47f302d7ca
+    launchBone: root
+    targetBone: vfx_p_hit
+    launchOffset: {x: 2.2, y: 1, z: 0.5}
+    impactOffset: {x: 0, y: 0, z: 0}
+    path: 1
+    speed: 25
+    acceleration: 20
+    trailSeconds: 0
+    impactScale: 1
+    impactDuration: 1
+    trackingTimeout: 10
+    hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
+    hitBoxOffset: {x: 0, y: 0, z: 0}
+    hitLayers:
+      serializedVersion: 2
+      m_Bits: 4294967295
+    hitBoxStart: 0
+    hitBoxSeconds: 0

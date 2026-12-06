@@ -230,6 +230,69 @@ MonoBehaviour:
     baseSeconds: 11
     tags:
     - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 26080
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.wudang
+  - graph: {fileID: 0}
+    sourceId: 26040
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.shaolin
+  - graph: {fileID: 0}
+    sourceId: 27020
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.shaolin
+  - graph: {fileID: 0}
+    sourceId: 27140
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.xiaoyao
+  - graph: {fileID: 0}
+    sourceId: 26100
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 28010
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.dengxian
+  - graph: {fileID: 0}
+    sourceId: 26110
+    baseSeconds: 11
+    tags:
+    - kungfu.active
+    - quality.red
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 27090
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.jian
+  - graph: {fileID: 0}
+    sourceId: 27110
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+    - quality.gold
+    - school.jian
   eventRules:
   - emitterGraph: {fileID: 0}
     emitterSourceId: 24120
