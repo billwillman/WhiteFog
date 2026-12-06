@@ -2853,7 +2853,7 @@ MonoBehaviour:
       Handlers: []
     ActiveTriggers: []
   combatRandomId: "\u592A\u4E59\u7384\u7F61\u9635_\u4E09\u624D\u8054\u52A8"
-  libraryCharacter: {fileID: 0}
+  libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   dynamicVariables: []
   previewAsOpponent: 0
   castTargetLimit: 1

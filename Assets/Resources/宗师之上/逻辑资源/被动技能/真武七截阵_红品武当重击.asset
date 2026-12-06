@@ -582,7 +582,7 @@ MonoBehaviour:
     Branchs: []
     ActiveTriggers: []
   combatRandomId: "\u771F\u6B66\u4E03\u622A\u9635_\u7EA2\u54C1\u6B66\u5F53\u91CD\u51FB"
-  libraryCharacter: {fileID: 0}
+  libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   dynamicVariables: []
   previewAsOpponent: 0
   castTargetLimit: 1

@@ -51695,8 +51695,8 @@ MonoBehaviour:
     Groups: []
     Branchs: []
     ActiveTriggers: []
-  combatRandomId: "\u4E5D\u9634\u795E\u722A"
-  libraryCharacter: {fileID: 0}
+  combatRandomId: 25070
+  libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   dynamicVariables: []
   previewAsOpponent: 0
   castTargetLimit: 2
@@ -51719,7 +51719,7 @@ MonoBehaviour:
   projectileBone: 
   impactScale: 1
   impactDuration: 0
-  castSeconds: 0
+  castSeconds: 2.8666666
   sourceId: 25070
   sourceVersion: 1.3.0
   castMotionBinding:
