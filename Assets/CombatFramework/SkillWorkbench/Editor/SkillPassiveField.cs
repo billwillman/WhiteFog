@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
@@ -9,6 +10,8 @@ namespace SoftKitty
 {
     internal static class SkillPassiveField
     {
+        private static readonly Dictionary<Type, bool> hasExtraSkillBindingFields = new Dictionary<Type, bool>();
+
         internal static bool ValidPath(string path) => GameSkillContentEditor.IsResourcePath(path) &&
             SkillResourceAddresses.TryGetFileName(path, out _) && path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) &&
             path.IndexOf("/Editor/", StringComparison.OrdinalIgnoreCase) < 0;
@@ -101,8 +104,52 @@ namespace SoftKitty
             }
         }
 
+        private static bool HasExtraSkillBindingFields(Type graphType)
+        {
+            if (hasExtraSkillBindingFields.TryGetValue(graphType, out bool result)) return result;
+
+            result = ContainsBindingFields(graphType, typeof(GraphObject), new HashSet<Type>());
+            hasExtraSkillBindingFields.Add(graphType, result);
+            return result;
+        }
+
+        private static bool ContainsBindingFields(Type type, Type lastType, HashSet<Type> visited)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            for (; type != null && visited.Add(type); type = type.BaseType)
+            {
+                foreach (var field in type.GetFields(flags))
+                {
+                    if (type == typeof(GraphObject) && field.Name == nameof(GraphObject.RootSet)) continue;
+                    if (field.IsNotSerialized || field.IsInitOnly) continue;
+                    bool managedReference = field.IsDefined(typeof(SerializeReference), false);
+                    if (!field.IsPublic && !managedReference && !field.IsDefined(typeof(SerializeField), false)) continue;
+                    if (managedReference) return true;
+
+                    var fieldType = field.FieldType;
+                    while (fieldType.IsArray || fieldType.IsGenericType && fieldType.GetGenericTypeDefinition() == typeof(List<>))
+                        fieldType = fieldType.IsArray ? fieldType.GetElementType() : fieldType.GetGenericArguments()[0];
+
+                    if (typeof(SkillAssetBinding).IsAssignableFrom(fieldType)) return true;
+                    if (fieldType.IsPrimitive || fieldType.IsEnum || fieldType == typeof(string) ||
+                        typeof(UnityEngine.Object).IsAssignableFrom(fieldType) || !fieldType.IsSerializable) continue;
+
+                    var fieldNamespace = fieldType.Namespace;
+                    if (fieldNamespace == "System" || fieldNamespace?.StartsWith("System.", StringComparison.Ordinal) == true ||
+                        fieldNamespace == "UnityEngine" || fieldNamespace?.StartsWith("UnityEngine.", StringComparison.Ordinal) == true) continue;
+
+                    if (ContainsBindingFields(fieldType, null, visited)) return true;
+                }
+
+                if (type == lastType) break;
+            }
+            return false;
+        }
+
         private static bool SyncGraphFields(GraphObject graph, List<string> errors)
         {
+            if (!HasExtraSkillBindingFields(graph.GetType())) return false;
+
             using var serialized = new SerializedObject(graph);
             using var field = serialized.GetIterator();
             bool changed = false, descend = true;
@@ -156,8 +203,13 @@ namespace SoftKitty
 
         private static void SyncWhenReady()
         {
-            if (EditorApplication.isUpdating || EditorApplication.isCompiling) ScheduleSync();
-            else SyncAllBindings();
+            if (EditorApplication.isUpdating || EditorApplication.isCompiling)
+            {
+                ScheduleSync();
+                return;
+            }
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            SyncAllBindings();
         }
     }
 
