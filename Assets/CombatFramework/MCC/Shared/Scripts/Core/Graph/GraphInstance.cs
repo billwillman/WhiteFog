@@ -214,9 +214,25 @@ namespace SoftKitty
                 currentRootInstance = compiled;
                 mRuntime = new GraphRuntimeState();
                 currentRootInstance.InitRuntimeState(ref mRuntime);
+                ResetDynamicValues();
             }
         }
         #endregion
+
+        /// <summary>
+        /// Resets declared active-skill dynamic variables on this instance back to their authored defaults.
+        /// </summary>
+        public void ResetDynamicValues()
+        {
+            if (currentRootInstance == null || mGraph == null || mGraph is PassiveSkillGraph or HitReactionGraph or SkillFormula || mGraph.dynamicVariables == null)
+                return;
+            for (int i = 0; i < mGraph.dynamicVariables.Count; i++)
+            {
+                var def = mGraph.dynamicVariables[i];
+                if (def != null && !SkillDynamicVariables.IsReservedKey(def.uid, false))
+                    mRuntime.RootState.SetDynamicVariableFloat(def.uid, SkillDynamicVariableDef.Normalize(def.type, def.defaultValue));
+            }
+        }
 
         /// <summary>
         /// Sets a dynamic variable in the visual graph object by its unique UID.
@@ -226,6 +242,19 @@ namespace SoftKitty
         public virtual void SetDynamicValue(string _uid,float _value)
         {
             if(currentRootInstance==null) Init();
+            if (mGraph != null && !(mGraph is HitReactionGraph or SkillFormula) && mGraph.dynamicVariables != null &&
+                !SkillDynamicVariables.IsReservedKey(_uid, mGraph is PassiveSkillGraph))
+            {
+                for (int i = mGraph.dynamicVariables.Count - 1; i >= 0; i--)
+                {
+                    var def = mGraph.dynamicVariables[i];
+                    if (def != null && def.uid == _uid)
+                    {
+                        _value = SkillDynamicVariableDef.Normalize(def.type, _value);
+                        break;
+                    }
+                }
+            }
             mRuntime.RootState.SetDynamicVariableFloat(_uid, _value);
         }
         /// <summary>

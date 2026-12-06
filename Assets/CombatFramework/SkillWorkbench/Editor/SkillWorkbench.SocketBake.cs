@@ -47,7 +47,7 @@ namespace SoftKitty
         }
 
         private static bool UsesSocket(Action node) =>
-            IsBox(node) || SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node);
+            IsBox(node) || ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) && !SkillProjectile.OrbitFor(node));
 
         private static int BakeRate(Action node) => node.socketBake?.rate > 0 ? node.socketBake.rate : 60;
 
@@ -373,6 +373,12 @@ namespace SoftKitty
         private void DrawSocketBake(Action n, bool ready)
         {
             var bake = n.socketBake;
+            if (SkillProjectile.OrbitFor(n))
+            {
+                if (bake?.enabled == true)
+                    EditorGUILayout.LabelField("已存挂点烘焙", "开启（绕施法者公转时实时跟随角色位置，切回其他发射方向后恢复生效）");
+                return;
+            }
             if (!ready && bake?.enabled != true) return;
             bool box = IsBox(n);
             string label = box ? "烘焙命中盒轨迹" : "烘焙发射挂点";

@@ -267,6 +267,7 @@ namespace SoftKitty
         [SerializeField] private bool demoQueued;
         [SerializeField] private float demoRange = 8f;
         [SerializeField] private int demoSkillLevel = 1;
+        [SerializeField] private List<SkillDynamicVariableOverride> previewSkillVariables = new List<SkillDynamicVariableOverride>();
         [SerializeField] private float previewHitDamage = 10f;
 
         [SerializeField] private SkillDamageReport previewDamageReport;
@@ -603,6 +604,7 @@ namespace SoftKitty
                 EditorGUILayout.LabelField("预览站位间距", demoRange + " 米（沿用双人站位，开场隐藏对手）");
             else demoRange = SkillFieldHelp.Slider("双方距离（米）", demoRange, 2, 20, "开始这次快速试放时，施法者与目标之间的间距。改变间距会影响飞行时间和接触结果。");
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
+            DrawActiveSkillPreviewVariables();
             DrawPreviewHitDamage();
             showGamePreview = SkillFieldHelp.ToggleLeft("同时在 Game 视图预览", showGamePreview, "快速试放只运行独立角色预览场景。勾选后同步显示竖屏战斗画面。");
             bool inStage = InPreviewStage;
@@ -890,7 +892,8 @@ namespace SoftKitty
             var trace = new SkillCastTrace();
             timelineTrialSkill = null;
             if (CastActors(playbackGraph, caster, lastReceiver, targets, demoSkillLevel, out result, damage, previewHitDamage,
-                (index, target, loss, shield) => hits.Add((index, target.CombatRandomId, loss, shield)), trace))
+                (index, target, loss, shield) => hits.Add((index, target.CombatRandomId, loss, shield)), trace,
+                playbackGraph == graph ? previewSkillVariables : null))
             {
                 timelineTrial = trace;
                 timelineTrialSkill = graph;
@@ -923,7 +926,8 @@ namespace SoftKitty
             skill.RootSet.Variables.Any(v => v.Type == VariableType.DynamicVariable && v.VariableUid == "skill.level");
 
         internal static bool TryDemoCast(GraphObject skill, bool arrange, float distance, out EntityComponent caster,
-            out EntityComponent receiver, out string info, int skillLevel = 1, bool? asOpponent = null)
+            out EntityComponent receiver, out string info, int skillLevel = 1, bool? asOpponent = null,
+            IReadOnlyList<SkillDynamicVariableOverride> variableOverrides = null)
         {
             caster = receiver = null;
             info = "正在等待可交互的主角和怪物。若角色已死亡，请在预览场景中重新开始。";
@@ -945,10 +949,18 @@ namespace SoftKitty
             receiver = opponent ? player : enemy;
             var targets = SkillCastTargets.Resolve(skill, caster.mData, receiver ? receiver.mData : null);
             receiver = SkillPlayback.FindActor(targets.Primary);
-            return CastActors(skill, caster, receiver, targets, skillLevel, out info);
+            return CastActors(skill, caster, receiver, targets, skillLevel, out info, variableOverrides: variableOverrides);
         }
 
-        private static bool CastActors(GraphObject skill, EntityComponent caster, EntityComponent receiver, SkillCastTargets targets, int skillLevel, out string info, CombatDamage damage = null, float previewHitDamage = 10f, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
+        private void DrawActiveSkillPreviewVariables()
+        {
+            if (!graph || graph is PassiveSkillGraph or HitReactionGraph or SkillFormula ||
+                IsBuffDesignGraph(graph) || IsNativeDamageGraph(graph) || graph.dynamicVariables == null) return;
+            previewSkillVariables ??= new List<SkillDynamicVariableOverride>();
+            DrawVariableOverrides(graph.dynamicVariables, previewSkillVariables, write => { write(); Repaint(); });
+        }
+
+        private static bool CastActors(GraphObject skill, EntityComponent caster, EntityComponent receiver, SkillCastTargets targets, int skillLevel, out string info, CombatDamage damage = null, float previewHitDamage = 10f, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null, IReadOnlyList<SkillDynamicVariableOverride> variableOverrides = null)
         {
             if (!skill.castWithoutTarget && skill.CastSelection == null)
             { info = "技能缺少可用的选目标规则。"; return false; }
@@ -975,8 +987,7 @@ namespace SoftKitty
                     a.socketBake?.enabled == true && a.socketBake.tracks.Any(t => t.sourceUid == node.Uid && !t.useStateClock))) continue;
                 if (error != null) { info = node.Uid + " · " + error; return false; }
             }
-            foreach (var node in skill.RootSet.Actions.Where(a => a.socketBake?.enabled == true &&
-                (a.ClassName == "BoneHitbox" || SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a))))
+            foreach (var node in skill.RootSet.Actions.Where(a => a.socketBake?.enabled == true && UsesSocket(a)))
             {
                 try
                 {
@@ -999,6 +1010,15 @@ namespace SoftKitty
                 SkillPlayback.On(damage).RetireAfter(1 + skill.RootSet.Actions.Select(a => a.WaitTime + Span(a)).DefaultIfEmpty(0).Max());
             }
             if (UsesSkillLevel(skill)) damage.SetDynamicValue("skill.level", Mathf.Max(1, skillLevel));
+            if (variableOverrides != null && skill.dynamicVariables != null)
+            {
+                foreach (var overrideVar in variableOverrides)
+                {
+                    if (overrideVar == null || !overrideVar.enabled || SkillDynamicVariables.IsReservedKey(overrideVar.uid, false)) continue;
+                    if (skill.dynamicVariables.Any(d => d != null && d.uid == overrideVar.uid))
+                        damage.SetDynamicValue(overrideVar.uid, overrideVar.value);
+                }
+            }
             SkillDamageNumbers.Observe(caster);
             if (receiver) SkillDamageNumbers.Observe(receiver);
             if (targets.Ordered != null)

@@ -343,6 +343,11 @@ namespace SoftKitty
                 }
             }
             if (opponent != graph.previewAsOpponent) Change(() => graph.previewAsOpponent = opponent);
+            if (!IsBuffDesignGraph(graph) && !IsNativeDamageGraph(graph))
+            {
+                graph.dynamicVariables ??= new List<SkillDynamicVariableDef>();
+                DrawVariableDeclarations(graph.dynamicVariables, graph, BoundLevelTables(graph), Change);
+            }
             var entries = root.Triggers.Where(t => root.inputPort[0].uid.Contains(t.Uid + "#0")).ToList();
             showConditions = EditorGUILayout.Foldout(showConditions, "技能入口条件   " + entries.Sum(t => t.inputPort[0].uid.Count) + " 项", true);
             if (showConditions) DrawEntryConditions(root, entries);
@@ -1452,6 +1457,7 @@ namespace SoftKitty
                     "从 Hierarchy 拖入候选角色。技能会按「施法选目标规则」筛选和排序。");
             else if (rule != null) EditorGUILayout.LabelField("自动选目标", graph.CastSelectionName);
             if (UsesSkillLevel(graph)) demoSkillLevel = Mathf.Max(1, SkillFieldHelp.DelayedIntField("试放技能等级", demoSkillLevel, "选择这次试放传给技能图的等级。绑定等级表的技能会读取该等级对应的数值。"));
+            DrawActiveSkillPreviewVariables();
             if (usesRoster && GUILayout.Button("添加候选人")) sceneExtraTargets.Add(null);
             for (int i = 0; usesRoster && i < sceneExtraTargets.Count; i++)
             {

@@ -174,9 +174,25 @@ namespace SoftKitty
                 node.outputPort[0].connectedNodes.Exists(n => n is TriggerHitReactionAction reaction && reaction.MatchesContact(node, true))
                 ? BuildContactHandler(node, skill, host, state, caster.mData, null, formulaContactOnly: true) : null;
             var shot = node.projectileSnap.settings.WithOverrides(node);
-            if (shot.IsDirectional && SkillProjectile.IsImpactLaunch(node) && node.FloatValues[0] > 0)
+            if (shot.IsOrbit)
+            {
+                if (!string.IsNullOrWhiteSpace(shot.orbitSpeedVariableUid))
+                {
+                    string speedKey = shot.orbitSpeedVariableUid.Trim();
+                    if (state.RootState.DynamicVariableDic != null &&
+                        state.RootState.DynamicVariableDic.TryGetValue(speedKey, out float dynamicAngularSpeed) &&
+                        !float.IsNaN(dynamicAngularSpeed) && !float.IsInfinity(dynamicAngularSpeed))
+                    {
+                        shot.orbitAngularSpeed = dynamicAngularSpeed;
+                    }
+                }
+                if (!float.IsNaN(shot.orbitAngularSpeed) && !float.IsInfinity(shot.orbitAngularSpeed))
+                    shot.orbitAngularSpeed = Mathf.Clamp(shot.orbitAngularSpeed, -SkillProjectile.MaxOrbitAngularSpeed, SkillProjectile.MaxOrbitAngularSpeed);
+            }
+            if (shot.IsDirectional && !shot.IsOrbit && SkillProjectile.IsImpactLaunch(node) && node.FloatValues[0] > 0)
                 shot.maxDistance = Mathf.Min(shot.maxDistance, node.FloatValues[0]);
-            if (!TryMuzzle(node, shot, caster, state, out var muzzle)) return;
+            Pose muzzle = default;
+            if (!shot.IsOrbit && !TryMuzzle(node, shot, caster, state, out muzzle)) return;
             // Count this flight on its derived cast. The scene host still owns visuals and contact branches.
             var scheduler = state.trackPassiveDerivedFlights ? SkillPlayback.On(state.ExecutionHost) : host;
             state = state.ForFlight();
@@ -395,12 +411,58 @@ namespace SoftKitty
                 RecordContact(actor, at);
                 impact?.Invoke(actor.mData, at, new ProjectileContact(0, visited, null, number) { RollNumber = number, Direction = flightDirection });
             }) : null;
-            Vector3 point = muzzle.position + launchFacing * shot.launchOffset;
-            Vector3 forward = shot.launchDirection == SkillProjectile.LaunchDirection.MuzzleForward ? muzzle.forward : launchFacing * Vector3.forward;
-            if (shot.IsDirectional && shot.maxDistance <= 0) yield break;
-            Vector3 end = shot.IsDirectional ? point + forward * shot.maxDistance : TargetPoint(shot, aim.Actor);
-            var delta = end - point;
-            var facing = delta.sqrMagnitude > .000001f ? Quaternion.LookRotation(delta) : launchFacing;
+            Vector3 basisForward = Vector3.ProjectOnPlane(launchFacing * Vector3.forward, Vector3.up);
+            if (basisForward.sqrMagnitude < .000001f) basisForward = Vector3.forward;
+            Quaternion orbitBasis = Quaternion.LookRotation(basisForward.normalized, Vector3.up);
+
+            Vector3 OrbitCenter(EntityComponent actor)
+            {
+                var anchor = string.IsNullOrEmpty(shot.launchBone) || shot.launchBone == "root"
+                    ? OriginalSkillVisualAction.ActorRoot(actor.transform)
+                    : OriginalSkillVisualAction.Anchor(actor, shot.launchBone);
+                return anchor.position + launchFacing * shot.launchOffset;
+            }
+
+            float OrbitAngle(float timeSeconds)
+            {
+                double raw = ((double)shot.orbitStartAngle + (double)shot.orbitAngularSpeed * timeSeconds) % 360.0;
+                if (raw < 0.0) raw += 360.0;
+                return (float)raw;
+            }
+
+            void EvaluateOrbit(Vector3 center, float angleDeg, out Vector3 orbitPos, out Quaternion orbitFacing)
+            {
+                Quaternion radial = orbitBasis * Quaternion.Euler(0f, angleDeg, 0f);
+                orbitPos = center + radial * (Vector3.forward * shot.orbitRadius);
+                orbitFacing = radial * Quaternion.Euler(0f, shot.orbitAngularSpeed < 0f ? -90f : 90f, 0f);
+            }
+
+            Vector3 point;
+            Quaternion facing;
+            Vector3 end = default;
+            Vector3 prevOrbitCenter = default;
+            if (shot.IsOrbit)
+            {
+                if (!(shot.orbitRadius > 0f) || float.IsInfinity(shot.orbitRadius) ||
+                    float.IsNaN(shot.orbitAngularSpeed) || float.IsInfinity(shot.orbitAngularSpeed) ||
+                    float.IsNaN(shot.orbitStartAngle) || float.IsInfinity(shot.orbitStartAngle) ||
+                    !(shot.flightSeconds > 0f) || float.IsInfinity(shot.flightSeconds))
+                    yield break;
+                var initialCaster = GameManager.FindEntityInstance(source.Caster);
+                if (!SkillProjectile.IsLive(initialCaster)) yield break;
+                prevOrbitCenter = OrbitCenter(initialCaster);
+                EvaluateOrbit(prevOrbitCenter, OrbitAngle(0f), out point, out facing);
+                flightDirection = facing * Vector3.forward;
+            }
+            else
+            {
+                point = muzzle.position + launchFacing * shot.launchOffset;
+                Vector3 forward = shot.launchDirection == SkillProjectile.LaunchDirection.MuzzleForward ? muzzle.forward : launchFacing * Vector3.forward;
+                if (shot.IsDirectional && shot.maxDistance <= 0) yield break;
+                end = shot.IsDirectional ? point + forward * shot.maxDistance : TargetPoint(shot, aim.Actor);
+                var delta = end - point;
+                facing = delta.sqrMagnitude > .000001f ? Quaternion.LookRotation(delta) : launchFacing;
+            }
             // The projectile logic node owns in-flight visuals via its own BaseResLoaderAsyncMono.
             var projectileNode = new GameObject("投射物", typeof(BaseResLoaderAsyncMono));
             projectileNode.transform.SetParent(flightHost.transform, false);
@@ -449,6 +511,59 @@ namespace SoftKitty
             bool pursue = !fromLaunch && !timed && straight;
             try
             {
+                if (shot.IsOrbit)
+                {
+                    var query = new SkillProjectile.HitQuery(shot, source, aim, physics,
+                        piercing == null ? visited : null, accepts: piercing?.Accepts);
+                    EntityComponent ScanOrbit(Vector3 a, Vector3 b, Quaternion boxFacing, float start, float finish, out Vector3 stop)
+                    {
+                        flightDirection = b != a ? (b - a).normalized : boxFacing * Vector3.forward;
+                        return piercing == null ? shot.Contact(query, a, b, boxFacing, start, finish, out stop)
+                            : piercing.Scan(query, a, b, boxFacing, start, finish, out stop);
+                    }
+                    float elapsed = 0f;
+                    var contact = new SkillEntityHandle(ScanOrbit(point, point, facing, 0f, 0f, out var contactPoint));
+                    while (contact.Id == 0 && elapsed < duration)
+                    {
+                        yield return null;
+                        var liveCaster = GameManager.FindEntityInstance(source.Caster);
+                        if (!SkillProjectile.IsLive(liveCaster)) break;
+                        float frameDt = Mathf.Min(UnitHitLagDriver.EffectiveDeltaTime(source.CasterId), duration - elapsed);
+                        Vector3 currentCenter = OrbitCenter(liveCaster);
+                        if (frameDt <= 0f)
+                        {
+                            prevOrbitCenter = currentCenter;
+                            EvaluateOrbit(currentCenter, OrbitAngle(elapsed), out point, out facing);
+                            if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                            continue;
+                        }
+                        float angleSpan = Mathf.Abs(shot.orbitAngularSpeed) * frameDt;
+                        int steps = Mathf.Clamp(Mathf.CeilToInt(angleSpan / 10f), 1, 512);
+                        for (int s = 1; s <= steps && contact.Id == 0 && SkillProjectile.IsLive(GameManager.FindEntityInstance(source.Caster)); s++)
+                        {
+                            float u = (float)s / steps;
+                            float stepStart = elapsed + frameDt * ((float)(s - 1) / steps);
+                            float stepEnd = elapsed + frameDt * u;
+                            Vector3 subCenter = Vector3.Lerp(prevOrbitCenter, currentCenter, u);
+                            EvaluateOrbit(subCenter, OrbitAngle(stepEnd), out var nextPos, out var nextFacing);
+                            contact = new SkillEntityHandle(ScanOrbit(point, nextPos, nextFacing, stepStart, stepEnd, out contactPoint));
+                            point = contact.Id != 0 ? contactPoint : nextPos;
+                            facing = nextFacing;
+                        }
+                        elapsed += frameDt;
+                        prevOrbitCenter = currentCenter;
+                        if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                    }
+                    if (contact.Id != 0 && piercing == null && contact.Actor)
+                    {
+                        point = contactPoint;
+                        if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                        RecordContact(contact.Actor, point);
+                        var hitContext = new ProjectileContact(0, visited, null, 1) { RollNumber = 1, Direction = flightDirection };
+                        impact?.Invoke(contact.Value, point, hitContext);
+                    }
+                }
+                else
                 while (true)
                 {
                     var query = new SkillProjectile.HitQuery(shot, source, aim, physics,

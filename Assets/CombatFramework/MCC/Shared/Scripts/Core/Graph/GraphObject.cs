@@ -53,6 +53,7 @@ namespace SoftKitty
         public string combatRandomId;
         public string CombatRandomId => string.IsNullOrEmpty(combatRandomId) ? name : combatRandomId;
         public SkillLibraryCharacter libraryCharacter;
+        public List<SkillDynamicVariableDef> dynamicVariables = new List<SkillDynamicVariableDef>();
         [HideInInspector] public bool previewAsOpponent;
         [Min(1)] public int castTargetLimit = 1;
         public SkillTargetRule primaryTargetRule;

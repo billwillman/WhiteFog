@@ -40,12 +40,18 @@ namespace SoftKitty
     [Serializable]
     public sealed class SkillProjectile
     {
-        public enum LaunchDirection { AimAtActor, CasterForward, MuzzleForward }
+        public const float MaxOrbitAngularSpeed = 7200f;
+        public enum LaunchDirection { AimAtActor, CasterForward, MuzzleForward, OrbitCaster }
         public LaunchDirection launchDirection;
         public float maxDistance = 10f;
+        public float orbitRadius = 2f;
+        public float orbitAngularSpeed = 360f;
+        public float orbitStartAngle;
+        public string orbitSpeedVariableUid = "";
         public bool pierce, repeatHits;
         public int maxHitActors = 3, hitsPerActor = 2;
         public float repeatInterval = .5f;
+        public bool IsOrbit => launchDirection == LaunchDirection.OrbitCaster;
         public bool IsDirectional => launchDirection != LaunchDirection.AimAtActor;
         public enum FlightPath { LaunchPositionToTargetPosition, FollowTarget }
         public enum TrajectoryType { Straight = 0, Sine = 1, Waypoints = 2, FromLaunchToTarget = 3 }
@@ -290,6 +296,10 @@ namespace SoftKitty
             RepeatInterval = 1L << 35,
             HitsPerActor = 1L << 36,
             ImpactDuration = 1L << 39,
+            OrbitRadius = 1L << 40,
+            OrbitAngularSpeed = 1L << 41,
+            OrbitStartAngle = 1L << 42,
+            OrbitSpeedVariable = 1L << 43,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -342,6 +352,10 @@ namespace SoftKitty
             }
             if ((fields & Field.ImpactScale) != 0) impactScale = source.impactScale;
             if ((fields & Field.ImpactDuration) != 0) impactDuration = source.impactDuration;
+            if ((fields & Field.OrbitRadius) != 0) orbitRadius = source.orbitRadius;
+            if ((fields & Field.OrbitAngularSpeed) != 0) orbitAngularSpeed = source.orbitAngularSpeed;
+            if ((fields & Field.OrbitStartAngle) != 0) orbitStartAngle = source.orbitStartAngle;
+            if ((fields & Field.OrbitSpeedVariable) != 0) orbitSpeedVariableUid = source.orbitSpeedVariableUid ?? "";
         }
 
         public float LaunchSpeed(Action node) =>
@@ -379,6 +393,9 @@ namespace SoftKitty
 
         public static bool DirectionalFor(Action node) =>
             (node.OverridesProjectileField(Field.LaunchDirection) ? node.projectileOverrides : node.projectileSnap ? node.projectileSnap.settings : null)?.IsDirectional == true;
+
+        public static bool OrbitFor(Action node) =>
+            (node.OverridesProjectileField(Field.LaunchDirection) ? node.projectileOverrides : node.projectileSnap ? node.projectileSnap.settings : null)?.IsOrbit == true;
 
         public static bool PiercesFor(Action node) =>
             (node.OverridesProjectileField(Field.Pierce) ? node.projectileOverrides : node.projectileSnap?.settings)?.pierce == true;

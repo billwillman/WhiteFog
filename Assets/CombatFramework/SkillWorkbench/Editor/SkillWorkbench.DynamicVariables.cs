@@ -47,6 +47,20 @@ namespace SoftKitty
         internal static void RenameVariableReferences(GraphObject graph, OverTimeEffect effect, string oldKey, string newKey)
         {
             foreach (var node in VariableReferences(graph, oldKey)) node.VariableUid = newKey;
+            if (graph?.RootSet?.Actions != null && !string.IsNullOrWhiteSpace(oldKey))
+            {
+                foreach (var act in graph.RootSet.Actions)
+                {
+                    if (act == null || !(SkillProjectile.IsLaunch(act) || SkillProjectile.IsImpactLaunch(act))) continue;
+                    var effective = SkillProjectile.For(act, graph).WithOverrides(act);
+                    if (effective.orbitSpeedVariableUid == oldKey)
+                    {
+                        var updated = effective.Copy();
+                        updated.orbitSpeedVariableUid = newKey;
+                        act.SetProjectileOverride(SkillProjectile.Field.OrbitSpeedVariable, updated);
+                    }
+                }
+            }
             if (effect == null || string.IsNullOrWhiteSpace(oldKey)) return;
             if (effect.durationVariableUid == oldKey) effect.durationVariableUid = newKey;
             foreach (var mod in effect.attributeModifiers)
@@ -108,6 +122,13 @@ namespace SoftKitty
                 }
                 if (!remove) continue;
                 var users = references.Select(v => "节点 " + v.Uid).ToList();
+                if (graph?.RootSet?.Actions != null && !string.IsNullOrEmpty(def.uid))
+                {
+                    users.AddRange(graph.RootSet.Actions
+                        .Where(a => a != null && (SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a)) &&
+                            SkillProjectile.For(a, graph).WithOverrides(a).orbitSpeedVariableUid == def.uid)
+                        .Select(a => "投射物公转角速度 " + a.Uid));
+                }
                 if (effect != null && !string.IsNullOrEmpty(def.uid))
                 {
                     if (effect.durationVariableUid == def.uid) users.Add("持续时长变量");
@@ -360,15 +381,18 @@ namespace SoftKitty
                 choices = passive.dynamicVariables;
             else if (graph is SkillFormula formula)
             {
-                var fromPassives = FindFormulaActionOwners(formula)
-                    .Select(pair => pair.owner as PassiveSkillGraph)
-                    .Where(p => p)
-                    .SelectMany(p => p.dynamicVariables);
+                var owners = FindFormulaActionOwners(formula).ToArray();
+                var fromGraphSkills = owners
+                    .Select(pair => pair.owner)
+                    .Where(g => g && !(g is HitReactionGraph or SkillFormula) && !IsBuffDesignGraph(g) && g.dynamicVariables != null)
+                    .SelectMany(g => g.dynamicVariables);
                 var fromBuffs = GameManager.OverTimeEffectData?.overTimeEffects
                     .Where(e => e.DesignGraph is GraphObject dg && GraphUsesFormula(dg, formula))
                     .SelectMany(BuffInputs) ?? Enumerable.Empty<SkillDynamicVariableDef>();
-                choices = fromPassives.Concat(fromBuffs);
+                choices = fromGraphSkills.Concat(fromBuffs);
             }
+            else if (!(graph is HitReactionGraph) && !IsBuffDesignGraph(graph) && !IsNativeDamageGraph(graph))
+                choices = graph.dynamicVariables;
             else
                 choices = GameManager.OverTimeEffectData?.overTimeEffects.Where(e => e.DesignGraph == graph)
                     .SelectMany(BuffInputs);
@@ -437,6 +461,27 @@ namespace SoftKitty
                 ? EditorGUILayout.Popup(label, keys.IndexOf(current), options)
                 : SkillFieldHelp.Popup(label, keys.IndexOf(current), options, help);
             return picked >= 0 ? keys[picked] : current;
+        }
+
+        internal static string DrawOrbitSpeedVariableField(GraphObject graph, string current, string help)
+        {
+            current = (current ?? "").Trim();
+            if (!graph)
+                return SkillFieldHelp.DelayedTextField("角速度读取变量（可选）", current, help).Trim();
+
+            IEnumerable<SkillDynamicVariableDef> defs = Enumerable.Empty<SkillDynamicVariableDef>();
+            if (IsBuffDesignGraph(graph))
+                defs = GameManager.OverTimeEffectData?.overTimeEffects.Where(e => e.DesignGraph == graph).SelectMany(BuffInputs)
+                    ?? Enumerable.Empty<SkillDynamicVariableDef>();
+            else if (!(graph is HitReactionGraph or SkillFormula) && !IsNativeDamageGraph(graph) && graph.dynamicVariables != null)
+                defs = graph.dynamicVariables;
+
+            var available = defs
+                .Where(d => d != null && d.type != SkillDynamicVariableType.Bool && !SkillDynamicVariables.IsReservedKey(d.uid, false))
+                .Select(d => d.uid)
+                .Distinct()
+                .ToArray();
+            return VariablePopup("角速度读取变量", current, available, "使用上方固定角速度", help);
         }
 
         private static void DrawBuffVariables(OverTimeEffectObject db, OverTimeEffect effect, GraphObject graph)
