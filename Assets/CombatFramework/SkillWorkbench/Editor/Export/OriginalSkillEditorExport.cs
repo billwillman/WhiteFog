@@ -193,6 +193,8 @@ public static class OriginalSkillEditorExport
                     }
                     if (shot.visualRotation != Vector3.zero)
                         Add("弹体旋转", shot.visualRotation);
+                    if (shot.HasProjectileScale)
+                        Add("投射物整体缩放", shot.EffectiveProjectileScale);
                     string progress = shot.progressMode == SkillProjectile.ProgressMode.Duration ? "指定飞行时长" : "按初速度和加速度";
                     Add("飞行进度", shot.UsesLaunchDisplacement ? "从发射点按位移取点" : progress);
                     if (!shot.UsesLaunchDisplacement && (shot.IsOrbit || shot.progressMode == SkillProjectile.ProgressMode.Duration)) Add("飞行时长（秒）", shot.flightSeconds);
@@ -208,7 +210,9 @@ public static class OriginalSkillEditorExport
                     if (shot.repeatHits) { Add("同一角色命中间隔（秒）", shot.repeatInterval); Add("每个角色最多受击次数", shot.hitsPerActor); }
                 }
                 Add("可命中对象", shot.hitRecipients.ToString()); Add("命中标签", string.Join("、", shot.hitTags));
-                Add("命中盒尺寸（米）", shot.hitBoxSize); Add("命中盒偏移", shot.hitBoxOffset); Add("受击层掩码", shot.hitLayers.value);
+                Add("命中盒尺寸（米）", shot.hitBoxSize);
+                if (shot.HasProjectileScale) Add("缩放后命中盒尺寸（米）", shot.EffectiveHitBoxSize);
+                Add("命中盒偏移", shot.hitBoxOffset); Add("受击层掩码", shot.hitLayers.value);
                 Add("命中盒开启（秒）", shot.hitBoxStart); Add("开启时长（0 至飞行结束）", shot.hitBoxSeconds);
             }
         }

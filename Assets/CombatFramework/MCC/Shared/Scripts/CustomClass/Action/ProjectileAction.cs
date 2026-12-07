@@ -557,6 +557,7 @@ namespace SoftKitty
             var projectileLoader = projectileNode.GetComponent<BaseResLoaderAsyncMono>();
             SkillOwnedPrefabSlot boltSlot = null;
             SkillOwnedPrefabSlot trailSlot = null;
+            Vector3 visualScale = Vector3.one * shot.EffectiveProjectileScale;
             if (shot.prefabBinding != null && shot.prefabBinding.TryGetAddress(out string boltAddress))
             {
                 boltSlot = SkillOwnedPrefabSlot.Create(
@@ -568,6 +569,7 @@ namespace SoftKitty
                     timed: false,
                     applyCatchUp: true,
                     movingWorldTrail: false,
+                    scale: visualScale,
                     resetRootPose: true);
             }
             if (shot.trailBinding != null && shot.trailBinding.TryGetAddress(out string trailAddress))
@@ -581,6 +583,7 @@ namespace SoftKitty
                     timed: false,
                     applyCatchUp: true,
                     movingWorldTrail: true,
+                    scale: visualScale,
                     resetRootPose: true);
             }
             float duration = Mathf.Max(.001f, shot.flightSeconds);

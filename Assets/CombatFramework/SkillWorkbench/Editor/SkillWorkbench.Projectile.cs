@@ -382,6 +382,8 @@ namespace SoftKitty
                 }
                 if (effective.hitTagMode != SkillProjectile.TagMatch.Legacy)
                     contact += "接触时还会检查下方配置的阵营和标签条件。";
+                if (effective.HasProjectileScale)
+                    contact += $"整体缩放 {effective.EffectiveProjectileScale:0.##} 倍（弹体、拖尾与碰撞盒同步等比缩放）。";
                 EditorGUILayout.LabelField(from + aim + contact, EditorStyles.wordWrappedLabel);
             }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -554,6 +556,9 @@ namespace SoftKitty
                 Row(ProjectileField.VisualRotation, shot => shot.visualRotation = SkillFieldHelp.Vector3Field(
                     "弹体与命中盒旋转（度）", shot.visualRotation,
                     "调整飞行特效与命中盒自身的局部俯仰（X）、偏航（Y）、滚转（Z）角度。"));
+                Row(ProjectileField.ProjectileScale, shot => shot.projectileScale = Mathf.Max(.01f, SkillFieldHelp.FloatField(
+                    "投射物整体缩放", shot.EffectiveProjectileScale,
+                    "按比例整体缩放飞行弹体（普通粒子、粒子 Mesh、普通 Mesh）、拖尾宽度以及碰撞命中盒尺寸。默认 1.0 为原尺寸，填 2.0 整体放大两倍；各节点可点「复写」单独调整。")));
                 Row(ProjectileField.FlightSeconds, shot => shot.flightSeconds = Mathf.Max(.001f, SkillFieldHelp.FloatField("公转时长（秒）", shot.flightSeconds, "从这一发出手开始绕身公转的持续秒数。")));
                 ProjectilePathPreview.DrawOrbit(active);
             }
@@ -646,6 +651,9 @@ namespace SoftKitty
                 Row(ProjectileField.VisualRotation, shot => shot.visualRotation = SkillFieldHelp.Vector3Field(
                     "弹体与命中盒旋转（度）", shot.visualRotation,
                     "调整飞行特效与命中盒自身的局部俯仰（X）、偏航（Y）、滚转（Z）角度。例如同一个横版月牙刀光 Prefab，复写 Z 为 0、45、-45、90 即可分别打出横斩、左斜斩、右斜斩、竖劈。"));
+                Row(ProjectileField.ProjectileScale, shot => shot.projectileScale = Mathf.Max(.01f, SkillFieldHelp.FloatField(
+                    "投射物整体缩放", shot.EffectiveProjectileScale,
+                    "按比例整体缩放飞行弹体（普通粒子、粒子 Mesh、普通 Mesh）、拖尾宽度以及碰撞命中盒尺寸。默认 1.0 为原尺寸，填 2.0 整体放大两倍；各节点可点「复写」单独调整。")));
                 ProjectilePathPreview.Draw(active);
                 if (launchToTarget)
                     DrawTrajectoryValue("飞行进度", "从发射点按位移取点", "位移 = (初速度 + 加速度 × 已飞秒数) × 已飞秒数，沿当前起点到目标的方向取点。");
@@ -678,10 +686,24 @@ namespace SoftKitty
             Row(ProjectileField.HitRecipients, shot => shot.hitRecipients = (SkillProjectile.HitRecipients)SkillFieldHelp.Popup("可命中对象", (int)shot.hitRecipients,
                 new[] { piercing ? "沿途的敌人" : directional ? "沿途第一个敌人" : "只可打中瞄准的角色", piercing ? "沿途符合标签的角色" : "打中沿途第一个符合标签的角色" }, "在命中盒开启期间检测实际接触。角色离开飞行路线时，这一发可能落空。"));
             Row(ProjectileField.HitTags, DrawProjectileHitTags);
-            Row(ProjectileField.HitBoxSize, shot => shot.hitBoxSize = Vector3.Max(Vector3.one * .01f, SkillFieldHelp.Vector3Field("命中盒尺寸（米）", shot.hitBoxSize, "投射物检测受击体所用盒子的完整宽、高、深，对应 X、Y、Z。增大数值会扩大飞行路径上的接触范围。")));
+            Row(ProjectileField.HitBoxSize, shot => shot.hitBoxSize = Vector3.Max(Vector3.one * .01f, SkillFieldHelp.Vector3Field("命中盒尺寸（米）", shot.hitBoxSize, "投射物检测受击体所用盒子的基础宽、高、深，对应 X、Y、Z。调整上方「投射物整体缩放」时，碰撞盒会按相同比例自动等比缩放。")));
+            if (active.HasProjectileScale)
+            {
+                DrawTrajectoryValue(
+                    "缩放后命中盒尺寸",
+                    $"{active.EffectiveHitBoxSize.x:0.###} × {active.EffectiveHitBoxSize.y:0.###} × {active.EffectiveHitBoxSize.z:0.###} 米",
+                    $"由基础命中盒尺寸按整体缩放 {active.EffectiveProjectileScale:0.###} 倍等比缩放得出。");
+            }
             Row(ProjectileField.HitBoxStart, shot => shot.hitBoxStart = Mathf.Max(0, SkillFieldHelp.FloatField("命中盒开启（发射后秒数）", shot.hitBoxStart, "从投射物发射开始，延迟多久才允许检测接触。填 0 会从发射位置开始检测。")));
             Row(ProjectileField.HitBoxSeconds, shot => shot.hitBoxSeconds = Mathf.Max(0, SkillFieldHelp.FloatField("开启时长（0 至飞行结束）", shot.hitBoxSeconds, "从命中盒开启开始，可以检测接触的持续秒数。填 0 会一直检测到飞行结束。")));
             Row(ProjectileField.HitBoxOffset, shot => shot.hitBoxOffset = SkillFieldHelp.Vector3Field("命中盒偏移（飞行局部）", shot.hitBoxOffset, "相对于投射物的位置移动命中盒中心。Z 沿飞行方向，X 和 Y 分别向右、向上，单位为米。"));
+            if (active.HasProjectileScale && active.hitBoxOffset != Vector3.zero)
+            {
+                DrawTrajectoryValue(
+                    "缩放后命中盒偏移",
+                    $"({active.EffectiveHitBoxOffset.x:0.###}, {active.EffectiveHitBoxOffset.y:0.###}, {active.EffectiveHitBoxOffset.z:0.###}) 米",
+                    $"由基础命中盒偏移按整体缩放 {active.EffectiveProjectileScale:0.###} 倍等比缩放得出。");
+            }
             Row(ProjectileField.HitLayers, shot =>
             {
                 int mask = UnityEditorInternal.InternalEditorUtility.LayerMaskToConcatenatedLayersMask(shot.hitLayers);

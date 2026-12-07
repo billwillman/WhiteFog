@@ -161,11 +161,17 @@ namespace SoftKitty
         public Vector3 launchOffset, impactOffset;
         public FlightPath path;
         public float speed = 15f, acceleration, trailSeconds, impactScale = 1f, impactDuration;
+        public float projectileScale = 1f;
         public float trackingTimeout = 10f;
         public Vector3 hitBoxSize = new Vector3(1.3f, 1.3f, 1.3f), hitBoxOffset;
         public LayerMask hitLayers = ~0;
 
         public float hitBoxStart, hitBoxSeconds;
+
+        public float EffectiveProjectileScale => projectileScale <= 0f ? 1f : Mathf.Max(0.01f, projectileScale);
+        public bool HasProjectileScale => Mathf.Abs(EffectiveProjectileScale - 1f) > 1e-4f;
+        public Vector3 EffectiveHitBoxSize => HasProjectileScale ? Vector3.Max(Vector3.one * 0.01f, hitBoxSize * EffectiveProjectileScale) : hitBoxSize;
+        public Vector3 EffectiveHitBoxOffset => HasProjectileScale ? hitBoxOffset * EffectiveProjectileScale : hitBoxOffset;
 
         private static Collider[] overlaps = new Collider[16];
         private static RaycastHit[] sweepHits = new RaycastHit[16];
@@ -284,8 +290,8 @@ namespace SoftKitty
             float duration = end - start;
             var a = Vector3.Lerp(from, to, duration > 0 ? (opens - start) / duration : 0);
             var b = Vector3.Lerp(from, to, duration > 0 ? (closes - start) / duration : 1);
-            Vector3 offset = facing * hitBoxOffset;
-            var actor = Sweep(query, a + offset, b + offset, facing, hitBoxSize, hitLayers, out var fraction);
+            Vector3 offset = facing * EffectiveHitBoxOffset;
+            var actor = Sweep(query, a + offset, b + offset, facing, EffectiveHitBoxSize, hitLayers, out var fraction);
             if (!actor) return null;
             point = Vector3.Lerp(a, b, fraction);
             time = Mathf.Lerp(opens, closes, fraction);
@@ -344,6 +350,7 @@ namespace SoftKitty
             VisualRotation = 1L << 51,
             SyncVisualRoll = 1L << 52,
             OrbitPlaneAngles = 1L << 53,
+            ProjectileScale = 1L << 54,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -410,6 +417,7 @@ namespace SoftKitty
             if ((fields & Field.VisualRotation) != 0) visualRotation = source.visualRotation;
             if ((fields & Field.SyncVisualRoll) != 0) syncVisualWithTrajectoryRoll = source.syncVisualWithTrajectoryRoll;
             if ((fields & Field.OrbitPlaneAngles) != 0) orbitPlaneAngles = source.orbitPlaneAngles;
+            if ((fields & Field.ProjectileScale) != 0) projectileScale = source.EffectiveProjectileScale;
         }
 
         public float LaunchSpeed(Action node) =>
@@ -422,6 +430,7 @@ namespace SoftKitty
         public SkillProjectile Copy()
         {
             var copy = (SkillProjectile)MemberwiseClone();
+            if (copy.projectileScale <= 0f) copy.projectileScale = 1f;
             copy.prefabBinding = prefabBinding?.Copy();
             copy.trailBinding = trailBinding?.Copy();
             copy.impactBinding = impactBinding?.Copy();

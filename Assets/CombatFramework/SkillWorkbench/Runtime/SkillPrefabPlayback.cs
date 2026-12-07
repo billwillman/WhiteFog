@@ -198,7 +198,7 @@ namespace SoftKitty
             }
         }
 
-        private static bool HasAncestorParticleSystem(Transform current, Transform stopAt)
+        internal static bool HasAncestorParticleSystem(Transform current, Transform stopAt)
         {
             for (var p = current.parent; p && p != stopAt.parent; p = p.parent)
             {
@@ -214,6 +214,185 @@ namespace SoftKitty
                 if (ps.main.simulationSpace == ParticleSystemSimulationSpace.World)
                     return true;
             return false;
+        }
+    }
+
+    internal static class SkillEffectScale
+    {
+        internal static bool IsIdentity(Vector3 s) =>
+            Mathf.Abs(s.x - 1f) <= 1e-4f && Mathf.Abs(s.y - 1f) <= 1e-4f && Mathf.Abs(s.z - 1f) <= 1e-4f;
+
+        internal static bool IsUniform(Vector3 s) =>
+            Mathf.Abs(s.x - s.y) <= 1e-4f && Mathf.Abs(s.y - s.z) <= 1e-4f;
+
+        private static float SafeInv(float v) => Mathf.Abs(v) > 1e-5f ? 1f / v : 1f;
+
+        internal static ParticleSystem.MinMaxCurve MultiplyCurve(ParticleSystem.MinMaxCurve curve, float factor)
+        {
+            switch (curve.mode)
+            {
+                case ParticleSystemCurveMode.Constant:
+                    curve.constant *= factor;
+                    break;
+                case ParticleSystemCurveMode.TwoConstants:
+                    curve.constantMin *= factor;
+                    curve.constantMax *= factor;
+                    break;
+                case ParticleSystemCurveMode.Curve:
+                case ParticleSystemCurveMode.TwoCurves:
+                    curve.curveMultiplier *= factor;
+                    break;
+            }
+            return curve;
+        }
+
+        private static void ScaleParticleStartSize(ParticleSystem ps, Vector3 factor)
+        {
+            if (IsIdentity(factor)) return;
+            var main = ps.main;
+            if (main.startSize3D)
+            {
+                main.startSizeX = MultiplyCurve(main.startSizeX, Mathf.Abs(factor.x));
+                main.startSizeY = MultiplyCurve(main.startSizeY, Mathf.Abs(factor.y));
+                main.startSizeZ = MultiplyCurve(main.startSizeZ, Mathf.Abs(factor.z));
+            }
+            else if (IsUniform(factor))
+            {
+                main.startSize = MultiplyCurve(main.startSize, Mathf.Abs(factor.x));
+            }
+            else if (ps.TryGetComponent<ParticleSystemRenderer>(out var psr) && psr.renderMode == ParticleSystemRenderMode.Mesh)
+            {
+                var baseCurve = main.startSize;
+                main.startSize3D = true;
+                main.startSizeX = MultiplyCurve(baseCurve, Mathf.Abs(factor.x));
+                main.startSizeY = MultiplyCurve(baseCurve, Mathf.Abs(factor.y));
+                main.startSizeZ = MultiplyCurve(baseCurve, Mathf.Abs(factor.z));
+            }
+            else
+            {
+                float avg = (Mathf.Abs(factor.x) + Mathf.Abs(factor.y)) * 0.5f;
+                main.startSize = MultiplyCurve(main.startSize, avg);
+            }
+        }
+
+        private static Vector3 ComputeAuthoredAncestorScale(Transform target, Transform root, Vector3 authoredRootLocalScale)
+        {
+            if (target == root) return Vector3.one;
+            Vector3 acc = Vector3.one;
+            for (var p = target.parent; p != null; p = p.parent)
+            {
+                Vector3 s = p == root ? authoredRootLocalScale : p.localScale;
+                acc = Vector3.Scale(acc, s);
+                if (p == root) break;
+            }
+            return acc;
+        }
+
+        internal static void Apply(GameObject instance, Vector3 scale, bool scaleAppliedOnRootInstance, Vector3? unscaledRootLocalScale = null)
+        {
+            if (!instance || IsIdentity(scale)) return;
+
+            Vector3 authoredRoot = unscaledRootLocalScale ?? instance.transform.localScale;
+            float transverseScale = Mathf.Max(0.01f, (Mathf.Abs(scale.x) + Mathf.Abs(scale.y)) * 0.5f);
+
+            foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
+            {
+                if (!tr) continue;
+                tr.widthMultiplier *= transverseScale;
+                if (transverseScale < 1f)
+                    tr.minVertexDistance *= transverseScale;
+            }
+
+            foreach (var lr in instance.GetComponentsInChildren<LineRenderer>(true))
+            {
+                if (!lr) continue;
+                lr.widthMultiplier *= transverseScale;
+            }
+
+            var systems = instance.GetComponentsInChildren<ParticleSystem>(true);
+            bool needRestart = false;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var ps = systems[i];
+                if (!ps) continue;
+
+                Vector3 authoredAncestorScale = ComputeAuthoredAncestorScale(ps.transform, instance.transform, authoredRoot);
+                var main = ps.main;
+                var mode = main.scalingMode;
+                if (mode == ParticleSystemScalingMode.Hierarchy)
+                {
+                    if (main.simulationSpace == ParticleSystemSimulationSpace.World && (ps.particleCount > 0 || ps.isPlaying))
+                        needRestart = true;
+                }
+                else if (mode == ParticleSystemScalingMode.Local)
+                {
+                    if (!(scaleAppliedOnRootInstance && ps.transform == instance.transform))
+                    {
+                        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+                        needRestart = true;
+                        if (!IsIdentity(authoredAncestorScale))
+                        {
+                            Vector3 inv = new Vector3(
+                                SafeInv(authoredAncestorScale.x),
+                                SafeInv(authoredAncestorScale.y),
+                                SafeInv(authoredAncestorScale.z));
+                            ScaleParticleStartSize(ps, inv);
+                            var shape = ps.shape;
+                            if (shape.enabled)
+                                shape.scale = Vector3.Scale(shape.scale, inv);
+                        }
+                    }
+                    else if (ps.particleCount > 0 || ps.isPlaying)
+                    {
+                        needRestart = true;
+                    }
+                }
+                else if (mode == ParticleSystemScalingMode.Shape)
+                {
+                    ScaleParticleStartSize(ps, scale);
+                    needRestart = true;
+                }
+
+                var trMod = ps.trails;
+                if (trMod.enabled && !trMod.sizeAffectsWidth)
+                {
+                    trMod.widthOverTrail = MultiplyCurve(trMod.widthOverTrail, transverseScale);
+                    needRestart = true;
+                }
+            }
+
+            if (needRestart && instance.activeInHierarchy && systems.Length > 0)
+            {
+                HashSet<ParticleSystem> subEmitters = null;
+                for (int i = 0; i < systems.Length; i++)
+                {
+                    var ps = systems[i];
+                    if (!ps) continue;
+                    var sub = ps.subEmitters;
+                    if (!sub.enabled) continue;
+                    for (int k = 0; k < sub.subEmittersCount; k++)
+                    {
+                        var subPs = sub.GetSubEmitterSystem(k);
+                        if (subPs) (subEmitters ??= new HashSet<ParticleSystem>()).Add(subPs);
+                    }
+                }
+
+                for (int i = 0; i < systems.Length; i++)
+                {
+                    var ps = systems[i];
+                    if (!ps || SkillEffectCatchUp.HasAncestorParticleSystem(ps.transform, instance.transform)) continue;
+                    ps.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+
+                for (int i = 0; i < systems.Length; i++)
+                {
+                    var ps = systems[i];
+                    if (!ps || !ps.gameObject.activeInHierarchy) continue;
+                    if (subEmitters != null && subEmitters.Contains(ps)) continue;
+                    if (ps.main.playOnAwake)
+                        ps.Play(withChildren: false);
+                }
+            }
         }
     }
 
@@ -369,6 +548,7 @@ namespace SoftKitty
             movingWorldTrail = worldTrail;
             resetRootPose = clearRootPose;
             instanceScale = scale;
+            transform.localScale = SkillEffectScale.IsIdentity(scale) ? Vector3.one : scale;
             onSpawned = callback;
             onFailed = failCallback;
             activateOnSpawn = activateInstance;
@@ -495,13 +675,15 @@ namespace SoftKitty
                     DisposeSlot();
                     return false;
                 }
+                Vector3 authoredRootScale = instance.transform.localScale;
+                transform.localScale = SkillEffectScale.IsIdentity(instanceScale) ? Vector3.one : instanceScale;
                 instance.transform.SetParent(transform, false);
                 if (resetRootPose)
                 {
                     instance.transform.localPosition = Vector3.zero;
                     instance.transform.localRotation = Quaternion.identity;
                 }
-                instance.transform.localScale = Vector3.Scale(instance.transform.localScale, instanceScale);
+                SkillEffectScale.Apply(instance, instanceScale, scaleAppliedOnRootInstance: false, authoredRootScale);
                 SkillEffectPlaybackTime.Bind(instance, startedAt);
 
                 if (timed)
@@ -865,7 +1047,12 @@ namespace SoftKitty
                 }
                 if (pool && pool.PoolScene.IsValid() && instance.scene != pool.PoolScene)
                     SceneManager.MoveGameObjectToScene(instance, pool.PoolScene);
-                instance.transform.localScale = Vector3.Scale(instance.transform.localScale, effectScale);
+                Vector3 authoredRootScale = instance.transform.localScale;
+                if (!SkillEffectScale.IsIdentity(effectScale))
+                {
+                    instance.transform.localScale = Vector3.Scale(authoredRootScale, effectScale);
+                    SkillEffectScale.Apply(instance, effectScale, scaleAppliedOnRootInstance: true, authoredRootScale);
+                }
                 foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
                     tr.Clear();
                 SkillEffectPlaybackTime.Bind(instance, startedAt);

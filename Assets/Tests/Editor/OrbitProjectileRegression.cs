@@ -30,7 +30,7 @@ namespace SoftKitty.Tests
         public static void RunFromCommandLine()
         {
             var project = Path.GetDirectoryName(Path.GetFullPath(Application.dataPath));
-            if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate", "ProjectileRotGate" }.Any(name =>
+            if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate", "ProjectileRotGate", "ProjectileScaleGate" }.Any(name =>
                 string.Equals(project, Path.GetFullPath(Path.Combine(Path.GetTempPath(), name)), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("请通过 Tests/Run-PassiveSkillRegression.ps1 在隔离镜像中运行。");
 
@@ -289,7 +289,8 @@ namespace SoftKitty.Tests
                 pathFacing = SkillProjectile.PathFacingMode.AlongCurveTangent,
                 visualRotation = new Vector3(5f, -10f, 90f),
                 syncVisualWithTrajectoryRoll = true,
-                orbitPlaneAngles = new Vector3(35f, 0f, -35f)
+                orbitPlaneAngles = new Vector3(35f, 0f, -35f),
+                projectileScale = 2.5f
             };
             const SkillProjectile.Field allNewFlags =
                 SkillProjectile.Field.LaunchOffsetSpace |
@@ -301,7 +302,8 @@ namespace SoftKitty.Tests
                 SkillProjectile.Field.PathFacing |
                 SkillProjectile.Field.VisualRotation |
                 SkillProjectile.Field.SyncVisualRoll |
-                SkillProjectile.Field.OrbitPlaneAngles;
+                SkillProjectile.Field.OrbitPlaneAngles |
+                SkillProjectile.Field.ProjectileScale;
             rotNode.SetProjectileOverride(allNewFlags, allOverrides);
             SaveAsset(rotSkill, "EditorRotOverridesCheck");
             AssetDatabase.SaveAssets();
@@ -319,8 +321,25 @@ namespace SoftKitty.Tests
                   rotEff.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent &&
                   Vector3.Distance(rotEff.visualRotation, new Vector3(5f, -10f, 90f)) < 0.001f &&
                   rotEff.syncVisualWithTrajectoryRoll &&
-                  Vector3.Distance(rotEff.orbitPlaneAngles, new Vector3(35f, 0f, -35f)) < 0.001f,
-                "YAML round-trip preserves all 10 rotation & coordinate-space Field overrides (44..53)");
+                  Vector3.Distance(rotEff.orbitPlaneAngles, new Vector3(35f, 0f, -35f)) < 0.001f &&
+                  Near(rotEff.EffectiveProjectileScale, 2.5f, 0.001f) &&
+                  rotEff.HasProjectileScale &&
+                  Vector3.Distance(rotEff.EffectiveHitBoxSize, baseRotSnap.settings.hitBoxSize * 2.5f) < 0.001f,
+                "YAML round-trip preserves all rotation, coordinate-space, and ProjectileScale Field overrides (44..54)");
+
+            var defProj = new SkillProjectile();
+            Check(Near(defProj.projectileScale, 1f, 0.0001f) && Near(defProj.EffectiveProjectileScale, 1f, 0.0001f) && !defProj.HasProjectileScale,
+                "Default SkillProjectile scale is 1.0");
+            var legacyZeroScale = new SkillProjectile { projectileScale = 0f, hitBoxSize = new Vector3(1.2f, 1.2f, 1.2f), hitBoxOffset = new Vector3(0f, 0.5f, 0.2f) };
+            Check(Near(legacyZeroScale.EffectiveProjectileScale, 1f, 0.0001f) && !legacyZeroScale.HasProjectileScale &&
+                  Near(legacyZeroScale.Copy().projectileScale, 1f, 0.0001f) &&
+                  Vector3.Distance(legacyZeroScale.EffectiveHitBoxSize, new Vector3(1.2f, 1.2f, 1.2f)) < 0.0001f,
+                "Deserialized 0f projectileScale normalizes safely to 1.0f");
+            legacyZeroScale.projectileScale = 3f;
+            Check(legacyZeroScale.HasProjectileScale &&
+                  Vector3.Distance(legacyZeroScale.EffectiveHitBoxSize, new Vector3(3.6f, 3.6f, 3.6f)) < 0.0001f &&
+                  Vector3.Distance(legacyZeroScale.EffectiveHitBoxOffset, new Vector3(0f, 1.5f, 0.6f)) < 0.0001f,
+                "EffectiveHitBoxSize and EffectiveHitBoxOffset scale proportionally by EffectiveProjectileScale");
         }
 
         private static void WireDynamicDamageOnHit(GraphObject skill, Action parent, string varUid, float fallback, string boolGateUid = null)
@@ -708,6 +727,153 @@ namespace SoftKitty.Tests
             socketRollNode.projectileSnap = socketRollSnap;
             WireDynamicDamageOnHit(socketRollSkill, socketRollNode, "orbDmg", 10f);
             SaveAsset(socketRollSkill, "SocketRollSkill");
+
+            // 12. Compound 4-Type VFX Prefab Scaling + Proportional HitBox Scaling Fixtures
+            var scaleRootClip = new AnimationClip { name = "ScaleBoltRootAnim", legacy = true };
+            scaleRootClip.SetCurve("", typeof(Transform), "localScale.x", AnimationCurve.Constant(0f, 1f, 1f));
+            scaleRootClip.SetCurve("", typeof(Transform), "localScale.y", AnimationCurve.Constant(0f, 1f, 1f));
+            scaleRootClip.SetCurve("", typeof(Transform), "localScale.z", AnimationCurve.Constant(0f, 1f, 1f));
+            AssetDatabase.CreateAsset(scaleRootClip, Folder + "/ScaleBoltRootAnim.anim");
+
+            var boltTempGo = new GameObject("CompoundScaleBolt");
+            var legacyAnim = boltTempGo.AddComponent<Animation>();
+            legacyAnim.clip = scaleRootClip;
+            legacyAnim.AddClip(scaleRootClip, scaleRootClip.name);
+            legacyAnim.playAutomatically = true;
+
+            // (1) Normal MeshRenderer + embedded trigger SphereCollider
+            var cubePart = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cubePart.name = "NormalMeshPart";
+            Mesh sharedCubeMesh = cubePart.GetComponent<MeshFilter>().sharedMesh;
+            Material sharedDefaultMat = cubePart.GetComponent<MeshRenderer>().sharedMaterial;
+            Object.DestroyImmediate(cubePart.GetComponent<Collider>());
+            cubePart.transform.SetParent(boltTempGo.transform, false);
+            cubePart.transform.localScale = new Vector3(0.4f, 0.4f, 1.2f);
+
+            var embeddedColGo = new GameObject("EmbeddedSphereCollider");
+            embeddedColGo.layer = LayerMask.NameToLayer("Ignore Raycast");
+            embeddedColGo.transform.SetParent(boltTempGo.transform, false);
+            var embeddedSphere = embeddedColGo.AddComponent<SphereCollider>();
+            embeddedSphere.isTrigger = true;
+            embeddedSphere.radius = 0.5f;
+
+            // (2) Particle Mesh (RenderMode.Mesh + ScalingMode.Local + t=0 Burst(1))
+            var meshPsGo = new GameObject("ParticleMeshSword");
+            meshPsGo.transform.SetParent(boltTempGo.transform, false);
+            meshPsGo.transform.localScale = new Vector3(0.8f, 0.8f, 0.8f);
+            var meshPs = meshPsGo.AddComponent<ParticleSystem>();
+            var meshPsMain = meshPs.main;
+            meshPsMain.scalingMode = ParticleSystemScalingMode.Local;
+            meshPsMain.startSize = 1.0f;
+            meshPsMain.startSpeed = 0f;
+            meshPsMain.startLifetime = 5f;
+            meshPsMain.playOnAwake = true;
+            var meshPsEm = meshPs.emission;
+            meshPsEm.enabled = true;
+            meshPsEm.rateOverTime = 0f;
+            meshPsEm.SetBursts(new[] { new ParticleSystem.Burst(0f, 1) });
+            var meshPsShape = meshPs.shape;
+            meshPsShape.enabled = false;
+            var meshPsr = meshPsGo.GetComponent<ParticleSystemRenderer>();
+            meshPsr.renderMode = ParticleSystemRenderMode.Mesh;
+            meshPsr.mesh = sharedCubeMesh;
+            meshPsr.sharedMaterial = sharedDefaultMat;
+
+            // (3) Normal Billboard Particles under (0.5, 0.5, 0.5) intermediate parent: Local mode + ParticleSystem.trails + Shape mode
+            var halfParent = new GameObject("HalfScaleGroup").transform;
+            halfParent.SetParent(boltTempGo.transform, false);
+            halfParent.localScale = new Vector3(0.5f, 0.5f, 0.5f);
+
+            var localBillboardGo = new GameObject("LocalBillboardPs");
+            localBillboardGo.transform.SetParent(halfParent, false);
+            var localPs = localBillboardGo.AddComponent<ParticleSystem>();
+            var localMain = localPs.main;
+            localMain.scalingMode = ParticleSystemScalingMode.Local;
+            localMain.startSize = 0.6f;
+            localMain.startSpeed = 0f;
+            localMain.startLifetime = 5f;
+            localMain.playOnAwake = true;
+            var localEm = localPs.emission;
+            localEm.rateOverTime = 0f;
+            localEm.SetBursts(new[] { new ParticleSystem.Burst(0f, 1) });
+            var localTrails = localPs.trails;
+            localTrails.enabled = true;
+            localTrails.sizeAffectsWidth = false;
+            localTrails.widthOverTrail = 0.5f;
+            var localPsr = localBillboardGo.GetComponent<ParticleSystemRenderer>();
+            localPsr.sharedMaterial = sharedDefaultMat;
+            localPsr.trailMaterial = sharedDefaultMat;
+
+            var shapeBillboardGo = new GameObject("ShapeBillboardPs");
+            shapeBillboardGo.transform.SetParent(halfParent, false);
+            var shapePs = shapeBillboardGo.AddComponent<ParticleSystem>();
+            var shapeMain = shapePs.main;
+            shapeMain.scalingMode = ParticleSystemScalingMode.Shape;
+            shapeMain.startSize = 0.8f;
+            shapeMain.startSpeed = 0f;
+            shapeMain.startLifetime = 5f;
+            shapeMain.playOnAwake = true;
+            shapeBillboardGo.GetComponent<ParticleSystemRenderer>().sharedMaterial = sharedDefaultMat;
+
+            string boltPrefabPath = Folder + "/CompoundScaleBolt.prefab";
+            var savedBoltPrefab = PrefabUtility.SaveAsPrefabAsset(boltTempGo, boltPrefabPath);
+            Object.DestroyImmediate(boltTempGo);
+
+            // (4) Trail Prefab (TrailRenderer + LineRenderer)
+            var trailTempGo = new GameObject("CompoundScaleTrail");
+            var trailComp = trailTempGo.AddComponent<TrailRenderer>();
+            trailComp.time = 0.5f;
+            trailComp.widthMultiplier = 0.4f;
+            trailComp.minVertexDistance = 0.1f;
+            trailComp.sharedMaterial = sharedDefaultMat;
+            var lineGo = new GameObject("RibbonLine");
+            lineGo.transform.SetParent(trailTempGo.transform, false);
+            var lineComp = lineGo.AddComponent<LineRenderer>();
+            lineComp.widthMultiplier = 0.2f;
+            lineComp.sharedMaterial = sharedDefaultMat;
+            string trailPrefabPath = Folder + "/CompoundScaleTrail.prefab";
+            var savedTrailPrefab = PrefabUtility.SaveAsPrefabAsset(trailTempGo, trailPrefabPath);
+            Object.DestroyImmediate(trailTempGo);
+
+            var compoundScaleSnap = NewAsset<SkillProjectileSnap>("CompoundScaleSnap");
+            compoundScaleSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.CasterForward,
+                maxDistance = 8f,
+                progressMode = SkillProjectile.ProgressMode.Duration,
+                flightSeconds = 0.30f,
+                hitBoxSize = new Vector3(0.6f, 0.6f, 0.6f),
+                prefabBinding = new SkillPrefabBinding { path = boltPrefabPath, guid = AssetDatabase.AssetPathToGUID(boltPrefabPath) },
+                trailBinding = new SkillPrefabBinding { path = trailPrefabPath, guid = AssetDatabase.AssetPathToGUID(trailPrefabPath) }
+            };
+            SaveAsset(compoundScaleSnap, "CompoundScaleSnap");
+
+            var unscaledHitBoxSkill = NewAsset<GraphObject>("UnscaledHitBoxSkill");
+            unscaledHitBoxSkill.castWithoutTarget = true;
+            var unscaledNode = SkillWorkbench.AddConfiguredAction(unscaledHitBoxSkill.RootSet, "Projectile", 0, 0f);
+            unscaledNode.projectileSnap = compoundScaleSnap;
+            WireDynamicDamageOnHit(unscaledHitBoxSkill, unscaledNode, "orbDmg", 10f);
+            SaveAsset(unscaledHitBoxSkill, "UnscaledHitBoxSkill");
+
+            var scaled25VfxSkill = NewAsset<GraphObject>("Scaled25VfxSkill");
+            scaled25VfxSkill.castWithoutTarget = true;
+            var scaled25Node = SkillWorkbench.AddConfiguredAction(scaled25VfxSkill.RootSet, "Projectile", 0, 0f);
+            scaled25Node.projectileSnap = compoundScaleSnap;
+            var ov25 = compoundScaleSnap.settings.Copy();
+            ov25.projectileScale = 2.5f;
+            scaled25Node.SetProjectileOverride(SkillProjectile.Field.ProjectileScale, ov25);
+            WireDynamicDamageOnHit(scaled25VfxSkill, scaled25Node, "orbDmg", 10f);
+            SaveAsset(scaled25VfxSkill, "Scaled25VfxSkill");
+
+            var scaled30HitBoxSkill = NewAsset<GraphObject>("Scaled30HitBoxSkill");
+            scaled30HitBoxSkill.castWithoutTarget = true;
+            var scaled30Node = SkillWorkbench.AddConfiguredAction(scaled30HitBoxSkill.RootSet, "Projectile", 0, 0f);
+            scaled30Node.projectileSnap = compoundScaleSnap;
+            var ov30 = compoundScaleSnap.settings.Copy();
+            ov30.projectileScale = 3.0f;
+            scaled30Node.SetProjectileOverride(SkillProjectile.Field.ProjectileScale, ov30);
+            WireDynamicDamageOnHit(scaled30HitBoxSkill, scaled30Node, "orbDmg", 10f);
+            SaveAsset(scaled30HitBoxSkill, "Scaled30HitBoxSkill");
 
             AssetDatabase.SaveAssets();
         }
@@ -1154,6 +1320,99 @@ namespace SoftKitty.Tests
                 rolledMidFoe.gameObject.SetActive(false);
                 unrolledTopBystander.gameObject.SetActive(false);
                 rootSpaceBystander.gameObject.SetActive(false);
+
+                // ------------------------------------------------------------------
+                // 12. 4-Type VFX Scaling (Normal Mesh + Particle Mesh + Normal Particle + Trail) & Proportional HitBox Scaling
+                // ------------------------------------------------------------------
+                var unscaledHitBoxSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/UnscaledHitBoxSkill.asset");
+                var scaled25VfxSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/Scaled25VfxSkill.asset");
+                var scaled30HitBoxSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/Scaled30HitBoxSkill.asset");
+
+                var c7 = TrackPointActor("ScaleCaster", "friendly", new Vector3(350f, 5f, 0f));
+                // Lateral enemy 1.1m off the +Z flight axis (boxSize=0.45m -> 0.225m half-extent):
+                // At 1.0x scale: 0.6m box (0.3m half-extent) + 0.225m = 0.525m < 1.1m -> MISS!
+                // At 3.0x scale: 1.8m box (0.9m half-extent) + 0.225m = 1.125m > 1.1m -> HIT!
+                var lateralFoe = TrackPointActor("LateralScaleFoe", "hostile", new Vector3(351.1f, 5f, 4f), 0.45f);
+
+                TrackCast(unscaledHitBoxSkill, c7);
+                yield return WaitSeconds(0.38f);
+                Check(Near(lateralFoe.mData.GetAttributeFloat("chp"), 1000f),
+                    "Default 1.0x projectileScale keeps 0.6m hitbox and misses 1.1m lateral enemy");
+
+                // Cast 2.5x node-override projectile and inspect all 4 live VFX component types while in flight!
+                lastSpawnedProjectile = null;
+                TrackCast(scaled25VfxSkill, c7);
+                yield return WaitUntil(() => lastSpawnedProjectile != null, "Scaled25 投射物生成");
+                // Yield 2 frames so ParticleSystem t=0 bursts and legacy root Animation clip both tick!
+                yield return null;
+                yield return null;
+
+                var boltSlotTf = lastSpawnedProjectile.transform.Find("剑身");
+                var trailSlotTf = lastSpawnedProjectile.transform.Find("拖尾");
+                Check(boltSlotTf != null && trailSlotTf != null, "Both boltSlot and trailSlot spawned on scaled projectile");
+                Check(Vector3.Distance(boltSlotTf.localScale, Vector3.one * 2.5f) < 0.001f &&
+                      Vector3.Distance(trailSlotTf.localScale, Vector3.one * 2.5f) < 0.001f,
+                    $"Slot wrapper transforms hold 2.5x scale (bolt={boltSlotTf.localScale}, trail={trailSlotTf.localScale})");
+
+                // (1) Normal MeshRenderer bounds & embedded SphereCollider bounds (must NOT be reset by root Animation clip!)
+                var normalMeshRenderer = boltSlotTf.GetComponentsInChildren<MeshRenderer>(true).Single(r => r.name == "NormalMeshPart");
+                Check(Vector3.Distance(normalMeshRenderer.bounds.size, new Vector3(1.0f, 1.0f, 3.0f)) < 0.02f,
+                    $"Normal MeshRenderer scaled 2.5x without root Animation clip overwrite (bounds={normalMeshRenderer.bounds.size})");
+                var embeddedSphereCol = boltSlotTf.GetComponentInChildren<SphereCollider>(true);
+                Check(embeddedSphereCol != null && Vector3.Distance(embeddedSphereCol.bounds.size, new Vector3(2.5f, 2.5f, 2.5f)) < 0.02f,
+                    $"Prefab-embedded SphereCollider bounds scaled 2.5x proportionally (bounds={embeddedSphereCol?.bounds.size})");
+
+                // (2) Particle Mesh (Local -> Hierarchy, lossyScale = 2.5 * 0.8 = 2.0, t=0 burst particleCount == 1)
+                var particleMeshPs = boltSlotTf.GetComponentsInChildren<ParticleSystem>(true).Single(p => p.name == "ParticleMeshSword");
+                Check(particleMeshPs.main.scalingMode == ParticleSystemScalingMode.Hierarchy &&
+                      Vector3.Distance(particleMeshPs.transform.lossyScale, new Vector3(2.0f, 2.0f, 2.0f)) < 0.01f &&
+                      particleMeshPs.particleCount == 1,
+                    $"Local-mode ParticleSystemRenderMode.Mesh promoted to Hierarchy at 2.0x lossyScale with t=0 burst re-emitted (count={particleMeshPs.particleCount})");
+
+                // (3) Normal Billboard Particles under 0.5x intermediate parent (Local compensated by 2.0x startSize, Shape scaled by 2.5x, ParticleSystem.trails scaled by 2.5x)
+                var localBillboardPs = boltSlotTf.GetComponentsInChildren<ParticleSystem>(true).Single(p => p.name == "LocalBillboardPs");
+                Check(localBillboardPs.main.scalingMode == ParticleSystemScalingMode.Hierarchy &&
+                      Near(localBillboardPs.main.startSize.constant, 1.2f, 0.01f) &&
+                      Near(localBillboardPs.trails.widthOverTrail.constant, 1.25f, 0.01f),
+                    $"Local-mode child particle compensated 0.5x parent (startSize={localBillboardPs.main.startSize.constant}) and scaled ParticleSystem.trails width 2.5x ({localBillboardPs.trails.widthOverTrail.constant})");
+
+                var shapeBillboardPs = boltSlotTf.GetComponentsInChildren<ParticleSystem>(true).Single(p => p.name == "ShapeBillboardPs");
+                Check(Near(shapeBillboardPs.main.startSize.constant, 2.0f, 0.01f),
+                    $"Shape-mode particle startSize scaled 2.5x (0.8 -> {shapeBillboardPs.main.startSize.constant})");
+
+                // (4) TrailRenderer & LineRenderer on trailSlot scaled 2.5x
+                var liveTrail = trailSlotTf.GetComponentInChildren<TrailRenderer>(true);
+                var liveLine = trailSlotTf.GetComponentInChildren<LineRenderer>(true);
+                Check(liveTrail != null && Near(liveTrail.widthMultiplier, 1.0f, 0.01f) &&
+                      liveLine != null && Near(liveLine.widthMultiplier, 0.5f, 0.01f),
+                    $"TrailRenderer width (0.4 -> {liveTrail?.widthMultiplier}) and LineRenderer width (0.2 -> {liveLine?.widthMultiplier}) scaled 2.5x");
+
+                yield return WaitSeconds(0.38f);
+
+                // Also verify non-uniform 3D Particle Mesh promotion in Shape mode
+                var nonUniGo = new GameObject("NonUniMeshPsTest");
+                var nonUniPs = nonUniGo.AddComponent<ParticleSystem>();
+                var nonUniMain = nonUniPs.main;
+                nonUniMain.scalingMode = ParticleSystemScalingMode.Shape;
+                nonUniMain.startSize = 2.0f;
+                var nonUniPsr = nonUniGo.GetComponent<ParticleSystemRenderer>();
+                nonUniPsr.renderMode = ParticleSystemRenderMode.Mesh;
+                SkillEffectScale.Apply(nonUniGo, new Vector3(3.0f, 1.0f, 1.5f), scaleAppliedOnRootInstance: false);
+                Check(nonUniPs.main.startSize3D &&
+                      Near(nonUniPs.main.startSizeX.constant, 6.0f, 0.01f) &&
+                      Near(nonUniPs.main.startSizeY.constant, 2.0f, 0.01f) &&
+                      Near(nonUniPs.main.startSizeZ.constant, 3.0f, 0.01f),
+                    "Non-uniform Shape-mode Particle Mesh promotes startSize3D accurately");
+                Object.DestroyImmediate(nonUniGo);
+
+                // Proportional HitBox Scaling at 3.0x per-node override MUST HIT the 1.1m lateral enemy!
+                TrackCast(scaled30HitBoxSkill, c7);
+                yield return WaitSeconds(0.38f);
+                Check(Near(lateralFoe.mData.GetAttributeFloat("chp"), 990f),
+                    $"3.0x projectileScale node override proportionally scales 0.6m hitbox to 1.8m and HITS 1.1m lateral enemy (chp={lateralFoe.mData.GetAttributeFloat("chp")})");
+
+                c7.gameObject.SetActive(false);
+                lateralFoe.gameObject.SetActive(false);
 
                 // Wait for any remaining slots/effects to drain cleanly
                 yield return WaitUntil(() =>
