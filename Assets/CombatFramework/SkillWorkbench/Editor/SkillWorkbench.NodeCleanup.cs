@@ -127,14 +127,27 @@ namespace SoftKitty
                     Change(() => { RemoveExecutionUse(root, node, links.SingleOrDefault()); selection = null; });
                 return;
             }
-            EditorGUILayout.LabelField("多个入口引用此节点，选择要断开的连线。", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField($"此节点及下游由 {links.Count} 个上游入口共用（修改参数会同步生效；也可对单条分支拆出独立副本或断开）：", EditorStyles.wordWrappedMiniLabel);
             foreach (var link in links)
             {
                 string label = link.source == root ? "施法入口" : link.source.Uid + " · " + link.source.outputPort[link.output].Name;
-                if (GUILayout.Button("断开 " + label + " → " + node.Uid))
+                using (new EditorGUILayout.HorizontalScope())
                 {
-                    Change(() => RemoveExecutionUse(root, node, link));
-                    return;
+                    if (link.source != root && GUILayout.Button(new GUIContent("拆出独立副本（仅 " + label + "）",
+                        "为该上游分支单独复制一份当前动作及下游子图，方便独立调整数值而不影响其他共用分支。")))
+                    {
+                        Change(() =>
+                        {
+                            var split = SplitSharedEventSubtreeForLink(root, node, link);
+                            if (split != null) selection = split.Uid;
+                        });
+                        return;
+                    }
+                    if (GUILayout.Button("断开 " + label + " → " + node.Uid))
+                    {
+                        Change(() => RemoveExecutionUse(root, node, link));
+                        return;
+                    }
                 }
             }
         }

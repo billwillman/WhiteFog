@@ -82,7 +82,7 @@ namespace SoftKitty
             mRoot = _root;
             minimized = false;
             Name = "Branch";
-            Uid = "Node" + _root.GetAvailableUid().ToString();
+            Uid = _root != null ? "Node" + _root.GetAvailableUid().ToString() : "Node0";
             Position = Vector2.zero;
             Type = BranchType.Variable;
             FormatPort();

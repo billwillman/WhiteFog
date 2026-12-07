@@ -45,7 +45,7 @@ namespace SoftKitty
             mRoot = _root;
             minimized = false;
             Name = "Variable";
-            Uid = "Node" + _root.GetAvailableUid().ToString();
+            Uid = _root != null ? "Node" + _root.GetAvailableUid().ToString() : "Node0";
             Position = Vector2.zero;
             Type = VariableType.Constant;
             Constant = 0F;

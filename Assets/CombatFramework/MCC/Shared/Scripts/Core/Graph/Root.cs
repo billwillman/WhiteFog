@@ -318,6 +318,19 @@ namespace SoftKitty
         }
 
 
+        public void BindNodeRoots()
+        {
+            SetRoot(this);
+            if (Actions != null) foreach (var obj in Actions) obj?.SetRoot(this);
+            if (Triggers != null) foreach (var obj in Triggers) obj?.SetRoot(this);
+            if (ConditionGroups != null) foreach (var obj in ConditionGroups) obj?.SetRoot(this);
+            if (Handlers != null) foreach (var obj in Handlers) obj?.SetRoot(this);
+            if (Maths != null) foreach (var obj in Maths) obj?.SetRoot(this);
+            if (Branchs != null) foreach (var obj in Branchs) obj?.SetRoot(this);
+            if (Variables != null) foreach (var obj in Variables) obj?.SetRoot(this);
+            if (Entities != null) foreach (var obj in Entities) obj?.SetRoot(this);
+        }
+
         public Root()
         {
 
@@ -328,6 +341,7 @@ namespace SoftKitty
         /// <param name="_source"></param>
         public Root(Root _source)
         {
+            _source?.BindNodeRoots();
             CopyCustomSetting((CustomNode)_source);
             this.Name = _source.Name;
             this.Uid = _source.Uid;
@@ -459,6 +473,7 @@ namespace SoftKitty
             }
 
 
+            BindNodeRoots();
             int _index = 0;
             foreach (var obj in NodeDic.Values)
             {

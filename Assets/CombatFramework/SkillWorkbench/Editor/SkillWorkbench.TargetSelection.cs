@@ -193,25 +193,30 @@ namespace SoftKitty
         {
             var input = node.inputPort[port].uid;
             var source = root.Entities.Find(e => input.Contains(e.Uid + "#0"));
-            if (source?.Type == role && source.selectedListIndex == selectedListIndex && !editUid) return source;
+            int normalizedOrd = role == EntityType.SelectedTarget ? Mathf.Max(0, selectedListIndex) : 0;
+            if (source?.Type == role && source.selectedListIndex == normalizedOrd && !editUid) return source;
             if (source != null && source.outputPort[0].uid.Count == 1)
             {
                 source.Type = role;
-                source.selectedListIndex = selectedListIndex;
-                if (selectedListIndex <= 0) source.selectedListShortfall = Action.RosterShortfall.Skip;
+                source.selectedListIndex = normalizedOrd;
+                if (normalizedOrd <= 0) source.selectedListShortfall = Action.RosterShortfall.Skip;
                 return source;
             }
-            // Rebinding one field must not change another consumer of a shared entity.
+            // Copy-on-Write: rebinding one field must never mutate another consumer of a shared entity.
+            var preservedShortfall = normalizedOrd > 0 && source != null ? source.selectedListShortfall : Action.RosterShortfall.Skip;
+            string preservedUid = role == EntityType.Specified ? (source?.EntityUid ?? "") : "";
             foreach (var n in LayoutNodes(root))
                 foreach (var output in n.outputPort) output.uid.Remove(node.Uid + "#" + port);
             input.Clear();
+            if (source != null && source.outputPort.All(p => p.uid.Count == 0))
+                root.Entities.Remove(source);
             var entity = new EntityClass(root)
             {
                 Type = role,
                 Position = node.Position + Vector2.left * LayoutColumnStep,
-                EntityUid = source?.EntityUid ?? "",
-                selectedListIndex = selectedListIndex,
-                selectedListShortfall = selectedListIndex > 0 && source != null ? source.selectedListShortfall : Action.RosterShortfall.Skip
+                EntityUid = preservedUid,
+                selectedListIndex = normalizedOrd,
+                selectedListShortfall = preservedShortfall
             };
             PlaceBelowObstacles(new List<NodeBase> { entity }, OccupiedNodeRects(root).ToList());
             root.Entities.Add(entity);

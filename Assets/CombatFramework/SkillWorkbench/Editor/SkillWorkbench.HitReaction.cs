@@ -188,8 +188,8 @@ namespace SoftKitty
                                 project.SendEvent(Event.KeyboardEvent(Application.platform == RuntimePlatform.OSXEditor ? "return" : "f2"));
                         };
                     }
-                    if (reactionGraph && GUILayout.Button("打开节点图", EditorStyles.toolbarButton)) MasterGraphWindow.OpenWindow(reactionGraph, selection);
-                    if (reactionGraph && GUILayout.Button("保存", EditorStyles.toolbarButton)) AssetDatabase.SaveAssetIfDirty(reactionGraph);
+                    if (reactionGraph && GUILayout.Button("打开节点图", EditorStyles.toolbarButton)) OpenNodeGraphFromWorkbench(reactionGraph);
+                    if (reactionGraph && GUILayout.Button("保存", EditorStyles.toolbarButton)) SaveSkillAndLevels(reactionGraph);
                     if (GUILayout.Button("新建受击条件配置", EditorStyles.toolbarButton)) CreateReactionCondition(reactionGraph);
                 }
                 if (reactionGraph && GUILayout.Button("定位受击图", EditorStyles.toolbarButton)) LocateMotion(reactionGraph);

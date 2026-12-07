@@ -346,7 +346,7 @@ namespace SoftKitty
                 EditorGUILayout.HelpBox("当前周期效果图被多个状态共用，在下方时间轴修改节点会影响所有共用状态；如需单独定制可点「复制成此状态的专用图」。", MessageType.None);
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (!EditorApplication.isPlaying && GUILayout.Button("打开状态节点树")) MasterGraphWindow.OpenWindow(effectGraph, selection);
+                if (!EditorApplication.isPlaying && GUILayout.Button("打开状态节点树")) OpenNodeGraphFromWorkbench(effectGraph);
                 if (GUILayout.Button("查看公式与数值")) { OpenFormulas(effectGraph, true); }
                 if (!EditorApplication.isPlaying && GUILayout.Button("保存周期图")) SaveSkillAndLevels(effectGraph);
                 if (!EditorApplication.isPlaying && GUILayout.Button("复制成此状态的专用图"))
@@ -416,8 +416,10 @@ namespace SoftKitty
             var action = AddAction(root, "OverTimeEffect", time);
             action.IntValues[0] = operation;
             action.EnsureStatusRemovalPort();
-            root.Entities.Last().Type = recipient;
-            root.Variables.Last().Constant = id;
+            var ent = BoundEntityOnPort(root, action, 1);
+            if (ent != null) ent.Type = recipient;
+            var idVar = BoundVariableOnPort(root, action, 2);
+            if (idVar != null) idVar.Constant = id;
             return action;
         }
 
@@ -452,10 +454,10 @@ namespace SoftKitty
             if (current < 0) choices.Insert(0, new { id = Mathf.FloorToInt(variable.Constant),
                 label = variable.Constant == -1 ? "请选择状态" : "未映射 ID " + variable.Constant });
             current = Mathf.Max(current, 0);
-            int picked = SkillFieldHelp.Popup(variable.outputPort[0].uid.Count > 1 ? "状态（共用数值节点）" : "状态",
+            int picked = SkillFieldHelp.Popup(variable.outputPort[0].uid.Count > 1 ? "状态（共享）" : "状态",
                 current, choices.Select(x => x.label).ToArray(),
-                "选择这个动作要施加、驱散或移除的状态（底层按状态 UID 匹配，同一状态叠多层或不同技能施加独立层时均选择同一个状态）。若数值节点被多个动作共用，修改会影响其他引用。");
-            if (picked != current) Change(() => variable.Constant = choices[picked].id);
+                "选择这个动作要施加、驱散或移除的状态（底层按状态 UID 匹配，同一状态叠多层或不同技能施加独立层时均选择同一个状态）。共享输入在切换状态时会自动写时解绑，不影响其他动作。");
+            if (picked != current) Change(() => BindConstantVariable(graph.RootSet, action, 2, choices[picked].id));
             return true;
         }
 

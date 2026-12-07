@@ -404,32 +404,28 @@ namespace SoftKitty.Tests
             Check(Keys(active, activeTrigger).SequenceEqual(new[]
                 {
                     SkillDynamicVariables.CastTargetCountKey,
-                    SkillDynamicVariables.CastTargetDistanceKey,
-                    SkillDynamicVariables.ExternalTargetCountKey
+                    SkillDynamicVariables.CastTargetDistanceKey
                 }),
-                "主动技能入口条件应暴露 cast.targetCount、cast.targetDistance 与 external.targetCount");
+                "主动技能入口条件应暴露 cast.targetCount 与 cast.targetDistance（编辑器对外部目标列表无感，不暴露 external.targetCount）");
             Check(Keys(active, activeRootAction).SequenceEqual(new[]
                 {
                     SkillDynamicVariables.CastTargetCountKey,
-                    SkillDynamicVariables.CastTargetDistanceKey,
-                    SkillDynamicVariables.ExternalTargetCountKey
+                    SkillDynamicVariables.CastTargetDistanceKey
                 }),
-                "主动技能主时间轴动作应暴露 cast.* 与 external.targetCount");
+                "主动技能主时间轴动作应暴露 cast.targetCount 与 cast.targetDistance");
             Check(Keys(active, activeSelectChild).SequenceEqual(new[]
                 {
                     SkillDynamicVariables.CastTargetCountKey,
                     SkillDynamicVariables.CastTargetDistanceKey,
-                    SkillDynamicVariables.ExternalTargetCountKey,
                     SkillDynamicVariables.SelectedTargetCountKey,
                     SkillDynamicVariables.SelectedTargetDistanceKey,
                     SkillDynamicVariables.SelectedNearestDistanceKey
                 }),
-                "主动技能 SelectTarget 下游应暴露施法、外部与选目标人数及距离变量");
+                "主动技能 SelectTarget 下游应暴露施法与选目标人数及距离变量");
             Check(Keys(active, activeCountBranch).SequenceEqual(new[]
                 {
                     SkillDynamicVariables.CastTargetCountKey,
                     SkillDynamicVariables.CastTargetDistanceKey,
-                    SkillDynamicVariables.ExternalTargetCountKey,
                     SkillDynamicVariables.CountedTargetCountKey,
                     SkillDynamicVariables.CountedNearestDistanceKey
                 }) &&
@@ -437,16 +433,14 @@ namespace SoftKitty.Tests
                 {
                     SkillDynamicVariables.CastTargetCountKey,
                     SkillDynamicVariables.CastTargetDistanceKey,
-                    SkillDynamicVariables.ExternalTargetCountKey,
                     SkillDynamicVariables.CountedTargetCountKey,
                     SkillDynamicVariables.CountedNearestDistanceKey
                 }),
-                "主动技能 CountTargets 下游分支与动作应暴露 cast.*、external.* 与 target.* 变量");
+                "主动技能 CountTargets 下游分支与动作应暴露 cast.* 与 target.* 变量");
             Check(Keys(active, chainedLeaf).SequenceEqual(new[]
                 {
                     SkillDynamicVariables.CastTargetCountKey,
                     SkillDynamicVariables.CastTargetDistanceKey,
-                    SkillDynamicVariables.ExternalTargetCountKey,
                     SkillDynamicVariables.SelectedTargetCountKey,
                     SkillDynamicVariables.SelectedTargetDistanceKey,
                     SkillDynamicVariables.SelectedNearestDistanceKey,
@@ -536,12 +530,11 @@ namespace SoftKitty.Tests
                 {
                     SkillDynamicVariables.CastTargetCountKey,
                     SkillDynamicVariables.CastTargetDistanceKey,
-                    SkillDynamicVariables.ExternalTargetCountKey,
                     SkillDynamicVariables.SelectedTargetCountKey,
                     SkillDynamicVariables.SelectedTargetDistanceKey,
                     SkillDynamicVariables.SelectedNearestDistanceKey
                 }),
-                "绑定主动技能 SelectTarget 下游的公式应暴露 cast.*、external.* 与 select.* 变量");
+                "绑定主动技能 SelectTarget 下游的公式应暴露 cast.* 与 select.* 变量");
             Check(Keys(reactionRootFormula, null).Length == 0 &&
                   SkillWorkbench.TargetCountVariableIssue(reactionRootFormula, null, SkillDynamicVariables.CastTargetCountKey) != null &&
                   SkillWorkbench.TargetCountVariableIssue(reactionRootFormula, null, SkillDynamicVariables.CastTargetDistanceKey) != null,

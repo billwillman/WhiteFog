@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0885d84686b04a1e9e606d5c8a9e9167, type: 3}
   m_Name: "\u964D\u9F99\u795E\u638C_\u4F1A\u5FC3\u56DE\u8840\u8054\u52A8"
   m_EditorClassIdentifier: 
+  skillLevelTable: {fileID: 0}
   RootSet:
     mType: 0
     Name: Root
@@ -41,8 +42,6 @@ MonoBehaviour:
       createByDefault: 1
     minimized: 0
     InstanceCache: 0
-    mRoot:
-      rid: -2
     ClassName: Combat
     IntValues: 
     FloatValues: []
@@ -118,8 +117,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       ClassName: SkillVital
       IntValues: 01000000
       FloatValues:
@@ -171,6 +168,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -234,7 +235,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node14#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -259,8 +260,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       ClassName: SkillVital
       IntValues: 01000000
       FloatValues:
@@ -312,6 +311,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -368,7 +371,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node12#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -386,8 +389,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       ClassName: OverTimeEffect
       IntValues: 010000000000000000000000
       FloatValues: []
@@ -454,7 +455,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node24#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -472,8 +473,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       ClassName: OverTimeEffect
       IntValues: 000000000000000000000000
       FloatValues: []
@@ -577,8 +576,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
     - mType: 0
       Name: Math
@@ -627,8 +624,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
     - mType: 0
       Name: Math
@@ -677,8 +672,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 12
     - mType: 0
       Name: Math
@@ -691,7 +684,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node16#0
+        - Node4#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -727,8 +720,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
     - mType: 0
       Name: Math
@@ -741,7 +732,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node20#0
+        - Node8#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -750,7 +741,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node21#0
+        - Node9#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -777,8 +768,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
     - mType: 0
       Name: Math
@@ -827,8 +816,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 12
     Variables:
     - mType: 0
@@ -855,17 +842,20 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node6#0
+        - Node18#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
       Constant: 0
       AttributeKey: Attack
       VariableUid: passive.damage
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -897,12 +887,14 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
       Constant: 0.12
       AttributeKey: Attack
       VariableUid: level.lifesteal
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -916,7 +908,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node7#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 0
@@ -930,17 +922,20 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node10#0
+        - Node22#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 1
       Constant: 0
       AttributeKey: atk
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 1
     - mType: 0
@@ -967,54 +962,20 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node10#1
+        - Node22#1
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
       Constant: 10
       AttributeKey: Attack
       VariableUid: level.lifestealCap
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 0
-      Name: Variable
-      Uid: Node16
-      Position: {x: 0, y: 0}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node18#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 2
-      Constant: 0
-      AttributeKey: Attack
-      VariableUid: passive.damage
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -1046,87 +1007,14 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 2
       Constant: 0.12
       AttributeKey: Attack
       VariableUid: level.lifestealDoubled
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 0
-      Name: Variable
-      Uid: Node20
-      Position: {x: 0, y: 0}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node19#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node22#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 1
-      Constant: 0
-      AttributeKey: atk
-      VariableUid: 
-      Max: 1
-      passiveSnapshotMode: 1
-    - mType: 0
-      Name: Variable
-      Uid: Node21
-      Position: {x: 0, y: 0}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node22#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 2
-      Constant: 10
-      AttributeKey: Attack
-      VariableUid: level.lifestealCap
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     Entities:
@@ -1144,136 +1032,26 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node1#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 1
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Dealer)
-      Uid: Node7
-      Position: {x: 0, y: 0}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 1
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
-      Uid: Node12
-      Position: {x: -416, y: 816}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node3#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 1
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
-      Uid: Node14
-      Position: {x: 0, y: 1200}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node13#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 1
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Dealer)
-      Uid: Node19
-      Position: {x: 0, y: 0}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node20#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
-      Type: 1
-      EntityUid: 
-    - mType: 0
-      Name: Entity (Player)
-      Uid: Node24
-      Position: {x: -416, y: 1552}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node15#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958108878831820
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
     ActiveTriggers: []
   combatRandomId: 
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
+  dynamicVariables: []
   previewAsOpponent: 0
   castTargetLimit: 1
   primaryTargetRule: {fileID: 0}
@@ -1289,7 +1067,6 @@ MonoBehaviour:
   pendingSave: 0
   summaryNoteId: 
   levels: {fileID: 11400000, guid: 1074238100a4b27408ae8bd2cd8b1211, type: 2}
-  dynamicVariables: []
   entry:
     eventType: 0
     stagePerspective: 0
@@ -1333,1265 +1110,3 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 6846958108878831820
-      type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        mType: 0
-        Name: Root
-        Uid: Node0
-        Position: {x: 0, y: 0}
-        NodeIndex: 0
-        inputPort:
-        - Name: Trigger
-          Type: RootIn
-          acceptedTypes:
-          - TriggerOut
-          uid: []
-          connectedNodes: []
-          allowMutipleConnection: 1
-          createByDefault: 1
-        outputPort:
-        - Name: Action
-          Type: RootOut
-          acceptedTypes:
-          - ActionIn
-          - BranchInAction
-          uid:
-          - Node1#0
-          - Node13#0
-          connectedNodes: []
-          allowMutipleConnection: 1
-          createByDefault: 1
-        minimized: 0
-        InstanceCache: 0
-        mRoot:
-          rid: -2
-        ClassName: Combat
-        IntValues: 
-        FloatValues: []
-        StringValues: []
-        BoolValues: 
-        CustomInterface:
-          Elements:
-          - Uid: Element2
-            Label: 
-            ToolTips: 
-            Type: 6
-            Index: 0
-            VisibleBind: 
-            EnumOptions: []
-          - Uid: Element0
-            Label: When the conditions matchs,
-            ToolTips: 
-            Type: 5
-            Index: 0
-            VisibleBind: 
-            EnumOptions: []
-          - Uid: Element1
-            Label: The actions will be performed.
-            ToolTips: 
-            Type: 5
-            Index: 1
-            VisibleBind: 
-            EnumOptions: []
-        Actions:
-        - mType: 0
-          Name: Action
-          Uid: Node1
-          Position: {x: 416, y: 320}
-          NodeIndex: 0
-          inputPort:
-          - Name: Action
-            Type: ActionIn
-            acceptedTypes:
-            - RootOut
-            - BranchOutAction
-            uid:
-            - Node0#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: 1
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid:
-            - Node2#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: 2
-            Type: CustomVariable
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node11#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-            Type: ConditionIn
-            acceptedTypes:
-            - ConditionOut
-            uid:
-            - Node3#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          outputPort: []
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          ClassName: SkillVital
-          IntValues: 01000000
-          FloatValues:
-          - 0
-          StringValues: []
-          BoolValues: 
-          CustomInterface:
-            Elements:
-            - Uid: actor
-              Label: "\u751F\u6548\u5BF9\u8C61"
-              ToolTips: "\u751F\u6548\u5BF9\u8C61"
-              Type: 8
-              Index: 0
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: amount
-              Label: "\u6570\u503C"
-              ToolTips: "\u6570\u503C"
-              Type: 4
-              Index: 1
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: kind
-              Label: "\u6548\u679C\u7C7B\u578B"
-              ToolTips: "\u6548\u679C\u7C7B\u578B"
-              Type: 7
-              Index: 0
-              VisibleBind: 
-              EnumOptions:
-              - "\u62A4\u76FE"
-              - "\u56DE\u590D"
-            - Uid: duration
-              Label: "\u62A4\u76FE\u65F6\u957F\uFF08\u79D2\uFF09"
-              ToolTips: "\u62A4\u76FE\u65F6\u957F\uFF08\u79D2\uFF09"
-              Type: 2
-              Index: 0
-              VisibleBind: kind#0
-              EnumOptions: []
-          Type: 0
-          includeInReactionDuration: 0
-          Count: 1
-          WaitTime: 0
-          KeepTime: 0
-          Interval: 0
-          hitReactionKey: 
-          hitReactionMode: 0
-          hitReactionTiming: 0
-          hitReactionStageId: 
-          customStageTag: 
-          markCritical: 0
-          passiveSnapshotMode: 0
-          buffVariableOverrides: []
-          cooldownModify:
-            rid: -2
-          derivedSkill:
-            rid: -2
-          knockback:
-            rid: -2
-          tilt:
-            rid: -2
-          lag:
-            rid: -2
-          calculation:
-            rid: -2
-          motion:
-            rid: -2
-          selectionRules:
-            rid: -2
-          selectionRuleAsset: {fileID: 0}
-          projectile:
-            rid: -2
-          boneHitbox:
-            rid: -2
-          socketBake:
-            rid: -2
-          castTargetIndex: 0
-          rosterShortfall: 0
-          aimRule: {fileID: 0}
-          useAimRule: 0
-          aimConditions: []
-          projectileSnap: {fileID: 0}
-          requiresProjectileSnap: 0
-          projectileSpeedOverride: 0
-          projectileOverrideMask: 0
-          projectileHitNumber: 0
-          projectileOverrides:
-            rid: -2
-          visualEffect:
-            rid: -2
-          audioBinding:
-            rid: -2
-          prefabBinding:
-            rid: -2
-        - mType: 0
-          Name: Action
-          Uid: Node13
-          Position: {x: 416, y: 1056}
-          NodeIndex: 0
-          inputPort:
-          - Name: Action
-            Type: ActionIn
-            acceptedTypes:
-            - RootOut
-            - BranchOutAction
-            uid:
-            - Node0#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: 1
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid:
-            - Node14#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: 2
-            Type: CustomVariable
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node23#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-            Type: ConditionIn
-            acceptedTypes:
-            - ConditionOut
-            uid:
-            - Node15#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          outputPort: []
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          ClassName: SkillVital
-          IntValues: 01000000
-          FloatValues:
-          - 0
-          StringValues: []
-          BoolValues: 
-          CustomInterface:
-            Elements:
-            - Uid: actor
-              Label: "\u751F\u6548\u5BF9\u8C61"
-              ToolTips: "\u751F\u6548\u5BF9\u8C61"
-              Type: 8
-              Index: 0
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: amount
-              Label: "\u6570\u503C"
-              ToolTips: "\u6570\u503C"
-              Type: 4
-              Index: 1
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: kind
-              Label: "\u6548\u679C\u7C7B\u578B"
-              ToolTips: "\u6548\u679C\u7C7B\u578B"
-              Type: 7
-              Index: 0
-              VisibleBind: 
-              EnumOptions:
-              - "\u62A4\u76FE"
-              - "\u56DE\u590D"
-            - Uid: duration
-              Label: "\u62A4\u76FE\u65F6\u957F\uFF08\u79D2\uFF09"
-              ToolTips: "\u62A4\u76FE\u65F6\u957F\uFF08\u79D2\uFF09"
-              Type: 2
-              Index: 0
-              VisibleBind: kind#0
-              EnumOptions: []
-          Type: 0
-          includeInReactionDuration: 0
-          Count: 1
-          WaitTime: 0
-          KeepTime: 0
-          Interval: 0
-          hitReactionKey: 
-          hitReactionMode: 0
-          hitReactionTiming: 0
-          hitReactionStageId: 
-          customStageTag: 
-          markCritical: 0
-          passiveSnapshotMode: 0
-          buffVariableOverrides: []
-          cooldownModify:
-            rid: -2
-          derivedSkill:
-            rid: -2
-          knockback:
-            rid: -2
-          tilt:
-            rid: -2
-          lag:
-            rid: -2
-          calculation:
-            rid: -2
-          motion:
-            rid: -2
-          selectionRules:
-            rid: -2
-          selectionRuleAsset: {fileID: 0}
-          projectile:
-            rid: -2
-          boneHitbox:
-            rid: -2
-          socketBake:
-            rid: -2
-          castTargetIndex: 0
-          rosterShortfall: 0
-          aimRule: {fileID: 0}
-          useAimRule: 0
-          aimConditions: []
-          projectileSnap: {fileID: 0}
-          requiresProjectileSnap: 0
-          projectileSpeedOverride: 0
-          projectileOverrideMask: 0
-          projectileHitNumber: 0
-          projectileOverrides:
-            rid: -2
-          visualEffect:
-            rid: -2
-          audioBinding:
-            rid: -2
-          prefabBinding:
-            rid: -2
-        Triggers: []
-        ConditionGroups: []
-        Handlers:
-        - mType: 0
-          Name: Condition
-          Uid: Node3
-          Position: {x: 0, y: 672}
-          NodeIndex: 0
-          inputPort:
-          - Name: 0
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid:
-            - Node12#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Condition
-            Type: ConditionOut
-            acceptedTypes:
-            - TriggerIn
-            - ConditionIn
-            - BranchIn
-            uid:
-            - Node1#3
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          ClassName: OverTimeEffect
-          IntValues: 010000000000000000000000
-          FloatValues: []
-          StringValues:
-          - zszs.zhongji
-          BoolValues: 
-          CustomInterface:
-            Elements:
-            - Uid: entity
-              Label: Entity
-              ToolTips: Entity to check OverTimeEffect state,
-              Type: 8
-              Index: 0
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: uid
-              Label: uid
-              ToolTips: uid of the OverTimeEffect,
-              Type: 1
-              Index: 0
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: logic
-              Label: Compare method
-              ToolTips: Comparation logic.
-              Type: 7
-              Index: 0
-              VisibleBind: 
-              EnumOptions:
-              - Exist
-              - Nonexist
-              - Layer_Greater_Than
-              - Layer_Less_Than
-            - Uid: layerGreater
-              Label: Layer
-              ToolTips: The layer count to compare with.
-              Type: 3
-              Index: 1
-              VisibleBind: logic#2
-              EnumOptions: []
-            - Uid: layerLess
-              Label: Layer
-              ToolTips: The layer count to compare with.
-              Type: 3
-              Index: 2
-              VisibleBind: logic#3
-              EnumOptions: []
-          ClassType: 0
-          skillFilter:
-            rid: -2
-          passiveConditionAsset: {fileID: 0}
-          passiveSnapshotMode: 0
-          StateType: 0
-          xTimeCount: 1
-          HandlerIndex: 0
-        - mType: 0
-          Name: Condition
-          Uid: Node15
-          Position: {x: 0, y: 1408}
-          NodeIndex: 0
-          inputPort:
-          - Name: 0
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid:
-            - Node24#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Condition
-            Type: ConditionOut
-            acceptedTypes:
-            - TriggerIn
-            - ConditionIn
-            - BranchIn
-            uid:
-            - Node13#3
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          ClassName: OverTimeEffect
-          IntValues: 000000000000000000000000
-          FloatValues: []
-          StringValues:
-          - zszs.zhongji
-          BoolValues: 
-          CustomInterface:
-            Elements:
-            - Uid: entity
-              Label: Entity
-              ToolTips: Entity to check OverTimeEffect state,
-              Type: 8
-              Index: 0
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: uid
-              Label: uid
-              ToolTips: uid of the OverTimeEffect,
-              Type: 1
-              Index: 0
-              VisibleBind: 
-              EnumOptions: []
-            - Uid: logic
-              Label: Compare method
-              ToolTips: Comparation logic.
-              Type: 7
-              Index: 0
-              VisibleBind: 
-              EnumOptions:
-              - Exist
-              - Nonexist
-              - Layer_Greater_Than
-              - Layer_Less_Than
-            - Uid: layerGreater
-              Label: Layer
-              ToolTips: The layer count to compare with.
-              Type: 3
-              Index: 1
-              VisibleBind: logic#2
-              EnumOptions: []
-            - Uid: layerLess
-              Label: Layer
-              ToolTips: The layer count to compare with.
-              Type: 3
-              Index: 2
-              VisibleBind: logic#3
-              EnumOptions: []
-          ClassType: 0
-          skillFilter:
-            rid: -2
-          passiveConditionAsset: {fileID: 0}
-          passiveSnapshotMode: 0
-          StateType: 0
-          xTimeCount: 1
-          HandlerIndex: 0
-        Maths:
-        - mType: 0
-          Name: Math
-          Uid: Node6
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: A
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node4#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: B
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node5#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: C
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Result
-            Type: Variable
-            acceptedTypes:
-            - MathIn
-            - Variable
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node11#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-        - mType: 0
-          Name: Math
-          Uid: Node10
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: A
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node8#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: B
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node9#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: C
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Result
-            Type: Variable
-            acceptedTypes:
-            - MathIn
-            - Variable
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node11#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-        - mType: 0
-          Name: Math
-          Uid: Node11
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: A
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node6#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: B
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node10#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: C
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Result
-            Type: Variable
-            acceptedTypes:
-            - MathIn
-            - Variable
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node1#2
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 12
-        - mType: 0
-          Name: Math
-          Uid: Node18
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: A
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node16#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: B
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node17#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: C
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Result
-            Type: Variable
-            acceptedTypes:
-            - MathIn
-            - Variable
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node23#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-        - mType: 0
-          Name: Math
-          Uid: Node22
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: A
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node20#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: B
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node21#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: C
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Result
-            Type: Variable
-            acceptedTypes:
-            - MathIn
-            - Variable
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node23#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-        - mType: 0
-          Name: Math
-          Uid: Node23
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: A
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node18#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: B
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid:
-            - Node22#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          - Name: C
-            Type: MathIn
-            acceptedTypes:
-            - Variable
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 1
-          outputPort:
-          - Name: Result
-            Type: Variable
-            acceptedTypes:
-            - MathIn
-            - Variable
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node13#2
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 12
-        Variables:
-        - mType: 0
-          Name: Variable
-          Uid: Node4
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node6#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-          Constant: 0
-          AttributeKey: Attack
-          VariableUid: passive.damage
-          Max: 1
-          passiveSnapshotMode: 0
-        - mType: 0
-          Name: Variable
-          Uid: Node5
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node6#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-          Constant: 0.12
-          AttributeKey: Attack
-          VariableUid: level.lifesteal
-          Max: 1
-          passiveSnapshotMode: 0
-        - mType: 0
-          Name: Variable
-          Uid: Node8
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid:
-            - Node7#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node10#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          Constant: 0
-          AttributeKey: atk
-          VariableUid: 
-          Max: 1
-          passiveSnapshotMode: 1
-        - mType: 0
-          Name: Variable
-          Uid: Node9
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node10#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-          Constant: 10
-          AttributeKey: Attack
-          VariableUid: level.lifestealCap
-          Max: 1
-          passiveSnapshotMode: 0
-        - mType: 0
-          Name: Variable
-          Uid: Node16
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node18#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-          Constant: 0
-          AttributeKey: Attack
-          VariableUid: passive.damage
-          Max: 1
-          passiveSnapshotMode: 0
-        - mType: 0
-          Name: Variable
-          Uid: Node17
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node18#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-          Constant: 0.12
-          AttributeKey: Attack
-          VariableUid: level.lifestealDoubled
-          Max: 1
-          passiveSnapshotMode: 0
-        - mType: 0
-          Name: Variable
-          Uid: Node20
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid:
-            - Node19#0
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node22#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          Constant: 0
-          AttributeKey: atk
-          VariableUid: 
-          Max: 1
-          passiveSnapshotMode: 1
-        - mType: 0
-          Name: Variable
-          Uid: Node21
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort:
-          - Name: Entity
-            Type: EntityIn
-            acceptedTypes:
-            - EntityOut
-            uid: []
-            connectedNodes: []
-            allowMutipleConnection: 0
-            createByDefault: 0
-          outputPort:
-          - Name: Variable
-            Type: Variable
-            acceptedTypes:
-            - Variable
-            - MathIn
-            - CustomVariable
-            - BranchInValue
-            uid:
-            - Node22#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 2
-          Constant: 10
-          AttributeKey: Attack
-          VariableUid: level.lifestealCap
-          Max: 1
-          passiveSnapshotMode: 0
-        Entities:
-        - mType: 0
-          Name: Entity (Player)
-          Uid: Node2
-          Position: {x: 0, y: 464}
-          NodeIndex: 0
-          inputPort: []
-          outputPort:
-          - Name: Entity
-            Type: EntityOut
-            acceptedTypes:
-            - EntityIn
-            - BranchInEntity
-            uid:
-            - Node1#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          EntityUid: 
-        - mType: 0
-          Name: Entity (Dealer)
-          Uid: Node7
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort: []
-          outputPort:
-          - Name: Entity
-            Type: EntityOut
-            acceptedTypes:
-            - EntityIn
-            - BranchInEntity
-            uid:
-            - Node8#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          EntityUid: 
-        - mType: 0
-          Name: Entity (Player)
-          Uid: Node12
-          Position: {x: -416, y: 816}
-          NodeIndex: 0
-          inputPort: []
-          outputPort:
-          - Name: Entity
-            Type: EntityOut
-            acceptedTypes:
-            - EntityIn
-            - BranchInEntity
-            uid:
-            - Node3#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          EntityUid: 
-        - mType: 0
-          Name: Entity (Player)
-          Uid: Node14
-          Position: {x: 0, y: 1200}
-          NodeIndex: 0
-          inputPort: []
-          outputPort:
-          - Name: Entity
-            Type: EntityOut
-            acceptedTypes:
-            - EntityIn
-            - BranchInEntity
-            uid:
-            - Node13#1
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          EntityUid: 
-        - mType: 0
-          Name: Entity (Dealer)
-          Uid: Node19
-          Position: {x: 0, y: 0}
-          NodeIndex: 0
-          inputPort: []
-          outputPort:
-          - Name: Entity
-            Type: EntityOut
-            acceptedTypes:
-            - EntityIn
-            - BranchInEntity
-            uid:
-            - Node20#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          EntityUid: 
-        - mType: 0
-          Name: Entity (Player)
-          Uid: Node24
-          Position: {x: -416, y: 1552}
-          NodeIndex: 0
-          inputPort: []
-          outputPort:
-          - Name: Entity
-            Type: EntityOut
-            acceptedTypes:
-            - EntityIn
-            - BranchInEntity
-            uid:
-            - Node15#0
-            connectedNodes: []
-            allowMutipleConnection: 1
-            createByDefault: 1
-          minimized: 0
-          InstanceCache: 0
-          mRoot:
-            rid: 6846958108878831820
-          Type: 1
-          EntityUid: 
-        Notes: []
-        Groups: []
-        Branchs: []
-        ActiveTriggers: []

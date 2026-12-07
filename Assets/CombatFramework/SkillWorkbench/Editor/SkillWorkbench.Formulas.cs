@@ -34,21 +34,32 @@ namespace SoftKitty
             heal.StringValues[0] = "chp";
             heal.IntValues[0] = (int)AttributeChangeAction.operations.Override;
             Vector2 origin = heal.Position;
-            var recipient = root.Entities.Last();
-            var value = root.Variables.Last();
-            recipient.Position = origin + new Vector2(-2016, 180);
-            value.Position = origin + new Vector2(-1680, 1240);
-            value.Constant = amount;
-            value.outputPort[0].uid.Remove(heal.Uid + "#2");
+            var recipient = BoundEntityOnPort(root, heal, 1);
+            var oldDefaultVar = BoundVariableOnPort(root, heal, 2);
+            if (oldDefaultVar != null)
+            {
+                oldDefaultVar.outputPort[0].uid.Remove(heal.Uid + "#2");
+                if (oldDefaultVar.outputPort.All(p => p.uid.Count == 0))
+                    root.Variables.Remove(oldDefaultVar);
+            }
             heal.inputPort[2].uid.Clear();
+            var value = GetOrCreatePooledVariable(root, VariableType.Constant, amount, origin + new Vector2(-1680, 1240));
 
             var guard = AddActionCondition(root, heal, "EntityExist");
             guard.IntValues[0] = (int)EntityExistHandler.logics.Interactable;
             guard.Position = origin + new Vector2(-336, -144);
-            var guardEntity = root.Entities.Last();
-            DisconnectNode(root, guardEntity);
-            root.Entities.Remove(guardEntity);
-            Wire(recipient, guard, 0);
+            var guardEntity = BoundEntityOnPort(root, guard, 0);
+            if (guardEntity != recipient)
+            {
+                if (guardEntity != null)
+                {
+                    guardEntity.outputPort[0].uid.Remove(guard.Uid + "#0");
+                    if (guardEntity.outputPort.All(p => p.uid.Count == 0))
+                        root.Entities.Remove(guardEntity);
+                }
+                guard.inputPort[0].uid.Clear();
+                if (recipient != null) Wire(recipient, guard, 0);
+            }
 
             VariableClass Attribute(string key, int y)
             {

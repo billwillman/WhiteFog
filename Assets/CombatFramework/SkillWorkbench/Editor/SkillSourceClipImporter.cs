@@ -167,15 +167,13 @@ namespace SoftKitty
                     var action = SkillWorkbench.AddAction(graph.RootSet, "Event", 0);
                     action.StringValues[0] = rule.eventUid;
                     action.BoolValues[0] = true;
-                    var receiver = graph.RootSet.Entities.Find(e => action.inputPort[1].uid.Contains(e.Uid + "#0"));
-                    var seconds = graph.RootSet.Variables.Find(v => action.inputPort[2].uid.Contains(v.Uid + "#0"));
-                    if (receiver == null || seconds == null) throw new InvalidDataException("事件参数连线不完整：" + graph.name);
-                    receiver.Type = EntityType.Dealer;
-                    seconds.Constant = rule.amountSeconds;
+                    SkillWorkbench.BindEntityRole(graph.RootSet, action, 1, EntityType.Dealer);
+                    SkillWorkbench.BindConstantVariable(graph.RootSet, action, 2, rule.amountSeconds);
                     graph.InvalidateCompiledGraph();
                     EditorUtility.SetDirty(graph);
                     Debug.Log("已连接 MCC 施放事件：" + graph.name + " · " + rule.eventUid + " · " + rule.amountSeconds + " 秒");
                 }
+                SkillWorkbench.OptimizeGraph(graph);
                 EditorUtility.SetDirty(graph);
             }
             AssetDatabase.SaveAssets();
@@ -211,6 +209,7 @@ namespace SoftKitty
                 }
                 var note = graph.RootSet.Notes.Find(n => n.Uid == "source-motion-status");
                 if (note != null) note.Text = "已接原作动作、等级表和通用命中/防御/护盾结算。出手时点为本工程 Preview 调校值，尚非原作逐帧配置；附加状态和特效仍需逐项验收。";
+                SkillWorkbench.OptimizeGraph(graph);
                 graph.InvalidateCompiledGraph();
                 EditorUtility.SetDirty(graph);
                 Debug.Log("已接预览结算图：" + entry.skillName + " · " + entry.previewImpactSeconds + " 秒 · 目标上限 " + entry.targetLimit);
@@ -266,6 +265,7 @@ namespace SoftKitty
                     SkillWorkbench.BindEntityRole(graph.RootSet,visual,1,EntityType.Dealer);
                 }
                 Add(entry.previewHitEffect, 0, true, "vfx_p_hit", impact);
+                SkillWorkbench.OptimizeGraph(graph);
                 graph.InvalidateCompiledGraph();
                 EditorUtility.SetDirty(graph);
                 Debug.Log("已接原包特效兼容版：" + entry.skillName);
@@ -345,6 +345,7 @@ namespace SoftKitty
                     };
                     SkillWorkbench.BindEntityRole(root,hand,1,EntityType.Dealer);
                 }
+                SkillWorkbench.OptimizeGraph(graph);
                 graph.InvalidateCompiledGraph();
                 EditorUtility.SetDirty(graph);
             }
@@ -542,8 +543,7 @@ namespace SoftKitty
                 if (!root.Actions.Any(a => a.ClassName == "OverTimeEffect" && a.inputPort[0].uid.Contains(first.Uid + "#0")))
                 {
                     var apply = SkillWorkbench.AddConfiguredAction(root, "OverTimeEffect", 0, 0, first);
-                    var id = root.Variables.First(v => apply.inputPort[2].uid.Contains(v.Uid + "#0"));
-                    id.Constant = db.GetId(entry.burnStatusUid);
+                    SkillWorkbench.BindConstantVariable(root, apply, 2, db.GetId(entry.burnStatusUid));
                     SkillWorkbench.BindEntityRole(root, apply, 1, EntityType.Target);
                 }
                 if (!root.Actions.Any(a => a.ClassName == "FormulaImpact" && a != first))
@@ -562,6 +562,7 @@ namespace SoftKitty
                     condition.StringValues[0] = entry.burnStatusUid;
                     SkillWorkbench.BindEntityRole(root, condition, 0, EntityType.Target);
                 }
+                SkillWorkbench.OptimizeGraph(graph);
                 graph.InvalidateCompiledGraph();
                 EditorUtility.SetDirty(graph);
                 Debug.Log("已接灼烧状态及两跳公式伤害：" + entry.skillName);
@@ -603,6 +604,7 @@ namespace SoftKitty
                     condition.StringValues[0] = entry.requiredStatusUid;
                     SkillWorkbench.BindEntityRole(root, condition, 0, EntityType.Target);
                 }
+                SkillWorkbench.OptimizeGraph(graph);
                 graph.InvalidateCompiledGraph();
                 EditorUtility.SetDirty(graph);
                 Debug.Log("已接目标状态条件追加段：" + entry.skillName);
@@ -642,8 +644,7 @@ namespace SoftKitty
                     if (!root.Actions.Any(a => a.ClassName == "OverTimeEffect" && a.inputPort[0].uid.Contains(first.Uid + "#0")))
                     {
                         var apply = SkillWorkbench.AddConfiguredAction(root, "OverTimeEffect", 0, 0, first);
-                        var id = root.Variables.First(v => apply.inputPort[2].uid.Contains(v.Uid + "#0"));
-                        id.Constant = db.GetId(entry.slowStatusUid);
+                        SkillWorkbench.BindConstantVariable(root, apply, 2, db.GetId(entry.slowStatusUid));
                         SkillWorkbench.BindEntityRole(root, apply, 1, EntityType.Target);
                     }
                 }
@@ -654,10 +655,10 @@ namespace SoftKitty
                     critical.StringValues[0] = "crit";
                     critical.IntValues[0] = (int)TempAttributeChangeAction.operations.Add;
                     critical.FloatValues[0] = entry.critSeconds;
-                    var value = root.Variables.First(v => critical.inputPort[2].uid.Contains(v.Uid + "#0"));
-                    value.Constant = entry.critReduction;
+                    SkillWorkbench.BindConstantVariable(root, critical, 2, entry.critReduction);
                     SkillWorkbench.BindEntityRole(root, critical, 1, EntityType.Target);
                 }
+                SkillWorkbench.OptimizeGraph(graph);
                 graph.InvalidateCompiledGraph();
                 EditorUtility.SetDirty(graph);
                 Debug.Log("已接现有节点可表达的减益：" + entry.skillName);

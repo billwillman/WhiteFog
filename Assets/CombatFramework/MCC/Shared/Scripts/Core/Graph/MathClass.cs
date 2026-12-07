@@ -32,7 +32,7 @@ namespace SoftKitty
             mRoot = _root;
             minimized = false;
             Name = "Math";
-            Uid = "Node" + _root.GetAvailableUid().ToString();
+            Uid = _root != null ? "Node" + _root.GetAvailableUid().ToString() : "Node0";
             Position = Vector2.zero;
             Type = MathType.Add;
 

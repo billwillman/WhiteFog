@@ -49,8 +49,6 @@ MonoBehaviour:
       createByDefault: 1
     minimized: 0
     InstanceCache: 0
-    mRoot:
-      rid: 6846958128532553742
     ClassName: Combat
     IntValues: 
     FloatValues: []
@@ -116,8 +114,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: Animation
       IntValues: 02000000
       FloatValues: []
@@ -262,8 +258,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -389,7 +383,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node6#0
+        - Node4#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -404,8 +398,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -546,8 +538,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OriginalSkillVisual
       IntValues: 06000000
       FloatValues: []
@@ -682,7 +672,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node10#0
+        - Node4#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -697,8 +687,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -839,8 +827,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OriginalSkillVisual
       IntValues: 06000000
       FloatValues: []
@@ -1001,8 +987,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -1096,6 +1080,8 @@ MonoBehaviour:
         - BranchOutAction
         uid:
         - Node12#0
+        - Node386#0
+        - Node760#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1113,7 +1099,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node14#0
+        - Node4#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1128,8 +1114,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -1291,8 +1275,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -1500,15 +1482,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node387#0
+        - Node13#0
         - Node389#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -1591,148 +1571,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node387
-      Position: {x: 3600, y: 1872}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node386#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node388#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5BD2\u51B0\u751F\u6B7B\u7B26/\u97F3\u6548/sfx_vfx_hanbingshengsifu_hit01.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124802769848
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node389
       Position: {x: 3000, y: 1016}
       NodeIndex: 0
@@ -1770,7 +1608,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node390#0
+        - Node16#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1789,16 +1627,14 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node27#0
-        - Node29#0
-        - Node31#0
+        - Node20#0
+        - Node23#0
+        - Node25#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -2006,15 +1842,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node761#0
+        - Node13#0
         - Node763#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -2097,148 +1931,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node761
-      Position: {x: 3600, y: 3120}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node760#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node762#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5BD2\u51B0\u751F\u6B7B\u7B26/\u97F3\u6548/sfx_vfx_hanbingshengsifu_hit01.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124802769850
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node763
       Position: {x: 3000, y: 2032}
       NodeIndex: 0
@@ -2276,7 +1968,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node764#0
+        - Node16#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2295,16 +1987,14 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node33#0
-        - Node35#0
-        - Node37#0
+        - Node20#0
+        - Node23#0
+        - Node25#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -2476,6 +2166,8 @@ MonoBehaviour:
         - BranchOutAction
         uid:
         - Node15#0
+        - Node389#0
+        - Node763#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2510,8 +2202,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -2635,6 +2325,8 @@ MonoBehaviour:
         - BranchOutAction
         uid:
         - Node15#0
+        - Node389#0
+        - Node763#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2668,8 +2360,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -2793,6 +2483,8 @@ MonoBehaviour:
         - BranchOutAction
         uid:
         - Node15#0
+        - Node389#0
+        - Node763#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2826,958 +2518,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: duration
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.buffDuration
-        savedSourceVariableUid: 
-      - uid: burnRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.poisonRatio
-        savedSourceVariableUid: 
-      - uid: burstRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.burstRatio
-        savedSourceVariableUid: 
-      - uid: atkSpdDownPct
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.atkSpdDownPct
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node27
-      Position: {x: 3600, y: 1248}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node389#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node28#0
-        - Node17#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: duration
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.buffDuration
-        savedSourceVariableUid: 
-      - uid: burnRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.poisonRatio
-        savedSourceVariableUid: 
-      - uid: burstRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.burstRatio
-        savedSourceVariableUid: 
-      - uid: atkSpdDownPct
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.atkSpdDownPct
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node29
-      Position: {x: 4200, y: 624}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node389#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node30#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: duration
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.buffDuration
-        savedSourceVariableUid: 
-      - uid: burnRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.poisonRatio
-        savedSourceVariableUid: 
-      - uid: burstRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.burstRatio
-        savedSourceVariableUid: 
-      - uid: atkSpdDownPct
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.atkSpdDownPct
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node31
-      Position: {x: 4800, y: 624}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node389#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node32#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: duration
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.buffDuration
-        savedSourceVariableUid: 
-      - uid: burnRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.poisonRatio
-        savedSourceVariableUid: 
-      - uid: burstRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.burstRatio
-        savedSourceVariableUid: 
-      - uid: atkSpdDownPct
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.atkSpdDownPct
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node33
-      Position: {x: 3600, y: 2496}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node763#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node34#0
-        - Node17#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: duration
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.buffDuration
-        savedSourceVariableUid: 
-      - uid: burnRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.poisonRatio
-        savedSourceVariableUid: 
-      - uid: burstRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.burstRatio
-        savedSourceVariableUid: 
-      - uid: atkSpdDownPct
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.atkSpdDownPct
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node35
-      Position: {x: 4200, y: 1248}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node763#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node36#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: duration
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.buffDuration
-        savedSourceVariableUid: 
-      - uid: burnRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.poisonRatio
-        savedSourceVariableUid: 
-      - uid: burstRatio
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.burstRatio
-        savedSourceVariableUid: 
-      - uid: atkSpdDownPct
-        enabled: 1
-        value: 0
-        sourceVariableUid: level.atkSpdDownPct
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node37
-      Position: {x: 4800, y: 1248}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node763#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node38#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -3924,15 +2664,11 @@ MonoBehaviour:
         - BranchIn
         uid:
         - Node20#3
-        - Node27#3
-        - Node33#3
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: VariableCompare
       IntValues: 00000000
       FloatValues: []
@@ -4004,8 +2740,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OverTimeEffect
       IntValues: 0200000004000000000000000100000001000000
       FloatValues: []
@@ -4116,8 +2850,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OverTimeEffect
       IntValues: 0200000002000000000000000100000001000000
       FloatValues: []
@@ -4228,680 +2960,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 0200000000000000000000000100000001000000
-      FloatValues: []
-      StringValues:
-      - 
-      - Debuff
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: Entity to check OverTimeEffect state,
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: uid
-          Label: uid
-          ToolTips: uid of the OverTimeEffect,
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Compare method
-          ToolTips: Comparation logic.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Exist
-          - Nonexist
-          - Layer_Greater_Than
-          - Layer_Less_Than
-        - Uid: layerGreater
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 1
-          VisibleBind: logic#2
-          EnumOptions: []
-        - Uid: layerLess
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 2
-          VisibleBind: logic#3
-          EnumOptions: []
-        - Uid: matchMode
-          Label: "\u5339\u914D\u65B9\u5F0F"
-          ToolTips: "\u6309\u6307\u5B9A\u72B6\u6001\u6216\u6309\u72B6\u6001\u6807\u7B7E\u5224\u65AD\u3002"
-          Type: 7
-          Index: 3
-          VisibleBind: 
-          EnumOptions:
-          - "\u6309\u6307\u5B9A\u72B6\u6001"
-          - "\u6309\u72B6\u6001\u6807\u7B7E"
-        - Uid: metric
-          Label: "\u7EDF\u8BA1\u53E3\u5F84"
-          ToolTips: "\u6BD4\u8F83\u603B\u5C42\u6570\u6216\u72B6\u6001\u79CD\u6570\u3002"
-          Type: 7
-          Index: 4
-          VisibleBind: matchMode#1
-          EnumOptions:
-          - "\u53E0\u52A0\u603B\u5C42\u6570"
-          - "\u72B6\u6001\u79CD\u6570"
-        - Uid: tag
-          Label: "\u72B6\u6001\u6807\u7B7E"
-          ToolTips: "\u5339\u914D\u72B6\u6001\u7684\u5206\u7C7B\u6216\u6807\u7B7E\u3002"
-          Type: 1
-          Index: 1
-          VisibleBind: matchMode#1
-          EnumOptions: []
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 8
-      Name: Condition
-      Uid: Node28
-      Position: {x: 1800, y: 2352}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node27#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 0200000004000000000000000100000001000000
-      FloatValues: []
-      StringValues:
-      - 
-      - Debuff
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: Entity to check OverTimeEffect state,
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: uid
-          Label: uid
-          ToolTips: uid of the OverTimeEffect,
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Compare method
-          ToolTips: Comparation logic.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Exist
-          - Nonexist
-          - Layer_Greater_Than
-          - Layer_Less_Than
-        - Uid: layerGreater
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 1
-          VisibleBind: logic#2
-          EnumOptions: []
-        - Uid: layerLess
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 2
-          VisibleBind: logic#3
-          EnumOptions: []
-        - Uid: matchMode
-          Label: "\u5339\u914D\u65B9\u5F0F"
-          ToolTips: "\u6309\u6307\u5B9A\u72B6\u6001\u6216\u6309\u72B6\u6001\u6807\u7B7E\u5224\u65AD\u3002"
-          Type: 7
-          Index: 3
-          VisibleBind: 
-          EnumOptions:
-          - "\u6309\u6307\u5B9A\u72B6\u6001"
-          - "\u6309\u72B6\u6001\u6807\u7B7E"
-        - Uid: metric
-          Label: "\u7EDF\u8BA1\u53E3\u5F84"
-          ToolTips: "\u6BD4\u8F83\u603B\u5C42\u6570\u6216\u72B6\u6001\u79CD\u6570\u3002"
-          Type: 7
-          Index: 4
-          VisibleBind: matchMode#1
-          EnumOptions:
-          - "\u53E0\u52A0\u603B\u5C42\u6570"
-          - "\u72B6\u6001\u79CD\u6570"
-        - Uid: tag
-          Label: "\u72B6\u6001\u6807\u7B7E"
-          ToolTips: "\u5339\u914D\u72B6\u6001\u7684\u5206\u7C7B\u6216\u6807\u7B7E\u3002"
-          Type: 1
-          Index: 1
-          VisibleBind: matchMode#1
-          EnumOptions: []
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 8
-      Name: Condition
-      Uid: Node30
-      Position: {x: 1800, y: 2736}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node29#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 0200000002000000000000000100000001000000
-      FloatValues: []
-      StringValues:
-      - 
-      - Debuff
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: Entity to check OverTimeEffect state,
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: uid
-          Label: uid
-          ToolTips: uid of the OverTimeEffect,
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Compare method
-          ToolTips: Comparation logic.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Exist
-          - Nonexist
-          - Layer_Greater_Than
-          - Layer_Less_Than
-        - Uid: layerGreater
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 1
-          VisibleBind: logic#2
-          EnumOptions: []
-        - Uid: layerLess
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 2
-          VisibleBind: logic#3
-          EnumOptions: []
-        - Uid: matchMode
-          Label: "\u5339\u914D\u65B9\u5F0F"
-          ToolTips: "\u6309\u6307\u5B9A\u72B6\u6001\u6216\u6309\u72B6\u6001\u6807\u7B7E\u5224\u65AD\u3002"
-          Type: 7
-          Index: 3
-          VisibleBind: 
-          EnumOptions:
-          - "\u6309\u6307\u5B9A\u72B6\u6001"
-          - "\u6309\u72B6\u6001\u6807\u7B7E"
-        - Uid: metric
-          Label: "\u7EDF\u8BA1\u53E3\u5F84"
-          ToolTips: "\u6BD4\u8F83\u603B\u5C42\u6570\u6216\u72B6\u6001\u79CD\u6570\u3002"
-          Type: 7
-          Index: 4
-          VisibleBind: matchMode#1
-          EnumOptions:
-          - "\u53E0\u52A0\u603B\u5C42\u6570"
-          - "\u72B6\u6001\u79CD\u6570"
-        - Uid: tag
-          Label: "\u72B6\u6001\u6807\u7B7E"
-          ToolTips: "\u5339\u914D\u72B6\u6001\u7684\u5206\u7C7B\u6216\u6807\u7B7E\u3002"
-          Type: 1
-          Index: 1
-          VisibleBind: matchMode#1
-          EnumOptions: []
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 8
-      Name: Condition
-      Uid: Node32
-      Position: {x: 1800, y: 3120}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node31#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 0200000000000000000000000100000001000000
-      FloatValues: []
-      StringValues:
-      - 
-      - Debuff
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: Entity to check OverTimeEffect state,
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: uid
-          Label: uid
-          ToolTips: uid of the OverTimeEffect,
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Compare method
-          ToolTips: Comparation logic.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Exist
-          - Nonexist
-          - Layer_Greater_Than
-          - Layer_Less_Than
-        - Uid: layerGreater
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 1
-          VisibleBind: logic#2
-          EnumOptions: []
-        - Uid: layerLess
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 2
-          VisibleBind: logic#3
-          EnumOptions: []
-        - Uid: matchMode
-          Label: "\u5339\u914D\u65B9\u5F0F"
-          ToolTips: "\u6309\u6307\u5B9A\u72B6\u6001\u6216\u6309\u72B6\u6001\u6807\u7B7E\u5224\u65AD\u3002"
-          Type: 7
-          Index: 3
-          VisibleBind: 
-          EnumOptions:
-          - "\u6309\u6307\u5B9A\u72B6\u6001"
-          - "\u6309\u72B6\u6001\u6807\u7B7E"
-        - Uid: metric
-          Label: "\u7EDF\u8BA1\u53E3\u5F84"
-          ToolTips: "\u6BD4\u8F83\u603B\u5C42\u6570\u6216\u72B6\u6001\u79CD\u6570\u3002"
-          Type: 7
-          Index: 4
-          VisibleBind: matchMode#1
-          EnumOptions:
-          - "\u53E0\u52A0\u603B\u5C42\u6570"
-          - "\u72B6\u6001\u79CD\u6570"
-        - Uid: tag
-          Label: "\u72B6\u6001\u6807\u7B7E"
-          ToolTips: "\u5339\u914D\u72B6\u6001\u7684\u5206\u7C7B\u6216\u6807\u7B7E\u3002"
-          Type: 1
-          Index: 1
-          VisibleBind: matchMode#1
-          EnumOptions: []
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 8
-      Name: Condition
-      Uid: Node34
-      Position: {x: 1800, y: 3504}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node33#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 0200000004000000000000000100000001000000
-      FloatValues: []
-      StringValues:
-      - 
-      - Debuff
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: Entity to check OverTimeEffect state,
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: uid
-          Label: uid
-          ToolTips: uid of the OverTimeEffect,
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Compare method
-          ToolTips: Comparation logic.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Exist
-          - Nonexist
-          - Layer_Greater_Than
-          - Layer_Less_Than
-        - Uid: layerGreater
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 1
-          VisibleBind: logic#2
-          EnumOptions: []
-        - Uid: layerLess
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 2
-          VisibleBind: logic#3
-          EnumOptions: []
-        - Uid: matchMode
-          Label: "\u5339\u914D\u65B9\u5F0F"
-          ToolTips: "\u6309\u6307\u5B9A\u72B6\u6001\u6216\u6309\u72B6\u6001\u6807\u7B7E\u5224\u65AD\u3002"
-          Type: 7
-          Index: 3
-          VisibleBind: 
-          EnumOptions:
-          - "\u6309\u6307\u5B9A\u72B6\u6001"
-          - "\u6309\u72B6\u6001\u6807\u7B7E"
-        - Uid: metric
-          Label: "\u7EDF\u8BA1\u53E3\u5F84"
-          ToolTips: "\u6BD4\u8F83\u603B\u5C42\u6570\u6216\u72B6\u6001\u79CD\u6570\u3002"
-          Type: 7
-          Index: 4
-          VisibleBind: matchMode#1
-          EnumOptions:
-          - "\u53E0\u52A0\u603B\u5C42\u6570"
-          - "\u72B6\u6001\u79CD\u6570"
-        - Uid: tag
-          Label: "\u72B6\u6001\u6807\u7B7E"
-          ToolTips: "\u5339\u914D\u72B6\u6001\u7684\u5206\u7C7B\u6216\u6807\u7B7E\u3002"
-          Type: 1
-          Index: 1
-          VisibleBind: matchMode#1
-          EnumOptions: []
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 8
-      Name: Condition
-      Uid: Node36
-      Position: {x: 1800, y: 3888}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node35#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      ClassName: OverTimeEffect
-      IntValues: 0200000002000000000000000100000001000000
-      FloatValues: []
-      StringValues:
-      - 
-      - Debuff
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: Entity to check OverTimeEffect state,
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: uid
-          Label: uid
-          ToolTips: uid of the OverTimeEffect,
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Compare method
-          ToolTips: Comparation logic.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Exist
-          - Nonexist
-          - Layer_Greater_Than
-          - Layer_Less_Than
-        - Uid: layerGreater
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 1
-          VisibleBind: logic#2
-          EnumOptions: []
-        - Uid: layerLess
-          Label: Layer
-          ToolTips: The layer count to compare with.
-          Type: 3
-          Index: 2
-          VisibleBind: logic#3
-          EnumOptions: []
-        - Uid: matchMode
-          Label: "\u5339\u914D\u65B9\u5F0F"
-          ToolTips: "\u6309\u6307\u5B9A\u72B6\u6001\u6216\u6309\u72B6\u6001\u6807\u7B7E\u5224\u65AD\u3002"
-          Type: 7
-          Index: 3
-          VisibleBind: 
-          EnumOptions:
-          - "\u6309\u6307\u5B9A\u72B6\u6001"
-          - "\u6309\u72B6\u6001\u6807\u7B7E"
-        - Uid: metric
-          Label: "\u7EDF\u8BA1\u53E3\u5F84"
-          ToolTips: "\u6BD4\u8F83\u603B\u5C42\u6570\u6216\u72B6\u6001\u79CD\u6570\u3002"
-          Type: 7
-          Index: 4
-          VisibleBind: matchMode#1
-          EnumOptions:
-          - "\u53E0\u52A0\u603B\u5C42\u6570"
-          - "\u72B6\u6001\u79CD\u6570"
-        - Uid: tag
-          Label: "\u72B6\u6001\u6807\u7B7E"
-          ToolTips: "\u5339\u914D\u72B6\u6001\u7684\u5206\u7C7B\u6216\u6807\u7B7E\u3002"
-          Type: 1
-          Index: 1
-          VisibleBind: matchMode#1
-          EnumOptions: []
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 8
-      Name: Condition
-      Uid: Node38
-      Position: {x: 1800, y: 4272}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node8#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node37#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       ClassName: OverTimeEffect
       IntValues: 0200000000000000000000000100000001000000
       FloatValues: []
@@ -5009,136 +3067,14 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node3#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node6
-      Position: {x: 600, y: 272}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node5#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node10
-      Position: {x: 600, y: 544}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node9#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node14
-      Position: {x: 600, y: 816}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node13#2
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       Type: 0
       Constant: 1
       AttributeKey: Attack
@@ -5173,177 +3109,13 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node15#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node388
-      Position: {x: 600, y: 1360}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node387#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node390
-      Position: {x: 600, y: 1632}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node389#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node762
-      Position: {x: 600, y: 1904}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node761#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node764
-      Position: {x: 600, y: 2176}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node763#3
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       Type: 2
       Constant: 1
       AttributeKey: Attack
@@ -5383,8 +3155,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       Type: 2
       Constant: 0
       AttributeKey: Attack
@@ -5424,8 +3194,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       Type: 0
       Constant: 2
       AttributeKey: Attack
@@ -5462,19 +3230,11 @@ MonoBehaviour:
         - Node20#2
         - Node23#2
         - Node25#2
-        - Node27#2
-        - Node29#2
-        - Node31#2
-        - Node33#2
-        - Node35#2
-        - Node37#2
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       Type: 0
       Constant: 42
       AttributeKey: Attack
@@ -5516,8 +3276,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       Type: 1
       EntityUid: 
       selectedListIndex: 0
@@ -5541,10 +3299,8 @@ MonoBehaviour:
         - Node13#1
         - Node15#2
         - Node386#2
-        - Node387#1
         - Node389#2
         - Node760#2
-        - Node761#1
         - Node763#2
         - Node20#1
         - Node22#0
@@ -5552,25 +3308,11 @@ MonoBehaviour:
         - Node24#0
         - Node25#1
         - Node26#0
-        - Node27#1
-        - Node28#0
-        - Node29#1
-        - Node30#0
-        - Node31#1
-        - Node32#0
-        - Node33#1
-        - Node34#0
-        - Node35#1
-        - Node36#0
-        - Node37#1
-        - Node38#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553742
       Type: 2
       EntityUid: 
       selectedListIndex: 0
@@ -5812,12 +3554,6 @@ MonoBehaviour:
         flowSource: 0
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
-    - rid: 6846958124802769848
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5BD2\u51B0\u751F\u6B7B\u7B26/\u97F3\u6548/sfx_vfx_hanbingshengsifu_hit01.wav"
-        guid: b868b6fb9049e904d98f38191d806322
-        clipLength: 1.4515193
     - rid: 6846958124802769849
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -5837,12 +3573,6 @@ MonoBehaviour:
         flowSource: 0
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
-    - rid: 6846958124802769850
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5BD2\u51B0\u751F\u6B7B\u7B26/\u97F3\u6548/sfx_vfx_hanbingshengsifu_hit01.wav"
-        guid: b868b6fb9049e904d98f38191d806322
-        clipLength: 1.4515193
     - rid: 6846958124802769851
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -5884,35 +3614,3 @@ MonoBehaviour:
       type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         descending: 0
-    - rid: 6846958128532553742
-      type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        mType: 0
-        Name: 
-        Uid: Node0
-        Position: {x: 0, y: 0}
-        NodeIndex: 0
-        inputPort: []
-        outputPort: []
-        minimized: 0
-        InstanceCache: 0
-        mRoot:
-          rid: -2
-        ClassName: 
-        IntValues: 
-        FloatValues: []
-        StringValues: []
-        BoolValues: 
-        CustomInterface:
-          Elements: []
-        Actions: []
-        Triggers: []
-        ConditionGroups: []
-        Handlers: []
-        Maths: []
-        Variables: []
-        Entities: []
-        Notes: []
-        Groups: []
-        Branchs: []
-        ActiveTriggers: []

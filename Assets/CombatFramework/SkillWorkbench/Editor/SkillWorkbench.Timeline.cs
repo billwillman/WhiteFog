@@ -11,6 +11,8 @@ namespace SoftKitty
         private sealed class TimelineDisplayRow
         {
             public (Action action, NodeBase start, string branch, int depth) data;
+            public bool isSharedReference;
+            public string primaryParentUid;
             public string Key => data.action.Uid + "|" + data.branch;
             public List<TimelineDisplayRow> siblings;
             public readonly List<TimelineDisplayRow> children = new List<TimelineDisplayRow>();
@@ -31,10 +33,26 @@ namespace SoftKitty
             }
             var top = new List<TimelineDisplayRow>();
             var levels = new List<List<TimelineDisplayRow>> { top };
+            var primaryParentByAction = new Dictionary<string, string>(System.StringComparer.Ordinal);
             foreach (var data in TimelineRows(root))
             {
                 var siblings = levels[data.depth];
-                var row = new TimelineDisplayRow { data = data, siblings = siblings };
+                bool sharedRef = false;
+                string firstParent = null;
+                if (data.depth > 0 && data.action != null)
+                {
+                    if (primaryParentByAction.TryGetValue(data.action.Uid, out firstParent))
+                        sharedRef = true;
+                    else
+                        primaryParentByAction[data.action.Uid] = data.start?.Uid ?? "";
+                }
+                var row = new TimelineDisplayRow
+                {
+                    data = data,
+                    siblings = siblings,
+                    isSharedReference = sharedRef,
+                    primaryParentUid = firstParent
+                };
                 siblings.Add(row);
                 if (levels.Count == data.depth + 1) levels.Add(row.children);
                 else levels[data.depth + 1] = row.children;

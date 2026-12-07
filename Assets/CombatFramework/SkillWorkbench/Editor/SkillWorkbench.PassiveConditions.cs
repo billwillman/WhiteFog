@@ -378,7 +378,11 @@ namespace SoftKitty
                 {
                     bool follow = EditorGUILayout.Toggle("跟随被动技能等级", level.Type == VariableType.DynamicVariable && level.VariableUid == "skill.level");
                     if (follow != (level.Type == VariableType.DynamicVariable && level.VariableUid == "skill.level"))
-                        Change(() => { level.Type = follow ? VariableType.DynamicVariable : VariableType.Constant; level.VariableUid = "skill.level"; });
+                        Change(() => MutateBoundVariable(graph.RootSet, node, 3, v =>
+                        {
+                            v.Type = follow ? VariableType.DynamicVariable : VariableType.Constant;
+                            v.VariableUid = follow ? "skill.level" : "";
+                        }));
                 }
             }
         }

@@ -41,8 +41,6 @@ MonoBehaviour:
       createByDefault: 1
     minimized: 0
     InstanceCache: 0
-    mRoot:
-      rid: 6846958128532553741
     ClassName: Combat
     IntValues: 
     FloatValues: []
@@ -117,8 +115,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553741
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -258,8 +254,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553741
       Type: 0
       Constant: 31
       AttributeKey: Attack
@@ -290,10 +284,10 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553741
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -359,35 +353,3 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 6846958128532553741
-      type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        mType: 0
-        Name: 
-        Uid: Node0
-        Position: {x: 0, y: 0}
-        NodeIndex: 0
-        inputPort: []
-        outputPort: []
-        minimized: 0
-        InstanceCache: 0
-        mRoot:
-          rid: -2
-        ClassName: 
-        IntValues: 
-        FloatValues: []
-        StringValues: []
-        BoolValues: 
-        CustomInterface:
-          Elements: []
-        Actions: []
-        Triggers: []
-        ConditionGroups: []
-        Handlers: []
-        Maths: []
-        Variables: []
-        Entities: []
-        Notes: []
-        Groups: []
-        Branchs: []
-        ActiveTriggers: []

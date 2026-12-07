@@ -35,7 +35,7 @@ namespace SoftKitty
         public List<PortSetting> outputPort = new List<PortSetting>();
         public bool minimized = false;
         public uint InstanceCache = 0;
-        [SerializeReference, HideInInspector]
+        [System.NonSerialized]
         protected Root mRoot;
         internal Root RuntimeRoot => mRoot;
 

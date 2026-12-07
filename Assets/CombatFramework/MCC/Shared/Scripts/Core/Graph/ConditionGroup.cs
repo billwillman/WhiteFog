@@ -21,7 +21,7 @@ namespace SoftKitty
         {
             mRoot = _root;
             Name = "Condition Group";
-            Uid = "Node" + _root.GetAvailableUid().ToString();
+            Uid = _root != null ? "Node" + _root.GetAvailableUid().ToString() : "Node0";
             minimized = false;
             Position = Vector2.zero;
             Type = LogicType.And;

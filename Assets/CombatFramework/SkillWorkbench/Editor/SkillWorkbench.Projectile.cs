@@ -97,7 +97,8 @@ namespace SoftKitty
                 node = AddAction(root, "Event", time);
                 node.StringValues[0] = "施法提示";
                 node.BoolValues[1] = true;
-                root.Entities.Last().Type = EntityType.Dealer;
+                var ent = BoundEntityOnPort(root, node, 1);
+                if (ent != null) ent.Type = EntityType.Dealer;
             }
             else if (key == "SignalRing")
             {
@@ -117,7 +118,8 @@ namespace SoftKitty
                 {
                     node.IntValues[0] = (int)AnimationAction.AnimTypes.SkillMotionBinding;
                     node.motion = new SkillMotion();
-                    root.Entities.Last().Type = EntityType.Dealer;
+                    var ent = BoundEntityOnPort(root, node, 1);
+                    if (ent != null) ent.Type = EntityType.Dealer;
                 }
             }
             if (key == "OriginalSkillVisual") node.IntValues[0] = stage;
@@ -126,9 +128,10 @@ namespace SoftKitty
             {
                 if (!isHitReaction && ExecutionOrigins(root, after).Any(a => a is Action { ClassName: "SelectTarget" }))
                 {
-                    foreach (var port in node.inputPort.Where(p => p.Type == "EntityIn"))
+                    for (int pIdx = 0; pIdx < node.inputPort.Count; pIdx++)
                     {
-                        var bound = root.Entities.Find(e => port.uid.Contains(e.Uid + "#0"));
+                        if (node.inputPort[pIdx].Type != "EntityIn") continue;
+                        var bound = BoundEntityOnPort(root, node, pIdx);
                         if (bound != null && (bound.Type == EntityType.NextCastTarget || bound.Type == EntityType.Target))
                             bound.Type = EntityType.SelectedTarget;
                     }

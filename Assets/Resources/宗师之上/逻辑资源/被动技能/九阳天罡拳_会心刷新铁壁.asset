@@ -42,8 +42,6 @@ MonoBehaviour:
       createByDefault: 1
     minimized: 0
     InstanceCache: 0
-    mRoot:
-      rid: 6846958128532553732
     ClassName: Combat
     IntValues: 
     FloatValues: []
@@ -94,7 +92,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node8#0
+        - Node3#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -118,8 +116,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -262,8 +258,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       TriggerConditions: []
       ResetConditions: []
       AutoReset: 1
@@ -298,8 +292,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       ClassName: OverTimeEffect
       IntValues: 000000000000000000000000
       FloatValues: []
@@ -393,8 +385,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       ClassName: VariableCompare
       IntValues: 00000000
       FloatValues: []
@@ -468,8 +458,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       Type: 2
       Constant: 0.35
       AttributeKey: Attack
@@ -509,8 +497,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       Type: 3
       Constant: 0
       AttributeKey: Attack
@@ -550,8 +536,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       Type: 0
       Constant: 29
       AttributeKey: Attack
@@ -577,38 +561,16 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node2#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
-      Type: 1
-      EntityUid: 
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node8
-      Position: {x: 2400, y: 208}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node7#1
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553732
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -674,35 +636,3 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 6846958128532553732
-      type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        mType: 0
-        Name: 
-        Uid: Node0
-        Position: {x: 0, y: 0}
-        NodeIndex: 0
-        inputPort: []
-        outputPort: []
-        minimized: 0
-        InstanceCache: 0
-        mRoot:
-          rid: -2
-        ClassName: 
-        IntValues: 
-        FloatValues: []
-        StringValues: []
-        BoolValues: 
-        CustomInterface:
-          Elements: []
-        Actions: []
-        Triggers: []
-        ConditionGroups: []
-        Handlers: []
-        Maths: []
-        Variables: []
-        Entities: []
-        Notes: []
-        Groups: []
-        Branchs: []
-        ActiveTriggers: []

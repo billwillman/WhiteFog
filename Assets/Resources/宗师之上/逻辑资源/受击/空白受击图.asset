@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e59c60e74cb547b8b154eeff996819b1, type: 3}
   m_Name: "\u7A7A\u767D\u53D7\u51FB\u56FE"
   m_EditorClassIdentifier: 
+  skillLevelTable: {fileID: 0}
   RootSet:
     mType: 0
     Name: Root
@@ -39,8 +40,6 @@ MonoBehaviour:
       createByDefault: 1
     minimized: 0
     InstanceCache: 0
-    mRoot:
-      rid: -2
     ClassName: Combat
     IntValues: 
     FloatValues: []
@@ -82,6 +81,7 @@ MonoBehaviour:
     ActiveTriggers: []
   combatRandomId: 
   libraryCharacter: {fileID: 0}
+  dynamicVariables: []
   previewAsOpponent: 0
   castTargetLimit: 1
   primaryTargetRule: {fileID: 0}

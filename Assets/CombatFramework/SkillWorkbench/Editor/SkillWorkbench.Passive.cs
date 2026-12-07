@@ -82,7 +82,7 @@ namespace SoftKitty
                 {
                     if (GUILayout.Button("复制被动技能", EditorStyles.toolbarButton)) CreatePassiveAsset(passiveGraph.name + "_Copy", passiveGraph);
                     if (GUILayout.Button("重命名", EditorStyles.toolbarButton)) RenamePassive();
-                    if (GUILayout.Button("打开节点图", EditorStyles.toolbarButton)) MasterGraphWindow.OpenWindow(passiveGraph, selection);
+                    if (GUILayout.Button("打开节点图", EditorStyles.toolbarButton)) OpenNodeGraphFromWorkbench(passiveGraph);
                     if (GUILayout.Button("保存", EditorStyles.toolbarButton)) SaveSkillAndLevels(passiveGraph);
                 }
                 if (GUILayout.Button("新建被动条件配置", EditorStyles.toolbarButton)) CreatePassiveCondition();
@@ -145,7 +145,7 @@ namespace SoftKitty
                 {
                     if (branch.Type == BranchType.Action) DrawActionBranch(root, branch, ExecutionSources(root));
                     else if (GUILayout.Button("在节点图编辑" + GraphEditorText.Localize(branch.Type.ToString()) + "分支"))
-                        MasterGraphWindow.OpenWindow(passiveGraph, branch.Uid);
+                        OpenNodeGraphFromWorkbench(passiveGraph, branch.Uid);
                 }
                 else DrawPassiveEntry(passiveGraph);
             }
@@ -315,15 +315,20 @@ namespace SoftKitty
             if (action.ClassName == "FormulaImpact")
             {
                 action.calculation ??= new SkillCalculation { mode = SkillCalculation.Mode.SharedFlow, flow = GameSkillPaths.Current?.defaultDamageFlow };
-                var level = root.Variables.Find(v => action.inputPort.Last(p => p.Type == "CustomVariable").uid.Contains(v.Uid + "#0"));
-                if (level != null) { level.Type = VariableType.DynamicVariable; level.VariableUid = "skill.level"; level.Constant = 1; }
+                int levelPort = action.inputPort.FindLastIndex(p => p.Type == "CustomVariable");
+                if (levelPort >= 0 && BoundVariableOnPort(root, action, levelPort) is VariableClass level)
+                {
+                    level.Type = VariableType.DynamicVariable;
+                    level.VariableUid = "skill.level";
+                    level.Constant = 1f;
+                }
             }
             if (action.ClassName is "AttributeChange" or "TempAttributeChange") action.StringValues[0] = DefaultReactionAttribute();
             if (action.ClassName == "TempAttributeChange") action.FloatValues[0] = 1;
             if (action.ClassName == "SkillVital" && action.IntValues[0] == 0) action.FloatValues[0] = 3;
             int amountPort = action.ClassName == "SkillImpact" ? 3 : action.ClassName == "SkillVital" ? 2 : -1;
-            if (amountPort >= 0 && root.Variables.Find(v => action.inputPort[amountPort].uid.Contains(v.Uid + "#0")) is VariableClass amount && amount.Constant == 0)
-                amount.Constant = action.ClassName == "SkillImpact" ? 10 : 20;
+            if (amountPort >= 0 && BoundVariableOnPort(root, action, amountPort) is VariableClass amount && amount.Constant == 0)
+                amount.Constant = action.ClassName == "SkillImpact" ? 10f : 20f;
         }
 
         private void PassiveActionMenu(NodeBase parent, int port)
@@ -349,9 +354,9 @@ namespace SoftKitty
 
         private void DrawPassiveNode(NodeBase node, NodeBase parent, int port, int index, HashSet<NodeBase> visited, HashSet<NodeBase> path)
         {
-            visited.Add(node);
+            bool firstVisit = visited.Add(node);
             var action = node as Action;
-            string label = action == null ? "条件分支" : PassiveSummary(action);
+            string label = (firstVisit ? "" : "[共用] ") + (action == null ? "条件分支" : PassiveSummary(action));
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Toggle(selection == node.Uid, label + " · " + node.Uid, EditorStyles.miniButton)) selection = node.Uid;
@@ -363,7 +368,7 @@ namespace SoftKitty
                     if (index + 1 < links.Count && GUILayout.Button("↓", GUILayout.Width(25))) Swap(index + 1);
                 }
             }
-            if (node is Branch dataBranch && dataBranch.Type != BranchType.Action || !path.Add(node)) return;
+            if (node is Branch dataBranch && dataBranch.Type != BranchType.Action || !firstVisit || !path.Add(node)) return;
             for (int p = 0; p < node.outputPort.Count; p++)
             {
                 bool reachable = node is Branch b ? p == 0 || b.inputPort[0].uid.Count > 0 : IsHitSource(action, graph);

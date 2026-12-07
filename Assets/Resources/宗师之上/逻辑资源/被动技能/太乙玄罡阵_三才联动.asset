@@ -44,8 +44,6 @@ MonoBehaviour:
       createByDefault: 1
     minimized: 0
     InstanceCache: 0
-    mRoot:
-      rid: 6846958128532553736
     ClassName: Combat
     IntValues: 
     FloatValues: []
@@ -120,8 +118,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -277,8 +273,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -483,8 +477,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -621,8 +613,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: OverTimeEffect
       IntValues: 00000000
       FloatValues: []
@@ -759,8 +749,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       TriggerConditions: []
       ResetConditions: []
       AutoReset: 1
@@ -795,8 +783,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: OverTimeEffect
       IntValues: 000000000000000000000000
       FloatValues: []
@@ -890,8 +876,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: VariableCompare
       IntValues: 00000000
       FloatValues: []
@@ -972,8 +956,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: VariableCompare
       IntValues: 00000000
       FloatValues: []
@@ -1054,8 +1036,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       ClassName: VariableCompare
       IntValues: 00000000
       FloatValues: []
@@ -1129,8 +1109,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 0
       Constant: 27
       AttributeKey: Attack
@@ -1170,8 +1148,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 2
       Constant: 0
       AttributeKey: Attack
@@ -1211,8 +1187,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 3
       Constant: 0
       AttributeKey: Attack
@@ -1252,8 +1226,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 2
       Constant: 1
       AttributeKey: Attack
@@ -1293,8 +1265,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 0
       Constant: 15
       AttributeKey: Attack
@@ -1334,8 +1304,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 2
       Constant: 0
       AttributeKey: Attack
@@ -1375,8 +1343,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 3
       Constant: 0
       AttributeKey: Attack
@@ -1416,8 +1382,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 0
       Constant: 36
       AttributeKey: Attack
@@ -1457,8 +1421,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 2
       Constant: 0
       AttributeKey: Attack
@@ -1498,8 +1460,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 3
       Constant: 0
       AttributeKey: Attack
@@ -1533,10 +1493,10 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node6
@@ -1557,10 +1517,10 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553736
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -1645,35 +1605,3 @@ MonoBehaviour:
         flowSource: 0
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
-    - rid: 6846958128532553736
-      type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        mType: 0
-        Name: 
-        Uid: Node0
-        Position: {x: 0, y: 0}
-        NodeIndex: 0
-        inputPort: []
-        outputPort: []
-        minimized: 0
-        InstanceCache: 0
-        mRoot:
-          rid: -2
-        ClassName: 
-        IntValues: 
-        FloatValues: []
-        StringValues: []
-        BoolValues: 
-        CustomInterface:
-          Elements: []
-        Actions: []
-        Triggers: []
-        ConditionGroups: []
-        Handlers: []
-        Maths: []
-        Variables: []
-        Entities: []
-        Notes: []
-        Groups: []
-        Branchs: []
-        ActiveTriggers: []

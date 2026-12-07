@@ -263,12 +263,12 @@ namespace SoftKitty
                 if (!string.IsNullOrEmpty(path))
                 {
                     MasterGraphWindow.CloseIfEditing(graph);
-                    AssetDatabase.SaveAssetIfDirty(graph);
+                    SaveSkillAndLevels(graph);
                     path = AssetDatabase.GenerateUniqueAssetPath(path);
                     if (AssetDatabase.CopyAsset(AssetDatabase.GetAssetPath(graph), path)) SelectGraph(AssetDatabase.LoadAssetAtPath<GraphObject>(path));
                 }
             }
-            if (graph && GUILayout.Button("打开节点图", EditorStyles.toolbarButton)) MasterGraphWindow.OpenWindow(graph, selection);
+            if (graph && GUILayout.Button("打开节点图", EditorStyles.toolbarButton)) OpenNodeGraphFromWorkbench(graph);
             if (graph && GUILayout.Button("保存", EditorStyles.toolbarButton)) SaveSkillAndLevels(graph);
             if (graph is OriginalSkillGraph local && !string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput) && GUILayout.Button("导出 H5 战斗包", EditorStyles.toolbarButton))
             {
@@ -539,7 +539,8 @@ namespace SoftKitty
             {
                 action.StringValues[0] = "chp";
                 action.IntValues[0] = (int)AttributeChangeAction.operations.Substract;
-                root.Variables.Last().Constant = amount;
+                var amtVar = BoundVariableOnPort(root, action, 2);
+                if (amtVar != null) amtVar.Constant = amount;
             }
             action.Type = count == 1 ? ActionType.Only_Once : ActionType.Multiple_Time;
             action.Count = count;
@@ -668,14 +669,21 @@ namespace SoftKitty
                             var action = AddConfiguredAction(root, "Event", 0, 0f);
                             action.StringValues[0] = eventRule.eventUid;
                             action.BoolValues[0] = true;
-                            var receiver = root.Entities.Find(e => action.inputPort[1].uid.Contains(e.Uid + "#0"));
-                            if (receiver != null) receiver.Type = EntityType.Dealer;
-                            var seconds = root.Variables.Find(v => action.inputPort[2].uid.Contains(v.Uid + "#0"));
-                            if (seconds != null) seconds.Constant = eventRule.amountSeconds;
+                            BindEntityRole(root, action, 1, EntityType.Dealer);
+                            BindConstantVariable(root, action, 2, eventRule.amountSeconds);
                             selection = action.Uid;
                         }));
                     }
                 menu.ShowAsContext();
+            }
+            if (!EditorApplication.isPlaying && !(graph is SkillFormula) && GUILayout.Button(new GUIContent("归并重复节点",
+                "无损归并当前技能图中重复的实体/变量输入节点，以及同构的命中结算下游子图。可用撤销恢复。"), GUILayout.ExpandWidth(false)))
+            {
+                GraphOptimizeStats optStats = default;
+                Change(() => optStats = OptimizeGraph(graph));
+                ShowNotification(new GUIContent(optStats.AnyChanged
+                    ? $"已归并：实体 {optStats.mergedEntities}、变量 {optStats.mergedVariables}、子动作 {optStats.mergedActions}"
+                    : "当前已是最简结构"));
             }
             if (!EditorApplication.isPlaying && GUILayout.Button(new GUIContent("清理游离节点",
                 "清理当前技能中从施法入口无法到达的动作、条件和输入节点。可用撤销恢复。"), GUILayout.ExpandWidth(false)))
@@ -722,8 +730,10 @@ namespace SoftKitty
                 if (!string.IsNullOrEmpty(branch)) origin += " · " + branch;
                 string delay = action.WaitTime > 0 ? $"延迟 {action.WaitTime:0.###} 秒执行" : "立即执行";
                 string detail = absolute ? origin : origin + " → " + delay;
+                if (displayRow.isSharedReference && !string.IsNullOrEmpty(displayRow.primaryParentUid))
+                    detail += $"（与 {displayRow.primaryParentUid} 共用同一套下游链）";
                 string label = absolute ? $"{action.WaitTime:0.###} s　{ActionName(action)} · {action.Uid}" :
-                    (parent == null ? "" : "↳ ") + HitActionLabel(action);
+                    (parent == null ? "" : displayRow.isSharedReference ? "↳ [共用] " : "↳ ") + HitActionLabel(action);
                 if (!string.IsNullOrEmpty(branch)) label = branch + " → " + label;
                 var timing = absolute ? motions[action] : null;
                 string clipName = "";
@@ -858,10 +868,13 @@ namespace SoftKitty
             if (key == "FormulaImpact")
             {
                 action.calculation = new SkillCalculation();
-                var level = root.Variables.Last();
-                level.Type = VariableType.DynamicVariable;
-                level.VariableUid = "skill.level";
-                level.Constant = 1;
+                var level = BoundVariableOnPort(root, action, 3);
+                if (level != null)
+                {
+                    level.Type = VariableType.DynamicVariable;
+                    level.VariableUid = "skill.level";
+                    level.Constant = 1f;
+                }
             }
             return action;
         }
@@ -886,9 +899,10 @@ namespace SoftKitty
                 var fields = handler.CustomInterface.Elements.Where(f => f.Type == NodeInterfaceElementType.Input_Entity).ToArray();
                 foreach (var field in fields)
                 {
-                    var portLinks = handler.inputPort[field.Index].uid;
-                    root.Entities.Find(e => portLinks.Contains(e.Uid + "#0")).Type = fields.Length == 1 ? subject :
+                    var role = fields.Length == 1 ? subject :
                         field.Index == 0 ? EntityType.Dealer : subject == EntityType.SelectedTarget ? subject : EntityType.Target;
+                    var boundEnt = BoundEntityOnPort(root, handler, field.Index);
+                    if (boundEnt != null) boundEnt.Type = role;
                 }
                 SetReactionHandlerDefault(handler);
             }
@@ -1056,9 +1070,11 @@ namespace SoftKitty
                     case NodeInterfaceElementType.Enum: Fill(action.IntValues, i, 0); break;
                     case NodeInterfaceElementType.Bool_Variable: Fill(action.BoolValues, i, false); break;
                     case NodeInterfaceElementType.Input_Entity:
-                        var entity = new EntityClass(root) { Type = (field.Uid == "entityA" || field.Uid == "caster" || action.ClassName == "TriggerHitReaction" && field.Uid == "dealer") ? EntityType.Dealer : EntityType.Target, Position = inputPosition };
-                        if (action.ClassName == "ModifySkillCooldown" && field.Uid == "target") entity.Type = EntityType.Dealer;
-                        if (field.Uid == "redirectTarget") entity.Type = EntityType.NextCastTarget;
+                        var defaultRole = (field.Uid == "entityA" || field.Uid == "caster" || action.ClassName == "TriggerHitReaction" && field.Uid == "dealer")
+                            ? EntityType.Dealer : EntityType.Target;
+                        if (action.ClassName == "ModifySkillCooldown" && field.Uid == "target") defaultRole = EntityType.Dealer;
+                        if (field.Uid == "redirectTarget") defaultRole = EntityType.NextCastTarget;
+                        var entity = new EntityClass(root) { Type = defaultRole, Position = inputPosition };
                         root.Entities.Add(entity);
                         Wire(entity, action, i + offset);
                         break;
@@ -1387,7 +1403,7 @@ namespace SoftKitty
             if (source != null && source.outputPort[0].uid.Count > 1)
             {
                 label += "（共享）";
-                help += entity != null ? " 当前共用一个实体输入。更改此字段仅影响当前连接。" : " 此数值输入被多处引用，修改后会影响所有引用处。";
+                help += " 当前共用一个输入节点；更改此字段仅影响当前连接（自动写时解绑/复用）。";
             }
             var presentation = a is Action visual && entityField != null && SkillPresentationTargets.Input(visual) == index ? visual : null;
             if (index == 1 && entityField != null && a is Action prefab && SkillPresentationTargets.SendsPrefabMessage(prefab))
@@ -1412,13 +1428,18 @@ namespace SoftKitty
             {
                 DrawDeclaredVariablePicker(graph, variable, key => Change(() =>
                 {
-                    variable.Type = VariableType.DynamicVariable;
-                    variable.VariableUid = key;
-                }), contextNode: owner ?? a, clearToConstant: () => Change(() => variable.Type = VariableType.Constant));
+                    MutateBoundVariable(graph.RootSet, a, index, v =>
+                    {
+                        v.Type = VariableType.DynamicVariable;
+                        v.VariableUid = key;
+                    });
+                }), contextNode: owner ?? a, clearToConstant: () => Change(() =>
+                    MutateBoundVariable(graph.RootSet, a, index, v => v.Type = VariableType.Constant)));
                 string sourceLabel = variable.Type == VariableType.DynamicVariable ? " · " + variable.VariableUid + " 默认值"
                     : a.ClassName == "SkillImpact" && index == 3 ? " · 常量" : "";
                 float num = SkillFieldHelp.DelayedFloatField(label + sourceLabel, variable.Constant, help);
-                if (num != variable.Constant) Change(() => variable.Constant = num);
+                if (num != variable.Constant) Change(() =>
+                    MutateBoundVariable(graph.RootSet, a, index, v => v.Constant = num));
             }
             else if (variable?.Type == VariableType.BuffState)
                 EditorGUILayout.LabelField(label, variable.BuffStateLabel);

@@ -54,8 +54,6 @@ MonoBehaviour:
       createByDefault: 1
     minimized: 0
     InstanceCache: 0
-    mRoot:
-      rid: 6846958128532553744
     ClassName: Combat
     IntValues: 
     FloatValues: []
@@ -121,8 +119,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Animation
       IntValues: 02000000
       FloatValues: []
@@ -243,7 +239,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node4#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -267,8 +263,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -385,7 +379,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node7#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -394,7 +388,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node8#0
+        - Node5#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -409,8 +403,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -527,7 +519,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node10#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -536,7 +528,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node11#0
+        - Node5#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -551,8 +543,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -669,7 +659,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node13#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -693,8 +683,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OriginalSkillVisual
       IntValues: 06000000
       FloatValues: []
@@ -820,7 +808,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node16#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -829,7 +817,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node17#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -855,8 +843,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -950,6 +936,14 @@ MonoBehaviour:
         - BranchOutAction
         uid:
         - Node15#0
+        - Node25#0
+        - Node35#0
+        - Node48#0
+        - Node58#0
+        - Node68#0
+        - Node81#0
+        - Node250#0
+        - Node419#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -958,7 +952,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node19#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -967,7 +961,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node20#0
+        - Node5#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -982,8 +976,6 @@ MonoBehaviour:
       outputPort: []
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: PlaySound
       IntValues: 
       FloatValues: []
@@ -1100,7 +1092,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node22#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1109,7 +1101,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node23#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1142,8 +1134,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -1323,7 +1313,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node26#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1332,7 +1322,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node27#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1351,15 +1341,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node28#0
+        - Node18#0
         - Node31#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -1442,148 +1430,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node28
-      Position: {x: 3600, y: 624}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node25#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node29#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node30#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622570
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node31
       Position: {x: 3000, y: 944}
       NodeIndex: 0
@@ -1603,7 +1449,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node32#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1612,7 +1458,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node33#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1621,7 +1467,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node34#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1645,8 +1491,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -1826,7 +1670,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node36#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1835,7 +1679,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node37#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -1855,15 +1699,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node41#0
+        - Node18#0
         - Node44#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -1946,148 +1788,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node41
-      Position: {x: 3600, y: 1248}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node35#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node42#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node43#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622573
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node44
       Position: {x: 3000, y: 1888}
       NodeIndex: 0
@@ -2107,7 +1807,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node45#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2116,7 +1816,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node46#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2125,7 +1825,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node47#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2149,8 +1849,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -2330,7 +2028,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node49#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2339,7 +2037,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node50#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2358,15 +2056,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node51#0
+        - Node18#0
         - Node54#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -2449,148 +2145,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node51
-      Position: {x: 3600, y: 1872}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node48#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node52#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node53#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622576
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node54
       Position: {x: 3000, y: 2832}
       NodeIndex: 0
@@ -2610,7 +2164,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node55#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2619,7 +2173,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node56#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2628,7 +2182,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node57#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2652,8 +2206,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -2833,7 +2385,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node59#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2842,7 +2394,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node60#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -2861,15 +2413,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node61#0
+        - Node18#0
         - Node64#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -2952,148 +2502,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node61
-      Position: {x: 3600, y: 2496}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node58#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node62#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node63#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622579
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node64
       Position: {x: 3000, y: 3776}
       NodeIndex: 0
@@ -3113,7 +2521,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node65#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3122,7 +2530,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node66#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3131,7 +2539,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node67#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3155,8 +2563,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -3336,7 +2742,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node69#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3345,7 +2751,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node70#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3365,15 +2771,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node74#0
+        - Node18#0
         - Node77#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -3456,148 +2860,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node74
-      Position: {x: 3600, y: 3120}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node68#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node75#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node76#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622582
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node77
       Position: {x: 3000, y: 4720}
       NodeIndex: 0
@@ -3617,7 +2879,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node78#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3626,7 +2888,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node79#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3635,7 +2897,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node80#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3659,8 +2921,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -3840,7 +3100,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node82#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3849,7 +3109,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node83#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -3868,15 +3128,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node84#0
+        - Node18#0
         - Node87#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -3959,148 +3217,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node84
-      Position: {x: 3600, y: 3744}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node81#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node85#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node86#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622585
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node87
       Position: {x: 3000, y: 5664}
       NodeIndex: 0
@@ -4120,7 +3236,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node88#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4129,7 +3245,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node89#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4138,7 +3254,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node90#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4166,8 +3282,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -4347,7 +3461,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node92#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4356,7 +3470,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node93#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4365,7 +3479,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node94#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4389,8 +3503,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -4570,7 +3682,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node96#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4579,7 +3691,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node97#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4588,7 +3700,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node98#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4613,8 +3725,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -4794,7 +3904,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node113#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4803,7 +3913,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node114#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4812,7 +3922,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node115#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -4837,8 +3947,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -5018,7 +4126,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node157#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5027,7 +4135,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node158#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5036,7 +4144,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node159#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5062,8 +4170,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -5243,7 +4349,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node251#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5252,7 +4358,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node252#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5271,15 +4377,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node253#0
+        - Node18#0
         - Node256#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -5362,148 +4466,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node253
-      Position: {x: 3600, y: 4368}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node250#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node254#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node255#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622592
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node256
       Position: {x: 3000, y: 10480}
       NodeIndex: 0
@@ -5523,7 +4485,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node257#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5532,7 +4494,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node258#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5541,7 +4503,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node259#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5569,8 +4531,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -5750,7 +4710,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node261#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5759,7 +4719,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node262#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5768,7 +4728,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node263#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5792,8 +4752,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -5973,7 +4931,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node265#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5982,7 +4940,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node266#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -5991,7 +4949,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node267#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6016,8 +4974,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -6197,7 +5153,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node282#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6206,7 +5162,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node283#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6215,7 +5171,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node284#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6240,8 +5196,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -6421,7 +5375,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node326#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6430,7 +5384,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node327#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6439,7 +5393,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node328#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6465,8 +5419,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -6646,7 +5598,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node420#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6655,7 +5607,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node421#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6675,15 +5627,13 @@ MonoBehaviour:
         - ActionIn
         - BranchInAction
         uid:
-        - Node425#0
+        - Node18#0
         - Node428#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: Projectile
       IntValues: 
       FloatValues: []
@@ -6766,148 +5716,6 @@ MonoBehaviour:
         rid: -2
     - mType: 0
       Name: Action
-      Uid: Node425
-      Position: {x: 3600, y: 4992}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node419#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node426#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node427#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      ClassName: PlaySound
-      IntValues: 
-      FloatValues: []
-      StringValues:
-      - "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-      BoolValues: 01
-      CustomInterface:
-        Elements:
-        - Uid: path
-          Label: Audio Clip Path
-          ToolTips: The path of the audio clip to play from Resources folder.
-          Type: 1
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: is3d
-          Label: 3D Sound
-          ToolTips: Whether play this audio clip as 3D sound.
-          Type: 0
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: position
-          Label: 3d position
-          ToolTips: The position of entity where the 3d sound will be played.
-          Type: 8
-          Index: 0
-          VisibleBind: is3d
-          EnumOptions: []
-        - Uid: volumn
-          Label: Volumn
-          ToolTips: The volumn of the sound, default as 1
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides: []
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: 6846958124459622599
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
       Uid: Node428
       Position: {x: 3000, y: 15296}
       NodeIndex: 0
@@ -6927,7 +5735,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node429#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6936,7 +5744,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node430#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6945,7 +5753,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node431#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -6973,8 +5781,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -7154,7 +5960,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node433#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7163,7 +5969,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node434#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7172,7 +5978,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node435#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7196,8 +6002,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -7377,7 +6181,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node437#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7386,7 +6190,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node438#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7395,7 +6199,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node439#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7420,8 +6224,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -7601,7 +6403,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node454#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7610,7 +6412,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node455#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7619,7 +6421,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node456#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7644,8 +6446,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -7825,7 +6625,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node498#0
+        - Node2#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7834,7 +6634,7 @@ MonoBehaviour:
         acceptedTypes:
         - EntityOut
         uid:
-        - Node499#0
+        - Node14#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7843,7 +6643,7 @@ MonoBehaviour:
         acceptedTypes:
         - Variable
         uid:
-        - Node500#0
+        - Node24#0
         connectedNodes: []
         allowMutipleConnection: 0
         createByDefault: 1
@@ -7869,8 +6669,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: FormulaImpact
       IntValues: 00000000
       FloatValues:
@@ -8072,8 +6870,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: VariableCompare
       IntValues: 01000000
       FloatValues: []
@@ -8156,8 +6952,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: VariableCompare
       IntValues: 00000000
       FloatValues: []
@@ -8229,8 +7023,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000000000000000000000100000000000000
       FloatValues: []
@@ -8341,8 +7133,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000001000000000000000100000000000000
       FloatValues: []
@@ -8453,8 +7243,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000002000000000000000100000000000000
       FloatValues: []
@@ -8565,8 +7353,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000000000000000000000100000000000000
       FloatValues: []
@@ -8677,8 +7463,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000001000000000000000100000000000000
       FloatValues: []
@@ -8789,8 +7573,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000002000000000000000100000000000000
       FloatValues: []
@@ -8901,8 +7683,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000000000000000000000100000000000000
       FloatValues: []
@@ -9013,8 +7793,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000001000000000000000100000000000000
       FloatValues: []
@@ -9125,8 +7903,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       ClassName: OverTimeEffect
       IntValues: 0200000002000000000000000100000000000000
       FloatValues: []
@@ -9234,136 +8010,14 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node3#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node8
-      Position: {x: 600, y: 272}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node6#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node11
-      Position: {x: 600, y: 544}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node9#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node20
-      Position: {x: 600, y: 816}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node18#2
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 0
       Constant: 1
       AttributeKey: Attack
@@ -9398,1161 +8052,31 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node21#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node30
-      Position: {x: 600, y: 1360}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node28#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node34
-      Position: {x: 600, y: 1632}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node31#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node43
-      Position: {x: 600, y: 1904}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node41#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node47
-      Position: {x: 600, y: 2176}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node44#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node53
-      Position: {x: 600, y: 2448}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node51#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node57
-      Position: {x: 600, y: 2720}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node54#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node63
-      Position: {x: 600, y: 2992}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node61#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node67
-      Position: {x: 600, y: 3264}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node64#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node76
-      Position: {x: 600, y: 3536}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node74#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node80
-      Position: {x: 600, y: 3808}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node77#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node86
-      Position: {x: 600, y: 4080}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node84#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node90
-      Position: {x: 600, y: 4352}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node87#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node94
-      Position: {x: 600, y: 4624}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node91#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node98
-      Position: {x: 600, y: 4896}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node95#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node115
-      Position: {x: 600, y: 5168}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node112#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node159
-      Position: {x: 600, y: 5440}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node156#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node255
-      Position: {x: 600, y: 5712}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node253#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node259
-      Position: {x: 600, y: 5984}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node256#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node263
-      Position: {x: 600, y: 6256}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node260#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node267
-      Position: {x: 600, y: 6528}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node264#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node284
-      Position: {x: 600, y: 6800}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node281#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node328
-      Position: {x: 600, y: 7072}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node325#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node427
-      Position: {x: 600, y: 7344}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node425#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 0
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node431
-      Position: {x: 600, y: 7616}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node428#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node435
-      Position: {x: 600, y: 7888}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node432#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node439
-      Position: {x: 600, y: 8160}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node436#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node456
-      Position: {x: 600, y: 8432}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node453#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      Constant: 1
-      AttributeKey: Attack
-      VariableUid: skill.level
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 4
-      Name: Variable
-      Uid: Node500
-      Position: {x: 600, y: 8704}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
         - Node497#3
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 2
       Constant: 1
       AttributeKey: Attack
@@ -10592,8 +8116,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 2
       Constant: 0
       AttributeKey: Attack
@@ -10633,8 +8155,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 0
       Constant: 3
       AttributeKey: Attack
@@ -10674,8 +8194,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 2
       Constant: 0
       AttributeKey: Attack
@@ -10715,8 +8233,6 @@ MonoBehaviour:
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 0
       Constant: 2
       AttributeKey: Attack
@@ -10742,113 +8258,45 @@ MonoBehaviour:
         - BranchInEntity
         uid:
         - Node1#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node4
-      Position: {x: 1200, y: 208}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node3#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node7
-      Position: {x: 1200, y: 416}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node6#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node10
-      Position: {x: 1200, y: 624}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node9#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node13
-      Position: {x: 1200, y: 832}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node12#1
+        - Node15#1
+        - Node21#1
+        - Node25#1
+        - Node31#1
+        - Node35#1
+        - Node44#1
+        - Node48#1
+        - Node54#1
+        - Node58#1
+        - Node64#1
+        - Node68#1
+        - Node77#1
+        - Node81#1
+        - Node87#1
+        - Node91#1
+        - Node95#1
+        - Node112#1
+        - Node156#1
+        - Node250#1
+        - Node256#1
+        - Node260#1
+        - Node264#1
+        - Node281#1
+        - Node325#1
+        - Node419#1
+        - Node428#1
+        - Node432#1
+        - Node436#1
+        - Node453#1
+        - Node497#1
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 1
       EntityUid: 
       selectedListIndex: 0
@@ -10876,1738 +8324,42 @@ MonoBehaviour:
         - Node603#0
         - Node604#0
         - Node605#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node16
-      Position: {x: 1200, y: 1248}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node15#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node17
-      Position: {x: 1200, y: 1456}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node15#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node19
-      Position: {x: 1200, y: 1664}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node18#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node22
-      Position: {x: 1200, y: 1872}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node21#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node23
-      Position: {x: 1200, y: 2080}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node21#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node26
-      Position: {x: 1200, y: 2288}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node25#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node27
-      Position: {x: 1200, y: 2496}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node25#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node29
-      Position: {x: 1200, y: 2704}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node28#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node32
-      Position: {x: 1200, y: 2912}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node31#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node33
-      Position: {x: 1200, y: 3120}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node31#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node36
-      Position: {x: 1200, y: 3328}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node35#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node37
-      Position: {x: 1200, y: 3536}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node35#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node42
-      Position: {x: 1200, y: 3744}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node41#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node45
-      Position: {x: 1200, y: 3952}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node44#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node46
-      Position: {x: 1200, y: 4160}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node44#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node49
-      Position: {x: 1200, y: 4368}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node48#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node50
-      Position: {x: 1200, y: 4576}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node48#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node52
-      Position: {x: 1200, y: 4784}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node51#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node55
-      Position: {x: 1200, y: 4992}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node54#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node56
-      Position: {x: 1200, y: 5200}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node54#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node59
-      Position: {x: 1200, y: 5408}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node58#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node60
-      Position: {x: 1200, y: 5616}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node58#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node62
-      Position: {x: 1200, y: 5824}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node61#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node65
-      Position: {x: 1200, y: 6032}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node64#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node66
-      Position: {x: 1200, y: 6240}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node64#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node69
-      Position: {x: 1200, y: 6448}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node68#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node70
-      Position: {x: 1200, y: 6656}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node68#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node75
-      Position: {x: 1200, y: 6864}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node74#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node78
-      Position: {x: 1200, y: 7072}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node77#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node79
-      Position: {x: 1200, y: 7280}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node77#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node82
-      Position: {x: 1200, y: 7488}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node81#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node83
-      Position: {x: 1200, y: 7696}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node81#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node85
-      Position: {x: 1200, y: 7904}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node84#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node88
-      Position: {x: 1200, y: 8112}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node87#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node89
-      Position: {x: 1200, y: 8320}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node87#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node92
-      Position: {x: 1200, y: 8528}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node91#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node93
-      Position: {x: 1200, y: 8736}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node91#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node96
-      Position: {x: 1200, y: 8944}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node95#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node97
-      Position: {x: 1200, y: 9152}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node95#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node113
-      Position: {x: 1200, y: 9360}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node112#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node114
-      Position: {x: 1200, y: 9568}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node112#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node157
-      Position: {x: 1200, y: 9776}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node156#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node158
-      Position: {x: 1200, y: 9984}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node156#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node251
-      Position: {x: 1200, y: 10192}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node250#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node252
-      Position: {x: 1200, y: 10400}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node250#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node254
-      Position: {x: 1200, y: 10608}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node253#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node257
-      Position: {x: 1200, y: 10816}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node256#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node258
-      Position: {x: 1200, y: 11024}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node256#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node261
-      Position: {x: 1200, y: 11232}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node260#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node262
-      Position: {x: 1200, y: 11440}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node260#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node265
-      Position: {x: 1200, y: 11648}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node264#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node266
-      Position: {x: 1200, y: 11856}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node264#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node282
-      Position: {x: 1200, y: 12064}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node281#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node283
-      Position: {x: 1200, y: 12272}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node281#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node326
-      Position: {x: 1200, y: 12480}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node325#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node327
-      Position: {x: 1200, y: 12688}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node325#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node420
-      Position: {x: 1200, y: 12896}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node419#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node421
-      Position: {x: 1200, y: 13104}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node419#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node426
-      Position: {x: 1200, y: 13312}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node425#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node429
-      Position: {x: 1200, y: 13520}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node428#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node430
-      Position: {x: 1200, y: 13728}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node428#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node433
-      Position: {x: 1200, y: 13936}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node432#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node434
-      Position: {x: 1200, y: 14144}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node432#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node437
-      Position: {x: 1200, y: 14352}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node436#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node438
-      Position: {x: 1200, y: 14560}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node436#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node454
-      Position: {x: 1200, y: 14768}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node453#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node455
-      Position: {x: 1200, y: 14976}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node453#2
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 2
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Dealer)
-      Uid: Node498
-      Position: {x: 1200, y: 15184}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
-        - Node497#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
-      Type: 1
-      EntityUid: 
-      selectedListIndex: 0
-      selectedListShortfall: 0
-    - mType: 5
-      Name: Entity (Target)
-      Uid: Node499
-      Position: {x: 1200, y: 15392}
-      NodeIndex: 0
-      inputPort: []
-      outputPort:
-      - Name: Entity
-        Type: EntityOut
-        acceptedTypes:
-        - EntityIn
-        - BranchInEntity
-        uid:
         - Node497#2
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
       minimized: 0
       InstanceCache: 0
-      mRoot:
-        rid: 6846958128532553744
       Type: 2
       EntityUid: 
       selectedListIndex: 0
@@ -12807,12 +8559,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622570
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622571
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -12857,12 +8603,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622573
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622574
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -12907,12 +8647,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622576
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622577
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -12957,12 +8691,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622579
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622580
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -13007,12 +8735,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622582
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622583
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -13057,12 +8779,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622585
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622586
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -13183,12 +8899,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622592
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622593
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -13309,12 +9019,6 @@ MonoBehaviour:
             size: {x: 0, y: 0, z: 0}
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
-    - rid: 6846958124459622599
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5927\u60B2\u72EE\u5B50\u543C/\u97F3\u6548/sfx_vfx_dabeishizihou_hit.wav"
-        guid: fac365c8c1f1a5e4e8f6528382b073a9
-        clipLength: 0.69238096
     - rid: 6846958124459622600
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -13432,35 +9136,3 @@ MonoBehaviour:
       type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         descending: 0
-    - rid: 6846958128532553744
-      type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
-      data:
-        mType: 0
-        Name: 
-        Uid: Node0
-        Position: {x: 0, y: 0}
-        NodeIndex: 0
-        inputPort: []
-        outputPort: []
-        minimized: 0
-        InstanceCache: 0
-        mRoot:
-          rid: -2
-        ClassName: 
-        IntValues: 
-        FloatValues: []
-        StringValues: []
-        BoolValues: 
-        CustomInterface:
-          Elements: []
-        Actions: []
-        Triggers: []
-        ConditionGroups: []
-        Handlers: []
-        Maths: []
-        Variables: []
-        Entities: []
-        Notes: []
-        Groups: []
-        Branchs: []
-        ActiveTriggers: []

@@ -94,7 +94,7 @@ namespace SoftKitty
             mRoot = _root;
             minimized = false;
             Name = "Action";
-            Uid = "Node" + _root.GetAvailableUid().ToString();
+            Uid = _root != null ? "Node" + _root.GetAvailableUid().ToString() : "Node0";
             ClassName = "AttributeChange";
             Position = Vector2.zero;
             Type = ActionType.Only_Once;

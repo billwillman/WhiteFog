@@ -33,6 +33,7 @@ namespace SoftKitty
             if (skill && skill.RootSet != null)
                 foreach (var flow in skill.RootSet.Actions.Select(a => a.calculation?.ActiveFlow).Where(f => f && f.ownsFormulas).Distinct())
                     AssetDatabase.SaveAssetIfDirty(flow);
+            OptimizeGraph(skill);
             RefreshSocketsBeforeSave(skill);
             AssetDatabase.SaveAssetIfDirty(skill);
         }
