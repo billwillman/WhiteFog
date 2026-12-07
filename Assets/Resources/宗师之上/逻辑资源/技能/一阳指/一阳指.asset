@@ -5211,7 +5211,7 @@ MonoBehaviour:
   primaryTargetRule: {fileID: 0}
   useLocalCastRule: 0
   localCastRule:
-    rid: -2
+    rid: 1000
   castWithoutTarget: 0
   autoSave: 0
   NodeIconSprites: []
@@ -5278,6 +5278,28 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
+    - rid: 1000
+      type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        sceneEnemies: 1
+        candidatePool: 0
+        maxTargets: 1
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
+        filters:
+        - rid: 1001
+        priorities:
+        - rid: 1002
+    - rid: 1001
+      type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
+      data: 
+    - rid: 1002
+      type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        descending: 0
     - rid: 6846958084931452931
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -10536,7 +10558,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c481ced4874093d05e9e2629293fbcac
+        sourceHash: ab679868e7c992dcd0a2d1910983ea96
         tracks:
         - sourceUid: Node1
           statePath: 
