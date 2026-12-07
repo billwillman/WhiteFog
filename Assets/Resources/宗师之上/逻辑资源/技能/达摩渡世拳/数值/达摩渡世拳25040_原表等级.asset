@@ -29,6 +29,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 2
     fields:
     - key: ratio
@@ -45,6 +47,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 3
     fields:
     - key: ratio
@@ -61,6 +65,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 4
     fields:
     - key: ratio
@@ -77,6 +83,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 5
     fields:
     - key: ratio
@@ -93,6 +101,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 6
     fields:
     - key: ratio
@@ -109,6 +119,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 7
     fields:
     - key: ratio
@@ -125,6 +137,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 8
     fields:
     - key: ratio
@@ -141,6 +155,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 9
     fields:
     - key: ratio
@@ -157,6 +173,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 10
     fields:
     - key: ratio
@@ -173,6 +191,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 11
     fields:
     - key: ratio
@@ -189,6 +209,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 12
     fields:
     - key: ratio
@@ -205,6 +227,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 13
     fields:
     - key: ratio
@@ -221,6 +245,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 14
     fields:
     - key: ratio
@@ -237,6 +263,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 15
     fields:
     - key: ratio
@@ -253,6 +281,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 0.9
   - level: 16
     fields:
     - key: ratio
@@ -269,6 +299,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 17
     fields:
     - key: ratio
@@ -285,6 +317,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 18
     fields:
     - key: ratio
@@ -301,6 +335,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 19
     fields:
     - key: ratio
@@ -317,6 +353,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 20
     fields:
     - key: ratio
@@ -333,6 +371,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 21
     fields:
     - key: ratio
@@ -349,6 +389,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 22
     fields:
     - key: ratio
@@ -365,6 +407,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 23
     fields:
     - key: ratio
@@ -381,6 +425,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 24
     fields:
     - key: ratio
@@ -397,6 +443,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 25
     fields:
     - key: ratio
@@ -413,6 +461,8 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
   - level: 26
     fields:
     - key: ratio
@@ -429,3 +479,5 @@ MonoBehaviour:
       value: 0.95
     - key: agiFactor
       value: 0.005
+    - key: burnHealRatio
+      value: 1
