@@ -7811,6 +7811,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node4
@@ -7834,6 +7836,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node5
@@ -7857,6 +7861,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node7
@@ -7880,6 +7886,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node10
@@ -7903,6 +7911,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node13
@@ -7926,6 +7936,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node16
@@ -7949,6 +7961,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node19
@@ -7972,6 +7986,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node23
@@ -7995,6 +8011,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node24
@@ -8018,6 +8036,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node26
@@ -8041,6 +8061,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node29
@@ -8064,6 +8086,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node30
@@ -8087,6 +8111,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node33
@@ -8110,6 +8136,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node39
@@ -8133,6 +8161,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node48
@@ -8156,6 +8186,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node54
@@ -8179,6 +8211,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node64
@@ -8202,6 +8236,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node65
@@ -8225,6 +8261,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node67
@@ -8248,6 +8286,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node71
@@ -8271,6 +8311,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node72
@@ -8294,6 +8336,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node74
@@ -8317,6 +8361,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node78
@@ -8340,6 +8386,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node79
@@ -8363,6 +8411,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node81
@@ -8386,6 +8436,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node85
@@ -8409,6 +8461,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node86
@@ -8432,6 +8486,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node88
@@ -8455,6 +8511,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node92
@@ -8478,6 +8536,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node93
@@ -8501,6 +8561,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node95
@@ -8524,6 +8586,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node99
@@ -8547,6 +8611,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node100
@@ -8570,6 +8636,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node102
@@ -8593,6 +8661,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node106
@@ -8616,6 +8686,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node107
@@ -8639,6 +8711,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node109
@@ -8662,6 +8736,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node113
@@ -8685,6 +8761,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node114
@@ -8708,6 +8786,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node116
@@ -8731,6 +8811,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node120
@@ -8754,6 +8836,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node121
@@ -8777,6 +8861,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 6
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node123
@@ -8800,6 +8886,8 @@ MonoBehaviour:
         rid: 6846958135711629365
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -8898,6 +8986,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 2.5
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958103146528774
       type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
@@ -8933,7 +9024,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528801
         - rid: 6846958103146528802
@@ -8968,7 +9065,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528804
         - rid: 6846958103146528805
@@ -8984,7 +9087,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528807
         - rid: 6846958103146528808
@@ -9000,7 +9109,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528810
         - rid: 6846958103146528811
@@ -9016,7 +9131,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528813
         - rid: 6846958103146528814
@@ -9032,7 +9153,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528816
         - rid: 6846958103146528817
@@ -9048,7 +9175,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528819
         - rid: 6846958103146528820
@@ -9064,7 +9197,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528822
         - rid: 6846958103146528823
@@ -9080,7 +9219,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528825
         - rid: 6846958103146528826
@@ -9096,7 +9241,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528828
         - rid: 6846958103146528829
@@ -9112,7 +9263,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958103146528831
         - rid: 6846958103146528832
@@ -9126,7 +9283,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528803
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528804
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9135,7 +9293,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528806
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528807
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9144,7 +9303,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528809
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528810
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9153,7 +9313,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528812
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528813
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9162,7 +9323,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528815
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528816
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9171,7 +9333,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528818
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528819
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9180,7 +9343,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528821
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528822
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9189,7 +9353,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528824
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528825
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9198,7 +9363,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528827
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528828
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9207,7 +9373,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528830
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528831
       type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
       data: 
@@ -9216,7 +9383,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958103146528833
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958103146528854
       type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -9225,7 +9393,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -9930,7 +10098,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -10635,7 +10803,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -11340,7 +11508,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -12045,7 +12213,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -12750,7 +12918,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -13455,7 +13623,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -14160,7 +14328,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -14865,7 +15033,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -15570,7 +15738,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c622bff412517f8d735fa081d9b51d7e
+        sourceHash: afa02be83989d2bbedd0e1447bb88ec1
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -24067,6 +24235,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node4
@@ -24090,6 +24260,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node5
@@ -24113,6 +24285,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node7
@@ -24136,6 +24310,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node10
@@ -24159,6 +24335,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node13
@@ -24182,6 +24360,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node16
@@ -24205,6 +24385,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node19
@@ -24228,6 +24410,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node23
@@ -24251,6 +24435,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node24
@@ -24274,6 +24460,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node26
@@ -24297,6 +24485,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node29
@@ -24320,6 +24510,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node30
@@ -24343,6 +24535,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node33
@@ -24366,6 +24560,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node39
@@ -24389,6 +24585,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node48
@@ -24412,6 +24610,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node54
@@ -24435,6 +24635,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node64
@@ -24458,6 +24660,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node65
@@ -24481,6 +24685,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node67
@@ -24504,6 +24710,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node71
@@ -24527,6 +24735,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node72
@@ -24550,6 +24760,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node74
@@ -24573,6 +24785,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node78
@@ -24596,6 +24810,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node79
@@ -24619,6 +24835,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node81
@@ -24642,6 +24860,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node85
@@ -24665,6 +24885,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node86
@@ -24688,6 +24910,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node88
@@ -24711,6 +24935,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node92
@@ -24734,6 +24960,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node93
@@ -24757,6 +24985,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node95
@@ -24780,6 +25010,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node99
@@ -24803,6 +25035,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node100
@@ -24826,6 +25060,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node102
@@ -24849,6 +25085,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node106
@@ -24872,6 +25110,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node107
@@ -24895,6 +25135,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node109
@@ -24918,6 +25160,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node113
@@ -24941,6 +25185,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node114
@@ -24964,6 +25210,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node116
@@ -24987,6 +25235,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node120
@@ -25010,6 +25260,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node121
@@ -25033,6 +25285,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 6
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node123
@@ -25056,6 +25310,8 @@ MonoBehaviour:
             rid: 6846958135711629365
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         Notes: []
         Groups: []
         Branchs: []
@@ -25114,6 +25370,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25176,6 +25433,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25238,6 +25496,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25300,6 +25559,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25362,6 +25622,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25424,6 +25685,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25486,6 +25748,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25548,6 +25811,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}
@@ -25610,6 +25874,7 @@ MonoBehaviour:
         trailSeconds: 0
         impactScale: 1
         impactDuration: 0
+        projectileScale: 1
         trackingTimeout: 10
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
         hitBoxOffset: {x: 0, y: 0, z: 0}

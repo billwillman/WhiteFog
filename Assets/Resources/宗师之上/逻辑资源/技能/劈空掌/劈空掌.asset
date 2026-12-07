@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eacfb668fd66a9a409976025d215ffa0, type: 3}
   m_Name: "\u5288\u7A7A\u638C"
   m_EditorClassIdentifier: 
+  skillLevelTable: {fileID: 0}
   RootSet:
     mType: 0
     Name: Root
@@ -155,10 +156,33 @@ MonoBehaviour:
           VisibleBind: AnimType#1
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -172,6 +196,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -278,10 +307,33 @@ MonoBehaviour:
           VisibleBind: stage#6
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -295,6 +347,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -388,10 +445,33 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0.459
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -405,6 +485,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: 6846958080053739532
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -583,10 +668,33 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: 6312275993797328906
       motion:
@@ -600,6 +708,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -778,10 +891,33 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: 6312275993797328907
       motion:
@@ -795,6 +931,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -888,10 +1029,33 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0.459
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -906,6 +1070,10 @@ MonoBehaviour:
       socketBake:
         rid: 6846958080053739533
       castTargetIndex: 2
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
       requiresProjectileSnap: 1
       projectileSpeedOverride: 0
@@ -1084,10 +1252,33 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: 6312275993797328909
       motion:
@@ -1101,6 +1292,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -1279,10 +1475,33 @@ MonoBehaviour:
           VisibleBind: 
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 0
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: 6312275993797328910
       motion:
@@ -1296,6 +1515,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -1402,10 +1626,33 @@ MonoBehaviour:
           VisibleBind: stage#6
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 1.5
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -1419,6 +1666,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -1525,10 +1777,33 @@ MonoBehaviour:
           VisibleBind: stage#6
           EnumOptions: []
       Type: 0
+      includeInReactionDuration: 0
       Count: 1
       WaitTime: 1.501
       KeepTime: 0
       Interval: 0
+      hitReactionKey: 
+      hitReactionMode: 0
+      hitReactionTiming: 0
+      hitReactionStageId: 
+      customStageTag: 
+      markCritical: 0
+      passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
+      buffVariableOverrides: []
+      cooldownModify:
+        rid: -2
+      derivedSkill:
+        rid: -2
+      knockback:
+        rid: -2
+      tilt:
+        rid: -2
+      lag:
+        rid: -2
       calculation:
         rid: -2
       motion:
@@ -1542,6 +1817,11 @@ MonoBehaviour:
         rid: -2
       socketBake:
         rid: -2
+      castTargetIndex: 0
+      rosterShortfall: 0
+      aimRule: {fileID: 0}
+      useAimRule: 0
+      aimConditions: []
       projectileSnap: {fileID: 0}
       requiresProjectileSnap: 0
       projectileSpeedOverride: 0
@@ -1595,7 +1875,12 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
+      passiveSnapshotMode: 0
     - mType: 0
       Name: Variable
       Uid: Node16
@@ -1631,7 +1916,12 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
+      passiveSnapshotMode: 0
     - mType: 0
       Name: Variable
       Uid: Node23
@@ -1667,7 +1957,12 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
+      passiveSnapshotMode: 0
     - mType: 0
       Name: Variable
       Uid: Node27
@@ -1703,7 +1998,12 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
+      passiveSnapshotMode: 0
     Entities:
     - mType: 0
       Name: Entity (Player)
@@ -1728,6 +2028,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node4
@@ -1751,6 +2053,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node5
@@ -1774,6 +2078,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node7
@@ -1797,6 +2103,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node8
@@ -1820,6 +2128,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node10
@@ -1843,6 +2153,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node11
@@ -1866,6 +2178,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node14
@@ -1889,6 +2203,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node15
@@ -1912,6 +2228,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node18
@@ -1935,6 +2253,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node19
@@ -1958,6 +2278,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node21
@@ -1981,6 +2303,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node22
@@ -2004,6 +2328,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node25
@@ -2027,6 +2353,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node26
@@ -2050,6 +2378,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node29
@@ -2073,6 +2403,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node30
@@ -2096,6 +2428,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node32
@@ -2119,6 +2453,8 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node33
@@ -2142,12 +2478,15 @@ MonoBehaviour:
         rid: 6312275993797328903
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
     ActiveTriggers: []
   combatRandomId: 
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
+  dynamicVariables: []
   previewAsOpponent: 0
   castTargetLimit: 2
   primaryTargetRule: {fileID: 0}
@@ -2390,10 +2729,33 @@ MonoBehaviour:
               VisibleBind: AnimType#1
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -2407,6 +2769,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2513,10 +2880,33 @@ MonoBehaviour:
               VisibleBind: stage#6
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -2530,6 +2920,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2623,10 +3018,33 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0.459
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -2640,6 +3058,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
@@ -2809,10 +3232,33 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: 6312275993797328906
           motion:
@@ -2826,6 +3272,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -2995,10 +3446,33 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: 6312275993797328907
           motion:
@@ -3012,6 +3486,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3105,10 +3584,33 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0.459
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -3123,6 +3625,10 @@ MonoBehaviour:
           socketBake:
             rid: -2
           castTargetIndex: 2
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 11400000, guid: 590be271d0f1f4d40abdddf75ab82335, type: 2}
           requiresProjectileSnap: 1
           projectileSpeedOverride: 0
@@ -3292,10 +3798,33 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: 6312275993797328909
           motion:
@@ -3309,6 +3838,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3478,10 +4012,33 @@ MonoBehaviour:
               VisibleBind: 
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 0
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: 6312275993797328910
           motion:
@@ -3495,6 +4052,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3601,10 +4163,33 @@ MonoBehaviour:
               VisibleBind: stage#6
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 1.5
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -3618,6 +4203,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3724,10 +4314,33 @@ MonoBehaviour:
               VisibleBind: stage#6
               EnumOptions: []
           Type: 0
+          includeInReactionDuration: 0
           Count: 1
           WaitTime: 1.501
           KeepTime: 0
           Interval: 0
+          hitReactionKey: 
+          hitReactionMode: 0
+          hitReactionTiming: 0
+          hitReactionStageId: 
+          customStageTag: 
+          markCritical: 0
+          passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
+          buffVariableOverrides: []
+          cooldownModify:
+            rid: -2
+          derivedSkill:
+            rid: -2
+          knockback:
+            rid: -2
+          tilt:
+            rid: -2
+          lag:
+            rid: -2
           calculation:
             rid: -2
           motion:
@@ -3741,6 +4354,11 @@ MonoBehaviour:
             rid: -2
           socketBake:
             rid: -2
+          castTargetIndex: 0
+          rosterShortfall: 0
+          aimRule: {fileID: 0}
+          useAimRule: 0
+          aimConditions: []
           projectileSnap: {fileID: 0}
           requiresProjectileSnap: 0
           projectileSpeedOverride: 0
@@ -3794,7 +4412,12 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
+          passiveSnapshotMode: 0
         - mType: 0
           Name: Variable
           Uid: Node16
@@ -3830,7 +4453,12 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
+          passiveSnapshotMode: 0
         - mType: 0
           Name: Variable
           Uid: Node23
@@ -3866,7 +4494,12 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
+          passiveSnapshotMode: 0
         - mType: 0
           Name: Variable
           Uid: Node27
@@ -3902,7 +4535,12 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
+          passiveSnapshotMode: 0
         Entities:
         - mType: 0
           Name: Entity (Player)
@@ -3927,6 +4565,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node4
@@ -3950,6 +4590,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node5
@@ -3973,6 +4615,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node7
@@ -3996,6 +4640,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node8
@@ -4019,6 +4665,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node10
@@ -4042,6 +4690,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node11
@@ -4065,6 +4715,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node14
@@ -4088,6 +4740,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node15
@@ -4111,6 +4765,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node18
@@ -4134,6 +4790,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node19
@@ -4157,6 +4815,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node21
@@ -4180,6 +4840,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node22
@@ -4203,6 +4865,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node25
@@ -4226,6 +4890,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node26
@@ -4249,6 +4915,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node29
@@ -4272,6 +4940,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node30
@@ -4295,6 +4965,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node32
@@ -4318,6 +4990,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node33
@@ -4341,6 +5015,8 @@ MonoBehaviour:
             rid: 6312275993797328903
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         Notes: []
         Groups: []
         Branchs: []
@@ -4359,6 +5035,12 @@ MonoBehaviour:
           frameRate: 30
         legacyClip: {fileID: 0}
         transitionSeconds: 0.04
+        enableClipBlend: 1
+        clipBlendInSeconds: 0.2
+        clipCrossfadeSeconds: 0.15
+        clipBlendOutSeconds: 0.25
+        clipEarlyExitSeconds: 0
+        clipBlendVersion: 1
     - rid: 6312275993797328905
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -4372,6 +5054,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 0.5
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6312275993797328906
       type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
@@ -4457,7 +5142,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 842354a798ff17812b5bc24fb1f78d57
+        sourceHash: b151386052549b206dd981ab5ed95831
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -4482,7 +5167,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 842354a798ff17812b5bc24fb1f78d57
+        sourceHash: b151386052549b206dd981ab5ed95831
         tracks:
         - sourceUid: Node1
           statePath: 

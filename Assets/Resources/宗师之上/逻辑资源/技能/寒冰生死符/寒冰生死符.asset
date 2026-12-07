@@ -1064,7 +1064,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 1000
       castTargetIndex: 1
       rosterShortfall: 0
       aimRule: {fileID: 0}
@@ -1570,7 +1570,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 1001
       castTargetIndex: 2
       rosterShortfall: 0
       aimRule: {fileID: 0}
@@ -2076,7 +2076,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 1002
       castTargetIndex: 3
       rosterShortfall: 0
       aimRule: {fileID: 0}
@@ -5520,6 +5520,8 @@ MonoBehaviour:
         rid: 6846958128532553742
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node8
@@ -5571,6 +5573,8 @@ MonoBehaviour:
         rid: 6846958128532553742
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -5636,6 +5640,81 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
+    - rid: 1000
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 739a1925295afa650f8dbca883a95e89
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@zhi_hanbing_27130
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.998
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 1001
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 739a1925295afa650f8dbca883a95e89
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@zhi_hanbing_27130
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.998
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 1002
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 739a1925295afa650f8dbca883a95e89
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@zhi_hanbing_27130
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 0.998
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
     - rid: 6846958124802769840
       type: {class: SkillMotion, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -5681,6 +5760,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 2.5
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124802769844
       type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
@@ -5701,6 +5783,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 1.4
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124802769846
       type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
@@ -5781,7 +5866,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 0
+        candidatePool: 0
         maxTargets: 3
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958124802769854
         priorities:
@@ -5791,7 +5882,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958124802769855
       type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958128532553742
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:

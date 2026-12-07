@@ -4094,6 +4094,8 @@ MonoBehaviour:
         rid: 6846958128532553737
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node8
@@ -4133,6 +4135,8 @@ MonoBehaviour:
         rid: 6846958128532553737
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -4243,6 +4247,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 2
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124802769805
       type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
@@ -4258,7 +4265,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 061c828388a4f05e43051950602ee3f0
+        sourceHash: 02f9d8bb6beece8165918b620540c148
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -4308,7 +4315,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 061c828388a4f05e43051950602ee3f0
+        sourceHash: 02f9d8bb6beece8165918b620540c148
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -4358,7 +4365,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 8654ad1a05c6ad9556663389886115e5
+        sourceHash: 057ba629080657c14d0a284e9d330f5e
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -4408,7 +4415,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 8654ad1a05c6ad9556663389886115e5
+        sourceHash: 057ba629080657c14d0a284e9d330f5e
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -4454,7 +4461,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 0
+        candidatePool: 0
         maxTargets: 2
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958124802769820
         priorities:
@@ -4464,7 +4477,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958124802769821
       type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958128532553737
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:

@@ -4085,6 +4085,8 @@ MonoBehaviour:
         rid: 6846958128532553748
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node21
@@ -4122,6 +4124,8 @@ MonoBehaviour:
         rid: 6846958128532553748
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -4232,6 +4236,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 0
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124802768911
       type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
@@ -4247,7 +4254,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: add8ed3db21035392f247bb697d4f9cf
+        sourceHash: 1e289ba2ba538d35f9d6ed0c40babb31
         tracks:
         - sourceUid: Node15
           statePath: 
@@ -4316,7 +4323,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: add8ed3db21035392f247bb697d4f9cf
+        sourceHash: 1e289ba2ba538d35f9d6ed0c40babb31
         tracks:
         - sourceUid: Node15
           statePath: 
@@ -4381,7 +4388,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 0
+        candidatePool: 0
         maxTargets: 2
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958124802769716
         priorities:
@@ -4391,7 +4404,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958124802769717
       type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958128532553748
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:

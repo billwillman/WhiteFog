@@ -1842,6 +1842,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node4
@@ -1865,6 +1867,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node7
@@ -1888,6 +1892,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node10
@@ -1911,6 +1917,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node13
@@ -1934,6 +1942,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node14
@@ -1958,6 +1968,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node16
@@ -1981,6 +1993,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node17
@@ -2004,6 +2018,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node19
@@ -2027,6 +2043,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node20
@@ -2050,6 +2068,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node22
@@ -2073,6 +2093,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node23
@@ -2096,6 +2118,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Dealer)
       Uid: Node25
@@ -2119,6 +2143,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 5
       Name: Entity (Target)
       Uid: Node26
@@ -2142,6 +2168,8 @@ MonoBehaviour:
         rid: 6846958128532553747
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -2258,6 +2286,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 0
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124459622641
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
@@ -2272,6 +2303,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 0
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124459622642
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
@@ -2286,6 +2320,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 0
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124459622643
       type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
@@ -2295,7 +2332,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c2302cb6cbce4b2e1866752de1857646
+        sourceHash: 4384429ddd269db233c104717fad8944
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -2335,7 +2372,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 0
+        candidatePool: 0
         maxTargets: 1
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958124459622647
         priorities:
@@ -2345,7 +2388,8 @@ MonoBehaviour:
       data: 
     - rid: 6846958124459622648
       type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958128532553747
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:

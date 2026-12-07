@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eacfb668fd66a9a409976025d215ffa0, type: 3}
   m_Name: "\u4E00\u5251\u9694\u4E16"
   m_EditorClassIdentifier: 
+  skillLevelTable: {fileID: 0}
   RootSet:
     mType: 0
     Name: Root
@@ -170,6 +171,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -317,6 +322,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -464,6 +473,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -602,6 +615,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -740,6 +757,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -962,6 +983,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -985,7 +1010,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 3803072353006518314
       castTargetIndex: 1
       rosterShortfall: 0
       aimRule: {fileID: 0}
@@ -1100,6 +1125,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -1310,6 +1339,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -1520,6 +1553,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -1742,6 +1779,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -1765,7 +1806,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 3803072353006518315
       castTargetIndex: 2
       rosterShortfall: 0
       aimRule: {fileID: 0}
@@ -1880,6 +1921,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -2090,6 +2135,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -2300,6 +2349,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -2522,6 +2575,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -2545,7 +2602,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 3803072353006518316
       castTargetIndex: 3
       rosterShortfall: 0
       aimRule: {fileID: 0}
@@ -2660,6 +2717,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -2870,6 +2931,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -3080,6 +3145,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -3303,6 +3372,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -3326,7 +3399,7 @@ MonoBehaviour:
       boneHitbox:
         rid: -2
       socketBake:
-        rid: -2
+        rid: 3803072353006518317
       castTargetIndex: 4
       rosterShortfall: 0
       aimRule: {fileID: 0}
@@ -3441,6 +3514,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -3651,6 +3728,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -3861,6 +3942,10 @@ MonoBehaviour:
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -4025,6 +4110,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4062,6 +4151,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4099,6 +4192,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4136,6 +4233,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4173,6 +4274,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4210,6 +4315,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4247,6 +4356,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4284,6 +4397,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4321,6 +4438,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4358,6 +4479,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4395,6 +4520,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4432,6 +4561,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4469,6 +4602,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4506,6 +4643,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4543,6 +4684,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4580,6 +4725,10 @@ MonoBehaviour:
       Constant: 0
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4617,6 +4766,10 @@ MonoBehaviour:
       Constant: 21
       AttributeKey: Attack
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4654,6 +4807,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: 
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4691,6 +4848,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     - mType: 0
@@ -4728,6 +4889,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     Entities:
@@ -4754,6 +4919,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node4
@@ -4777,6 +4944,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node5
@@ -4800,6 +4969,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node7
@@ -4823,6 +4994,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node8
@@ -4846,6 +5019,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node10
@@ -4869,6 +5044,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node13
@@ -4892,6 +5069,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node16
@@ -4915,6 +5094,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node17
@@ -4938,6 +5119,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node20
@@ -4961,6 +5144,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node23
@@ -4984,6 +5169,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node24
@@ -5007,6 +5194,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node27
@@ -5030,6 +5219,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node28
@@ -5053,6 +5244,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node31
@@ -5076,6 +5269,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node32
@@ -5099,6 +5294,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node35
@@ -5122,6 +5319,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node38
@@ -5145,6 +5344,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node39
@@ -5168,6 +5369,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node42
@@ -5191,6 +5394,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node43
@@ -5214,6 +5419,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node46
@@ -5237,6 +5444,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node47
@@ -5260,6 +5469,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node50
@@ -5283,6 +5494,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node53
@@ -5306,6 +5519,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node54
@@ -5329,6 +5544,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node57
@@ -5352,6 +5569,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node58
@@ -5375,6 +5594,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node61
@@ -5398,6 +5619,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node62
@@ -5421,6 +5644,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node68
@@ -5444,6 +5669,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node71
@@ -5467,6 +5694,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node72
@@ -5490,6 +5719,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node75
@@ -5513,6 +5744,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 1
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     - mType: 0
       Name: Entity (Player)
       Uid: Node76
@@ -5536,6 +5769,8 @@ MonoBehaviour:
         rid: 6846958121807773733
       Type: 2
       EntityUid: 
+      selectedListIndex: 0
+      selectedListShortfall: 0
     Notes: []
     Groups: []
     Branchs: []
@@ -5601,6 +5836,106 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
+    - rid: 3803072353006518314
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 1b76c661d514cf9eb6883bd97a4b8e6e
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@jian_yijian_27120
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 1.275
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 3803072353006518315
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 1b76c661d514cf9eb6883bd97a4b8e6e
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@jian_yijian_27120
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 1.275
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 3803072353006518316
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 1b76c661d514cf9eb6883bd97a4b8e6e
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@jian_yijian_27120
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 1.275
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
+    - rid: 3803072353006518317
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      data:
+        enabled: 1
+        rate: 60
+        referenceRigBinding:
+          path: 
+          guid: 
+        sourceHash: 1b76c661d514cf9eb6883bd97a4b8e6e
+        tracks:
+        - sourceUid: Node1
+          statePath: 
+          layer: 
+          clipName: chr_male_001@jian_yijian_27120
+          ordinal: 0
+          useMotionClock: 0
+          useStateClock: 0
+          loop: 0
+          start: 1.275
+          duration: 0
+          samples:
+          - position: {x: 0, y: 0, z: 0}
+            size: {x: 0, y: 0, z: 0}
+            centerOffset: {x: 0, y: 0, z: 0}
+            rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
     - rid: 6846958121807773733
       type: {class: Root, ns: SoftKitty, asm: Assembly-CSharp}
       data:
@@ -5761,6 +6096,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -5908,6 +6247,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -6055,6 +6398,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -6193,6 +6540,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -6331,6 +6682,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -6553,6 +6908,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -6691,6 +7050,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -6901,6 +7264,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -7111,6 +7478,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -7333,6 +7704,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -7471,6 +7846,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -7681,6 +8060,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -7891,6 +8274,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -8113,6 +8500,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -8251,6 +8642,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -8461,6 +8856,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -8671,6 +9070,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -8894,6 +9297,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -9032,6 +9439,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -9242,6 +9653,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -9452,6 +9867,10 @@ MonoBehaviour:
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -9616,6 +10035,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: 
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9653,6 +10076,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: 
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9690,6 +10117,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9727,6 +10158,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: 
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9764,6 +10199,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9801,6 +10240,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9838,6 +10281,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9875,6 +10322,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: 
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9912,6 +10363,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9949,6 +10404,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -9986,6 +10445,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10023,6 +10486,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: 
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10060,6 +10527,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10097,6 +10568,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10134,6 +10609,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10171,6 +10650,10 @@ MonoBehaviour:
           Constant: 0
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10208,6 +10691,10 @@ MonoBehaviour:
           Constant: 21
           AttributeKey: Attack
           VariableUid: 
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10245,6 +10732,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: 
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10282,6 +10773,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         - mType: 0
@@ -10319,6 +10814,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         Entities:
@@ -10345,6 +10844,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node4
@@ -10368,6 +10869,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node5
@@ -10391,6 +10894,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node7
@@ -10414,6 +10919,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node8
@@ -10437,6 +10944,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node10
@@ -10460,6 +10969,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node13
@@ -10483,6 +10994,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node16
@@ -10506,6 +11019,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node17
@@ -10529,6 +11044,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node20
@@ -10552,6 +11069,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node23
@@ -10575,6 +11094,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node24
@@ -10598,6 +11119,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node27
@@ -10621,6 +11144,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node28
@@ -10644,6 +11169,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node31
@@ -10667,6 +11194,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node32
@@ -10690,6 +11219,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node35
@@ -10713,6 +11244,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node38
@@ -10736,6 +11269,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node39
@@ -10759,6 +11294,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node42
@@ -10782,6 +11319,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node43
@@ -10805,6 +11344,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node46
@@ -10828,6 +11369,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node47
@@ -10851,6 +11394,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node50
@@ -10874,6 +11419,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node53
@@ -10897,6 +11444,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node54
@@ -10920,6 +11469,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node57
@@ -10943,6 +11494,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node58
@@ -10966,6 +11519,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node61
@@ -10989,6 +11544,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node62
@@ -11012,6 +11569,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node68
@@ -11035,6 +11594,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node71
@@ -11058,6 +11619,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node72
@@ -11081,6 +11644,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node75
@@ -11104,6 +11669,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 1
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         - mType: 0
           Name: Entity (Player)
           Uid: Node76
@@ -11127,6 +11694,8 @@ MonoBehaviour:
             rid: 6846958121807773733
           Type: 2
           EntityUid: 
+          selectedListIndex: 0
+          selectedListShortfall: 0
         Notes: []
         Groups: []
         Branchs: []
@@ -11164,6 +11733,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 2.5
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958121807773736
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
@@ -11178,6 +11750,9 @@ MonoBehaviour:
         triggerHit: 0
         duration: 1.4
         hitDelay: 0
+        offset: {x: 0, y: 0, z: 0}
+        rotation: {x: 0, y: 0, z: 0}
+        scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958121807773737
       type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
@@ -11447,7 +12022,13 @@ MonoBehaviour:
       type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
       data:
         sceneEnemies: 1
+        candidatePool: 0
         maxTargets: 4
+        unlimitedTargets: 0
+        centerReference: 0
+        excludeCenterTarget: 0
+        centerMaxDistance: 0
+        executionMode: 0
         filters:
         - rid: 6846958121807773756
         priorities:
@@ -11458,7 +12039,9 @@ MonoBehaviour:
       data: 
     - rid: 6846958121993371652
       type: {class: TargetListOrder, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
     - rid: 6846958121993371653
       type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
-      data: 
+      data:
+        descending: 0
