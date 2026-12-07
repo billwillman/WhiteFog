@@ -9,6 +9,8 @@ namespace SoftKitty
     {
         public EntityType Type = EntityType.Player;
         public string EntityUid = "";
+        public int selectedListIndex;
+        public Action.RosterShortfall selectedListShortfall;
 
 
         public EntityClass()
@@ -24,6 +26,8 @@ namespace SoftKitty
             Position = Vector2.zero;
             Type = EntityType.Player;
             EntityUid = "";
+            selectedListIndex = 0;
+            selectedListShortfall = Action.RosterShortfall.Skip;
 
             inputPort.Clear();
             outputPort.Clear();
@@ -49,6 +53,8 @@ namespace SoftKitty
             }
             _copy.Type = Type;
             _copy.EntityUid = EntityUid;
+            _copy.selectedListIndex = selectedListIndex;
+            _copy.selectedListShortfall = selectedListShortfall;
             if (_runtime) _copy.InitRuntimeNodeName();
             _copy.mType = NodeType.Entity;
             return _copy;
@@ -56,7 +62,12 @@ namespace SoftKitty
 
         public override Entity GetEntity(GraphRuntimeState _runtime)
         {
-            if (Type == EntityType.SelectedTarget) return _runtime.selectedTarget;
+            if (Type == EntityType.SelectedTarget)
+            {
+                return selectedListIndex <= 0
+                    ? _runtime.selectedTarget
+                    : _runtime.GetSelectedTargetAt(selectedListIndex, selectedListShortfall, Uid);
+            }
             if (Type == EntityType.NextCastTarget) return _runtime.projectileHit?.NextTarget;
             if (Type == EntityType.Player)
             {

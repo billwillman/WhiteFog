@@ -64,6 +64,8 @@ namespace SoftKitty
                 values["TotalLayers"] = effect?.layer ?? _layer;
                 mRuntime.CasterSnapshot = layer == null ? effect?.casterSnapshot : layer.casterSnapshot;
                 mRuntime.passiveContext = layer == null ? effect?.passiveSource ?? default : layer.passiveSource;
+                mRuntime.externalTargets = mRuntime.CasterSnapshot?.ExternalTargets ?? mRuntime.passiveContext.SourceSnapshot?.ExternalTargets;
+                values[SkillDynamicVariables.ExternalTargetCountKey] = mRuntime.EffectiveExternalTargets?.Count ?? -1;
                 mRuntime.isBuffTick = true;
                 mRuntime.RootState.passiveChainDepth = mRuntime.passiveContext.PassiveChainDepth;
                 mRuntime.RootState.isPassiveDerivedCast = mRuntime.passiveContext.IsDerivedFromPassive;
@@ -80,6 +82,7 @@ namespace SoftKitty
             finally
             {
                 mRuntime.CasterSnapshot = null;
+                mRuntime.externalTargets = null;
                 mRuntime.passiveContext = default;
                 mRuntime.RootState.InvolvedEntityDic?.Clear();
                 mRuntime.RootState.DynamicVariableDic?.Clear();

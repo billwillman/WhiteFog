@@ -37,6 +37,11 @@ namespace SoftKitty
             mRuntime.RootState.isHitReaction = true;
             mRuntime.RootState.hitReactionDepth = context.ReactionDepth;
             mRuntime.RootState.AttackerSnapshot = context.AttackerSnapshot;
+            mRuntime.externalTargets = context.ExternalTargets != null
+                ? SkillExternalTargetScope.From(context.ExternalTargets, context.Victim)
+                : context.AttackerSnapshot?.ExternalTargets;
+            if (mRuntime.RootState.AttackerSnapshot != null && mRuntime.externalTargets != null && mRuntime.RootState.AttackerSnapshot.ExternalTargets == null)
+                mRuntime.RootState.AttackerSnapshot.ExternalTargets = mRuntime.externalTargets;
             mRuntime.RootState.InvolvedEntityDic["Dealer"] = ownerId;
             mRuntime.RootState.InvolvedEntityDic["Target"] = context.AttackerRuntimeId;
             mRuntime.RootState.RandomKey = new CombatRoll(context.CombatEventSeed);
@@ -57,6 +62,7 @@ namespace SoftKitty
             variables["hit.segment"] = context.HitSegment;
             variables["hit.depth"] = context.ReactionDepth;
             variables["hit.wallRemainingDistance"] = context.WallRemainingDistance;
+            variables[SkillDynamicVariables.ExternalTargetCountKey] = mRuntime.EffectiveExternalTargets?.Count ?? -1;
             foreach (var trigger in currentRootInstance.ActiveTriggers)
                 if (!trigger.isActive(mRuntime)) return false;
             return true;

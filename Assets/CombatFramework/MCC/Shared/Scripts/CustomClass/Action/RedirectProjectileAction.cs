@@ -71,7 +71,7 @@ namespace SoftKitty
         public override void Run(GraphInstance instance, GraphRuntimeState state)
         {
             var contact = state.projectileHit;
-            if (contact == null || (!contact.CanRedirect && state.selectedTarget == null)) return;
+            if (contact == null || (!contact.CanRedirect && state.selectedTarget == null && !state.HasSelectedTargets)) return;
             contact.Hold();
             RunTimed(instance, state, contact.Release);
         }
@@ -80,7 +80,8 @@ namespace SoftKitty
         {
             var target = SkillPlayback.ReadEntity(this, 1, state);
             var contact = state.projectileHit;
-            if (contact == null || !contact.Redirect(target, target != null && target == state.selectedTarget)) return;
+            bool ruleSelected = target != null && (target == state.selectedTarget || state.ContainsSelectedTarget(target));
+            if (contact == null || !contact.Redirect(target, ruleSelected)) return;
             if (outputPort.Count == 0 || outputPort[0].connectedNodes.Count == 0)
             {
                 if (state.trace != null) contact.BindArrival(Uid, state.traceTrigger, null);

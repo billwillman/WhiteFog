@@ -355,8 +355,13 @@ namespace SoftKitty
                             if (key == "hit.total") return "基础伤害";
                             if (key == "hit.share") return "当前段系数";
                             if (key == SkillDynamicVariables.CastTargetCountKey) return "本次施法选中人数";
+                            if (key == SkillDynamicVariables.CastTargetDistanceKey) return "本次施法主目标距离";
+                            if (key == SkillDynamicVariables.ExternalTargetCountKey) return "外部传入候选总人数";
                             if (key == SkillDynamicVariables.SelectedTargetCountKey) return "本次选择目标人数";
+                            if (key == SkillDynamicVariables.SelectedTargetDistanceKey) return "当前选中目标距离";
+                            if (key == SkillDynamicVariables.SelectedNearestDistanceKey) return "本次选出最近距离";
                             if (key == SkillDynamicVariables.CountedTargetCountKey) return "统计目标人数";
+                            if (key == SkillDynamicVariables.CountedNearestDistanceKey) return "统计最近目标距离";
                             if (key == null || !key.StartsWith("level.", StringComparison.Ordinal)) return key ?? "〔未指定参数〕";
                             string column = key.Substring("level.".Length);
                             var caption = LevelColumns.FirstOrDefault(c => c.key == column).title;

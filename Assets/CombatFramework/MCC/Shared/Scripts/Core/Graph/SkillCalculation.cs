@@ -85,8 +85,11 @@ namespace SoftKitty
         public static bool IsNativeParameterReserved(string key) => key != null && (key == "skill.level" ||
             key == SkillDynamicVariables.RemovedStatusLayersKey || key == SkillDynamicVariables.RemovedStatusCountKey ||
             key.StartsWith("level.", StringComparison.Ordinal) || key.StartsWith("hit.", StringComparison.Ordinal) ||
-            key == SkillDynamicVariables.CastTargetCountKey || key == SkillDynamicVariables.SelectedTargetCountKey ||
-            key == SkillDynamicVariables.CountedTargetCountKey);
+            key == SkillDynamicVariables.CastTargetCountKey || key == SkillDynamicVariables.CastTargetDistanceKey ||
+            key == SkillDynamicVariables.SelectedTargetCountKey || key == SkillDynamicVariables.SelectedTargetDistanceKey ||
+            key == SkillDynamicVariables.SelectedNearestDistanceKey ||
+            key == SkillDynamicVariables.CountedTargetCountKey || key == SkillDynamicVariables.CountedNearestDistanceKey ||
+            key == SkillDynamicVariables.ExternalTargetCountKey);
 
         public void ValidateFlow()
         {

@@ -68,8 +68,25 @@ public static class OriginalSkillEditorExport
         var original = graph as OriginalSkillGraph;
         if (node.ClassName is "SelectTarget" or "CountTargets" && node.EffectiveSelection is SkillTargetSelection rules)
         {
-            Add(node.ClassName == "CountTargets" ? "统计人数上限" : "最多获取目标数", rules.Limit.ToString());
+            Add(node.ClassName == "CountTargets" ? "统计人数上限" : "最多获取目标数", rules.unlimitedTargets ? "不限人数" : rules.Limit.ToString());
             Add("候选范围", SkillTargetSelection.PoolLabel(rules.EffectivePool));
+            if (rules.centerReference != SkillTargetSelection.CenterReference.Default)
+            {
+                Add("选取中心", rules.centerReference switch
+                {
+                    SkillTargetSelection.CenterReference.Owner => "以施法者/持有者为中心",
+                    SkillTargetSelection.CenterReference.CurrentTarget => "以当前/被打中的目标为中心",
+                    SkillTargetSelection.CenterReference.SelectedTarget => "以上游已选目标为中心",
+                    _ => "默认"
+                });
+                if (rules.centerReference is SkillTargetSelection.CenterReference.CurrentTarget or SkillTargetSelection.CenterReference.SelectedTarget)
+                {
+                    Add("排除中心目标自身", rules.excludeCenterTarget);
+                    if (rules.centerMaxDistance > 0f) Add("中心最大距离", rules.centerMaxDistance + " 米");
+                }
+            }
+            if (node.ClassName == "SelectTarget" && rules.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList)
+                Add("执行方式", "生成排序名单（供下游选第 N 人）");
             foreach (var filter in rules.filters)
             {
                 string text = filter is TargetInRadius radius ? radius.radius + " 米" :
@@ -102,7 +119,13 @@ public static class OriginalSkillEditorExport
                     Add(label, links == null ? "" : string.Join("、", links.Select(link => {
                         string id = link.Split('#')[0];
                         var entity = graph.RootSet.Entities.Find(e => e.Uid == id);
-                        if (entity != null) return GraphEditorText.Localize(entity.Type.ToString()) + " · " + id;
+                        if (entity != null)
+                        {
+                            string roleLabel = entity.Type == EntityType.SelectedTarget && entity.selectedListIndex > 0
+                                ? $"已选名单 · 第 {entity.selectedListIndex} 个人"
+                                : GraphEditorText.Localize(entity.Type.ToString());
+                            return roleLabel + " · " + id;
+                        }
                         var variable = graph.RootSet.Variables.Find(v => v.Uid == id);
                         return variable == null ? link : variable.Type + " " + (variable.Type == VariableType.DynamicVariable ?
                             variable.VariableUid : variable.Type == VariableType.BuffState ? variable.BuffStateLabel : variable.Type == VariableType.Attribute ? variable.AttributeKey : variable.Constant.ToString(CultureInfo.InvariantCulture)) + " · " + id;

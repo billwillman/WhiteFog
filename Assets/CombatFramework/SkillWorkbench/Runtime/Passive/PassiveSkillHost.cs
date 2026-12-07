@@ -32,6 +32,7 @@ namespace SoftKitty
             mRuntime.RootState.isPassiveDerivedCast = true;
             mRuntime.RootState.passiveChainDepth = context.PassiveChainDepth + 1;
             mRuntime.CasterSnapshot = context.OwnerSnapshot;
+            mRuntime.externalTargets = context.OwnerSnapshot?.ExternalTargets ?? context.SourceSnapshot?.ExternalTargets;
             mRuntime.RootState.PassiveTargetSnapshot = context.TargetSnapshot;
             mRuntime.RootState.InvolvedEntityDic["Dealer"] = owner;
             mRuntime.RootState.InvolvedEntityDic["Target"] = target;
@@ -54,6 +55,7 @@ namespace SoftKitty
             vars["passive.removeReason"] = (int)context.BuffRemoveReason;
             vars["passive.triggerCount"] = triggerCount;
             vars["passive.chainDepth"] = mRuntime.RootState.passiveChainDepth;
+            vars[SkillDynamicVariables.ExternalTargetCountKey] = mRuntime.EffectiveExternalTargets?.Count ?? -1;
 
             var triggers = currentRootInstance.ActiveTriggers;
             if (reset != null && reset.root != currentRootInstance) reset = null;

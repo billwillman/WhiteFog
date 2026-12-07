@@ -781,16 +781,29 @@ namespace SoftKitty
         }
 
         // Explicit active casting is separate from physics contacts, snapshot continuations and replay records.
+        public ISkillExternalTargetProvider ExternalTargetProvider { get; set; }
+
+        public bool TryCastSkillFromProvider(Entity dealer, ISkillExternalTargetProvider externalTargets,
+            System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
+            => TryCastSkill(SkillCastTargets.ResolveFromProvider(mGraph, dealer, externalTargets ?? ExternalTargetProvider), onSettled, trace);
+
+        public bool TryCastSkillWithExternalTargets(Entity dealer, IReadOnlyList<Entity> externalTargets,
+            System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
+            => TryCastSkill(SkillCastTargets.ResolveWithExternalTargets(mGraph, dealer, externalTargets), onSettled, trace);
+
         public bool TryCastSkill(Entity dealer, Entity target, System.Action<int, Entity, float, float> onSettled = null, IReadOnlyList<Entity> additionalTargets = null)
             => TryCastSkill(dealer, target, onSettled, additionalTargets, null);
 
-        public bool TryCastSkill(Entity dealer, Entity target, System.Action<int, Entity, float, float> onSettled, IReadOnlyList<Entity> additionalTargets, SkillCastTrace trace)
-            => TryCastSkill(SkillCastTargets.Resolve(mGraph, dealer, target, additionalTargets), onSettled, trace);
+        public bool TryCastSkill(Entity dealer, Entity target, System.Action<int, Entity, float, float> onSettled, IReadOnlyList<Entity> additionalTargets, SkillCastTrace trace,
+            ISkillExternalTargetProvider externalTargets = null)
+            => TryCastSkill(SkillCastTargets.Resolve(mGraph, dealer, target, additionalTargets, externalTargets ?? ExternalTargetProvider), onSettled, trace);
 
         public bool TryCastSkill(SkillCastTargets targets, System.Action<int, Entity, float, float> onSettled = null, SkillCastTrace trace = null)
         {
             if (!mGraph || targets.Skill != mGraph || !CanStartCast(targets.Dealer) ||
                 (!mGraph.castWithoutTarget && targets.Primary == null)) return false;
+            var effectiveExternal = targets.ExternalTargets ?? SkillExternalTargetScope.From(ExternalTargetProvider, targets.Dealer);
+            mRuntime.externalTargets = effectiveExternal;
             SetDealerEntity(targets.Dealer);
             SetTargetEntity(targets.Primary);
             UpdateInstanceEntity();
@@ -868,8 +881,11 @@ namespace SoftKitty
             mRuntime.passiveContext.SourceSkillPath = settings.skillBinding.path;
             mRuntime.passiveContext.SourceSkillGuid = settings.skillBinding.guid;
             SetDynamicValue("skill.level", level);
-            var targets = settings.reselectTargetsWithSkillRule ? SkillCastTargets.Resolve(graph, caster, target, null) :
-                SkillCastTargets.Direct(graph, caster, target);
+            var parentExternal = parent.EffectiveExternalTargets;
+            mRuntime.externalTargets = parentExternal;
+            var targets = settings.reselectTargetsWithSkillRule
+                ? SkillCastTargets.Resolve(graph, caster, target, null, parentExternal?.Provider)
+                : SkillCastTargets.Direct(graph, caster, target, parentExternal);
             if (settings.useNormalCastGate) SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, this, targets);
             else
             {
@@ -968,9 +984,19 @@ namespace SoftKitty
                 cast.socketMotions = new Dictionary<ulong, SkillSocketBake.Playback>();
             trace?.Begin();
             cast.orderedTargets = SkillTargetRoster.Capture(targets);
+            if (cast.externalTargets == null && ExternalTargetProvider != null)
+                cast.externalTargets = SkillExternalTargetScope.From(ExternalTargetProvider, owner);
+            if (cast.CasterSnapshot != null && cast.externalTargets != null)
+                cast.CasterSnapshot.ExternalTargets = cast.externalTargets;
             if (!released && !(mGraph is HitReactionGraph or PassiveSkillGraph))
+            {
                 cast.RootState.DynamicVariableDic[SkillDynamicVariables.CastTargetCountKey] =
                     mGraph.castWithoutTarget ? 0 : (cast.orderedTargets?.Count ?? (GetTargetEntity() != null ? 1 : 0));
+                cast.RootState.DynamicVariableDic[SkillDynamicVariables.CastTargetDistanceKey] =
+                    ResolveCastTargetDistance(cast.orderedTargets);
+                cast.RootState.DynamicVariableDic[SkillDynamicVariables.ExternalTargetCountKey] =
+                    cast.EffectiveExternalTargets?.Count ?? -1;
+            }
             if (mGraph.RootSet.Actions.Exists(node => node.ClassName is "SelectTarget" or "CountTargets" || SkillPresentationTargets.UsesRule(node) ||
                 ((SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node)) &&
                  (node.ActiveAimRule || node.aimConditions?.Count > 0))))
@@ -1003,13 +1029,26 @@ namespace SoftKitty
             return GetTargetEntity() != null ? 1 : 0;
         }
 
+        private float ResolveCastTargetDistance(IReadOnlyList<Entity> targets)
+        {
+            if (!mGraph || mGraph.castWithoutTarget) return -1f;
+            var primary = targets != null && targets.Count > 0 ? targets[0] : (targets == null ? GetTargetEntity() : null);
+            var dealer = GetDealerEntity();
+            return SkillCastTargets.ComputeActorDistance(dealer?.RuntimeId ?? 0, primary?.RuntimeId ?? 0);
+        }
+
         public bool isTriggered(int _hash)
         {
             if (!inited) return false;
             SetCastRandomKey(unchecked((uint)_hash));
             PrepareCastSnapshot(null);
             if (UsesActiveCastTargetCount)
+            {
                 mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetCountKey, ResolveCastTargetCount(null));
+                mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetDistanceKey, ResolveCastTargetDistance(null));
+                mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.ExternalTargetCountKey,
+                    (mRuntime.EffectiveExternalTargets ?? SkillExternalTargetScope.From(ExternalTargetProvider, GetDealerEntity()))?.Count ?? -1);
+            }
             PrepareCastLevelVariables();
             return TestTriggers(_hash);
         }
@@ -1062,7 +1101,12 @@ namespace SoftKitty
             SetCastRandomKey(eventId);
             PrepareCastSnapshot(snapshot);
             if (UsesActiveCastTargetCount)
+            {
                 mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetCountKey, ResolveCastTargetCount(targets));
+                mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetDistanceKey, ResolveCastTargetDistance(targets));
+                mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.ExternalTargetCountKey,
+                    (mRuntime.EffectiveExternalTargets ?? SkillExternalTargetScope.From(ExternalTargetProvider, GetDealerEntity()))?.Count ?? -1);
+            }
             int _hash = currentRootInstance.GenerateInstanceHash();
             mRuntime.Hash = _hash;
             PrepareCastLevelVariables();

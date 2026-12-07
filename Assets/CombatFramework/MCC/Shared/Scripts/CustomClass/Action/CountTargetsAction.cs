@@ -25,8 +25,8 @@ namespace SoftKitty
         public override void Execute(GraphRuntimeState state)
         {
             var rule = EffectiveSelection;
-            int count = rule?.CountMatches(state) ?? 0;
-            var branch = state.ForCountedTargets(Uid, count);
+            var (count, nearestDistance) = rule != null ? rule.CountMatchesWithDistance(state) : (0, -1f);
+            var branch = state.ForCountedTargets(Uid, count, nearestDistance);
             if (outputPort.Count == 0) return;
             var instance = branch.selectionInstance ? branch.selectionInstance : branch.ExecutionHost;
             foreach (var next in outputPort[0].connectedNodes)

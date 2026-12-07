@@ -94,6 +94,6 @@ namespace SoftKitty
     {
         [InspectorName("Unit Tag")] public UnitTagQuery query;
         public override string Label => "候选 Unit 标签判断";
-        public override bool Matches(TargetCandidate c) => query.Matches(c.Actor ? c.Actor.mData : null);
+        public override bool Matches(TargetCandidate c) => query.Matches(c.Entity);
     }
 }

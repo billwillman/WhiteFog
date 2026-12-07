@@ -195,9 +195,9 @@ namespace SoftKitty
         private static readonly string[] AimSources = { "实体输入", "本次施法名单", RuleAimSourceLabel };
         private static readonly string[] RosterShortfallOptions = { "人数不足时跳过", "从第 1 人循环", "选最后一人", "随机选一人" };
 
-        private static Action.RosterShortfall RosterShortfallField(Action.RosterShortfall current) =>
+        internal static Action.RosterShortfall RosterShortfallField(Action.RosterShortfall current) =>
             (Action.RosterShortfall)SkillFieldHelp.Popup("名单人数不足时", (int)current, RosterShortfallOptions,
-                "指定序号有人时直接瞄准那个人。例如实际只有 A、B，第 3 枚可跳过、循环打 A、打最后的 B，或在 A、B 中随机选一人。名单为空时跳过。");
+                "指定序号有人时直接取那个人。例如实际只有 A、B，第 3 人可跳过、循环取 A、取最后的 B，或在 A、B 中随机取一人。名单为空时跳过。");
 
         private static void DrawRosterShortfall(Action shot, System.Action<System.Action> change)
         {
@@ -267,7 +267,7 @@ namespace SoftKitty
             if (current.settings != null)
                 EditorGUILayout.LabelField("候选范围", SkillTargetSelection.PoolLabel(current.settings.EffectivePool));
             int position = Mathf.Max(1, shot.castTargetIndex);
-            int limit = current.settings?.Limit ?? 0;
+            int limit = current.settings?.EffectiveLimit ?? 0;
             if (limit > 1 || position > 1)
             {
                 int pickedSlot = SkillFieldHelp.DelayedIntField("规则名单第几人", position, "按规则筛选和排序后的序号取人。");

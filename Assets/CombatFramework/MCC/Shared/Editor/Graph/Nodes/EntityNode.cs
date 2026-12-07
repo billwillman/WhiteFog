@@ -12,6 +12,7 @@ namespace SoftKitty
         private EntityClass m_data;
         public EntityClass data => m_data;
         private TextField uidField;
+        private IntegerField selectedIndexField;
 
 
         public EntityNode(EntityClass _entity)
@@ -66,6 +67,19 @@ namespace SoftKitty
             uidField= baseSettings.Q<TextField>("Uid");
             uidField.value = m_data.EntityUid;
 
+            selectedIndexField = new IntegerField("名单序号（0=当前）") { value = Mathf.Max(0, m_data.selectedListIndex) };
+            selectedIndexField.RegisterValueChangedCallback(evt =>
+            {
+                int clamped = Mathf.Max(0, evt.newValue);
+                if (clamped != evt.newValue) selectedIndexField.SetValueWithoutNotify(clamped);
+                if (m_data.selectedListIndex == clamped) return;
+                Undo.RecordObject(mainDataObject, "修改已选名单序号");
+                m_data.selectedListIndex = clamped;
+                mainDataObject.InvalidateCompiledGraph();
+                EditorUtility.SetDirty(mainDataObject);
+            });
+            baseSettings.Add(selectedIndexField);
+
             FormatType();
             extensionContainer.Add(baseSettings);
             RefreshExpandedState();
@@ -77,11 +91,23 @@ namespace SoftKitty
             {
                 baseSettings.style.height = 80;
                 uidField.style.display = DisplayStyle.Flex;
+                if (selectedIndexField != null) selectedIndexField.style.display = DisplayStyle.None;
+            }
+            else if (m_data.Type == EntityType.SelectedTarget)
+            {
+                baseSettings.style.height = 80;
+                uidField.style.display = DisplayStyle.None;
+                if (selectedIndexField != null)
+                {
+                    selectedIndexField.SetValueWithoutNotify(Mathf.Max(0, m_data.selectedListIndex));
+                    selectedIndexField.style.display = DisplayStyle.Flex;
+                }
             }
             else
             {
                 baseSettings.style.height = 50;
                 uidField.style.display = DisplayStyle.None;
+                if (selectedIndexField != null) selectedIndexField.style.display = DisplayStyle.None;
             }
             if (title.Contains("Entity (Player)")|| title.Contains("Entity (Dealer)") || title.Contains("Entity (Target)") || title.Contains("Entity (Specified)"))
             {

@@ -33,40 +33,76 @@ namespace SoftKitty
         public override void Execute(GraphRuntimeState state)
         {
             var rule = EffectiveSelection;
-            if (rule != null && rule.Limit > 1)
+            if (rule == null) return;
+            var targets = rule.PickMany(state);
+            if (targets == null || targets.Count == 0) return;
+
+            var validIds = new List<ulong>(targets.Count);
+            var validOrders = new List<int>(targets.Count);
+            var validDistances = new List<float>(targets.Count);
+            float nearestDistance = float.PositiveInfinity;
+            for (int i = 0; i < targets.Count; i++)
             {
-                var targets = rule.PickMany(state);
-                var valid = new List<TargetCandidate>(targets.Count);
-                for (int i = 0; i < targets.Count; i++)
-                    if (targets[i].Actor && targets[i].Actor.isActiveAndEnabled && targets[i].Actor.mData != null)
-                        valid.Add(targets[i]);
-                int count = valid.Count;
-                for (int i = 0; i < count; i++)
+                var candidate = targets[i];
+                if (candidate.RuntimeId != 0 && candidate.HasValidTarget)
                 {
-                    var candidate = valid[i];
-                    if (!candidate.Actor || !candidate.Actor.isActiveAndEnabled) continue;
-                    RunSelected(state.ForSelectedTarget(candidate.Actor.mData, Uid, candidate.encounterOrder, count));
+                    float d = candidate.Distance;
+                    validIds.Add(candidate.RuntimeId);
+                    validOrders.Add(candidate.encounterOrder);
+                    validDistances.Add(d);
+                    if (d < nearestDistance) nearestDistance = d;
                 }
+            }
+            int count = validIds.Count;
+            if (count == 0) return;
+            if (float.IsInfinity(nearestDistance)) nearestDistance = -1f;
+
+            var roster = SkillTargetRoster.CaptureIds(validIds);
+            var distances = validDistances.ToArray();
+
+            if (rule.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList)
+            {
+                RunSelected(state.ForSelectedTargetList(Uid, roster, distances, nearestDistance));
                 return;
             }
-            var picked = rule?.Pick(state);
-            if (picked == null) return;
-            var singleBranch = state;
-            singleBranch.selectedTarget = picked;
-            singleBranch.RootState.DynamicVariableDic = new Dictionary<string, float>(state.RootState.DynamicVariableDic)
+
+            if (count == 1 && rule.EffectiveLimit == 1)
             {
-                [SkillDynamicVariables.SelectedTargetCountKey] = 1f
-            };
-            if (singleBranch.NodeStates != null)
-            {
-                singleBranch.NodeStates = (NodeRuntimeState[])singleBranch.NodeStates.Clone();
-                for (int i = 0; i < singleBranch.NodeStates.Length; i++) singleBranch.NodeStates[i].lastHash = ~singleBranch.Hash;
+                var picked = GameManager.GetEntityByRuntimeId(validIds[0]);
+                var pickedActor = SkillPlayback.FindActor(picked);
+                if (picked == null || (pickedActor ? !pickedActor.isActiveAndEnabled : !state.HasExternalTargets)) return;
+                var singleBranch = state;
+                singleBranch.selectedTarget = picked;
+                singleBranch.selectedTargets = roster;
+                singleBranch.selectedTargetDistances = distances;
+                singleBranch.RootState.InvolvedEntityDic = state.RootState.InvolvedEntityDic != null
+                    ? new Dictionary<string, ulong>(state.RootState.InvolvedEntityDic) : new Dictionary<string, ulong>();
+                singleBranch.RootState.DynamicVariableDic = state.RootState.DynamicVariableDic != null
+                    ? new Dictionary<string, float>(state.RootState.DynamicVariableDic) : new Dictionary<string, float>();
+                singleBranch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedTargetCountKey] = 1f;
+                singleBranch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedTargetDistanceKey] = distances[0];
+                singleBranch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedNearestDistanceKey] = nearestDistance;
+                if (singleBranch.NodeStates != null)
+                {
+                    singleBranch.NodeStates = (NodeRuntimeState[])singleBranch.NodeStates.Clone();
+                    for (int i = 0; i < singleBranch.NodeStates.Length; i++) singleBranch.NodeStates[i].lastHash = ~singleBranch.Hash;
+                }
+                RunSelected(singleBranch);
+                return;
             }
-            RunSelected(singleBranch);
+
+            for (int i = 0; i < count; i++)
+            {
+                var liveEntity = GameManager.GetEntityByRuntimeId(validIds[i]);
+                var liveActor = SkillPlayback.FindActor(liveEntity);
+                if (liveEntity == null || (liveActor ? !liveActor.isActiveAndEnabled : !state.HasExternalTargets)) continue;
+                RunSelected(state.ForSelectedTarget(liveEntity, Uid, validOrders[i], count, distances[i], nearestDistance, roster, distances));
+            }
         }
 
         private void RunSelected(GraphRuntimeState state)
         {
+            if (outputPort.Count == 0) return;
             var instance = state.selectionInstance ? state.selectionInstance : state.ExecutionHost;
             foreach (var next in outputPort[0].connectedNodes) next.Run(instance, state);
         }

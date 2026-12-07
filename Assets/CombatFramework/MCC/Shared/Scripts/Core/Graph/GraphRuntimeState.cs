@@ -9,12 +9,15 @@ namespace SoftKitty
         // Install a project-specific snapshot factory at startup if a subclass supplies extra inputs.
         public static System.Func<Entity, SkillAttributeSnapshot> Factory { private get; set; }
         public ulong DealerId { get; }
+        internal string EnemyTag { get; }
+        internal SkillExternalTargetScope ExternalTargets { get; set; }
         private readonly Dictionary<string, float> values = new Dictionary<string, float>();
 
         protected SkillAttributeSnapshot(Entity dealer)
         {
             if (dealer == null) throw new System.ArgumentNullException(nameof(dealer));
             DealerId = dealer.RuntimeId;
+            EnemyTag = SkillTargetSelection.EnemyTag(dealer);
             foreach (var attribute in GameManager.AttributeData.AttributeList)
                 if (!attribute.stringValue) values[attribute.uid] = dealer.GetAttributeFloat(attribute.uid);
         }
@@ -130,6 +133,20 @@ namespace SoftKitty
             internal set => RootState.CasterSnapshot = value;
         }
         internal SkillTargetRoster orderedTargets;
+        internal SkillExternalTargetScope externalTargets;
+        internal SkillExternalTargetScope EffectiveExternalTargets =>
+            externalTargets ?? CasterSnapshot?.ExternalTargets ?? RootState.AttackerSnapshot?.ExternalTargets ?? passiveContext.SourceSnapshot?.ExternalTargets;
+        public bool HasExternalTargets => EffectiveExternalTargets != null;
+        public int ExternalTargetCount => EffectiveExternalTargets?.Count ?? 0;
+        public bool TryGetExternalTargetInfo(Entity target, out SkillExternalTargetInfo info) =>
+            TryGetExternalTargetInfo(target != null ? SkillExternalTargetScope.EnsureRuntimeId(target) : 0, out info);
+        public bool TryGetExternalTargetInfo(ulong runtimeId, out SkillExternalTargetInfo info)
+        {
+            var scope = EffectiveExternalTargets;
+            if (scope != null) return scope.TryGetInfo(runtimeId, out info);
+            info = default;
+            return false;
+        }
         internal Dictionary<ulong, SkillSocketBake.Playback> socketMotions;
         internal uint releaseOrdinal;
 
@@ -141,10 +158,40 @@ namespace SoftKitty
         }
         internal ProjectileContact projectileHit;
         private ulong selectedTargetId;
+        internal SkillTargetRoster selectedTargets;
+        internal float[] selectedTargetDistances;
         internal Entity selectedTarget
         {
             get => GameManager.GetEntityByRuntimeId(selectedTargetId);
             set => selectedTargetId = value?.RuntimeId ?? 0;
+        }
+        internal bool HasSelectedTargets => selectedTargets != null && selectedTargets.Count > 0;
+        internal bool ContainsSelectedTarget(Entity target) => target != null && selectedTargets != null && selectedTargets.ContainsId(target.RuntimeId);
+        internal void ClearSelectedTargets()
+        {
+            selectedTargetId = 0;
+            selectedTargets = null;
+            selectedTargetDistances = null;
+        }
+        internal ulong GetSelectedTargetIdAt(int ordinal, Action.RosterShortfall shortfall, string consumerUid)
+        {
+            if (ordinal <= 0) return selectedTargetId;
+            if (selectedTargets == null || selectedTargets.Count == 0)
+                return selectedTargetId != 0 && (ordinal == 1 || shortfall != Action.RosterShortfall.Skip) ? selectedTargetId : 0UL;
+            int index = ordinal - 1;
+            if (index < selectedTargets.Count) return selectedTargets.IdAt(index);
+            return shortfall switch
+            {
+                Action.RosterShortfall.Cycle => selectedTargets.IdAt(index % selectedTargets.Count),
+                Action.RosterShortfall.Last => selectedTargets.IdAt(selectedTargets.Count - 1),
+                Action.RosterShortfall.Random => selectedTargets.IdAt(EventKey.With("selectedListOverflow").With(consumerUid ?? "").Index(selectedTargets.Count)),
+                _ => 0UL
+            };
+        }
+        internal Entity GetSelectedTargetAt(int ordinal, Action.RosterShortfall shortfall, string consumerUid)
+        {
+            ulong id = GetSelectedTargetIdAt(ordinal, shortfall, consumerUid);
+            return id == 0 ? null : GameManager.GetEntityByRuntimeId(id);
         }
         internal GraphInstance selectionInstance;
         internal HashSet<ulong> castProjectileHits;
@@ -194,31 +241,68 @@ namespace SoftKitty
             return release;
         }
 
-        internal GraphRuntimeState ForSelectedTarget(Entity target, string nodeUid, int encounterOrder, int selectedCount = 1)
+        internal GraphRuntimeState ForSelectedTarget(Entity target, string nodeUid, int encounterOrder, int selectedCount = 1,
+            float distance = -1f, float nearestDistance = -1f, SkillTargetRoster roster = null, float[] distances = null)
         {
             var branch = this;
-            branch.selectedTarget = target;
-            branch.releaseKey = EventKey.With("select").With(nodeUid).With(target.CombatRandomId).With((uint)encounterOrder);
-            branch.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic);
-            branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic)
+            ulong targetId = target?.RuntimeId ?? 0;
+            branch.selectedTargetId = targetId;
+            branch.selectedTargets = roster ?? (targetId != 0 ? SkillTargetRoster.CaptureIds(new[] { targetId }) : null);
+            branch.selectedTargetDistances = distances;
+            branch.releaseKey = EventKey.With("select").With(nodeUid).With(target?.CombatRandomId ?? "").With((uint)encounterOrder);
+            branch.RootState.InvolvedEntityDic = RootState.InvolvedEntityDic != null
+                ? new Dictionary<string, ulong>(RootState.InvolvedEntityDic) : new Dictionary<string, ulong>();
+            branch.RootState.DynamicVariableDic = RootState.DynamicVariableDic != null
+                ? new Dictionary<string, float>(RootState.DynamicVariableDic) : new Dictionary<string, float>();
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedTargetCountKey] = Mathf.Max(0, selectedCount);
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedTargetDistanceKey] = distance;
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedNearestDistanceKey] = nearestDistance >= 0f ? nearestDistance : distance;
+            if (HandlerStates != null) branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
+            if (NodeStates != null)
             {
-                [SkillDynamicVariables.SelectedTargetCountKey] = Mathf.Max(0, selectedCount)
-            };
-            branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
-            branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
-            for (int i = 0; i < branch.NodeStates.Length; i++) branch.NodeStates[i].lastHash = ~Hash;
+                branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
+                for (int i = 0; i < branch.NodeStates.Length; i++) branch.NodeStates[i].lastHash = ~Hash;
+            }
             return branch;
         }
 
-        internal GraphRuntimeState ForCountedTargets(string nodeUid, int countedTargets)
+        internal GraphRuntimeState ForSelectedTargetList(string nodeUid, SkillTargetRoster roster, float[] distances, float nearestDistance)
+        {
+            var branch = this;
+            int count = roster?.Count ?? 0;
+            ulong firstId = count > 0 ? roster.IdAt(0) : 0UL;
+            var firstEntity = firstId != 0 ? GameManager.GetEntityByRuntimeId(firstId) : null;
+            float firstDistance = distances != null && distances.Length > 0 ? distances[0] : -1f;
+            branch.selectedTargetId = firstId;
+            branch.selectedTargets = roster;
+            branch.selectedTargetDistances = distances;
+            branch.releaseKey = EventKey.With("selectList").With(nodeUid).With(firstEntity?.CombatRandomId ?? "").With((uint)Mathf.Max(0, count));
+            branch.RootState.InvolvedEntityDic = RootState.InvolvedEntityDic != null
+                ? new Dictionary<string, ulong>(RootState.InvolvedEntityDic) : new Dictionary<string, ulong>();
+            branch.RootState.DynamicVariableDic = RootState.DynamicVariableDic != null
+                ? new Dictionary<string, float>(RootState.DynamicVariableDic) : new Dictionary<string, float>();
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedTargetCountKey] = Mathf.Max(0, count);
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedTargetDistanceKey] = firstDistance;
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SelectedNearestDistanceKey] = nearestDistance;
+            if (HandlerStates != null) branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
+            if (NodeStates != null)
+            {
+                branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
+                for (int i = 0; i < branch.NodeStates.Length; i++) branch.NodeStates[i].lastHash = ~Hash;
+            }
+            return branch;
+        }
+
+        internal GraphRuntimeState ForCountedTargets(string nodeUid, int countedTargets, float nearestDistance = -1f)
         {
             var branch = this;
             branch.releaseKey = EventKey.With("countTargets").With(nodeUid).With((uint)Mathf.Max(0, countedTargets));
-            branch.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic);
-            branch.RootState.DynamicVariableDic = new Dictionary<string, float>(RootState.DynamicVariableDic)
-            {
-                [SkillDynamicVariables.CountedTargetCountKey] = Mathf.Max(0, countedTargets)
-            };
+            branch.RootState.InvolvedEntityDic = RootState.InvolvedEntityDic != null
+                ? new Dictionary<string, ulong>(RootState.InvolvedEntityDic) : new Dictionary<string, ulong>();
+            branch.RootState.DynamicVariableDic = RootState.DynamicVariableDic != null
+                ? new Dictionary<string, float>(RootState.DynamicVariableDic) : new Dictionary<string, float>();
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.CountedTargetCountKey] = Mathf.Max(0, countedTargets);
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.CountedNearestDistanceKey] = countedTargets > 0 ? nearestDistance : -1f;
             if (HandlerStates != null) branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
             if (NodeStates != null)
             {
@@ -242,6 +326,10 @@ namespace SoftKitty
             cast.castVersion = owner?.CastInterruptionVersion ?? 0;
             if (owner != null || sourceCastVersion == 0) cast.sourceCastVersion = NextCastVersion();
             cast.CasterSnapshot = snapshot ?? (owner == null ? CasterSnapshot : SkillAttributeSnapshot.Capture(owner));
+            if (cast.CasterSnapshot != null && cast.externalTargets != null && cast.CasterSnapshot.ExternalTargets == null)
+                cast.CasterSnapshot.ExternalTargets = cast.externalTargets;
+            else if (cast.externalTargets == null && cast.CasterSnapshot?.ExternalTargets != null)
+                cast.externalTargets = cast.CasterSnapshot.ExternalTargets;
             cast.projectileContact = false;
             // Pooled emitters may acquire a different target and skill level while this timeline waits.
             cast.RootState.InvolvedEntityDic = new Dictionary<string, ulong>(RootState.InvolvedEntityDic);
@@ -341,6 +429,8 @@ namespace SoftKitty
         {
             if (dealer != null && CasterSnapshot == null)
                 CasterSnapshot = SkillAttributeSnapshot.Capture(dealer);
+            if (CasterSnapshot != null && externalTargets != null && CasterSnapshot.ExternalTargets == null)
+                CasterSnapshot.ExternalTargets = externalTargets;
         }
 
         internal NodeBase AttributeSelector(NodeBase selector)
@@ -376,7 +466,8 @@ namespace SoftKitty
             {
                 if (role.Type == EntityType.Dealer) return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Dealer", out var d) ? d : 0;
                 if (role.Type == EntityType.Target) return RootState.InvolvedEntityDic != null && RootState.InvolvedEntityDic.TryGetValue("Target", out var t) ? t : 0;
-                if (role.Type == EntityType.SelectedTarget) return selectedTargetId;
+                if (role.Type == EntityType.SelectedTarget)
+                    return role.selectedListIndex <= 0 ? selectedTargetId : GetSelectedTargetIdAt(role.selectedListIndex, role.selectedListShortfall, role.Uid);
             }
             return 0;
         }

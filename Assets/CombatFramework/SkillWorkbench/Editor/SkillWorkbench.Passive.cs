@@ -386,11 +386,13 @@ namespace SoftKitty
             var root = graph.RootSet;
             var inputs = action.inputPort.SelectMany(p => p.uid).ToHashSet();
             var roles = root.Entities.Where(e => inputs.Contains(e.Uid + "#0")).Select(e => e.Type == EntityType.Target ?
-                PassiveTargetLabel(passiveGraph.entry) : PassiveRole(e.Type.ToString()));
+                PassiveTargetLabel(passiveGraph.entry) :
+                e.Type == EntityType.SelectedTarget && e.selectedListIndex > 0 ? $"已选名单 · 第 {e.selectedListIndex} 个人" :
+                PassiveRole(e.Type.ToString()));
             var values = root.Variables.Where(v => inputs.Contains(v.Uid + "#0")).Select(v => v.Type == VariableType.DynamicVariable ? v.VariableUid : v.Constant.ToString("0.##"));
             string detail = action.ClassName switch {
-                "SelectTarget" => action.EffectiveSelection != null ? $"最多 {action.EffectiveSelection.Limit} 人" : null,
-                "CountTargets" => action.EffectiveSelection != null ? $"上限 {action.EffectiveSelection.Limit} 人 → target.count" : null,
+                "SelectTarget" => action.EffectiveSelection != null ? (action.EffectiveSelection.unlimitedTargets ? "不限人数" : $"最多 {action.EffectiveSelection.Limit} 人") : null,
+                "CountTargets" => action.EffectiveSelection != null ? (action.EffectiveSelection.unlimitedTargets ? "不限人数 → target.count" : $"上限 {action.EffectiveSelection.Limit} 人 → target.count") : null,
                 "OverTimeEffect" => BoundBuffId(action) is VariableClass buffId && buffId.Type == VariableType.Constant
                     ? GameManager.OverTimeEffectData?.overTimeEffects.Find(b => b.uid == GameManager.OverTimeEffectData.GetStringKey((int)buffId.Constant))?.name ?? "待绑定状态" : null,
                 "SetUnitTag" => GameplayTagEditor.Label(action.StringValues.FirstOrDefault()),

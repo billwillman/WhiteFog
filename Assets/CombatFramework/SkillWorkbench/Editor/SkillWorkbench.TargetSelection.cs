@@ -63,7 +63,9 @@ namespace SoftKitty
                 {
                     if (next)
                     {
-                        int limit = hit.useAimRule ? hit.ActiveAimRule?.settings?.Limit ?? 0 : skill is HitReactionGraph ? 0 : skill.CastTargetLimit;
+                        int limit = hit.useAimRule ? hit.ActiveAimRule?.settings?.EffectiveLimit ?? 0 :
+                            skill is HitReactionGraph ? 0 :
+                            ((skill.useLocalCastRule || skill.primaryTargetRule) && skill.CastSelection?.unlimitedTargets == true ? int.MaxValue : skill.CastTargetLimit);
                         bool hasList = (SkillProjectile.IsLaunch(hit) || SkillProjectile.IsImpactLaunch(hit)) &&
                             hit.projectileSnap && hit.projectileSnap.settings != null && !SkillProjectile.DirectionalFor(hit) &&
                             !SkillProjectile.PiercesFor(hit);
@@ -113,6 +115,40 @@ namespace SoftKitty
 
         private const int ListedTargetSlots = 12;
 
+        private static string SelectedSlotLabel(int ordinal) => $"已选名单 · 第 {ordinal} 个人";
+
+        private static int UpstreamSelectedTargetLimit(GraphObject skill, NodeBase owner, ILookup<string, NodeBase> sources)
+        {
+            if (!skill || owner == null) return 0;
+            int maxLimit = 0;
+            var visited = new HashSet<NodeBase>();
+            var pending = new Queue<NodeBase>();
+            void TraceInputs(NodeBase node)
+            {
+                for (int port = 0; port < node.inputPort.Count; port++)
+                    foreach (var parent in sources[node.Uid + "#" + port]) pending.Enqueue(parent);
+            }
+            if (owner is Trigger || owner is Root) return 0;
+            TraceInputs(owner);
+            while (pending.Count > 0)
+            {
+                var parent = pending.Dequeue();
+                if (!visited.Add(parent)) continue;
+                if (parent is Root) continue;
+                if (parent is Action { ClassName: "HitKnockback" } && skill is HitReactionGraph) continue;
+                if (parent is Action action && action.ClassName == "SelectTarget")
+                {
+                    if (action.EffectiveSelection != null)
+                        maxLimit = Mathf.Max(maxLimit, action.EffectiveSelection.EffectiveLimit);
+                    continue;
+                }
+                if (parent is Action hit && hit.ClassName != "SelectTarget" && hit.ClassName != "CountTargets" && IsHitSource(hit, skill))
+                    continue;
+                TraceInputs(parent);
+            }
+            return maxLimit;
+        }
+
         private static bool CanAimBeforeLast(Action shot, int limit)
         {
             int slot = Mathf.Max(1, shot.castTargetIndex);
@@ -153,22 +189,30 @@ namespace SoftKitty
                 a.Type == ActionType.Only_Once && !a.inputPort.Skip(1).Any(p => p.uid.Count > 0));
         }
 
-        internal static EntityClass BindEntityRole(Root root, CustomNode node, int port, EntityType role, bool editUid = false)
+        internal static EntityClass BindEntityRole(Root root, CustomNode node, int port, EntityType role, bool editUid = false, int selectedListIndex = 0)
         {
             var input = node.inputPort[port].uid;
             var source = root.Entities.Find(e => input.Contains(e.Uid + "#0"));
-            if (source?.Type == role && !editUid) return source;
+            if (source?.Type == role && source.selectedListIndex == selectedListIndex && !editUid) return source;
             if (source != null && source.outputPort[0].uid.Count == 1)
             {
                 source.Type = role;
+                source.selectedListIndex = selectedListIndex;
+                if (selectedListIndex <= 0) source.selectedListShortfall = Action.RosterShortfall.Skip;
                 return source;
             }
             // Rebinding one field must not change another consumer of a shared entity.
             foreach (var n in LayoutNodes(root))
                 foreach (var output in n.outputPort) output.uid.Remove(node.Uid + "#" + port);
             input.Clear();
-            var entity = new EntityClass(root) { Type = role, Position = node.Position + Vector2.left * LayoutColumnStep,
-                EntityUid = source?.EntityUid ?? "" };
+            var entity = new EntityClass(root)
+            {
+                Type = role,
+                Position = node.Position + Vector2.left * LayoutColumnStep,
+                EntityUid = source?.EntityUid ?? "",
+                selectedListIndex = selectedListIndex,
+                selectedListShortfall = selectedListIndex > 0 && source != null ? source.selectedListShortfall : Action.RosterShortfall.Skip
+            };
             PlaceBelowObstacles(new List<NodeBase> { entity }, OccupiedNodeRects(root).ToList());
             root.Entities.Add(entity);
             Wire(entity, node, port);
@@ -251,28 +295,33 @@ namespace SoftKitty
         private void DrawEntityRole(EntityClass entity, string label, string help, NodeBase owner,
             ILookup<string, NodeBase> sources, Action shot, Action presentation, Action recipient, CustomNode node, int port)
         {
-            int limit = graph is HitReactionGraph or PassiveSkillGraph ? 0 : graph.CastTargetLimit;
+            int limit = graph is HitReactionGraph or PassiveSkillGraph ? 0 :
+                ((graph.useLocalCastRule || graph.primaryTargetRule) && graph.CastSelection?.unlimitedTargets == true ? int.MaxValue : graph.CastTargetLimit);
             int slot = shot?.castTargetIndex ?? 0;
             const string roster = "本次施法名单";
             bool usesRoster = slot > 0;
             var role = entity?.Type ?? EntityType.Target;
+            int selectedOrdinal = entity?.Type == EntityType.SelectedTarget ? Mathf.Max(0, entity.selectedListIndex) : 0;
             bool ruleAim = shot != null && shot.useAimRule;
             bool visualRule = SkillPresentationTargets.UsesRule(presentation);
             string source = EntityRoleSource(role, owner, sources, RequiresSceneActor(presentation), out bool available);
+            int selectedLimit = UpstreamSelectedTargetLimit(graph, selectorOwner(owner, recipient, port), sources);
             int roleIndex = Array.IndexOf(EntityRoleValues, (int)role);
-            string savedRole = roleIndex >= 0 ? EntityRoleLabels[roleIndex] : role.ToString();
+            string savedRole = selectedOrdinal > 0 ? SelectedSlotLabel(selectedOrdinal) :
+                (roleIndex >= 0 ? EntityRoleLabels[roleIndex] : role.ToString());
             var selector = RecipientSelector(graph.RootSet, recipient, port);
             string binding = node.inputPort[port].uid.FirstOrDefault();
             string active = ruleAim || visualRule || selector != null ? RuleAimSourceLabel :
                 usesRoster ? SlotLabel(roster, slot) :
                 entity == null ? (binding == null ? "未连接" : "节点图输入 · " + binding) :
+                selectedOrdinal > 0 ? SelectedSlotLabel(selectedOrdinal) :
                 (role == EntityType.Target || (graph is HitReactionGraph or PassiveSkillGraph) && role == EntityType.Dealer) && available ? source : savedRole;
             if (!ruleAim && !visualRule && selector == null && !usesRoster && entity != null && !available) active += "（当前不可用）";
             using (new SkillFieldHelp.Row(label, help))
             {
                 var field = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent(label));
                 if (EditorGUI.DropdownButton(field, new GUIContent(active), FocusType.Keyboard))
-                    EntityRoleMenu(entity, owner, sources, shot, ruleAim, roster, limit, slot, presentation,
+                    EntityRoleMenu(entity, owner, sources, shot, ruleAim, roster, limit, slot, selectedLimit, presentation,
                         recipient, selector, node, port).DropDown(field);
             }
             if (visualRule || selector != null)
@@ -294,8 +343,9 @@ namespace SoftKitty
             {
                 if (slot > ListedTargetSlots && limit > ListedTargetSlots)
                 {
-                    int ordinal = SkillFieldHelp.DelayedIntField("目标序号", slot, $"有效范围为 1 至 {limit}。");
-                    if (ordinal != slot) Change(() => shot.castTargetIndex = Mathf.Clamp(ordinal, 1, limit));
+                    string maxText = limit == int.MaxValue ? "不限上限" : $"1 至 {limit}";
+                    int ordinal = SkillFieldHelp.DelayedIntField("目标序号", slot, $"有效范围为 {maxText}。");
+                    if (ordinal != slot) Change(() => shot.castTargetIndex = limit == int.MaxValue ? Mathf.Max(1, ordinal) : Mathf.Clamp(ordinal, 1, limit));
                 }
                 if (!available)
                     EditorGUILayout.LabelField($"已存实体绑定「{savedRole}」在此上游不可用。当前按名单序号瞄准。", EditorStyles.wordWrappedMiniLabel);
@@ -305,15 +355,41 @@ namespace SoftKitty
             }
             else if (!available)
                 EditorGUILayout.HelpBox($"已配置「{savedRole}」当前不可用。{source}。", MessageType.Warning);
-            else if (role == EntityType.SelectedTarget || source.Contains(" / "))
-                EditorGUILayout.LabelField(source, EditorStyles.wordWrappedLabel);
+            else
+            {
+                if (selectedOrdinal > 0 && entity != null)
+                {
+                    int shownSlots = selectedLimit == int.MaxValue ? 6 : Mathf.Min(Mathf.Max(1, selectedLimit), ListedTargetSlots);
+                    if (selectedOrdinal > shownSlots || selectedLimit == int.MaxValue)
+                    {
+                        int nextOrd = Mathf.Max(1, SkillFieldHelp.DelayedIntField("已选名单序号", selectedOrdinal,
+                            "从 1 开始，取上游『选择目标』排序后的第 N 个人。"));
+                        if (nextOrd != selectedOrdinal)
+                            Change(() => BindEntityRole(graph.RootSet, node, port, EntityType.SelectedTarget, editUid: true, selectedListIndex: nextOrd));
+                    }
+                    if (selectedOrdinal > 1)
+                    {
+                        var pickedShortfall = RosterShortfallField(entity.selectedListShortfall);
+                        if (pickedShortfall != entity.selectedListShortfall)
+                            Change(() => BindEntityRole(graph.RootSet, node, port, EntityType.SelectedTarget, editUid: true, selectedListIndex: selectedOrdinal).selectedListShortfall = pickedShortfall);
+                    }
+                    if (selectedLimit > 0 && selectedLimit < selectedOrdinal && entity.selectedListShortfall == Action.RosterShortfall.Skip)
+                        EditorGUILayout.HelpBox($"上游『选择目标』最多选 {selectedLimit} 人，人数不足跳过策略下取不到第 {selectedOrdinal} 个人。", MessageType.Warning);
+                }
+                if (role == EntityType.SelectedTarget || source.Contains(" / "))
+                    EditorGUILayout.LabelField(source, EditorStyles.wordWrappedLabel);
+            }
         }
 
+        private NodeBase selectorOwner(NodeBase owner, Action recipient, int port) =>
+            RecipientSelector(graph.RootSet, recipient, port) ?? owner;
+
         private GenericMenu EntityRoleMenu(EntityClass entity, NodeBase owner, ILookup<string, NodeBase> sources,
-            Action shot, bool ruleAim, string roster, int limit, int slot, Action presentation,
+            Action shot, bool ruleAim, string roster, int limit, int slot, int selectedLimit, Action presentation,
             Action recipient, Action selector, CustomNode node, int port)
         {
             bool usesRoster = ruleAim || slot > 0;
+            int currentSelectedOrdinal = entity?.Type == EntityType.SelectedTarget ? Mathf.Max(0, entity.selectedListIndex) : 0;
             var menu = new GenericMenu();
             bool visualRule = SkillPresentationTargets.UsesRule(presentation);
             if (shot != null)
@@ -330,6 +406,7 @@ namespace SoftKitty
                 menu.AddItem(new GUIContent(RuleAimSourceLabel), selector != null,
                     () => Change(() => EnableRecipientRule(graph.RootSet, recipient, port, noRoster)));
             }
+            bool selectedRoleValid = false;
             for (int i = 0; i < EntityRoleValues.Length; i++)
             {
                 var choice = (EntityType)EntityRoleValues[i];
@@ -338,29 +415,62 @@ namespace SoftKitty
                 var text = EntityRoleLabels[i];
                 var description = EntityRoleSource(choice, selector ?? owner, sources, RequiresSceneActor(presentation), out bool valid);
                 if (!valid) continue;
+                if (choice == EntityType.SelectedTarget) selectedRoleValid = true;
                 if ((graph is HitReactionGraph or PassiveSkillGraph) && (choice == EntityType.Target || choice == EntityType.Dealer)) text = description;
                 else if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
-                menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && !visualRule && selector == null && entity?.Type == choice, () => Change(() =>
+                menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && !visualRule && selector == null && entity?.Type == choice && (choice != EntityType.SelectedTarget || currentSelectedOrdinal == 0), () => Change(() =>
                 {
                     if (shot != null) SelectCastAim(shot, 0);
                     if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, false);
                     if (selector != null) DisableRecipientRule(graph.RootSet, recipient, selector);
-                    BindEntityRole(graph.RootSet, node, port, choice);
+                    BindEntityRole(graph.RootSet, node, port, choice, selectedListIndex: 0);
                 }));
+            }
+            if (selectedRoleValid && selectedLimit > 0)
+            {
+                menu.AddSeparator("");
+                int showSlots = selectedLimit == int.MaxValue ? 6 : Mathf.Min(Mathf.Max(1, selectedLimit), ListedTargetSlots);
+                for (int i = 1; i <= showSlots; i++)
+                {
+                    int ordinal = i;
+                    menu.AddItem(new GUIContent(SelectedSlotLabel(ordinal)),
+                        !usesRoster && !visualRule && selector == null && entity?.Type == EntityType.SelectedTarget && currentSelectedOrdinal == ordinal,
+                        () => Change(() =>
+                        {
+                            if (shot != null) SelectCastAim(shot, 0);
+                            if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, false);
+                            if (selector != null) DisableRecipientRule(graph.RootSet, recipient, selector);
+                            BindEntityRole(graph.RootSet, node, port, EntityType.SelectedTarget, selectedListIndex: ordinal);
+                        }));
+                }
+                if (selectedLimit > showSlots)
+                {
+                    menu.AddItem(new GUIContent("已选名单 · 其他序号"),
+                        !usesRoster && !visualRule && selector == null && entity?.Type == EntityType.SelectedTarget && currentSelectedOrdinal > showSlots,
+                        () => Change(() =>
+                        {
+                            if (shot != null) SelectCastAim(shot, 0);
+                            if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, false);
+                            if (selector != null) DisableRecipientRule(graph.RootSet, recipient, selector);
+                            int nextOrd = currentSelectedOrdinal > showSlots ? currentSelectedOrdinal : showSlots + 1;
+                            BindEntityRole(graph.RootSet, node, port, EntityType.SelectedTarget, selectedListIndex: nextOrd);
+                        }));
+                }
             }
             if (shot == null) return menu;
             if (limit > 0)
             {
                 menu.AddSeparator("");
-                for (int i = 1; i <= Mathf.Min(limit, ListedTargetSlots); i++)
+                int castSlots = limit == int.MaxValue ? 6 : Mathf.Min(limit, ListedTargetSlots);
+                for (int i = 1; i <= castSlots; i++)
                 {
                     int ordinal = i;
                     menu.AddItem(new GUIContent(SlotLabel(roster, i)), !ruleAim && slot == i,
                         () => Change(() => SelectCastAim(shot, ordinal)));
                 }
-                if (limit > ListedTargetSlots)
-                    menu.AddItem(new GUIContent(roster + " · 其他序号"), !ruleAim && slot > ListedTargetSlots,
-                        () => Change(() => SelectCastAim(shot, Mathf.Max(ListedTargetSlots + 1, Mathf.Min(slot, limit)))));
+                if (limit > castSlots)
+                    menu.AddItem(new GUIContent(roster + " · 其他序号"), !ruleAim && slot > castSlots,
+                        () => Change(() => SelectCastAim(shot, Mathf.Max(castSlots + 1, limit == int.MaxValue ? Mathf.Max(slot, castSlots + 1) : Mathf.Min(slot, limit)))));
             }
             return menu;
         }
@@ -369,6 +479,25 @@ namespace SoftKitty
         {
             shot.useAimRule = false;
             shot.castTargetIndex = slot;
+        }
+
+        private static string CenterReferenceSummary(SkillTargetSelection rule, GraphObject ownerGraph)
+        {
+            return rule.centerReference switch
+            {
+                SkillTargetSelection.CenterReference.Owner => ownerGraph is HitReactionGraph ? "以受击者自身为中心" :
+                    ownerGraph is PassiveSkillGraph ? "以被动持有者为中心" :
+                    IsBuffDesignGraph(ownerGraph) ? "以状态施加者为中心" : "以施法者为中心",
+                SkillTargetSelection.CenterReference.CurrentTarget => (ownerGraph is HitReactionGraph ? "以攻击来源/反击目标为中心" :
+                    ownerGraph is PassiveSkillGraph ? "以事件目标为中心" :
+                    IsBuffDesignGraph(ownerGraph) ? "以状态持有者为中心" : "以当前/被打中的目标为中心") +
+                    (rule.excludeCenterTarget ? "（排除中心自身）" : "（含中心自身）") +
+                    (rule.centerMaxDistance > 0f ? $" · {rule.centerMaxDistance:0.##} 米以内" : ""),
+                SkillTargetSelection.CenterReference.SelectedTarget => "以上游已选目标为中心" +
+                    (rule.excludeCenterTarget ? "（排除中心自身）" : "（含中心自身）") +
+                    (rule.centerMaxDistance > 0f ? $" · {rule.centerMaxDistance:0.##} 米以内" : ""),
+                _ => null
+            };
         }
 
         private static string SelectionDescription(Action action, GraphObject ownerGraph)
@@ -386,11 +515,15 @@ namespace SoftKitty
                     ? " 从受击者自身的场景敌方实体中选"
                     : " 从" + SkillTargetSelection.PoolLabel(rule.EffectivePool, false, relative) + "中选";
             var parts = new List<string> { action.Uid + pool };
+            if (CenterReferenceSummary(rule, ownerGraph) is string centerSummary) parts.Add(centerSummary);
             if (rule.filters.Count > 0) parts.Add(string.Join(" 且 ", rule.filters.Select(FilterDescription)));
             if (rule.priorities.Count > 0) parts.Add(string.Join(" → ", rule.priorities.Select(p =>
                 isHitReaction && p is TargetListOrder ? p.Label + "（受击图无施法名单）" :
                 noRoster && p is TargetListOrder ? p.Label + "（当前图无施法名单）" : p?.Label ?? "缺失排序规则")));
-            parts.Add($"最多 {rule.Limit} 人，此处取当前选中的那一人");
+            string limitText = rule.unlimitedTargets ? "不限人数" : $"最多 {rule.Limit} 人";
+            parts.Add(rule.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList
+                ? $"{limitText}，生成排序名单供下游按序号取人"
+                : $"{limitText}，此处取当前选中的那一人");
             return string.Join("，", parts) + "。";
         }
 
@@ -606,15 +739,18 @@ namespace SoftKitty
             {
                 using (var serialized = new SerializedObject(graph))
                 {
-                    DrawRuleSettings(graph.localCastRule, serialized.FindProperty("localCastRule"), Change, castEntry: true);
+                    DrawRuleSettings(graph.localCastRule, serialized.FindProperty("localCastRule"), Change, castEntry: true, contextGraph: graph);
                     serialized.ApplyModifiedProperties();
                 }
-                EditorGUILayout.LabelField("排序后的第 1 人是主目标；本次实际选中的人数写入 cast.targetCount（入口条件、动作与公式可读）。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField("排序后的第 1 人是主目标；本次实际选中的人数写入 cast.targetCount，主目标距离写入 cast.targetDistance（米）。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
                 return;
             }
             if (entry && ruleAsset && ruleAsset.settings != null)
             {
-                EditorGUILayout.LabelField($"本次施法最多选 {graph.CastTargetLimit} 人，排序后的第 1 人是主目标；当次实际选中人数写入 cast.targetCount（入口条件、动作与公式可读）。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
+                string maxText = graph.primaryTargetRule && ruleAsset.settings.unlimitedTargets ? "不限人数" : $"最多选 {graph.CastTargetLimit} 人";
+                EditorGUILayout.LabelField($"本次施法{maxText}，排序后的第 1 人是主目标；当次实际选中人数写入 cast.targetCount，主目标距离写入 cast.targetDistance（米）。无人符合时，本次不施放。", EditorStyles.wordWrappedLabel);
+                if (ruleAsset.settings.centerReference is SkillTargetSelection.CenterReference.CurrentTarget or SkillTargetSelection.CenterReference.SelectedTarget)
+                    EditorGUILayout.HelpBox("该共用规则设为以『目标』为中心；施法起手时尚未命中目标，起手阶段会自动回退为以施法者自身为中心。", MessageType.Info);
             }
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -625,7 +761,7 @@ namespace SoftKitty
                     {
                         var created = CreateInstance<SkillTargetRule>();
                         if (!entry && node.selectionRules != null)
-                            created.settings = JsonUtility.FromJson<SkillTargetSelection>(JsonUtility.ToJson(node.selectionRules));
+                            created.settings = node.selectionRules.Clone();
                         else if (!entry && !hasRoster)
                             created.settings = SkillTargetSelection.CreateForHitReaction(afterContact);
                         AssetDatabase.CreateAsset(created, AssetDatabase.GenerateUniqueAssetPath(path));
@@ -644,10 +780,12 @@ namespace SoftKitty
             EditorGUILayout.LabelField("从哪里选", rule.UsesScenePool
                 ? SkillTargetSelection.PoolLabel(rule.EffectivePool, entry, relative)
                 : (entry ? "战斗提供的候选名单" : "本次施法目标名单"));
+            if (!entry && CenterReferenceSummary(rule, graph) is string centerText)
+                EditorGUILayout.LabelField("选取中心", centerText, EditorStyles.wordWrappedLabel);
             if (!hasRoster && !rule.UsesScenePool)
                 EditorGUILayout.HelpBox(NoCastRosterReason(graph) + "。请选择适用的共用规则，或切回本节点规则。", MessageType.Warning);
             EditorGUILayout.LabelField("筛选条件", rule.filters.Count == 0 ? "所有候选者" : string.Join(" 且 ", rule.filters.Select(FilterDescription)), EditorStyles.wordWrappedLabel);
-            var order = rule.priorities.Select(p => entry && p is TargetNearest ? "离施法者最近" : p?.Label ?? "缺失排序规则")
+            var order = rule.priorities.Select(p => entry && p is TargetNearest { descending: false } ? "离施法者最近" : p?.Label ?? "缺失排序规则")
                 .Concat(new[] { "并列时按战斗实体标识" });
             EditorGUILayout.LabelField("选择顺序", string.Join(" → ", order), EditorStyles.wordWrappedLabel);
             if (entry && !current)
@@ -656,8 +794,20 @@ namespace SoftKitty
                     "从通用规则排序后的名单中取前几人，第一个是主目标。"));
                 if (limit != graph.CastTargetLimit) Change(() => graph.castTargetLimit = limit);
             }
-            else if (!entry) EditorGUILayout.LabelField("最多选几个", rule.Limit.ToString());
+            else if (!entry)
+            {
+                EditorGUILayout.LabelField("最多选几个", rule.unlimitedTargets ? "不限人数" : rule.Limit.ToString());
+                if (node?.ClassName == "SelectTarget")
+                    EditorGUILayout.LabelField("执行方式", rule.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList
+                        ? "生成排序名单，只往后执行一次（供下游挑第 N 人）" : "对每个选出的人各执行一次");
+            }
         }
+
+        private static readonly string[] SelectionExecutionOptions =
+        {
+            "对每个选出的人各执行一次",
+            "生成排序名单，只往后执行一次（供下游选第 N 个人）"
+        };
 
         private void DrawTargetSelection(Action action)
         {
@@ -679,47 +829,72 @@ namespace SoftKitty
                 var config = actions.GetArrayElementAtIndex(graph.RootSet.Actions.IndexOf(action)).FindPropertyRelative("selectionRules");
                 DrawRuleSettings(rules, config, Change, isHitReaction: noCastRoster, afterProjectileContact: contact,
                     passive: graph is PassiveSkillGraph, noRosterReason: noCastRoster ? NoCastRosterReason(graph) : null,
-                    buff: IsBuffDesignGraph(graph));
+                    buff: IsBuffDesignGraph(graph), showExecutionMode: action.ClassName == "SelectTarget",
+                    contextGraph: graph, contextNode: action);
                 asset.ApplyModifiedProperties();
             }
             EditorGUILayout.LabelField(action.ClassName == "SelectTarget"
-                ? "对每个入选角色执行一次后续动作，并向分支提供本次实际选中人数（select.count）；无候选目标时，本分支结束。"
+                ? (rules.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList
+                    ? "生成排序名单后只向后执行一次，下游动作或条件可选『已选名单 · 第 N 个人』；同时提供真实选中人数（select.count）与距离（select.distance / select.nearestDistance，米）。无人入选时本分支结束。"
+                    : "对每个入选角色执行一次后续动作，并向分支提供本次实际选中人数（select.count）与距中心距离（select.distance / select.nearestDistance，米）；无人入选时本分支结束。")
                 : action.ClassName == "CountTargets"
-                    ? "按规则统计当前符合条件的真实人数（0 至上限），写入内置变量 target.count，随后向后执行一次（0 人时也会执行）。"
+                    ? "按规则统计当前符合条件的真实人数，写入内置变量 target.count，同时将最近距离写入 target.nearestDistance（米，0 人时为 -1），随后向后执行一次（0 人时也会执行）。"
                     : "每个入选角色播放一次表现。无人入选时跳过表现。", EditorStyles.wordWrappedMiniLabel);
         }
 
-        internal static void DrawRuleSettings(SkillTargetSelection rules, SerializedProperty config, System.Action<System.Action> change, bool castEntry = false,
-            bool isHitReaction = false, bool afterProjectileContact = true, bool passive = false, string noRosterReason = null, bool buff = false)
+        private static void DrawTargetLimitControls(SkillTargetSelection rules, System.Action<System.Action> change)
         {
-            int limit = Mathf.Max(1, SkillFieldHelp.DelayedIntField("最多选几个", rules.Limit,
-                "先筛选，再排序，最后取前几人。用在技能入口时第一人是主目标（实际人数写入 cast.targetCount）。用在「选择目标」时逐个执行并写入 select.count；用在「统计目标人数」时只将真实人数写入 target.count 并执行一次。"));
-            if (limit != rules.Limit) change(() => rules.maxTargets = limit);
-            const string poolHelp = "用基准角色的 friendly / hostile 标签识别敌方与同阵营本方友方（可选含自身或不含自身），或选当前场景全部实体。投射物接触后距离从接触点计算，其他情况从基准角色计算。";
-            var activePool = rules.EffectivePool;
-            if (isHitReaction)
+            int limitMode = rules.unlimitedTargets ? 1 : 0;
+            int pickedMode = SkillFieldHelp.Popup("选取人数", limitMode,
+                new[] { "指定人数上限", "不限人数（全部符合者）" },
+                "可限制最多取前几人，或不限人数把所有符合条件的角色都选入排序名单。真实获取人数都会写入对应内置人数变量。");
+            if (pickedMode != limitMode) change(() => rules.unlimitedTargets = pickedMode == 1);
+            if (!rules.unlimitedTargets)
             {
-                string relative = passive ? "被动持有者"
+                int limit = Mathf.Max(1, SkillFieldHelp.DelayedIntField("最多选几个", rules.Limit,
+                    "先筛选，再排序，最后取前几人。实际选出人数会写入 cast.targetCount / select.count / target.count。"));
+                if (limit != rules.Limit) change(() => rules.maxTargets = limit);
+            }
+        }
+
+        internal static void DrawRuleSettings(SkillTargetSelection rules, SerializedProperty config, System.Action<System.Action> change, bool castEntry = false,
+            bool isHitReaction = false, bool afterProjectileContact = true, bool passive = false, string noRosterReason = null, bool buff = false,
+            bool showExecutionMode = false, GraphObject contextGraph = null, NodeBase contextNode = null)
+        {
+            const string poolHelp = "用基准角色的 friendly / hostile 标签识别敌方与同阵营本方友方（可选含自身或不含自身），或选当前场景全部实体。";
+            var activePool = rules.EffectivePool;
+            if (isHitReaction || castEntry)
+            {
+                string relative = castEntry ? null
+                    : passive ? "被动持有者"
                     : buff ? "状态施加者"
                     : noRosterReason != null && !noRosterReason.StartsWith("受击图", StringComparison.Ordinal) ? "施法者"
                     : "受击者自身";
                 if (!rules.UsesScenePool)
                 {
-                    EditorGUILayout.LabelField("候选范围", "本次施法目标名单");
-                    EditorGUILayout.HelpBox((noRosterReason ?? "受击图没有主动施法目标名单") + "，候选范围需使用当前场景实体。", MessageType.Warning);
-                    using (new EditorGUILayout.HorizontalScope())
+                    if (castEntry)
                     {
-                        if (GUILayout.Button("改用当前场景敌方实体")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies));
-                        if (GUILayout.Button("改用当前场景本方实体（含自身）")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf));
+                        EditorGUILayout.LabelField("候选范围", "兼容旧项（自动按外部传入范围 / 当前场景敌方筛选）");
+                        if (GUILayout.Button("切换为标准阵营范围（敌方目标）")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies));
+                    }
+                    else
+                    {
+                        EditorGUILayout.LabelField("候选范围", "本次施法已锁目标名单");
+                        EditorGUILayout.HelpBox((noRosterReason ?? "受击图没有主动施法目标名单") + "，候选范围需使用阵营范围。", MessageType.Warning);
+                        using (new EditorGUILayout.HorizontalScope())
+                        {
+                            if (GUILayout.Button("改用敌方目标")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies));
+                            if (GUILayout.Button("改用本方目标（含自身）")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf));
+                        }
                     }
                 }
                 else
                 {
                     var sceneOptions = new[] {
-                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneEnemies, false, relative),
-                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf, false, relative),
-                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf, false, relative),
-                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAllEntities, false, relative)
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneEnemies, castEntry, relative),
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf, castEntry, relative),
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf, castEntry, relative),
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAllEntities, castEntry, relative)
                     };
                     int currentSceneIndex = Mathf.Clamp((int)activePool - 1, 0, sceneOptions.Length - 1);
                     int pickedSceneIndex = SkillFieldHelp.Popup("候选范围", currentSceneIndex, sceneOptions, poolHelp);
@@ -740,13 +915,188 @@ namespace SoftKitty
                 var nextPool = (SkillTargetSelection.CandidatePool)picked;
                 if (nextPool != activePool) change(() => rules.SetPool(nextPool));
             }
-            DrawRuleList("筛选条件 · 全部满足（AND）", rules.filters, config.FindPropertyRelative("filters"), false, change, isHitReaction, afterProjectileContact);
-            DrawRuleList("排序优先级 · 并列时看下一项", rules.priorities, config.FindPropertyRelative("priorities"), true, change, isHitReaction, afterProjectileContact);
+
+            if (!castEntry)
+            {
+                bool trueReactionGraph = contextGraph is HitReactionGraph || (isHitReaction && !passive && !buff && (noRosterReason == null || noRosterReason.StartsWith("受击图", StringComparison.Ordinal)));
+                var centerLabels = new[]
+                {
+                    passive ? "默认（以被动持有者为中心）" :
+                    buff ? "默认（以状态施加者为中心）" :
+                    trueReactionGraph ? "默认（以受击者自身为中心，反击投射物接触取接触点）" :
+                    "默认（出招者中心，投射物接触分支取接触点）",
+
+                    passive ? "以被动持有者为中心" :
+                    buff ? "以状态施加者为中心" :
+                    trueReactionGraph ? "以受击者自身为中心" :
+                    "以施法者/持有者为中心",
+
+                    passive ? "以触发事件的目标为中心（分级）" :
+                    buff ? "以状态持有者（当前目标）为中心（分级）" :
+                    trueReactionGraph ? "以攻击来源 / 反击打中目标为中心（分级）" :
+                    "以当前 / 被打中的目标为中心（分级）",
+
+                    "以上游已选目标为中心（分级）"
+                };
+                int currentCenter = (int)rules.centerReference;
+                int pickedCenter = SkillFieldHelp.Popup("选取中心", currentCenter, centerLabels,
+                    "决定计算距离和扇形范围的圆心。切到『以被打中的目标为中心』或『以上游已选目标为中心』后展开二级范围与排序优先级配置。");
+                if (pickedCenter != currentCenter)
+                {
+                    var nextCenter = (SkillTargetSelection.CenterReference)pickedCenter;
+                    change(() =>
+                    {
+                        bool wasTargetCentered = rules.centerReference is SkillTargetSelection.CenterReference.CurrentTarget or SkillTargetSelection.CenterReference.SelectedTarget;
+                        bool nowTargetCentered = nextCenter is SkillTargetSelection.CenterReference.CurrentTarget or SkillTargetSelection.CenterReference.SelectedTarget;
+                        rules.centerReference = nextCenter;
+                        if (!wasTargetCentered && nowTargetCentered)
+                            rules.excludeCenterTarget = true;
+                    });
+                }
+
+                if (contextGraph && contextNode != null)
+                {
+                    var sources = ExecutionSources(contextGraph.RootSet);
+                    if (rules.centerReference == SkillTargetSelection.CenterReference.CurrentTarget)
+                    {
+                        string reason = TargetSourceText(contextGraph, contextNode, sources, EntityType.Target, out bool hasTarget);
+                        if (!hasTarget)
+                            EditorGUILayout.HelpBox($"当前位置尚未产生主目标或命中目标（{reason}），请将此节点挂在命中事件下游或切换选取中心。", MessageType.Warning);
+                    }
+                    else if (rules.centerReference == SkillTargetSelection.CenterReference.SelectedTarget)
+                    {
+                        string reason = TargetSourceText(contextGraph, contextNode, sources, EntityType.SelectedTarget, out bool hasSelected);
+                        if (!hasSelected)
+                            EditorGUILayout.HelpBox($"当前位置上游没有可用的已选目标（{reason}），无法以上游已选目标为中心。", MessageType.Warning);
+                    }
+                }
+            }
+
+            bool gradedTargetCenter = !castEntry && rules.centerReference is SkillTargetSelection.CenterReference.CurrentTarget or SkillTargetSelection.CenterReference.SelectedTarget;
+            if (gradedTargetCenter)
+            {
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    EditorGUILayout.LabelField("以目标为中心 · 二级范围与排序优先级", EditorStyles.boldLabel);
+                    bool exclude = SkillFieldHelp.Toggle("排除该中心目标自身", rules.excludeCenterTarget,
+                        "开启时不把被打中的中心角色自己选进来（适合弹射、连锁跳向周围其他人）；关闭时中心角色自己也参与筛选（适合包含中心目标的范围溅射）。");
+                    if (exclude != rules.excludeCenterTarget) change(() => rules.excludeCenterTarget = exclude);
+
+                    int distMode = rules.centerMaxDistance > 0f ? 1 : 0;
+                    int pickedDistMode = SkillFieldHelp.Popup("距离范围", distMode,
+                        new[] { "不限距离", "指定距离以内（米）" },
+                        "以该目标为圆心的水平/三维空间距离过滤。选出的目标距离会写入 select.distance / select.nearestDistance / target.nearestDistance（米）。");
+                    if (pickedDistMode != distMode)
+                        change(() => rules.centerMaxDistance = pickedDistMode == 1 ? (rules.centerMaxDistance > 0f ? rules.centerMaxDistance : 5f) : 0f);
+                    if (rules.centerMaxDistance > 0f)
+                    {
+                        float nextDist = Mathf.Max(0.01f, SkillFieldHelp.DelayedFloatField("最大距离（米）", rules.centerMaxDistance,
+                            "只选取距该中心目标不超过此米数的角色。"));
+                        if (!Mathf.Approximately(nextDist, rules.centerMaxDistance)) change(() => rules.centerMaxDistance = nextDist);
+                    }
+
+                    DrawTargetLimitControls(rules, change);
+                    if (showExecutionMode) DrawExecutionModeField(rules, change);
+                    DrawRuleList("二级排序优先级（从大到小 / 从小到大，并列看下一项）", rules.priorities, config.FindPropertyRelative("priorities"), true, change, isHitReaction, afterProjectileContact, passive);
+                    DrawRuleList("附加筛选条件 · 全部满足（AND）", rules.filters, config.FindPropertyRelative("filters"), false, change, isHitReaction, afterProjectileContact, passive);
+                }
+            }
+            else
+            {
+                DrawTargetLimitControls(rules, change);
+                if (showExecutionMode) DrawExecutionModeField(rules, change);
+                DrawRuleList("筛选条件 · 全部满足（AND）", rules.filters, config.FindPropertyRelative("filters"), false, change, isHitReaction, afterProjectileContact, passive);
+                DrawRuleList("排序优先级 · 并列时看下一项", rules.priorities, config.FindPropertyRelative("priorities"), true, change, isHitReaction, afterProjectileContact, passive);
+            }
+        }
+
+        private static void DrawExecutionModeField(SkillTargetSelection rules, System.Action<System.Action> change, string label = "选出多人时")
+        {
+            int current = (int)rules.executionMode;
+            int picked = SkillFieldHelp.Popup(label, current, SelectionExecutionOptions,
+                "『对每个选出的人各执行一次』沿用原有循环行为；『生成排序名单，只往后执行一次』让下游节点可以从角色下拉框挑选『已选名单 · 第 1 / 2 / … / N 个人』。");
+            if (picked != current) change(() => rules.executionMode = (SkillTargetSelection.SelectionExecutionMode)picked);
         }
 
         internal static bool CanAddTargetRule(Type type, bool isHitReaction, bool afterProjectileContact) =>
             !isHitReaction || type != typeof(TargetListOrder) &&
             (afterProjectileContact || type != typeof(TargetUnhit) && type != typeof(TargetUnhitDuringCast));
+
+        private static void DrawAttributePrioritySelector(TargetAttributePriority priority, System.Action<System.Action> change)
+        {
+            var attrs = GameManager.AttributeData?.AttributeList?.Where(a => a != null && !a.stringValue && !string.IsNullOrEmpty(a.uid)).ToList();
+            if (attrs == null || attrs.Count == 0)
+            {
+                string nextUid = EditorGUILayout.DelayedTextField(priority.attributeUid ?? "", GUILayout.Width(88));
+                if (nextUid != priority.attributeUid) change(() => priority.attributeUid = nextUid);
+                return;
+            }
+            var uids = attrs.Select(a => a.uid).ToList();
+            var names = attrs.Select(a => string.IsNullOrEmpty(a.name) ? a.uid : $"{a.name} ({a.uid})").ToList();
+            int current = uids.IndexOf(priority.attributeUid);
+            if (current < 0 && !string.IsNullOrEmpty(priority.attributeUid))
+            {
+                current = uids.Count;
+                uids.Add(priority.attributeUid);
+                names.Add(priority.attributeUid + "（未注册属性）");
+            }
+            else if (current < 0) current = 0;
+            int picked = EditorGUILayout.Popup(current, names.ToArray(), GUILayout.MinWidth(100), GUILayout.MaxWidth(150));
+            if (picked >= 0 && picked < uids.Count && uids[picked] != priority.attributeUid)
+            {
+                string chosen = uids[picked];
+                change(() => priority.attributeUid = chosen);
+            }
+        }
+
+        private static void PopulatePriorityAddMenu<T>(GenericMenu menu, List<T> list, System.Action<System.Action> change,
+            bool isHitReaction, bool afterProjectileContact) where T : TargetRule
+        {
+            void AddChoice(string menuPath, TargetPriority instance)
+            {
+                if (!CanAddTargetRule(instance.GetType(), isHitReaction, afterProjectileContact)) return;
+                menu.AddItem(new GUIContent(menuPath), false, () => change(() => list.Add((T)(TargetRule)instance)));
+            }
+            AddChoice("离中心距离 · 从小到大（由近到远）", new TargetNearest { descending = false });
+            AddChoice("离中心距离 · 从大到小（由远到近）", new TargetNearest { descending = true });
+            AddChoice("当前生命值 · 从小到大（由低到高）", new TargetLeastHealth { descending = false });
+            AddChoice("当前生命值 · 从大到小（由高到低）", new TargetLeastHealth { descending = true });
+            AddChoice("生命百分比 · 从小到大（由低到高）", new TargetLeastHealthPercent { descending = false });
+            AddChoice("生命百分比 · 从大到小（由高到低）", new TargetLeastHealthPercent { descending = true });
+
+            var attrs = GameManager.AttributeData?.AttributeList?.Where(a => a != null && !a.stringValue && !string.IsNullOrEmpty(a.uid)).ToList();
+            if (attrs != null && attrs.Count > 0)
+            {
+                foreach (var attr in attrs)
+                {
+                    string display = string.IsNullOrEmpty(attr.name) ? attr.uid : $"{attr.name} ({attr.uid})";
+                    AddChoice($"角色属性 · 从大到小（高→低）/{display}", new TargetAttributePriority { attributeUid = attr.uid, descending = true });
+                    AddChoice($"角色属性 · 从小到大（低→高）/{display}", new TargetAttributePriority { attributeUid = attr.uid, descending = false });
+                }
+            }
+            else
+            {
+                AddChoice("角色属性 · 从大到小（高→低）", new TargetAttributePriority { attributeUid = "atk", descending = true });
+                AddChoice("角色属性 · 从小到大（低→高）", new TargetAttributePriority { attributeUid = "atk", descending = false });
+            }
+
+            if (CanAddTargetRule(typeof(TargetListOrder), isHitReaction, afterProjectileContact))
+                AddChoice("按施法名单顺序", new TargetListOrder());
+
+            var builtInPriorityTypes = new HashSet<Type>
+            {
+                typeof(TargetNearest), typeof(TargetLeastHealth), typeof(TargetLeastHealthPercent),
+                typeof(TargetAttributePriority), typeof(TargetListOrder)
+            };
+            foreach (var type in TypeCache.GetTypesDerivedFrom<T>().Where(t => !t.IsAbstract && t.IsSerializable &&
+                         !builtInPriorityTypes.Contains(t) && t.GetConstructor(Type.EmptyTypes) != null)
+                         .OrderBy(t => t.Name, StringComparer.Ordinal))
+            {
+                if (!CanAddTargetRule(type, isHitReaction, afterProjectileContact)) continue;
+                var item = (T)Activator.CreateInstance(type);
+                menu.AddItem(new GUIContent(item.Label), false, () => change(() => list.Add(item)));
+            }
+        }
 
         private static void DrawRuleList<T>(string heading, List<T> list, SerializedProperty property, bool ordered, System.Action<System.Action> change,
             bool isHitReaction = false, bool afterProjectileContact = true, bool passive = false) where T : TargetRule
@@ -754,48 +1104,84 @@ namespace SoftKitty
             using (new EditorGUILayout.HorizontalScope())
             {
                 EditorGUILayout.LabelField(heading, EditorStyles.boldLabel);
-                SkillFieldHelp.Button(heading, ordered ? "先比较第一项，仅在相等时比较下一项。全部并列时按战斗实体标识决定。" :
+                SkillFieldHelp.Button(heading, ordered ? "先比较第一项，仅在相等时比较下一项；每一项都可切换『从小到大』或『从大到小』。全部并列时按战斗实体标识决定。" :
                     "候选者必须通过这里的每个条件。空列表允许全部候选。只有实际接触到的实体才会计入投射物命中记录。");
             }
             for (int i = 0; i < list.Count; i++)
             {
+                var currentItem = list[i];
+                var priority = currentItem as TargetPriority;
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    EditorGUILayout.LabelField((ordered ? (i + 1) + ". " : "") + (list[i]?.Label ?? "缺失规则类型") +
-                        (isHitReaction && list[i] is TargetListOrder ? "（受击图无施法名单）" : ""));
-                    if (ordered && i > 0 && GUILayout.Button("上移", GUILayout.Width(42)))
+                    string rowTitle = priority != null && priority.SupportsDirection
+                        ? (ordered ? (i + 1) + ". " : "") + priority.MetricLabel
+                        : (ordered ? (i + 1) + ". " : "") + (currentItem?.Label ?? "缺失规则类型") +
+                          (isHitReaction && currentItem is TargetListOrder ? "（受击图无施法名单）" : "");
+                    EditorGUILayout.LabelField(rowTitle, GUILayout.MinWidth(95));
+                    if (priority is TargetAttributePriority attrPriority)
+                        DrawAttributePrioritySelector(attrPriority, change);
+                    if (priority != null && priority.SupportsDirection)
+                    {
+                        int dir = priority.descending ? 1 : 0;
+                        int nextDir = EditorGUILayout.Popup(dir, new[] { priority.AscLabel, priority.DescLabel }, GUILayout.Width(152));
+                        if (nextDir != dir)
+                        {
+                            var targetPriority = priority;
+                            change(() => targetPriority.descending = nextDir == 1);
+                        }
+                    }
+                    if (ordered && i > 0 && GUILayout.Button("上移", GUILayout.Width(38)))
                     {
                         int row = i;
                         change(() => { var item = list[row]; list.RemoveAt(row); list.Insert(row - 1, item); });
                         GUIUtility.ExitGUI();
                     }
-                    if (GUILayout.Button("移除", GUILayout.Width(44)))
+                    if (ordered && i < list.Count - 1 && GUILayout.Button("下移", GUILayout.Width(38)))
+                    {
+                        int row = i;
+                        change(() => { var item = list[row]; list.RemoveAt(row); list.Insert(row + 1, item); });
+                        GUIUtility.ExitGUI();
+                    }
+                    if (GUILayout.Button("移除", GUILayout.Width(42)))
                     {
                         int row = i;
                         change(() => list.RemoveAt(row));
                         GUIUtility.ExitGUI();
                     }
                 }
-                var field = property.GetArrayElementAtIndex(i).Copy();
-                var end = field.GetEndProperty();
-                if (field.NextVisible(true))
-                    while (!SerializedProperty.EqualContents(field, end))
-                    {
-                        var info = list[i]?.GetType().GetField(field.name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                        string label = info?.GetCustomAttribute<InspectorNameAttribute>()?.displayName ?? field.displayName;
-                        EditorGUILayout.PropertyField(field, new GUIContent(label, field.tooltip), true);
-                        if (!field.NextVisible(false)) break;
-                    }
+                if (property != null && i < property.arraySize && !(currentItem is TargetAttributePriority))
+                {
+                    var field = property.GetArrayElementAtIndex(i).Copy();
+                    var end = field.GetEndProperty();
+                    if (field.NextVisible(true))
+                        while (!SerializedProperty.EqualContents(field, end))
+                        {
+                            if (field.name != "descending")
+                            {
+                                var info = currentItem?.GetType().GetField(field.name, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                                string label = info?.GetCustomAttribute<InspectorNameAttribute>()?.displayName ?? field.displayName;
+                                EditorGUILayout.PropertyField(field, new GUIContent(label, field.tooltip), true);
+                            }
+                            if (!field.NextVisible(false)) break;
+                        }
+                }
             }
             if (GUILayout.Button(ordered ? "添加排序优先级" : "添加 AND 条件"))
             {
                 var menu = new GenericMenu();
-                foreach (var type in TypeCache.GetTypesDerivedFrom<T>().Where(t => !t.IsAbstract && t.IsSerializable && t.GetConstructor(Type.EmptyTypes) != null)
-                             .OrderBy(t => t.Name, StringComparer.Ordinal))
+                if (ordered)
                 {
-                    if (!CanAddTargetRule(type, isHitReaction, afterProjectileContact)) continue;
-                    var item = (T)Activator.CreateInstance(type);
-                    menu.AddItem(new GUIContent(item.Label), false, () => change(() => list.Add(item)));
+                    PopulatePriorityAddMenu(menu, list, change, isHitReaction, afterProjectileContact);
+                }
+                else
+                {
+                    foreach (var type in TypeCache.GetTypesDerivedFrom<T>().Where(t => !t.IsAbstract && t.IsSerializable && t.GetConstructor(Type.EmptyTypes) != null)
+                                 .OrderBy(t => t.Name, StringComparer.Ordinal))
+                    {
+                        if (!CanAddTargetRule(type, isHitReaction, afterProjectileContact)) continue;
+                        var item = (T)Activator.CreateInstance(type);
+                        menu.AddItem(new GUIContent(item.Label), false, () => change(() => list.Add(item)));
+                    }
                 }
                 menu.ShowAsContext();
             }
@@ -815,7 +1201,7 @@ namespace SoftKitty
                 write();
                 EditorUtility.SetDirty(asset);
                 Repaint();
-            });
+            }, showExecutionMode: true);
             serializedObject.ApplyModifiedProperties();
         }
     }

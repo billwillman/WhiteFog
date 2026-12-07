@@ -24,6 +24,7 @@ namespace SoftKitty
             internal bool[] latched;
             internal PassiveSkillHost.LatchReset reset;
             internal Dictionary<string, float> variables;
+            internal ISkillExternalTargetProvider externalTargets;
         }
 
         // The no-passive branch reads a primitive without initializing the registry.
@@ -201,6 +202,20 @@ namespace SoftKitty
             return true;
         }
 
+        public static int SetExternalTargets(ulong ownerRuntimeId, ISkillExternalTargetProvider externalTargets)
+        {
+            int updated = 0;
+            foreach (var slot in Registry.slots.Values)
+            {
+                if (slot.owner == ownerRuntimeId)
+                {
+                    slot.externalTargets = externalTargets;
+                    updated++;
+                }
+            }
+            return updated;
+        }
+
         public static bool Unequip(ulong ownerRuntimeId, ulong slotId)
         {
             if (!Find(ownerRuntimeId, slotId, out var slot)) return false;
@@ -316,6 +331,9 @@ namespace SoftKitty
                 slot.evaluating = true;
                 var target = GameManager.GetEntityByRuntimeId(targetId);
                 context.OwnerSnapshot = SkillAttributeSnapshot.Capture(owner);
+                context.OwnerSnapshot.ExternalTargets = (slot.externalTargets != null
+                    ? SkillExternalTargetScope.From(slot.externalTargets, owner)
+                    : null) ?? context.SourceSnapshot?.ExternalTargets;
                 if (context.TargetSnapshot?.DealerId != targetId)
                     context.TargetSnapshot = target != null ? SkillAttributeSnapshot.Capture(target)
                         : (context.SourceSnapshot?.DealerId == targetId ? context.SourceSnapshot : null);
@@ -381,7 +399,8 @@ namespace SoftKitty
         {
             var owner = GameManager.GetEntityByRuntimeId(slot.owner);
             if (owner == null) return;
-            var targets = Registry.nearest.PickForCast(owner, null, 1);
+            var externalScope = slot.externalTargets != null ? SkillExternalTargetScope.From(slot.externalTargets, owner) : null;
+            var targets = Registry.nearest.PickForCast(owner, null, 1, externalScope);
             var context = CombatPassiveEventBus.Create(slot.graph.entry.eventType, owner, targets.Count == 0 ? 0 : targets[0].RuntimeId);
             Evaluate(slot, context);
         }

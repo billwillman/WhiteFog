@@ -6,6 +6,7 @@ namespace SoftKitty
     {
         public ulong VictimRuntimeId, AttackerRuntimeId;
         public SkillAttributeSnapshot AttackerSnapshot;
+        public ISkillExternalTargetProvider ExternalTargets;
         public Vector3 HitPoint;
         private Vector3 direction;
         public float DamageAmount, RawDamage, ShieldAbsorbed, WallRemainingDistance;

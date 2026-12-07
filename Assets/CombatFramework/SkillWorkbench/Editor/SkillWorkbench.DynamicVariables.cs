@@ -431,13 +431,24 @@ namespace SoftKitty
 
         internal static IReadOnlyList<(string uid, string label)> GetContextBuiltInVariables(GraphObject graph, NodeBase contextNode)
         {
-            var list = new List<(string uid, string label)>(3);
+            var list = new List<(string uid, string label)>(7);
             if (CanReadCastTargetCount(graph))
+            {
                 list.Add((SkillDynamicVariables.CastTargetCountKey, "本次施法选中人数 (" + SkillDynamicVariables.CastTargetCountKey + ")"));
+                list.Add((SkillDynamicVariables.CastTargetDistanceKey, "本次施法主目标距离（米） (" + SkillDynamicVariables.CastTargetDistanceKey + ")"));
+                list.Add((SkillDynamicVariables.ExternalTargetCountKey, "外部传入候选总人数 (" + SkillDynamicVariables.ExternalTargetCountKey + ")"));
+            }
             if (HasUpstreamAction(graph, contextNode, "SelectTarget"))
+            {
                 list.Add((SkillDynamicVariables.SelectedTargetCountKey, "本次选择目标实际人数 (" + SkillDynamicVariables.SelectedTargetCountKey + ")"));
+                list.Add((SkillDynamicVariables.SelectedTargetDistanceKey, "当前选中目标距中心距离（米） (" + SkillDynamicVariables.SelectedTargetDistanceKey + ")"));
+                list.Add((SkillDynamicVariables.SelectedNearestDistanceKey, "本次选出目标最近距离（米） (" + SkillDynamicVariables.SelectedNearestDistanceKey + ")"));
+            }
             if (HasUpstreamAction(graph, contextNode, "CountTargets"))
+            {
                 list.Add((SkillDynamicVariables.CountedTargetCountKey, "统计目标实际人数 (" + SkillDynamicVariables.CountedTargetCountKey + ")"));
+                list.Add((SkillDynamicVariables.CountedNearestDistanceKey, "统计范围内最近目标距离（米） (" + SkillDynamicVariables.CountedNearestDistanceKey + ")"));
+            }
             if (HasUpstreamStatusRemoval(graph, contextNode))
             {
                 list.Add((SkillDynamicVariables.RemovedStatusLayersKey, "本次移除状态总层数"));
@@ -452,14 +463,20 @@ namespace SoftKitty
             if ((variableUid == SkillDynamicVariables.RemovedStatusCountKey || variableUid == SkillDynamicVariables.RemovedStatusLayersKey) &&
                 !HasUpstreamStatusRemoval(graph, contextNode))
                 return "当前位置上游没有驱散或移除状态的动作，运行时使用回退值。";
-            if (variableUid == SkillDynamicVariables.CastTargetCountKey && !CanReadCastTargetCount(graph))
+            if ((variableUid == SkillDynamicVariables.CastTargetCountKey || variableUid == SkillDynamicVariables.CastTargetDistanceKey) &&
+                !CanReadCastTargetCount(graph))
                 return graph && !(graph is PassiveSkillGraph or HitReactionGraph or SkillFormula) && !IsBuffDesignGraph(graph) && graph.castWithoutTarget
                     ? "当前技能设为『无需目标，直接出招』，不会执行施法选目标（运行时回退使用默认值；切回『先选目标再出招』后生效）。"
-                    : "当前图没有主动施法选目标名单，cast.targetCount 在此上下文不会生成（运行时回退使用默认值）。";
-            if (variableUid == SkillDynamicVariables.SelectedTargetCountKey && !HasUpstreamAction(graph, contextNode, "SelectTarget"))
-                return "当前位置上游未经过『选择目标』动作，select.count 在此上下文未生成（运行时回退使用默认值；连入『选择目标』下游后生效）。";
-            if (variableUid == SkillDynamicVariables.CountedTargetCountKey && !HasUpstreamAction(graph, contextNode, "CountTargets"))
-                return "当前位置上游未经过『统计目标人数』动作，target.count 在此上下文未生成（运行时回退使用默认值；连入『统计目标人数』下游后生效）。";
+                    : "当前图没有主动施法选目标名单，" + variableUid + " 在此上下文不会生成（运行时回退使用默认值）。";
+            if ((variableUid == SkillDynamicVariables.SelectedTargetCountKey ||
+                 variableUid == SkillDynamicVariables.SelectedTargetDistanceKey ||
+                 variableUid == SkillDynamicVariables.SelectedNearestDistanceKey) &&
+                !HasUpstreamAction(graph, contextNode, "SelectTarget"))
+                return "当前位置上游未经过『选择目标』动作，" + variableUid + " 在此上下文未生成（运行时回退使用默认值；连入『选择目标』下游后生效）。";
+            if ((variableUid == SkillDynamicVariables.CountedTargetCountKey ||
+                 variableUid == SkillDynamicVariables.CountedNearestDistanceKey) &&
+                !HasUpstreamAction(graph, contextNode, "CountTargets"))
+                return "当前位置上游未经过『统计目标人数』动作，" + variableUid + " 在此上下文未生成（运行时回退使用默认值；连入『统计目标人数』下游后生效）。";
             return null;
         }
 

@@ -156,7 +156,7 @@ namespace SoftKitty
             }
             return candidate =>
             {
-                if (allowed != null && !allowed.Contains(candidate.Actor.mData.RuntimeId)) return false;
+                if (allowed != null && !allowed.Contains(candidate.RuntimeId)) return false;
                 foreach (var filter in filters)
                     if (filter == null || !filter.Matches(candidate)) return false;
                 return true;
@@ -198,7 +198,7 @@ namespace SoftKitty
             state = state.ForFlight();
             ulong attackerId = caster.RegisteredRuntimeId;
             scheduler.Schedule(Fly(host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle, new ProjectileSource(caster.mData), caster.transform.rotation,
-                caster.gameObject.scene.GetPhysicsScene(), new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits, (hit, point, contact) =>
+                caster.gameObject.scene.GetPhysicsScene(), new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits, state.EffectiveExternalTargets, (hit, point, contact) =>
             {
                 if (PassiveSkillRunner.HasActivePassives)
                     CombatPassiveEventBus.NotifyCombatContact(state, attackerId, hit, point, contact.Number);
@@ -261,7 +261,7 @@ namespace SoftKitty
                 arrival.projectileContact = true;
                 arrival.projectileHit = contact;
                 if (arrival.trace != null && arrival.traceOwner == null) arrival.traceTrigger = node.Uid;
-                arrival.selectedTarget = null;
+                arrival.ClearSelectedTargets();
                 arrival.hitPoint = point;
                 arrival.hitOrigin = origin;
                 arrival.contactDirection = contact?.Direction ?? Vector3.zero;
@@ -385,7 +385,7 @@ namespace SoftKitty
         }
 
         private static IEnumerator Fly(SkillPlayback flightHost, string graphAddress, string passiveAddress, SkillProjectile shot, Pose muzzle, ProjectileSource source,
-            Quaternion launchFacing, PhysicsScene physics, SkillEntityHandle aim, SkillTargetRoster targets, HashSet<ulong> castHits, System.Action<Entity, Vector3, ProjectileContact> impact)
+            Quaternion launchFacing, PhysicsScene physics, SkillEntityHandle aim, SkillTargetRoster targets, HashSet<ulong> castHits, SkillExternalTargetScope externalTargets, System.Action<Entity, Vector3, ProjectileContact> impact)
         {
             if (!shot.IsDirectional && !aim.Actor) yield break;
             int cursor = 0;
@@ -596,7 +596,7 @@ namespace SoftKitty
                 if (shot.IsOrbit)
                 {
                     var query = new SkillProjectile.HitQuery(shot, source, aim, physics,
-                        piercing == null ? visited : null, accepts: piercing?.Accepts);
+                        piercing == null ? visited : null, accepts: piercing?.Accepts, externalTargets: externalTargets);
                     EntityComponent ScanOrbit(Vector3 a, Vector3 b, Quaternion boxFacing, float start, float finish, out Vector3 stop)
                     {
                         flightDirection = b != a ? (b - a).normalized : boxFacing * Vector3.forward;
@@ -649,7 +649,7 @@ namespace SoftKitty
                 while (true)
                 {
                     var query = new SkillProjectile.HitQuery(shot, source, aim, physics,
-                        piercing == null ? visited : null, accepts: piercing?.Accepts);
+                        piercing == null ? visited : null, accepts: piercing?.Accepts, externalTargets: externalTargets);
                     EntityComponent Scan(Vector3 a, Vector3 b, float start, float finish, out Vector3 stop)
                     {
                         flightDirection = b != a ? b - a : facing * Vector3.forward;

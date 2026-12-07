@@ -127,8 +127,8 @@ namespace SoftKitty.Tests
                 var db = GameManager.OverTimeEffectData;
                 if (db)
                 {
-                    db.overTimeEffects.RemoveAll(e => e != null && e.uid == TestBuffUid);
-                    db.IdManager.idToKey.RemoveAll(k => k != null && k.key == TestBuffUid);
+                    db.overTimeEffects.RemoveAll(e => e != null && (e.uid == TestBuffUid || e.uid == "test.target-count.contagious"));
+                    db.IdManager.idToKey.RemoveAll(k => k != null && (k.key == TestBuffUid || k.key == "test.target-count.contagious"));
                     db.GenerateUniqueHash();
                     EditorUtility.SetDirty(db);
                 }
@@ -160,6 +160,27 @@ namespace SoftKitty.Tests
                 Debug.LogError($"TARGET_COUNT_REGRESSION FAIL leakedRefCounts={leaked} {flat}");
             }
             EditorApplication.Exit(string.IsNullOrEmpty(error) && leaked == 0 ? 0 : 1);
+        }
+
+        private sealed class TestExternalTargetProvider : ISkillExternalTargetProvider
+        {
+            private readonly List<(Entity entity, SkillExternalTargetInfo info)> entries = new();
+
+            public void Add(Entity entity, int groupOrCampId, int slotIndex, string tag, float customValue = 0f) =>
+                entries.Add((entity, new SkillExternalTargetInfo(entries.Count, groupOrCampId, slotIndex, tag, customValue)));
+
+            public int TargetCount => entries.Count;
+            public Entity GetTarget(int index) => index >= 0 && index < entries.Count ? entries[index].entity : null;
+            public bool TryGetTargetInfo(int index, Entity target, out SkillExternalTargetInfo info)
+            {
+                if (index >= 0 && index < entries.Count)
+                {
+                    info = entries[index].info;
+                    return true;
+                }
+                info = default;
+                return false;
+            }
         }
 
         private static void Check(bool condition, string reason)
@@ -288,8 +309,13 @@ namespace SoftKitty.Tests
             foreach (string reserved in new[]
             {
                 SkillDynamicVariables.CastTargetCountKey,
+                SkillDynamicVariables.CastTargetDistanceKey,
                 SkillDynamicVariables.SelectedTargetCountKey,
-                SkillDynamicVariables.CountedTargetCountKey
+                SkillDynamicVariables.SelectedTargetDistanceKey,
+                SkillDynamicVariables.SelectedNearestDistanceKey,
+                SkillDynamicVariables.CountedTargetCountKey,
+                SkillDynamicVariables.CountedNearestDistanceKey,
+                SkillDynamicVariables.ExternalTargetCountKey
             })
             {
                 Check(SkillDynamicVariables.IsReservedKey(reserved, false), "未拦截保留键 " + reserved);
@@ -375,24 +401,58 @@ namespace SoftKitty.Tests
             var chainedCountUnderSelect = AddGraphAction(active, "CountTargets", activeSelect);
             var chainedLeaf = AddGraphAction(active, "AttributeChange", chainedCountUnderSelect);
 
-            Check(Keys(active, activeTrigger).SequenceEqual(new[] { SkillDynamicVariables.CastTargetCountKey }),
-                "主动技能入口条件应仅暴露 cast.targetCount");
-            Check(Keys(active, activeRootAction).SequenceEqual(new[] { SkillDynamicVariables.CastTargetCountKey }),
-                "主动技能主时间轴动作应仅暴露 cast.targetCount");
+            Check(Keys(active, activeTrigger).SequenceEqual(new[]
+                {
+                    SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.CastTargetDistanceKey,
+                    SkillDynamicVariables.ExternalTargetCountKey
+                }),
+                "主动技能入口条件应暴露 cast.targetCount、cast.targetDistance 与 external.targetCount");
+            Check(Keys(active, activeRootAction).SequenceEqual(new[]
+                {
+                    SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.CastTargetDistanceKey,
+                    SkillDynamicVariables.ExternalTargetCountKey
+                }),
+                "主动技能主时间轴动作应暴露 cast.* 与 external.targetCount");
             Check(Keys(active, activeSelectChild).SequenceEqual(new[]
-                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.SelectedTargetCountKey }),
-                "主动技能 SelectTarget 下游应暴露 cast.targetCount 与 select.count");
+                {
+                    SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.CastTargetDistanceKey,
+                    SkillDynamicVariables.ExternalTargetCountKey,
+                    SkillDynamicVariables.SelectedTargetCountKey,
+                    SkillDynamicVariables.SelectedTargetDistanceKey,
+                    SkillDynamicVariables.SelectedNearestDistanceKey
+                }),
+                "主动技能 SelectTarget 下游应暴露施法、外部与选目标人数及距离变量");
             Check(Keys(active, activeCountBranch).SequenceEqual(new[]
-                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.CountedTargetCountKey }) &&
+                {
+                    SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.CastTargetDistanceKey,
+                    SkillDynamicVariables.ExternalTargetCountKey,
+                    SkillDynamicVariables.CountedTargetCountKey,
+                    SkillDynamicVariables.CountedNearestDistanceKey
+                }) &&
                   Keys(active, activeCountChild).SequenceEqual(new[]
-                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.CountedTargetCountKey }),
-                "主动技能 CountTargets 下游分支与动作应暴露 cast.targetCount 与 target.count");
+                {
+                    SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.CastTargetDistanceKey,
+                    SkillDynamicVariables.ExternalTargetCountKey,
+                    SkillDynamicVariables.CountedTargetCountKey,
+                    SkillDynamicVariables.CountedNearestDistanceKey
+                }),
+                "主动技能 CountTargets 下游分支与动作应暴露 cast.*、external.* 与 target.* 变量");
             Check(Keys(active, chainedLeaf).SequenceEqual(new[]
                 {
                     SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.CastTargetDistanceKey,
+                    SkillDynamicVariables.ExternalTargetCountKey,
                     SkillDynamicVariables.SelectedTargetCountKey,
-                    SkillDynamicVariables.CountedTargetCountKey
-                }), "SelectTarget -> CountTargets 串联下游应同时暴露三个人数变量");
+                    SkillDynamicVariables.SelectedTargetDistanceKey,
+                    SkillDynamicVariables.SelectedNearestDistanceKey,
+                    SkillDynamicVariables.CountedTargetCountKey,
+                    SkillDynamicVariables.CountedNearestDistanceKey
+                }), "SelectTarget -> CountTargets 串联下游应同时暴露全部人数与距离变量");
 
             // SelectedTarget entity role must be available after SelectTarget (and preserved through CountTargets),
             // but NEVER fabricated by standalone CountTargets.
@@ -407,12 +467,16 @@ namespace SoftKitty.Tests
             var entryVar = BoundValue(active, activeEntryCond, 0);
             entryVar.Type = VariableType.DynamicVariable;
             entryVar.VariableUid = SkillDynamicVariables.CastTargetCountKey;
-            Check(SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, entryVar.VariableUid) == null, "启用选目标时不应误报 cast.targetCount 问题");
+            Check(SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, entryVar.VariableUid) == null &&
+                  SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, SkillDynamicVariables.CastTargetDistanceKey) == null,
+                "启用选目标时不应误报 cast.targetCount / cast.targetDistance 问题");
             active.castWithoutTarget = true;
             Check(Keys(active, activeTrigger).Length == 0 &&
-                  Keys(active, activeCountChild).SequenceEqual(new[] { SkillDynamicVariables.CountedTargetCountKey }),
-                "切为无需目标出招后应隐藏 cast.targetCount");
+                  Keys(active, activeCountChild).SequenceEqual(new[]
+                      { SkillDynamicVariables.CountedTargetCountKey, SkillDynamicVariables.CountedNearestDistanceKey }),
+                "切为无需目标出招后应隐藏 cast.targetCount 与 cast.targetDistance");
             Check(SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, entryVar.VariableUid) != null &&
+                  SkillWorkbench.TargetCountVariableIssue(active, activeTrigger, SkillDynamicVariables.CastTargetDistanceKey) != null &&
                   entryVar.VariableUid == SkillDynamicVariables.CastTargetCountKey,
                 "切为无需目标出招后应保留原绑定并提示未启用原因");
             active.castWithoutTarget = false;
@@ -434,11 +498,20 @@ namespace SoftKitty.Tests
                       cnt.selectionRules != null && cnt.selectionRules.sceneEnemies,
                     g.name + " 的 SelectTarget/CountTargets 必须默认使用场景敌方实体");
                 Check(Keys(g, trig).Length == 0 && Keys(g, rootAct).Length == 0,
-                    g.name + " 入口条件与根动作不应暴露任何选目标人数变量");
-                Check(Keys(g, selChild).SequenceEqual(new[] { SkillDynamicVariables.SelectedTargetCountKey }),
-                    g.name + " SelectTarget 下游应仅暴露 select.count");
-                Check(Keys(g, cntChild).SequenceEqual(new[] { SkillDynamicVariables.CountedTargetCountKey }),
-                    g.name + " CountTargets 下游应仅暴露 target.count");
+                    g.name + " 入口条件与根动作不应暴露任何选目标人数或距离变量");
+                Check(Keys(g, selChild).SequenceEqual(new[]
+                    {
+                        SkillDynamicVariables.SelectedTargetCountKey,
+                        SkillDynamicVariables.SelectedTargetDistanceKey,
+                        SkillDynamicVariables.SelectedNearestDistanceKey
+                    }),
+                    g.name + " SelectTarget 下游应仅暴露 select.* 人数与距离变量");
+                Check(Keys(g, cntChild).SequenceEqual(new[]
+                    {
+                        SkillDynamicVariables.CountedTargetCountKey,
+                        SkillDynamicVariables.CountedNearestDistanceKey
+                    }),
+                    g.name + " CountTargets 下游应仅暴露 target.* 人数与距离变量");
 
                 var src = SkillWorkbench.ExecutionSources(g.RootSet);
                 SkillWorkbench.TargetSourceText(g, selChild, src, EntityType.SelectedTarget, out bool sRole);
@@ -460,13 +533,22 @@ namespace SoftKitty.Tests
             reactionCountImpact.calculation.flow = CreateSimpleFlow("EditorReactionCountFlow", reactionCountFormula);
 
             Check(Keys(activeSelectFormula, null).SequenceEqual(new[]
-                { SkillDynamicVariables.CastTargetCountKey, SkillDynamicVariables.SelectedTargetCountKey }),
-                "绑定主动技能 SelectTarget 下游的公式应暴露 cast.targetCount 与 select.count");
+                {
+                    SkillDynamicVariables.CastTargetCountKey,
+                    SkillDynamicVariables.CastTargetDistanceKey,
+                    SkillDynamicVariables.ExternalTargetCountKey,
+                    SkillDynamicVariables.SelectedTargetCountKey,
+                    SkillDynamicVariables.SelectedTargetDistanceKey,
+                    SkillDynamicVariables.SelectedNearestDistanceKey
+                }),
+                "绑定主动技能 SelectTarget 下游的公式应暴露 cast.*、external.* 与 select.* 变量");
             Check(Keys(reactionRootFormula, null).Length == 0 &&
-                  SkillWorkbench.TargetCountVariableIssue(reactionRootFormula, null, SkillDynamicVariables.CastTargetCountKey) != null,
-                "绑定受击图根动作的公式不应暴露选目标人数变量");
-            Check(Keys(reactionCountFormula, null).SequenceEqual(new[] { SkillDynamicVariables.CountedTargetCountKey }),
-                "绑定受击图 CountTargets 下游的公式应仅暴露 target.count");
+                  SkillWorkbench.TargetCountVariableIssue(reactionRootFormula, null, SkillDynamicVariables.CastTargetCountKey) != null &&
+                  SkillWorkbench.TargetCountVariableIssue(reactionRootFormula, null, SkillDynamicVariables.CastTargetDistanceKey) != null,
+                "绑定受击图根动作的公式不应暴露选目标人数或距离变量");
+            Check(Keys(reactionCountFormula, null).SequenceEqual(new[]
+                { SkillDynamicVariables.CountedTargetCountKey, SkillDynamicVariables.CountedNearestDistanceKey }),
+                "绑定受击图 CountTargets 下游的公式应仅暴露 target.* 人数与距离变量");
 
             // 4d. Universal CandidatePool backward compatibility & shared rule permissions across all graph types:
             var legacyRosterRule = new SkillTargetSelection { sceneEnemies = false };
@@ -497,10 +579,69 @@ namespace SoftKitty.Tests
                     "被动图、受击图与状态周期图必须允许绑定同阵营/全阵营共用选目标规则 " + pool);
             }
 
+            var distFormula = CreateDividedConstantFormula("EditorDistFormula", 10f, SkillDynamicVariables.SelectedTargetDistanceKey);
+            var castDistFormula = CreateDividedConstantFormula("EditorCastDistFormula", 10f, SkillDynamicVariables.CastTargetDistanceKey);
+            var countDistFormula = CreateDividedConstantFormula("EditorCountDistFormula", 10f, SkillDynamicVariables.CountedNearestDistanceKey);
             Check(SkillWorkbench.FormulaExpression(activeSelectFormula).Contains("本次选择目标人数") &&
                   SkillWorkbench.FormulaExpression(reactionRootFormula).Contains("本次施法选中人数") &&
-                  SkillWorkbench.FormulaExpression(reactionCountFormula).Contains("统计目标人数"),
-                "公式可读表达式未显示中文目标人数标签");
+                  SkillWorkbench.FormulaExpression(reactionCountFormula).Contains("统计目标人数") &&
+                  SkillWorkbench.FormulaExpression(distFormula).Contains("当前选中目标距离") &&
+                  SkillWorkbench.FormulaExpression(castDistFormula).Contains("本次施法主目标距离") &&
+                  SkillWorkbench.FormulaExpression(countDistFormula).Contains("统计最近目标距离"),
+                "公式可读表达式未显示中文目标人数或距离标签");
+
+            // 4e. Clone() deep copy, shared EntityClass forking on selectedListIndex, and YAML persistence of new fields:
+            var sourceRule = new SkillTargetSelection
+            {
+                unlimitedTargets = true,
+                maxTargets = 4,
+                centerReference = SkillTargetSelection.CenterReference.CurrentTarget,
+                excludeCenterTarget = true,
+                centerMaxDistance = 5.5f,
+                executionMode = SkillTargetSelection.SelectionExecutionMode.PassOrderedList,
+                filters = new List<TargetFilter> { new TargetAlive(), new TargetInRadius { radius = 7f } },
+                priorities = new List<TargetPriority>
+                {
+                    new TargetLeastHealth { descending = true },
+                    new TargetAttributePriority { attributeUid = "atk", descending = true },
+                    new TargetNearest { descending = false }
+                }
+            };
+            sourceRule.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies);
+            var clonedRule = sourceRule.Clone();
+            Check(clonedRule != sourceRule &&
+                  clonedRule.unlimitedTargets &&
+                  clonedRule.centerReference == SkillTargetSelection.CenterReference.CurrentTarget &&
+                  clonedRule.excludeCenterTarget &&
+                  Mathf.Approximately(clonedRule.centerMaxDistance, 5.5f) &&
+                  clonedRule.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList &&
+                  clonedRule.priorities.Count == 3 &&
+                  clonedRule.priorities[0] != sourceRule.priorities[0] &&
+                  clonedRule.priorities[0].descending &&
+                  clonedRule.priorities[1] is TargetAttributePriority { attributeUid: "atk", descending: true },
+                "SkillTargetSelection.Clone() 未深拷贝分级选目标与双向优先级配置");
+
+            // Shared EntityClass fork safety when setting selectedListIndex:
+            var forkGraph = SaveAsset(NewGraph<GraphObject>("EditorSharedEntityFork"), "EditorSharedEntityFork");
+            var forkSel = AddGraphAction(forkGraph, "SelectTarget");
+            var forkA = AddGraphAction(forkGraph, "AttributeChange", forkSel);
+            var forkB = AddGraphAction(forkGraph, "AttributeChange", forkSel);
+            var sharedEntity = SkillWorkbench.BindEntityRole(forkGraph.RootSet, forkA, 1, EntityType.SelectedTarget);
+            foreach (var n in forkGraph.RootSet.Entities.Where(e => forkB.inputPort[1].uid.Contains(e.Uid + "#0")).ToList())
+            {
+                n.outputPort[0].uid.Remove(forkB.Uid + "#1");
+                forkB.inputPort[1].uid.Remove(n.Uid + "#0");
+            }
+            WireNodes(sharedEntity, forkB, 1);
+            Check(sharedEntity.outputPort[0].uid.Count == 2, "构造共享实体前置失败");
+            var forkedEntity = SkillWorkbench.BindEntityRole(forkGraph.RootSet, forkB, 1, EntityType.SelectedTarget, selectedListIndex: 2);
+            Check(forkedEntity != sharedEntity && sharedEntity.selectedListIndex == 0 && forkedEntity.selectedListIndex == 2,
+                "修改共享实体的第 N 个人序号时未自动拆分独立实体节点");
+
+            var savedGradedRuleAsset = SaveAsset(ScriptableObject.CreateInstance<SkillTargetRule>(), "EditorGradedRuleAsset");
+            savedGradedRuleAsset.settings = clonedRule;
+            EditorUtility.SetDirty(savedGradedRuleAsset);
+            EditorUtility.SetDirty(forkGraph);
 
             // 5. Save, unload, and reload persistence check for CountTargets.
             EditorUtility.SetDirty(active);
@@ -516,6 +657,98 @@ namespace SoftKitty.Tests
                   reloadedCount.selectionRules.Limit == 3 &&
                   reloadedCount.selectionRules.filters.Any(f => f is TargetInRadius r && Mathf.Approximately(r.radius, 8f)),
                 "保存重开后 CountTargets 端口或规则丢失");
+
+            Resources.UnloadAsset(savedGradedRuleAsset);
+            var reloadedGraded = AssetDatabase.LoadAssetAtPath<SkillTargetRule>(Folder + "/EditorGradedRuleAsset.asset");
+            Check(reloadedGraded &&
+                  reloadedGraded.settings.unlimitedTargets &&
+                  reloadedGraded.settings.centerReference == SkillTargetSelection.CenterReference.CurrentTarget &&
+                  reloadedGraded.settings.excludeCenterTarget &&
+                  Mathf.Approximately(reloadedGraded.settings.centerMaxDistance, 5.5f) &&
+                  reloadedGraded.settings.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList &&
+                  reloadedGraded.settings.priorities.Count == 3 &&
+                  reloadedGraded.settings.priorities[0].descending &&
+                  reloadedGraded.settings.priorities[1] is TargetAttributePriority { attributeUid: "atk", descending: true },
+                "保存重开后共用规则 Asset 分级中心或双向排序优先级丢失");
+        }
+
+        public static void UpgradeYiyangzhiAsset()
+        {
+            const string assetPath = "Assets/Resources/宗师之上/逻辑资源/技能/一阳指/一阳指.asset";
+            var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(assetPath);
+            if (!graph) throw new InvalidOperationException("未找到一阳指资产：" + assetPath);
+            var root = graph.RootSet;
+            graph.castTargetLimit = 1;
+            graph.useLocalCastRule = false;
+            graph.primaryTargetRule = null;
+
+            var projectile = root.Actions.Single(a => a.Uid == "Node12" && a.ClassName == "Projectile");
+            var redirect = root.Actions.Single(a => a.Uid == "Node28" && a.ClassName == "RedirectProjectile");
+            var redirectEntity = root.Entities.Single(e => e.Uid == "Node29");
+
+            // Remove legacy NextCastTarget EntityExist condition (Node30 + Node31) if still present.
+            var oldHandler = root.Handlers.Find(h => h.Uid == "Node30");
+            if (oldHandler != null)
+            {
+                redirect.inputPort[2].uid.Remove(oldHandler.Uid + "#0");
+                root.Handlers.Remove(oldHandler);
+            }
+            var oldEntity = root.Entities.Find(e => e.Uid == "Node31");
+            if (oldEntity != null) root.Entities.Remove(oldEntity);
+            redirect.inputPort[2].uid.Clear();
+
+            // Insert or update SelectTarget between Node12#0 and Node28#0.
+            var existingSelect = root.Actions.Find(a => a.ClassName == "SelectTarget" &&
+                projectile.outputPort[0].uid.Contains(a.Uid + "#0"));
+            if (existingSelect == null)
+            {
+                projectile.outputPort[0].uid.Remove(redirect.Uid + "#0");
+                redirect.inputPort[0].uid.Clear();
+
+                existingSelect = new Action(root)
+                {
+                    ClassName = "SelectTarget",
+                    Position = new Vector2(752f, 5672f),
+                    WaitTime = 0f,
+                    projectileHitNumber = 1
+                };
+                existingSelect.ResetInputPortSetting();
+                existingSelect.EnsureArrivalPort();
+                root.Actions.Add(existingSelect);
+
+                projectile.outputPort[0].uid.Add(existingSelect.Uid + "#0");
+                existingSelect.inputPort[0].uid.Add(projectile.Uid + "#0");
+
+                existingSelect.outputPort[0].uid.Add(redirect.Uid + "#0");
+                redirect.inputPort[0].uid.Add(existingSelect.Uid + "#0");
+                redirect.Position = new Vector2(1212f, 5672f);
+            }
+
+            existingSelect.projectileHitNumber = 1;
+            existingSelect.selectionRuleAsset = null;
+            existingSelect.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 1,
+                unlimitedTargets = false,
+                centerReference = SkillTargetSelection.CenterReference.CurrentTarget,
+                excludeCenterTarget = true,
+                centerMaxDistance = 5f,
+                executionMode = SkillTargetSelection.SelectionExecutionMode.PassOrderedList,
+                filters = new List<TargetFilter> { new TargetAlive(), new TargetUnhit() },
+                priorities = new List<TargetPriority> { new TargetNearest { descending = false } }
+            };
+
+            redirect.projectileHitNumber = 0;
+            redirectEntity.Type = EntityType.SelectedTarget;
+            redirectEntity.selectedListIndex = 1;
+            redirectEntity.selectedListShortfall = Action.RosterShortfall.Skip;
+            redirectEntity.Position = new Vector2(820f, 6180f);
+
+            graph.InvalidateCompiledGraph();
+            EditorUtility.SetDirty(graph);
+            AssetDatabase.SaveAssets();
+            Debug.Log("YIYANGZHI_UPGRADE_OK selectUid=" + existingSelect.Uid);
         }
 
         private static void PrepareRuntimeFixtures()
@@ -808,8 +1041,141 @@ namespace SoftKitty.Tests
             projNode.aimRule = projectileAllyAimRule;
             WireLinearHealthAdd(projectileAllyHeal, projNode, 0, EntityType.Target, 45f, 0f, SkillDynamicVariables.CastTargetCountKey);
 
+            // Runtime 8A: Cast distance verification (adds 10 * cast.targetDistance to Dealer HP).
+            var castDistanceSkill = SaveAsset(NewGraph<GraphObject>("RuntimeCastDistanceSkill"), "RuntimeCastDistanceSkill");
+            castDistanceSkill.useLocalCastRule = true;
+            castDistanceSkill.localCastRule = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 1,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest { descending = false } }
+            };
+            WireLinearHealthAdd(castDistanceSkill, castDistanceSkill.RootSet, 0, EntityType.Dealer, 0f, 10f, SkillDynamicVariables.CastTargetDistanceKey, -99f);
+
+            // Runtime 8B: Target-centered 5m shared rule Asset + unlimitedTargets + bidirectional multi-priority (HP desc -> ATK desc)
+            // + PassOrderedList + downstream N-th targets (1st, 2nd, 3rd, 4th=Skip) + select.distance & select.nearestDistance + unlimited CountTargets.
+            var gradedSharedRule = SaveAsset(ScriptableObject.CreateInstance<SkillTargetRule>(), "RuntimeGradedSharedRule");
+            gradedSharedRule.settings = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 1,
+                unlimitedTargets = true,
+                centerReference = SkillTargetSelection.CenterReference.CurrentTarget,
+                excludeCenterTarget = true,
+                centerMaxDistance = 5f,
+                executionMode = SkillTargetSelection.SelectionExecutionMode.PassOrderedList,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority>
+                {
+                    new TargetLeastHealth { descending = true },
+                    new TargetAttributePriority { attributeUid = "atk", descending = true }
+                }
+            };
+            var gradedSplashSkill = SaveAsset(NewGraph<GraphObject>("RuntimeGradedSplashSkill"), "RuntimeGradedSplashSkill");
+            var gradedSelect = AddGraphAction(gradedSplashSkill, "SelectTarget");
+            gradedSelect.selectionRuleAsset = gradedSharedRule;
+
+            void AddIndexedHpChange(GraphObject g, NodeBase parent, int ordinal, float delta)
+            {
+                var act = AddGraphAction(g, "AttributeChange", parent);
+                SkillWorkbench.BindEntityRole(g.RootSet, act, 1, EntityType.SelectedTarget, selectedListIndex: ordinal);
+                act.StringValues[0] = "chp";
+                act.IntValues[0] = (int)AttributeChangeAction.operations.Add;
+                BoundValue(g, act, 2).Constant = delta;
+            }
+            AddIndexedHpChange(gradedSplashSkill, gradedSelect, 1, -50f);
+            AddIndexedHpChange(gradedSplashSkill, gradedSelect, 2, -30f);
+            AddIndexedHpChange(gradedSplashSkill, gradedSelect, 3, -10f);
+            AddIndexedHpChange(gradedSplashSkill, gradedSelect, 4, -99f); // 4th must Skip when only 3 in 5m!
+            // Record 10 * select.distance + 100 * select.nearestDistance onto Dealer HP:
+            WireLinearHealthAdd(gradedSplashSkill, gradedSelect, 0, EntityType.Dealer, 0f, 10f, SkillDynamicVariables.SelectedTargetDistanceKey, -1f);
+            WireLinearHealthAdd(gradedSplashSkill, gradedSelect, 0, EntityType.Dealer, 0f, 100f, SkillDynamicVariables.SelectedNearestDistanceKey, -1f);
+
+            var unlimitedCountAroundTarget = SaveAsset(NewGraph<GraphObject>("RuntimeUnlimitedCountAroundTarget"), "RuntimeUnlimitedCountAroundTarget");
+            var uCount = AddGraphAction(unlimitedCountAroundTarget, "CountTargets");
+            uCount.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 1,
+                unlimitedTargets = true,
+                centerReference = SkillTargetSelection.CenterReference.CurrentTarget,
+                excludeCenterTarget = true,
+                centerMaxDistance = 5f,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest() }
+            };
+            WireLinearHealthAdd(unlimitedCountAroundTarget, uCount, 0, EntityType.Dealer, 0f, 10f, SkillDynamicVariables.CountedTargetCountKey, -1f);
+            WireLinearHealthAdd(unlimitedCountAroundTarget, uCount, 0, EntityType.Dealer, 0f, 100f, SkillDynamicVariables.CountedNearestDistanceKey, -1f);
+
+            // Runtime 8C: Buff, Passive, and HitReaction target-centered PassOrderedList + N-th person + dead-caster RuntimeId safety:
+            const string contagiousBuffUid = "test.target-count.contagious";
+            var contagiousBuffGraph = SaveAsset(NewGraph<GraphObject>("RuntimeContagiousBuffGraph"), "RuntimeContagiousBuffGraph");
+            db.overTimeEffects.RemoveAll(e => e != null && e.uid == contagiousBuffUid);
+            db.overTimeEffects.Add(new OverTimeEffect
+            {
+                uid = contagiousBuffUid,
+                name = "中心传染回归状态",
+                duration = 3f,
+                DesignGraph = contagiousBuffGraph
+            });
+            db.GetId(contagiousBuffUid);
+            var cbSelect = AddGraphAction(contagiousBuffGraph, "SelectTarget");
+            cbSelect.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 2,
+                centerReference = SkillTargetSelection.CenterReference.CurrentTarget,
+                excludeCenterTarget = true,
+                centerMaxDistance = 5f,
+                executionMode = SkillTargetSelection.SelectionExecutionMode.PassOrderedList,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest { descending = true } } // Furthest within 5m first!
+            };
+            AddIndexedHpChange(contagiousBuffGraph, cbSelect, 1, -25f);
+            AddIndexedHpChange(contagiousBuffGraph, cbSelect, 2, -15f);
+
+            var passiveGraded = SaveAsset(NewGraph<PassiveSkillGraph>("RuntimePassiveGraded"), "RuntimePassiveGraded");
+            passiveGraded.entry.eventType = PassiveTriggerEvent.OnCustomEvent;
+            passiveGraded.entry.customEventUid = "graded-passive-event";
+            var pgSelect = AddGraphAction(passiveGraded, "SelectTarget");
+            pgSelect.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 2,
+                centerReference = SkillTargetSelection.CenterReference.CurrentTarget,
+                excludeCenterTarget = true,
+                centerMaxDistance = 5f,
+                executionMode = SkillTargetSelection.SelectionExecutionMode.PassOrderedList,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest { descending = false } }
+            };
+            AddIndexedHpChange(passiveGraded, pgSelect, 1, -40f);
+            AddIndexedHpChange(passiveGraded, pgSelect, 2, -20f);
+            WireLinearHealthAdd(passiveGraded, pgSelect, 0, EntityType.Dealer, 0f, 10f, SkillDynamicVariables.SelectedNearestDistanceKey, -1f);
+
+            var reactionGraded = SaveAsset(NewGraph<HitReactionGraph>("RuntimeReactionGraded"), "RuntimeReactionGraded");
+            reactionGraded.entry.minTriggerInterval = 0f;
+            reactionGraded.entry.overrideDuration = true;
+            reactionGraded.entry.manualDuration = 0.05f;
+            var rgSelect = AddGraphAction(reactionGraded, "SelectTarget");
+            rgSelect.selectionRules = new SkillTargetSelection
+            {
+                sceneEnemies = true,
+                maxTargets = 2,
+                centerReference = SkillTargetSelection.CenterReference.CurrentTarget,
+                excludeCenterTarget = true,
+                centerMaxDistance = 5f,
+                executionMode = SkillTargetSelection.SelectionExecutionMode.PassOrderedList,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest { descending = false } }
+            };
+            AddIndexedHpChange(reactionGraded, rgSelect, 1, -35f);
+            AddIndexedHpChange(reactionGraded, rgSelect, 2, -15f);
+
             foreach (var dirty in new Object[] { gatedCast, ungatedCast, selectSkill, singleSelectSkill, countSkill, runtimePassive, runtimeBuffGraph, runtimeReaction,
-                healIncludeSelf, supportOtherAllies, countAllEntities, passiveAllyHeal, reactionAllyHeal, projectileAllyAimRule, projectileAllySnap, projectileAllyHeal, db })
+                healIncludeSelf, supportOtherAllies, countAllEntities, passiveAllyHeal, reactionAllyHeal, projectileAllyAimRule, projectileAllySnap, projectileAllyHeal,
+                castDistanceSkill, gradedSharedRule, gradedSplashSkill, unlimitedCountAroundTarget, contagiousBuffGraph, passiveGraded, reactionGraded, db })
                 if (dirty) EditorUtility.SetDirty(dirty);
             AssetDatabase.SaveAssets();
         }
@@ -1254,6 +1620,391 @@ namespace SoftKitty.Tests
                 "投射物命中同阵营残血队友 Ally1 并回血 +45");
             Check(Mathf.Abs(ally2.GetAttributeFloat("chp") - 70f) < 0.05f && Mathf.Abs(e1.GetAttributeFloat("chp") - 5f) < 0.05f,
                 "投射物按规则命中指定队友时不应误伤其他角色");
+
+            // =========================================================================
+            // 8. Graded Target-Centered Selection, Bidirectional Priorities, N-th Person, Distances, RuntimeId GC, and 一阳指
+            // =========================================================================
+            // 8A. Cast Entry Distance (cast.targetDistance & SkillCastTargets.PrimaryDistance):
+            hero.SetPosition(Vector3.zero, false);
+            e1.SetPosition(new Vector3(0f, 0f, 3.5f), false);
+            e2.mData.SetAttributeValue("chp", 0f);
+            e3.mData.SetAttributeValue("chp", 0f);
+            e4.mData.SetAttributeValue("chp", 0f);
+            e1.mData.SetAttributeValue("chp", 200f);
+            hero.mData.SetAttributeValue("chp", 100f);
+            Physics.SyncTransforms();
+
+            var castDistEmitter = CreateEmitter(Load<GraphObject>("RuntimeCastDistanceSkill"));
+            var resolvedDistCast = SkillCastTargets.Resolve(castDistEmitter.mGraph, hero.mData, null);
+            Check(resolvedDistCast.Primary == e1.mData && Mathf.Abs(resolvedDistCast.PrimaryDistance - 3.5f) < 0.02f,
+                $"SkillCastTargets.PrimaryDistance 应为 3.5 米 (实际 {resolvedDistCast.PrimaryDistance})");
+            Check(castDistEmitter.TryCastSkill(resolvedDistCast), "释放施法距离校验技能");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 135f) < 0.1f,
+                $"cast.targetDistance=3.5 米应使施法者生命 +35 (实际 {hero.GetAttributeFloat("chp")})");
+
+            // 8B. Target-centered 5m shared rule Asset + unlimitedTargets + bidirectional multi-priority (HP desc -> ATK desc)
+            // + PassOrderedList + downstream N-th person (1st, 2nd, 3rd, 4th=Skip) + select.distance & select.nearestDistance:
+            var centerFoe = e1;
+            var nearA = e2;
+            var nearB = e3;
+            var nearC = e4;
+            var outD = SpawnActor("hostile", new Vector3(0f, 0f, 10.5f), "OutD");
+
+            centerFoe.SetPosition(new Vector3(0f, 0f, 4f), false); // center!
+            nearA.SetPosition(new Vector3(3f, 0f, 4f), false);     // 3.0m from centerFoe, HP=120, ATK=30 -> rank #3
+            nearB.SetPosition(new Vector3(0f, 0f, 8f), false);     // 4.0m from centerFoe, HP=120, ATK=90 -> rank #2 (tie-broken by ATK desc!)
+            nearC.SetPosition(new Vector3(-4.5f, 0f, 4f), false);  // 4.5m from centerFoe, HP=260, ATK=50 -> rank #1 (highest HP!)
+            outD.SetPosition(new Vector3(0f, 0f, 10.5f), false);   // 6.5m from centerFoe (> 5m -> excluded!)
+            Physics.SyncTransforms();
+
+            centerFoe.mData.SetAttributeValue("chp", 300f);
+            nearA.mData.SetAttributeValue("chp", 120f);
+            nearB.mData.SetAttributeValue("chp", 120f);
+            nearC.mData.SetAttributeValue("chp", 260f);
+            outD.mData.SetAttributeValue("chp", 400f);
+            if (nearA.mData.GetAttributeData("atk") != null)
+            {
+                nearA.mData.SetAttributeValue("atk", 30f);
+                nearB.mData.SetAttributeValue("atk", 90f);
+                nearC.mData.SetAttributeValue("atk", 50f);
+                outD.mData.SetAttributeValue("atk", 999f);
+            }
+            hero.mData.SetAttributeValue("chp", 100f);
+
+            var gradedSplashEmitter = CreateEmitter(Load<GraphObject>("RuntimeGradedSplashSkill"));
+            Check(gradedSplashEmitter.TryCastSkill(SkillCastTargets.Direct(gradedSplashEmitter.mGraph, hero.mData, centerFoe.mData)),
+                "释放以主目标为中心分级多级排序 + 第 N 个人技能");
+            // Expected:
+            // - centerFoe excluded (stays 300), outD >5m excluded (stays 400)
+            // - #1 nearC (HP 260, dist 4.5m): 260 - 50 = 210
+            // - #2 nearB (HP 120, ATK 90, dist 4.0m): 120 - 30 = 90
+            // - #3 nearA (HP 120, ATK 30, dist 3.0m): 120 - 10 = 110
+            // - #4 skipped!
+            // - hero HP: 100 + 10 * select.distance(4.5) + 100 * select.nearestDistance(3.0) = 100 + 45 + 300 = 445!
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(nearC.GetAttributeFloat("chp") - 210f) < 0.1f &&
+                Mathf.Abs(nearB.GetAttributeFloat("chp") - 90f) < 0.1f &&
+                Mathf.Abs(nearA.GetAttributeFloat("chp") - 110f) < 0.1f &&
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 445f) < 0.2f,
+                $"分级多级排序与第 N 个人结算校验失败 (C={nearC.GetAttributeFloat("chp")}, B={nearB.GetAttributeFloat("chp")}, A={nearA.GetAttributeFloat("chp")}, Hero={hero.GetAttributeFloat("chp")})");
+            Check(Mathf.Abs(centerFoe.GetAttributeFloat("chp") - 300f) < 0.1f &&
+                  Mathf.Abs(outD.GetAttributeFloat("chp") - 400f) < 0.1f,
+                "中心目标自身与超过 5 米的目标不应被选中");
+
+            // Unlimited CountTargets around centerFoe (maxTargets=1 overridden by unlimitedTargets=true -> counts all 3 within 5m, nearest=3.0m):
+            hero.mData.SetAttributeValue("chp", 100f);
+            var unlimitedCountEmitter = CreateEmitter(Load<GraphObject>("RuntimeUnlimitedCountAroundTarget"));
+            Check(unlimitedCountEmitter.TryCastSkill(SkillCastTargets.Direct(unlimitedCountEmitter.mGraph, hero.mData, centerFoe.mData)),
+                "释放以目标为中心不限人数 CountTargets");
+            // hero HP: 100 + 10 * 3 + 100 * 3.0 = 430!
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 430f) < 0.2f,
+                $"不限人数 CountTargets 应统计 3 人且最近 3.0 米 (Hero={hero.GetAttributeFloat("chp")})");
+
+            // 8C-1. PassiveSkillGraph target-centered PassOrderedList + 1st & 2nd person + select.nearestDistance:
+            var passiveGradedGraph = Load<PassiveSkillGraph>("RuntimePassiveGraded");
+            ulong pgSlot = PassiveSkillRunner.Equip(hero.mData.RuntimeId, passiveGradedGraph, 1);
+            Check(pgSlot != 0, "挂载分级选目标被动失败");
+            try
+            {
+                centerFoe.mData.SetAttributeValue("chp", 300f);
+                nearA.mData.SetAttributeValue("chp", 200f); // 3.0m -> #1 (-40 -> 160)
+                nearB.mData.SetAttributeValue("chp", 200f); // 4.0m -> #2 (-20 -> 180)
+                nearC.mData.SetAttributeValue("chp", 200f); // 4.5m -> #3 (untouched)
+                hero.mData.SetAttributeValue("chp", 100f);  // +10 * 3.0m = 130
+                CombatPassiveEventBus.NotifyCustomEvent(hero.mData, "graded-passive-event", 0f, centerFoe.mData, false);
+                yield return WaitUntilReady(() =>
+                    Mathf.Abs(nearA.GetAttributeFloat("chp") - 160f) < 0.1f &&
+                    Mathf.Abs(nearB.GetAttributeFloat("chp") - 180f) < 0.1f &&
+                    Mathf.Abs(hero.GetAttributeFloat("chp") - 130f) < 0.2f,
+                    "被动技能以事件目标为中心选第 1/2 个人及最近距离校验失败");
+                Check(Mathf.Abs(centerFoe.GetAttributeFloat("chp") - 300f) < 0.1f &&
+                      Mathf.Abs(nearC.GetAttributeFloat("chp") - 200f) < 0.1f,
+                    "被动技能应排除中心目标自身与名额外的第 3 人");
+            }
+            finally
+            {
+                PassiveSkillRunner.ClearEquipped(hero.mData.RuntimeId);
+            }
+
+            // 8C-2. HitReactionGraph target-centered (around Attacker = centerFoe) PassOrderedList + 1st & 2nd person:
+            var reactionGradedGraph = Load<HitReactionGraph>("RuntimeReactionGraded");
+            centerFoe.mData.SetAttributeValue("chp", 300f);
+            nearA.mData.SetAttributeValue("chp", 200f); // 3.0m from attacker centerFoe -> #1 (-35 -> 165)
+            nearB.mData.SetAttributeValue("chp", 200f); // 4.0m from attacker centerFoe -> #2 (-15 -> 185)
+            nearC.mData.SetAttributeValue("chp", 200f);
+            Check(HitReactionRunner.TryStart(reactionGradedGraph, MakeHit(centerFoe), out ulong rgRun) && rgRun != 0, "启动分级受击反击图");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(nearA.GetAttributeFloat("chp") - 165f) < 0.1f &&
+                Mathf.Abs(nearB.GetAttributeFloat("chp") - 185f) < 0.1f,
+                "受击图以攻击来源为中心选第 1/2 个人反击校验失败");
+            Check(Mathf.Abs(centerFoe.GetAttributeFloat("chp") - 300f) < 0.1f &&
+                  Mathf.Abs(nearC.GetAttributeFloat("chp") - 200f) < 0.1f,
+                "受击图应排除攻击来源中心自身与名额外敌人");
+            HitReactionRunner.Cancel(hero.mData.RuntimeId, rgRun);
+
+            // 8C-3. Buff Periodic DesignGraph target-centered (around Buff holder = centerFoe, sorted Distance DESCENDING!)
+            // + Dead-caster RuntimeId retirement & same-template respawn safety:
+            const string contagiousUid = "test.target-count.contagious";
+            var tempCaster = SpawnActor("friendly", new Vector3(-2f, 0f, 0f), "TempCaster");
+            ulong retiredCasterId = tempCaster.mData.RuntimeId;
+            var contagiousSetting = GameManager.OverTimeEffectData.overTimeEffects.Single(e => e.uid == contagiousUid);
+            var contagiousInstance = new OverTimeEffectInstance(contagiousSetting);
+            centerFoe.mData.AddOverTimeEffect(contagiousUid, tempCaster.mData);
+
+            // Retire tempCaster AND spawn a brand-new actor from the same templateUid before Buff ticks!
+            Object.DestroyImmediate(tempCaster.gameObject);
+            Check(GameManager.GetEntityByRuntimeId(retiredCasterId) == null, "退场施法者旧 RuntimeId 必须已注销");
+            var respawnedSameTemplate = SpawnActor("friendly", new Vector3(-2f, 0f, 0f), "RespawnedHero");
+            Check(respawnedSameTemplate.mData.RuntimeId != retiredCasterId, "同模板重生实例必须分配新 RuntimeId");
+
+            centerFoe.mData.SetAttributeValue("chp", 300f);
+            nearA.mData.SetAttributeValue("chp", 200f); // 3.0m
+            nearB.mData.SetAttributeValue("chp", 200f); // 4.0m -> #2 furthest within 5m (-15 -> 185)
+            nearC.mData.SetAttributeValue("chp", 200f); // 4.5m -> #1 furthest within 5m (-25 -> 175)
+            outD.mData.SetAttributeValue("chp", 400f);  // 6.5m (>5m excluded)
+            contagiousInstance.Execute(contagiousUid, 1, null, centerFoe.mData);
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(nearC.GetAttributeFloat("chp") - 175f) < 0.1f &&
+                Mathf.Abs(nearB.GetAttributeFloat("chp") - 185f) < 0.1f,
+                "Buff 周期图在原施法者退场后仍应以状态持有者为中心按距离从大到小命中第 1/2 个人");
+            Check(Mathf.Abs(centerFoe.GetAttributeFloat("chp") - 300f) < 0.1f &&
+                  Mathf.Abs(nearA.GetAttributeFloat("chp") - 200f) < 0.1f &&
+                  Mathf.Abs(outD.GetAttributeFloat("chp") - 400f) < 0.1f,
+                "Buff 周期图距离从大到小应排除中心自身、近处第 3 人及 5 米外目标");
+            centerFoe.mData.RemoveOverTimeEffect(contagiousUid);
+            Object.DestroyImmediate(respawnedSameTemplate.gameObject);
+
+            // 8D. Real 一阳指.asset (25010): castTargetLimit == 1, 1st hit bounces to nearest enemy within 5m of hit target, >5m does NOT bounce!
+            var yiyangzhi = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/一阳指/一阳指.asset");
+            Check(yiyangzhi != null && yiyangzhi.castTargetLimit == 1, "一阳指 castTargetLimit 必须为 1");
+            var yyzSelect = yiyangzhi.RootSet.Actions.SingleOrDefault(a => a.ClassName == "SelectTarget");
+            var yyzRedirect = yiyangzhi.RootSet.Actions.SingleOrDefault(a => a.ClassName == "RedirectProjectile");
+            Check(yyzSelect != null && yyzSelect.projectileHitNumber == 1 &&
+                  yyzSelect.selectionRules != null &&
+                  yyzSelect.selectionRules.centerReference == SkillTargetSelection.CenterReference.CurrentTarget &&
+                  yyzSelect.selectionRules.excludeCenterTarget &&
+                  Mathf.Approximately(yyzSelect.selectionRules.centerMaxDistance, 5f) &&
+                  yyzSelect.selectionRules.executionMode == SkillTargetSelection.SelectionExecutionMode.PassOrderedList &&
+                  yyzRedirect != null &&
+                  !yiyangzhi.RootSet.Entities.Any(e => e.Type == EntityType.NextCastTarget) &&
+                  !yiyangzhi.RootSet.Branchs.Any(b => b.Type == BranchType.Action && b.outputPort.Count > 1 && b.outputPort[1].uid.Count == 0),
+                "一阳指节点图结构必须符合单目标起手 + 第 1 次命中以受击目标为中心 5 米弹射第 1 人且无废弃节点");
+
+            var yyzCaster = SpawnActor("friendly", new Vector3(0f, 0f, 30f), "YyzCaster");
+            var yyzFoe1 = SpawnActor("hostile", new Vector3(0f, 0f, 35f), "YyzFoe1");      // 5.0m from caster
+            var yyzFoe2 = SpawnActor("hostile", new Vector3(3.2f, 0f, 37.4f), "YyzFoe2");  // 4.0m from Foe1 (<= 5m -> bounces!)
+            var yyzFoe3 = SpawnActor("hostile", new Vector3(4.2f, 0f, 38.4f), "YyzFoe3");  // ~1.4m from Foe2 (must NOT bounce a 2nd time!)
+            yyzCaster.mData.SetAttributeValue("atk", 10f);
+            foreach (var f in new[] { yyzFoe1, yyzFoe2, yyzFoe3 })
+            {
+                f.mData.SetAttributeValue("hp", 10000f);
+                f.mData.SetAttributeValue("chp", 10000f);
+                f.mData.SetAttributeValue("def", 1f);
+            }
+            // Move earlier test enemies far away so Resolve picks yyzFoe1 cleanly:
+            foreach (var old in new[] { centerFoe, nearA, nearB, nearC, outD }) old.mData.SetAttributeValue("chp", 0f);
+            Physics.SyncTransforms();
+
+            var yyzEmitter1 = CreateEmitter(yiyangzhi);
+            yyzEmitter1.SetDynamicValue("skill.level", 1);
+            var yyzCast1Targets = SkillCastTargets.Resolve(yiyangzhi, yyzCaster.mData, null);
+            Check(yyzCast1Targets.Ordered.Count == 1 && yyzCast1Targets.Primary == yyzFoe1.mData &&
+                  Mathf.Abs(yyzCast1Targets.PrimaryDistance - 5f) < 0.05f,
+                "一阳指起手选目标应只锁最近 1 个主目标并返回 5 米距离");
+            Check(yyzEmitter1.TryCastSkill(yyzCast1Targets), "释放一阳指（5 米内有第 2 个敌人）");
+            yield return WaitUntilReady(() =>
+                yyzFoe1.GetAttributeFloat("chp") < 9999f &&
+                yyzFoe2.GetAttributeFloat("chp") < 9999f,
+                "一阳指命中第 1 个目标后应弹射命中 4 米外的第 2 个目标");
+            yield return new WaitForSeconds(0.25f);
+            Check(Mathf.Abs(yyzFoe3.GetAttributeFloat("chp") - 10000f) < 0.05f,
+                "一阳指仅第 1 次命中弹射，不应继续弹射第 3 个目标");
+
+            // Beyond 5m (6.5m from Foe1): must NOT bounce!
+            yyzFoe1.mData.RemoveOverTimeEffect("zszs.yanghuo");
+            yyzFoe2.mData.RemoveOverTimeEffect("zszs.yanghuo");
+            yyzFoe1.mData.SetAttributeValue("chp", 10000f);
+            yyzFoe2.mData.SetAttributeValue("chp", 10000f);
+            yyzFoe2.SetPosition(new Vector3(0f, 0f, 41.5f), false); // 6.5m > 5m from Foe1!
+            yyzFoe3.mData.SetAttributeValue("chp", 0f);
+            Physics.SyncTransforms();
+
+            var yyzEmitter2 = CreateEmitter(yiyangzhi);
+            yyzEmitter2.SetDynamicValue("skill.level", 1);
+            Check(yyzEmitter2.TryCastSkill(SkillCastTargets.Resolve(yiyangzhi, yyzCaster.mData, null)),
+                "释放一阳指（第 2 个敌人超出 5 米）");
+            yield return WaitUntilReady(() => yyzFoe1.GetAttributeFloat("chp") < 9999f, "一阳指第二次施放命中主目标");
+            yield return new WaitForSeconds(0.35f);
+            Check(Mathf.Abs(yyzFoe2.GetAttributeFloat("chp") - 10000f) < 0.05f,
+                "第 2 个目标距主目标 6.5 米（> 5 米）时一阳指不应弹射");
+
+            // =========================================================================
+            // 9. ISkillExternalTargetProvider Interface: Unassigned RuntimeId Auto-Allocation & Multi-Battle Scope Isolation
+            // =========================================================================
+            // 9A. Pure-data external Entities created by external logic WITHOUT RuntimeId (RegisteredId == 0):
+            var rawCaster = seed.Copy();
+            rawCaster.Tags.Clear();
+            rawCaster.Tags.Add("friendly");
+            rawCaster.Position = new Vector3(100f, 0f, 0f);
+            rawCaster.SetAttributeValue("hp", 500f);
+            rawCaster.SetAttributeValue("chp", 100f);
+
+            var rawEnemyFar = seed.Copy();
+            rawEnemyFar.Tags.Clear();
+            rawEnemyFar.Tags.Add("hostile");
+            rawEnemyFar.Position = new Vector3(100f, 0f, 4f); // 4.0m from rawCaster
+            rawEnemyFar.SetAttributeValue("hp", 500f);
+            rawEnemyFar.SetAttributeValue("chp", 200f);
+
+            var rawAlly = seed.Copy();
+            rawAlly.Tags.Clear();
+            rawAlly.Tags.Add("friendly");
+            rawAlly.Position = new Vector3(102f, 0f, 0f); // 2.0m from rawCaster
+            rawAlly.SetAttributeValue("hp", 500f);
+            rawAlly.SetAttributeValue("chp", 150f);
+
+            Check(rawCaster.RegisteredId == 0 && rawEnemyFar.RegisteredId == 0 && rawAlly.RegisteredId == 0,
+                "外部新建 Entity 在传入技能系统前 RegisteredId 应为 0（外部不负责分配）");
+
+            var pureExternalProvider = new TestExternalTargetProvider();
+            pureExternalProvider.Add(rawCaster, groupOrCampId: 1, slotIndex: 0, tag: "Leader", customValue: 11f);
+            pureExternalProvider.Add(rawEnemyFar, groupOrCampId: 2, slotIndex: 3, tag: "Boss", customValue: 99f);
+            pureExternalProvider.Add(rawAlly, groupOrCampId: 1, slotIndex: 1, tag: "Partner", customValue: 22f);
+
+            var pureResolved = SkillCastTargets.ResolveFromProvider(castDistEmitter.mGraph, rawCaster, pureExternalProvider);
+            Check(rawCaster.RegisteredId != 0 && rawEnemyFar.RegisteredId != 0 && rawAlly.RegisteredId != 0 &&
+                  GameManager.GetEntityByRuntimeId(rawEnemyFar.RegisteredId) == rawEnemyFar,
+                "技能系统接收 ISkillExternalTargetProvider 时必须自动为未赋值的 Entity 分配并注册 RuntimeId");
+            Check(pureResolved.HasExternalTargets && pureResolved.ExternalTargetCount == 3 &&
+                  pureResolved.Primary == rawEnemyFar && Mathf.Abs(pureResolved.PrimaryDistance - 4f) < 0.02f,
+                "纯外部接口目标池应正确筛选敌方主目标并返回总人数 3 与主目标距离 4 米");
+            Check(pureResolved.TryGetExternalTargetInfo(rawEnemyFar, out var bossInfo) &&
+                  bossInfo.ExternalIndex == 1 && bossInfo.GroupOrCampId == 2 && bossInfo.SlotIndex == 3 &&
+                  bossInfo.Tag == "Boss" && Mathf.Approximately(bossInfo.CustomValue, 99f),
+                "应能通过选出的目标查询外部接口对应的序号、阵营槽位与扩展信息");
+            GameManager.UnregisterRuntimeEntity(rawCaster.RegisteredId);
+            GameManager.UnregisterRuntimeEntity(rawEnemyFar.RegisteredId);
+            GameManager.UnregisterRuntimeEntity(rawAlly.RegisteredId);
+
+            // 9B. Multi-Battle Scene Isolation across Cast Entry, 一阳指 5m Bounce, SelectTarget (Enemy/Ally/All), CountTargets, Buff, Passive, HitReaction:
+            // Spawn TWO battles side-by-side in the SAME Unity scene:
+            // - Battle A (in externalProvider): extCaster at (0,0,60), extEnemy1 at (0,0,64) [4m], extEnemy2 at (3,0,64) [3m from extEnemy1], extAlly at (-2,0,60)
+            // - Battle B (OUTSIDE externalProvider, standing EVEN CLOSER!): bystanderEnemyA at (0,0,61.5) [1.5m from extCaster!],
+            //   bystanderBounceEnemy at (1,0,64) [1.0m from extEnemy1!], bystanderInjuredAlly at (-1,0,60) [HP=10/500, lowest in scene!]
+            var extCaster = SpawnActor("friendly", new Vector3(0f, 0f, 60f), "ExtCaster");
+            var extAlly = SpawnActor("friendly", new Vector3(-2f, 0f, 60f), "ExtAlly");
+            var extEnemy1 = SpawnActor("hostile", new Vector3(0f, 0f, 64f), "ExtEnemy1");
+            var extEnemy2 = SpawnActor("hostile", new Vector3(3f, 0f, 64f), "ExtEnemy2");
+
+            var bystanderEnemyNearCaster = SpawnActor("hostile", new Vector3(0f, 0f, 61.5f), "BystanderNearCaster");
+            var bystanderEnemyNearHit = SpawnActor("hostile", new Vector3(1f, 0f, 64f), "BystanderNearHit");
+            var bystanderInjuredAlly = SpawnActor("friendly", new Vector3(-1f, 0f, 60f), "BystanderInjuredAlly");
+
+            extCaster.mData.SetAttributeValue("atk", 10f);
+            extCaster.mData.SetAttributeValue("chp", 200f);
+            extAlly.mData.SetAttributeValue("chp", 120f);
+            bystanderInjuredAlly.mData.SetAttributeValue("chp", 10f); // Much lower HP than extAlly, but NOT in externalProvider!
+            foreach (var f in new[] { extEnemy1, extEnemy2, bystanderEnemyNearCaster, bystanderEnemyNearHit })
+            {
+                f.mData.SetAttributeValue("hp", 10000f);
+                f.mData.SetAttributeValue("chp", 10000f);
+                f.mData.SetAttributeValue("def", 1f);
+            }
+            Physics.SyncTransforms();
+
+            var battleAProvider = new TestExternalTargetProvider();
+            battleAProvider.Add(extCaster.mData, 1, 0, "BattleA_Caster");
+            battleAProvider.Add(extAlly.mData, 1, 1, "BattleA_Ally");
+            battleAProvider.Add(extEnemy1.mData, 2, 0, "BattleA_E1");
+            battleAProvider.Add(extEnemy2.mData, 2, 1, "BattleA_E2");
+
+            // 1) Cast 一阳指 with battleAProvider:
+            // Even though bystanderEnemyNearCaster is at 1.5m (right in front of extCaster!) and bystanderEnemyNearHit is 1.0m from extEnemy1,
+            // 一阳指 MUST lock extEnemy1 (4.0m), fly past bystanderEnemyNearCaster without colliding with it, hit extEnemy1,
+            // and bounce to extEnemy2 (3.0m) while completely ignoring bystanderEnemyNearHit (1.0m)!
+            var yyzExtEmitter = CreateEmitter(yiyangzhi);
+            yyzExtEmitter.SetDynamicValue("skill.level", 1);
+            var yyzExtTargets = SkillCastTargets.ResolveFromProvider(yiyangzhi, extCaster.mData, battleAProvider);
+            Check(yyzExtTargets.Primary == extEnemy1.mData && Mathf.Abs(yyzExtTargets.PrimaryDistance - 4f) < 0.05f &&
+                  yyzExtTargets.ExternalTargetCount == 4,
+                "传入外部接口时，一阳指起手选目标必须忽略场景中更近的局外敌人而锁定外部范围内的 ExtEnemy1");
+            Check(yyzExtEmitter.TryCastSkill(yyzExtTargets), "使用外部目标提供接口释放一阳指");
+            yield return WaitUntilReady(() =>
+                extEnemy1.GetAttributeFloat("chp") < 9999f &&
+                extEnemy2.GetAttributeFloat("chp") < 9999f,
+                "外部目标接口下，一阳指命中 ExtEnemy1 后必须在外部范围内弹射命中 ExtEnemy2");
+            Check(Mathf.Abs(bystanderEnemyNearCaster.GetAttributeFloat("chp") - 10000f) < 0.05f &&
+                  Mathf.Abs(bystanderEnemyNearHit.GetAttributeFloat("chp") - 10000f) < 0.05f,
+                "局外更近敌人不得被一阳指碰撞拦截或弹射选中");
+
+            // 2) Same-faction heal & All-entities count with battleAProvider:
+            // supportOtherAllies (SceneAlliesExcludeSelf) MUST heal ONLY extAlly (+35 -> 155) and ignore bystanderInjuredAlly (stays 10)!
+            supportOtherAlliesEmitter.ExternalTargetProvider = battleAProvider;
+            Check(supportOtherAlliesEmitter.TryCastSkill(extCaster.mData, (Entity)null), "使用 ExternalTargetProvider 施放同阵营支援");
+            yield return WaitUntilReady(() => Mathf.Abs(extAlly.GetAttributeFloat("chp") - 155f) < 0.05f,
+                "外部目标接口下，本方其他友方技能应仅治疗外部范围内的 ExtAlly");
+            Check(Mathf.Abs(bystanderInjuredAlly.GetAttributeFloat("chp") - 10f) < 0.05f,
+                "外部目标接口下，局外残血友方不得被选中");
+            supportOtherAlliesEmitter.ExternalTargetProvider = null;
+
+            // countAllEntities (SceneAllEntities) with battleAProvider: counts ONLY the 4 units in battleAProvider (+40 HP), NOT all 7+ scene actors!
+            extCaster.mData.SetAttributeValue("chp", 100f);
+            Check(countAllEmitter.TryCastSkillFromProvider(extCaster.mData, battleAProvider), "使用外部目标接口施放全部实体统计技能");
+            yield return WaitUntilReady(() => Mathf.Abs(extCaster.GetAttributeFloat("chp") - 140f) < 0.05f,
+                $"外部目标接口下，全部目标统计应只统计接口内的 4 人 (+40 -> 140，实际 {extCaster.GetAttributeFloat("chp")})");
+
+            // 3) Fallback check: when NO external provider is passed (null), casting from extCaster falls back to scene and picks bystanderEnemyNearCaster (1.5m)!
+            var fallbackSceneTargets = SkillCastTargets.ResolveFromProvider(yiyangzhi, extCaster.mData, null);
+            Check(!fallbackSceneTargets.HasExternalTargets && fallbackSceneTargets.Primary == bystanderEnemyNearCaster.mData,
+                "未传入外部目标接口时，必须自动回退使用当前场景选出最近的 1.5 米敌人");
+
+            // 4) Passive & HitReaction & Buff inheriting external targets:
+            ulong extPassiveSlot = PassiveSkillRunner.Equip(extCaster.mData.RuntimeId, passiveGradedGraph, 1);
+            PassiveSkillRunner.SetExternalTargets(extCaster.mData.RuntimeId, battleAProvider);
+            try
+            {
+                extEnemy1.mData.SetAttributeValue("chp", 10000f);
+                extEnemy2.mData.SetAttributeValue("chp", 10000f);
+                bystanderEnemyNearHit.mData.SetAttributeValue("chp", 10000f);
+                CombatPassiveEventBus.NotifyCustomEvent(extCaster.mData, "graded-passive-event", 0f, extEnemy1.mData, false);
+                yield return WaitUntilReady(() => Mathf.Abs(extEnemy2.GetAttributeFloat("chp") - 9960f) < 0.1f,
+                    "绑定外部目标接口的被动技能应命中外部范围内的 ExtEnemy2 (-40)");
+                Check(Mathf.Abs(bystanderEnemyNearHit.GetAttributeFloat("chp") - 10000f) < 0.05f,
+                    "绑定外部目标接口的被动技能必须忽略局外 1 米处的敌人");
+            }
+            finally
+            {
+                PassiveSkillRunner.ClearEquipped(extCaster.mData.RuntimeId);
+            }
+
+            extEnemy2.mData.SetAttributeValue("chp", 10000f);
+            bystanderEnemyNearHit.mData.SetAttributeValue("chp", 10000f);
+            var extHitCtx = new HitReactionContext
+            {
+                VictimRuntimeId = extCaster.mData.RuntimeId,
+                AttackerRuntimeId = extEnemy1.mData.RuntimeId,
+                ExternalTargets = battleAProvider,
+                HitDirection = -extCaster.transform.forward,
+                HitPoint = extCaster.transform.position,
+                DamageAmount = 5f,
+                CombatEventSeed = 77,
+                HitSegment = 1,
+                SourceCastVersion = 88
+            };
+            Check(HitReactionRunner.TryStart(reactionGradedGraph, extHitCtx, out ulong extReactionRun) && extReactionRun != 0,
+                "启动带外部目标接口的受击图");
+            yield return WaitUntilReady(() => Mathf.Abs(extEnemy2.GetAttributeFloat("chp") - 9965f) < 0.1f,
+                "带外部目标接口的受击图应反击外部范围内的 ExtEnemy2 (-35)");
+            Check(Mathf.Abs(bystanderEnemyNearHit.GetAttributeFloat("chp") - 10000f) < 0.05f,
+                "带外部目标接口的受击图必须忽略局外 1 米处的敌人");
+            HitReactionRunner.Cancel(extCaster.mData.RuntimeId, extReactionRun);
+
+            Object.DestroyImmediate(yyzExtEmitter.gameObject);
+            Object.DestroyImmediate(yyzEmitter1.gameObject);
+            Object.DestroyImmediate(yyzEmitter2.gameObject);
+            Object.DestroyImmediate(castDistEmitter.gameObject);
+            Object.DestroyImmediate(gradedSplashEmitter.gameObject);
+            Object.DestroyImmediate(unlimitedCountEmitter.gameObject);
 
             Object.DestroyImmediate(healIncludeSelfEmitter.gameObject);
             Object.DestroyImmediate(supportOtherAlliesEmitter.gameObject);

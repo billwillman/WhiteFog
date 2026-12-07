@@ -1494,7 +1494,7 @@ namespace SoftKitty.Tests
             const string yanghuoUid = "zszs.yanghuo";
             var yiyangzhi = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(skillPath);
             var yanghuoDef = GameManager.GetOverTimeEffect(yanghuoUid);
-            Check(yiyangzhi && yiyangzhi.castTargetLimit == 2 && yiyangzhi.sourceId == 25010, "一阳指 asset metadata");
+            Check(yiyangzhi && yiyangzhi.castTargetLimit == 1 && yiyangzhi.sourceId == 25010, "一阳指 asset metadata");
             Check(yanghuoDef != null && yanghuoDef.UsesIndependentLayers && yanghuoDef.durationVariableUid == "duration",
                 "阳火 independent layer config");
 
@@ -1537,21 +1537,29 @@ namespace SoftKitty.Tests
             try
             {
                 // Cast 1: Lv.1 (25010, ratio=4.5, flat=0 -> 10*4.5 - 1 = 44; Tier 101: burnRatio=1.2, attackRatio=0.90, duration=2s)
-                cast1 = CastYiyangzhi(caster1, 1, foeA, foeB.mData);
+                // Cast entry locks 1 primary target (foeA); on 1st hit, target-centered 5m rule bounces to foeB (2.66m away).
+                var resolvedCast1 = SkillCastTargets.Resolve(yiyangzhi, caster1.mData, foeA.mData, new[] { foeB.mData });
+                Check(resolvedCast1.Ordered.Count == 1 && resolvedCast1.Primary == foeA.mData && resolvedCast1.PrimaryDistance > 0f,
+                    "一阳指 cast entry selects exactly 1 target and records PrimaryDistance");
+                cast1 = CastYiyangzhi(caster1, 1, foeA);
                 yield return Wait(() =>
                     foeA.mData.GetOverTimeEffect(yanghuoUid) != null &&
                     foeB.mData.GetOverTimeEffect(yanghuoUid) != null,
-                    "一阳指 Lv.1 continuous projectile hits both foeA and foeB");
+                    "一阳指 Lv.1 continuous projectile hits foeA and bounces within 5m to foeB");
 
                 var stateA = foeA.mData.GetOverTimeEffect(yanghuoUid);
                 var stateB = foeB.mData.GetOverTimeEffect(yanghuoUid);
-                Check(enemy.mData.GetOverTimeEffect(yanghuoUid) == null, "3rd scene enemy excluded by castTargetLimit=2");
+                Check(enemy.mData.GetOverTimeEffect(yanghuoUid) == null, "3rd scene enemy beyond 5m / 1-bounce cap excluded");
                 Check(Near(foeA.mData.GetAttributeFloat("chp"), 99956f) && Near(foeB.mData.GetAttributeFloat("chp"), 99956f),
                     $"一阳指 Lv.1 dual-target direct damage (A={foeA.mData.GetAttributeFloat("chp")}, B={foeB.mData.GetAttributeFloat("chp")})");
                 Check(stateA.IndependentLayerCount == 1 && stateB.IndependentLayerCount == 1 && Near(stateA.timer, 2f),
                     "一阳指 Lv.1 applies 2s Tier-101 阳火 to both targets");
                 Check(Near(foeA.mData.GetAttributeFloat("atk"), 90f) && Near(foeB.mData.GetAttributeFloat("atk"), 90f),
                     "Tier-101 阳火 reduces target atk by 10%");
+
+                // Move foeB beyond 5m from foeA (7.33m) -> Cast 2 hits foeA ONLY and does NOT bounce to foeB!
+                foeB.SetPosition(new Vector3(1.2f, 0f, 61f), false);
+                Physics.SyncTransforms();
 
                 // Cast 2: Lv.26 (25015, ratio=5.625, flat=40000 -> 20*5.625 + 40000 - 1 = 40111.5; Tier 120: burnRatio=1.5, attackRatio=0.85, duration=3s)
                 cast2 = CastYiyangzhi(caster2, 26, foeA);

@@ -187,18 +187,20 @@ namespace SoftKitty
             private readonly bool enemiesOnly;
             private readonly Predicate<Entity> accepts;
             private readonly string enemyTag;
+            private readonly SkillExternalTargetScope externalTargets;
 
-            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<ulong> visited = null, bool enemiesOnly = false, Predicate<Entity> accepts = null)
-                : this(shot, new ProjectileSource(source), new SkillEntityHandle(aimActor), physics, visited, enemiesOnly, accepts) { }
+            internal HitQuery(SkillProjectile shot, Entity source, EntityComponent aimActor, PhysicsScene physics, HashSet<ulong> visited = null, bool enemiesOnly = false, Predicate<Entity> accepts = null, SkillExternalTargetScope externalTargets = null)
+                : this(shot, new ProjectileSource(source), new SkillEntityHandle(aimActor), physics, visited, enemiesOnly, accepts, externalTargets) { }
 
             internal HitQuery(SkillProjectile shot, ProjectileSource source, SkillEntityHandle aimed, PhysicsScene physics,
-                HashSet<ulong> visited, bool enemiesOnly = false, Predicate<Entity> accepts = null)
+                HashSet<ulong> visited, bool enemiesOnly = false, Predicate<Entity> accepts = null, SkillExternalTargetScope externalTargets = null)
             {
                 this.physics = physics;
                 this.visited = visited;
                 this.accepts = accepts;
                 this.source = source;
                 this.aimed = aimed;
+                this.externalTargets = externalTargets;
                 this.enemiesOnly = enemiesOnly || (shot != null && (shot.IsDirectional || shot.pierce) && shot.hitRecipients == HitRecipients.DesignatedTarget);
                 enemyTag = source.EnemyTagAtLaunch;
                 designated = !this.enemiesOnly && (shot == null || shot.hitRecipients == HitRecipients.DesignatedTarget);
@@ -214,7 +216,8 @@ namespace SoftKitty
                 var actor = receiver.Entity;
                 if (!actor || (designated && !aimed.Matches(actor))) return null;
                 var entity = actor.mData;
-                if (entity == null || (visited != null && visited.Contains(entity.RuntimeId)) || (accepts != null && !accepts(entity))) return null;
+                if (entity == null || (externalTargets != null && !externalTargets.ContainsId(entity.RuntimeId)) ||
+                    (visited != null && visited.Contains(entity.RuntimeId)) || (accepts != null && !accepts(entity))) return null;
                 if (!designated && (entity.RuntimeId == source.CasterId || enemiesOnly && (enemyTag == null || !entity.hasMatchingTag(enemyTag)))) return null;
                 bool legacyFilteredContact = !designated && !enemiesOnly;
                 if (projectile != null && (legacyFilteredContact || projectile.hitTagMode != TagMatch.Legacy) &&
@@ -223,12 +226,14 @@ namespace SoftKitty
             }
         }
 
-        internal static bool IsLive(EntityComponent actor)
+        internal static bool IsLive(Entity entity)
         {
-            if (!actor || !actor.isActiveAndEnabled || !actor.AvailableForInteraction) return false;
-            var entity = actor.mData;
+            if (entity == null || !entity.AvailableForInteraction) return false;
             return !entity.Attributes.Exists(attribute => attribute.uid == "chp") || entity.GetAttributeFloat("chp") > 0;
         }
+
+        internal static bool IsLive(EntityComponent actor) =>
+            actor && actor.isActiveAndEnabled && IsLive(actor.mData);
 
         internal static bool OverlapsTarget(EntityComponent target, Vector3 center, Quaternion facing, Vector3 size, int layers)
         {
