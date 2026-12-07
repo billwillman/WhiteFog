@@ -468,6 +468,78 @@ MonoBehaviour:
     - kungfu.active
     - quality.gold
     - school.xiaoyao
+  - graph: {fileID: 11400000, guid: c9dbfc7d2577cda41be4eafb5f32b175, type: 2}
+    sourceId: 200130
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: a676de74e1267c447ad4a7d0e0994a50, type: 2}
+    sourceId: 200131
+    baseSeconds: 10
+    tags: []
+  - graph: {fileID: 11400000, guid: af7fa49a73253994fa1603c5dc3d6c95, type: 2}
+    sourceId: 203010
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: 75942cb19a94c914ca04333e4c65bd58, type: 2}
+    sourceId: 203020
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: 50a3505cd9df97043a175bff5f212dc0, type: 2}
+    sourceId: 203100
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: 81a036eb9431aa249b1f2f12be1c9beb, type: 2}
+    sourceId: 203140
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: ca7106a567c345d41b2ecce6442cd4aa, type: 2}
+    sourceId: 203150
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: 8fe56bf29251a674c931465d9c45626f, type: 2}
+    sourceId: 203201
+    baseSeconds: 10
+    tags: []
+  - graph: {fileID: 11400000, guid: 2d10c33b385a66a43a7ae33b03db2085, type: 2}
+    sourceId: 204050
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: 5afc11c0b8d6ef443909f50f952e487d, type: 2}
+    sourceId: 204060
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: 480e8ec800f92ad4c9e4fc5df78565b0, type: 2}
+    sourceId: 205050
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: b50f3fda4689e954cb9e0d44a47f99ff, type: 2}
+    sourceId: 206160
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: 644ad07b4b84d894ead09482980bc919, type: 2}
+    sourceId: 206161
+    baseSeconds: 10
+    tags: []
+  - graph: {fileID: 11400000, guid: 7afbe7166c4d91f4aaa18e887e63daff, type: 2}
+    sourceId: 206162
+    baseSeconds: 20
+    tags: []
+  - graph: {fileID: 11400000, guid: c14e3af3f7e191847a54d028f29a2256, type: 2}
+    sourceId: 206163
+    baseSeconds: 30
+    tags: []
+  - graph: {fileID: 11400000, guid: da7d58900948e2343a6880c95da61cab, type: 2}
+    sourceId: 206164
+    baseSeconds: 30
+    tags: []
+  - graph: {fileID: 11400000, guid: 8e85ebc8e6019c84abf131c38bd6e130, type: 2}
+    sourceId: 208080
+    baseSeconds: 1
+    tags: []
+  - graph: {fileID: 11400000, guid: ddc81265909ef454681211dc0d9bef81, type: 2}
+    sourceId: 208110
+    baseSeconds: 1
+    tags: []
   eventRules:
   - emitterGraph: {fileID: 0}
     emitterSourceId: 24120

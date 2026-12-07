@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fead20ef971451f9156121c8580af59, type: 3}
+  m_Name: "\u86C7-\u666E\u653B-\u6295\u5C04\u7269"
+  m_EditorClassIdentifier: 
+  settings:
+    launchDirection: 0
+    maxDistance: 10
+    orbitRadius: 2
+    orbitAngularSpeed: 360
+    orbitStartAngle: 0
+    orbitSpeedVariableUid: 
+    launchOffsetSpace: 0
+    launchOffsetPivot: {x: 0, y: 0, z: 0}
+    launchOffsetRotation: {x: 0, y: 0, z: 0}
+    launchAngles: {x: 0, y: 0, z: 0}
+    trajectoryRoll: 0
+    inheritSocketRoll: 0
+    pathFacing: 0
+    visualRotation: {x: 0, y: 0, z: 0}
+    syncVisualWithTrajectoryRoll: 0
+    orbitPlaneAngles: {x: 0, y: 0, z: 0}
+    pierce: 0
+    repeatHits: 0
+    maxHitActors: 1
+    hitsPerActor: 1
+    repeatInterval: 0.5
+    trajectory: 0
+    progressMode: 0
+    flightSeconds: 0.5
+    sineAmplitude: {x: 0, y: 1, z: 0}
+    sineHalfWaves: 1
+    pathPoints: []
+    hitRecipients: 0
+    hitTags: []
+    hitTagMode: 0
+    hitRelation: 0
+    hitTagConditions: []
+    prefabBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/she/vfx_she_trail01.prefab"
+      guid: 8b53090c2ea228a44be7a86178e2a3fc
+    trailBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/she/vfx_she_trail02.prefab"
+      guid: d732a69cf66994447a4ca4e48ebfdf77
+    impactBinding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/she/vfx_she_hit.prefab"
+      guid: 265adeca8d3196b47ab07e7c3066a7a3
+    launchBone: root
+    targetBone: vfx_p_hit
+    launchOffset: {x: 0, y: 0.5, z: 1}
+    impactOffset: {x: 0, y: 0, z: 0}
+    path: 0
+    speed: 10
+    acceleration: 10
+    trailSeconds: 0
+    impactScale: 1
+    impactDuration: 0.6
+    projectileScale: 1
+    trackingTimeout: 10
+    hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
+    hitBoxOffset: {x: 0, y: 0, z: 0}
+    hitLayers:
+      serializedVersion: 2
+      m_Bits: 4294967295
+    hitBoxStart: 0
+    hitBoxSeconds: 0

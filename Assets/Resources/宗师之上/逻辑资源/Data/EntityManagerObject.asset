@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff6002efa7c07d34184f04325fbac21d, type: 3}
   m_Name: EntityManagerObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.EntityManagerObject
-  Hash: e9744233340704b68a42261e68c53979
+  Hash: 85f616185807861994d5cf519d6e8fed
   EntityData:
     EntityList:
     - uid: player
@@ -3199,7 +3199,7 @@ MonoBehaviour:
       CustomFloat:
       - 0
       CustomInt: 00000000000000000000000000000000
-      CustomBool:
+      CustomBool: 
       CustomString: []
       CustomIntList: []
       CustomIdIntList: []
@@ -3489,7 +3489,7 @@ MonoBehaviour:
       CustomFloat:
       - 0
       CustomInt: 00000000000000000000000000000000
-      CustomBool:
+      CustomBool: 
       CustomString: []
       CustomIntList: []
       CustomIdIntList: []
@@ -3779,7 +3779,7 @@ MonoBehaviour:
       CustomFloat:
       - 0
       CustomInt: 00000000000000000000000000000000
-      CustomBool:
+      CustomBool: 
       CustomString: []
       CustomIntList: []
       CustomIdIntList: []
@@ -4069,7 +4069,4067 @@ MonoBehaviour:
       CustomFloat:
       - 0
       CustomInt: 00000000000000000000000000000000
-      CustomBool:
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: XianDubiMuxia
+      Attributes:
+      - uid: name
+        stringValue: "\u4ED9\xB7\u72EC\u81C2\u6728\u4FA0"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: ffffffffffffffffffffffffffffffff
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: HighJinlianYutu
+      Attributes:
+      - uid: name
+        stringValue: "\u9AD8\u9636\u91D1\u83B2\u7389\u5154"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: Coyote
+      Attributes:
+      - uid: name
+        stringValue: "\u90CA\u72FC"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: CoyoteElite
+      Attributes:
+      - uid: name
+        stringValue: "\u90CA\u72FC\u7CBE\u82F1"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: WildBoar
+      Attributes:
+      - uid: name
+        stringValue: "\u91CE\u732A"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: BoarShaman
+      Attributes:
+      - uid: name
+        stringValue: "\u91CE\u732A\u796D\u53F8"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: Snake
+      Attributes:
+      - uid: name
+        stringValue: "\u86C7"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: SeaTurtle
+      Attributes:
+      - uid: name
+        stringValue: "\u6D77\u9F9F"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: SpiritTurtle
+      Attributes:
+      - uid: name
+        stringValue: "\u7075\u9F9F"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: Frog
+      Attributes:
+      - uid: name
+        stringValue: "\u9752\u86D9"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: Toad
+      Attributes:
+      - uid: name
+        stringValue: "\u86E4\u87C6"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: Bat
+      Attributes:
+      - uid: name
+        stringValue: "\u8759\u8760"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: Monkey
+      Attributes:
+      - uid: name
+        stringValue: "\u7334\u5B50"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
+      CustomString: []
+      CustomIntList: []
+      CustomIdIntList: []
+      CustomIdFloatList: []
+      Modules: []
+    - uid: ScorpionMinion
+      Attributes:
+      - uid: name
+        stringValue: "\u874E\u5B50\u5C0F\u602A"
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: lvl
+        stringValue: 1
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: atk
+        stringValue: 10
+        floatValue: 20
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: def
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: resist
+        stringValue: 5
+        floatValue: 1
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: sp
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: agi
+        stringValue: 10
+        floatValue: 2
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: crit
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: luck
+        stringValue: 5
+        floatValue: 5
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: steal
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stunrate
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: mxp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: xp
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chp
+        stringValue: 100
+        floatValue: 80
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: shield
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: reflect
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: dmgrange
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: kockback
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: death
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: speed
+        stringValue: 100
+        floatValue: 100
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: invincible
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: stun
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: chaos
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: forzen
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: hyperarmor
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      - uid: block
+        stringValue: 0
+        floatValue: 0
+        locked: 0
+        randomChange: 100
+        isFixed: 1
+        minValue: 0
+        maxValue: 0
+        mAttributeSetting:
+          rid: -2
+      AttributesUpgradeLevel: 0
+      Position: {x: 0, y: 0, z: 0}
+      Forward: {x: 0, y: 0, z: 1}
+      Scale: {x: 1, y: 1, z: 1}
+      Tags:
+      - hostile
+      - character
+      AvailableForInteraction: 1
+      MultipleInstances: 1
+      CustomFloat:
+      - 0
+      CustomInt: 00000000000000000000000000000000
+      CustomBool: 
       CustomString: []
       CustomIntList: []
       CustomIdIntList: []
@@ -4106,6 +8166,34 @@ MonoBehaviour:
       key: GoldenJadeRabbit
     - id: 13
       key: BoarKingBoss
+    - id: 14
+      key: XianDubiMuxia
+    - id: 15
+      key: HighJinlianYutu
+    - id: 16
+      key: Coyote
+    - id: 17
+      key: CoyoteElite
+    - id: 18
+      key: WildBoar
+    - id: 19
+      key: BoarShaman
+    - id: 20
+      key: Snake
+    - id: 21
+      key: SeaTurtle
+    - id: 22
+      key: SpiritTurtle
+    - id: 23
+      key: Frog
+    - id: 24
+      key: Toad
+    - id: 25
+      key: Bat
+    - id: 26
+      key: Monkey
+    - id: 27
+      key: ScorpionMinion
     uiFold: 0
   CustomDataSetting:
   - uid: hit_dot

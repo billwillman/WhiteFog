@@ -775,6 +775,8 @@ namespace WhiteFog.Tests
                         ? Mathf.Max(0f, action.KeepTime)
                         : 0f;
                 float actionEnd = Mathf.Max(0f, action.WaitTime) + extra;
+                if (action.ClassName == "AreaWarning")
+                    actionEnd = Mathf.Max(actionEnd, Mathf.Max(0f, action.WaitTime) + AreaWarningAction.DurationFor(action));
                 if (actionEnd > maxActionSpan)
                     maxActionSpan = actionEnd;
 
@@ -795,7 +797,7 @@ namespace WhiteFog.Tests
             }
 
             float flightAllowance = hasProjectile ? 0.95f : 0.65f;
-            return Mathf.Clamp(Mathf.Max(maxActionSpan + flightAllowance, maxClipEnd + 0.25f), 1.4f, 4.9f);
+            return Mathf.Clamp(Mathf.Max(maxActionSpan + flightAllowance, maxClipEnd + 0.25f), 1.4f, 11.5f);
         }
 
         private static bool HasRootAnimationClipMotion(GraphObject skill)

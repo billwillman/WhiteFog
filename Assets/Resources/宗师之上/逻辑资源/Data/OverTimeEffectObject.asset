@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85580513fbe664641962ea038e27d0dd, type: 3}
   m_Name: OverTimeEffectObject
   m_EditorClassIdentifier: Assembly-CSharp::SoftKitty.OverTimeEffectObj
-  Hash: 38f7c70451d2bc8b0f907c0c73d07aae
+  Hash: d8b2d50d988895533fee3d15189f46a1
   overTimeEffects:
   - uid: burn
     name: Burn
@@ -1892,6 +1892,96 @@ MonoBehaviour:
       value: {fileID: 0}
       fold: 0
     fold: 0
+  - uid: zszs.jiaolang.atkup
+    name: "\u90CA\u72FC\u6218\u568E"
+    chineseDescription: "\u653B\u51FB\u63D0\u534720%\uFF0C\u6301\u7EED5\u79D2"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/gongji_up.png"
+    category: Buff
+    tags:
+    - Buff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 5
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 0}
+    DynamicVariables:
+    - uid: duration
+      value: 5
+    - uid: atkMultiplier
+      value: 1.2
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 5
+    - uid: atkMultiplier
+      type: 0
+      defaultValue: 1.2
+    attributeModifiers:
+    - attributeUid: atk
+      operation: 1
+      readVariable: 1
+      variableUid: atkMultiplier
+      constantValue: 1.2
+    mCustomField:
+    - key: vfx
+      loadMethod: 2
+      loadPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u7279\u6548/Mon_jiaolang_001/eff_mon_jiaolang_001_skill01_buff.prefab"
+      assetGuid: b2978aa544e255d4da3df0e68144f298
+      value: {fileID: 0}
+      fold: 0
+    fold: 0
+  - uid: zszs.xiandubi.vuln
+    name: "\u7384\u5143\u6613\u4F24"
+    chineseDescription: "\u53D7\u5230\u7684\u4F24\u5BB3\u589E\u52A050%"
+    iconPath: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u56FE\u6807/fangyu_down.png"
+    category: Debuff
+    tags:
+    - Debuff
+    directRefIcon: {fileID: 0}
+    iconLoadMethod: 2
+    permanent: 0
+    duration: 10
+    durationVariableUid: duration
+    interruptCastOnEnter: 0
+    layered: 0
+    stackingMode: 0
+    maxLayer: 1
+    canBeExtended: 0
+    canBeRefreshed: 1
+    canBeDispelled: 1
+    backGroundColor: {r: 0, g: 0, b: 0, a: 0}
+    frameColor: {r: 0, g: 0, b: 0, a: 0}
+    DesignGraph: {fileID: 0}
+    DynamicVariables:
+    - uid: duration
+      value: 10
+    - uid: vulnPercent
+      value: 50
+    - uid: vulnPct
+      value: 0.5
+    DeclaredVariables:
+    - uid: duration
+      type: 0
+      defaultValue: 10
+    - uid: vulnPercent
+      type: 0
+      defaultValue: 50
+    - uid: vulnPct
+      type: 0
+      defaultValue: 0.5
+    attributeModifiers: []
+    mCustomField: []
+    fold: 0
   OverTimeEffectInterval: 1
   SearchText: 
   SearchType: 0
@@ -1984,4 +2074,8 @@ MonoBehaviour:
       key: zszs.wushuai.slow
     - id: 42
       key: zszs.handu
+    - id: 43
+      key: zszs.jiaolang.atkup
+    - id: 44
+      key: zszs.xiandubi.vuln
     uiFold: 0
