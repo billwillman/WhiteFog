@@ -117,6 +117,169 @@ namespace SoftKitty
             EditorUtility.SetDirty(skill);
         }
 
+        [MenuItem("Tools/技能工作台/一键修复全部技能烘焙问题")]
+        public static void FixAllSkillBakeIssues()
+        {
+            int scanned = 0, healthyNodes = 0, repairedSkills = 0, repairedNodes = 0, unresolvedCount = 0;
+            bool cancelled = false;
+            int total = 0;
+            var unresolvedSamples = new List<string>();
+            try
+            {
+                if (!Application.isBatchMode && EditorUtility.DisplayCancelableProgressBar("一键修复技能烘焙问题", "正在同步动画与 Prefab 引用…", 0f))
+                {
+                    cancelled = true;
+                }
+                else
+                {
+                    SkillAnimationClipField.SyncAllBindings(saveImmediately: false);
+                    SkillPrefabField.SyncAllBindings(saveImmediately: false);
+                    var paths = GameSkillPaths.FindSkills("t:GraphObject")
+                        .Union(AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets/Resources" }))
+                        .Select(AssetDatabase.GUIDToAssetPath)
+                        .Where(p => !string.IsNullOrEmpty(p))
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(p => p, StringComparer.Ordinal)
+                        .ToArray();
+                    total = paths.Length;
+
+                    for (int i = 0; i < paths.Length; i++)
+                    {
+                        string path = paths[i];
+                        if (!Application.isBatchMode && EditorUtility.DisplayCancelableProgressBar(
+                            "一键修复技能烘焙问题",
+                            $"正在检测 ({i + 1}/{paths.Length})：{System.IO.Path.GetFileNameWithoutExtension(path)}",
+                            (float)(i + 1) / Mathf.Max(1, paths.Length)))
+                        {
+                            cancelled = true;
+                            break;
+                        }
+
+                        var skill = AssetDatabase.LoadAssetAtPath<GraphObject>(path);
+                        if (skill == null || skill.RootSet == null) continue;
+                        scanned++;
+                        bool changed = false;
+
+                        if (!SkillPassiveField.IsActiveSkill(skill))
+                        {
+                            foreach (var node in skill.RootSet.Actions)
+                            {
+                                if (node?.socketBake == null || !node.socketBake.enabled) continue;
+                                node.socketBake.enabled = false;
+                                node.socketBake.tracks = Array.Empty<SkillSocketBake.Track>();
+                                node.socketBake.sourceHash = null;
+                                changed = true;
+                                repairedNodes++;
+                                Debug.Log($"SKILL_BAKE_FIX CLEAN_NON_ACTIVE {skill.name} · {node.Uid} ({node.ClassName})", skill);
+                            }
+                            if (changed)
+                            {
+                                skill.InvalidateCompiledGraph();
+                                EditorUtility.SetDirty(skill);
+                                repairedSkills++;
+                            }
+                            continue;
+                        }
+
+                        var rows = TimelineRows(skill.RootSet).ToArray();
+                        foreach (var node in skill.RootSet.Actions.Where(UsesSocket))
+                        {
+                            bool connected = rows.Any(r => r.action == node && r.start != null);
+                            var bake = node.socketBake;
+                            if (bake != null && bake.enabled)
+                            {
+                                try
+                                {
+                                    string stamp = SocketStamp(skill, node);
+                                    if (bake.tracks != null && bake.tracks.Length > 0 && bake.sourceHash == stamp)
+                                    {
+                                        healthyNodes++;
+                                        continue;
+                                    }
+                                    RefreshSocket(skill, node, force: true);
+                                    changed = true;
+                                    repairedNodes++;
+                                    Debug.Log($"SKILL_BAKE_FIX REBAKED {skill.name} · {node.Uid} ({node.ClassName}) tracks={node.socketBake.tracks.Length}", skill);
+                                }
+                                catch (InvalidOperationException e)
+                                {
+                                    if (!connected || LaunchWithoutMotion(skill, node))
+                                    {
+                                        bake.enabled = false;
+                                        bake.tracks = Array.Empty<SkillSocketBake.Track>();
+                                        bake.sourceHash = null;
+                                        changed = true;
+                                        repairedNodes++;
+                                        Debug.Log($"SKILL_BAKE_FIX DISABLED {skill.name} · {node.Uid} ({node.ClassName}) · {e.Message}", skill);
+                                    }
+                                    else
+                                    {
+                                        if (bake.tracks?.Length > 0 || !string.IsNullOrEmpty(bake.sourceHash))
+                                        {
+                                            bake.tracks = Array.Empty<SkillSocketBake.Track>();
+                                            bake.sourceHash = null;
+                                            changed = true;
+                                        }
+                                        unresolvedCount++;
+                                        string line = $"{skill.name} · {node.Uid}：{e.Message}";
+                                        if (unresolvedSamples.Count < 8) unresolvedSamples.Add(line);
+                                        Debug.LogWarning($"SKILL_BAKE_FIX UNRESOLVED {line}", skill);
+                                    }
+                                }
+                            }
+                            else if (bake == null && connected && MotionEntity(skill, node) == EntityType.Dealer && !LaunchWithoutMotion(skill, node))
+                            {
+                                try
+                                {
+                                    RefreshSocket(skill, node, force: true);
+                                    changed = true;
+                                    repairedNodes++;
+                                    Debug.Log($"SKILL_BAKE_FIX BAKED_MISSING {skill.name} · {node.Uid} ({node.ClassName}) tracks={node.socketBake.tracks.Length}", skill);
+                                }
+                                catch (InvalidOperationException e)
+                                {
+                                    if (GameSkillPaths.UseAsyncPresentation)
+                                    {
+                                        unresolvedCount++;
+                                        string line = $"{skill.name} · {node.Uid}：{e.Message}";
+                                        if (unresolvedSamples.Count < 8) unresolvedSamples.Add(line);
+                                        Debug.LogWarning($"SKILL_BAKE_FIX UNRESOLVED {line}", skill);
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!changed) continue;
+                        skill.InvalidateCompiledGraph();
+                        EditorUtility.SetDirty(skill);
+                        repairedSkills++;
+                    }
+                }
+            }
+            finally
+            {
+                if (!Application.isBatchMode) EditorUtility.ClearProgressBar();
+            }
+
+            if (repairedSkills > 0) AssetDatabase.SaveAssets();
+            string header = cancelled
+                ? $"已手动取消（已扫描 {scanned}/{total} 个技能图）：\n"
+                : $"已扫描 {scanned} 个技能图：\n";
+            string summary = header +
+                             $"• 原本正常：{healthyNodes} 个挂点节点（未改动）\n" +
+                             $"• 自动修复：{repairedSkills} 个技能 / {repairedNodes} 个节点\n" +
+                             $"• 仍需人工检查：{unresolvedCount} 个节点";
+            if (unresolvedSamples.Count > 0)
+            {
+                summary += "\n\n待处理示例（完整列表见 Console）：\n" + string.Join("\n", unresolvedSamples);
+                if (unresolvedCount > unresolvedSamples.Count)
+                    summary += $"\n……其余 {unresolvedCount - unresolvedSamples.Count} 项详见 Console。";
+            }
+            Debug.Log($"SKILL_BAKE_FIX cancelled={cancelled} scanned={scanned}/{total} healthyNodes={healthyNodes} repairedSkills={repairedSkills} repairedNodes={repairedNodes} unresolved={unresolvedCount}");
+            if (!Application.isBatchMode)
+                EditorUtility.DisplayDialog("一键修复全部技能烘焙问题", summary, "确定");
+        }
+
         [MenuItem("Tools/技能工作台/批量烘焙全部技能挂点")]
         public static void BakeAllProjectSkills()
         {
