@@ -191,6 +191,8 @@ public static class LocalBattleSkillExport
     private static string Compile(Package pkg, GraphObject asset)
     {
         if (asset is PassiveSkillGraph) throw new InvalidDataException(asset.name + " 是被动技能，无法作为 H5 主动技能导出。");
+        if (asset && asset.skillLevelTable)
+            throw new InvalidDataException(asset.name + " 绑定了 H5 战斗包尚未支持的技能公共等级表。");
         if (asset && (asset.castWithoutTarget || asset.RootSet.Actions.Any(a => a.ClassName == "BoneHitbox" ||
             ((SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a)) && SkillProjectile.DirectionalFor(a)))))
             throw new InvalidDataException(asset.name + " 使用了 H5 战斗包尚未支持的无目标施法、定向投射物或骨骼命中盒。");
@@ -211,11 +213,19 @@ public static class LocalBattleSkillExport
             if (x.Type == VariableType.Attribute) AttributeObject.RequireDefinition(x.AttributeKey, asset.name + " · " + x.Uid);
             var n = Add(graph, x, "Variable"); n.type = (int)x.Type; n.value = x.Constant;
             n.key = x.Type == VariableType.Attribute ? x.AttributeKey : x.VariableUid;
+            if (x.Type == VariableType.DynamicVariable &&
+                (x.VariableUid == SkillDynamicVariables.RemovedStatusLayersKey || x.VariableUid == SkillDynamicVariables.RemovedStatusCountKey))
+                throw new InvalidDataException("当前 H5 战斗包尚未支持状态移除结果变量 " + x.Uid + " · " + x.VariableUid);
+            if (x.Type == VariableType.BuffState) throw new InvalidDataException("当前 H5 战斗包尚未支持状态数值 " + x.Uid + " · " + x.BuffStateLabel);
             if (x.Type == VariableType.Random) throw new InvalidDataException("暂未导出随机变量 " + x.Uid);
         }
         foreach (var x in root.Maths) Add(graph, x, "Math").key = x.Type.ToString();
         foreach (var x in root.Triggers) Add(graph, x, "Trigger");
         foreach (var x in root.Handlers) {
+            if (x.ClassName == "OverTimeEffect" && x.IntValues.ElementAtOrDefault(3) != 0)
+                throw new InvalidDataException("当前 H5 战斗包尚未支持按状态标签判断条件 " + x.Uid);
+            if (x.ClassName == "OverTimeEffect" && x.IntValues.ElementAtOrDefault(4) != 0)
+                throw new InvalidDataException("当前 H5 战斗包尚未支持按状态种数判断条件 " + x.Uid);
             if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist" && x.ClassName != "CheckUnitTag" &&
                 x.ClassName != "Tag" && x.ClassName != "TagCompare" && x.ClassName != "OverTimeEffect") throw new InvalidDataException("未支持条件 " + x.ClassName);
             var n = Add(graph, x, x.ClassName == "OverTimeEffect" ? "StatusCondition" : x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
@@ -233,6 +243,11 @@ public static class LocalBattleSkillExport
             var n = Add(graph, x, SkillProjectile.IsLaunch(x) ? "Projectile" : x.ClassName);
             n.at = x.WaitTime; n.type = (int)x.Type; n.count = x.Count; n.interval = x.Interval; n.duration = x.KeepTime;
             n.ints = x.IntValues.ToArray(); n.strings = x.StringValues.ToArray();
+            if (x.ClassName == "OverTimeEffect" && ((x.buffByTag && n.ints.FirstOrDefault() != 0) ||
+                (x.ProducesStatusRemovalResult && x.outputPort.Any(port => port.uid.Count > 0)) ||
+                x.buffAddLayers > 1 || !string.IsNullOrEmpty(x.buffAddLayersVariableUid) ||
+                x.buffVariableOverrides?.Any(item => item != null && item.enabled && !string.IsNullOrEmpty(item.sourceVariableUid)) == true))
+                throw new InvalidDataException("当前 H5 战斗包尚未支持按标签移除、批量施加或按变量传入状态参数 " + x.Uid);
             if (n.op == "SelectTarget" || SkillPresentationTargets.UsesRule(x)) {
                 var rules = x.EffectiveSelection ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");
                 var query = ExportQuery(rules, rules.Limit);

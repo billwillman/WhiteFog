@@ -1010,7 +1010,30 @@ namespace SoftKitty
             PrepareCastSnapshot(null);
             if (UsesActiveCastTargetCount)
                 mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetCountKey, ResolveCastTargetCount(null));
+            PrepareCastLevelVariables();
             return TestTriggers(_hash);
+        }
+
+        private void PrepareCastLevelVariables()
+        {
+            if (mGraph == null || mGraph is PassiveSkillGraph or HitReactionGraph or SkillFormula ||
+                (impactHost && !derivedEntry)) return;
+
+            var variables = mRuntime.RootState.DynamicVariableDic;
+            int level = variables.TryGetValue("skill.level", out float rawLevel)
+                ? Mathf.Max(1, Mathf.RoundToInt(rawLevel)) : 1;
+            var table = mGraph.skillLevelTable;
+            if (table != null && table.rows != null)
+            {
+                foreach (var row in table.rows)
+                {
+                    if (row?.fields == null) continue;
+                    foreach (var field in row.fields)
+                        if (field != null && !string.IsNullOrWhiteSpace(field.key)) variables.Remove("level." + field.key);
+                }
+                if (table.rows.Exists(row => row != null && row.level == level)) table.Read(level, variables);
+            }
+            variables["skill.level"] = level;
         }
 
         private bool TestTriggers(int _hash)
@@ -1042,6 +1065,7 @@ namespace SoftKitty
                 mRuntime.RootState.SetDynamicVariableFloat(SkillDynamicVariables.CastTargetCountKey, ResolveCastTargetCount(targets));
             int _hash = currentRootInstance.GenerateInstanceHash();
             mRuntime.Hash = _hash;
+            PrepareCastLevelVariables();
             bool _triggered = TestTriggers(_hash);
             if (_triggered) RunCastActions(_hash, onSettled, replay, targets, trace);
 #if UNITY_EDITOR

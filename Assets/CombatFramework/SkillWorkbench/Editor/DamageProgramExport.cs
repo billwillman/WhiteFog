@@ -298,6 +298,7 @@ namespace SoftKitty
                     var v = term.node as VariableClass;
                     string label = v == null ? GraphEditorText.Localize(((MathClass)term.node).Type.ToString())
                         : v.Type == VariableType.Attribute ? GraphEditorText.Localize(term.owner.Type.ToString()) + "." + v.AttributeKey
+                        : v.Type == VariableType.BuffState ? v.BuffStateLabel
                         : v.Type == VariableType.DynamicVariable ? v.VariableUid
                         : v.Type == VariableType.Random ? $"随机({v.Constant:G7}, {v.Max:G7})" : v.Constant.ToString("G7");
                     bool first = shown.Add(term);

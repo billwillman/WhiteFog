@@ -83,12 +83,27 @@ namespace SoftKitty
         Lerp
     }
 
+    public enum BuffValueScope
+    {
+        ByUid = 0,
+        ByTag = 1
+    }
+
+    public enum BuffValueMetric
+    {
+        TotalLayers = 0,
+        EffectCount = 1,
+        RemainingTicks = 2,
+        RemainingVariableTicks = 3
+    }
+
     public enum VariableType
     {
         Constant,
         Attribute,
         DynamicVariable,
-        Random
+        Random,
+        BuffState
     }
 
     public enum EntityType

@@ -939,12 +939,13 @@ namespace SoftKitty
             => AddOverTimeEffect(_id, _dealer, null, overrides, runtimeVariables);
 
         internal OverTimeEffectData AddOverTimeEffect(int _id, Entity _dealer, SkillAttributeSnapshot snapshot,
-            IReadOnlyList<SkillDynamicVariableOverride> overrides = null, IDictionary<string, float> runtimeVariables = null)
+            IReadOnlyList<SkillDynamicVariableOverride> overrides = null, IDictionary<string, float> runtimeVariables = null,
+            IDictionary<string, float> contextVariables = null)
         {
             var setting = GameManager.GetOverTimeEffect(_id);
             if (setting == null) return null;
             var vars = SkillDynamicVariables.BuildEffectiveMap(setting.DynamicVariables, setting.DeclaredVariables,
-                overrides, runtimeVariables, isPassive: false);
+                overrides, runtimeVariables, isPassive: false, contextVariables: contextVariables);
             float duration = ResolveBuffDuration(setting, vars);
             bool added = !mOverTimeEffect.TryGetValue(_id, out var effect);
             if (snapshot == null && _dealer != null && (added || !setting.layered || setting.UsesIndependentLayers))
@@ -1244,6 +1245,121 @@ namespace SoftKitty
                 if (effect.layer == 0) RemoveOverTimeEffectInternal(key, PassiveBuffRemoveReasonFlags.Expired, Mathf.Max(1, before));
                 else NotifyBuffTickUpdate(effect, before != effect.layer, before - effect.layer);
             }
+        }
+
+        public int GetOverTimeEffectCountByTag(string tag) => CountTaggedEffects(tag, false);
+
+        public int GetOverTimeEffectLayersByTag(string tag) => CountTaggedEffects(tag, true);
+
+        private int CountTaggedEffects(string tag, bool countLayers)
+        {
+            if (GameManager.OverTimeEffectData == null || string.IsNullOrWhiteSpace(tag)) return 0;
+            int count = 0;
+            foreach (var pair in mOverTimeEffect)
+                if (pair.Value != null && pair.Value.layer > 0 &&
+                    GameManager.GetOverTimeEffect(pair.Key)?.HasTag(tag) == true)
+                    count += countLayers ? pair.Value.layer : 1;
+            return count;
+        }
+
+        public float GetOverTimeEffectRemainingTicks(string key, bool byTag) =>
+            SumRemainingBuffTicks(key, byTag, null, 1f, false);
+
+        public float GetOverTimeEffectRemainingVariableSum(string key, bool byTag, string variableUid, float fallback = 1f) =>
+            SumRemainingBuffTicks(key, byTag, variableUid, fallback, true);
+
+        private float SumRemainingBuffTicks(string key, bool byTag, string variableUid, float fallback, bool weighted)
+        {
+            var data = GameManager.OverTimeEffectData;
+            if (data == null || string.IsNullOrWhiteSpace(key) || mOverTimeEffect.Count == 0) return 0f;
+            key = key.Trim();
+            float interval = Mathf.Max(0.01f, data.OverTimeEffectInterval);
+            int Ticks(float timer) => timer > 0f ? Mathf.Max(0, Mathf.CeilToInt(timer / interval)) : 0;
+            float total = 0f;
+            foreach (var pair in mOverTimeEffect)
+            {
+                var effect = pair.Value;
+                if (effect == null || effect.layer <= 0) continue;
+                var setting = GameManager.GetOverTimeEffect(pair.Key);
+                if (setting == null || !(byTag ? setting.HasTag(key) :
+                    string.Equals(setting.uid, key, System.StringComparison.Ordinal))) continue;
+
+                float Weight(Dictionary<string, float> variables) => weighted
+                    ? ResolveBuffTickVariable(setting, variables, variableUid, fallback) : 1f;
+                if (effect.independentLayers != null)
+                {
+                    foreach (var layer in effect.independentLayers)
+                        total += (setting.permanent ? 1 : Ticks(layer.timer)) * Weight(layer.variables);
+                }
+                else
+                {
+                    total += effect.layer * (setting.permanent ? 1 : Ticks(effect.timer)) * Weight(effect.sharedVariables);
+                }
+            }
+            return total;
+        }
+
+        private static float ResolveBuffTickVariable(OverTimeEffect setting, Dictionary<string, float> variables,
+            string uid, float fallback)
+        {
+            if (string.IsNullOrWhiteSpace(uid)) return fallback;
+            uid = uid.Trim();
+            if (variables != null && variables.TryGetValue(uid, out float value)) return value;
+            var declared = setting.DeclaredVariables?.Find(item => item != null && item.uid == uid);
+            if (declared != null) return SkillDynamicVariableDef.Normalize(declared.type, declared.defaultValue);
+            var legacy = setting.DynamicVariables?.Find(item => item != null && item.uid == uid);
+            return legacy != null ? legacy.value : fallback;
+        }
+
+        public static float EvaluateBuffState(Entity entity, BuffValueScope scope, BuffValueMetric metric,
+            string key, string variableUid, float fallback = 1f)
+        {
+            if (entity == null || string.IsNullOrWhiteSpace(key) || GameManager.OverTimeEffectData == null) return 0f;
+            bool byTag = scope == BuffValueScope.ByTag;
+            key = key.Trim();
+            return metric switch
+            {
+                BuffValueMetric.TotalLayers => byTag ? entity.GetOverTimeEffectLayersByTag(key) : entity.GetOverTimeEffectLayer(key),
+                BuffValueMetric.EffectCount => byTag ? entity.GetOverTimeEffectCountByTag(key) : (entity.GetOverTimeEffectLayer(key) > 0 ? 1 : 0),
+                BuffValueMetric.RemainingTicks => entity.GetOverTimeEffectRemainingTicks(key, byTag),
+                BuffValueMetric.RemainingVariableTicks => entity.GetOverTimeEffectRemainingVariableSum(key, byTag, variableUid, fallback),
+                _ => 0f
+            };
+        }
+
+        public int DispellOverTimeEffectsByTag(string tag, out int affectedCount) =>
+            RemoveTaggedEffects(tag, true, out affectedCount);
+
+        public int RemoveOverTimeEffectsByTag(string tag, out int removedCount) =>
+            RemoveTaggedEffects(tag, false, out removedCount);
+
+        private int RemoveTaggedEffects(string tag, bool dispel, out int count)
+        {
+            count = 0;
+            if (GameManager.OverTimeEffectData == null || string.IsNullOrWhiteSpace(tag)) return 0;
+            int layers = 0;
+            using (ListPool<int>.Get(out var keys))
+            {
+                keys.AddRange(mOverTimeEffect.Keys);
+                foreach (int id in keys)
+                {
+                    if (!mOverTimeEffect.TryGetValue(id, out var effect) || effect == null || effect.layer <= 0) continue;
+                    var setting = GameManager.GetOverTimeEffect(id);
+                    if (setting == null || !setting.HasTag(tag)) continue;
+                    if (dispel)
+                    {
+                        if (!setting.canBeDispelled || DispellOverTimeEffect(id) == null) continue;
+                        layers++;
+                    }
+                    else
+                    {
+                        layers += effect.layer;
+                        RemoveOverTimeEffect(id);
+                    }
+                    count++;
+                }
+            }
+            return layers;
         }
 
         /// <summary>

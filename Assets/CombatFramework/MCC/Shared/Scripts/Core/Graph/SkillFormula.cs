@@ -45,11 +45,15 @@ namespace SoftKitty
             }
             else if (node is VariableClass variable)
             {
-                if (variable.Type == VariableType.Attribute && (variable.inputPort[0].connectedNodes.Count != 1 ||
+                if ((variable.Type == VariableType.Attribute || variable.Type == VariableType.BuffState) && (variable.inputPort[0].connectedNodes.Count != 1 ||
                     !(variable.inputPort[0].connectedNodes[0] is EntityClass)))
                     throw new InvalidOperationException(variable.Uid + " 的属性必须连接一个实体。");
                 if (variable.Type == VariableType.DynamicVariable && string.IsNullOrWhiteSpace(variable.VariableUid))
                     throw new InvalidOperationException(variable.Uid + " 的参数名为空。");
+                if (variable.Type == VariableType.BuffState &&
+                    (string.IsNullOrWhiteSpace(variable.buffKey) ||
+                    (variable.buffMetric == BuffValueMetric.RemainingVariableTicks && string.IsNullOrWhiteSpace(variable.buffVariableUid))))
+                    throw new InvalidOperationException(variable.Uid + " 缺少状态、标签或状态变量名。");
                 inputs.Add(variable);
             }
             else throw new InvalidOperationException(node.Uid + " 不是数值节点。");
@@ -89,6 +93,13 @@ namespace SoftKitty
                         value = state.ReadAttribute(entity, owner, variable.AttributeKey);
                     }
                 }
+                else if (variable.Type == VariableType.BuffState)
+                {
+                    var owner = (EntityClass)variable.inputPort[0].connectedNodes[0];
+                    if (sampleInputs == null || !sampleInputs.TryGetValue(BuffStateInputKey(owner, variable), out value))
+                        value = Entity.EvaluateBuffState(owner.GetEntity(state), variable.buffScope, variable.buffMetric,
+                            variable.buffKey, variable.buffVariableUid, variable.Constant);
+                }
                 else if (variable.Type == VariableType.DynamicVariable)
                 {
                     string key = variable.VariableUid;
@@ -105,6 +116,9 @@ namespace SoftKitty
             if (float.IsNaN(result) || float.IsInfinity(result)) throw new InvalidOperationException("公式结果不是有限数值。");
             return result;
         }
+
+        public static string BuffStateInputKey(EntityClass owner, VariableClass variable) =>
+            AttributeInputKey(owner, "BuffState." + variable.Uid);
 
         public static string AttributeInputKey(EntityClass entity, string attribute)
             => (entity.Type == EntityType.Specified ? entity.EntityUid : entity.Type.ToString()) + "." + attribute;

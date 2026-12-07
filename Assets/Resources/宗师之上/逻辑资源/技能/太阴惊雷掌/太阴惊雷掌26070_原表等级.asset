@@ -37,6 +37,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 4
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 2
     fields:
     - key: ratio
@@ -61,6 +65,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 4
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 3
     fields:
     - key: ratio
@@ -85,6 +93,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 4
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 4
     fields:
     - key: ratio
@@ -109,6 +121,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 4
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 5
     fields:
     - key: ratio
@@ -133,6 +149,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 4
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 6
     fields:
     - key: ratio
@@ -157,6 +177,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 7
     fields:
     - key: ratio
@@ -181,6 +205,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 8
     fields:
     - key: ratio
@@ -205,6 +233,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 9
     fields:
     - key: ratio
@@ -229,6 +261,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 10
     fields:
     - key: ratio
@@ -253,6 +289,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.3
   - level: 11
     fields:
     - key: ratio
@@ -277,6 +317,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 12
     fields:
     - key: ratio
@@ -301,6 +345,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 13
     fields:
     - key: ratio
@@ -325,6 +373,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 14
     fields:
     - key: ratio
@@ -349,6 +401,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 15
     fields:
     - key: ratio
@@ -373,6 +429,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 16
     fields:
     - key: ratio
@@ -397,6 +457,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 17
     fields:
     - key: ratio
@@ -421,6 +485,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 18
     fields:
     - key: ratio
@@ -445,6 +513,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 19
     fields:
     - key: ratio
@@ -469,6 +541,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 20
     fields:
     - key: ratio
@@ -493,6 +569,10 @@ MonoBehaviour:
       value: -15
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -30
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 21
     fields:
     - key: ratio
@@ -517,6 +597,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 22
     fields:
     - key: ratio
@@ -541,6 +625,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 23
     fields:
     - key: ratio
@@ -565,6 +653,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 24
     fields:
     - key: ratio
@@ -589,6 +681,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 25
     fields:
     - key: ratio
@@ -613,6 +709,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 26
     fields:
     - key: ratio
@@ -637,6 +737,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 27
     fields:
     - key: ratio
@@ -661,6 +765,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 28
     fields:
     - key: ratio
@@ -685,6 +793,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 29
     fields:
     - key: ratio
@@ -709,6 +821,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 30
     fields:
     - key: ratio
@@ -733,6 +849,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.4
   - level: 31
     fields:
     - key: ratio
@@ -757,6 +877,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 32
     fields:
     - key: ratio
@@ -781,6 +905,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 33
     fields:
     - key: ratio
@@ -805,6 +933,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 34
     fields:
     - key: ratio
@@ -829,6 +961,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 35
     fields:
     - key: ratio
@@ -853,6 +989,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 36
     fields:
     - key: ratio
@@ -877,6 +1017,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 37
     fields:
     - key: ratio
@@ -901,6 +1045,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 38
     fields:
     - key: ratio
@@ -925,6 +1073,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 39
     fields:
     - key: ratio
@@ -949,6 +1101,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 40
     fields:
     - key: ratio
@@ -973,6 +1129,10 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 5
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5
   - level: 41
     fields:
     - key: ratio
@@ -997,3 +1157,7 @@ MonoBehaviour:
       value: -20
     - key: buffDuration
       value: 6
+    - key: doubleResistDelta
+      value: -40
+    - key: doubleParryDownPct
+      value: 0.5

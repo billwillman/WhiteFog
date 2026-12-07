@@ -280,6 +280,7 @@ namespace SoftKitty
                         }
                         EditorUtils.End(10);
 
+                        SkillWorkbench.DrawStatusTags(myTarget, myTarget.overTimeEffects[i]);
                         foreach (var module in OverTimeEffectInspectorRegistry.Modules) { 
                             if (module.DrawInspector(myTarget,i)) _valueChanged=true; 
                         }
@@ -315,7 +316,7 @@ namespace SoftKitty
                         EditorUtils.ColorField(ref myTarget.overTimeEffects[i].frameColor, new GUIContent("Frame Color:", "The frame color of this effect in the UI."), 10, 130);
 
 
-                        EditorUtils.PreBox(new GUIContent("Custom Data: (" + myTarget.overTimeEffects[i].mCustomField.Count + ")", "Custom data can be prefabs, audio clip, model, texture, etc¡­ Custom data such as prefabs, audio clips, models, or textures.These can be accessed via<OverTimeEffect>().GetCustomObject<T>(string key)."), 10, EditorUtils._buttonColor, 130);
+                        EditorUtils.PreBox(new GUIContent("Custom Data: (" + myTarget.overTimeEffects[i].mCustomField.Count + ")", "Custom data can be prefabs, audio clip, model, texture, etcï¿½ï¿½ Custom data such as prefabs, audio clips, models, or textures.These can be accessed via<OverTimeEffect>().GetCustomObject<T>(string key)."), 10, EditorUtils._buttonColor, 130);
 
                         if (GUILayout.Button(new GUIContent(EditorUtils.GetTexture(EditorIcon.Copy), "Copy this effect list to clipboard."), EditorUtils._toolButtonStyle, GUILayout.Width(15)))
                         {

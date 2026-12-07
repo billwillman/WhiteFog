@@ -48,11 +48,11 @@ namespace SoftKitty
             {
                 if (x.target is not DropdownField) return;
                 m_data.Type = (VariableType)((DropdownField)x.target).index;
-                EntityPort.style.display = m_data.Type == VariableType.Attribute ? DisplayStyle.Flex : DisplayStyle.None;
+                EntityPort.style.display = (m_data.Type is VariableType.Attribute or VariableType.BuffState) ? DisplayStyle.Flex : DisplayStyle.None;
                 FormatType();
                 RefreshExpandedState();
             });
-            EntityPort.style.display = m_data.Type== VariableType.Attribute ? DisplayStyle.Flex : DisplayStyle.None;
+            EntityPort.style.display = (m_data.Type is VariableType.Attribute or VariableType.BuffState) ? DisplayStyle.Flex : DisplayStyle.None;
 
 
             var attributes = GameManager.AttributeData;
@@ -121,6 +121,12 @@ namespace SoftKitty
             });
             variables.style.width = 260;
             extensionContainer.Add(variables);
+            extensionContainer.Add(new IMGUIContainer(() =>
+            {
+                if (m_data.Type != VariableType.BuffState) return;
+                using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                SkillWorkbench.DrawBuffStateFields(m_data, write => SkillWorkbench.EditGraphVariables(mainDataObject, write));
+            }));
             if (mainDataObject is PassiveSkillGraph passive)
             {
                 var snapPanel = new IMGUIContainer(() =>
@@ -166,6 +172,14 @@ namespace SoftKitty
                     attributeField.style.display = DisplayStyle.None;
                     uidField.style.display = DisplayStyle.Flex;
                     valueField.style.display = DisplayStyle.Flex;
+                    minField.style.display = DisplayStyle.None;
+                    maxField.style.display = DisplayStyle.None;
+                    break;
+                case VariableType.BuffState:
+                    baseSettings.style.height = 80;
+                    attributeField.style.display = DisplayStyle.None;
+                    uidField.style.display = DisplayStyle.None;
+                    valueField.style.display = DisplayStyle.None;
                     minField.style.display = DisplayStyle.None;
                     maxField.style.display = DisplayStyle.None;
                     break;

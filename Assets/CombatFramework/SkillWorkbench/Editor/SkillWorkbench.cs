@@ -345,6 +345,10 @@ namespace SoftKitty
             if (opponent != graph.previewAsOpponent) Change(() => graph.previewAsOpponent = opponent);
             if (!IsBuffDesignGraph(graph) && !IsNativeDamageGraph(graph))
             {
+                var levels = (SkillLevelTable)EditorGUILayout.ObjectField(new GUIContent("技能公共等级表",
+                    "施法开始时读取 level.<列名>，入口条件、动作条件、冷却公式和状态变量覆写均可使用。"),
+                    graph.skillLevelTable, typeof(SkillLevelTable), false);
+                if (levels != graph.skillLevelTable) Change(() => graph.skillLevelTable = levels);
                 graph.dynamicVariables ??= new List<SkillDynamicVariableDef>();
                 DrawVariableDeclarations(graph.dynamicVariables, graph, BoundLevelTables(graph), Change);
             }
@@ -586,17 +590,18 @@ namespace SoftKitty
         }
 
         internal static bool IsHitSource(NodeBase source, GraphObject skill) => source is Action action &&
-            (action.ClassName == "HitKnockback" && action.knockback?.enableWallCheck == true || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
+            (action.ClassName == "HitKnockback" && action.knockback?.enableWallCheck == true || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ProducesStatusRemovalResult || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
              OriginalSkillVisualAction.EffectFor(action, skill as OriginalSkillGraph)?.triggerHit == true);
 
         internal static string HitSourceLabel(Action action) =>
-            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "HitKnockback" || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
+            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "HitKnockback" || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ProducesStatusRemovalResult || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
                 SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) ? "投射物" : "轨道特效") + " " + action.Uid;
 
         internal static string HitEventName(Action source)
         {
             if (source.ClassName == "HitKnockback") return "撞墙触发";
             if (source.ClassName == "CountTargets") return "统计完成后";
+            if (source.ProducesStatusRemovalResult) return "状态移除结算后";
             if (source.ClassName == "SelectTarget") return source.EffectiveSelection?.Limit > 1 ? "每个选中目标" : "找到目标时";
             if (source.ClassName == "BoneHitbox") return "骨骼命中盒碰到受击体时";
             if (source.EmitsSettledHit) return "每段伤害结算成功时";
@@ -992,7 +997,8 @@ namespace SoftKitty
                         if (handler.ClassName == "TagCompare")
                             EditorGUILayout.HelpBox("两名实体须在相同标签序号填写阵营值。同值表示同阵营，异值表示不同阵营。", MessageType.None);
                         DrawEntityInputs(handler, 0, context ?? owner);
-                        DrawFields(handler, 0, context ?? owner);
+                        if (handler.ClassName == "OverTimeEffect") DrawOverTimeEffectHandler(handler, Change);
+                        else DrawFields(handler, 0, context ?? owner);
                         if (graph is PassiveSkillGraph) DrawPassiveHandler(graph, handler, Change);
                         DrawHandlerOutput(handler);
                     }
@@ -1147,12 +1153,13 @@ namespace SoftKitty
             }
             bool afterSelection = sources.OfType<Action>().Any(p => p.ClassName == "SelectTarget");
             bool afterCount = sources.OfType<Action>().Any(p => p.ClassName == "CountTargets");
+            bool afterRemoval = sources.OfType<Action>().Any(p => p.ProducesStatusRemovalResult);
             if (action.ClassName is "SelectTarget" or "CountTargets") DrawTargetSelection(action);
             if (action.ClassName == "BoneHitbox") DrawBoneHitbox(action);
             if (launch) DrawProjectile(action);
             DrawActionConditions(action);
-            Edit(afterSelection ? "选定后延迟（秒）" : afterCount ? "统计后延迟（秒）" : afterHit ? "命中后延迟（秒）" : "开始时间（秒）", action.WaitTime, x => action.WaitTime = x,
-                afterHit ? "从上游确认命中开始计时。填 0 会在命中后立即执行本动作；填 0.2 会在命中后再等 0.2 秒。" : "从上游触发这个动作起，等待多少秒开始执行。直接连到技能根节点时，从施法开始计时。例如填 1.003，轨道特效在施法约 1.003 秒后出现。");
+            Edit(afterSelection ? "选定后延迟（秒）" : afterCount ? "统计后延迟（秒）" : afterRemoval ? "状态移除结算后延迟（秒）" : afterHit ? "命中后延迟（秒）" : "开始时间（秒）", action.WaitTime, x => action.WaitTime = x,
+                afterHit && !afterRemoval ? "从上游确认命中开始计时。填 0 会在命中后立即执行本动作；填 0.2 会在命中后再等 0.2 秒。" : "从上游触发这个动作起，等待多少秒开始执行。直接连到技能根节点时，从施法开始计时。例如填 1.003，轨道特效在施法约 1.003 秒后出现。");
             var mode = (ActionType)SkillFieldHelp.Popup("执行方式", (int)action.Type, Modes, "选择本动作只执行一次、按指定次数重复，或在指定时长内按间隔重复。重复动作每次执行前都会检查自己的前置条件。");
             if (mode != action.Type) Change(() => action.Type = mode);
             if (mode == ActionType.Multiple_Time)
@@ -1224,7 +1231,9 @@ namespace SoftKitty
 
         private void DrawFields(CustomNode action, int offset, NodeBase owner = null)
         {
-            foreach (var field in action.CustomInterface.Elements)
+            var fields = action.CustomInterface.Elements.AsEnumerable();
+            if (action is Action { ClassName: "OverTimeEffect" }) fields = fields.OrderBy(field => field.Uid == "action" ? 0 : 1);
+            foreach (var field in fields)
             {
                 if (!Visible(action, field.VisibleBind)) continue;
                 if (graph is PassiveSkillGraph && (PassiveDirectField(action, field) ||
@@ -1234,6 +1243,8 @@ namespace SoftKitty
                 if (action is Action knock && knock.ClassName == "HitKnockback" && field.Uid == "multiplier" &&
                     knock.knockback?.distanceMode != HitKnockbackSettings.DistanceMode.FixedDistance) continue;
                 if (GraphEditorText.IsLegacyProjectileField(action, field)) continue;
+                if (action is Action status && status.ClassName == "OverTimeEffect" && field.Uid == "id")
+                    DrawStatusActionScope(status, Change);
                 if (action.ClassName == "OriginalSkillVisual" && (field.Uid == "stage" || field.Uid == "cue")) continue;
                 int i = field.Index;
                 string label = GraphEditorText.Localize(field.Label);
@@ -1294,6 +1305,17 @@ namespace SoftKitty
                                 Fill(action.IntValues, i, 0);
                                 action.IntValues[i] = GraphEditorText.HitModeValue(next);
                                 if (action is Action node && SkillProjectile.IsImpactLaunch(node)) TryAutoBakeSocket(graph, node);
+                            });
+                        }
+                        else if (action is Action { ClassName: "OverTimeEffect" } statusAction && field.Uid == "action")
+                        {
+                            int current = action.IntValues.ElementAtOrDefault(i);
+                            int next = SkillFieldHelp.Popup(label, current, field.EnumOptions.Select(GraphEditorText.Localize).ToArray(), help);
+                            if (next != current) Change(() =>
+                            {
+                                Fill(action.IntValues, i, 0);
+                                action.IntValues[i] = next;
+                                statusAction.EnsureStatusRemovalPort();
                             });
                         }
                         else
@@ -1393,6 +1415,8 @@ namespace SoftKitty
                 float num = SkillFieldHelp.DelayedFloatField(label + sourceLabel, variable.Constant, help);
                 if (num != variable.Constant) Change(() => variable.Constant = num);
             }
+            else if (variable?.Type == VariableType.BuffState)
+                EditorGUILayout.LabelField(label, variable.BuffStateLabel);
             else if (graph.RootSet.Maths.Find(m => m.Uid == uid) is MathClass math)
             {
                 using (new EditorGUILayout.HorizontalScope())

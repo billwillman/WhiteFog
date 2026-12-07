@@ -19,6 +19,10 @@ namespace SoftKitty
         public string hitReactionStageId, customStageTag;
         public bool markCritical;
         public PassiveSnapshotMode passiveSnapshotMode;
+        public bool buffByTag;
+        public string buffTag = "";
+        public int buffAddLayers = 1;
+        public string buffAddLayersVariableUid = "";
         public List<SkillDynamicVariableOverride> buffVariableOverrides = new List<SkillDynamicVariableOverride>();
         [SerializeReference] public SkillCooldownModifySettings cooldownModify;
         [SerializeReference] public DerivedSkillSettings derivedSkill;
@@ -133,6 +137,10 @@ namespace SoftKitty
             customStageTag = _source.customStageTag;
             markCritical = _source.markCritical;
             passiveSnapshotMode = _source.passiveSnapshotMode;
+            buffByTag = _source.buffByTag;
+            buffTag = _source.buffTag;
+            buffAddLayers = _source.buffAddLayers;
+            buffAddLayersVariableUid = _source.buffAddLayersVariableUid;
             buffVariableOverrides = _source.buffVariableOverrides != null
                 ? _source.buffVariableOverrides.ConvertAll(v => v?.Copy())
                 : new List<SkillDynamicVariableOverride>();
@@ -198,6 +206,7 @@ namespace SoftKitty
             inputPort.Add(new PortSetting("Action", "ActionIn", new string[2] { "RootOut", "BranchOutAction" }, false));
             CustomInit("Action", ClassName);
             EnsureExecutionConditionPort();
+            EnsureStatusRemovalPort();
             if (ClassName == "ModifySkillCooldown") cooldownModify ??= new SkillCooldownModifySettings();
             if (ClassName == "TriggerDerivedSkill") derivedSkill ??= new DerivedSkillSettings();
             if (ClassName == "HitKnockback")
@@ -246,6 +255,16 @@ namespace SoftKitty
         {
             if (outputPort.Count == 0)
                 outputPort.Add(new PortSetting("命中", "BranchOutAction", new[] { "ActionIn", "BranchInAction" }, true));
+        }
+
+        public bool ProducesStatusRemovalResult => ClassName == "OverTimeEffect" && IntValues.Count > 0 &&
+            IntValues[0] is (int)OverTimeEffectAction.actions.Dispell_Effect or (int)OverTimeEffectAction.actions.Remove_Effect;
+
+        public void EnsureStatusRemovalPort()
+        {
+            if (!ProducesStatusRemovalResult) return;
+            EnsureArrivalPort();
+            outputPort[0].Name = "状态移除结算后";
         }
 
         public bool EmitsSettledHit => IntValues.Count > 0 && IntValues[0] == (int)SkillPlayback.Style.Direct &&

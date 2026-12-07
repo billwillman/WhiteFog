@@ -103,6 +103,10 @@ namespace SoftKitty
                     throw new InvalidOperationException("无法读取实体属性 " + key);
                 return state.ReadAttribute(entity, selector, key);
             }
+            public float BuffState(EntityClass selector, BuffValueScope scope, BuffValueMetric metric,
+                string key, string variableUid, float fallback) =>
+                Entity.EvaluateBuffState(selector.GetEntity(state), scope, metric, key, variableUid, fallback);
+
             public float Parameter(string key, float fallback)
             {
                 if (state.RootState.DynamicVariableDic.TryGetValue(key, out var value)) return value;

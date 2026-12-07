@@ -11,6 +11,27 @@ namespace SoftKitty
         public float Constant = 0F;
         public string AttributeKey = "Attack";
         public string VariableUid = "";
+        public BuffValueScope buffScope = BuffValueScope.ByUid;
+        public BuffValueMetric buffMetric = BuffValueMetric.TotalLayers;
+        public string buffKey = "";
+        public string buffVariableUid = "";
+
+        public string BuffStateLabel
+        {
+            get
+            {
+                string metric = buffMetric switch
+                {
+                    BuffValueMetric.TotalLayers => "叠加总层数",
+                    BuffValueMetric.EffectCount => "状态种数",
+                    BuffValueMetric.RemainingTicks => "剩余跳数总和",
+                    BuffValueMetric.RemainingVariableTicks => "剩余跳数×" + buffVariableUid,
+                    _ => buffMetric.ToString()
+                };
+                return $"{(buffScope == BuffValueScope.ByTag ? "标签" : "状态")} {buffKey} · {metric}";
+            }
+        }
+
         public float Max = 1F;
         public PassiveSnapshotMode passiveSnapshotMode;
 
@@ -61,6 +82,10 @@ namespace SoftKitty
             _copy.Type = Type;
             _copy.Constant = Constant;
             _copy.Max = Max;
+            _copy.buffScope = buffScope;
+            _copy.buffMetric = buffMetric;
+            _copy.buffKey = buffKey;
+            _copy.buffVariableUid = buffVariableUid;
             _copy.AttributeKey = AttributeKey;
             _copy.VariableUid = VariableUid;
             _copy.passiveSnapshotMode = passiveSnapshotMode;
@@ -100,6 +125,12 @@ namespace SoftKitty
                         return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash,
                             _runtime.ReadNodeAttribute(GameManager.GetPlayer(), null, AttributeKey, passiveSnapshotMode));
                     }
+                case VariableType.BuffState:
+                    var owner = inputPort.Count > 0 && inputPort[0].connectedNodes.Count > 0
+                        ? _runtime.AttributeSelector(inputPort[0].connectedNodes[0])?.GetEntity(_runtime)
+                        : GameManager.GetPlayer();
+                    return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash,
+                        Entity.EvaluateBuffState(owner, buffScope, buffMetric, buffKey, buffVariableUid, Constant));
                 case VariableType.DynamicVariable:
                     if (_runtime.RootState.DynamicVariableDic.ContainsKey(VariableUid)) return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _runtime.RootState.DynamicVariableDic[VariableUid]);
                     return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, Constant);

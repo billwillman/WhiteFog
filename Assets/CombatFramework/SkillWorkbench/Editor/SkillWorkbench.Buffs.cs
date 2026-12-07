@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -27,7 +28,7 @@ namespace SoftKitty
             "冰霜图先减速，达到阈值后冻结。冻结行为由对应的角色控制器执行。"
         };
         private const string BuffUidHelp =
-            "在状态库中唯一标识这一 Buff 的英文代号（如 zszs.burn），技能施加、驱散与条件判断均按此 UID 识别，后续修改显示名不会影响已有技能引用。\n\n" +
+            "在状态库中唯一标识这一 Buff 的英文代号，技能施加、驱散与条件判断均按此 UID 识别，后续修改显示名不会影响已有技能引用。\n\n" +
             "• 多层复用同一个 UID：同一个状态叠多层（包括不同技能施加不同倍率、各自独立倒计时的多层状态）无需新建多个 UID，共用同一个 UID 并在下方勾选『允许叠层』（可选『共用层数』或『每层独立实例』）即可。\n" +
             "• 何时新建不同 UID：仅当策划规则上属于不同状态、层数上限互不占用，或技能条件需要专门区分它们时，才创建新的 UID。";
 
@@ -183,10 +184,117 @@ namespace SoftKitty
             }
         }
 
+        private static IEnumerable<string> ExistingStatusTags(OverTimeEffectObject db) =>
+            (db?.overTimeEffects ?? new List<OverTimeEffect>()).Where(effect => effect != null)
+                .SelectMany(effect => (effect.tags ?? new List<string>()).Append(effect.category))
+                .Where(tag => !string.IsNullOrWhiteSpace(tag)).Select(tag => tag.Trim())
+                .Distinct(System.StringComparer.Ordinal).OrderBy(tag => tag, System.StringComparer.Ordinal);
+
+        private static void DrawStatusTagMenu(OverTimeEffectObject db, System.Action<string> select)
+        {
+            var choices = ExistingStatusTags(db).ToArray();
+            using var disabled = new EditorGUI.DisabledScope(choices.Length == 0);
+            if (!GUILayout.Button("＋已有标签", GUILayout.ExpandWidth(false))) return;
+            var menu = new GenericMenu();
+            foreach (string tag in choices)
+                menu.AddItem(new GUIContent(tag.Replace('/', '／')), false, () => select(tag));
+            menu.ShowAsContext();
+        }
+
+        internal static void DrawStatusTags(OverTimeEffectObject db, OverTimeEffect effect)
+        {
+            using var row = new EditorGUILayout.HorizontalScope();
+            string current = string.Join(", ", effect.tags ?? new List<string>());
+            void Save(string raw)
+            {
+                var tags = raw.Split(',', '，').Select(tag => tag.Trim()).Where(tag => tag.Length > 0)
+                    .Distinct(System.StringComparer.Ordinal).ToList();
+                Undo.RecordObject(db, "修改状态分类标签");
+                effect.tags = tags;
+                MarkBuffDirty(db);
+            }
+            string next = EditorGUILayout.DelayedTextField("状态分类标签", current);
+            if (next != current) Save(next);
+            DrawStatusTagMenu(db, tag => Save(current + "," + tag));
+        }
+
+        private static void DrawStatusTag(string value, System.Action<string> select)
+        {
+            using var row = new EditorGUILayout.HorizontalScope();
+            string next = EditorGUILayout.DelayedTextField("状态标签", value ?? "");
+            if (next != (value ?? "")) select(next.Trim());
+            DrawStatusTagMenu(GameManager.OverTimeEffectData, select);
+        }
+
+        private static void DrawStatusUid(string value, System.Action<string> select)
+        {
+            var choices = (GameManager.OverTimeEffectData?.overTimeEffects ?? new List<OverTimeEffect>())
+                .Where(effect => effect != null).ToList();
+            int current = choices.FindIndex(effect => effect.uid == value) + 1;
+            var labels = choices.Select(BuffChoiceLabel).Prepend(string.IsNullOrEmpty(value) ? "请选择状态" :
+                current == 0 ? "缺少状态 " + value : "请选择状态").ToArray();
+            int picked = EditorGUILayout.Popup("状态", current, labels);
+            if (picked != current) select(picked == 0 ? "" : choices[picked - 1].uid);
+        }
+
+        internal static void DrawOverTimeEffectHandler(Handler handler, System.Action<System.Action> change)
+        {
+            void SetInt(int index, int value) => change(() =>
+            {
+                while (handler.IntValues.Count <= index) handler.IntValues.Add(0);
+                handler.IntValues[index] = value;
+            });
+            void SetString(int index, string value) => change(() =>
+            {
+                while (handler.StringValues.Count <= index) handler.StringValues.Add("");
+                handler.StringValues[index] = value;
+            });
+            int mode = handler.IntValues.ElementAtOrDefault(3);
+            int nextMode = EditorGUILayout.Popup("匹配方式", mode, new[] { "按指定状态", "按状态标签" });
+            if (nextMode != mode) SetInt(3, nextMode);
+            if (nextMode == 1) DrawStatusTag(handler.StringValues.ElementAtOrDefault(1), value => SetString(1, value));
+            else DrawStatusUid(handler.StringValues.ElementAtOrDefault(0), value => SetString(0, value));
+
+            int logic = handler.IntValues.ElementAtOrDefault(0);
+            int nextLogic = EditorGUILayout.Popup("比较方式", logic, nextMode == 1
+                ? new[] { "存在", "不存在", "数量大于", "数量小于" }
+                : new[] { "存在", "不存在", "层数大于", "层数小于" });
+            if (nextLogic != logic) SetInt(0, nextLogic);
+            if (nextLogic != 2 && nextLogic != 3) return;
+            if (nextMode == 1)
+            {
+                int metric = handler.IntValues.ElementAtOrDefault(4);
+                int nextMetric = EditorGUILayout.Popup("统计口径", metric, new[] { "叠加总层数", "状态种数" });
+                if (nextMetric != metric) SetInt(4, nextMetric);
+            }
+            int index = nextLogic - 1;
+            int threshold = handler.IntValues.ElementAtOrDefault(index);
+            int next = EditorGUILayout.DelayedIntField("阈值", threshold);
+            if (next != threshold) SetInt(index, next);
+        }
+
+        internal static void DrawBuffStateFields(VariableClass variable, System.Action<System.Action> change)
+        {
+            int scope = EditorGUILayout.Popup("统计范围", (int)variable.buffScope, new[] { "指定状态", "状态标签" });
+            if (scope != (int)variable.buffScope) change(() => variable.buffScope = (BuffValueScope)scope);
+            if (scope == (int)BuffValueScope.ByTag)
+                DrawStatusTag(variable.buffKey, value => change(() => variable.buffKey = value));
+            else DrawStatusUid(variable.buffKey, value => change(() => variable.buffKey = value));
+            int metric = EditorGUILayout.Popup("统计项", (int)variable.buffMetric,
+                new[] { "叠加总层数", "状态种数", "剩余跳数总和", "剩余跳数×状态变量" });
+            if (metric != (int)variable.buffMetric) change(() => variable.buffMetric = (BuffValueMetric)metric);
+            if (metric != (int)BuffValueMetric.RemainingVariableTicks) return;
+            string uid = EditorGUILayout.DelayedTextField("状态变量名", variable.buffVariableUid ?? "");
+            float fallback = EditorGUILayout.DelayedFloatField("缺省回退值", variable.Constant);
+            if (uid != variable.buffVariableUid || fallback != variable.Constant)
+                change(() => { variable.buffVariableUid = uid.Trim(); variable.Constant = fallback; });
+        }
+
         private void DrawBuffFields(OverTimeEffectObject db, OverTimeEffect effect)
         {
             using (new SkillFieldHelp.Row("状态 UID", BuffUidHelp))
                 EditorGUILayout.LabelField("状态 UID", effect.uid);
+            DrawStatusTags(db, effect);
             var previousGraph = effect.DesignGraph as GraphObject;
             EditorGUI.BeginChangeCheck();
             string label = SkillFieldHelp.DelayedTextField("显示名", effect.name, "在状态库中显示给制作者看的名字。技能引用通过状态 UID 识别。");
@@ -307,6 +415,7 @@ namespace SoftKitty
         {
             var action = AddAction(root, "OverTimeEffect", time);
             action.IntValues[0] = operation;
+            action.EnsureStatusRemovalPort();
             root.Entities.Last().Type = recipient;
             root.Variables.Last().Constant = id;
             return action;
@@ -318,8 +427,21 @@ namespace SoftKitty
             return graph.RootSet.Variables.Find(v => v.Type == VariableType.Constant && action.inputPort[2].uid.Contains(v.Uid + "#0"));
         }
 
+        internal static bool UsesStatusTag(Action action) =>
+            action.ProducesStatusRemovalResult && action.buffByTag;
+
+        internal static void DrawStatusActionScope(Action action, System.Action<System.Action> change)
+        {
+            if (action.IntValues.ElementAtOrDefault(0) == 0) return;
+            int mode = EditorGUILayout.Popup("目标状态范围", action.buffByTag ? 1 : 0,
+                new[] { "指定单个状态", "按状态标签匹配" });
+            if ((mode == 1) != action.buffByTag) change(() => action.buffByTag = mode == 1);
+            if (mode == 1) DrawStatusTag(action.buffTag, value => change(() => action.buffTag = value));
+        }
+
         private bool DrawBuffChoice(Action action)
         {
+            if (UsesStatusTag(action)) return true;
             var variable = BoundBuffId(action);
             var db = GameManager.OverTimeEffectData;
             if (variable == null || !db) return false;
@@ -339,6 +461,7 @@ namespace SoftKitty
 
         private void DrawReferencedBuff(Action action)
         {
+            if (UsesStatusTag(action)) return;
             var variable = BoundBuffId(action);
             var db = GameManager.OverTimeEffectData;
             if (!db || variable == null || variable.Type != VariableType.Constant) return;

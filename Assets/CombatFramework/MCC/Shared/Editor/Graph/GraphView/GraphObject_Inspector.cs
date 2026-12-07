@@ -92,7 +92,7 @@ namespace SoftKitty
                         if (obj.Type== VariableType.Attribute) _hasAtt = true;
                     }
                     if (_hasAtt && GameManager.AttributeData!=null) _fileList.Add(AssetDatabase.GetAssetPath(GameManager.AttributeData));
-                    bool _hasOTE = false;
+                    bool _hasOTE = myTarget.RootSet.Variables.Exists(variable => variable.Type == VariableType.BuffState);
                     foreach (var obj in myTarget.RootSet.Handlers)
                     {
                         if (obj.ClassName.ToLower().Contains("over") && obj.ClassName.ToLower().Contains("time"))_hasOTE = true;

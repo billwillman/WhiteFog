@@ -22,6 +22,7 @@ namespace SoftKitty
             if (!skill || skill.RootSet == null) return Enumerable.Empty<SkillLevelTable>();
             var tables = skill.RootSet.Actions.Where(a => a.ClassName == "FormulaImpact")
                 .Select(a => a.calculation?.levels).Where(table => table);
+            if (skill.skillLevelTable) tables = tables.Append(skill.skillLevelTable);
             if (skill is PassiveSkillGraph passive && passive.levels) tables = tables.Append(passive.levels);
             return tables.Distinct();
         }

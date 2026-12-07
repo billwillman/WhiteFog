@@ -136,6 +136,12 @@ namespace SoftKitty
         protected override void OnIntegerSettingChanged(string uid)
         {
             if (uid == "stage" && SkillProjectile.IsLaunch(m_data)) m_data.requiresProjectileSnap = true;
+            if (uid == "action" && m_data.ClassName == "OverTimeEffect")
+            {
+                m_data.EnsureStatusRemovalPort();
+                RefreshProjectilePort();
+                GetFirstAncestorOfType<MasterGraphView>()?.RefreshHitLinks();
+            }
             if ((uid == "stage" || uid == "cue") && m_data.ClassName == "OriginalSkillVisual" ||
                 uid == "AnimType" && m_data.ClassName == "Animation" ||
                 uid == "style" && (m_data.ClassName == "SkillImpact" || m_data.ClassName == "FormulaImpact"))
@@ -186,7 +192,7 @@ namespace SoftKitty
             if (input.Count > 0)
             {
                 bool onlyHits = parents.Length > 0 && sources.All(s => SkillWorkbench.IsHitSource(s, mainDataObject));
-                input[0].portName = onlyHits ? (parents.Any(p => p.ClassName is "SelectTarget" or "CountTargets") ? "事件输入" : "命中输入") : GraphEditorText.Localize(m_data.inputPort[0].Name);
+                input[0].portName = onlyHits ? (parents.Any(p => p.ClassName is "SelectTarget" or "CountTargets" || p.ProducesStatusRemovalResult) ? "事件输入" : "命中输入") : GraphEditorText.Localize(m_data.inputPort[0].Name);
                 input[0].portColor = parents.Length > 0 ? color : portColors[m_data.inputPort[0].Type];
             }
             if (output.Count > 0)
@@ -278,6 +284,9 @@ namespace SoftKitty
                 var buffPanel = new IMGUIContainer(() =>
                 {
                     using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                    SkillWorkbench.DrawStatusActionScope(m_data, write => SkillWorkbench.EditGraphVariables(mainDataObject, write));
+                    if (customItemDic.TryGetValue("id", out var statusId))
+                        statusId.style.display = SkillWorkbench.UsesStatusTag(m_data) ? DisplayStyle.None : DisplayStyle.Flex;
                     SkillWorkbench.DrawBuffOverrides(mainDataObject, m_data,
                         write => SkillWorkbench.EditGraphVariables(mainDataObject, write));
                 }) { name = "buffVariables" };

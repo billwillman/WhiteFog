@@ -105,6 +105,8 @@ namespace SoftKitty
                 {
                     if (mainDataObject is PassiveSkillGraph && SkillWorkbench.PassiveDirectField(_data, _data.CustomInterface.Elements[i])) continue;
                     if (GraphEditorText.IsLegacyProjectileField(_data, _data.CustomInterface.Elements[i])) continue;
+                    if (_data is Handler && _data.ClassName == "OverTimeEffect" &&
+                        _data.CustomInterface.Elements[i].Type != NodeInterfaceElementType.Input_Entity) continue;
                     int _index = _data.CustomInterface.Elements[i].Index;
                     string _uid = _data.CustomInterface.Elements[i].Uid;
                     string label = GraphEditorText.Localize(_data.CustomInterface.Elements[i].Label);

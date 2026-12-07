@@ -51,7 +51,16 @@ namespace SoftKitty
             {
                 foreach (var act in graph.RootSet.Actions)
                 {
-                    if (act == null || !(SkillProjectile.IsLaunch(act) || SkillProjectile.IsImpactLaunch(act))) continue;
+                    if (act == null) continue;
+                    if (act.buffAddLayersVariableUid == oldKey) act.buffAddLayersVariableUid = newKey;
+                    if (act.buffVariableOverrides != null)
+                        foreach (var item in act.buffVariableOverrides)
+                            if (item != null)
+                            {
+                                if (item.sourceVariableUid == oldKey) item.sourceVariableUid = newKey;
+                                if (item.savedSourceVariableUid == oldKey) item.savedSourceVariableUid = newKey;
+                            }
+                    if (!(SkillProjectile.IsLaunch(act) || SkillProjectile.IsImpactLaunch(act))) continue;
                     var effective = SkillProjectile.For(act, graph).WithOverrides(act);
                     if (effective.orbitSpeedVariableUid == oldKey)
                     {
@@ -155,7 +164,8 @@ namespace SoftKitty
         }
 
         private static void DrawVariableOverrides(IEnumerable<SkillDynamicVariableDef> definitions,
-            List<SkillDynamicVariableOverride> overrides, System.Action<System.Action> change)
+            List<SkillDynamicVariableOverride> overrides, System.Action<System.Action> change,
+            string[] sourceKeys = null)
         {
             var defs = definitions.Where(d => d != null && !SkillDynamicVariables.IsReservedKey(d.uid, false))
                 .GroupBy(d => d.uid).Select(g => g.First()).ToArray();
@@ -176,21 +186,77 @@ namespace SoftKitty
             {
                 var current = overrides?.FindLast(v => v != null && v.uid == def.uid);
                 bool wasEnabled = current?.enabled == true;
-                using var row = new EditorGUILayout.HorizontalScope();
+                string source = current?.sourceVariableUid ?? "";
+                string nextSource = source;
+                using var row = new EditorGUILayout.VerticalScope(EditorStyles.helpBox);
                 string display = def.type == SkillDynamicVariableType.Bool ? (def.defaultValue != 0 ? "True" : "False") : def.defaultValue.ToString("G");
                 EditorGUILayout.LabelField($"{def.uid} · {def.type} · {display}", GUILayout.MinWidth(75));
                 bool enabled = GUILayout.Toggle(wasEnabled, "本次传入");
                 float old = current?.value ?? def.defaultValue;
                 float value = old;
-                if (enabled) value = DrawVariableValue(old, def.type);
+                if (enabled)
+                {
+                    if (sourceKeys != null)
+                    {
+                        var choices = sourceKeys.Append(current?.savedSourceVariableUid ?? "")
+                            .Where(key => key.Length > 0).Distinct().ToArray();
+                        int nextMode = EditorGUILayout.Popup("取值方式", source.Length == 0 ? 0 : 1,
+                            new[] { "固定数值", "读取变量" });
+                        if (nextMode == 0) nextSource = "";
+                        else
+                        {
+                            string selected = source.Length > 0 ? source : current?.savedSourceVariableUid;
+                            if (string.IsNullOrEmpty(selected)) selected = choices.FirstOrDefault() ?? "";
+                            if (choices.Length > 0 || selected.Length > 0)
+                                nextSource = PickStatusSource("来源变量", selected, choices, includeConstant: false);
+                        }
+                    }
+                    if (nextSource.Length > 0) EditorGUILayout.LabelField("查不到变量时使用下方回退值");
+                    value = DrawVariableValue(old, def.type);
+                }
                 else GUILayout.Label("使用默认值");
-                if (enabled == wasEnabled && value == old) continue;
+                if (enabled == wasEnabled && value == old && nextSource == source) continue;
                 change(() =>
                 {
-                    if (current == null) overrides.Add(new SkillDynamicVariableOverride { uid = def.uid, value = value, enabled = enabled });
-                    else { current.enabled = enabled; current.value = value; }
+                    if (current == null) overrides.Add(new SkillDynamicVariableOverride { uid = def.uid, value = value, enabled = enabled, sourceVariableUid = nextSource });
+                    else
+                    {
+                        current.enabled = enabled;
+                        current.value = value;
+                        if (source.Length > 0 && nextSource.Length == 0) current.savedSourceVariableUid = source;
+                        current.sourceVariableUid = nextSource;
+                    }
                 });
             }
+        }
+
+        private static string PickStatusSource(string label, string current, string[] available, bool includeConstant = true)
+        {
+            var keys = available.Append(current ?? "").Where(key => key.Length > 0).Distinct();
+            if (includeConstant) keys = keys.Prepend("");
+            var options = keys.ToArray();
+            int selected = System.Array.IndexOf(options, current ?? "");
+            var labels = options.Select(key => key.Length == 0 ? "固定数值" : key).ToArray();
+            return options[EditorGUILayout.Popup(label, selected, labels)];
+        }
+
+        private static string[] StatusSourceKeys(GraphObject owner, Action action)
+        {
+            var keys = (owner.dynamicVariables ?? new List<SkillDynamicVariableDef>())
+                .Where(def => def != null).Select(def => def.uid)
+                .Concat(BoundLevelTables(owner).SelectMany(table => table.rows ?? new List<SkillLevelTable.Row>())
+                    .Where(row => row?.fields != null).SelectMany(row => row.fields)
+                    .Where(field => field != null && !string.IsNullOrWhiteSpace(field.key))
+                    .Select(field => "level." + field.key))
+                .Concat(GetContextBuiltInVariables(owner, action).Select(item => item.uid))
+                .Append("skill.level");
+            if (owner is PassiveSkillGraph)
+                keys = keys.Concat(new[] { "passive.value", "passive.damage", "passive.raw", "passive.shield",
+                    "passive.flag", "passive.hpRatio", "passive.isCrit", "passive.stacks", "passive.removedStacks",
+                    "passive.removeReason", "passive.triggerCount", "passive.chainDepth" });
+            if (HasUpstreamAction(owner, action, "FormulaImpact", impact => impact.EmitsSettledHit))
+                keys = keys.Concat(new[] { "hit.total", "hit.raw", "hit.value", "hit.share" });
+            return keys.Where(key => !string.IsNullOrWhiteSpace(key)).Distinct().ToArray();
         }
 
         internal static void DrawBuffOverrides(GraphObject owner, Action action, System.Action<System.Action> change)
@@ -199,12 +265,20 @@ namespace SoftKitty
                 action.IntValues[0] != (int)OverTimeEffectAction.actions.Add_Effect || action.inputPort.Count <= 2) return;
             var id = owner.RootSet.Variables.Find(v => v.Type == VariableType.Constant && action.inputPort[2].uid.Contains(v.Uid + "#0"));
             if (id == null || GameManager.GetOverTimeEffect(Mathf.FloorToInt(id.Constant)) is not OverTimeEffect effect) return;
+            var sources = StatusSourceKeys(owner, action);
+            if (effect.layered)
+            {
+                int layers = Mathf.Max(1, EditorGUILayout.DelayedIntField("单次施加层数", Mathf.Max(1, action.buffAddLayers)));
+                string source = PickStatusSource("施加层数来源", action.buffAddLayersVariableUid, sources);
+                if (layers != Mathf.Max(1, action.buffAddLayers) || source != (action.buffAddLayersVariableUid ?? ""))
+                    change(() => { action.buffAddLayers = layers; action.buffAddLayersVariableUid = source; });
+            }
             var list = action.buffVariableOverrides ?? new List<SkillDynamicVariableOverride>();
             DrawVariableOverrides(BuffInputs(effect), list, write => change(() =>
             {
                 action.buffVariableOverrides = list;
                 write();
-            }));
+            }), sources);
         }
 
         private static bool ActionUsesFormula(Action a, SkillFormula formula) =>
@@ -284,10 +358,19 @@ namespace SoftKitty
         }
 
         internal static bool HasUpstreamAction(GraphObject asset, NodeBase contextNode, string actionClassName)
+            => HasUpstreamAction(asset, contextNode, actionClassName, null);
+
+        internal static bool HasUpstreamStatusRemoval(GraphObject graph, NodeBase contextNode) =>
+            HasUpstreamAction(graph, contextNode, "OverTimeEffect", action => action.ProducesStatusRemovalResult);
+
+        private static bool HasUpstreamAction(GraphObject asset, NodeBase contextNode, string actionClassName,
+            System.Predicate<Action> predicate)
         {
             if (!asset || string.IsNullOrEmpty(actionClassName)) return false;
+            bool Matches(Action action) => action != null && action.ClassName == actionClassName &&
+                (predicate == null || predicate(action));
             if (asset is SkillFormula formula)
-                return FindFormulaActionOwners(formula).Any(pair => HasUpstreamAction(pair.owner, pair.action, actionClassName));
+                return FindFormulaActionOwners(formula).Any(pair => HasUpstreamAction(pair.owner, pair.action, actionClassName, predicate));
             var root = asset.RootSet;
             if (root == null) return false;
             if (contextNode is Trigger or Root) return false;
@@ -308,12 +391,12 @@ namespace SoftKitty
                 {
                     var parent = pending.Pop();
                     if (!visited.Add(parent)) continue;
-                    if (parent is Action a && a.ClassName == actionClassName) return true;
+                    if (parent is Action a && Matches(a)) return true;
                     if (parent is Root or Trigger) continue;
                     PushParents(parent);
                 }
                 return IsNativeDamageGraph(asset) &&
-                    FindNativeDamageGraphOwners(asset).Any(pair => HasUpstreamAction(pair.owner, pair.action, actionClassName));
+                    FindNativeDamageGraphOwners(asset).Any(pair => HasUpstreamAction(pair.owner, pair.action, actionClassName, predicate));
             }
 
             if (contextNode is Action or Branch)
@@ -341,7 +424,7 @@ namespace SoftKitty
                 }
                 if (consumers.Count > 0)
                     return consumers.Any(c => !(c is Trigger) && WalkExecutionParents(c));
-                return root.Actions.Exists(a => a != null && a.ClassName == actionClassName);
+                return root.Actions.Exists(Matches);
             }
             return false;
         }
@@ -355,12 +438,20 @@ namespace SoftKitty
                 list.Add((SkillDynamicVariables.SelectedTargetCountKey, "本次选择目标实际人数 (" + SkillDynamicVariables.SelectedTargetCountKey + ")"));
             if (HasUpstreamAction(graph, contextNode, "CountTargets"))
                 list.Add((SkillDynamicVariables.CountedTargetCountKey, "统计目标实际人数 (" + SkillDynamicVariables.CountedTargetCountKey + ")"));
+            if (HasUpstreamStatusRemoval(graph, contextNode))
+            {
+                list.Add((SkillDynamicVariables.RemovedStatusLayersKey, "本次移除状态总层数"));
+                list.Add((SkillDynamicVariables.RemovedStatusCountKey, "本次移除状态种数"));
+            }
             return list;
         }
 
         internal static string TargetCountVariableIssue(GraphObject graph, NodeBase contextNode, string variableUid)
         {
             if (string.IsNullOrEmpty(variableUid)) return null;
+            if ((variableUid == SkillDynamicVariables.RemovedStatusCountKey || variableUid == SkillDynamicVariables.RemovedStatusLayersKey) &&
+                !HasUpstreamStatusRemoval(graph, contextNode))
+                return "当前位置上游没有驱散或移除状态的动作，运行时使用回退值。";
             if (variableUid == SkillDynamicVariables.CastTargetCountKey && !CanReadCastTargetCount(graph))
                 return graph && !(graph is PassiveSkillGraph or HitReactionGraph or SkillFormula) && !IsBuffDesignGraph(graph) && graph.castWithoutTarget
                     ? "当前技能设为『无需目标，直接出招』，不会执行施法选目标（运行时回退使用默认值；切回『先选目标再出招』后生效）。"
@@ -447,6 +538,7 @@ namespace SoftKitty
             Undo.RegisterCompleteObjectUndo(graph, "编辑动态变量引用");
             write();
             graph.InvalidateCompiledGraph();
+            if (graph is SkillFormula formula) formula.Invalidate();
             EditorUtility.SetDirty(graph);
             if (graph.autoSave) graph.pendingSave = true;
         }

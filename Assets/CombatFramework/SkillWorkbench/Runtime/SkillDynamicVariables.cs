@@ -50,12 +50,16 @@ namespace SoftKitty
         public string uid = "";
         public bool enabled = true;
         public float value;
+        public string sourceVariableUid = "";
+        [SerializeField] internal string savedSourceVariableUid = "";
 
         public SkillDynamicVariableOverride Copy() => new SkillDynamicVariableOverride
         {
             uid = uid,
             enabled = enabled,
-            value = value
+            value = value,
+            sourceVariableUid = sourceVariableUid,
+            savedSourceVariableUid = savedSourceVariableUid
         };
     }
 
@@ -80,6 +84,8 @@ namespace SoftKitty
 
     public static class SkillDynamicVariables
     {
+        public const string RemovedStatusLayersKey = "status.removedLayers";
+        public const string RemovedStatusCountKey = "status.removedCount";
         public const string CastTargetCountKey = "cast.targetCount";
         public const string SelectedTargetCountKey = "select.count";
         public const string CountedTargetCountKey = "target.count";
@@ -90,6 +96,7 @@ namespace SoftKitty
             string k = key.Trim();
             if (k == "skill.level" || k.StartsWith("level.", StringComparison.Ordinal) ||
                 k.StartsWith("hit.", StringComparison.Ordinal) ||
+                k == RemovedStatusLayersKey || k == RemovedStatusCountKey ||
                 k == CastTargetCountKey || k == SelectedTargetCountKey || k == CountedTargetCountKey)
                 return true;
             return k == "Layer" || k == "TotalLayers" || k.StartsWith("passive.", StringComparison.Ordinal);
@@ -100,7 +107,7 @@ namespace SoftKitty
             IReadOnlyList<SkillDynamicVariableDef> declarations,
             IReadOnlyList<SkillDynamicVariableOverride> overrides = null,
             IDictionary<string, float> runtimeOverrides = null,
-            bool isPassive = false)
+            bool isPassive = false, IDictionary<string, float> contextVariables = null)
         {
             bool hasLegacy = legacyDefaults != null && legacyDefaults.Count > 0;
             bool hasDecl = declarations != null && declarations.Count > 0;
@@ -148,7 +155,11 @@ namespace SoftKitty
                     if (o == null || !o.enabled || string.IsNullOrWhiteSpace(o.uid) || IsReservedKey(o.uid, isPassive))
                         continue;
                     var type = types != null && types.TryGetValue(o.uid, out var t) ? t : SkillDynamicVariableType.Float;
-                    Set(o.uid, SkillDynamicVariableDef.Normalize(type, o.value));
+                    float raw = o.value;
+                    if (!string.IsNullOrWhiteSpace(o.sourceVariableUid) && contextVariables != null &&
+                        contextVariables.TryGetValue(o.sourceVariableUid.Trim(), out float resolved))
+                        raw = resolved;
+                    Set(o.uid, SkillDynamicVariableDef.Normalize(type, raw));
                 }
             }
             if (hasRuntime)

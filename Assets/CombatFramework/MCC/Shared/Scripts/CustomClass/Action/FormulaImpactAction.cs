@@ -105,7 +105,11 @@ namespace SoftKitty
                             OnArrival(host, dealer, flight, stages, count, weights, nativeGraph, program));
                         return;
                     }
-                    var confirmed = EmitsSettledHit ? ProjectileAction.ContactHandler(this, skill, host, impact, dealer.Value, null) : null;
+                    var settledState = impact;
+                    settledState.RootState = context;
+                    var confirmed = EmitsSettledHit
+                        ? ProjectileAction.ContactHandler(this, skill, host, settledState, dealer.Value, null, readSettlementVariables: true)
+                        : null;
                     host.ScheduleImpact(Strike(host, dealer, aimed, context, stages, count, weights, impact, nativeGraph, program, confirmed: confirmed,
                         reactionInputs: style == SkillPlayback.Style.Direct && isReaction ? runtime.RootState : (RootRuntimeState?)null), runtime.isPassiveHost && style == SkillPlayback.Style.Direct);
                 });

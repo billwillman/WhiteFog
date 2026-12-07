@@ -905,7 +905,7 @@ namespace SoftKitty
         private static bool ValidatePreviewLevel(GraphObject skill, int level, out string info)
         {
             foreach (var table in BoundLevelTables(skill))
-                if (!table.rows.Any(row => row.level == level))
+                if (table.rows == null || !table.rows.Any(row => row != null && row.level == level))
                 { info = table.name + "没有 " + level + " 级，请选择已配置的等级。"; return false; }
             info = "";
             return true;
@@ -916,14 +916,14 @@ namespace SoftKitty
             if (ValidatePreviewLevel(skill, preferred, out _)) return preferred;
             foreach (var table in BoundLevelTables(skill))
             {
-                if (table.rows.Count > 0)
-                    return table.rows.Min(r => r.level);
+                if (table.rows != null && table.rows.Exists(row => row != null))
+                    return table.rows.Where(row => row != null).Min(row => row.level);
             }
             return 1;
         }
 
         private static bool UsesSkillLevel(GraphObject skill) => skill && skill.RootSet != null &&
-            skill.RootSet.Variables.Any(v => v.Type == VariableType.DynamicVariable && v.VariableUid == "skill.level");
+            (skill.skillLevelTable || skill.RootSet.Variables.Any(v => v.Type == VariableType.DynamicVariable && v.VariableUid == "skill.level"));
 
         internal static bool TryDemoCast(GraphObject skill, bool arrange, float distance, out EntityComponent caster,
             out EntityComponent receiver, out string info, int skillLevel = 1, bool? asOpponent = null,

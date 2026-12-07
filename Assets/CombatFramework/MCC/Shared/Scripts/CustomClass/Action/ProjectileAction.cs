@@ -210,9 +210,11 @@ namespace SoftKitty
         }
 
         internal static System.Action<Entity, Vector3> ContactHandler(Action node, GraphObject skill, SkillPlayback host,
-            GraphRuntimeState state, Entity source, System.Action<Entity, Entity> fallback, bool effectContact = false)
+            GraphRuntimeState state, Entity source, System.Action<Entity, Entity> fallback, bool effectContact = false,
+            bool readSettlementVariables = false)
         {
-            var notify = BuildContactHandler(node, skill, host, state, source, fallback);
+            var notify = BuildContactHandler(node, skill, host, state, source, fallback,
+                settlementVariables: readSettlementVariables ? state.RootState.DynamicVariableDic : null);
             state = state.ForFlight();
             ulong attackerId = source?.RegisteredId ?? state.CasterSnapshot?.DealerId ?? 0;
             if (effectContact && (notify != null || state.trace != null || PassiveSkillRunner.HasActivePassives))
@@ -229,7 +231,7 @@ namespace SoftKitty
 
         internal static System.Action<Entity, Vector3, ProjectileContact> BuildContactHandler(Action node, GraphObject skill,
             SkillPlayback host, GraphRuntimeState state, Entity source, System.Action<Entity, Entity> fallback,
-            bool formulaContactOnly = false)
+            bool formulaContactOnly = false, IReadOnlyDictionary<string, float> settlementVariables = null)
         {
             state.sourceGraphInstanceId = state.RootState.RootInstance ? state.RootState.RootInstance.GetInstanceID() : state.sourceGraphInstanceId;
             var dealer = new ProjectileSource(source);
@@ -253,6 +255,8 @@ namespace SoftKitty
             {
                 MovementSpeedBuff.Observe(struck);
                 var arrival = state.ForCast(null);
+                if (settlementVariables != null)
+                    foreach (var pair in settlementVariables) arrival.RootState.DynamicVariableDic[pair.Key] = pair.Value;
                 arrival.HandlerStates = (HandlerRuntimeState[])handlers.Clone();
                 arrival.projectileContact = true;
                 arrival.projectileHit = contact;

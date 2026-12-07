@@ -105,7 +105,7 @@ public static class OriginalSkillEditorExport
                         if (entity != null) return GraphEditorText.Localize(entity.Type.ToString()) + " · " + id;
                         var variable = graph.RootSet.Variables.Find(v => v.Uid == id);
                         return variable == null ? link : variable.Type + " " + (variable.Type == VariableType.DynamicVariable ?
-                            variable.VariableUid : variable.Type == VariableType.Attribute ? variable.AttributeKey : variable.Constant.ToString(CultureInfo.InvariantCulture)) + " · " + id;
+                            variable.VariableUid : variable.Type == VariableType.BuffState ? variable.BuffStateLabel : variable.Type == VariableType.Attribute ? variable.AttributeKey : variable.Constant.ToString(CultureInfo.InvariantCulture)) + " · " + id;
                     }))); break;
             }
         }

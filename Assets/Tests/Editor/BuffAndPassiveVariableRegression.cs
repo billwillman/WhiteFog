@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using UnityEditor.Compilation;
 using SoftKitty.MasterCombatCore;
 using UnityEditor;
 using UnityEngine;
@@ -18,6 +20,7 @@ namespace SoftKitty.Tests
     public static partial class PassiveSkillRegression
     {
         private const string VariableBuff = "test.dynamic-variable.burn";
+        private const string TaggedSharedBuff = "test.dynamic-variable.tagged-shared";
         private const string SyncBuff = "test.dynamic-variable.sync";
         private const string VariableEvent = "test.dynamic-variable";
         private static bool VariableSuite => SessionState.GetBool(Key + "variables", false);
@@ -114,10 +117,10 @@ namespace SoftKitty.Tests
             var db = GameManager.OverTimeEffectData;
             db.overTimeEffects.Add(new OverTimeEffect
             {
-                uid = VariableBuff, name = "Independent burn test", DesignGraph = periodic, layered = true,
+                uid = VariableBuff, name = "Independent burn test", tags = { "Debuff", "Burn" }, DesignGraph = periodic, layered = true,
                 maxLayer = 2, stackingMode = BuffStackingMode.IndependentInstances, duration = 2f,
                 durationVariableUid = "duration",
-                DeclaredVariables = { Def("burnRatio", 1.2f), Def("attackRatio", .9f), Def("duration", 2f) },
+                DeclaredVariables = { Def("burnRatio", 1.2f), Def("attackRatio", .9f), Def("duration", 2f), Def("hitDamage", 0f) },
                 attributeModifiers = { new BuffAttributeModifier { attributeUid = "atk", variableUid = "attackRatio" } }
             });
             db.overTimeEffects.Add(new OverTimeEffect
@@ -125,10 +128,98 @@ namespace SoftKitty.Tests
                 uid = SyncBuff, name = "Synchronous tick test", DesignGraph = sync, duration = 4f,
                 DeclaredVariables = { Def("amount", 12f) }
             });
+            db.overTimeEffects.Add(new OverTimeEffect
+            {
+                uid = TaggedSharedBuff, name = "Tagged shared status", category = " Debuff ",
+                layered = true, permanent = true, DeclaredVariables = { Def("burnRatio", 2f) }
+            });
+            db.GetId(TaggedSharedBuff);
             db.GetId(VariableBuff);
             db.GetId(SyncBuff);
+            CreateGenericStatusFixtures();
             EditorUtility.SetDirty(db);
             AssetDatabase.SaveAssets();
+        }
+
+        private static void CreateGenericStatusFixtures()
+        {
+            var formula = New<SkillFormula>();
+            var role = new EntityClass(formula.RootSet) { Type = EntityType.Target };
+            formula.RootSet.Entities.Add(role);
+            NodeBase sum = null;
+            foreach (BuffValueMetric metric in Enum.GetValues(typeof(BuffValueMetric)))
+            {
+                var variable = new VariableClass(formula.RootSet)
+                {
+                    Type = VariableType.BuffState, buffScope = BuffValueScope.ByTag,
+                    buffKey = "Debuff", buffMetric = metric, buffVariableUid = "burnRatio", Constant = 1f
+                };
+                formula.RootSet.Variables.Add(variable);
+                Link(role, variable, 0);
+                if (sum == null) sum = variable;
+                else
+                {
+                    var add = new MathClass(formula.RootSet) { Type = MathType.Add };
+                    formula.RootSet.Maths.Add(add);
+                    Link(sum, add, 0);
+                    Link(variable, add, 1);
+                    sum = add;
+                }
+            }
+            formula.outputUid = sum.Uid;
+            Save(formula, "StatusFormula");
+            DamageFlow("StatusFormulaFlow", formula);
+
+            SkillLevelTable LevelTable(string name, float ratio)
+            {
+                var table = New<SkillLevelTable>();
+                table.rows.Add(new SkillLevelTable.Row
+                {
+                    fields = { new SkillLevelTable.Field { key = "stacks", value = 2f },
+                        new SkillLevelTable.Field { key = "ratio", value = ratio } }
+                });
+                return Save(table, name);
+            }
+
+            var active = New<GraphObject>();
+            active.skillLevelTable = LevelTable("StatusCastLevels", 4f);
+            var rootBuff = Add(active, "OverTimeEffect");
+            var impact = Add(active, "FormulaImpact");
+            impact.IntValues[0] = (int)SkillPlayback.Style.Direct;
+            SkillWorkbench.BindEntityRole(active.RootSet, impact, 1, EntityType.Dealer);
+            SkillWorkbench.BindEntityRole(active.RootSet, impact, 2, EntityType.Target);
+            impact.calculation.flow = DamageFlow("StatusImpactFlow", Formula("StatusImpactAmount", 1f));
+            impact.calculation.levels = LevelTable("StatusImpactLevels", 7f);
+            Value(active, impact, 3).Constant = 1f;
+            impact.EnsureArrivalPort();
+            var hitBuff = Add(active, "OverTimeEffect", impact);
+            void Configure(Action action, string uid)
+            {
+                SkillWorkbench.BindEntityRole(active.RootSet, action, 1, EntityType.Target);
+                Value(active, action, 2).Constant = GameManager.OverTimeEffectData.GetId(uid);
+                action.buffAddLayersVariableUid = "level.stacks";
+                action.buffVariableOverrides.Add(new SkillDynamicVariableOverride
+                    { uid = "burnRatio", value = -1f, sourceVariableUid = "level.ratio" });
+            }
+            Configure(rootBuff, TaggedSharedBuff);
+            Configure(hitBuff, VariableBuff);
+            hitBuff.buffVariableOverrides.Add(new SkillDynamicVariableOverride
+                { uid = "hitDamage", value = -1f, sourceVariableUid = "hit.raw" });
+            Save(active, "StatusActive");
+
+            var removal = New<GraphObject>();
+            var remove = Add(removal, "OverTimeEffect");
+            remove.IntValues[0] = (int)OverTimeEffectAction.actions.Remove_Effect;
+            remove.buffByTag = true;
+            remove.buffTag = "Debuff";
+            remove.EnsureStatusRemovalPort();
+            var follow = Add(removal, "OverTimeEffect", remove);
+            SkillWorkbench.BindEntityRole(removal.RootSet, follow, 1, EntityType.Target);
+            Value(removal, follow, 2).Constant = GameManager.OverTimeEffectData.GetId(SyncBuff);
+            follow.buffVariableOverrides.Add(new SkillDynamicVariableOverride
+                { uid = "amount", value = -1f, sourceVariableUid = SkillDynamicVariables.RemovedStatusLayersKey });
+            Check(SkillWorkbench.HasUpstreamStatusRemoval(removal, follow), "workbench recognises removal event context");
+            Save(removal, "StatusRemoval");
         }
 
         private static IEnumerator VariableRuntimeChecks()
@@ -202,6 +293,7 @@ namespace SoftKitty.Tests
             Check(Near(target.GetAttributeFloat("chp"), 185f) && Near(hero.GetAttributeFloat("chp"), 188f), "synchronous nested tick values");
             target.RemoveOverTimeEffect(SyncBuff);
             hero.mData.RemoveOverTimeEffect(SyncBuff);
+            yield return CheckGenericStatusFeatures();
             CheckBuffRefreshAndMutation(target);
             CheckLegacyBuffs(target, ally.mData);
             yield return CheckPassiveVariableSlots();
@@ -220,6 +312,167 @@ namespace SoftKitty.Tests
             {
                 GameManager.OverTimeEffectData.OverTimeEffectInterval = originalInterval;
             }
+        }
+
+        private static IEnumerator CheckGenericStatusFeatures()
+        {
+            var target = enemy.mData;
+            var caster = ally.mData;
+            var burnSetting = GameManager.GetOverTimeEffect(VariableBuff);
+            var copy = burnSetting.Copy();
+            Check(copy.HasTag(" Debuff ") && copy.HasTag("Burn") && !copy.HasTag("burn") &&
+                !copy.HasTag(" ") && GameManager.GetOverTimeEffect(TaggedSharedBuff).HasTag("Debuff"), "status tag matching");
+            copy.tags.Clear();
+            Check(burnSetting.HasTag("Burn"), "copied status aliases original tags");
+
+            var graph = New<GraphObject>();
+            var role = new EntityClass(graph.RootSet) { Type = EntityType.Target };
+            graph.RootSet.Entities.Add(role);
+            var runtime = new GraphRuntimeState();
+            graph.RootSet.InitRuntimeState(ref runtime);
+            runtime.RootState.SetInvolvedEntity("Dealer", caster);
+            runtime.RootState.SetInvolvedEntity("Target", target);
+            runtime.HandlerStates = new HandlerRuntimeState[1];
+
+            var add = Add(graph, "OverTimeEffect");
+            Value(graph, add, 2).Constant = burnSetting.id;
+            runtime.NodeStates = new NodeRuntimeState[1];
+            runtime.Hash = 1;
+            add.buffAddLayers = 2;
+            add.buffAddLayersVariableUid = "level.stacks";
+            add.buffVariableOverrides.Add(new SkillDynamicVariableOverride
+                { uid = "burnRatio", value = 1.5f, sourceVariableUid = "level.ratio" });
+            var addRuntime = new OverTimeEffectAction().InitAction(add);
+            addRuntime.inputPort[1].connectedNodes.Add(role);
+            addRuntime.inputPort[2].connectedNodes.Add(Value(graph, add, 2).Copy());
+            addRuntime.Execute(runtime);
+            Check(target.GetOverTimeEffectLayer(VariableBuff) == 2 &&
+                target.GetOverTimeEffect(VariableBuff).TryGetLayerVariable(0, "burnRatio", out float ratio) &&
+                ratio == 1.5f, "constant layer and variable fallbacks");
+            for (int i = 0; i < 3; i++) target.AddOverTimeEffect(TaggedSharedBuff, caster);
+            target.AddOverTimeEffect(SyncBuff, caster);
+            Check(target.GetOverTimeEffectCountByTag("Debuff") == 2 && target.GetOverTimeEffectLayersByTag("Debuff") == 5,
+                "status count differs from layer count");
+
+            var condition = new Handler(graph.RootSet) { ClassName = "OverTimeEffect" };
+            condition.ResetInputPortSetting();
+            condition.IntValues.Clear();
+            condition.IntValues.AddRange(new[] { (int)OverTimeEffectHandler.logics.Layer_Greater_Than, 2, 0, 1, 1 });
+            condition.StringValues.Clear();
+            condition.StringValues.AddRange(new[] { VariableBuff, "Debuff" });
+            var handler = new OverTimeEffectHandler().InitHandler(condition);
+            handler.inputPort[0].connectedNodes.Add(role);
+            handler.Update(runtime);
+            Check(!runtime.HandlerStates[0].Active, "tag condition counts two status kinds");
+            handler.metric = BuffValueMetric.TotalLayers;
+            handler.Update(runtime);
+            Check(runtime.HandlerStates[0].Active, "tag condition counts five layers");
+
+            yield return CheckBuffStateFormulas(runtime.RootState, target);
+
+            var dispelled = Equip(enemy, Listener(PassiveTriggerEvent.OnBuffChanged, entry =>
+            {
+                entry.buffUid = VariableBuff;
+                entry.buffTiming = PassiveBuffChangeTiming.Removed;
+                entry.buffRemoveReasons = PassiveBuffRemoveReasonFlags.Dispelled;
+            }));
+            var cleared = Equip(enemy, Listener(PassiveTriggerEvent.OnBuffChanged, entry =>
+            {
+                entry.buffUid = TaggedSharedBuff;
+                entry.buffTiming = PassiveBuffChangeTiming.Removed;
+                entry.buffRemoveReasons = PassiveBuffRemoveReasonFlags.Cleared;
+            }));
+            addRuntime.buffByTag = true;
+            addRuntime.buffTag = "Debuff";
+            addRuntime.action = OverTimeEffectAction.actions.Dispell_Effect;
+            addRuntime.inputPort[2].connectedNodes.Clear();
+            addRuntime.Execute(runtime);
+            var vars = runtime.RootState.DynamicVariableDic;
+            Check(vars[SkillDynamicVariables.RemovedStatusLayersKey] == 2 && vars[SkillDynamicVariables.RemovedStatusCountKey] == 2,
+                "tag dispel removes one layer per matching status");
+            addRuntime.buffTag = "Burn";
+            addRuntime.Execute(runtime);
+            Check(Count(dispelled) == 1 && target.GetOverTimeEffect(VariableBuff) == null, "tag dispel emits Dispelled");
+            addRuntime.action = OverTimeEffectAction.actions.Remove_Effect;
+            addRuntime.buffTag = "Debuff";
+            addRuntime.Execute(runtime);
+            Check(vars[SkillDynamicVariables.RemovedStatusLayersKey] == 2 && vars[SkillDynamicVariables.RemovedStatusCountKey] == 1 &&
+                Count(cleared) == 1 && target.GetOverTimeEffect(SyncBuff) != null, "tag remove emits Cleared and preserves untagged status");
+            Clear();
+            target.RemoveOverTimeEffect(SyncBuff);
+
+            var active = Load<GraphObject>("StatusActive.asset");
+            var host = Cast(active, ally, enemy);
+            yield return Wait(() => target.GetOverTimeEffectLayer(TaggedSharedBuff) == 2 &&
+                target.GetOverTimeEffectLayer(VariableBuff) == 2, "cast-root and settlement status applications");
+            Check(target.GetOverTimeEffect(TaggedSharedBuff).TryGetLayerVariable(0, "burnRatio", out ratio) && ratio == 4f,
+                "cast-root level column overrides status variable");
+            Check(target.GetOverTimeEffect(VariableBuff).TryGetLayerVariable(0, "burnRatio", out ratio) && ratio == 7f,
+                "settled action sees formula level column");
+            Check(target.GetOverTimeEffect(VariableBuff).TryGetLayerVariable(0, "hitDamage", out float hitDamage) && hitDamage == 1f,
+                "settled action sees data written by the current damage segment");
+            Object.DestroyImmediate(host.gameObject);
+            var removal = Cast(Load<GraphObject>("StatusRemoval.asset"), ally, enemy);
+            yield return Wait(() => target.GetOverTimeEffect(SyncBuff) != null, "removal event continuation");
+            Check(target.GetOverTimeEffectLayersByTag("Debuff") == 0 &&
+                target.GetOverTimeEffect(SyncBuff).TryGetLayerVariable(0, "amount", out float removed) && removed == 4f,
+                "downstream action sees total removed layers");
+            Object.DestroyImmediate(removal.gameObject);
+            target.RemoveOverTimeEffect(SyncBuff);
+            Object.DestroyImmediate(graph);
+        }
+
+        private static IEnumerator CheckBuffStateFormulas(RootRuntimeState context, Entity target)
+        {
+            var formula = Load<SkillFormula>("StatusFormula.asset");
+            string result = formula.outputUid;
+            var expected = new[] { 5f, 2f, 5f, 9f };
+            foreach (var node in formula.RootSet.Variables)
+            {
+                int i = (int)node.buffMetric;
+                formula.outputUid = node.Uid;
+                formula.Invalidate();
+                Check(formula.Evaluate(context) == expected[i], "formula status metric " + node.buffMetric);
+                var key = SkillFormula.BuffStateInputKey(formula.RootSet.Entities.Single(), node);
+                Check(formula.Evaluate(context, new Dictionary<string, float> { [key] = 19f }) == 19f,
+                    "standalone status sample " + node.buffMetric);
+            }
+            formula.outputUid = result;
+            formula.Invalidate();
+            var flow = Load<SkillDamageFlow>("StatusFormulaFlow.asset");
+            var source = DamageProgramExport.Source(flow, out _);
+            var scratch = Path.Combine("Library", "StatusFormula-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(scratch);
+            try
+            {
+                var cs = Path.Combine(scratch, "Fixture.cs");
+                var dll = Path.Combine(scratch, "Fixture.dll");
+                File.WriteAllText(cs, source);
+                CompilerMessage[] messages = null;
+                var builder = new AssemblyBuilder(dll, new[] { cs })
+                {
+                    flags = AssemblyBuilderFlags.EditorAssembly,
+                    additionalReferences = new[]
+                    {
+                        typeof(SkillDamageFlow).Assembly.Location,
+                        typeof(InitializeOnLoadMethodAttribute).Assembly.Location
+                    }
+                };
+                builder.buildFinished += (_, completed) => messages = completed;
+                Check(builder.Build(), "start status formula C# compilation");
+                yield return Wait(() => messages != null, "compile generated status formula C#", 30f);
+                Check(!messages.Any(message => message.type == CompilerMessageType.Error),
+                    string.Join("\n", messages.Select(message => message.message)));
+                var assembly = System.Reflection.Assembly.Load(File.ReadAllBytes(dll));
+                var type = assembly.GetTypes().Single(item => item.IsSubclassOf(typeof(GeneratedDamageProgram)));
+                var program = (GeneratedDamageProgram)Activator.CreateInstance(type);
+                var calculation = new SkillCalculation { flow = flow };
+                var input = new GeneratedDamageProgram.Inputs(calculation, context, null, target.GetAttributeData("chp"), default, 1, 100);
+                using var execution = program.Calculate(input);
+                while (execution.MoveNext()) { }
+                Check(input.Damage == expected.Sum(), "compiled damage program reads all four status metrics");
+            }
+            finally { Directory.Delete(scratch, true); }
         }
 
         private static IEnumerator CheckSkillClipPlayerBlendingAndComboRefCounts()
@@ -401,7 +654,7 @@ namespace SoftKitty.Tests
         private static void RemoveVariableFixtures()
         {
             var db = GameManager.OverTimeEffectData;
-            if (db.overTimeEffects.RemoveAll(effect => effect.uid == VariableBuff || effect.uid == SyncBuff) == 0) return;
+            if (db.overTimeEffects.RemoveAll(effect => effect.uid == VariableBuff || effect.uid == SyncBuff || effect.uid == TaggedSharedBuff) == 0) return;
             db.IdManager.idToKey.RemoveAll(mapping => mapping.key == VariableBuff || mapping.key == SyncBuff);
             EditorUtility.SetDirty(db);
             AssetDatabase.SaveAssetIfDirty(db);

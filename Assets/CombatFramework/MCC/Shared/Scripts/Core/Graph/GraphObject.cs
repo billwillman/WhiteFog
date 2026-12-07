@@ -6,6 +6,7 @@ namespace SoftKitty
     [CreateAssetMenu(fileName = "GraphObject", menuName = "Soft Kitty/技能图")]
     public class GraphObject : GraphBase
     {
+        public SkillLevelTable skillLevelTable;
         public Root RootSet;
 
         // Keep the public MCC cache bounded even if callers continually create transient graph assets.

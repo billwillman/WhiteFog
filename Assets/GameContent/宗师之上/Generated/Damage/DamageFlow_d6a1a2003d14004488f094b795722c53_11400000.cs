@@ -8,7 +8,7 @@ namespace Generated.SkillDamage
     [UnityEngine.Scripting.Preserve]
     public sealed class DamageFlow_d6a1a2003d14004488f094b795722c53_11400000 : GeneratedDamageProgram
     {
-        public override string Revision => "be9067ba6235fff9c375bb83869a2c92966f24283aac68aa4f1e2ee20ddddbbb";
+        public override string Revision => "94b5a3095769c1e42ec2a0aee4d5cc78561eda61b4ef8f23d0ff9e124a7c7d69";
 
 #if UNITY_EDITOR
         [UnityEditor.InitializeOnLoadMethod]
@@ -35,12 +35,17 @@ namespace Generated.SkillDamage
         }
 
         private static readonly EntityClass BaseDamage_value1Owner = new EntityClass { Type = EntityType.Dealer, EntityUid = "" };
+        private static readonly EntityClass BaseDamage_value2Owner = new EntityClass { Type = EntityType.Target, EntityUid = "" };
         private static float BaseDamage(Inputs input)
         {
             float value1 = input.Attribute(BaseDamage_value1Owner, "atk");
-            float value2 = 1f;
+            float value2 = input.BuffState(BaseDamage_value2Owner, (BuffValueScope)1, (BuffValueMetric)3, "Burn", "burnRatio", 1f);
             float value3 = value1 * value2;
-            return Inputs.Finite(value3);
+            float value4 = 1f;
+            float value5 = input.Parameter("level.burnDmgBonus", 0f);
+            float value6 = value4 + value5;
+            float value7 = value3 * value6;
+            return Inputs.Finite(value7);
         }
     }
 }

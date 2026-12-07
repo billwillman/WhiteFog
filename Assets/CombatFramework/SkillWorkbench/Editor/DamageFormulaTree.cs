@@ -46,11 +46,14 @@ namespace SoftKitty
                 if (node is MathClass m)
                     term.inputs = Enumerable.Range(0, m.ValueC_Visible() ? 3 : m.ValueB_Visible() ? 2 : 1)
                         .Select(i => Read(Input(m, i))).ToArray();
-                else if (node is VariableClass v && v.Type == VariableType.Attribute)
+                else if (node is VariableClass v && (v.Type == VariableType.Attribute || v.Type == VariableType.BuffState))
                 {
                     string entity = Input(v, 0);
                     term.owner = root.Entities.Find(e => e.Uid == entity) ?? throw new InvalidDataException(formula.name + " 的属性缺少实体：" + uid);
-                    if (string.IsNullOrWhiteSpace(v.AttributeKey)) throw new InvalidDataException(formula.name + " 属性 UID 为空。");
+                    if (v.Type == VariableType.BuffState && (string.IsNullOrWhiteSpace(v.buffKey) ||
+                        (v.buffMetric == BuffValueMetric.RemainingVariableTicks && string.IsNullOrWhiteSpace(v.buffVariableUid))))
+                        throw new InvalidDataException(formula.name + " 缺少状态、标签或状态变量名：" + uid);
+                    if (v.Type == VariableType.Attribute && string.IsNullOrWhiteSpace(v.AttributeKey)) throw new InvalidDataException(formula.name + " 属性 UID 为空。");
                 }
                 else if (node is VariableClass p && p.Type == VariableType.DynamicVariable && string.IsNullOrWhiteSpace(p.VariableUid))
                     throw new InvalidDataException(formula.name + " 动态参数名为空。");
@@ -98,6 +101,7 @@ namespace SoftKitty
                 if (t.node is VariableClass v)
                 {
                     expr = v.Type switch {
+                        VariableType.BuffState => $"input.BuffState({name}_{t.local}Owner, (BuffValueScope){(int)v.buffScope}, (BuffValueMetric){(int)v.buffMetric}, {Literal(v.buffKey)}, {Literal(v.buffVariableUid)}, {Number(v.Constant)})",
                         VariableType.Attribute => $"input.Attribute({name}_{t.local}Owner, {Literal(v.AttributeKey)})",
                         VariableType.DynamicVariable => $"input.Parameter({Literal(v.VariableUid)}, {Number(v.Constant)})",
                         VariableType.Constant => Number(v.Constant),

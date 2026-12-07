@@ -1,69 +1,67 @@
-﻿using UnityEngine;
+using System.Linq;
+using UnityEngine;
 namespace SoftKitty{
     public class OverTimeEffectHandler : Handler{
         public Entity entity(GraphRuntimeState _runtime)
         { //Entity to check OverTimeEffect state,
-            return GetEntity(inputPort[0].connectedNodes[0],_runtime);
+            return inputPort[0].connectedNodes.Count == 0 ? null : GetEntity(inputPort[0].connectedNodes[0], _runtime);
         }
-        public string uid; //uid of the OverTimeEffect,
-        public enum logics{
-          Exist,
-          Nonexist,
-          Layer_Greater_Than,
-          Layer_Less_Than
-        }
-        public logics logic; //Comparation logic.
-        public int layerGreater; //The layer count to compare with.
-        public int layerLess; //The layer count to compare with.
- 
-        public OverTimeEffectHandler(){}
- 
-        public OverTimeEffectHandler(Handler _baseClass) : base(_baseClass){}
- 
-        public OverTimeEffectHandler InitHandler(Handler _baseClass){
-            OverTimeEffectHandler  _newObj =new OverTimeEffectHandler(_baseClass);
-            _newObj.uid = _baseClass.StringValues[0];
-            _newObj.logic = (logics)_baseClass.IntValues[0];
-            _newObj.layerGreater = _baseClass.IntValues[1];
-            _newObj.layerLess = _baseClass.IntValues[2];
-            return _newObj;
-        }
+        public string uid;
+        public string tag;
+        public BuffValueScope matchMode;
+        public BuffValueMetric metric;
+        public enum logics { Exist, Nonexist, Layer_Greater_Than, Layer_Less_Than }
+        public logics logic;
+        public int layerGreater;
+        public int layerLess;
 
-        bool _result = false;
-        public override void Update(GraphRuntimeState _runtime){ //Update state of the handler
-            if (entity(_runtime) == null)
+        public OverTimeEffectHandler() {}
+        public OverTimeEffectHandler(Handler source) : base(source) {}
+
+        public OverTimeEffectHandler InitHandler(Handler source) => new OverTimeEffectHandler(source)
+        {
+            uid = source.StringValues.ElementAtOrDefault(0),
+            tag = source.StringValues.ElementAtOrDefault(1),
+            logic = (logics)source.IntValues.ElementAtOrDefault(0),
+            layerGreater = source.IntValues.ElementAtOrDefault(1),
+            layerLess = source.IntValues.ElementAtOrDefault(2),
+            matchMode = (BuffValueScope)source.IntValues.ElementAtOrDefault(3),
+            metric = (BuffValueMetric)source.IntValues.ElementAtOrDefault(4)
+        };
+
+        public override void Update(GraphRuntimeState runtime)
+        {
+            var target = entity(runtime);
+            bool byTag = matchMode == BuffValueScope.ByTag;
+            string key = byTag ? tag : uid;
+            if (target == null || GameManager.OverTimeEffectData == null ||
+                (byTag ? string.IsNullOrWhiteSpace(tag) : GameManager.GetOverTimeEffect(uid) == null))
             {
-                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError("<OverTimeEffectHandler> [Node:" + Uid + "] failed to Update(), because the entity is null.");
-                return;
-            }
-            if (GameManager.OverTimeEffectData == null)
-            {
-                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError("<OverTimeEffectHandler> [Node:" + Uid + "] failed to Update(), because OverTimeEffectObject is not assigned in 'SoftKitty General Data Settings");
-                return;
-            }
-            if (GameManager.GetOverTimeEffect(uid) == null)
-            {
-                if (SGD_Settings.Instance.DebugLevel >= 1) Debug.LogError("<OverTimeEffectHandler> [Node:" + Uid + "] failed to Update(), because OverTimeEffectObject<" + uid + "> can't be found in OverTimeEffectObject.");
+                if (SGD_Settings.Instance.DebugLevel >= 1)
+                    Debug.LogError($"<OverTimeEffectHandler> [Node:{Uid}] Missing entity, status data or status key '{key}'.");
                 return;
             }
 
-            _result = false;
-            switch (logic) {
-                case logics.Exist:
-                    _result = (entity(_runtime).GetOverTimeEffectLayer(uid) > 0);
-                    break;
-                case logics.Nonexist:
-                    _result = (entity(_runtime).GetOverTimeEffectLayer(uid) <= 0);
-                    break;
-                case logics.Layer_Greater_Than:
-                    _result = (entity(_runtime).GetOverTimeEffectLayer(uid) > layerGreater);
-                    break;
-                case logics.Layer_Less_Than:
-                    _result = (entity(_runtime).GetOverTimeEffectLayer(uid) < layerLess);
-                    break;
+            int count;
+            if (byTag)
+                count = metric == BuffValueMetric.EffectCount ? target.GetOverTimeEffectCountByTag(tag)
+                    : target.GetOverTimeEffectLayersByTag(tag);
+            else
+            {
+                count = target.GetOverTimeEffectLayer(uid);
+                if (metric == BuffValueMetric.EffectCount) count = count > 0 ? 1 : 0;
             }
-            SetActive(_runtime, _result);
-            if (SGD_Settings.Instance.DebugLevel >= 3) Debug.Log("<OverTimeEffectHandler> [Node:" + Uid + "] -> Condition Update( (Entity)" + entity(_runtime).uid + ".OverTimeEffect(" + uid + ") layer:" + entity(_runtime).GetOverTimeEffectLayer(uid) + " is " + logic.ToString() + " than " + (logic == logics.Layer_Greater_Than ? layerGreater : "") + (logic == logics.Layer_Less_Than ? layerLess : "")+" ) > "+_result);
+            bool result = logic switch
+            {
+                logics.Exist => count > 0,
+                logics.Nonexist => count <= 0,
+                logics.Layer_Greater_Than => count > layerGreater,
+                logics.Layer_Less_Than => count < layerLess,
+                _ => false
+            };
+            SetActive(runtime, result);
+            if (SGD_Settings.Instance.DebugLevel >= 3)
+                Debug.Log($"<OverTimeEffectHandler> [Node:{Uid}] {key}: {count}, {logic}: {result}");
         }
  
     }

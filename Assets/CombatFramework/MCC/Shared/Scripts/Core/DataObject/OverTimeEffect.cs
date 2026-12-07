@@ -49,6 +49,16 @@ namespace SoftKitty
         public string chineseDescription;
         public string iconPath;
         public string category;
+        public List<string> tags = new List<string>();
+
+        public bool HasTag(string tag)
+        {
+            if (string.IsNullOrWhiteSpace(tag)) return false;
+            string key = tag.Trim();
+            if (string.Equals(category?.Trim(), key, System.StringComparison.Ordinal)) return true;
+            return tags != null && tags.Exists(value =>
+                string.Equals(value?.Trim(), key, System.StringComparison.Ordinal));
+        }
         public Texture icon
         {
             get
@@ -101,6 +111,7 @@ namespace SoftKitty
             _copy.chineseDescription = chineseDescription;
             _copy.iconPath = iconPath;
             _copy.category = category;
+            _copy.tags = tags == null ? new List<string>() : new List<string>(tags);
             _copy.directRefIcon = directRefIcon;
             _copy.iconLoadMethod = iconLoadMethod;
             _copy.permanent = permanent;

@@ -285,6 +285,7 @@ namespace SoftKitty
             string type = variable != null ? GraphEditorText.Localize(variable.Type.ToString())
                 : GraphEditorText.Localize(((MathClass)node).Type.ToString());
             if (variable != null && variable.Type == VariableType.Attribute) type += " · " + InputKey(root, variable);
+            if (variable?.Type == VariableType.BuffState) type += " · " + variable.BuffStateLabel;
             if (variable != null && variable.Type == VariableType.DynamicVariable) type += " · " + variable.VariableUid;
             string name = node.Name != "Math" && node.Name != "Variable" && !string.IsNullOrEmpty(node.Name) ? node.Name + " · " : "";
             return node.Uid + "  " + name + type;
@@ -293,6 +294,12 @@ namespace SoftKitty
         private static string InputKey(Root root, VariableClass variable)
         {
             if (variable.Type == VariableType.DynamicVariable) return "参数/" + variable.VariableUid;
+            if (variable.Type == VariableType.BuffState)
+            {
+                string link = variable.inputPort[0].uid.FirstOrDefault();
+                var selector = root.Entities.Find(entity => link == entity.Uid + "#0");
+                return selector == null ? variable.Uid : SkillFormula.BuffStateInputKey(selector, variable);
+            }
             if (variable.Type != VariableType.Attribute) return variable.Uid;
             string id = variable.inputPort[0].uid.FirstOrDefault();
             var owner = root.Entities.Find(e => id == e.Uid + "#0");
@@ -332,6 +339,7 @@ namespace SoftKitty
                     {
                         case VariableType.Constant: return v.Constant.ToString("G7");
                         case VariableType.Random: return $"随机({v.Constant:G7}, {v.Max:G7})";
+                        case VariableType.BuffState: return v.BuffStateLabel;
                         case VariableType.Attribute:
                             var link = v.inputPort.FirstOrDefault()?.uid.FirstOrDefault();
                             var entity = root.Entities.Find(e => link == e.Uid + "#0");
@@ -409,6 +417,11 @@ namespace SoftKitty
                 return;
             }
             var variable = (VariableClass)node;
+            if (variable.Type == VariableType.BuffState)
+            {
+                using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                DrawBuffStateFields(variable, write => EditGraphVariables(formulaGraph, write));
+            }
             if (variable.Type == VariableType.Constant || variable.Type == VariableType.DynamicVariable)
             {
                 using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
@@ -464,6 +477,12 @@ namespace SoftKitty
                 if (source is VariableClass variable)
                 {
                     if (variable.Type == VariableType.Attribute) AttributeObject.RequireDefinition(variable.AttributeKey, variable.Uid);
+                    if (variable.Type == VariableType.BuffState &&
+                        (variable.inputPort[0].uid.Count != 1 ||
+                        !root.Entities.Exists(entity => variable.inputPort[0].uid[0] == entity.Uid + "#0") ||
+                        string.IsNullOrWhiteSpace(variable.buffKey) || (variable.buffMetric == BuffValueMetric.RemainingVariableTicks &&
+                        string.IsNullOrWhiteSpace(variable.buffVariableUid))))
+                        throw new InvalidOperationException(variable.Uid + " 缺少状态、标签、状态变量名或实体连线。");
                     float value = variable.Constant;
                     if (variable.Type != VariableType.Constant && !samples.TryGetValue(InputKey(root, variable), out value))
                         throw new InvalidOperationException("缺少试算输入 " + InputKey(root, variable));

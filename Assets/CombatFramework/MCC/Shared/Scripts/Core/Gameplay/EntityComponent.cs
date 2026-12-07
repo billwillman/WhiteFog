@@ -662,6 +662,28 @@ namespace SoftKitty
         }
 
 
+        public int GetOverTimeEffectCountByTag(string tag) => mData?.GetOverTimeEffectCountByTag(tag) ?? 0;
+
+        public int GetOverTimeEffectLayersByTag(string tag) => mData?.GetOverTimeEffectLayersByTag(tag) ?? 0;
+
+        public float GetOverTimeEffectRemainingTicks(string key, bool byTag) =>
+            mData?.GetOverTimeEffectRemainingTicks(key, byTag) ?? 0f;
+
+        public float GetOverTimeEffectRemainingVariableSum(string key, bool byTag, string variableUid, float fallback = 1f) =>
+            mData?.GetOverTimeEffectRemainingVariableSum(key, byTag, variableUid, fallback) ?? 0f;
+
+        public int DispellOverTimeEffectsByTag(string tag, out int affectedCount)
+        {
+            affectedCount = 0;
+            return mData?.DispellOverTimeEffectsByTag(tag, out affectedCount) ?? 0;
+        }
+
+        public int RemoveOverTimeEffectsByTag(string tag, out int removedCount)
+        {
+            removedCount = 0;
+            return mData?.RemoveOverTimeEffectsByTag(tag, out removedCount) ?? 0;
+        }
+
         /// <summary>
         /// Adds an over-time effect by its string UID and the dealer entity. Returns the OverTimeEffectData.
         /// </summary>

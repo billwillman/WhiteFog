@@ -16,7 +16,7 @@ namespace SoftKitty
             Row found = null;
             foreach (var row in rows)
             {
-                if (row.level != level) continue;
+                if (row == null || row.level != level) continue;
                 if (found != null) throw new InvalidOperationException(name + " 等级重复：" + level);
                 found = row;
             }
