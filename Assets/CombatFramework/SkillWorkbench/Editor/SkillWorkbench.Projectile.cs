@@ -244,11 +244,28 @@ namespace SoftKitty
             if (picked != shot.aimRule)
                 change(() => shot.aimRule = picked);
             var current = shot.aimRule;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (!current && GUILayout.Button("新建选目标规则"))
+                {
+                    string path = GameSkillContentEditor.SaveAssetPath("新建选目标规则", "选目标规则", "asset", "选择共用规则的保存位置。");
+                    if (!string.IsNullOrEmpty(path))
+                    {
+                        var created = CreateInstance<SkillTargetRule>();
+                        AssetDatabase.CreateAsset(created, AssetDatabase.GenerateUniqueAssetPath(path));
+                        if (AssetDatabase.Contains(created)) { change(() => shot.aimRule = created); current = created; }
+                        else DestroyImmediate(created);
+                    }
+                }
+                if (current && GUILayout.Button("打开共用规则")) EditorUtility.OpenPropertyEditor(current);
+            }
             if (!current)
                 EditorGUILayout.LabelField("拖入选目标规则后，这枚投射物才会发射。", EditorStyles.wordWrappedMiniLabel);
             if (!shot.projectileSnap || shot.projectileSnap.settings == null)
                 EditorGUILayout.HelpBox("发射前还需绑定投射物配置。", MessageType.Info);
             if (!current) return;
+            if (current.settings != null)
+                EditorGUILayout.LabelField("候选范围", SkillTargetSelection.PoolLabel(current.settings.EffectivePool));
             int position = Mathf.Max(1, shot.castTargetIndex);
             int limit = current.settings?.Limit ?? 0;
             if (limit > 1 || position > 1)
@@ -1064,6 +1081,12 @@ namespace SoftKitty
             fx.bone = SkillFieldHelp.TextField("挂点", fx.bone ?? "", "填写模型中骨骼或子物体的名字，例如 vfx_p_hit。特效从这个位置出现。留空时使用角色物体的位置。");
             fx.followBone = SkillFieldHelp.Toggle("跟随位置", fx.followBone, "开启后，特效跟着挂点移动，延迟判定也取挂点当时的位置。关闭后，特效和判定中心使用特效出现时记录的位置。");
             fx.followRotation = SkillFieldHelp.Toggle("使用挂点旋转", fx.followRotation, "开启后用挂点的朝向生成特效，同时跟随位置时还会跟着挂点转动。关闭时使用角色朝向生成特效。");
+            fx.offset = SkillFieldHelp.Vector3Field("特效位置偏移（米）", fx.offset,
+                "从挂点出发偏移特效出现位置（勾选「使用挂点旋转」时按挂点局部右 X、上 Y、前 Z 偏移，否则按角色局部右 X、上 Y、前 Z 偏移）。若开启触发目标命中，判定盒中心也会同步偏移。");
+            fx.rotation = SkillFieldHelp.Vector3Field("特效旋转（度）", fx.rotation,
+                "在当前朝向（角色朝向或挂点旋转）基础上叠加局部俯仰（X）、偏航（Y）、滚转（Z）角度。例如同一刀光 Prefab 填 (0, 0, 45)、(0, 0, -45)、(0, 0, 90) 即可复用打出斜斩与竖劈；若开启触发目标命中，判定盒朝向也会同步旋转。");
+            fx.scale = Mathf.Max(.01f, SkillFieldHelp.FloatField("特效整体缩放", fx.EffectiveScale,
+                "按比例整体缩放该特效（同时兼容普通粒子、粒子 Mesh、普通 Mesh 与 Trail 拖尾）；若下方开启「触发目标命中」，判定盒尺寸也会按同比例自动缩放。默认 1.0 为原尺寸。"));
             string autoDuration = fxPrefab && fxPrefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime)
                 ? $"这个预制体的原作回收时长为 {lifetime.seconds:0.###} 秒。"
                 : "拖入预制体时会自动估算默认时长；也可手动修改或点击右侧「重置辅助时间」重新计算。";
@@ -1073,7 +1096,13 @@ namespace SoftKitty
             if (stage == 6 && fx.triggerHit)
             {
                 fx.hitDelay = Mathf.Max(0, SkillFieldHelp.FloatField("判定延迟（秒）", fx.hitDelay, "从这次轨道特效出现开始，等多少秒检查一次目标。填 0 会立即检查。例如特效在 1.003 秒出现，延迟 0.2 秒，约在 1.203 秒检查。"));
-                fx.hitBoxSize = Vector3.Max(Vector3.one * .01f, SkillFieldHelp.Vector3Field("判定盒尺寸（米）", fx.hitBoxSize, "轨道特效检查目标时使用的盒子大小。X、Y、Z 分别是沿判定盒自身方向的完整宽、高、深。比如三个值都填 1.3，就是各边长 1.3 米的盒子。调整它只改变命中范围。"));
+                fx.hitBoxSize = Vector3.Max(Vector3.one * .01f, SkillFieldHelp.Vector3Field("判定盒尺寸（米）", fx.hitBoxSize, "轨道特效检查目标时使用的基础盒子大小。X、Y、Z 分别是沿判定盒自身方向的完整宽、高、深。调整上方「特效整体缩放」时，判定盒会按同比例自动缩放。"));
+                if (fx.HasScale)
+                {
+                    DrawTrajectoryValue("缩放后判定盒尺寸",
+                        $"{fx.EffectiveHitBoxSize.x:0.###} × {fx.EffectiveHitBoxSize.y:0.###} × {fx.EffectiveHitBoxSize.z:0.###} 米",
+                        $"由基础判定盒尺寸按特效整体缩放 {fx.EffectiveScale:0.###} 倍等比缩放得出。");
+                }
             }
             if (EditorGUI.EndChangeCheck()) Change(() => node.visualEffect = fx);
         }

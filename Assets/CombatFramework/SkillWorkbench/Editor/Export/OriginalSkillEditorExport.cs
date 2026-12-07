@@ -69,7 +69,7 @@ public static class OriginalSkillEditorExport
         if (node.ClassName is "SelectTarget" or "CountTargets" && node.EffectiveSelection is SkillTargetSelection rules)
         {
             Add(node.ClassName == "CountTargets" ? "统计人数上限" : "最多获取目标数", rules.Limit.ToString());
-            Add("候选范围", rules.sceneEnemies ? "当前场景敌方实体" : "本次施法目标名单");
+            Add("候选范围", SkillTargetSelection.PoolLabel(rules.EffectivePool));
             foreach (var filter in rules.filters)
             {
                 string text = filter is TargetInRadius radius ? radius.radius + " 米" :
@@ -229,9 +229,17 @@ public static class OriginalSkillEditorExport
                 else if (cuePrefab && cuePrefab.TryGetComponent<OriginalEffectLifetime>(out var lifetime))
                     duration = $"原作预制体 {lifetime.seconds:0.###} 秒";
                 Add("显示时长", duration);
+                if (cue.HasOffset) Add("特效位置偏移（米）", cue.offset);
+                if (cue.HasRotation) Add("特效旋转（度）", cue.rotation);
+                if (cue.HasScale) Add("特效整体缩放", cue.EffectiveScale);
                 info.onContact = node.IntValues[0] == 6 && cue.triggerHit;
                 if (node.IntValues[0] == 6) Add("触发目标命中", cue.triggerHit);
-                if (info.onContact) { Add("命中延迟（秒）", cue.hitDelay); Add("命中盒尺寸（米）", cue.hitBoxSize); }
+                if (info.onContact)
+                {
+                    Add("命中延迟（秒）", cue.hitDelay);
+                    Add("命中盒尺寸（米）", cue.hitBoxSize);
+                    if (cue.HasScale) Add("缩放后命中盒尺寸（米）", cue.EffectiveHitBoxSize);
+                }
             }
         }
         if (node.ClassName == "FormulaImpact" && node.calculation != null)

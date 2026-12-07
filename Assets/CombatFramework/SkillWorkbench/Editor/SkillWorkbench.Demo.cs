@@ -279,8 +279,25 @@ namespace SoftKitty
         [SerializeField] private string trialContext;
         [SerializeField] private bool previewEmpty;
         [SerializeField] private bool previewTargetPair = true;
-        private EntityComponent quickSecondTarget, quickOpponent;
+        [SerializeField] private bool previewAllyPartner;
+        private EntityComponent quickSecondTarget, quickAllyPartner, quickOpponent;
         [SerializeField] private List<EntityComponent> sceneExtraTargets = new List<EntityComponent>();
+
+        private static bool UsesOtherAllyPool(GraphObject skill)
+        {
+            if (!skill) return false;
+            if (skill.CastSelection?.EffectivePool == SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf) return true;
+            if (skill.RootSet?.Actions == null) return false;
+            foreach (var action in skill.RootSet.Actions)
+            {
+                if (action == null) continue;
+                if (action.EffectiveSelection?.EffectivePool == SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf) return true;
+                if (action.ActiveAimRule?.settings?.EffectivePool == SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf) return true;
+                if (action.aimConditions != null && action.aimConditions.Any(c => c.useAsset &&
+                    c.asset?.settings?.EffectivePool == SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf)) return true;
+            }
+            return false;
+        }
 
         private static bool HasUnwiredHit(GraphObject skill) => skill.RootSet.Actions.Any(a =>
             (SkillProjectile.IsLaunch(a) || a.ClassName == "OriginalSkillVisual" && a.IntValues.FirstOrDefault() == 6 &&
@@ -385,6 +402,7 @@ namespace SoftKitty
             passivePreviewSkill = index == 0 ? null : passivePreviewChoices[index - 1];
             if (passivePreviewSkill) demoSkillLevel = Mathf.Max(1, EditorGUILayout.IntField("联动技能等级", demoSkillLevel));
             previewTargetPair = EditorGUILayout.Toggle("试放目标 A、B", previewTargetPair);
+            previewAllyPartner = EditorGUILayout.Toggle("同阵营试放队友", previewAllyPartner);
             using (new EditorGUI.DisabledScope(demoQueued || EditorApplication.isPaused || Application.isPlaying && !InPreviewStage))
             {
                 if (passivePreviewSkill && GUILayout.Button("打开角色预览并施放联动技能"))
@@ -600,6 +618,7 @@ namespace SoftKitty
             if (!reverse && !empty)
                 previewTargetPair = EditorGUILayout.Toggle("试放目标 A、B", previewTargetPair);
             else if (previewTargetPair) EditorGUILayout.LabelField("已存双目标试放", "开启（友方出招且场上有对手时生效）");
+            previewAllyPartner = EditorGUILayout.Toggle("同阵营试放队友", previewAllyPartner);
             if (empty)
                 EditorGUILayout.LabelField("预览站位间距", demoRange + " 米（沿用双人站位，开场隐藏对手）");
             else demoRange = SkillFieldHelp.Slider("双方距离（米）", demoRange, 2, 20, "开始这次快速试放时，施法者与目标之间的间距。改变间距会影响飞行时间和接触结果。");
@@ -644,10 +663,20 @@ namespace SoftKitty
                             ? $"剩余 {remaining:0.0} 秒 / 基础 {cooldown.baseSeconds:0.0} 秒"
                             : $"已就绪 / 基础 {cooldown.baseSeconds:0.0} 秒");
                     }
-                    if (observed) EditorGUILayout.LabelField("对手生命", PreviewActorName(observed) + "  " + healthBefore.ToString("0.##") + " → " + observed.GetAttributeFloat("chp").ToString("0.##"));
+                    if (observed)
+                    {
+                        string observedTitle = observed == quickOpponent ? "对手" : observed == quickAllyPartner ? "队友主目标" : "主目标";
+                        EditorGUILayout.LabelField(observedTitle + "生命", PreviewActorName(observed) + "  " + healthBefore.ToString("0.##") + " → " + observed.GetAttributeFloat("chp").ToString("0.##"));
+                    }
                     EditorGUILayout.LabelField("施放者状态", BuffReadout(lastCaster), EditorStyles.wordWrappedLabel);
+                    if (quickAllyPartner && quickAllyPartner != observed)
+                    {
+                        EditorGUILayout.LabelField("本方队友生命", quickAllyPartner.GetAttributeFloat("chp").ToString("0.##"));
+                        EditorGUILayout.LabelField("本方队友状态", BuffReadout(quickAllyPartner), EditorStyles.wordWrappedLabel);
+                    }
                     if (quickSecondTarget) EditorGUILayout.LabelField("目标 B 生命", quickSecondTarget.GetAttributeFloat("chp").ToString("0.##"));
-                    if (observed) EditorGUILayout.LabelField("对手状态", BuffReadout(observed), EditorStyles.wordWrappedLabel);
+                    if (observed && observed != lastCaster)
+                        EditorGUILayout.LabelField((observed == quickOpponent ? "对手" : "主目标") + "状态", BuffReadout(observed), EditorStyles.wordWrappedLabel);
                 }
                 DrawInterruptButton(lastCaster, ref demoResult);
                 if (GUILayout.Button("退出角色预览")) EditorApplication.isPlaying = false;
@@ -741,6 +770,7 @@ namespace SoftKitty
                     hero.gameObject.SetActive(true);
                     monster.gameObject.SetActive(true);
                     quickSecondTarget = null;
+                    quickAllyPartner = null;
                     var friendly = TrialTemplate(false);
                     var hostile = TrialTemplate(true);
                     if (friendly == null || hostile == null)
@@ -785,13 +815,27 @@ namespace SoftKitty
                             quickSecondTarget.SetPosition(center + Vector3.right * 1.5f, false);
                             Physics.SyncTransforms();
                         }
+                        if (!(graph is HitReactionGraph) && (previewAllyPartner || UsesOtherAllyPool(graph)))
+                        {
+                            GameManager.GetEntity(lastCaster.uid).MultipleInstances = true;
+                            lastCaster.RefreshData();
+                            lastCaster.ApplyData();
+                            quickAllyPartner = Instantiate(lastCaster);
+                            if (quickAllyPartner.TryGetComponent<SkillPreviewTrial>(out var clonedTrial))
+                                DestroyImmediate(clonedTrial);
+                            quickAllyPartner.name = "试放本方队友";
+                            SkillPlayback.TrackTemporaryObject(quickAllyPartner.gameObject);
+                            quickAllyPartner.SetPosition(lastCaster.transform.position + lastCaster.transform.right * 1.8f, false);
+                            Physics.SyncTransforms();
+                        }
                         friendlyTrial.Apply(hero.mData);
                         enemyTrial.Apply(monster.mData);
                         if (quickSecondTarget)
-                        {
                             enemyTrial.Apply(quickSecondTarget.mData);
+                        if (quickAllyPartner)
+                            (PreviewAsOpponent ? enemyTrial : friendlyTrial).Apply(quickAllyPartner.mData);
+                        if (quickSecondTarget || quickAllyPartner)
                             GameManager.SetPreviewPlayer(hero);
-                        }
                         if (graph.castWithoutTarget && previewEmpty)
                         {
                             lastReceiver.gameObject.SetActive(false);
@@ -800,7 +844,9 @@ namespace SoftKitty
                         trialHeroId = hero.mData.RuntimeId;
                         trialEnemyId = monster.mData.RuntimeId;
                         quickOpponent = lastReceiver;
-                        MountPreviewPassives((hero, friendlyTrial.passives), (monster, enemyTrial.passives), (quickSecondTarget, enemyTrial.passives));
+                        MountPreviewPassives((hero, friendlyTrial.passives), (monster, enemyTrial.passives),
+                            (quickSecondTarget, enemyTrial.passives),
+                            (quickAllyPartner, (PreviewAsOpponent ? enemyTrial : friendlyTrial).passives));
                         if (graph is PassiveSkillGraph && passiveStandby) demoResult = "被动技能已挂载待命";
                         else if (graph is HitReactionGraph reaction) StartReactionTrial(reaction, hero, monster);
                         else if (pendingInitialCastOverride)
@@ -937,14 +983,16 @@ namespace SoftKitty
             var enemy = GameManager.GetEntityInstanceList().Where(e => e && e != player && e.isActiveAndEnabled &&
                 e.gameObject.scene == player.gameObject.scene && e.AvailableForInteraction && e.GetComponent("EnemyControl"))
                 .OrderBy(e => (e.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
-            if (!enemy && (!skill.castWithoutTarget || (asOpponent ?? skill.previewAsOpponent))) return false;
+            bool opponent = asOpponent ?? skill.previewAsOpponent;
+            bool needsEnemy = opponent || (!skill.castWithoutTarget &&
+                skill.CastSelection?.EffectivePool is null or SkillTargetSelection.CandidatePool.CastRoster or SkillTargetSelection.CandidatePool.SceneEnemies);
+            if (!enemy && needsEnemy) return false;
             if (arrange && enemy)
             {
                 var dir = Vector3.ProjectOnPlane(player.transform.forward, Vector3.up).normalized;
                 enemy.SetPosition(player.transform.position + (dir == Vector3.zero ? Vector3.forward : dir) * distance, false);
                 Physics.SyncTransforms();
             }
-            bool opponent = asOpponent ?? skill.previewAsOpponent;
             caster = opponent ? enemy : player;
             receiver = opponent ? player : enemy;
             var targets = SkillCastTargets.Resolve(skill, caster.mData, receiver ? receiver.mData : null);

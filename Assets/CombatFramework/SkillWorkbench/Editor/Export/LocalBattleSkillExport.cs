@@ -32,6 +32,7 @@ public static class LocalBattleSkillExport
     {
         public string node;
         public bool sceneEnemies;
+        public int candidatePool;
         public int maxTargets;
         public Criterion[] filters;
         public string[] priorities;
@@ -185,7 +186,10 @@ public static class LocalBattleSkillExport
     };
 
     private static TargetQuery ExportQuery(SkillTargetSelection rules, int limit) => new TargetQuery {
-        sceneEnemies = rules.sceneEnemies, maxTargets = limit, filters = rules.filters.Select(ExportFilter).ToArray(),
+        sceneEnemies = rules.EffectivePool == SkillTargetSelection.CandidatePool.SceneEnemies,
+        candidatePool = (int)rules.EffectivePool,
+        maxTargets = limit,
+        filters = rules.filters.Select(ExportFilter).ToArray(),
         priorities = rules.priorities.Select(ExportRule).ToArray()
     };
 
@@ -268,9 +272,10 @@ public static class LocalBattleSkillExport
                     if (SkillWorkbench.IsSourceTime(x)) { n.op = "Reference"; break; }
                     var cue = OriginalSkillVisualAction.EffectFor(x, asset as OriginalSkillGraph);
                     if (SkillPrefabField.Resolve(cue?.prefabBinding) == null) throw new InvalidDataException("未支持的表现节点 " + x.Uid);
+                    if (cue.HasOffset || cue.HasRotation || cue.HasScale) throw new InvalidDataException(x.Uid + " 的特效启用了位置偏移、旋转或整体缩放，当前 H5 战斗包尚未支持。");
                     n.op = "Effect"; n.fx = LocalBattleEffectExport.EffectKey(asset as OriginalSkillGraph, x, cue); n.bone = cue.bone; n.follow = cue.followBone;
                     n.onTarget = cue.onTarget; n.value = cue.duration; n.followRotation = cue.followRotation;
-                    n.triggerHit = cue.triggerHit; n.hitDelay = cue.hitDelay; n.size = cue.hitBoxSize;
+                    n.triggerHit = cue.triggerHit; n.hitDelay = cue.hitDelay; n.size = cue.EffectiveHitBoxSize;
                     break;
                 case "Projectile":
                     var sourceShot = SkillProjectile.For(x, asset);

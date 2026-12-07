@@ -215,7 +215,12 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     }
   }
   function selectTargets(rule,c,extra,encounterOrder) {
-    const list=rule.sceneEnemies?actors.filter(actor=>side(c.caster)*side(actor)===-1):c.targets;
+    const pool=rule.candidatePool||(rule.sceneEnemies?1:0), casterSide=side(c.caster);
+    const list=pool===1?(casterSide?actors.filter(actor=>actor!==c.caster&&casterSide*side(actor)===-1):[])
+      :pool===2?(casterSide?actors.filter(actor=>side(actor)===casterSide):[])
+      :pool===3?(casterSide?actors.filter(actor=>actor!==c.caster&&side(actor)===casterSide):[])
+      :pool===4?actors
+      :c.targets;
     const matches=[], seen=new Set();
     for(const actor of list){
       if(!actor||actor.active===false||seen.has(actor))continue;

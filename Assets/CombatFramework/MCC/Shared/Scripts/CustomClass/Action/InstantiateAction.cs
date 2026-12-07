@@ -97,6 +97,7 @@ namespace SoftKitty
 
         private void SpawnOwned(EntityComponent parentActor, string address, double startedAt, float scaleMul, GraphRuntimeState runtime)
         {
+            Vector3? slotScale = setScale ? Vector3.one * Mathf.Max(0.01f, scaleMul) : (Vector3?)null;
             if (parentActor)
             {
                 SkillOwnedPrefabSlot.Create(
@@ -107,7 +108,8 @@ namespace SoftKitty
                     startedAt,
                     timed: false,
                     applyCatchUp: true,
-                    onSpawned: spawned => ConfigureSpawned(spawned, hasParent: true, scaleMul),
+                    scale: slotScale,
+                    onSpawned: spawned => ConfigureSpawned(spawned, hasParent: true, scaleMul, applyLocalScale: false),
                     activateOnSpawn: false);
                 return;
             }
@@ -118,8 +120,9 @@ namespace SoftKitty
                 "Instantiate_" + Uid,
                 address,
                 startedAt,
-                onSpawned: spawned => ConfigureSpawned(spawned, hasParent: false, scaleMul),
-                activateOnSpawn: false);
+                onSpawned: spawned => ConfigureSpawned(spawned, hasParent: false, scaleMul, applyLocalScale: false),
+                activateOnSpawn: false,
+                scale: slotScale);
         }
 
         private void SpawnLegacy(GraphRuntimeState _runtime, GameObject prefab, double startedAt, float scaleMul)
@@ -140,17 +143,27 @@ namespace SoftKitty
         private void SpawnDirect(GameObject prefab, Transform parent, double startedAt, float scaleMul)
         {
             var _newObj = Object.Instantiate(prefab, parent);
+            Vector3 authoredRoot = _newObj.transform.localScale;
             SkillEffectPlaybackTime.Bind(_newObj, startedAt);
             SkillPlayback.EnsureResourceLoader(_newObj);
             SkillPlayback.TrackTemporaryObject(_newObj);
-            ConfigureSpawned(_newObj, parent != null, scaleMul);
+            float effectiveMul = setScale ? Mathf.Max(0.01f, scaleMul) : 1f;
+            ConfigureSpawned(_newObj, parent != null, effectiveMul, applyLocalScale: true);
+            if (setScale)
+                SkillEffectScale.Apply(_newObj, Vector3.one * effectiveMul, scaleAppliedOnRootInstance: true, authoredRoot);
         }
 
-        private void ConfigureSpawned(GameObject _newObj, bool hasParent, float scaleMul)
+        private void ConfigureSpawned(GameObject _newObj, bool hasParent, float scaleMul, bool applyLocalScale = true)
         {
             if (hasParent)
             {
-                if (setPos) _newObj.transform.localPosition = new Vector3(posX, posY, posZ);
+                if (setPos)
+                {
+                    if (!applyLocalScale && _newObj.transform.parent)
+                        _newObj.transform.parent.localPosition = new Vector3(posX, posY, posZ);
+                    else
+                        _newObj.transform.localPosition = new Vector3(posX, posY, posZ);
+                }
             }
             else if (setPos)
             {
@@ -161,7 +174,7 @@ namespace SoftKitty
             }
 
             if (setAngle) _newObj.transform.localEulerAngles = new Vector3(angleX, angleY, angleZ);
-            if (setScale) _newObj.transform.localScale *= scaleMul;
+            if (setScale && applyLocalScale) _newObj.transform.localScale *= scaleMul;
             if (set_active) _newObj.SetActive(true);
             if (send_msg && !string.IsNullOrEmpty(msg)) _newObj.SendMessage(msg, SendMessageOptions.DontRequireReceiver);
         }

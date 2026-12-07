@@ -91,8 +91,10 @@ namespace SoftKitty
             if (!cue.triggerHit || recipient == null || impact == null || !actor || !actor.AvailableForInteraction) return;
 
             var anchor = Anchor(actor, cue.bone);
-            var point = CuePoint(actor, anchor, cue.bone);
-            var facing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
+            var baseFacing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
+            Quaternion rotOffset = cue.HasRotation ? Quaternion.Euler(cue.rotation) : Quaternion.identity;
+            var point = CuePoint(actor, anchor, cue.bone) + (cue.HasOffset ? baseFacing * cue.offset : Vector3.zero);
+            var facing = cue.HasRotation ? baseFacing * rotOffset : baseFacing;
             var hitTarget = new SkillEntityHandle(recipient);
             var anchorOwner = new SkillEntityHandle(actor);
             void TestHit()
@@ -100,9 +102,16 @@ namespace SoftKitty
                 var target = hitTarget.Actor;
                 if (!target) return;
                 var center = point;
+                var hitFacing = facing;
                 var owner = cue.followBone ? anchorOwner.Actor : null;
-                if (owner) center = Anchor(owner, cue.bone).position;
-                if (SkillProjectile.OverlapsTarget(target, center, facing, cue.hitBoxSize, ~0))
+                if (owner)
+                {
+                    var liveAnchor = Anchor(owner, cue.bone);
+                    var liveBaseFacing = cue.followRotation ? liveAnchor.rotation : owner.transform.rotation;
+                    center = CuePoint(owner, liveAnchor, cue.bone) + (cue.HasOffset ? liveBaseFacing * cue.offset : Vector3.zero);
+                    hitFacing = cue.HasRotation ? liveBaseFacing * rotOffset : liveBaseFacing;
+                }
+                if (SkillProjectile.OverlapsTarget(target, center, hitFacing, cue.EffectiveHitBoxSize, ~0))
                     impact(target.mData, center);
             }
             if (cue.hitDelay > 0)
@@ -122,8 +131,11 @@ namespace SoftKitty
                 return;
 
             var anchor = Anchor(actor, cue.bone);
-            var point = CuePoint(actor, anchor, cue.bone);
-            var facing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
+            var baseFacing = cue.followRotation ? anchor.rotation : actor.transform.rotation;
+            Quaternion rotOffset = cue.HasRotation ? Quaternion.Euler(cue.rotation) : Quaternion.identity;
+            var point = CuePoint(actor, anchor, cue.bone) + (cue.HasOffset ? baseFacing * cue.offset : Vector3.zero);
+            var facing = cue.HasRotation ? baseFacing * rotOffset : baseFacing;
+            Vector3 effectScale = Vector3.one * cue.EffectiveScale;
             double startedAt = CombatClock.Now();
 
             if (!cue.followBone)
@@ -133,7 +145,7 @@ namespace SoftKitty
                     address,
                     point,
                     facing,
-                    Vector3.one,
+                    effectScale,
                     cue.duration,
                     startedAt);
                 return;
@@ -141,6 +153,7 @@ namespace SoftKitty
 
             var actorHandle = new SkillEntityHandle(actor);
             string boneName = cue.bone ?? "";
+            Vector3 localOffset = cue.offset;
 
             if (cue.followRotation)
             {
@@ -153,6 +166,7 @@ namespace SoftKitty
                     timed: true,
                     configuredDuration: cue.duration,
                     applyCatchUp: true,
+                    scale: effectScale,
                     resetRootPose: true,
                     onSpawned: spawned =>
                     {
@@ -164,13 +178,14 @@ namespace SoftKitty
                             slotRoot.SetParent(liveAnchor, false);
                         if (liveAnchor)
                         {
-                            slotRoot.position = CuePoint(liveActor, liveAnchor, boneName);
-                            slotRoot.rotation = liveAnchor.rotation;
+                            slotRoot.position = CuePoint(liveActor, liveAnchor, boneName) +
+                                (localOffset != Vector3.zero ? liveAnchor.rotation * localOffset : Vector3.zero);
+                            slotRoot.rotation = liveAnchor.rotation * rotOffset;
                         }
                     },
                     beforeBegin: s =>
                     {
-                        s.BindBoneParent(boneName);
+                        s.BindBoneParent(boneName, localOffset, rotOffset);
                         s.transform.SetPositionAndRotation(point, facing);
                     });
                 return;
@@ -185,11 +200,12 @@ namespace SoftKitty
                 timed: true,
                 configuredDuration: cue.duration,
                 applyCatchUp: true,
+                scale: effectScale,
                 resetRootPose: true,
                 beforeBegin: s =>
                 {
                     s.transform.SetPositionAndRotation(point, facing);
-                    s.BindActorFollow(actorHandle, boneName);
+                    s.BindActorFollow(actorHandle, boneName, localOffset);
                 });
         }
 

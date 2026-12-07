@@ -30,7 +30,7 @@ namespace SoftKitty.Tests
         public static void RunFromCommandLine()
         {
             var project = Path.GetDirectoryName(Path.GetFullPath(Application.dataPath));
-            if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate", "ProjectileRotGate", "ProjectileScaleGate" }.Any(name =>
+            if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate", "ProjectileRotGate", "ProjectileScaleGate", "EffectScaleGate" }.Any(name =>
                 string.Equals(project, Path.GetFullPath(Path.Combine(Path.GetTempPath(), name)), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("请通过 Tests/Run-PassiveSkillRegression.ps1 在隔离镜像中运行。");
 
@@ -340,6 +340,39 @@ namespace SoftKitty.Tests
                   Vector3.Distance(legacyZeroScale.EffectiveHitBoxSize, new Vector3(3.6f, 3.6f, 3.6f)) < 0.0001f &&
                   Vector3.Distance(legacyZeroScale.EffectiveHitBoxOffset, new Vector3(0f, 1.5f, 0.6f)) < 0.0001f,
                 "EffectiveHitBoxSize and EffectiveHitBoxOffset scale proportionally by EffectiveProjectileScale");
+
+            // Play Effect (OriginalSkillGraph.EffectCue) offset + rotation + scale defaults & YAML round-trip
+            var defCue = new OriginalSkillGraph.EffectCue();
+            Check(defCue.offset == Vector3.zero && !defCue.HasOffset &&
+                  defCue.rotation == Vector3.zero && !defCue.HasRotation &&
+                  Near(defCue.scale, 1f, 0.0001f) && Near(defCue.EffectiveScale, 1f, 0.0001f) && !defCue.HasScale &&
+                  Vector3.Distance(defCue.EffectiveHitBoxSize, defCue.hitBoxSize) < 0.0001f,
+                "Default OriginalSkillGraph.EffectCue has zero offset/rotation and 1.0f scale");
+            var zeroCue = new OriginalSkillGraph.EffectCue { scale = 0f, hitBoxSize = new Vector3(1.2f, 1.2f, 1.2f) };
+            Check(Near(zeroCue.EffectiveScale, 1f, 0.0001f) && !zeroCue.HasScale &&
+                  Near(zeroCue.Copy().scale, 1f, 0.0001f) &&
+                  Vector3.Distance(zeroCue.EffectiveHitBoxSize, new Vector3(1.2f, 1.2f, 1.2f)) < 0.0001f,
+                "Deserialized 0f EffectCue.scale normalizes safely to 1.0f");
+            var cueYamlSkill = NewAsset<GraphObject>("EditorCueTriadCheck");
+            var cueYamlNode = SkillWorkbench.AddConfiguredAction(cueYamlSkill.RootSet, "OriginalSkillVisual", 6, 0f);
+            cueYamlNode.visualEffect = new OriginalSkillGraph.EffectCue
+            {
+                offset = new Vector3(0.5f, 1.25f, 2.0f),
+                rotation = new Vector3(15f, -30f, 90f),
+                scale = 2.5f,
+                triggerHit = true,
+                hitBoxSize = new Vector3(4.0f, 0.2f, 0.6f)
+            };
+            SaveAsset(cueYamlSkill, "EditorCueTriadCheck");
+            AssetDatabase.SaveAssets();
+            string cueYamlPath = Folder + "/EditorCueTriadCheck.asset";
+            Resources.UnloadAsset(cueYamlSkill);
+            var reopenedCue = AssetDatabase.LoadAssetAtPath<GraphObject>(cueYamlPath).RootSet.Actions.Single().visualEffect;
+            Check(reopenedCue.HasOffset && Vector3.Distance(reopenedCue.offset, new Vector3(0.5f, 1.25f, 2.0f)) < 0.001f &&
+                  reopenedCue.HasRotation && Vector3.Distance(reopenedCue.rotation, new Vector3(15f, -30f, 90f)) < 0.001f &&
+                  reopenedCue.HasScale && Near(reopenedCue.EffectiveScale, 2.5f, 0.001f) &&
+                  Vector3.Distance(reopenedCue.EffectiveHitBoxSize, new Vector3(10.0f, 0.5f, 1.5f)) < 0.001f,
+                "YAML round-trip preserves EffectCue offset, rotation, scale, and EffectiveHitBoxSize");
         }
 
         private static void WireDynamicDamageOnHit(GraphObject skill, Action parent, string varUid, float fallback, string boolGateUid = null)
@@ -875,6 +908,172 @@ namespace SoftKitty.Tests
             WireDynamicDamageOnHit(scaled30HitBoxSkill, scaled30Node, "orbDmg", 10f);
             SaveAsset(scaled30HitBoxSkill, "Scaled30HitBoxSkill");
 
+            // 13. Play Effect (OriginalSkillVisual stages 1, 2, 6 + InstantiateAction) Offset + Rotation + 4-Type Scale Fixtures
+            var cueTempGo = Object.Instantiate(savedBoltPrefab);
+            cueTempGo.name = "CompoundScaleCue";
+            var cueTrailGo = new GameObject("CueTrailChild");
+            cueTrailGo.transform.SetParent(cueTempGo.transform, false);
+            var cueTrail = cueTrailGo.AddComponent<TrailRenderer>();
+            cueTrail.time = 0.5f;
+            cueTrail.widthMultiplier = 0.4f;
+            cueTrail.minVertexDistance = 0.1f;
+            cueTrail.sharedMaterial = sharedDefaultMat;
+            var cueLineGo = new GameObject("CueRibbonLine");
+            cueLineGo.transform.SetParent(cueTempGo.transform, false);
+            var cueLine = cueLineGo.AddComponent<LineRenderer>();
+            cueLine.widthMultiplier = 0.2f;
+            cueLine.sharedMaterial = sharedDefaultMat;
+            string cuePrefabPath = Folder + "/CompoundScaleCue.prefab";
+            PrefabUtility.SaveAsPrefabAsset(cueTempGo, cuePrefabPath);
+            Object.DestroyImmediate(cueTempGo);
+            var cueBinding = new SkillPrefabBinding { path = cuePrefabPath, guid = AssetDatabase.AssetPathToGUID(cuePrefabPath) };
+
+            GraphObject MakeVisualCueSkill(string assetName, int stage, OriginalSkillGraph.EffectCue cue, bool withHitTarget = false)
+            {
+                var sk = NewAsset<GraphObject>(assetName);
+                if (withHitTarget)
+                {
+                    sk.useLocalCastRule = true;
+                    sk.localCastRule = new SkillTargetSelection();
+                }
+                else
+                {
+                    sk.castWithoutTarget = true;
+                }
+                var act = SkillWorkbench.AddConfiguredAction(sk.RootSet, "OriginalSkillVisual", stage, 0f);
+                act.visualEffect = cue;
+                if (withHitTarget)
+                {
+                    SkillWorkbench.BindEntityRole(sk.RootSet, act, 2, EntityType.Target);
+                    WireDynamicDamageOnHit(sk, act, "orbDmg", 10f);
+                }
+                return SaveAsset(sk, assetName);
+            }
+
+            MakeVisualCueSkill("CueWorldPoolSkill", 1, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                followBone = false,
+                followRotation = false,
+                offset = new Vector3(1.5f, 2.0f, 3.0f),
+                rotation = new Vector3(0f, 0f, 90f),
+                scale = 2.5f,
+                duration = 0.45f
+            });
+
+            MakeVisualCueSkill("CueBoneParentSkill", 2, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                bone = "CueRotSocket",
+                followBone = true,
+                followRotation = true,
+                offset = new Vector3(0f, 0f, 2.0f),
+                rotation = new Vector3(0f, 0f, 90f),
+                scale = 2.5f,
+                duration = 0.45f
+            });
+
+            MakeVisualCueSkill("CueActorFollowSkill", 6, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                bone = "root",
+                followBone = true,
+                followRotation = false,
+                triggerHit = false,
+                offset = new Vector3(1.0f, 1.5f, 2.5f),
+                rotation = new Vector3(0f, 0f, 90f),
+                scale = 2.5f,
+                duration = 0.45f
+            });
+
+            MakeVisualCueSkill("CueHitBoxBase10Skill", 6, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                onTarget = false,
+                followBone = false,
+                triggerHit = true,
+                hitDelay = 0.03f,
+                hitBoxSize = Vector3.one,
+                scale = 1.0f,
+                duration = 0.22f
+            }, withHitTarget: true);
+
+            MakeVisualCueSkill("CueHitBoxScale25Skill", 6, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                onTarget = false,
+                followBone = false,
+                triggerHit = true,
+                hitDelay = 0.03f,
+                hitBoxSize = Vector3.one,
+                scale = 2.5f,
+                duration = 0.22f
+            }, withHitTarget: true);
+
+            MakeVisualCueSkill("CueSlashFlatSkill", 6, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                onTarget = false,
+                followBone = false,
+                triggerHit = true,
+                hitDelay = 0.02f,
+                offset = new Vector3(0f, 0f, 4f),
+                rotation = Vector3.zero,
+                scale = 1.0f,
+                hitBoxSize = new Vector3(4.0f, 0.2f, 0.6f),
+                duration = 0.20f
+            }, withHitTarget: true);
+
+            MakeVisualCueSkill("CueSlashRotOnlySkill", 6, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                onTarget = false,
+                followBone = false,
+                triggerHit = true,
+                hitDelay = 0.02f,
+                offset = new Vector3(0f, 0f, 4f),
+                rotation = new Vector3(0f, 0f, 90f),
+                scale = 1.0f,
+                hitBoxSize = new Vector3(4.0f, 0.2f, 0.6f),
+                duration = 0.20f
+            }, withHitTarget: true);
+
+            MakeVisualCueSkill("CueSlashTriadSkill", 6, new OriginalSkillGraph.EffectCue
+            {
+                prefabBinding = cueBinding.Copy(),
+                onTarget = false,
+                followBone = false,
+                triggerHit = true,
+                hitDelay = 0.02f,
+                offset = new Vector3(0f, 0f, 4f),
+                rotation = new Vector3(0f, 0f, 90f),
+                scale = 1.5f,
+                hitBoxSize = new Vector3(4.0f, 0.2f, 0.6f),
+                duration = 0.20f
+            }, withHitTarget: true);
+
+            var instScaleSkill = NewAsset<GraphObject>("InstantiateScaleSkill");
+            instScaleSkill.castWithoutTarget = true;
+            var instAct = SkillWorkbench.AddConfiguredAction(instScaleSkill.RootSet, "Instantiate", 0, 0f);
+            SkillWorkbench.BindEntityRole(instScaleSkill.RootSet, instAct, 1, EntityType.Dealer);
+            instAct.prefabBinding = cueBinding.Copy();
+            instAct.StringValues[0] = cuePrefabPath;
+            instAct.BoolValues[0] = true;  // asChild
+            instAct.BoolValues[1] = true;  // setPos
+            instAct.FloatValues[0] = 0.5f;
+            instAct.FloatValues[1] = 1.5f;
+            instAct.FloatValues[2] = 0.25f;
+            instAct.BoolValues[2] = true;  // setAngle
+            instAct.FloatValues[3] = 0f;
+            instAct.FloatValues[4] = 0f;
+            instAct.FloatValues[5] = 90f;
+            instAct.BoolValues[3] = true;  // setScale
+            instAct.BoolValues[4] = true;  // set_active
+            var instScaleVar = instScaleSkill.RootSet.Variables.Single(v => instAct.inputPort[2].uid.Contains(v.Uid + "#0"));
+            instScaleVar.Type = VariableType.Constant;
+            instScaleVar.Constant = 2.0f;
+            SaveAsset(instScaleSkill, "InstantiateScaleSkill");
+
             AssetDatabase.SaveAssets();
         }
 
@@ -953,15 +1152,21 @@ namespace SoftKitty.Tests
             var casts = new List<GameObject>();
             var actors = new List<EntityComponent>();
             GameObject lastSpawnedProjectile = null;
+            GameObject lastSpawnedVisual = null;
             Vector3 lastSpawnPos = default;
             Quaternion lastSpawnRot = default;
             void OnTempCreated(GameObject go)
             {
-                if (go && go.name == "投射物")
+                if (!go) return;
+                if (go.name == "投射物")
                 {
                     lastSpawnedProjectile = go;
                     lastSpawnPos = go.transform.position;
                     lastSpawnRot = go.transform.rotation;
+                }
+                else if (go.name != "技能特效池")
+                {
+                    lastSpawnedVisual = go;
                 }
             }
             SkillPlayback.TemporaryObjectCreated += OnTempCreated;
@@ -1413,6 +1618,146 @@ namespace SoftKitty.Tests
 
                 c7.gameObject.SetActive(false);
                 lateralFoe.gameObject.SetActive(false);
+
+                // ------------------------------------------------------------------
+                // 13. Play Effect (OriginalSkillVisual Stages 1, 2, 6 + InstantiateAction) Offset + Rotation + 4-Type Scale
+                // ------------------------------------------------------------------
+                void AssertCompoundCueScaled(Transform cueRoot, float expectedFactor, string modeLabel)
+                {
+                    Physics.SyncTransforms();
+                    var meshR = cueRoot.GetComponentsInChildren<MeshRenderer>(true).Single(r => r.name == "NormalMeshPart");
+                    Check(Vector3.Distance(meshR.transform.lossyScale, new Vector3(0.4f, 0.4f, 1.2f) * expectedFactor) < 0.02f,
+                        $"{modeLabel}: NormalMeshPart lossyScale scaled {expectedFactor}x without root Animation overwrite ({meshR.transform.lossyScale})");
+                    var sphereCol = cueRoot.GetComponentInChildren<SphereCollider>(true);
+                    Check(sphereCol != null && Vector3.Distance(sphereCol.bounds.size, Vector3.one * expectedFactor) < 0.03f,
+                        $"{modeLabel}: Embedded SphereCollider bounds scaled {expectedFactor}x ({sphereCol?.bounds.size})");
+                    var pMesh = cueRoot.GetComponentsInChildren<ParticleSystem>(true).Single(p => p.name == "ParticleMeshSword");
+                    Check(pMesh.main.scalingMode == ParticleSystemScalingMode.Hierarchy &&
+                          Vector3.Distance(pMesh.transform.lossyScale, Vector3.one * (0.8f * expectedFactor)) < 0.02f &&
+                          pMesh.particleCount == 1,
+                        $"{modeLabel}: Local ParticleMeshSword promoted to Hierarchy at {0.8f * expectedFactor}x with t=0 burst ({pMesh.particleCount})");
+                    var pLocal = cueRoot.GetComponentsInChildren<ParticleSystem>(true).Single(p => p.name == "LocalBillboardPs");
+                    Check(pLocal.main.scalingMode == ParticleSystemScalingMode.Hierarchy &&
+                          Near(pLocal.main.startSize.constant, 1.2f, 0.01f) &&
+                          Near(pLocal.trails.widthOverTrail.constant, 0.5f * expectedFactor, 0.01f),
+                        $"{modeLabel}: Local child particle compensated 0.5x parent and scaled trails width {expectedFactor}x ({pLocal.trails.widthOverTrail.constant})");
+                    var pShape = cueRoot.GetComponentsInChildren<ParticleSystem>(true).Single(p => p.name == "ShapeBillboardPs");
+                    Check(Near(pShape.main.startSize.constant, 0.8f * expectedFactor, 0.01f),
+                        $"{modeLabel}: Shape particle startSize scaled {expectedFactor}x ({pShape.main.startSize.constant})");
+                    var tr = cueRoot.GetComponentInChildren<TrailRenderer>(true);
+                    var lr = cueRoot.GetComponentInChildren<LineRenderer>(true);
+                    Check(tr != null && Near(tr.widthMultiplier, 0.4f * expectedFactor, 0.01f) &&
+                          lr != null && Near(lr.widthMultiplier, 0.2f * expectedFactor, 0.01f),
+                        $"{modeLabel}: TrailRenderer ({tr?.widthMultiplier}) and LineRenderer ({lr?.widthMultiplier}) scaled {expectedFactor}x");
+                }
+
+                var cueWorldPoolSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueWorldPoolSkill.asset");
+                var cueBoneParentSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueBoneParentSkill.asset");
+                var cueActorFollowSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueActorFollowSkill.asset");
+                var cueHitBoxBase10Skill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueHitBoxBase10Skill.asset");
+                var cueHitBoxScale25Skill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueHitBoxScale25Skill.asset");
+                var cueSlashFlatSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueSlashFlatSkill.asset");
+                var cueSlashRotOnlySkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueSlashRotOnlySkill.asset");
+                var cueSlashTriadSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/CueSlashTriadSkill.asset");
+                var instScaleSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/InstantiateScaleSkill.asset");
+
+                var c8 = TrackPointActor("CueScaleCaster", "friendly", new Vector3(400f, 5f, 0f));
+                var cueSocket = new GameObject("CueRotSocket").transform;
+                cueSocket.SetParent(c8.transform, false);
+                cueSocket.localPosition = new Vector3(0f, 1f, 0f);
+                cueSocket.localEulerAngles = new Vector3(0f, 90f, 0f);
+
+                // (a) Mode 1: !followBone (SkillWorldEffectPlayback) — offset=(1.5, 2.0, 3.0), rotation=(0, 0, 90), scale=2.5
+                lastSpawnedVisual = null;
+                TrackCast(cueWorldPoolSkill, c8);
+                yield return WaitUntil(() => lastSpawnedVisual != null, "CueWorldPool 生成");
+                yield return null;
+                yield return null;
+                Check(Vector3.Distance(lastSpawnedVisual.transform.position, new Vector3(401.5f, 7.0f, 3.0f)) < 0.02f &&
+                      Quaternion.Angle(lastSpawnedVisual.transform.rotation, Quaternion.Euler(0f, 0f, 90f)) < 0.5f,
+                    $"ShowCue Mode 1 (!followBone) applies offset & rotation accurately (pos={lastSpawnedVisual.transform.position}, rot={lastSpawnedVisual.transform.rotation.eulerAngles})");
+                AssertCompoundCueScaled(lastSpawnedVisual.transform, 2.5f, "ShowCue Mode 1 (!followBone)");
+
+                // (b) Mode 2: followBone && followRotation (bone-parented slot on 90°-yaw CueRotSocket) — offset=(0, 0, 2.0) -> +2X, rotation=(0, 0, 90), scale=2.5
+                lastSpawnedVisual = null;
+                TrackCast(cueBoneParentSkill, c8);
+                yield return WaitUntil(() => lastSpawnedVisual != null && lastSpawnedVisual.name == "技能挂点特效", "CueBoneParent 生成");
+                yield return null;
+                yield return null;
+                Quaternion expectedSocketRot = Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(0f, 0f, 90f);
+                Check(Vector3.Distance(lastSpawnedVisual.transform.position, new Vector3(402.0f, 6.0f, 0f)) < 0.02f &&
+                      Quaternion.Angle(lastSpawnedVisual.transform.rotation, expectedSocketRot) < 0.5f,
+                    $"ShowCue Mode 2 (followBone && followRotation) applies bone-space offset & local rotation without scale distortion (pos={lastSpawnedVisual.transform.position})");
+                AssertCompoundCueScaled(lastSpawnedVisual.transform, 2.5f, "ShowCue Mode 2 (followBone && followRotation)");
+
+                // (c) Mode 3: followBone && !followRotation (actor-follow slot) — offset=(1.0, 1.5, 2.5), rotation=(0, 0, 90), scale=2.5 + actor move & turn!
+                lastSpawnedVisual = null;
+                TrackCast(cueActorFollowSkill, c8);
+                yield return WaitUntil(() => lastSpawnedVisual != null && lastSpawnedVisual.name == "技能跟随特效", "CueActorFollow 生成");
+                yield return null;
+                yield return null;
+                Check(Vector3.Distance(lastSpawnedVisual.transform.position, new Vector3(401.0f, 6.5f, 2.5f)) < 0.02f &&
+                      Quaternion.Angle(lastSpawnedVisual.transform.rotation, Quaternion.Euler(0f, 0f, 90f)) < 0.5f,
+                    $"ShowCue Mode 3 (followBone && !followRotation) preserves offset across SyncActorFollow frames (pos={lastSpawnedVisual.transform.position})");
+                // Move caster by (+5, 0, +10) and yield 2 frames -> SyncActorFollow must track caster + offset while keeping initial world rotation!
+                c8.SetPosition(new Vector3(405f, 5f, 10f), false);
+                yield return null;
+                yield return null;
+                Check(Vector3.Distance(lastSpawnedVisual.transform.position, new Vector3(406.0f, 6.5f, 12.5f)) < 0.02f &&
+                      Quaternion.Angle(lastSpawnedVisual.transform.rotation, Quaternion.Euler(0f, 0f, 90f)) < 0.5f,
+                    $"ShowCue Mode 3 tracks moving caster while preserving cue.offset (pos={lastSpawnedVisual.transform.position})");
+                AssertCompoundCueScaled(lastSpawnedVisual.transform, 2.5f, "ShowCue Mode 3 (followBone && !followRotation)");
+
+                // (d) Stage 6 triggerHit proportional HitBox scaling (1.0m base box vs 2.5x scaled 2.5m box against 1.1m lateral enemy)
+                c8.SetPosition(new Vector3(400f, 5f, 0f), false);
+                var cueSideFoe = TrackPointActor("CueSideFoe", "hostile", new Vector3(401.1f, 5f, 0f), 0.45f);
+                TrackCast(cueHitBoxBase10Skill, c8, cueSideFoe);
+                yield return WaitSeconds(0.10f);
+                Check(Near(cueSideFoe.mData.GetAttributeFloat("chp"), 1000f),
+                    "Stage 6 OriginalSkillVisual at default 1.0x scale keeps 1.0m hitbox and misses 1.1m enemy");
+                TrackCast(cueHitBoxScale25Skill, c8, cueSideFoe);
+                yield return WaitSeconds(0.10f);
+                Check(Near(cueSideFoe.mData.GetAttributeFloat("chp"), 990f),
+                    $"Stage 6 OriginalSkillVisual at 2.5x scale proportionally scales 1.0m hitbox to 2.5m and HITS 1.1m enemy (chp={cueSideFoe.mData.GetAttributeFloat("chp")})");
+                cueSideFoe.gameObject.SetActive(false);
+
+                // (e) Stage 6 triggerHit combined Offset (0, 0, 4m) + Rotation (0, 0, 90°) + Scale (1.5x) on flat wide (4.0 x 0.2 x 0.6) hitbox
+                var elevatedAheadFoe = TrackPointActor("ElevatedAheadFoe", "hostile", new Vector3(400f, 5f + 2.35f, 4f), 0.30f);
+                var originBystander = TrackPointActor("OriginBystander", "hostile", new Vector3(400f, 5f, 0f), 0.30f);
+                TrackCast(cueSlashFlatSkill, c8, elevatedAheadFoe);
+                yield return WaitSeconds(0.08f);
+                Check(Near(elevatedAheadFoe.mData.GetAttributeFloat("chp"), 1000f),
+                    "Stage 6 flat hitbox (4.0 x 0.2 x 0.6) unrotated at offset=(0,0,4) misses +2.35m elevated enemy");
+                TrackCast(cueSlashRotOnlySkill, c8, elevatedAheadFoe);
+                yield return WaitSeconds(0.08f);
+                Check(Near(elevatedAheadFoe.mData.GetAttributeFloat("chp"), 1000f),
+                    "Stage 6 hitbox rotated 90° at 1.0x scale (2.0m half-height + 0.15m target = 2.15m < 2.35m) still misses before scaling");
+                TrackCast(cueSlashTriadSkill, c8, originBystander);
+                yield return WaitSeconds(0.08f);
+                Check(Near(originBystander.mData.GetAttributeFloat("chp"), 1000f),
+                    "Stage 6 offset=(0,0,4) shifts hitbox 4m ahead so bystander at caster origin (0,0,0) is untouched");
+                TrackCast(cueSlashTriadSkill, c8, elevatedAheadFoe);
+                yield return WaitSeconds(0.08f);
+                Check(Near(elevatedAheadFoe.mData.GetAttributeFloat("chp"), 990f),
+                    "Stage 6 combined offset=(0,0,4) + rotation=(0,0,90) + scale=1.5x (3.0m half-height) HITS +2.35m elevated enemy 4m ahead");
+                elevatedAheadFoe.gameObject.SetActive(false);
+                originBystander.gameObject.SetActive(false);
+
+                // (f) InstantiateAction with setPos=(0.5, 1.5, 0.25), setAngle=(0, 0, 90), setScale=true (scale_multiplier=2.0f)
+                lastSpawnedVisual = null;
+                TrackCast(instScaleSkill, c8);
+                yield return WaitUntil(() => lastSpawnedVisual != null && lastSpawnedVisual.name.StartsWith("Instantiate_", StringComparison.Ordinal), "InstantiateScale 生成");
+                yield return null;
+                yield return null;
+                var instSlot = lastSpawnedVisual.GetComponent<SkillOwnedPrefabSlot>();
+                Check(instSlot != null && instSlot.Instance != null, "InstantiateAction spawned active SkillOwnedPrefabSlot instance");
+                Check(Vector3.Distance(instSlot.transform.localPosition, new Vector3(0.5f, 1.5f, 0.25f)) < 0.01f &&
+                      Quaternion.Angle(instSlot.Instance.transform.localRotation, Quaternion.Euler(0f, 0f, 90f)) < 0.5f,
+                    $"InstantiateAction applies localPosition without scale multiplication and localEulerAngles (pos={instSlot.transform.localPosition})");
+                AssertCompoundCueScaled(instSlot.transform, 2.0f, "InstantiateAction (scaleMul=2.0)");
+                instSlot.DisposeSlot();
+
+                c8.gameObject.SetActive(false);
 
                 // Wait for any remaining slots/effects to drain cleanly
                 yield return WaitUntil(() =>

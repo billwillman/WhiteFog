@@ -116,10 +116,57 @@ namespace SoftKitty
     [Serializable]
     public sealed class SkillTargetSelection
     {
+        public enum CandidatePool
+        {
+            CastRoster = 0,
+            SceneEnemies = 1,
+            SceneAlliesIncludeSelf = 2,
+            SceneAlliesExcludeSelf = 3,
+            SceneAllEntities = 4
+        }
+
         internal static string EnemyTag(Entity source) => source == null ? null : source.hasMatchingTag("friendly") ? "hostile" :
             source.hasMatchingTag("hostile") ? "friendly" : null;
 
+        internal static bool IsSameFaction(Entity source, Entity candidate) =>
+            EnemyTag(source) is string enemy && EnemyTag(candidate) == enemy;
+
         public bool sceneEnemies;
+        public CandidatePool candidatePool;
+
+        public CandidatePool EffectivePool =>
+            candidatePool != CandidatePool.CastRoster ? candidatePool :
+            sceneEnemies ? CandidatePool.SceneEnemies : CandidatePool.CastRoster;
+
+        public bool UsesScenePool => EffectivePool != CandidatePool.CastRoster;
+
+        public void SetPool(CandidatePool pool)
+        {
+            if (pool == CandidatePool.CastRoster || pool == CandidatePool.SceneEnemies)
+            {
+                candidatePool = CandidatePool.CastRoster;
+                sceneEnemies = pool == CandidatePool.SceneEnemies;
+            }
+            else
+            {
+                candidatePool = pool;
+                sceneEnemies = false;
+            }
+        }
+
+        public static string PoolLabel(CandidatePool pool, bool castEntry = false, string relativeTo = null)
+        {
+            string suffix = string.IsNullOrEmpty(relativeTo) ? "" : $"（相对{relativeTo}）";
+            return pool switch
+            {
+                CandidatePool.SceneEnemies => "当前场景敌方实体" + suffix,
+                CandidatePool.SceneAlliesIncludeSelf => "当前场景本方实体（含自身）" + suffix,
+                CandidatePool.SceneAlliesExcludeSelf => "当前场景本方其他友方（不含自身）" + suffix,
+                CandidatePool.SceneAllEntities => "当前场景全部实体（敌我双方）",
+                _ => castEntry ? "战斗传入的目标名单" : "本次施法目标名单"
+            };
+        }
+
         [Min(1)] public int maxTargets = 1;
         public int Limit => Mathf.Max(1, maxTargets);
         [SerializeReference] public List<TargetFilter> filters = new List<TargetFilter> { new TargetAlive(), new TargetUnhit() };
@@ -202,13 +249,24 @@ namespace SoftKitty
                     matches.Add(candidate);
                 }
             }
-            if (sceneEnemies)
+            var pool = EffectivePool;
+            if (pool != CandidatePool.CastRoster)
             {
                 string enemyTag = EnemyTag(caster.mData);
-                if (enemyTag == null) return null;
+                if (pool != CandidatePool.SceneAllEntities && enemyTag == null) return null;
                 foreach (var actor in GameManager.GetEntityInstanceList())
                 {
-                    if (!actor || actor == caster || actor.mData == null || !actor.mData.hasMatchingTag(enemyTag)) continue;
+                    if (!actor || actor.mData == null) continue;
+                    bool isSelf = actor == caster || actor.mData.RuntimeId == caster.mData.RuntimeId;
+                    bool match = pool switch
+                    {
+                        CandidatePool.SceneEnemies => !isSelf && actor.mData.hasMatchingTag(enemyTag),
+                        CandidatePool.SceneAlliesIncludeSelf => EnemyTag(actor.mData) == enemyTag,
+                        CandidatePool.SceneAlliesExcludeSelf => !isSelf && EnemyTag(actor.mData) == enemyTag,
+                        CandidatePool.SceneAllEntities => true,
+                        _ => false
+                    };
+                    if (!match) continue;
                     int index = int.MaxValue;
                     if (roster != null)
                         for (int i = 0; i < roster.Count; i++)

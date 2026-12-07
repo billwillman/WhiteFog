@@ -423,7 +423,10 @@ namespace SoftKitty
         private bool hasActorFollow;
         private SkillEntityHandle followActor;
         private string followBoneName;
+        private Vector3 followLocalOffset;
         private string attachedBoneName;
+        private Vector3 attachedLocalOffset;
+        private Quaternion attachedLocalRotation = Quaternion.identity;
         private HumanBodyBones? attachedHumanBone;
 
         public MonoBehaviour CustomLoaderBehaviour => this;
@@ -431,6 +434,8 @@ namespace SoftKitty
         internal bool IsLoading => state == SlotState.Loading || state == SlotState.Delivering;
         internal bool IsDisposed => state == SlotState.Disposing;
         internal string AttachedBoneName => attachedBoneName;
+        internal Vector3 AttachedLocalOffset => attachedLocalOffset;
+        internal Quaternion AttachedLocalRotation => attachedLocalRotation;
         internal HumanBodyBones? AttachedHumanBone => attachedHumanBone;
 
         public static int TotalSpawnedCount { get; private set; }
@@ -442,9 +447,11 @@ namespace SoftKitty
             TotalSkippedCount = 0;
         }
 
-        internal void BindBoneParent(string boneName)
+        internal void BindBoneParent(string boneName, Vector3 localOffset = default, Quaternion? localRotation = null)
         {
             attachedBoneName = boneName;
+            attachedLocalOffset = localOffset;
+            attachedLocalRotation = localRotation ?? Quaternion.identity;
         }
 
         internal void BindHumanoidBoneParent(HumanBodyBones bone)
@@ -452,11 +459,12 @@ namespace SoftKitty
             attachedHumanBone = bone;
         }
 
-        internal void BindActorFollow(SkillEntityHandle actorHandle, string boneName)
+        internal void BindActorFollow(SkillEntityHandle actorHandle, string boneName, Vector3 localOffset = default)
         {
             hasActorFollow = true;
             followActor = actorHandle;
             followBoneName = boneName ?? "";
+            followLocalOffset = localOffset;
             enabled = true;
         }
 
@@ -505,7 +513,8 @@ namespace SoftKitty
             Action<GameObject> onSpawned = null,
             bool activateOnSpawn = true,
             float loadingTimeoutSeconds = 30f,
-            System.Action onFailed = null)
+            System.Action onFailed = null,
+            Vector3? scale = null)
         {
             if (string.IsNullOrEmpty(address)) return null;
             SkillPreviewResources.EnsureInitialized();
@@ -518,7 +527,7 @@ namespace SoftKitty
             var hostLoader = host.GetComponent<BaseResLoaderAsyncMono>();
             var slot = host.AddComponent<SkillOwnedPrefabSlot>();
             slot.Begin(hostLoader, address, startedAt, isTimed: false, duration: 0f, catchUp: true, worldTrail: false,
-                scale: Vector3.one, callback: onSpawned, failCallback: onFailed, activateInstance: activateOnSpawn, timeoutSeconds: loadingTimeoutSeconds, clearRootPose: false);
+                scale: scale ?? Vector3.one, callback: onSpawned, failCallback: onFailed, activateInstance: activateOnSpawn, timeoutSeconds: loadingTimeoutSeconds, clearRootPose: false);
             return slot && !slot.IsDisposed ? slot : null;
         }
 
@@ -641,7 +650,8 @@ namespace SoftKitty
                 return false;
             }
             var anchor = OriginalSkillVisualAction.Anchor(actor, followBoneName);
-            transform.position = OriginalSkillVisualAction.CuePoint(actor, anchor, followBoneName);
+            transform.position = OriginalSkillVisualAction.CuePoint(actor, anchor, followBoneName) +
+                (followLocalOffset != Vector3.zero ? actor.transform.rotation * followLocalOffset : Vector3.zero);
             return true;
         }
 
@@ -993,7 +1003,7 @@ namespace SoftKitty
             effectScale = scale;
             loadingElapsed = 0f;
             transform.SetPositionAndRotation(position, rotation);
-            transform.localScale = Vector3.one;
+            transform.localScale = SkillEffectScale.IsIdentity(scale) ? Vector3.one : scale;
 
             if (GameSkillPaths.UseAsyncPresentation)
             {
@@ -1039,19 +1049,32 @@ namespace SoftKitty
 
             try
             {
-                instance = ResourceMgr.Instance.InstantiateGameObj(prefab, spawnPosition, spawnRotation);
-                if (!instance)
-                {
-                    Recycle(clearLoaded: !isAsyncCallback);
-                    return false;
-                }
-                if (pool && pool.PoolScene.IsValid() && instance.scene != pool.PoolScene)
-                    SceneManager.MoveGameObjectToScene(instance, pool.PoolScene);
-                Vector3 authoredRootScale = instance.transform.localScale;
                 if (!SkillEffectScale.IsIdentity(effectScale))
                 {
-                    instance.transform.localScale = Vector3.Scale(authoredRootScale, effectScale);
-                    SkillEffectScale.Apply(instance, effectScale, scaleAppliedOnRootInstance: true, authoredRootScale);
+                    instance = ResourceMgr.Instance.InstantiateGameObj(prefab);
+                    if (!instance)
+                    {
+                        Recycle(clearLoaded: !isAsyncCallback);
+                        return false;
+                    }
+                    Vector3 authoredRootScale = instance.transform.localScale;
+                    transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+                    transform.localScale = effectScale;
+                    instance.transform.SetParent(transform, false);
+                    instance.transform.localPosition = Vector3.zero;
+                    instance.transform.localRotation = Quaternion.identity;
+                    SkillEffectScale.Apply(instance, effectScale, scaleAppliedOnRootInstance: false, authoredRootScale);
+                }
+                else
+                {
+                    instance = ResourceMgr.Instance.InstantiateGameObj(prefab, spawnPosition, spawnRotation);
+                    if (!instance)
+                    {
+                        Recycle(clearLoaded: !isAsyncCallback);
+                        return false;
+                    }
+                    if (pool && pool.PoolScene.IsValid() && instance.scene != pool.PoolScene)
+                        SceneManager.MoveGameObjectToScene(instance, pool.PoolScene);
                 }
                 foreach (var tr in instance.GetComponentsInChildren<TrailRenderer>(true))
                     tr.Clear();
@@ -1121,6 +1144,7 @@ namespace SoftKitty
             state = NodeState.Idle;
             enabled = false;
             address = null;
+            transform.localScale = Vector3.one;
 
             if (instance)
             {

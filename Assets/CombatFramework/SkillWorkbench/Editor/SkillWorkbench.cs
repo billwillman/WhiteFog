@@ -1475,7 +1475,7 @@ namespace SoftKitty
             DrawPassiveSlots("施法者", sceneDealerPassives, ref showDealerPassives);
             DrawPassiveSlots("主目标", sceneTargetPassives, ref showTargetPassives);
             var rule = graph.CastSelection;
-            bool usesRoster = rule != null && (!rule.sceneEnemies || rule.priorities.Any(p => p is TargetListOrder));
+            bool usesRoster = rule != null && (!rule.UsesScenePool || rule.priorities.Any(p => p is TargetListOrder));
             if (usesRoster)
                 target = (EntityComponent)SkillFieldHelp.ObjectField("候选名单第 1 人", target, typeof(EntityComponent), true,
                     "从 Hierarchy 拖入候选角色。技能会按「施法选目标规则」筛选和排序。");

@@ -55,7 +55,7 @@ namespace SoftKitty
                 else if (parent is Action action && action.ClassName == "SelectTarget" && selected)
                 {
                     available |= action.EffectiveSelection != null;
-                    descriptions.Add(SelectionDescription(action, skill is HitReactionGraph));
+                    descriptions.Add(SelectionDescription(action, skill));
                 }
                 else if (next && parent is Action { ClassName: "RedirectProjectile" })
                     TraceInputs(parent); // The next leg still uses the original projectile's ordered list.
@@ -318,14 +318,18 @@ namespace SoftKitty
             bool visualRule = SkillPresentationTargets.UsesRule(presentation);
             if (shot != null)
                 menu.AddItem(new GUIContent(RuleAimSourceLabel), ruleAim, () => Change(() => shot.useAimRule = true));
-            else if (!(graph is PassiveSkillGraph) && presentation != null && selector == null)
+            else if (presentation != null && selector == null)
             {
+                bool noRoster = !HasCastTargetRoster(graph);
                 menu.AddItem(new GUIContent(RuleAimSourceLabel), visualRule, () => Change(() => SkillPresentationTargets.SetRuleMode(presentation, true,
-                    graph is HitReactionGraph, graph is HitReactionGraph && AfterProjectileContact(graph.RootSet, presentation))));
+                    noRoster, !(graph is PassiveSkillGraph) && noRoster && AfterProjectileContact(graph.RootSet, presentation))));
             }
-            else if (!(graph is PassiveSkillGraph) && recipient != null)
+            else if (recipient != null)
+            {
+                bool noRoster = !HasCastTargetRoster(graph);
                 menu.AddItem(new GUIContent(RuleAimSourceLabel), selector != null,
-                    () => Change(() => EnableRecipientRule(graph.RootSet, recipient, port, graph is HitReactionGraph)));
+                    () => Change(() => EnableRecipientRule(graph.RootSet, recipient, port, noRoster)));
+            }
             for (int i = 0; i < EntityRoleValues.Length; i++)
             {
                 var choice = (EntityType)EntityRoleValues[i];
@@ -367,16 +371,25 @@ namespace SoftKitty
             shot.castTargetIndex = slot;
         }
 
-        private static string SelectionDescription(Action action, bool isHitReaction)
+        private static string SelectionDescription(Action action, GraphObject ownerGraph)
         {
+            bool isHitReaction = ownerGraph is HitReactionGraph;
+            bool noRoster = ownerGraph && !HasCastTargetRoster(ownerGraph);
             var rule = action.EffectiveSelection;
             if (rule == null) return action.Uid + " 尚未配置选目标规则";
-            string pool = isHitReaction ? (rule.sceneEnemies ? " 从受击者自身的场景敌方实体中选" : " 使用了受击图没有的施法名单")
-                : (rule.sceneEnemies ? " 从场上敌人中选" : " 从本次施法名单中选");
+            string relative = isHitReaction ? "受击者自身" :
+                ownerGraph is PassiveSkillGraph ? "被动持有者" :
+                IsBuffDesignGraph(ownerGraph) ? "状态施加者" : null;
+            string pool = !rule.UsesScenePool
+                ? (isHitReaction ? " 使用了受击图没有的施法名单" : noRoster ? $" 使用了{NoCastRosterReason(ownerGraph)}的施法名单" : " 从本次施法名单中选")
+                : isHitReaction && rule.EffectivePool == SkillTargetSelection.CandidatePool.SceneEnemies
+                    ? " 从受击者自身的场景敌方实体中选"
+                    : " 从" + SkillTargetSelection.PoolLabel(rule.EffectivePool, false, relative) + "中选";
             var parts = new List<string> { action.Uid + pool };
             if (rule.filters.Count > 0) parts.Add(string.Join(" 且 ", rule.filters.Select(FilterDescription)));
             if (rule.priorities.Count > 0) parts.Add(string.Join(" → ", rule.priorities.Select(p =>
-                isHitReaction && p is TargetListOrder ? p.Label + "（受击图无施法名单）" : p?.Label ?? "缺失排序规则")));
+                isHitReaction && p is TargetListOrder ? p.Label + "（受击图无施法名单）" :
+                noRoster && p is TargetListOrder ? p.Label + "（当前图无施法名单）" : p?.Label ?? "缺失排序规则")));
             parts.Add($"最多 {rule.Limit} 人，此处取当前选中的那一人");
             return string.Join("，", parts) + "。";
         }
@@ -457,12 +470,12 @@ namespace SoftKitty
         }
 
         internal static bool PassiveRuleAllowed(SkillTargetRule rule) =>
-            rule && rule.settings is { sceneEnemies: true } settings &&
+            rule && rule.settings is { UsesScenePool: true } settings &&
             settings.filters?.Any(f => f is TargetUnhit or TargetUnhitDuringCast) != true &&
             settings.priorities?.Any(p => p is TargetListOrder) != true;
 
         internal static bool SceneEnemyRuleAllowed(SkillTargetRule rule, bool afterProjectileContact) =>
-            rule && rule.settings is { sceneEnemies: true } settings &&
+            rule && rule.settings is { UsesScenePool: true } settings &&
             settings.priorities?.Any(p => p is TargetListOrder) != true &&
             (afterProjectileContact || settings.filters?.Any(f => f is TargetUnhit or TargetUnhitDuringCast) != true);
 
@@ -552,7 +565,7 @@ namespace SoftKitty
                 }
                 if (value && !hasRoster && !SceneEnemyRuleAllowed(value, afterContact))
                 {
-                    ShowNotification(new GUIContent("请选择候选范围为『当前场景敌方实体』且不依赖施法名单的规则"));
+                    ShowNotification(new GUIContent("请选择使用当前场景实体（敌方/本方/全部）且不依赖施法名单的规则"));
                     return;
                 }
                 ApplyRule(value);
@@ -576,7 +589,7 @@ namespace SoftKitty
             if (current && graph is PassiveSkillGraph && !PassiveRuleAllowed(current))
                 EditorGUILayout.HelpBox("已绑定规则依赖施法名单或投射物，请更换规则或切回本节点规则。", MessageType.Warning);
             else if (current && !hasRoster && !SceneEnemyRuleAllowed(current, afterContact))
-                EditorGUILayout.HelpBox(NoCastRosterReason(graph) + "，请更换为『当前场景敌方实体』规则或切回本节点规则。", MessageType.Warning);
+                EditorGUILayout.HelpBox(NoCastRosterReason(graph) + "，请更换为当前场景实体规则或切回本节点规则。", MessageType.Warning);
             current = entry ? graph.primaryTargetRule : node.selectionRuleAsset;
             if (!entry && !current && pendingSharedTargetRule == node)
             {
@@ -625,10 +638,13 @@ namespace SoftKitty
             if (!current && !entry) return;
             var rule = ruleAsset ? ruleAsset.settings : null;
             if (rule == null) { EditorGUILayout.HelpBox("这份规则缺少选目标设置。", MessageType.Warning); return; }
-            EditorGUILayout.LabelField("从哪里选", rule.sceneEnemies ? (graph is HitReactionGraph ? "当前场景敌方实体（相对受击者自身）" :
-                graph is PassiveSkillGraph ? "当前场景敌方实体（相对被动持有者）" :
-                IsBuffDesignGraph(graph) ? "当前场景敌方实体（相对状态施加者）" : "施法者所在场景中的敌方角色") : "战斗提供的候选名单");
-            if (!hasRoster && !rule.sceneEnemies)
+            string relative = graph is HitReactionGraph ? "受击者自身" :
+                graph is PassiveSkillGraph ? "被动持有者" :
+                IsBuffDesignGraph(graph) ? "状态施加者" : "施法者";
+            EditorGUILayout.LabelField("从哪里选", rule.UsesScenePool
+                ? SkillTargetSelection.PoolLabel(rule.EffectivePool, entry, relative)
+                : (entry ? "战斗提供的候选名单" : "本次施法目标名单"));
+            if (!hasRoster && !rule.UsesScenePool)
                 EditorGUILayout.HelpBox(NoCastRosterReason(graph) + "。请选择适用的共用规则，或切回本节点规则。", MessageType.Warning);
             EditorGUILayout.LabelField("筛选条件", rule.filters.Count == 0 ? "所有候选者" : string.Join(" 且 ", rule.filters.Select(FilterDescription)), EditorStyles.wordWrappedLabel);
             var order = rule.priorities.Select(p => entry && p is TargetNearest ? "离施法者最近" : p?.Label ?? "缺失排序规则")
@@ -679,25 +695,50 @@ namespace SoftKitty
             int limit = Mathf.Max(1, SkillFieldHelp.DelayedIntField("最多选几个", rules.Limit,
                 "先筛选，再排序，最后取前几人。用在技能入口时第一人是主目标（实际人数写入 cast.targetCount）。用在「选择目标」时逐个执行并写入 select.count；用在「统计目标人数」时只将真实人数写入 target.count 并执行一次。"));
             if (limit != rules.Limit) change(() => rules.maxTargets = limit);
+            const string poolHelp = "用基准角色的 friendly / hostile 标签识别敌方与同阵营本方友方（可选含自身或不含自身），或选当前场景全部实体。投射物接触后距离从接触点计算，其他情况从基准角色计算。";
+            var activePool = rules.EffectivePool;
             if (isHitReaction)
             {
-                string scopeLabel = passive ? "当前场景敌方实体（相对被动持有者）"
-                    : buff ? "当前场景敌方实体（相对状态施加者）"
-                    : noRosterReason != null && !noRosterReason.StartsWith("受击图", StringComparison.Ordinal) ? "当前场景敌方实体（相对施法者）"
-                    : "当前场景敌方实体（相对受击者自身）";
-                EditorGUILayout.LabelField("候选范围", rules.sceneEnemies ? scopeLabel : "本次施法目标名单");
-                if (!rules.sceneEnemies)
+                string relative = passive ? "被动持有者"
+                    : buff ? "状态施加者"
+                    : noRosterReason != null && !noRosterReason.StartsWith("受击图", StringComparison.Ordinal) ? "施法者"
+                    : "受击者自身";
+                if (!rules.UsesScenePool)
                 {
-                    EditorGUILayout.HelpBox((noRosterReason ?? "受击图没有主动施法目标名单") + "，候选范围需使用『当前场景敌方实体』。", MessageType.Warning);
-                    if (GUILayout.Button("改用当前场景敌方实体")) change(() => rules.sceneEnemies = true);
+                    EditorGUILayout.LabelField("候选范围", "本次施法目标名单");
+                    EditorGUILayout.HelpBox((noRosterReason ?? "受击图没有主动施法目标名单") + "，候选范围需使用当前场景实体。", MessageType.Warning);
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (GUILayout.Button("改用当前场景敌方实体")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies));
+                        if (GUILayout.Button("改用当前场景本方实体（含自身）")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf));
+                    }
+                }
+                else
+                {
+                    var sceneOptions = new[] {
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneEnemies, false, relative),
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf, false, relative),
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf, false, relative),
+                        SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAllEntities, false, relative)
+                    };
+                    int currentSceneIndex = Mathf.Clamp((int)activePool - 1, 0, sceneOptions.Length - 1);
+                    int pickedSceneIndex = SkillFieldHelp.Popup("候选范围", currentSceneIndex, sceneOptions, poolHelp);
+                    var nextPool = (SkillTargetSelection.CandidatePool)(pickedSceneIndex + 1);
+                    if (nextPool != activePool) change(() => rules.SetPool(nextPool));
                 }
             }
             else
             {
-                var pool = SkillFieldHelp.Popup("候选范围", rules.sceneEnemies ? 1 : 0,
-                    new[] { castEntry ? "战斗传入的目标名单" : "本次施法目标名单", "当前场景敌方实体" },
-                    "当前场景用施法者的 friendly / hostile 标签识别对方。投射物接触后距离从接触点计算，其他情况从施法者计算。");
-                if ((pool == 1) != rules.sceneEnemies) change(() => rules.sceneEnemies = pool == 1);
+                var allOptions = new[] {
+                    SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.CastRoster, castEntry),
+                    SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneEnemies, castEntry),
+                    SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf, castEntry),
+                    SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf, castEntry),
+                    SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAllEntities, castEntry)
+                };
+                int picked = SkillFieldHelp.Popup("候选范围", (int)activePool, allOptions, poolHelp);
+                var nextPool = (SkillTargetSelection.CandidatePool)picked;
+                if (nextPool != activePool) change(() => rules.SetPool(nextPool));
             }
             DrawRuleList("筛选条件 · 全部满足（AND）", rules.filters, config.FindPropertyRelative("filters"), false, change, isHitReaction, afterProjectileContact);
             DrawRuleList("排序优先级 · 并列时看下一项", rules.priorities, config.FindPropertyRelative("priorities"), true, change, isHitReaction, afterProjectileContact);

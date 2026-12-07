@@ -218,8 +218,9 @@ namespace SoftKitty
                 var anchor = OriginalSkillVisualAction.Anchor(this, childSlot.AttachedBoneName);
                 if (!anchor || childSlot.transform.parent == anchor) continue;
                 childSlot.transform.SetParent(anchor, false);
-                childSlot.transform.position = OriginalSkillVisualAction.CuePoint(this, anchor, childSlot.AttachedBoneName);
-                childSlot.transform.rotation = anchor.rotation;
+                childSlot.transform.position = OriginalSkillVisualAction.CuePoint(this, anchor, childSlot.AttachedBoneName) +
+                    (childSlot.AttachedLocalOffset != Vector3.zero ? anchor.rotation * childSlot.AttachedLocalOffset : Vector3.zero);
+                childSlot.transform.rotation = anchor.rotation * childSlot.AttachedLocalRotation;
             }
         }
 

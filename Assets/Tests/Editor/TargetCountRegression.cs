@@ -468,6 +468,35 @@ namespace SoftKitty.Tests
             Check(Keys(reactionCountFormula, null).SequenceEqual(new[] { SkillDynamicVariables.CountedTargetCountKey }),
                 "绑定受击图 CountTargets 下游的公式应仅暴露 target.count");
 
+            // 4d. Universal CandidatePool backward compatibility & shared rule permissions across all graph types:
+            var legacyRosterRule = new SkillTargetSelection { sceneEnemies = false };
+            var legacyEnemyRule = new SkillTargetSelection { sceneEnemies = true };
+            Check(legacyRosterRule.EffectivePool == SkillTargetSelection.CandidatePool.CastRoster && !legacyRosterRule.UsesScenePool,
+                "旧字段 sceneEnemies=false 必须兼容映射为 CastRoster");
+            Check(legacyEnemyRule.EffectivePool == SkillTargetSelection.CandidatePool.SceneEnemies && legacyEnemyRule.UsesScenePool,
+                "旧字段 sceneEnemies=true 必须兼容映射为 SceneEnemies");
+            foreach (var pool in new[] {
+                SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf,
+                SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf,
+                SkillTargetSelection.CandidatePool.SceneAllEntities })
+            {
+                var sharedAllyRule = SaveAsset(ScriptableObject.CreateInstance<SkillTargetRule>(), "EditorPoolRule_" + pool);
+                sharedAllyRule.settings = new SkillTargetSelection
+                {
+                    maxTargets = 2,
+                    filters = new List<TargetFilter> { new TargetAlive() },
+                    priorities = new List<TargetPriority> { new TargetLeastHealthPercent() }
+                };
+                sharedAllyRule.settings.SetPool(pool);
+                EditorUtility.SetDirty(sharedAllyRule);
+                AssetDatabase.SaveAssets();
+                var reloadedRule = AssetDatabase.LoadAssetAtPath<SkillTargetRule>(Folder + "/EditorPoolRule_" + pool + ".asset");
+                Check(reloadedRule.settings.EffectivePool == pool && reloadedRule.settings.UsesScenePool && !reloadedRule.settings.sceneEnemies,
+                    "共用规则 YAML 序列化后必须完整保留候选范围 " + pool);
+                Check(SkillWorkbench.PassiveRuleAllowed(reloadedRule) && SkillWorkbench.SceneEnemyRuleAllowed(reloadedRule, false),
+                    "被动图、受击图与状态周期图必须允许绑定同阵营/全阵营共用选目标规则 " + pool);
+            }
+
             Check(SkillWorkbench.FormulaExpression(activeSelectFormula).Contains("本次选择目标人数") &&
                   SkillWorkbench.FormulaExpression(reactionRootFormula).Contains("本次施法选中人数") &&
                   SkillWorkbench.FormulaExpression(reactionCountFormula).Contains("统计目标人数"),
@@ -682,7 +711,105 @@ namespace SoftKitty.Tests
             SkillWorkbench.BindEntityRole(runtimeReaction.RootSet, rImpact, 2, EntityType.SelectedTarget);
             rImpact.calculation.flow = selectShareFlow30;
 
-            foreach (var dirty in new Object[] { gatedCast, ungatedCast, selectSkill, singleSelectSkill, countSkill, runtimePassive, runtimeBuffGraph, runtimeReaction, db })
+            // Runtime 7A: Active heal skill selecting lowest-HP% same-faction ally INCLUDING self (e.g. 治愈).
+            var healIncludeSelf = SaveAsset(NewGraph<GraphObject>("RuntimeHealAllyIncludeSelf"), "RuntimeHealAllyIncludeSelf");
+            healIncludeSelf.useLocalCastRule = true;
+            healIncludeSelf.localCastRule = new SkillTargetSelection
+            {
+                maxTargets = 1,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetLeastHealthPercent() }
+            };
+            healIncludeSelf.localCastRule.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf);
+            WireLinearHealthAdd(healIncludeSelf, healIncludeSelf.RootSet, 0, EntityType.Target, 50f, 0f, SkillDynamicVariables.CastTargetCountKey);
+
+            // Runtime 7B: Active support skill selecting same-faction OTHER allies EXCLUDING self (e.g. 郊狼-技能), plus SelectTarget & Flash presentation rule.
+            var supportOtherAllies = SaveAsset(NewGraph<GraphObject>("RuntimeSupportOtherAllies"), "RuntimeSupportOtherAllies");
+            supportOtherAllies.useLocalCastRule = true;
+            supportOtherAllies.localCastRule = new SkillTargetSelection
+            {
+                maxTargets = 2,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetLeastHealthPercent() }
+            };
+            supportOtherAllies.localCastRule.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf);
+            var supportSelect = AddGraphAction(supportOtherAllies, "SelectTarget");
+            supportSelect.selectionRules = new SkillTargetSelection
+            {
+                maxTargets = 2,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetLeastHealthPercent() }
+            };
+            supportSelect.selectionRules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf);
+            WireLinearHealthAdd(supportOtherAllies, supportSelect, 0, EntityType.SelectedTarget, 25f, 10f, SkillDynamicVariables.SelectedTargetCountKey);
+            var allyFlash = AddGraphAction(supportOtherAllies, "Flash");
+            SkillPresentationTargets.SetRuleMode(allyFlash, true);
+            allyFlash.selectionRules = new SkillTargetSelection
+            {
+                maxTargets = 3,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest() }
+            };
+            allyFlash.selectionRules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf);
+
+            // Runtime 7C: Active skill counting ALL scene entities (both allies and enemies).
+            var countAllEntities = SaveAsset(NewGraph<GraphObject>("RuntimeCountAllEntities"), "RuntimeCountAllEntities");
+            countAllEntities.castWithoutTarget = true;
+            var countAllNode = AddGraphAction(countAllEntities, "CountTargets");
+            countAllNode.selectionRules = new SkillTargetSelection
+            {
+                maxTargets = 10,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetNearest() }
+            };
+            countAllNode.selectionRules.SetPool(SkillTargetSelection.CandidatePool.SceneAllEntities);
+            WireLinearHealthAdd(countAllEntities, countAllNode, 0, EntityType.Dealer, 0f, 10f, SkillDynamicVariables.CountedTargetCountKey, -99f);
+
+            // Runtime 7D: PassiveSkillGraph & HitReactionGraph & Projectile AimRule targeting same-faction allies.
+            var passiveAllyHeal = SaveAsset(NewGraph<PassiveSkillGraph>("RuntimePassiveAllyHeal"), "RuntimePassiveAllyHeal");
+            passiveAllyHeal.entry.eventType = PassiveTriggerEvent.OnCustomEvent;
+            passiveAllyHeal.entry.customEventUid = "ally-heal-passive";
+            var pAllySelect = AddGraphAction(passiveAllyHeal, "SelectTarget");
+            pAllySelect.selectionRules.maxTargets = 3;
+            pAllySelect.selectionRules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf);
+            WireLinearHealthAdd(passiveAllyHeal, pAllySelect, 0, EntityType.SelectedTarget, 15f, 0f, SkillDynamicVariables.SelectedTargetCountKey);
+
+            var reactionAllyHeal = SaveAsset(NewGraph<HitReactionGraph>("RuntimeReactionAllyHeal"), "RuntimeReactionAllyHeal");
+            reactionAllyHeal.entry.minTriggerInterval = 0f;
+            reactionAllyHeal.entry.overrideDuration = true;
+            reactionAllyHeal.entry.manualDuration = 0.05f;
+            var rAllySelect = AddGraphAction(reactionAllyHeal, "SelectTarget");
+            rAllySelect.selectionRules.maxTargets = 3;
+            rAllySelect.selectionRules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf);
+            WireLinearHealthAdd(reactionAllyHeal, rAllySelect, 0, EntityType.SelectedTarget, 10f, 0f, SkillDynamicVariables.SelectedTargetCountKey);
+
+            var projectileAllyAimRule = SaveAsset(ScriptableObject.CreateInstance<SkillTargetRule>(), "RuntimeProjectileAllyAimRule");
+            projectileAllyAimRule.settings = new SkillTargetSelection
+            {
+                maxTargets = 1,
+                filters = new List<TargetFilter> { new TargetAlive() },
+                priorities = new List<TargetPriority> { new TargetLeastHealthPercent() }
+            };
+            projectileAllyAimRule.settings.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf);
+            var projectileAllySnap = SaveAsset(ScriptableObject.CreateInstance<SkillProjectileSnap>(), "RuntimeProjectileAllySnap");
+            projectileAllySnap.settings = new SkillProjectile
+            {
+                speed = 40f,
+                path = SkillProjectile.FlightPath.FollowTarget,
+                hitRecipients = SkillProjectile.HitRecipients.DesignatedTarget,
+                hitBoxSize = new Vector3(1.5f, 1.5f, 1.5f)
+            };
+            var projectileAllyHeal = SaveAsset(NewGraph<GraphObject>("RuntimeProjectileAllyHeal"), "RuntimeProjectileAllyHeal");
+            projectileAllyHeal.castWithoutTarget = true;
+            var projNode = AddGraphAction(projectileAllyHeal, "Projectile");
+            projNode.projectileSnap = projectileAllySnap;
+            projNode.requiresProjectileSnap = true;
+            projNode.useAimRule = true;
+            projNode.aimRule = projectileAllyAimRule;
+            WireLinearHealthAdd(projectileAllyHeal, projNode, 0, EntityType.Target, 45f, 0f, SkillDynamicVariables.CastTargetCountKey);
+
+            foreach (var dirty in new Object[] { gatedCast, ungatedCast, selectSkill, singleSelectSkill, countSkill, runtimePassive, runtimeBuffGraph, runtimeReaction,
+                healIncludeSelf, supportOtherAllies, countAllEntities, passiveAllyHeal, reactionAllyHeal, projectileAllyAimRule, projectileAllySnap, projectileAllyHeal, db })
                 if (dirty) EditorUtility.SetDirty(dirty);
             AssetDatabase.SaveAssets();
         }
@@ -1008,6 +1135,130 @@ namespace SoftKitty.Tests
             yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 102f) < 0.05f, "受击图 0 怪统计分支");
             HitReactionRunner.Cancel(hero.mData.RuntimeId, rRun4);
 
+            // =========================================================================
+            // 7. Universal Same-Faction Ally & All-Entities Target Selection Across All Entry Points
+            // =========================================================================
+            var ally1 = SpawnActor("friendly", new Vector3(-2.5f, 0f, 1.5f), "Ally1");
+            var ally2 = SpawnActor("friendly", new Vector3(2.5f, 0f, 2.5f), "Ally2");
+            var healIncludeSelfEmitter = CreateEmitter(Load<GraphObject>("RuntimeHealAllyIncludeSelf"));
+            var supportOtherAlliesSkill = Load<GraphObject>("RuntimeSupportOtherAllies");
+            var supportOtherAlliesEmitter = CreateEmitter(supportOtherAlliesSkill);
+            var countAllEmitter = CreateEmitter(Load<GraphObject>("RuntimeCountAllEntities"));
+            var projectileAllyEmitter = CreateEmitter(Load<GraphObject>("RuntimeProjectileAllyHeal"));
+
+            // 7A. Cast Entry SceneAlliesIncludeSelf: ignores lower-HP enemy e1 (5/500), picks lowest-HP% ally including self.
+            e1.mData.SetAttributeValue("chp", 5f);
+            e2.mData.SetAttributeValue("chp", 80f);
+            e3.mData.SetAttributeValue("chp", 0f);
+            e4.mData.SetAttributeValue("chp", 0f);
+            hero.mData.SetAttributeValue("chp", 20f);
+            ally1.mData.SetAttributeValue("chp", 40f);
+            ally2.mData.SetAttributeValue("chp", 120f);
+            var selfHealTargets = SkillCastTargets.Resolve(healIncludeSelfEmitter.mGraph, hero.mData, e1.mData);
+            Check(selfHealTargets.Primary == hero.mData && selfHealTargets.Ordered.Count == 1,
+                "同阵营（含自身）施法入口应忽略残血敌方并选中血量最低的施法者自身");
+            Check(healIncludeSelfEmitter.TryCastSkill(selfHealTargets), "同阵营（含自身）对自身施放治疗");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 70f) < 0.05f, "同阵营（含自身）治疗自身 +50");
+            Check(Mathf.Abs(ally1.GetAttributeFloat("chp") - 40f) < 0.05f && Mathf.Abs(e1.GetAttributeFloat("chp") - 5f) < 0.05f,
+                "同阵营（含自身）治疗自身时不应影响其他队友或敌方");
+
+            // Now hero is at 70/500, ally1 is lowest at 40/500 -> SceneAlliesIncludeSelf picks ally1!
+            var allyHealTargets = SkillCastTargets.Resolve(healIncludeSelfEmitter.mGraph, hero.mData, e1.mData);
+            Check(allyHealTargets.Primary == ally1.mData, "同阵营（含自身）在队友血量更低时应自动切到队友");
+            Check(healIncludeSelfEmitter.TryCastSkill(allyHealTargets), "同阵营（含自身）对残血队友施放治疗");
+            yield return WaitUntilReady(() => Mathf.Abs(ally1.GetAttributeFloat("chp") - 90f) < 0.05f, "同阵营（含自身）治疗队友 +50");
+
+            // 7B. Cast Entry & SelectTarget & Presentation Rule SceneAlliesExcludeSelf: excludes self even when self is lowest HP (20/500)!
+            hero.mData.SetAttributeValue("chp", 20f);
+            ally1.mData.SetAttributeValue("chp", 40f);
+            ally2.mData.SetAttributeValue("chp", 120f);
+            var otherAllyTargets = SkillCastTargets.Resolve(supportOtherAlliesSkill, hero.mData, e1.mData);
+            Check(otherAllyTargets.Primary == ally1.mData && otherAllyTargets.Ordered.Count == 2 &&
+                  otherAllyTargets.Ordered[1] == ally2.mData,
+                "同阵营其他友方（不含自身）应排除施法者自身并按血量比例排序队友");
+            var flashAction = supportOtherAlliesSkill.RootSet.Actions.Single(a => a.ClassName == "Flash");
+            var presentationState = new GraphRuntimeState
+            {
+                RootState = new RootRuntimeState
+                {
+                    InvolvedEntityDic = new Dictionary<string, ulong> { ["Dealer"] = hero.mData.RuntimeId }
+                }
+            };
+            var flashActors = SkillPresentationTargets.Select(flashAction, presentationState).ToArray();
+            Check(flashActors.Length == 2 && flashActors[0] == ally1 && flashActors[1] == ally2,
+                "表现动作『高级：按规则选目标』选同阵营其他友方时应仅返回队友 Ally1、Ally2");
+            Check(supportOtherAlliesEmitter.TryCastSkill(otherAllyTargets), "同阵营其他友方（不含自身）群体支援施放");
+            // select.count == 2 -> each selected teammate heals 25 + 10 * 2 = +45! Hero stays at 20, e1 stays at 5!
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(ally1.GetAttributeFloat("chp") - 85f) < 0.05f &&
+                Mathf.Abs(ally2.GetAttributeFloat("chp") - 165f) < 0.05f,
+                "同阵营其他友方（不含自身）SelectTarget 为两名队友各回血 +45");
+            Check(Mathf.Abs(hero.GetAttributeFloat("chp") - 20f) < 0.05f && Mathf.Abs(e1.GetAttributeFloat("chp") - 5f) < 0.05f,
+                "同阵营其他友方（不含自身）不应影响施法者自身或敌方");
+
+            // Hostile faction symmetry: monster e1 ("hostile") casts SceneAlliesExcludeSelf -> selects monster e2 ("hostile") only!
+            var monsterSupportTargets = SkillCastTargets.Resolve(supportOtherAlliesSkill, e1.mData, hero.mData);
+            Check(monsterSupportTargets.Primary == e2.mData && monsterSupportTargets.Ordered.Count == 1,
+                "敌方怪物施放同阵营其他友方技能时应选中同阵营怪物队友 e2");
+            Check(supportOtherAlliesEmitter.TryCastSkill(monsterSupportTargets), "敌方怪物同阵营支援施放");
+            // select.count == 1 -> e2 heals 25 + 10 * 1 = +35 (80 -> 115)!
+            yield return WaitUntilReady(() => Mathf.Abs(e2.GetAttributeFloat("chp") - 115f) < 0.05f,
+                "敌方怪物同阵营支援为怪物队友 e2 回血 +35");
+            Check(Mathf.Abs(e1.GetAttributeFloat("chp") - 5f) < 0.05f && Mathf.Abs(hero.GetAttributeFloat("chp") - 20f) < 0.05f,
+                "敌方怪物同阵营（不含自身）不应影响自身 e1 或玩家阵营");
+
+            // 7C. SceneAllEntities CountTargets: 3 live friendly (hero, ally1, ally2) + 2 live hostile (e1, e2) = 5 total live entities -> hero +50!
+            hero.mData.SetAttributeValue("chp", 100f);
+            Check(countAllEmitter.TryCastSkill(hero.mData, null), "当前场景全部实体统计施放");
+            yield return WaitUntilReady(() => Mathf.Abs(hero.GetAttributeFloat("chp") - 150f) < 0.05f,
+                "当前场景全部实体应同时统计敌我双方共 5 名存活实体");
+
+            // 7D. PassiveSkillGraph (SceneAlliesExcludeSelf), HitReactionGraph (SceneAlliesIncludeSelf), and Projectile AimRule (SceneAlliesExcludeSelf):
+            var passiveAllyGraph = Load<PassiveSkillGraph>("RuntimePassiveAllyHeal");
+            ulong allyPassiveSlot = PassiveSkillRunner.Equip(hero.mData.RuntimeId, passiveAllyGraph, 1);
+            Check(allyPassiveSlot != 0, "挂载同阵营治疗被动");
+            try
+            {
+                hero.mData.SetAttributeValue("chp", 100f);
+                ally1.mData.SetAttributeValue("chp", 50f);
+                ally2.mData.SetAttributeValue("chp", 60f);
+                CombatPassiveEventBus.NotifyCustomEvent(hero.mData, "ally-heal-passive", 0f, null, false);
+                yield return WaitUntilReady(() =>
+                    Mathf.Abs(ally1.GetAttributeFloat("chp") - 65f) < 0.05f &&
+                    Mathf.Abs(ally2.GetAttributeFloat("chp") - 75f) < 0.05f,
+                    "被动技能同阵营其他友方为两名队友各回血 +15");
+                Check(Mathf.Abs(hero.GetAttributeFloat("chp") - 100f) < 0.05f, "被动技能同阵营其他友方不作用于自身");
+            }
+            finally
+            {
+                PassiveSkillRunner.ClearEquipped(hero.mData.RuntimeId);
+            }
+
+            var reactionAllyGraph = Load<HitReactionGraph>("RuntimeReactionAllyHeal");
+            hero.mData.SetAttributeValue("chp", 100f);
+            ally1.mData.SetAttributeValue("chp", 50f);
+            ally2.mData.SetAttributeValue("chp", 60f);
+            Check(HitReactionRunner.TryStart(reactionAllyGraph, MakeHit(e1), out ulong rAllyRun) && rAllyRun != 0, "启动同阵营治疗受击图");
+            yield return WaitUntilReady(() =>
+                Mathf.Abs(hero.GetAttributeFloat("chp") - 110f) < 0.05f &&
+                Mathf.Abs(ally1.GetAttributeFloat("chp") - 60f) < 0.05f &&
+                Mathf.Abs(ally2.GetAttributeFloat("chp") - 70f) < 0.05f,
+                "受击图同阵营（含自身）为自身与两名队友各回血 +10");
+            HitReactionRunner.Cancel(hero.mData.RuntimeId, rAllyRun);
+
+            // Projectile AimRule targeting injured teammate ally1 (50/500 < ally2 70/500): flies to ally1 and heals +45 on contact!
+            ally1.mData.SetAttributeValue("chp", 50f);
+            ally2.mData.SetAttributeValue("chp", 70f);
+            Check(projectileAllyEmitter.TryCastSkill(hero.mData, null), "投射物按规则瞄准残血队友发射");
+            yield return WaitUntilReady(() => Mathf.Abs(ally1.GetAttributeFloat("chp") - 95f) < 0.05f,
+                "投射物命中同阵营残血队友 Ally1 并回血 +45");
+            Check(Mathf.Abs(ally2.GetAttributeFloat("chp") - 70f) < 0.05f && Mathf.Abs(e1.GetAttributeFloat("chp") - 5f) < 0.05f,
+                "投射物按规则命中指定队友时不应误伤其他角色");
+
+            Object.DestroyImmediate(healIncludeSelfEmitter.gameObject);
+            Object.DestroyImmediate(supportOtherAlliesEmitter.gameObject);
+            Object.DestroyImmediate(countAllEmitter.gameObject);
+            Object.DestroyImmediate(projectileAllyEmitter.gameObject);
             Object.DestroyImmediate(gatedEmitter.gameObject);
             Object.DestroyImmediate(ungatedEmitter.gameObject);
             Object.DestroyImmediate(selectEmitter.gameObject);
