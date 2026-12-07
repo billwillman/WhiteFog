@@ -2132,7 +2132,10 @@ namespace WhiteFog.Tests
                     SceneManager.MoveGameObjectToScene(compoundRoot, battle);
                     try
                     {
-                        var rootPs = compoundRoot.AddComponent<ParticleSystem>();
+                        var emitterGo = new GameObject("ActiveEmitterRoot");
+                        emitterGo.transform.SetParent(compoundRoot.transform, false);
+                        var rootPs = emitterGo.AddComponent<ParticleSystem>();
+                        rootPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                         var rootMain = rootPs.main;
                         rootMain.duration = 1.0f;
                         rootMain.loop = false;
@@ -2140,8 +2143,9 @@ namespace WhiteFog.Tests
                         rootMain.playOnAwake = true;
 
                         var shortGo = new GameObject("ShortBurstChild");
-                        shortGo.transform.SetParent(compoundRoot.transform, false);
+                        shortGo.transform.SetParent(emitterGo.transform, false);
                         var shortPs = shortGo.AddComponent<ParticleSystem>();
+                        shortPs.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                         var shortMain = shortPs.main;
                         shortMain.loop = false;
                         shortMain.startDelay = 0f;
@@ -2160,6 +2164,8 @@ namespace WhiteFog.Tests
                         offMain.playOnAwake = false;
                         offMain.loop = true;
 
+                        rootPs.Play(false);
+                        shortPs.Play(false);
                         SkillEffectCatchUp.Advance(compoundRoot, 0.30d);
                         Require(rootPs.isPlaying, "Expected active root ParticleSystem to resume playing after catch-up.");
                         Require(!shortPs.isPlaying && shortPs.particleCount == 0,

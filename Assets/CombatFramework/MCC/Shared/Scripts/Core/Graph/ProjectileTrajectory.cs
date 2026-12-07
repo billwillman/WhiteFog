@@ -15,22 +15,39 @@ namespace SoftKitty
         private readonly Quaternion frame;
 
         public ProjectilePathContext(Vector3 start, Vector3 aim, Quaternion launchFacing)
+            : this(start, aim, launchFacing, 0f, null)
+        {
+        }
+
+        public ProjectilePathContext(Vector3 start, Vector3 aim, Quaternion launchFacing,
+            float clockwiseRollDegrees, Vector3? referenceUp = null)
         {
             Start = start;
             Aim = aim;
             var direction = aim - start;
+            Quaternion baseFrame;
             if (direction.sqrMagnitude < .000001f)
             {
-                frame = launchFacing;
-                return;
+                baseFrame = launchFacing;
             }
-            direction.Normalize();
-            var up = Mathf.Abs(direction.y) < .999f ? Vector3.up : launchFacing * Vector3.forward;
-            if (Vector3.Cross(up, direction).sqrMagnitude < .000001f) up = Vector3.right;
-            frame = Quaternion.LookRotation(direction, up);
+            else
+            {
+                direction.Normalize();
+                Vector3 upCandidate = referenceUp ?? (Mathf.Abs(direction.y) < .999f ? Vector3.up : launchFacing * Vector3.forward);
+                Vector3 projectedUp = Vector3.ProjectOnPlane(upCandidate, direction);
+                if (projectedUp.sqrMagnitude < .000001f)
+                    projectedUp = Vector3.ProjectOnPlane(Mathf.Abs(direction.y) < .999f ? Vector3.up : launchFacing * Vector3.forward, direction);
+                if (projectedUp.sqrMagnitude < .000001f)
+                    projectedUp = Vector3.Cross(direction, Vector3.right).sqrMagnitude > .000001f ? Vector3.Cross(direction, Vector3.right) : Vector3.up;
+                baseFrame = Quaternion.LookRotation(direction, projectedUp.normalized);
+            }
+            frame = Mathf.Abs(clockwiseRollDegrees) > .0001f
+                ? baseFrame * Quaternion.AngleAxis(-clockwiseRollDegrees, Vector3.forward)
+                : baseFrame;
         }
 
         public Vector3 Position(float progress, Vector3 offset) => Vector3.Lerp(Start, Aim, progress) + frame * offset;
+        public Quaternion Frame => frame;
     }
 
     [Serializable]

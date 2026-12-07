@@ -30,7 +30,7 @@ namespace SoftKitty.Tests
         public static void RunFromCommandLine()
         {
             var project = Path.GetDirectoryName(Path.GetFullPath(Application.dataPath));
-            if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate" }.Any(name =>
+            if (!Application.isBatchMode || !new[] { "PassiveFullGate", "PassiveFixGate", "ProjectileRotGate" }.Any(name =>
                 string.Equals(project, Path.GetFullPath(Path.Combine(Path.GetTempPath(), name)), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("请通过 Tests/Run-PassiveSkillRegression.ps1 在隔离镜像中运行。");
 
@@ -239,6 +239,88 @@ namespace SoftKitty.Tests
             Check(reopened.dynamicVariables.Count == 2 && reopened.dynamicVariables[0].uid == "spinSpeed" &&
                   eff.IsOrbit && Near(eff.orbitRadius, 2.5f) && Near(eff.orbitStartAngle, 120f) &&
                   eff.orbitSpeedVariableUid == "spinSpeed", "YAML round-trip preserves active skill dynamicVariables and Orbit overrides");
+
+            // ------------------------------------------------------------------
+            // Generic Projectile Rotation & Coordinate-Space EditMode Checks
+            // ------------------------------------------------------------------
+            var ctx0 = new ProjectilePathContext(Vector3.zero, new Vector3(0f, 0f, 10f), Quaternion.identity);
+            var ctxR = new ProjectilePathContext(Vector3.zero, new Vector3(0f, 0f, 10f), Quaternion.identity, 90f);
+            var ctxL = new ProjectilePathContext(Vector3.zero, new Vector3(0f, 0f, 10f), Quaternion.identity, -90f);
+            var ctxD = new ProjectilePathContext(Vector3.zero, new Vector3(0f, 0f, 10f), Quaternion.identity, 180f);
+            Check(Vector3.Distance(ctx0.Position(0.5f, new Vector3(0f, 2f, 0f)), new Vector3(0f, 2f, 5f)) < 0.001f, "ProjectilePathContext 0° roll keeps +Y upward arc");
+            Check(Vector3.Distance(ctxR.Position(0.5f, new Vector3(0f, 2f, 0f)), new Vector3(2f, 0f, 5f)) < 0.001f, "ProjectilePathContext +90° clockwise roll maps +Y arc to +X right");
+            Check(Vector3.Distance(ctxL.Position(0.5f, new Vector3(0f, 2f, 0f)), new Vector3(-2f, 0f, 5f)) < 0.001f, "ProjectilePathContext -90° roll maps +Y arc to -X left");
+            Check(Vector3.Distance(ctxD.Position(0.5f, new Vector3(0f, 2f, 0f)), new Vector3(0f, -2f, 5f)) < 0.001f, "ProjectilePathContext 180° roll maps +Y arc to -Y downward");
+
+            var rotHelper = new SkillProjectile
+            {
+                launchOffset = new Vector3(0f, 2f, 0f),
+                launchOffsetPivot = new Vector3(0f, 1f, 0f),
+                launchOffsetRotation = new Vector3(0f, 0f, -90f),
+                trajectoryRoll = 90f,
+                pathPoints = new List<ProjectilePathPoint> { new ProjectilePathPoint { progress = 0.5f, offset = new Vector3(0f, 3f, 0f) } },
+                launchDirection = SkillProjectile.LaunchDirection.CasterForward,
+                trajectory = SkillProjectile.TrajectoryType.FromLaunchToTarget
+            };
+            Check(Vector3.Distance(rotHelper.EffectiveLocalLaunchOffset, new Vector3(1f, 1f, 0f)) < 0.001f, "EffectiveLocalLaunchOffset rotates around launchOffsetPivot");
+            Check(Vector3.Distance(rotHelper.RotateCurveOffset(new Vector3(0f, 1.4f, 0f)), new Vector3(1.4f, 0f, 0f)) < 0.001f, "RotateCurveOffset maps upward amplitude to +X for +90° roll");
+            var effPts = rotHelper.EffectivePathPoints();
+            Check(effPts.Length == 1 && Near(effPts[0].progress, 0.5f) && Vector3.Distance(effPts[0].offset, new Vector3(3f, 0f, 0f)) < 0.001f, "EffectivePathPoints rotates waypoint offsets by trajectoryRoll");
+            Check(rotHelper.EffectiveTrajectory == SkillProjectile.TrajectoryType.Straight && !rotHelper.UsesLaunchDisplacement && rotHelper.IsStraight,
+                "Directional FromLaunchToTarget safely falls back to Straight EffectiveTrajectory");
+            rotHelper.trajectory = SkillProjectile.TrajectoryType.Sine;
+            Check(rotHelper.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine && !rotHelper.IsStraight,
+                "Directional Sine enables curved EffectiveTrajectory");
+
+            // Verify all 10 new Field override bitflags (44..53) round-trip through YAML
+            var baseRotSnap = SaveAsset(NewAsset<SkillProjectileSnap>("EditorRotBaseSnap"), "EditorRotBaseSnap");
+            baseRotSnap.settings = new SkillProjectile();
+            var rotSkill = NewAsset<GraphObject>("EditorRotOverridesCheck");
+            var rotNode = SkillWorkbench.AddConfiguredAction(rotSkill.RootSet, "Projectile", 0, 0f);
+            rotNode.projectileSnap = baseRotSnap;
+            var allOverrides = new SkillProjectile
+            {
+                launchOffsetSpace = SkillProjectile.OffsetSpace.LaunchSocket,
+                launchOffsetPivot = new Vector3(0.1f, 1.2f, -0.3f),
+                launchOffsetRotation = new Vector3(10f, 20f, -45f),
+                launchAngles = new Vector3(-15f, 30f, 25f),
+                trajectoryRoll = 67.5f,
+                inheritSocketRoll = true,
+                pathFacing = SkillProjectile.PathFacingMode.AlongCurveTangent,
+                visualRotation = new Vector3(5f, -10f, 90f),
+                syncVisualWithTrajectoryRoll = true,
+                orbitPlaneAngles = new Vector3(35f, 0f, -35f)
+            };
+            const SkillProjectile.Field allNewFlags =
+                SkillProjectile.Field.LaunchOffsetSpace |
+                SkillProjectile.Field.LaunchOffsetPivot |
+                SkillProjectile.Field.LaunchOffsetRotation |
+                SkillProjectile.Field.LaunchAngles |
+                SkillProjectile.Field.TrajectoryRoll |
+                SkillProjectile.Field.InheritSocketRoll |
+                SkillProjectile.Field.PathFacing |
+                SkillProjectile.Field.VisualRotation |
+                SkillProjectile.Field.SyncVisualRoll |
+                SkillProjectile.Field.OrbitPlaneAngles;
+            rotNode.SetProjectileOverride(allNewFlags, allOverrides);
+            SaveAsset(rotSkill, "EditorRotOverridesCheck");
+            AssetDatabase.SaveAssets();
+            string rotSkillPath = Folder + "/EditorRotOverridesCheck.asset";
+            Resources.UnloadAsset(rotSkill);
+            var rotReopened = AssetDatabase.LoadAssetAtPath<GraphObject>(rotSkillPath);
+            var rotReopenedNode = rotReopened.RootSet.Actions.Single();
+            var rotEff = rotReopenedNode.projectileSnap.settings.WithOverrides(rotReopenedNode);
+            Check(rotEff.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket &&
+                  Vector3.Distance(rotEff.launchOffsetPivot, new Vector3(0.1f, 1.2f, -0.3f)) < 0.001f &&
+                  Vector3.Distance(rotEff.launchOffsetRotation, new Vector3(10f, 20f, -45f)) < 0.001f &&
+                  Vector3.Distance(rotEff.launchAngles, new Vector3(-15f, 30f, 25f)) < 0.001f &&
+                  Near(rotEff.trajectoryRoll, 67.5f, 0.001f) &&
+                  rotEff.inheritSocketRoll &&
+                  rotEff.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent &&
+                  Vector3.Distance(rotEff.visualRotation, new Vector3(5f, -10f, 90f)) < 0.001f &&
+                  rotEff.syncVisualWithTrajectoryRoll &&
+                  Vector3.Distance(rotEff.orbitPlaneAngles, new Vector3(35f, 0f, -35f)) < 0.001f,
+                "YAML round-trip preserves all 10 rotation & coordinate-space Field overrides (44..53)");
         }
 
         private static void WireDynamicDamageOnHit(GraphObject skill, Action parent, string varUid, float fallback, string boolGateUid = null)
@@ -388,6 +470,245 @@ namespace SoftKitty.Tests
             killVar.Constant = 99999f;
             SaveAsset(thornsPassive, "ThornsKillPassive");
 
+            // 6. Type 1 — AimAtActor + Sine trajectoryRoll (0, +90, -90, 180) + Waypoints AlongCurveTangent
+            var rollArcSnap = NewAsset<SkillProjectileSnap>("RollArcSnap");
+            rollArcSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.AimAtActor,
+                trajectory = SkillProjectile.TrajectoryType.Sine,
+                sineAmplitude = new Vector3(0f, 2f, 0f),
+                sineHalfWaves = 1,
+                progressMode = SkillProjectile.ProgressMode.Duration,
+                flightSeconds = 0.24f,
+                pierce = true,
+                maxHitActors = 8,
+                hitRecipients = SkillProjectile.HitRecipients.FirstMatchingEntity,
+                hitTagMode = SkillProjectile.TagMatch.Unrestricted,
+                hitRelation = SkillProjectile.Relation.Enemy,
+                hitBoxSize = new Vector3(0.45f, 0.45f, 0.45f)
+            };
+            SaveAsset(rollArcSnap, "RollArcSnap");
+
+            var rollArcSkill = NewAsset<GraphObject>("RollArcSkill");
+            rollArcSkill.useLocalCastRule = true;
+            rollArcSkill.localCastRule = new SkillTargetSelection();
+            foreach (float roll in new[] { 0f, 90f, -90f, 180f })
+            {
+                var node = SkillWorkbench.AddConfiguredAction(rollArcSkill.RootSet, "Projectile", 0, 0f);
+                node.projectileSnap = rollArcSnap;
+                if (Mathf.Abs(roll) > 0.001f)
+                {
+                    var ov = rollArcSnap.settings.Copy();
+                    ov.trajectoryRoll = roll;
+                    node.SetProjectileOverride(SkillProjectile.Field.TrajectoryRoll, ov);
+                }
+                WireDynamicDamageOnHit(rollArcSkill, node, "orbDmg", 10f);
+            }
+            SaveAsset(rollArcSkill, "RollArcSkill");
+
+            var wpTangentSnap = NewAsset<SkillProjectileSnap>("WaypointTangentSnap");
+            wpTangentSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.AimAtActor,
+                trajectory = SkillProjectile.TrajectoryType.Waypoints,
+                pathPoints = new List<ProjectilePathPoint> { new ProjectilePathPoint { progress = 0.5f, offset = new Vector3(0f, 4f, 0f) } },
+                trajectoryRoll = 90f,
+                pathFacing = SkillProjectile.PathFacingMode.AlongCurveTangent,
+                progressMode = SkillProjectile.ProgressMode.Duration,
+                flightSeconds = 0.40f,
+                pierce = true,
+                maxHitActors = 4,
+                hitRecipients = SkillProjectile.HitRecipients.FirstMatchingEntity,
+                hitTagMode = SkillProjectile.TagMatch.Unrestricted,
+                hitRelation = SkillProjectile.Relation.Enemy,
+                hitBoxSize = new Vector3(0.5f, 0.5f, 0.5f)
+            };
+            SaveAsset(wpTangentSnap, "WaypointTangentSnap");
+
+            var wpTangentSkill = NewAsset<GraphObject>("WaypointTangentSkill");
+            wpTangentSkill.useLocalCastRule = true;
+            wpTangentSkill.localCastRule = new SkillTargetSelection();
+            var wpNode = SkillWorkbench.AddConfiguredAction(wpTangentSkill.RootSet, "Projectile", 0, 0f);
+            wpNode.projectileSnap = wpTangentSnap;
+            WireDynamicDamageOnHit(wpTangentSkill, wpNode, "orbDmg", 10f);
+            SaveAsset(wpTangentSkill, "WaypointTangentSkill");
+
+            // 7. Type 2 — launchOffsetPivot + launchOffsetRotation (Ring Formation Spawn)
+            var ringSpawnSnap = NewAsset<SkillProjectileSnap>("RingSpawnSnap");
+            ringSpawnSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.CasterForward,
+                maxDistance = 6f,
+                launchOffset = new Vector3(0f, 2f, 0f),
+                launchOffsetPivot = new Vector3(0f, 1f, 0f),
+                progressMode = SkillProjectile.ProgressMode.Duration,
+                flightSeconds = 0.20f,
+                hitBoxSize = new Vector3(0.35f, 0.35f, 0.35f)
+            };
+            SaveAsset(ringSpawnSnap, "RingSpawnSnap");
+
+            var ringSpawnSkill = NewAsset<GraphObject>("RingSpawnSkill");
+            ringSpawnSkill.castWithoutTarget = true;
+            var ringNode = SkillWorkbench.AddConfiguredAction(ringSpawnSkill.RootSet, "Projectile", 0, 0f);
+            ringNode.projectileSnap = ringSpawnSnap;
+            var ringOv = ringSpawnSnap.settings.Copy();
+            ringOv.launchOffsetRotation = new Vector3(0f, 0f, -90f);
+            ringNode.SetProjectileOverride(SkillProjectile.Field.LaunchOffsetRotation, ringOv);
+            WireDynamicDamageOnHit(ringSpawnSkill, ringNode, "orbDmg", 10f);
+            SaveAsset(ringSpawnSkill, "RingSpawnSkill");
+
+            // 8. Type 3 — visualRotation & syncVisualWithTrajectoryRoll (Tilted Slash HitBox)
+            var slashSnap = NewAsset<SkillProjectileSnap>("SlashBoxSnap");
+            slashSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.AimAtActor,
+                trajectory = SkillProjectile.TrajectoryType.Straight,
+                progressMode = SkillProjectile.ProgressMode.Duration,
+                flightSeconds = 0.22f,
+                pierce = true,
+                maxHitActors = 4,
+                hitRecipients = SkillProjectile.HitRecipients.FirstMatchingEntity,
+                hitTagMode = SkillProjectile.TagMatch.Unrestricted,
+                hitRelation = SkillProjectile.Relation.Enemy,
+                hitBoxSize = new Vector3(4.0f, 0.2f, 0.6f)
+            };
+            SaveAsset(slashSnap, "SlashBoxSnap");
+
+            var flatSlashSkill = NewAsset<GraphObject>("FlatSlashSkill");
+            flatSlashSkill.useLocalCastRule = true;
+            flatSlashSkill.localCastRule = new SkillTargetSelection();
+            var flatSlashNode = SkillWorkbench.AddConfiguredAction(flatSlashSkill.RootSet, "Projectile", 0, 0f);
+            flatSlashNode.projectileSnap = slashSnap;
+            WireDynamicDamageOnHit(flatSlashSkill, flatSlashNode, "orbDmg", 10f);
+            SaveAsset(flatSlashSkill, "FlatSlashSkill");
+
+            var verticalSlashSkill = NewAsset<GraphObject>("VerticalSlashSkill");
+            verticalSlashSkill.useLocalCastRule = true;
+            verticalSlashSkill.localCastRule = new SkillTargetSelection();
+            var vertSlashNode = SkillWorkbench.AddConfiguredAction(verticalSlashSkill.RootSet, "Projectile", 0, 0f);
+            vertSlashNode.projectileSnap = slashSnap;
+            var vertOv = slashSnap.settings.Copy();
+            vertOv.visualRotation = new Vector3(0f, 0f, 90f);
+            vertSlashNode.SetProjectileOverride(SkillProjectile.Field.VisualRotation, vertOv);
+            WireDynamicDamageOnHit(verticalSlashSkill, vertSlashNode, "orbDmg", 10f);
+            SaveAsset(verticalSlashSkill, "VerticalSlashSkill");
+
+            var syncRollSlashSkill = NewAsset<GraphObject>("SyncRollSlashSkill");
+            syncRollSlashSkill.useLocalCastRule = true;
+            syncRollSlashSkill.localCastRule = new SkillTargetSelection();
+            var syncSlashNode = SkillWorkbench.AddConfiguredAction(syncRollSlashSkill.RootSet, "Projectile", 0, 0f);
+            syncSlashNode.projectileSnap = slashSnap;
+            var syncOv = slashSnap.settings.Copy();
+            syncOv.trajectory = SkillProjectile.TrajectoryType.Sine;
+            syncOv.sineAmplitude = new Vector3(0f, 0.1f, 0f);
+            syncOv.trajectoryRoll = 90f;
+            syncOv.syncVisualWithTrajectoryRoll = true;
+            syncSlashNode.SetProjectileOverride(
+                SkillProjectile.Field.Trajectory | SkillProjectile.Field.SineAmplitude |
+                SkillProjectile.Field.TrajectoryRoll | SkillProjectile.Field.SyncVisualRoll, syncOv);
+            WireDynamicDamageOnHit(syncRollSlashSkill, syncSlashNode, "orbDmg", 10f);
+            SaveAsset(syncRollSlashSkill, "SyncRollSlashSkill");
+
+            // 9. Type 4 — CasterForward + launchAngles fan + Directional Sine curve
+            var fanSnap = NewAsset<SkillProjectileSnap>("FanDirectionalSnap");
+            fanSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.CasterForward,
+                maxDistance = 8f,
+                progressMode = SkillProjectile.ProgressMode.Duration,
+                flightSeconds = 0.22f,
+                hitBoxSize = new Vector3(0.5f, 0.5f, 0.5f)
+            };
+            SaveAsset(fanSnap, "FanDirectionalSnap");
+
+            var fanSkill = NewAsset<GraphObject>("FanDirectionalSkill");
+            fanSkill.castWithoutTarget = true;
+            foreach (float yaw in new[] { -30f, 0f, 30f })
+            {
+                var node = SkillWorkbench.AddConfiguredAction(fanSkill.RootSet, "Projectile", 0, 0f);
+                node.projectileSnap = fanSnap;
+                if (Mathf.Abs(yaw) > 0.001f)
+                {
+                    var ov = fanSnap.settings.Copy();
+                    ov.launchAngles = new Vector3(0f, yaw, 0f);
+                    node.SetProjectileOverride(SkillProjectile.Field.LaunchAngles, ov);
+                }
+                WireDynamicDamageOnHit(fanSkill, node, "orbDmg", 10f);
+            }
+            SaveAsset(fanSkill, "FanDirectionalSkill");
+
+            var dirSineSkill = NewAsset<GraphObject>("DirectionalSineSkill");
+            dirSineSkill.castWithoutTarget = true;
+            var dirSineNode = SkillWorkbench.AddConfiguredAction(dirSineSkill.RootSet, "Projectile", 0, 0f);
+            dirSineNode.projectileSnap = fanSnap;
+            var dirSineOv = fanSnap.settings.Copy();
+            dirSineOv.launchAngles = new Vector3(0f, 30f, 0f);
+            dirSineOv.trajectory = SkillProjectile.TrajectoryType.Sine;
+            dirSineOv.sineAmplitude = new Vector3(0f, 2.5f, 0f);
+            dirSineOv.sineHalfWaves = 1;
+            dirSineOv.pierce = true;
+            dirSineOv.maxHitActors = 4;
+            dirSineNode.SetProjectileOverride(
+                SkillProjectile.Field.LaunchAngles | SkillProjectile.Field.Trajectory |
+                SkillProjectile.Field.SineAmplitude | SkillProjectile.Field.SineHalfWaves |
+                SkillProjectile.Field.Pierce | SkillProjectile.Field.MaxHitActors, dirSineOv);
+            WireDynamicDamageOnHit(dirSineSkill, dirSineNode, "orbDmg", 10f);
+            SaveAsset(dirSineSkill, "DirectionalSineSkill");
+
+            // 10. Type 5 — OrbitCaster + orbitPlaneAngles (Vertical 3D Orbit Ring)
+            var vertOrbitSnap = NewAsset<SkillProjectileSnap>("VerticalOrbitSnap");
+            vertOrbitSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.OrbitCaster,
+                orbitRadius = 3f,
+                orbitAngularSpeed = 360f,
+                orbitStartAngle = 0f,
+                orbitPlaneAngles = new Vector3(0f, 0f, 90f),
+                flightSeconds = 0.45f,
+                pierce = true,
+                maxHitActors = 4,
+                hitBoxSize = new Vector3(0.6f, 0.6f, 0.6f)
+            };
+            SaveAsset(vertOrbitSnap, "VerticalOrbitSnap");
+
+            var vertOrbitSkill = NewAsset<GraphObject>("VerticalOrbitSkill");
+            vertOrbitSkill.castWithoutTarget = true;
+            var vertOrbitNode = SkillWorkbench.AddConfiguredAction(vertOrbitSkill.RootSet, "Projectile", 0, 0f);
+            vertOrbitNode.projectileSnap = vertOrbitSnap;
+            WireDynamicDamageOnHit(vertOrbitSkill, vertOrbitNode, "orbDmg", 10f);
+            SaveAsset(vertOrbitSkill, "VerticalOrbitSkill");
+
+            // 11. Type 6 — OffsetSpace.LaunchSocket + inheritSocketRoll (Live Bone Socket Rotation)
+            var socketRollSnap = NewAsset<SkillProjectileSnap>("SocketRollSnap");
+            socketRollSnap.settings = new SkillProjectile
+            {
+                launchDirection = SkillProjectile.LaunchDirection.AimAtActor,
+                launchBone = "RotatedWeaponSocket",
+                launchOffset = new Vector3(0f, 0f, 2f),
+                launchOffsetSpace = SkillProjectile.OffsetSpace.LaunchSocket,
+                trajectory = SkillProjectile.TrajectoryType.Sine,
+                sineAmplitude = new Vector3(0f, 2f, 0f),
+                sineHalfWaves = 1,
+                inheritSocketRoll = true,
+                progressMode = SkillProjectile.ProgressMode.Duration,
+                flightSeconds = 0.25f,
+                pierce = true,
+                maxHitActors = 4,
+                hitRecipients = SkillProjectile.HitRecipients.FirstMatchingEntity,
+                hitTagMode = SkillProjectile.TagMatch.Unrestricted,
+                hitRelation = SkillProjectile.Relation.Enemy,
+                hitBoxSize = new Vector3(0.45f, 0.45f, 0.45f)
+            };
+            SaveAsset(socketRollSnap, "SocketRollSnap");
+
+            var socketRollSkill = NewAsset<GraphObject>("SocketRollSkill");
+            socketRollSkill.useLocalCastRule = true;
+            socketRollSkill.localCastRule = new SkillTargetSelection();
+            var socketRollNode = SkillWorkbench.AddConfiguredAction(socketRollSkill.RootSet, "Projectile", 0, 0f);
+            socketRollNode.projectileSnap = socketRollSnap;
+            WireDynamicDamageOnHit(socketRollSkill, socketRollNode, "orbDmg", 10f);
+            SaveAsset(socketRollSkill, "SocketRollSkill");
+
             AssetDatabase.SaveAssets();
         }
 
@@ -465,6 +786,19 @@ namespace SoftKitty.Tests
 
             var casts = new List<GameObject>();
             var actors = new List<EntityComponent>();
+            GameObject lastSpawnedProjectile = null;
+            Vector3 lastSpawnPos = default;
+            Quaternion lastSpawnRot = default;
+            void OnTempCreated(GameObject go)
+            {
+                if (go && go.name == "投射物")
+                {
+                    lastSpawnedProjectile = go;
+                    lastSpawnPos = go.transform.position;
+                    lastSpawnRot = go.transform.rotation;
+                }
+            }
+            SkillPlayback.TemporaryObjectCreated += OnTempCreated;
             EntityComponent TrackActor(string name, string side, Vector3 pos)
             {
                 var a = SpawnActor(name, side, pos);
@@ -629,6 +963,198 @@ namespace SoftKitty.Tests
                 yield return WaitSeconds(0.45f);
                 Check(Near(foe1.mData.GetAttributeFloat("chp"), 1000f), "Retired caster's orbit orb stopped immediately and did not bind to respawned actor");
 
+                // Helper for compact 3D point targets centered directly on actor transform position
+                EntityComponent TrackPointActor(string name, string side, Vector3 pos, float boxSize = 0.45f)
+                {
+                    var a = TrackActor(name, side, pos);
+                    var col = a.GetComponent<BoxCollider>();
+                    col.center = Vector3.zero;
+                    col.size = Vector3.one * boxSize;
+                    Physics.SyncTransforms();
+                    return a;
+                }
+
+                // ------------------------------------------------------------------
+                // 6. Type 1 — AimAtActor + Sine trajectoryRoll (0, +90, -90, 180) + Waypoints AlongCurveTangent
+                // ------------------------------------------------------------------
+                var rollArcSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/RollArcSkill.asset");
+                var wpTangentSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/WaypointTangentSkill.asset");
+                var c1 = TrackPointActor("Type1Caster", "friendly", new Vector3(100f, 5f, 0f));
+                var t1 = TrackPointActor("Type1Aim", "hostile", new Vector3(100f, 5f, 10f), 0.55f);
+                var midUp = TrackPointActor("MidUp", "hostile", new Vector3(100f, 7f, 5f));
+                var midRight = TrackPointActor("MidRight", "hostile", new Vector3(102f, 5f, 5f));
+                var midLeft = TrackPointActor("MidLeft", "hostile", new Vector3(98f, 5f, 5f));
+                var midDown = TrackPointActor("MidDown", "hostile", new Vector3(100f, 3f, 5f));
+                var midCenter = TrackPointActor("MidCenter", "hostile", new Vector3(100f, 5f, 5f));
+
+                TrackCast(rollArcSkill, c1, t1);
+                yield return WaitSeconds(0.35f);
+                Check(Near(midUp.mData.GetAttributeFloat("chp"), 990f), "trajectoryRoll=0° hits +Y upward midpoint");
+                Check(Near(midRight.mData.GetAttributeFloat("chp"), 990f), "trajectoryRoll=+90° hits +X right midpoint");
+                Check(Near(midLeft.mData.GetAttributeFloat("chp"), 990f), "trajectoryRoll=-90° hits -X left midpoint");
+                Check(Near(midDown.mData.GetAttributeFloat("chp"), 990f), "trajectoryRoll=180° hits -Y downward midpoint");
+                Check(Near(midCenter.mData.GetAttributeFloat("chp"), 1000f), "Curved arcs bypass straight-line center bystander");
+                Check(Near(t1.mData.GetAttributeFloat("chp"), 960f), "All 4 rolled arcs converge and hit final AimAtActor target");
+
+                midUp.gameObject.SetActive(false);
+                midRight.gameObject.SetActive(false);
+                midLeft.gameObject.SetActive(false);
+                midDown.gameObject.SetActive(false);
+                midCenter.gameObject.SetActive(false);
+                t1.mData.GetAttributeData("chp").SetValue(1000f);
+                var wpMidRight = TrackPointActor("WpMidRight", "hostile", new Vector3(104f, 5f, 5f), 0.55f);
+
+                lastSpawnedProjectile = null;
+                TrackCast(wpTangentSkill, c1, t1);
+                yield return WaitUntil(() => lastSpawnedProjectile != null, "WaypointTangent 投射物生成");
+                Vector3 initialForward = lastSpawnRot * Vector3.forward;
+                Check(initialForward.x > 0.05f,
+                    $"Waypoints + trajectoryRoll=90° + AlongCurveTangent spawns aligned with outward right tangent (forward={initialForward})");
+                yield return WaitSeconds(0.08f);
+                Check(lastSpawnedProjectile != null && lastSpawnedProjectile.transform.forward.x > 0.45f,
+                    $"AlongCurveTangent steers rightward along first half of rolled waypoint curve (forward={lastSpawnedProjectile?.transform.forward})");
+                yield return WaitSeconds(0.42f);
+                Check(Near(wpMidRight.mData.GetAttributeFloat("chp"), 990f) && Near(t1.mData.GetAttributeFloat("chp"), 990f),
+                    "Rolled Waypoints projectile hits +4X midpoint and final target");
+                c1.gameObject.SetActive(false);
+                t1.gameObject.SetActive(false);
+                wpMidRight.gameObject.SetActive(false);
+
+                // ------------------------------------------------------------------
+                // 7. Type 2 — launchOffsetPivot + launchOffsetRotation (Ring Formation Spawn)
+                // ------------------------------------------------------------------
+                var ringSpawnSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/RingSpawnSkill.asset");
+                var c2 = TrackPointActor("Type2Caster", "friendly", new Vector3(140f, 5f, 0f));
+                var laneRotated = TrackPointActor("LaneRotated", "hostile", new Vector3(141f, 6f, 4f), 0.45f);
+                var laneUnrotated = TrackPointActor("LaneUnrotated", "hostile", new Vector3(140f, 7f, 4f), 0.45f);
+
+                lastSpawnedProjectile = null;
+                TrackCast(ringSpawnSkill, c2);
+                yield return WaitUntil(() => lastSpawnedProjectile != null, "RingSpawn 投射物生成");
+                Check(Vector3.Distance(lastSpawnPos, new Vector3(141f, 6f, 0f)) < 0.05f,
+                    $"launchOffset=(0,2,0) around pivot=(0,1,0) rotated (0,0,-90) spawns at (+1,1,0) in caster space (pos={lastSpawnPos})");
+                yield return WaitSeconds(0.30f);
+                Check(Near(laneRotated.mData.GetAttributeFloat("chp"), 990f) && Near(laneUnrotated.mData.GetAttributeFloat("chp"), 1000f),
+                    "Rotated launch offset hits (+1,1,4) lane enemy and misses unrotated (0,2,4) lane");
+                c2.gameObject.SetActive(false);
+                laneRotated.gameObject.SetActive(false);
+                laneUnrotated.gameObject.SetActive(false);
+
+                // ------------------------------------------------------------------
+                // 8. Type 3 — visualRotation & syncVisualWithTrajectoryRoll (Tilted Slash HitBox)
+                // ------------------------------------------------------------------
+                var flatSlashSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/FlatSlashSkill.asset");
+                var verticalSlashSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/VerticalSlashSkill.asset");
+                var syncRollSlashSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/SyncRollSlashSkill.asset");
+                var c3 = TrackPointActor("Type3Caster", "friendly", new Vector3(180f, 5f, 0f));
+                var slashAim = TrackPointActor("SlashAim", "hostile", new Vector3(180f, 5f, 10f), 0.45f);
+                var elevatedFoe = TrackPointActor("ElevatedSlashFoe", "hostile", new Vector3(180f, 6.5f, 5f), 0.4f);
+
+                TrackCast(flatSlashSkill, c3, slashAim);
+                yield return WaitSeconds(0.30f);
+                Check(Near(elevatedFoe.mData.GetAttributeFloat("chp"), 1000f) && Near(slashAim.mData.GetAttributeFloat("chp"), 990f),
+                    "Flat wide hitbox (4.0 x 0.2 x 0.6) with visualRotation=(0,0,0) misses elevated enemy at (0, 1.5, 5)");
+
+                lastSpawnedProjectile = null;
+                TrackCast(verticalSlashSkill, c3, slashAim);
+                yield return WaitUntil(() => lastSpawnedProjectile != null, "VerticalSlash 投射物生成");
+                Check(Mathf.Abs(Vector3.Dot(lastSpawnRot * Vector3.right, Vector3.up)) > 0.99f,
+                    "visualRotation=(0,0,90) rotates projectileNode local X vertically");
+                yield return WaitSeconds(0.30f);
+                Check(Near(elevatedFoe.mData.GetAttributeFloat("chp"), 990f),
+                    "Same wide flat hitbox rotated 90° via visualRotation=(0,0,90) HITS elevated enemy at (0, 1.5, 5)");
+
+                elevatedFoe.mData.GetAttributeData("chp").SetValue(1000f);
+                TrackCast(syncRollSlashSkill, c3, slashAim);
+                yield return WaitSeconds(0.30f);
+                Check(Near(elevatedFoe.mData.GetAttributeFloat("chp"), 990f),
+                    "syncVisualWithTrajectoryRoll=true with trajectoryRoll=90° tilts hitbox and HITS elevated enemy at (0, 1.5, 5)");
+                c3.gameObject.SetActive(false);
+                slashAim.gameObject.SetActive(false);
+                elevatedFoe.gameObject.SetActive(false);
+
+                // ------------------------------------------------------------------
+                // 9. Type 4 — CasterForward + launchAngles fan (-30°, 0°, +30°) + Directional Sine curve
+                // ------------------------------------------------------------------
+                var fanSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/FanDirectionalSkill.asset");
+                var dirSineSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/DirectionalSineSkill.asset");
+                var c4 = TrackPointActor("Type4Caster", "friendly", new Vector3(220f, 5f, 0f));
+                Vector3 c4Pos = c4.transform.position;
+                var fanLeft30 = TrackPointActor("FanLeft30", "hostile", c4Pos + new Vector3(-3f, 0f, 5.19615f), 0.5f);
+                var fanCenter0 = TrackPointActor("FanCenter0", "hostile", c4Pos + new Vector3(0f, 0f, 6f), 0.5f);
+                var fanRight30 = TrackPointActor("FanRight30", "hostile", c4Pos + new Vector3(3f, 0f, 5.19615f), 0.5f);
+                var fanGap15 = TrackPointActor("FanGap15", "hostile", c4Pos + new Vector3(1.5529f, 0f, 5.7956f), 0.4f);
+
+                TrackCast(fanSkill, c4);
+                yield return WaitSeconds(0.30f);
+                Check(Near(fanLeft30.mData.GetAttributeFloat("chp"), 990f) &&
+                      Near(fanCenter0.mData.GetAttributeFloat("chp"), 990f) &&
+                      Near(fanRight30.mData.GetAttributeFloat("chp"), 990f) &&
+                      Near(fanGap15.mData.GetAttributeFloat("chp"), 1000f),
+                    "Directional fan launchAngles (-30°, 0°, +30°) hits all 3 fan targets while missing +15° gap");
+                fanLeft30.gameObject.SetActive(false);
+                fanCenter0.gameObject.SetActive(false);
+                fanRight30.gameObject.SetActive(false);
+                fanGap15.gameObject.SetActive(false);
+
+                var dirSinePeak = TrackPointActor("DirSinePeak", "hostile", c4Pos + new Vector3(2f, 2.5f, 3.4641f), 0.55f);
+                var dirSineFlat = TrackPointActor("DirSineFlat", "hostile", c4Pos + new Vector3(2f, 0f, 3.4641f), 0.45f);
+                TrackCast(dirSineSkill, c4);
+                yield return WaitSeconds(0.30f);
+                Check(Near(dirSinePeak.mData.GetAttributeFloat("chp"), 990f) && Near(dirSineFlat.mData.GetAttributeFloat("chp"), 1000f),
+                    "Directional Sine curve follows upward arc along +30° deflected ray and misses flat straight-line point");
+                c4.gameObject.SetActive(false);
+                dirSinePeak.gameObject.SetActive(false);
+                dirSineFlat.gameObject.SetActive(false);
+
+                // ------------------------------------------------------------------
+                // 10. Type 5 — OrbitCaster + orbitPlaneAngles (Vertical 3D Orbit Ring)
+                // ------------------------------------------------------------------
+                var vertOrbitSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/VerticalOrbitSkill.asset");
+                var c5 = TrackPointActor("Type5Caster", "friendly", new Vector3(260f, 5f, 0f));
+                var overheadFoe = TrackPointActor("OverheadFoe", "hostile", new Vector3(260f, 8f, 0f), 0.55f);
+                var sideBystander = TrackPointActor("GroundSideBystander", "hostile", new Vector3(263f, 5f, 0f), 0.55f);
+
+                TrackCast(vertOrbitSkill, c5);
+                yield return WaitSeconds(0.55f);
+                Check(Near(overheadFoe.mData.GetAttributeFloat("chp"), 990f) && Near(sideBystander.mData.GetAttributeFloat("chp"), 1000f),
+                    "OrbitCaster with orbitPlaneAngles=(0,0,90) sweeps vertically into +Y overhead target and misses ground-plane side bystander");
+                c5.gameObject.SetActive(false);
+                overheadFoe.gameObject.SetActive(false);
+                sideBystander.gameObject.SetActive(false);
+
+                // ------------------------------------------------------------------
+                // 11. Type 6 — OffsetSpace.LaunchSocket + inheritSocketRoll (Live Bone Socket Rotation)
+                // ------------------------------------------------------------------
+                var socketRollSkill = AssetDatabase.LoadAssetAtPath<GraphObject>(Folder + "/SocketRollSkill.asset");
+                var c6 = TrackPointActor("Type6Caster", "friendly", new Vector3(300f, 5f, 0f));
+                var socketBone = new GameObject("RotatedWeaponSocket").transform;
+                socketBone.SetParent(c6.transform, false);
+                socketBone.localPosition = Vector3.zero;
+                socketBone.localEulerAngles = new Vector3(0f, 90f, 45f);
+
+                var socketAim = TrackPointActor("SocketAim", "hostile", new Vector3(312f, 5f, 0f), 0.55f);
+                var rolledMidFoe = TrackPointActor("RolledMidFoe", "hostile", new Vector3(307f, 5f + 1.4142f, 1.4142f), 0.55f);
+                var unrolledTopBystander = TrackPointActor("UnrolledTopBystander", "hostile", new Vector3(307f, 7f, 0f), 0.45f);
+                var rootSpaceBystander = TrackPointActor("RootSpaceBystander", "hostile", new Vector3(300f, 5f, 2f), 0.45f);
+
+                lastSpawnedProjectile = null;
+                TrackCast(socketRollSkill, c6, socketAim);
+                yield return WaitUntil(() => lastSpawnedProjectile != null, "SocketRoll 投射物生成");
+                Check(Vector3.Distance(lastSpawnPos, new Vector3(302f, 5f, 0f)) < 0.05f,
+                    $"OffsetSpace.LaunchSocket transforms (0,0,2) by bone rotation (0,90,45) to (+2,0,0) (pos={lastSpawnPos})");
+                yield return WaitSeconds(0.35f);
+                Check(Near(rootSpaceBystander.mData.GetAttributeFloat("chp"), 1000f) &&
+                      Near(unrolledTopBystander.mData.GetAttributeFloat("chp"), 1000f) &&
+                      Near(rolledMidFoe.mData.GetAttributeFloat("chp"), 990f) &&
+                      Near(socketAim.mData.GetAttributeFloat("chp"), 990f),
+                    "inheritSocketRoll rolls Sine curve plane by live bone's 45° roll while OffsetSpace.LaunchSocket launches from socket-rotated origin");
+                c6.gameObject.SetActive(false);
+                socketAim.gameObject.SetActive(false);
+                rolledMidFoe.gameObject.SetActive(false);
+                unrolledTopBystander.gameObject.SetActive(false);
+                rootSpaceBystander.gameObject.SetActive(false);
+
                 // Wait for any remaining slots/effects to drain cleanly
                 yield return WaitUntil(() =>
                     SkillWorldEffectPlayback.ActiveNodeCount(battle) == 0 &&
@@ -637,6 +1163,7 @@ namespace SoftKitty.Tests
             }
             finally
             {
+                SkillPlayback.TemporaryObjectCreated -= OnTempCreated;
                 Time.timeScale = prevTimeScale;
                 seed.MultipleInstances = prevMulti;
                 foreach (var c in casts) if (c) Object.DestroyImmediate(c);

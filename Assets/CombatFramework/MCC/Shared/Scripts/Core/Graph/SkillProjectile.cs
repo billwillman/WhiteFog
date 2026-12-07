@@ -42,12 +42,24 @@ namespace SoftKitty
     {
         public const float MaxOrbitAngularSpeed = 7200f;
         public enum LaunchDirection { AimAtActor, CasterForward, MuzzleForward, OrbitCaster }
+        public enum OffsetSpace { CasterRotation = 0, LaunchSocket = 1 }
+        public enum PathFacingMode { TowardTarget = 0, AlongCurveTangent = 1 }
         public LaunchDirection launchDirection;
         public float maxDistance = 10f;
         public float orbitRadius = 2f;
         public float orbitAngularSpeed = 360f;
         public float orbitStartAngle;
         public string orbitSpeedVariableUid = "";
+        public OffsetSpace launchOffsetSpace;
+        public Vector3 launchOffsetPivot;
+        public Vector3 launchOffsetRotation;
+        public Vector3 launchAngles;
+        public float trajectoryRoll;
+        public bool inheritSocketRoll;
+        public PathFacingMode pathFacing;
+        public Vector3 visualRotation;
+        public bool syncVisualWithTrajectoryRoll;
+        public Vector3 orbitPlaneAngles;
         public bool pierce, repeatHits;
         public int maxHitActors = 3, hitsPerActor = 2;
         public float repeatInterval = .5f;
@@ -62,13 +74,35 @@ namespace SoftKitty
         public Vector3 sineAmplitude = Vector3.up;
         public int sineHalfWaves = 1;
         public List<ProjectilePathPoint> pathPoints = new List<ProjectilePathPoint>();
-        public bool UsesLaunchDisplacement => trajectory == TrajectoryType.FromLaunchToTarget;
+        public TrajectoryType EffectiveTrajectory => IsOrbit
+            ? TrajectoryType.Straight
+            : (IsDirectional && trajectory == TrajectoryType.FromLaunchToTarget ? TrajectoryType.Straight : trajectory);
+        public bool UsesLaunchDisplacement => !IsDirectional && trajectory == TrajectoryType.FromLaunchToTarget;
         public FlightPath EffectiveAim => UsesLaunchDisplacement ? FlightPath.FollowTarget : path;
-        internal bool IsStraight => trajectory == TrajectoryType.Straight || UsesLaunchDisplacement;
+        internal bool IsStraight => EffectiveTrajectory == TrajectoryType.Straight || UsesLaunchDisplacement;
+        public Vector3 EffectiveLocalLaunchOffset => launchOffsetRotation == Vector3.zero
+            ? launchOffset
+            : launchOffsetPivot + Quaternion.Euler(launchOffsetRotation) * (launchOffset - launchOffsetPivot);
+
+        public Vector3 RotateCurveOffset(Vector3 offset) => Mathf.Abs(trajectoryRoll) > .0001f
+            ? Quaternion.AngleAxis(-trajectoryRoll, Vector3.forward) * offset
+            : offset;
+
+        public ProjectilePathPoint[] EffectivePathPoints()
+        {
+            if (pathPoints == null || pathPoints.Count == 0) return Array.Empty<ProjectilePathPoint>();
+            var result = new ProjectilePathPoint[pathPoints.Count];
+            for (int i = 0; i < pathPoints.Count; i++)
+            {
+                var p = pathPoints[i];
+                result[i] = new ProjectilePathPoint { progress = p.progress, offset = RotateCurveOffset(p.offset) };
+            }
+            return result;
+        }
 
         public IProjectileTrajectory CreateTrajectory()
         {
-            switch (trajectory)
+            switch (EffectiveTrajectory)
             {
                 case TrajectoryType.Sine: return new SineProjectileTrajectory(sineAmplitude, sineHalfWaves);
                 case TrajectoryType.Waypoints: return new WaypointProjectileTrajectory(pathPoints);
@@ -80,7 +114,7 @@ namespace SoftKitty
         internal float NextSampleProgress(float current)
         {
             if (IsStraight) return 1;
-            if (trajectory == TrajectoryType.Sine)
+            if (EffectiveTrajectory == TrajectoryType.Sine)
                 return Mathf.Min(1, current + .125f / Mathf.Clamp(sineHalfWaves, 1, 16));
             float next = Mathf.Min(1, current + .0625f);
             if (pathPoints != null)
@@ -300,6 +334,16 @@ namespace SoftKitty
             OrbitAngularSpeed = 1L << 41,
             OrbitStartAngle = 1L << 42,
             OrbitSpeedVariable = 1L << 43,
+            LaunchOffsetSpace = 1L << 44,
+            LaunchOffsetPivot = 1L << 45,
+            LaunchOffsetRotation = 1L << 46,
+            LaunchAngles = 1L << 47,
+            TrajectoryRoll = 1L << 48,
+            InheritSocketRoll = 1L << 49,
+            PathFacing = 1L << 50,
+            VisualRotation = 1L << 51,
+            SyncVisualRoll = 1L << 52,
+            OrbitPlaneAngles = 1L << 53,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -356,6 +400,16 @@ namespace SoftKitty
             if ((fields & Field.OrbitAngularSpeed) != 0) orbitAngularSpeed = source.orbitAngularSpeed;
             if ((fields & Field.OrbitStartAngle) != 0) orbitStartAngle = source.orbitStartAngle;
             if ((fields & Field.OrbitSpeedVariable) != 0) orbitSpeedVariableUid = source.orbitSpeedVariableUid ?? "";
+            if ((fields & Field.LaunchOffsetSpace) != 0) launchOffsetSpace = source.launchOffsetSpace;
+            if ((fields & Field.LaunchOffsetPivot) != 0) launchOffsetPivot = source.launchOffsetPivot;
+            if ((fields & Field.LaunchOffsetRotation) != 0) launchOffsetRotation = source.launchOffsetRotation;
+            if ((fields & Field.LaunchAngles) != 0) launchAngles = source.launchAngles;
+            if ((fields & Field.TrajectoryRoll) != 0) trajectoryRoll = source.trajectoryRoll;
+            if ((fields & Field.InheritSocketRoll) != 0) inheritSocketRoll = source.inheritSocketRoll;
+            if ((fields & Field.PathFacing) != 0) pathFacing = source.pathFacing;
+            if ((fields & Field.VisualRotation) != 0) visualRotation = source.visualRotation;
+            if ((fields & Field.SyncVisualRoll) != 0) syncVisualWithTrajectoryRoll = source.syncVisualWithTrajectoryRoll;
+            if ((fields & Field.OrbitPlaneAngles) != 0) orbitPlaneAngles = source.orbitPlaneAngles;
         }
 
         public float LaunchSpeed(Action node) =>

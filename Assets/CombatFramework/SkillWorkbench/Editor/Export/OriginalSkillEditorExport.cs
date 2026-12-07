@@ -144,26 +144,61 @@ public static class OriginalSkillEditorExport
                 if (SkillProjectile.IsLaunch(node) || SkillProjectile.IsImpactLaunch(node))
                 {
                     info.onContact = SkillProjectile.IsLaunch(node);
+                    if (shot.launchDirection != SkillProjectile.LaunchDirection.AimAtActor)
+                        Add("发射方向", new[] { "瞄准角色", "施法者出手时的正前方", "发射挂点出手时的正前方", "绕施法者公转" }[(int)shot.launchDirection]);
                     Add("飞行道具", SkillPrefabField.Resolve(shot.prefabBinding));
                     Add("拖尾", SkillPrefabField.Resolve(shot.trailBinding));
                     Add("命中特效", SkillPrefabField.Resolve(shot.impactBinding));
                     Add("发射挂点", shot.launchBone); Add("目标挂点", shot.targetBone); Add("发射偏移", shot.launchOffset);
+                    if (shot.launchOffsetSpace != SkillProjectile.OffsetSpace.CasterRotation)
+                        Add("发射偏移参考系", "跟随发射挂点骨骼旋转");
+                    if (shot.launchOffsetRotation != Vector3.zero)
+                    {
+                        Add("发射偏移旋转", shot.launchOffsetRotation);
+                        if (shot.launchOffsetPivot != Vector3.zero)
+                            Add("偏移旋转中心", shot.launchOffsetPivot);
+                    }
+                    if (shot.IsOrbit)
+                    {
+                        Add("公转半径（米）", shot.orbitRadius);
+                        Add("公转角速度（度/秒）", shot.orbitAngularSpeed);
+                        Add("初始相位角（度）", shot.orbitStartAngle);
+                        if (shot.orbitPlaneAngles != Vector3.zero)
+                            Add("公转平面倾角", shot.orbitPlaneAngles);
+                    }
+                    else if (shot.IsDirectional && shot.launchAngles != Vector3.zero)
+                    {
+                        Add("发射方向偏转", shot.launchAngles);
+                    }
                     Add("命中偏移", shot.impactOffset); Add("瞄准方式", shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget ? "持续瞄准目标" : "出手时锁点");
                     Add("瞄准名单序号", node.castTargetIndex);
-                    Add("位移轨迹", new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }[(int)shot.trajectory]);
-                    if (shot.trajectory == SkillProjectile.TrajectoryType.Waypoints)
+                    Add("位移轨迹", new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }[(int)shot.EffectiveTrajectory]);
+                    if (shot.EffectiveTrajectory == SkillProjectile.TrajectoryType.Waypoints)
                         foreach (var point in shot.pathPoints) Add($"路径点 {point.progress:P1}", point.offset);
-                    if (shot.trajectory == SkillProjectile.TrajectoryType.Sine)
+                    if (shot.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine)
                     {
                         Add("公式振幅（米）", shot.sineAmplitude);
                         Add("半波数", shot.sineHalfWaves);
                     }
+                    if (!shot.IsStraight)
+                    {
+                        if (Mathf.Abs(shot.trajectoryRoll) > .0001f)
+                            Add("轨迹滚转角", shot.trajectoryRoll);
+                        if (shot.pathFacing != SkillProjectile.PathFacingMode.TowardTarget)
+                            Add("曲线朝向", "沿曲线切线转向");
+                        if (!shot.IsDirectional && shot.inheritSocketRoll)
+                            Add("沿用发射挂点滚转", true);
+                        if (shot.syncVisualWithTrajectoryRoll)
+                            Add("弹体跟随轨迹滚转", true);
+                    }
+                    if (shot.visualRotation != Vector3.zero)
+                        Add("弹体旋转", shot.visualRotation);
                     string progress = shot.progressMode == SkillProjectile.ProgressMode.Duration ? "指定飞行时长" : "按初速度和加速度";
                     Add("飞行进度", shot.UsesLaunchDisplacement ? "从发射点按位移取点" : progress);
-                    if (!shot.UsesLaunchDisplacement && shot.progressMode == SkillProjectile.ProgressMode.Duration) Add("飞行时长（秒）", shot.flightSeconds);
+                    if (!shot.UsesLaunchDisplacement && (shot.IsOrbit || shot.progressMode == SkillProjectile.ProgressMode.Duration)) Add("飞行时长（秒）", shot.flightSeconds);
                     Add("初速（米/秒）", shot.speed);
                     Add("加速度", shot.acceleration); Add("拖尾时长（秒）", shot.trailSeconds); Add("命中特效缩放", shot.impactScale);
-                    if (shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget) Add("追踪超时（秒）", shot.trackingTimeout);
+                    if (!shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget) Add("追踪超时（秒）", shot.trackingTimeout);
                 }
                 Add("命中后", shot.pierce ? "穿过去，继续飞" : "打中第一个就停");
                 if (shot.pierce)

@@ -347,15 +347,32 @@ namespace SoftKitty
                     string speedText = string.IsNullOrWhiteSpace(effective.orbitSpeedVariableUid)
                         ? $"{effective.orbitAngularSpeed:0.##}°/秒"
                         : $"读取变量 {effective.orbitSpeedVariableUid}（默认 {effective.orbitAngularSpeed:0.##}°/秒）";
+                    string planeText = effective.orbitPlaneAngles == Vector3.zero
+                        ? ""
+                        : $"，平面倾角 ({effective.orbitPlaneAngles.x:0.##}°, {effective.orbitPlaneAngles.y:0.##}°, {effective.orbitPlaneAngles.z:0.##}°)";
                     from = $"实时跟随施法者，绕半径 {effective.orbitRadius:0.##} 米公转";
-                    aim = $"（初相 {effective.orbitStartAngle:0.##}°，角速度 {speedText}，持续 {effective.flightSeconds:0.##} 秒）。";
+                    aim = $"（初相 {effective.orbitStartAngle:0.##}°，角速度 {speedText}，持续 {effective.flightSeconds:0.##} 秒{planeText}）。";
                     if (effective.hitRecipients == SkillProjectile.HitRecipients.DesignatedTarget) contact = "碰到的第一个敌人受击。";
                 }
                 else if (effective.IsDirectional)
                 {
                     from = effective.launchDirection == SkillProjectile.LaunchDirection.CasterForward ? "朝出手时角色的正前方" : "朝出手时挂点的正前方";
-                    aim = $"直线飞行，最远 {effective.maxDistance:0.##} 米。";
+                    if (effective.launchAngles != Vector3.zero)
+                        from += $"（偏转 {effective.launchAngles.x:0.##}°, {effective.launchAngles.y:0.##}°, {effective.launchAngles.z:0.##}°）";
+                    string trajText = effective.EffectiveTrajectory switch
+                    {
+                        SkillProjectile.TrajectoryType.Sine => "沿正弦曲线飞行",
+                        SkillProjectile.TrajectoryType.Waypoints => "沿路径点曲线飞行",
+                        _ => "直线飞行"
+                    };
+                    if (!effective.IsStraight && Mathf.Abs(effective.trajectoryRoll) > .0001f)
+                        trajText += $"（轨迹滚转 {effective.trajectoryRoll:0.##}°）";
+                    aim = $"{trajText}，最远 {effective.maxDistance:0.##} 米。";
                     if (effective.hitRecipients == SkillProjectile.HitRecipients.DesignatedTarget) contact = "碰到的第一个敌人受击。";
+                }
+                else if (!effective.IsStraight && Mathf.Abs(effective.trajectoryRoll) > .0001f)
+                {
+                    aim += $"轨迹顺时针滚转 {effective.trajectoryRoll:0.##}°。";
                 }
                 if (effective.pierce)
                 {
@@ -503,6 +520,27 @@ namespace SoftKitty
             Row(ProjectileField.TrailSeconds, shot => shot.trailSeconds = Mathf.Max(0, SkillFieldHelp.FloatField("拖尾消散（秒）", shot.trailSeconds, "飞行结束后停止发射尾迹粒子，并在这里指定的秒数后移除拖尾对象。")));
             Row(ProjectileField.LaunchBone, shot => shot.launchBone = SkillFieldHelp.TextField("发射挂点", shot.launchBone ?? "", orbit ? "在施法者模型中查找这个名字的骨骼或子物体，将其作为公转圆心的参考挂点。留空时使用角色根部。" : "在施法者模型中查找这个名字的骨骼或子物体，将其作为投射物起点。留空时使用角色根部。"));
             Row(ProjectileField.LaunchOffset, shot => shot.launchOffset = SkillFieldHelp.Vector3Field(orbit ? "圆心偏移（角色局部）" : "发射偏移（角色局部）", shot.launchOffset, orbit ? "在发射挂点上偏移公转圆心，例如填 (0, 1, 0) 表示绕角色腰部高度公转。" : "在发射挂点上，按施法者自身朝向移动起点。X、Y、Z 分别对应角色的右方、上方、前方，单位为米。"));
+            if (!string.IsNullOrWhiteSpace(active.launchBone) || !string.IsNullOrWhiteSpace(settings.launchBone) ||
+                settings.launchOffsetSpace != SkillProjectile.OffsetSpace.CasterRotation ||
+                active.launchOffsetSpace != SkillProjectile.OffsetSpace.CasterRotation)
+            {
+                Row(ProjectileField.LaunchOffsetSpace, shot => shot.launchOffsetSpace = (SkillProjectile.OffsetSpace)SkillFieldHelp.Popup(
+                    "偏移参考系", (int)shot.launchOffsetSpace,
+                    new[] { "施法者朝向（默认）", "跟随发射挂点骨骼旋转" },
+                    "默认按施法者根部的右、上、前计算发射偏移；选跟随挂点骨骼时，偏移随武器或手部骨骼的实时旋转一起转动。"));
+                if (string.IsNullOrWhiteSpace(active.launchBone) && active.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket)
+                    EditorGUILayout.HelpBox("当前未填写发射挂点，偏移参考系将回退使用施法者朝向；填写发射挂点后按骨骼旋转生效。", MessageType.Info);
+            }
+            Row(ProjectileField.LaunchOffsetRotation, shot => shot.launchOffsetRotation = SkillFieldHelp.Vector3Field(
+                "发射偏移旋转（度）", shot.launchOffsetRotation,
+                "将上方的发射偏移（围绕偏移旋转中心）按欧拉角旋转。例如背后环形排布飞剑时，Asset 填正上方偏移，各节点只复写 Z 轴角度即可排成一圈。"));
+            if (settings.launchOffsetRotation != Vector3.zero || active.launchOffsetRotation != Vector3.zero ||
+                settings.launchOffsetPivot != Vector3.zero || active.launchOffsetPivot != Vector3.zero)
+            {
+                Row(ProjectileField.LaunchOffsetPivot, shot => shot.launchOffsetPivot = SkillFieldHelp.Vector3Field(
+                    "偏移旋转中心（米）", shot.launchOffsetPivot,
+                    "发射偏移旋转所围绕的局部中心点。例如填 (0, 1.2, 0) 表示围绕角色胸口高度旋转发射点；留 (0, 0, 0) 表示围绕挂点原点旋转。"));
+            }
             if (orbit)
             {
                 DrawTrajectoryValue("飞行路线", "实时跟随施法者移动并绕其公转", "以出手瞬间施法者的水平正前方为 0° 相位基准，圆心每帧跟随施法者位置；施法者退场时自动结束。");
@@ -510,34 +548,104 @@ namespace SoftKitty
                 Row(ProjectileField.OrbitAngularSpeed, shot => shot.orbitAngularSpeed = Mathf.Clamp(SkillFieldHelp.FloatField("公转角速度（度/秒）", shot.orbitAngularSpeed, "每秒旋转的角度（范围 -7200 至 7200）。填 360 表示 1 秒顺时针转一圈，填负数表示逆时针旋转，填 0 表示固定相位伴随移动。绑定下方变量时作为未传值时的回退角速度。"), -SkillProjectile.MaxOrbitAngularSpeed, SkillProjectile.MaxOrbitAngularSpeed));
                 Row(ProjectileField.OrbitSpeedVariable, shot => shot.orbitSpeedVariableUid = DrawOrbitSpeedVariableField(contextGraph, shot.orbitSpeedVariableUid, "可选选择本技能声明的数值型动态变量（DynamicVariables）。施放时若外部通过 SetDynamicValue 传入或技能配置了默认值，本次发射优先使用该变量作为公转角速度（度/秒）。"));
                 Row(ProjectileField.OrbitStartAngle, shot => shot.orbitStartAngle = SkillFieldHelp.FloatField("初始相位角（度）", shot.orbitStartAngle, "0° 对应出手时施法者正前方，90° 为右侧。制作 3 枚均匀分布的护身球可共用同一配置并在 3 个节点分别复写 0、120、240。"));
+                Row(ProjectileField.OrbitPlaneAngles, shot => shot.orbitPlaneAngles = SkillFieldHelp.Vector3Field(
+                    "公转平面倾角（度）", shot.orbitPlaneAngles,
+                    "旋转整个公转圆环平面（X 前后倾、Y 水平偏角、Z 左右斜环）。例如两个节点分别复写 Z 为 +35 和 -35 可组成交叉双环护体，X 填 90 可做背后竖直旋转光轮。"));
+                Row(ProjectileField.VisualRotation, shot => shot.visualRotation = SkillFieldHelp.Vector3Field(
+                    "弹体与命中盒旋转（度）", shot.visualRotation,
+                    "调整飞行特效与命中盒自身的局部俯仰（X）、偏航（Y）、滚转（Z）角度。"));
                 Row(ProjectileField.FlightSeconds, shot => shot.flightSeconds = Mathf.Max(.001f, SkillFieldHelp.FloatField("公转时长（秒）", shot.flightSeconds, "从这一发出手开始绕身公转的持续秒数。")));
                 ProjectilePathPreview.DrawOrbit(active);
             }
             else
             {
-                if (!directional) Row(ProjectileField.TargetBone, shot => shot.targetBone = SkillFieldHelp.TextField("目标挂点", shot.targetBone ?? "", "在被瞄准角色的模型中查找这个名字的骨骼或子物体，将其作为飞行终点的参考位置。"));
-                if (!directional) Row(ProjectileField.ImpactOffset, shot => shot.impactOffset = SkillFieldHelp.Vector3Field("目标偏移（角色局部）", shot.impactOffset, "从目标挂点出发，按目标自身朝向偏移飞行终点。X、Y、Z 分别对应右、上、前，单位为米。"));
-                if (!directional) Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup("位移轨迹", (int)shot.trajectory, new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" }, "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
+                if (directional)
+                {
+                    Row(ProjectileField.LaunchAngles, shot => shot.launchAngles = SkillFieldHelp.Vector3Field(
+                        "发射方向偏转（度）", shot.launchAngles,
+                        "在正前方基础上偏转发射角度：X 为俯仰（正值向下俯射、负值仰射），Y 为水平偏航（做扇形散射时各节点填 -20、0、+20），Z 为滚转。"));
+                }
+                else
+                {
+                    Row(ProjectileField.TargetBone, shot => shot.targetBone = SkillFieldHelp.TextField("目标挂点", shot.targetBone ?? "", "在被瞄准角色的模型中查找这个名字的骨骼或子物体，将其作为飞行终点的参考位置。"));
+                    Row(ProjectileField.ImpactOffset, shot => shot.impactOffset = SkillFieldHelp.Vector3Field("目标偏移（角色局部）", shot.impactOffset, "从目标挂点出发，按目标自身朝向偏移飞行终点。X、Y、Z 分别对应右、上、前，单位为米。"));
+                }
+                if (!directional)
+                {
+                    Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup(
+                        "位移轨迹", (int)shot.trajectory,
+                        new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" },
+                        "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
+                }
+                else
+                {
+                    Row(ProjectileField.Trajectory, shot =>
+                    {
+                        int current = shot.trajectory == SkillProjectile.TrajectoryType.FromLaunchToTarget ? 0 : (int)shot.trajectory;
+                        int picked = SkillFieldHelp.Popup(
+                            "位移轨迹", current,
+                            new[] { "直线", "公式曲线（正弦）", "路径点" },
+                            "定向投射物可沿出手方向直线飞行，或沿该方向叠加正弦曲线、路径点曲线。");
+                        if (picked != current)
+                            shot.trajectory = (SkillProjectile.TrajectoryType)picked;
+                    });
+                    if (active.trajectory == SkillProjectile.TrajectoryType.FromLaunchToTarget)
+                        EditorGUILayout.HelpBox("原轨迹「从发射点向目标取点」需要瞄准角色，当前定向模式下自动按「直线」执行；切回瞄准角色后恢复原轨迹。", MessageType.Info);
+                }
                 bool launchToTarget = !directional && active.UsesLaunchDisplacement;
-                if (linearDirectional) DrawTrajectoryValue("飞行路线", "沿出手方向直线飞行", "出手后转身不会改变已经发出的投射物。");
+                if (linearDirectional)
+                {
+                    string routeLabel = active.EffectiveTrajectory switch
+                    {
+                        SkillProjectile.TrajectoryType.Sine => "沿出手方向按正弦曲线飞行",
+                        SkillProjectile.TrajectoryType.Waypoints => "沿出手方向按路径点飞行",
+                        _ => "沿出手方向直线飞行"
+                    };
+                    DrawTrajectoryValue("飞行路线", routeLabel, "出手后转身不会改变已经发出的投射物。");
+                }
                 else if (launchToTarget)
                     DrawTrajectoryValue("瞄准方式", "持续瞄准目标", "此轨迹每帧使用目标挂点的当前位置。");
                 else
                     Row(ProjectileField.Path, shot => shot.path = (SkillProjectile.FlightPath)SkillFieldHelp.Popup("瞄准方式", (int)shot.path, new[] { "出手时锁点", "持续瞄准目标" }, "锁点会记录出手时的位置。持续瞄准会在飞行中读取目标挂点的位置，两种方式都能搭配任意轨迹。"));
-                if (!directional && (settings.trajectory == SkillProjectile.TrajectoryType.Sine || effective?.trajectory == SkillProjectile.TrajectoryType.Sine))
+                if (settings.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine || active.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine)
                 {
                     Row(ProjectileField.SineAmplitude, shot => shot.sineAmplitude = SkillFieldHelp.Vector3Field("公式振幅（米）", shot.sineAmplitude, "沿右、上、前三个方向偏移的最大幅度。只想向上拱起时填 (0, 1, 0)。"));
                     Row(ProjectileField.SineHalfWaves, shot => shot.sineHalfWaves = Mathf.Clamp(SkillFieldHelp.DelayedIntField("半波数", shot.sineHalfWaves, "1 表示单侧拱起，2 表示先向一侧、再向另一侧。范围 1 至 16。"), 1, 16));
                 }
-                if (!directional && (settings.trajectory == SkillProjectile.TrajectoryType.Waypoints || effective?.trajectory == SkillProjectile.TrajectoryType.Waypoints))
+                if (settings.EffectiveTrajectory == SkillProjectile.TrajectoryType.Waypoints || active.EffectiveTrajectory == SkillProjectile.TrajectoryType.Waypoints)
                 {
                     using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                     {
-                        using (new SkillFieldHelp.Row("路径点", "进度按全程百分比填写。偏移单位为米，沿起点看向瞄准点，X 向右、Y 向上、Z 向前。起点与终点的偏移为零。下图按当前生效的配置，在相距 8 米的起点和目标之间绘制飞行曲线。"))
+                        using (new SkillFieldHelp.Row("路径点", "进度按全程百分比填写。偏移单位为米，沿起点看向瞄准点，X 向右、Y 向上、Z 向前。起点与终点的偏移为零。下图按当前生效的配置绘制飞行曲线。"))
                             EditorGUILayout.LabelField("路径点", EditorStyles.boldLabel);
                         Row(ProjectileField.PathPoints, DrawPathPoints);
                     }
                 }
+                bool hasCurve = settings.EffectiveTrajectory is SkillProjectile.TrajectoryType.Sine or SkillProjectile.TrajectoryType.Waypoints ||
+                                active.EffectiveTrajectory is SkillProjectile.TrajectoryType.Sine or SkillProjectile.TrajectoryType.Waypoints;
+                if (hasCurve)
+                {
+                    Row(ProjectileField.TrajectoryRoll, shot => shot.trajectoryRoll = SkillFieldHelp.FloatField(
+                        "轨迹滚转角（度）", shot.trajectoryRoll,
+                        "从起点看向终点，顺时针绕飞行轴旋转整条曲线。例如基准为正上拱弧线时：0° 为上弧，+90° 为右弧，-90° 为左弧，+45° 为右上斜弧，180° 为下弧。"));
+                    Row(ProjectileField.PathFacing, shot => shot.pathFacing = (SkillProjectile.PathFacingMode)SkillFieldHelp.Popup(
+                        "曲线朝向", (int)shot.pathFacing,
+                        new[] { "始终指向终点（默认）", "沿曲线切线转向" },
+                        "指向终点保持弹头始终对着目标点；沿切线转向会让飞剑、爪影顺着弧线飞行方向自然拐弯。"));
+                    if (!directional && (!string.IsNullOrWhiteSpace(active.launchBone) || !string.IsNullOrWhiteSpace(settings.launchBone) ||
+                        settings.inheritSocketRoll || active.inheritSocketRoll))
+                    {
+                        Row(ProjectileField.InheritSocketRoll, shot => shot.inheritSocketRoll = SkillFieldHelp.Toggle(
+                            "沿用发射挂点滚转", shot.inheritSocketRoll,
+                            "以发射挂点骨骼的上方轴作为曲线初始正上方，再叠加轨迹滚转角。"));
+                    }
+                    Row(ProjectileField.SyncVisualRoll, shot => shot.syncVisualWithTrajectoryRoll = SkillFieldHelp.Toggle(
+                        "弹体跟随轨迹滚转", shot.syncVisualWithTrajectoryRoll,
+                        "开启后，飞行特效与命中盒会跟随轨迹滚转角同步倾斜（例如斜劈弧线的刀光自动斜倾同样角度）。"));
+                }
+                Row(ProjectileField.VisualRotation, shot => shot.visualRotation = SkillFieldHelp.Vector3Field(
+                    "弹体与命中盒旋转（度）", shot.visualRotation,
+                    "调整飞行特效与命中盒自身的局部俯仰（X）、偏航（Y）、滚转（Z）角度。例如同一个横版月牙刀光 Prefab，复写 Z 为 0、45、-45、90 即可分别打出横斩、左斜斩、右斜斩、竖劈。"));
                 ProjectilePathPreview.Draw(active);
                 if (launchToTarget)
                     DrawTrajectoryValue("飞行进度", "从发射点按位移取点", "位移 = (初速度 + 加速度 × 已飞秒数) × 已飞秒数，沿当前起点到目标的方向取点。");

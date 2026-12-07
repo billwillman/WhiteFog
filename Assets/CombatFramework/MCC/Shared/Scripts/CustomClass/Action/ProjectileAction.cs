@@ -418,13 +418,19 @@ namespace SoftKitty
             Vector3 basisForward = Vector3.ProjectOnPlane(launchFacing * Vector3.forward, Vector3.up);
             if (basisForward.sqrMagnitude < .000001f) basisForward = Vector3.forward;
             Quaternion orbitBasis = Quaternion.LookRotation(basisForward.normalized, Vector3.up);
+            if (shot.orbitPlaneAngles != Vector3.zero)
+                orbitBasis = orbitBasis * Quaternion.Euler(shot.orbitPlaneAngles);
 
             Vector3 OrbitCenter(EntityComponent actor)
             {
-                var anchor = string.IsNullOrEmpty(shot.launchBone) || shot.launchBone == "root"
-                    ? OriginalSkillVisualAction.ActorRoot(actor.transform)
-                    : OriginalSkillVisualAction.Anchor(actor, shot.launchBone);
-                return anchor.position + launchFacing * shot.launchOffset;
+                bool hasSocket = !string.IsNullOrEmpty(shot.launchBone) && shot.launchBone != "root";
+                var anchor = hasSocket
+                    ? OriginalSkillVisualAction.Anchor(actor, shot.launchBone)
+                    : OriginalSkillVisualAction.ActorRoot(actor.transform);
+                Quaternion centerBasis = shot.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket && hasSocket
+                    ? anchor.rotation
+                    : launchFacing;
+                return anchor.position + centerBasis * shot.EffectiveLocalLaunchOffset;
             }
 
             float OrbitAngle(float timeSeconds)
@@ -438,13 +444,85 @@ namespace SoftKitty
             {
                 Quaternion radial = orbitBasis * Quaternion.Euler(0f, angleDeg, 0f);
                 orbitPos = center + radial * (Vector3.forward * shot.orbitRadius);
-                orbitFacing = radial * Quaternion.Euler(0f, shot.orbitAngularSpeed < 0f ? -90f : 90f, 0f);
+                Quaternion tangent = radial * Quaternion.Euler(0f, shot.orbitAngularSpeed < 0f ? -90f : 90f, 0f);
+                orbitFacing = shot.visualRotation == Vector3.zero ? tangent : tangent * Quaternion.Euler(shot.visualRotation);
             }
+
+            bool tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
+            var trajectory = shot.CreateTrajectory();
+            bool fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
+            bool timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
+            bool straight = shot.IsStraight;
+            bool useCurveTangent = fromLaunch || (!straight && shot.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent);
+            Quaternion dirBasis = shot.launchDirection == SkillProjectile.LaunchDirection.MuzzleForward ? muzzle.rotation : launchFacing;
+            Quaternion dirRotation = shot.launchAngles == Vector3.zero ? dirBasis : dirBasis * Quaternion.Euler(shot.launchAngles);
+
+            Vector3? PathUp() => shot.IsDirectional
+                ? (Vector3?)(dirRotation * Vector3.up)
+                : (shot.inheritSocketRoll ? (Vector3?)(muzzle.rotation * Vector3.up) : null);
+
+            ProjectilePathContext MakeContext(Vector3 a, Vector3 b) =>
+                new ProjectilePathContext(a, b, shot.IsDirectional ? dirRotation : launchFacing, shot.trajectoryRoll, PathUp());
 
             Vector3 point;
             Quaternion facing;
             Vector3 end = default;
             Vector3 prevOrbitCenter = default;
+
+            Quaternion ComputeFacing(Vector3 currentPos, Vector3 nextOrTargetPos, bool useStepTangent)
+            {
+                Quaternion baseFacing;
+                if (shot.IsDirectional && straight)
+                {
+                    baseFacing = dirRotation;
+                }
+                else
+                {
+                    Vector3 dir = useStepTangent ? (nextOrTargetPos - currentPos) : (end - currentPos);
+                    if (dir.sqrMagnitude <= .000001f)
+                    {
+                        baseFacing = shot.IsDirectional ? dirRotation : launchFacing;
+                    }
+                    else if (!shot.IsDirectional && !shot.inheritSocketRoll && !shot.syncVisualWithTrajectoryRoll)
+                    {
+                        baseFacing = Quaternion.LookRotation(dir);
+                    }
+                    else
+                    {
+                        Vector3 dirNorm = dir.normalized;
+                        Quaternion fallbackFacing = shot.IsDirectional ? dirRotation : launchFacing;
+                        Vector3 refUp = shot.IsDirectional
+                            ? (dirRotation * Vector3.up)
+                            : (shot.inheritSocketRoll
+                                ? (muzzle.rotation * Vector3.up)
+                                : (Mathf.Abs(dirNorm.y) < .999f ? Vector3.up : fallbackFacing * Vector3.forward));
+                        Vector3 projectedUp = Vector3.ProjectOnPlane(refUp, dirNorm);
+                        if (projectedUp.sqrMagnitude < .000001f)
+                            projectedUp = Vector3.ProjectOnPlane(Mathf.Abs(dirNorm.y) < .999f ? Vector3.up : fallbackFacing * Vector3.forward, dirNorm);
+                        if (projectedUp.sqrMagnitude < .000001f)
+                            projectedUp = Vector3.Cross(dirNorm, Vector3.right).sqrMagnitude > .000001f ? Vector3.Cross(dirNorm, Vector3.right) : Vector3.up;
+                        baseFacing = Quaternion.LookRotation(dirNorm, projectedUp.normalized);
+                        if (shot.syncVisualWithTrajectoryRoll && Mathf.Abs(shot.trajectoryRoll) > .0001f)
+                            baseFacing = baseFacing * Quaternion.AngleAxis(-shot.trajectoryRoll, Vector3.forward);
+                    }
+                }
+                return shot.visualRotation == Vector3.zero ? baseFacing : baseFacing * Quaternion.Euler(shot.visualRotation);
+            }
+
+            Quaternion InitialLegFacing(Vector3 fromPos, Vector3 toPos)
+            {
+                if (shot.IsDirectional && straight)
+                    return ComputeFacing(fromPos, toPos, false);
+                Vector3 lookTarget = toPos;
+                bool tangent = false;
+                if (!straight && useCurveTangent && (toPos - fromPos).sqrMagnitude > .000001f)
+                {
+                    lookTarget = trajectory.EvaluatePosition(MakeContext(fromPos, toPos), 0.02f);
+                    tangent = true;
+                }
+                return ComputeFacing(fromPos, lookTarget, tangent);
+            }
+
             if (shot.IsOrbit)
             {
                 if (!(shot.orbitRadius > 0f) || float.IsInfinity(shot.orbitRadius) ||
@@ -460,12 +538,14 @@ namespace SoftKitty
             }
             else
             {
-                point = muzzle.position + launchFacing * shot.launchOffset;
-                Vector3 forward = shot.launchDirection == SkillProjectile.LaunchDirection.MuzzleForward ? muzzle.forward : launchFacing * Vector3.forward;
+                Quaternion offsetBasis = shot.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket && !string.IsNullOrEmpty(shot.launchBone)
+                    ? muzzle.rotation
+                    : launchFacing;
+                point = muzzle.position + offsetBasis * shot.EffectiveLocalLaunchOffset;
+                Vector3 forward = dirRotation * Vector3.forward;
                 if (shot.IsDirectional && shot.maxDistance <= 0) yield break;
                 end = shot.IsDirectional ? point + forward * shot.maxDistance : TargetPoint(shot, aim.Actor);
-                var delta = end - point;
-                facing = delta.sqrMagnitude > .000001f ? Quaternion.LookRotation(delta) : launchFacing;
+                facing = InitialLegFacing(point, end);
             }
             // The projectile logic node owns in-flight visuals via its own BaseResLoaderAsyncMono.
             var projectileNode = new GameObject("投射物", typeof(BaseResLoaderAsyncMono));
@@ -503,11 +583,6 @@ namespace SoftKitty
                     movingWorldTrail: true,
                     resetRootPose: true);
             }
-            bool tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
-            var trajectory = shot.IsDirectional ? StraightProjectileTrajectory.Instance : shot.CreateTrajectory();
-            bool fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
-            bool timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
-            bool straight = shot.IsDirectional || shot.IsStraight;
             float duration = Mathf.Max(.001f, shot.flightSeconds);
             // A negative coefficient ends this forward leg at its maximum displacement.
             float stopTime = fromLaunch && shot.acceleration < 0 ? -shot.speed / (2 * shot.acceleration) : float.PositiveInfinity;
@@ -591,7 +666,7 @@ namespace SoftKitty
                         if (tracking && aimIsLive) end = TargetPoint(shot, aim.Actor);
                         float remaining = Time.deltaTime;
                         if (tracking) remaining = Mathf.Min(remaining, Mathf.Max(0, shot.trackingTimeout - elapsed));
-                        var context = new ProjectilePathContext(origin, end, launchFacing);
+                        var context = MakeContext(origin, end);
                         if (fromLaunch)
                         {
                             referenceDistance = Vector3.Distance(origin, end);
@@ -623,10 +698,11 @@ namespace SoftKitty
                                 else nextProgress = pursue ? step / distance : progress + step / referenceDistance;
                             }
                             if (nextProgress >= .999999f) nextProgress = 1;
-                            var segment = pursue ? new ProjectilePathContext(point, end, launchFacing) : context;
+                            var segment = pursue ? MakeContext(point, end) : context;
                             var next = trajectory.EvaluatePosition(segment, nextProgress);
-                            var direction = fromLaunch ? next - point : end - point;
-                            if (direction.sqrMagnitude > .000001f) facing = Quaternion.LookRotation(direction);
+                            Vector3 lookTarget = useCurveTangent ? next : end;
+                            if ((shot.IsDirectional && straight) || (lookTarget - point).sqrMagnitude > .000001f)
+                                facing = ComputeFacing(point, lookTarget, useCurveTangent);
                             contact = new SkillEntityHandle(Scan(point, next, elapsed, elapsed + dt, out contactPoint));
                             point = contact.Id != 0 ? contactPoint : next;
                             elapsed += dt;
@@ -662,7 +738,7 @@ namespace SoftKitty
                     cursor = 0;
                     while (targets != null && cursor < targets.Count && targets.IdAt(cursor) != aim.Id) cursor++;
                     end = TargetPoint(shot, aim.Actor);
-                    if ((end - point).sqrMagnitude > .000001f) facing = Quaternion.LookRotation(end - point);
+                    if ((end - point).sqrMagnitude > .000001f) facing = InitialLegFacing(point, end);
                 }
                 if (boltSlot)
                 {

@@ -32,6 +32,8 @@ namespace WhiteFog.Tests
             try
             {
                 await Task.Yield();
+                SkillPreviewResources.EnsureInitialized();
+                await WaitUntil(() => !SkillPreviewResources.IsLoading, "初始化资源索引");
                 var holder = new GameObject("Demo character fixture");
                 holder.SetActive(false);
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(RegressionArguments.Get("-timingCharacter"));
@@ -42,7 +44,7 @@ namespace WhiteFog.Tests
                 var enemies = GameManager.EntityManagerData.EntityList.Where(e => e.hasMatchingTag("hostile"))
                     .Take(2).Select(e => Enemy(e.uid)).ToArray();
                 Require(enemies.Length == 2, "The fixture needs two distinct hostile entities.");
-                var action = new InstantiateAction { ClassName = "Instantiate", path = "逻辑资源/Common/SoftKittyShared/HintManager", asChild = true };
+                var action = new InstantiateAction { ClassName = "Instantiate", path = "Assets/Resources/逻辑资源/Common/SoftKittyShared/HintManager.prefab", asChild = true };
                 action.BoolValues.Add(true);
                 SkillPresentationTargets.SetRuleMode(action, true);
                 action.selectionRules.sceneEnemies = true;
@@ -54,6 +56,10 @@ namespace WhiteFog.Tests
                 Require(selected == 2, $"Expected two recipients, found {selected}.");
                 double spawnTime = CombatClock.Now();
                 action.Execute(graph);
+                await WaitUntil(() =>
+                    enemies[0].GetComponentInChildren<SkillEffectPlaybackTime>(true) &&
+                    enemies[1].GetComponentInChildren<SkillEffectPlaybackTime>(true),
+                    "等待两个目标完成表现实例化");
                 var a = enemies[0].GetComponentInChildren<SkillEffectPlaybackTime>(true);
                 var b = enemies[1].GetComponentInChildren<SkillEffectPlaybackTime>(true);
                 Require(a && b && a != b && a.StartedAt == spawnTime && b.StartedAt == spawnTime,
@@ -63,6 +69,8 @@ namespace WhiteFog.Tests
                 var chest = character.mAnimator.GetBoneTransform(HumanBodyBones.UpperChest);
                 double applied = CombatClock.Now();
                 character.OnOverTimeChange(buff, null, OverTimeEffectEventType.Add);
+                await WaitUntil(() => chest.GetComponentsInChildren<SkillEffectPlaybackTime>(true).Length == 1,
+                    "等待初始 Buff 特效生成");
                 var original = chest.GetComponentsInChildren<SkillEffectPlaybackTime>(true).Single();
                 Require(original.StartedAt == applied, "Missing initial Buff start.");
                 await Task.Yield();
@@ -73,6 +81,8 @@ namespace WhiteFog.Tests
                 character.OnOverTimeChange(buff, null, OverTimeEffectEventType.Remove);
                 double reapplied = CombatClock.Now();
                 character.OnOverTimeChange(buff, null, OverTimeEffectEventType.Add);
+                await WaitUntil(() => chest.GetComponentsInChildren<SkillEffectPlaybackTime>(true).Any(t => t != original),
+                    "等待重新施加的 Buff 特效生成");
                 var replacement = chest.GetComponentsInChildren<SkillEffectPlaybackTime>(true).Single(t => t != original);
                 Require(replacement.StartedAt == reapplied && original.StartedAt == applied, "Reapplied Buff timing leaked across instances.");
                 Debug.Log($"EFFECT_PLAYBACK_TIME PASS targets=2 applied={applied:F4} refreshed={original.StartedAt:F4} reapplied={reapplied:F4}");
@@ -95,6 +105,17 @@ namespace WhiteFog.Tests
             actor.AvailableForInteraction = true;
             actor.mData.SetAttributeValue("chp", 80);
             return actor;
+        }
+
+        private static async Task WaitUntil(Func<bool> predicate, string detail, double timeoutSeconds = 8d)
+        {
+            double deadline = EditorApplication.timeSinceStartup + timeoutSeconds;
+            while (!predicate())
+            {
+                if (EditorApplication.timeSinceStartup > deadline)
+                    throw new TimeoutException("等待超时：" + detail);
+                await Task.Yield();
+            }
         }
 
         private static void Require(bool condition, string detail)

@@ -5306,7 +5306,7 @@ MonoBehaviour:
         - Node672#0
         - Node779#0
         connectedNodes: []
-        allowMutipleConnection: 1
+        allowMutipleConnection: 0
         createByDefault: 1
       - Name: 1
         Type: EntityIn
@@ -5466,7 +5466,7 @@ MonoBehaviour:
         - Node672#0
         - Node779#0
         connectedNodes: []
-        allowMutipleConnection: 1
+        allowMutipleConnection: 0
         createByDefault: 1
       - Name: 1
         Type: EntityIn
@@ -8118,10 +8118,53 @@ MonoBehaviour:
     rid: 6846958124459622530
   castWithoutTarget: 0
   autoSave: 0
-  NodeIconSprites: []
-  ActionClassNames: []
-  HandlerClassNames: []
-  RootClassNames: []
+  NodeIconSprites:
+  - {fileID: 580834057, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 1828930907, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -450080446, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 936707919, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -910347496, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: 2009228480, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  - {fileID: -787081704, guid: b3e7e8e38ace138489249ef690d4c143, type: 3}
+  ActionClassNames:
+  - Animation
+  - AttributeChange
+  - BoneHitbox
+  - CountTargets
+  - CustomData
+  - Destroy
+  - Event
+  - FormulaImpact
+  - Instantiate
+  - OriginalSkillVisual
+  - OverTimeEffect
+  - PlaySound
+  - Projectile
+  - RedirectProjectile
+  - SelectTarget
+  - SendMessage
+  - SkillImpact
+  - SkillSignal
+  - SkillVital
+  - Teleport
+  - TempAttributeChange
+  - Transform
+  - TriggerHitReaction
+  HandlerClassNames:
+  - AngleDifference
+  - AttributeValue
+  - CustomData
+  - Distance
+  - EntityAlive
+  - EntityExist
+  - HeightDifference
+  - OverTimeEffect
+  - Raycast
+  - TagCompare
+  - Tag
+  - VariableCompare
+  RootClassNames:
+  - Combat
   pendingSave: 0
   summaryNoteId: 
   effects: []

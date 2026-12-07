@@ -155,6 +155,7 @@ namespace SoftKitty
                     ps.Play(withChildren: true);
                     continue;
                 }
+                ps.Stop(withChildren: true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 ps.Simulate(catchUp, withChildren: true, restart: true, fixedTimeStep: false);
                 foreach (var child in ps.GetComponentsInChildren<ParticleSystem>(true))
                 {
@@ -170,7 +171,7 @@ namespace SoftKitty
                         catchUp >= childMain.startDelay.constantMax + childMain.duration &&
                         child.particleCount == 0)
                     {
-                        child.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                        child.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                         continue;
                     }
                     if (child.isPaused)

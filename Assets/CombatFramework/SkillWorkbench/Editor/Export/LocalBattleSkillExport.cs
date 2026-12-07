@@ -276,6 +276,12 @@ public static class LocalBattleSkillExport
                     if (sourceShot == null)
                         throw new InvalidDataException(x.Uid + " 缺少投射物配置。");
                     var shot = sourceShot.WithOverrides(x);
+                    if (shot.launchOffsetSpace != SkillProjectile.OffsetSpace.CasterRotation ||
+                        shot.inheritSocketRoll ||
+                        shot.pathFacing != SkillProjectile.PathFacingMode.TowardTarget ||
+                        shot.visualRotation != Vector3.zero ||
+                        shot.syncVisualWithTrajectoryRoll)
+                        throw new InvalidDataException(x.Uid + " 的投射物启用了骨骼局部偏移、切线朝向或弹体旋转，当前 H5 战斗包尚未支持。");
                     if (x.useAimRule)
                     {
                         if (!x.aimRule || x.aimRule.settings == null)
@@ -293,11 +299,11 @@ public static class LocalBattleSkillExport
                     n.trajectory = (int)shot.trajectory; n.progressMode = (int)shot.progressMode;
                     n.flightSeconds = shot.flightSeconds; n.castTargetIndex = x.castTargetIndex;
                     if (x.castTargetIndex > 1) n.rosterShortfall = x.rosterShortfall;
-                    n.amplitude = shot.sineAmplitude; n.halfWaves = shot.sineHalfWaves; n.pathPoints = shot.pathPoints;
+                    n.amplitude = shot.RotateCurveOffset(shot.sineAmplitude); n.halfWaves = shot.sineHalfWaves; n.pathPoints = shot.EffectivePathPoints().ToList();
                     n.bone = shot.launchBone; n.targetBone = shot.targetBone;
                     n.fx = SkillPrefabField.NameOf(shot.prefabBinding); n.trail = SkillPrefabField.NameOf(shot.trailBinding);
                     n.impact = SkillPrefabField.NameOf(shot.impactBinding); n.impactScale = shot.impactScale; n.trailSeconds = shot.trailSeconds;
-                    n.speed = shot.speed; n.acceleration = shot.acceleration; n.from = shot.launchOffset; n.to = shot.impactOffset;
+                    n.speed = shot.speed; n.acceleration = shot.acceleration; n.from = shot.EffectiveLocalLaunchOffset; n.to = shot.impactOffset;
                     n.size = shot.hitBoxSize; n.offset = shot.hitBoxOffset; n.open = shot.hitBoxStart; n.window = shot.hitBoxSeconds;
                     n.mask = shot.hitLayers.value; n.recipients = (int)shot.hitRecipients; n.tags = shot.hitTags.ToArray();
                     n.hitTagMode = (int)shot.hitTagMode; n.hitRelation = (int)shot.hitRelation; n.hitTagConditions = shot.hitTagConditions?.ToArray();

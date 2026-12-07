@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2fe0be65fc07ae641aa26c8a82c52614, type: 3}
   m_Name: "\u9633\u706B_\u707C\u70E7\u5468\u671F"
   m_EditorClassIdentifier: 
+  skillLevelTable: {fileID: 0}
   RootSet:
     mType: 0
     Name: Root
@@ -241,14 +242,17 @@ MonoBehaviour:
       WaitTime: 0
       KeepTime: 0
       Interval: 0
-      hitReactionBinding:
-        rid: -2
+      hitReactionKey: 
       hitReactionMode: 0
       hitReactionTiming: 0
       hitReactionStageId: 
       customStageTag: 
       markCritical: 0
       passiveSnapshotMode: 0
+      buffByTag: 0
+      buffTag: 
+      buffAddLayers: 1
+      buffAddLayersVariableUid: 
       buffVariableOverrides: []
       cooldownModify:
         rid: -2
@@ -331,6 +335,10 @@ MonoBehaviour:
       Constant: 1
       AttributeKey: Attack
       VariableUid: skill.level
+      buffScope: 0
+      buffMetric: 0
+      buffKey: 
+      buffVariableUid: 
       Max: 1
       passiveSnapshotMode: 0
     Entities:
@@ -386,6 +394,7 @@ MonoBehaviour:
     ActiveTriggers: []
   combatRandomId: 
   libraryCharacter: {fileID: 0}
+  dynamicVariables: []
   previewAsOpponent: 0
   castTargetLimit: 1
   primaryTargetRule: {fileID: 0}
@@ -406,6 +415,7 @@ MonoBehaviour:
   - Animation
   - AttributeChange
   - BoneHitbox
+  - CountTargets
   - CustomData
   - Destroy
   - Event
@@ -669,14 +679,17 @@ MonoBehaviour:
           WaitTime: 0
           KeepTime: 0
           Interval: 0
-          hitReactionBinding:
-            rid: -2
+          hitReactionKey: 
           hitReactionMode: 0
           hitReactionTiming: 0
           hitReactionStageId: 
           customStageTag: 
           markCritical: 0
           passiveSnapshotMode: 0
+          buffByTag: 0
+          buffTag: 
+          buffAddLayers: 1
+          buffAddLayersVariableUid: 
           buffVariableOverrides: []
           cooldownModify:
             rid: -2
@@ -759,6 +772,10 @@ MonoBehaviour:
           Constant: 1
           AttributeKey: Attack
           VariableUid: skill.level
+          buffScope: 0
+          buffMetric: 0
+          buffKey: 
+          buffVariableUid: 
           Max: 1
           passiveSnapshotMode: 0
         Entities:
