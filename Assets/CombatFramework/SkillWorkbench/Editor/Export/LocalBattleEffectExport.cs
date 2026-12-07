@@ -65,10 +65,35 @@ public static class LocalBattleEffectExport
     }
 
     [MenuItem("Tools/技能工作台/烘焙 H5 战斗粒子")]
-    public static void Export() => Export(GameSkillPaths.FindSkills("t:OriginalSkillGraph")
-        .Select(guid => AssetDatabase.LoadAssetAtPath<SoftKitty.OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid))));
+    public static void Export()
+    {
+        var args = Environment.GetCommandLineArgs();
+        var ids = ReadFilter(args, "-exportSkillIds")?.Select(int.Parse).ToHashSet();
+        var effectNames = ReadFilter(args, "-exportEffectNames")?.ToHashSet(StringComparer.Ordinal);
+        var skills = GameSkillPaths.FindSkills("t:OriginalSkillGraph")
+            .Select(guid => AssetDatabase.LoadAssetAtPath<SoftKitty.OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid)));
+        if (ids != null) skills = skills.Where(g => g && ids.Contains(g.sourceId));
+        Export(skills, effectNames);
+    }
 
-    public static void Export(IEnumerable<SoftKitty.OriginalSkillGraph> skills)
+    [MenuItem("Tools/技能工作台/烘焙选中技能的 H5 战斗粒子")]
+    public static void Selected() => Export(Selection.objects.OfType<SoftKitty.OriginalSkillGraph>());
+
+    private static string[] ReadFilter(string[] args, string option)
+    {
+        int index = Array.IndexOf(args, option);
+        if (index < 0) return null;
+        if (index + 1 == args.Length || args[index + 1].StartsWith("-", StringComparison.Ordinal))
+            throw new ArgumentException(option + " requires a comma-separated value.");
+        var values = args[index + 1].Split(',').Select(value => value.Trim()).ToArray();
+        if (values.Any(string.IsNullOrEmpty))
+            throw new ArgumentException(option + " requires non-empty values.");
+        return values;
+    }
+
+    public static void Export(IEnumerable<SoftKitty.OriginalSkillGraph> skills) => Export(skills, null);
+
+    private static void Export(IEnumerable<SoftKitty.OriginalSkillGraph> skills, HashSet<string> effectNames)
     {
         var scene = EditorSceneManager.NewPreviewScene();
         var cameraObject = new GameObject("H5 粒子相机");
@@ -90,7 +115,7 @@ public static class LocalBattleEffectExport
                     if (action.ClassName == "OriginalSkillVisual" && !SoftKitty.SkillProjectile.IsLaunch(action) && !SoftKitty.SkillWorkbench.IsSourceTime(action)) {
                         var cue = SoftKitty.OriginalSkillVisualAction.EffectFor(action,graph);
                         var cuePrefab = SkillPrefabField.Resolve(cue?.prefabBinding);
-                        if (cuePrefab) {
+                        if (cuePrefab && (effectNames == null || effectNames.Contains(cuePrefab.name))) {
                             var effectKey = EffectKey(graph, action, cue);
                             using var boneMotion = effectKey == cuePrefab.name ? null : new BoneMotion(graph, action, cue, scene);
                             Capture(cuePrefab, graph.previewAsOpponent != cue.onTarget, effectKey: effectKey, boneMotion: boneMotion);
@@ -106,7 +131,7 @@ public static class LocalBattleEffectExport
                     }
                 }
                 void Capture(GameObject prefab,bool reversed,float speed=0,string effectKey=null,BoneMotion boneMotion=null) {
-                    if (!prefab) return;
+                    if (!prefab || (effectNames != null && !effectNames.Contains(prefab.name))) return;
                     var key = (effectKey ?? prefab.name) + (reversed ? "-back" : "-front");
                     if (!captured.Add(key)) return;
                     var sheet = Render(prefab,reversed,scene,camera,speed,boneMotion);
@@ -183,6 +208,7 @@ public static class LocalBattleEffectExport
         go.transform.SetPositionAndRotation(Vector3.zero,Quaternion.Euler(0,reversed?180:0,0));
         var systems = go.GetComponentsInChildren<ParticleSystem>(true);
         var animations = go.GetComponentsInChildren<Animation>(true).Where(a=>a.clip).ToArray();
+        var animators = go.GetComponentsInChildren<Animator>(true).Where(a => a.runtimeAnimatorController).ToArray();
         var trails = go.GetComponentsInChildren<TrailRenderer>(true);
         bool moving = speed>0 && (trails.Length>0 || systems.Any(p=>
             p.emission.rateOverDistance.constantMax>0 || (p.trails.enabled && p.trails.worldSpace)));
@@ -225,7 +251,14 @@ public static class LocalBattleEffectExport
             // Capture a black and a white plate so both additive light and dark alpha-blended ink survive.
             const float simulationStep = 1f / 60f;
             int simulatedSteps = 0;
-            int framesToBake = systems.Length==0 && animations.Length==0 && !moving ? 1 : sheet.rate*6;
+            int framesToBake = sheet.rate * 6;
+            if (systems.Length == 0 && animations.Length == 0 && animators.Length == 0 && !moving)
+                framesToBake = 1;
+            else if (go.TryGetComponent<OriginalEffectLifetime>(out var lifetime) && lifetime.seconds > 0f)
+                framesToBake = Mathf.Max(1, Mathf.CeilToInt(lifetime.seconds * sheet.rate));
+
+            var trailHistory = trails.ToDictionary(t => t, _ => new Queue<(float time, Vector3 pos)>());
+            foreach (var trail in trails) trail.Clear();
             for (int i=0;i<framesToBake;i++) {
                 float age=(i+.5f)/sheet.rate;
                 // A live system receives its first particle update on the frame it spawns.
@@ -238,10 +271,29 @@ public static class LocalBattleEffectExport
                     } else if(moving){
                         go.transform.position=go.transform.forward*(speed*simulationStep*simulatedSteps);
                         camera.transform.position=cameraStart+go.transform.position;
-                        foreach(var trail in trails)if(trail.emitting)trail.AddPosition(trail.transform.position);
                     }
                     foreach(var animation in animations)
                         animation.clip.SampleAnimation(animation.gameObject, Mathf.Min(animation.clip.length,simulationStep*simulatedSteps));
+                    foreach (var animator in animators)
+                        if (animator.gameObject.activeInHierarchy) animator.Update(simulationStep);
+
+                    // The preview scene has no advancing clock for TrailRenderer point expiration.
+                    float simTime = simulationStep * (simulatedSteps + 1);
+                    foreach (var trail in trails)
+                    {
+                        var history = trailHistory[trail];
+                        while (history.Count > 0 && simTime - history.Peek().time > trail.time)
+                            history.Dequeue();
+                        if (trail.enabled && trail.emitting && trail.gameObject.activeInHierarchy)
+                        {
+                            var pos = trail.transform.position;
+                            if (history.Count == 0 || (pos - history.Last().pos).sqrMagnitude >= 0.000025f)
+                                history.Enqueue((simTime, pos));
+                        }
+                        trail.Clear();
+                        if (trail.enabled && trail.gameObject.activeInHierarchy && history.Count >= 2)
+                            trail.AddPositions(history.Select(h => h.pos).ToArray());
+                    }
                     foreach (var p in roots) p.Simulate(simulationStep, true, simulatedSteps == 0, false);
                     simulatedSteps++;
                 }
