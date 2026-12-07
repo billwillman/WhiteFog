@@ -26,6 +26,7 @@ namespace SoftKitty
             { "FormulaImpact", "分段命中与公式结算" },
             { "每段伤害", "伤害输入（点）" }, // Existing graphs may retain the original port caption.
             { "SkillSignal", "施法提示" },
+            { "AreaWarning", "显示范围预警" },
             { "Projectile", "产生投射物" },
             { "BoneHitbox", "开启骨骼命中盒" },
             { "RedirectProjectile", "改变当前投射物目标" },

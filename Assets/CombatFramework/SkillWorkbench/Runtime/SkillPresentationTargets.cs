@@ -8,7 +8,7 @@ namespace SoftKitty
         private static int ModeSlot(Action action) => action?.ClassName switch
         {
             "Flash" or "Animation" or "OriginalSkillVisual" => 0,
-            "PlaySound" or "SkillSignal" => 1,
+            "PlaySound" or "SkillSignal" or "AreaWarning" => 1,
             "Instantiate" => 6,
             _ => -1
         };

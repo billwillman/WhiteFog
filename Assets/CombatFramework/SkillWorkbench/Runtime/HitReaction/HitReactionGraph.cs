@@ -127,6 +127,7 @@ namespace SoftKitty
             else if (action.ClassName == "HitLag") lifetime = action.lag?.Duration ?? .10f;
             else if (action.ClassName == "Flash") lifetime = action.FloatValues.Count > 0 && action.FloatValues[0] > 0 ? action.FloatValues[0] : .15f;
             else if (action.ClassName == "SkillSignal" && action.FloatValues.Count > 0) lifetime = action.FloatValues[0];
+            else if (action.ClassName == "AreaWarning") lifetime = AreaWarningAction.DurationFor(action);
             return Mathf.Max(0f, action.WaitTime) + (FormulaImpactAction.SegmentCount(action) - 1) * Mathf.Max(.01f, action.Interval)
                 + Mathf.Max(0f, lifetime);
         }

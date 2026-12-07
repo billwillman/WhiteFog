@@ -83,6 +83,13 @@ namespace SoftKitty
         {
             fxName = "";
             seconds = 0f;
+            if (action != null && action.ClassName == "AreaWarning")
+            {
+                var warnPrefab = Resolve(EffectiveInstantiateBinding(action));
+                fxName = warnPrefab ? warnPrefab.name : "范围预警";
+                seconds = AreaWarningAction.DurationFor(action);
+                return seconds > 0f;
+            }
             if (action == null || action.ClassName != "OriginalSkillVisual" ||
                 SkillWorkbench.IsSourceTime(action) || SkillProjectile.IsLaunch(action))
                 return false;
@@ -274,12 +281,15 @@ namespace SoftKitty
             return next;
         }
 
-        internal static void DrawInstantiate(Action action, Action<System.Action> applyChange)
+        internal static void DrawInstantiate(Action action, Action<System.Action> applyChange) =>
+            DrawActionPrefab(action, applyChange, "预制体", InstantiateHelp);
+
+        internal static void DrawActionPrefab(Action action, Action<System.Action> applyChange, string label, string help)
         {
             if (action == null) return;
             var effectiveBinding = EffectiveInstantiateBinding(action);
             var current = Resolve(effectiveBinding, out bool missing, out string missingMessage);
-            var picked = (GameObject)SkillFieldHelp.ObjectField("预制体", current, typeof(GameObject), false, InstantiateHelp);
+            var picked = (GameObject)SkillFieldHelp.ObjectField(label, current, typeof(GameObject), false, string.IsNullOrEmpty(help) ? InstantiateHelp : help);
             if (picked != current)
             {
                 if (!picked)
@@ -419,7 +429,7 @@ namespace SoftKitty
                 foreach (var action in graph.RootSet.Actions)
                 {
                     if (action == null) continue;
-                    if (action.ClassName == "Instantiate" && action.prefabBinding != null && !string.IsNullOrEmpty(action.prefabBinding.guid))
+                    if ((action.ClassName == "Instantiate" || action.ClassName == "AreaWarning") && action.prefabBinding != null && !string.IsNullOrEmpty(action.prefabBinding.guid))
                     {
                         if (TryResolveByGuid(action.prefabBinding.guid, out string latestPath, out _))
                         {
@@ -652,8 +662,8 @@ namespace SoftKitty
                 {
                     if (action == null) continue;
                     string nodeLabel = $"{graphPath} · {action.Uid}";
-                    if (action.ClassName == "Instantiate")
-                        ValidateRuntimeBinding(nodeLabel + " · Instantiate", EffectiveInstantiateBinding(action));
+                    if (action.ClassName == "Instantiate" || action.ClassName == "AreaWarning")
+                        ValidateRuntimeBinding(nodeLabel + " · " + action.ClassName, EffectiveInstantiateBinding(action));
                     if (action.visualEffect != null)
                         ValidateRuntimeBinding(nodeLabel + " · 特效", action.visualEffect.prefabBinding);
                     if (!action.projectileSnap)

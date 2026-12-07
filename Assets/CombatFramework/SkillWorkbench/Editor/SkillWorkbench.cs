@@ -783,7 +783,7 @@ namespace SoftKitty
                 return $"　·　{motionTiming.bands[0].name} · {TimingLabel(motionTiming)}";
             if (action.ClassName == "PlaySound" && SkillAudioClipField.TimelineInfo(action, out var audioName, out var audioSeconds))
                 return $"　·　{audioName} · {audioSeconds:0.00} 秒";
-            if (action.ClassName == "OriginalSkillVisual" && SkillPrefabField.TimelineInfo(action, graph, out var vfxName, out var vfxSeconds))
+            if ((action.ClassName == "OriginalSkillVisual" || action.ClassName == "AreaWarning") && SkillPrefabField.TimelineInfo(action, graph, out var vfxName, out var vfxSeconds))
                 return $"　·　{vfxName} · {vfxSeconds:0.00} 秒";
             if (action.ClassName == "FormulaImpact") return "　·　" + CalculationSource(action);
             if (action.ClassName is "SelectTarget" or "CountTargets" && action.EffectiveSelection != null)
@@ -1267,6 +1267,11 @@ namespace SoftKitty
                         if (action.ClassName == "Instantiate" && field.Uid == "path" && action is Action instAction)
                         {
                             SkillPrefabField.DrawInstantiate(instAction, Change);
+                            break;
+                        }
+                        if (action.ClassName == "AreaWarning" && field.Uid == "path" && action is Action warnAction)
+                        {
+                            SkillPrefabField.DrawActionPrefab(warnAction, Change, label, help);
                             break;
                         }
                         if (action.ClassName == "Tag")

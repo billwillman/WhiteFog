@@ -6,6 +6,7 @@
     <type fullname="SoftKitty.FormulaImpactAction" preserve="all" />
     <type fullname="SoftKitty.SkillVitalAction" preserve="all" />
     <type fullname="SoftKitty.SkillSignalAction" preserve="all" />
+    <type fullname="SoftKitty.AreaWarningAction" preserve="all" />
     <type fullname="SoftKitty.AnimationAction" preserve="all" />
     <type fullname="SoftKitty.AttributeChangeAction" preserve="all" />
     <type fullname="SoftKitty.CustomDataAction" preserve="all" />

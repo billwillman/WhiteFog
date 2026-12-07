@@ -201,20 +201,20 @@ namespace SoftKitty
                                     }));
                                     break;
                                 }
-                                if (_data.ClassName == "Instantiate" && _uid == "path" && _data is Action instAction)
+                                if ((_data.ClassName == "Instantiate" || _data.ClassName == "AreaWarning") && _uid == "path" && _data is Action instAction)
                                 {
                                     newElement.Q<TextField>("Item").style.display = DisplayStyle.None;
                                     newElement.style.height = StyleKeyword.Auto;
                                     newElement.Add(new IMGUIContainer(() =>
                                     {
-                                        SkillPrefabField.DrawInstantiate(instAction, mutate =>
+                                        SkillPrefabField.DrawActionPrefab(instAction, mutate =>
                                         {
-                                            Undo.RegisterCompleteObjectUndo(mainDataObject, "选择实例化预制体");
+                                            Undo.RegisterCompleteObjectUndo(mainDataObject, _data.ClassName == "AreaWarning" ? "选择预警预制体" : "选择实例化预制体");
                                             mutate();
                                             mainDataObject.InvalidateCompiledGraph();
                                             EditorUtility.SetDirty(mainDataObject);
                                             if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
-                                        });
+                                        }, label, tooltip);
                                     }));
                                     break;
                                 }

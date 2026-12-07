@@ -207,6 +207,7 @@ namespace SoftKitty
             CustomInit("Action", ClassName);
             EnsureExecutionConditionPort();
             EnsureStatusRemovalPort();
+            if (ClassName == "AreaWarning") AreaWarningAction.EnsureDefaults(this);
             if (ClassName == "ModifySkillCooldown") cooldownModify ??= new SkillCooldownModifySettings();
             if (ClassName == "TriggerDerivedSkill") derivedSkill ??= new DerivedSkillSettings();
             if (ClassName == "HitKnockback")

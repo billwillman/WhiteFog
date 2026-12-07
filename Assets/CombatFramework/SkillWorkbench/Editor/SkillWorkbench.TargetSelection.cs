@@ -227,7 +227,7 @@ namespace SoftKitty
             root.Actions.Remove(selector);
         }
 
-        private static bool RequiresSceneActor(Action node) => node?.ClassName is "Animation" or "Instantiate" or "Flash";
+        private static bool RequiresSceneActor(Action node) => node?.ClassName is "Animation" or "Instantiate" or "Flash" or "AreaWarning";
 
         private string EntityRoleSource(EntityType role, NodeBase owner, ILookup<string, NodeBase> sources,
             bool requiresActor, out bool available)
