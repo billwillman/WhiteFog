@@ -9,16 +9,52 @@ const dot = (a,b) => a.reduce((s,v,i)=>s+v*b[i],0);
 const length = a => Math.hypot(...a);
 const unit = a => scale(a,1/(length(a)||1));
 const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const xyz = v => [v.x,v.y,v.z];
+const xyz = v => v ? [v.x||0,v.y||0,v.z||0] : [0,0,0];
+const hasVec = v => !!(v && (v.x || v.y || v.z));
 function basis(forward) {
   const right = unit(cross(Math.abs(forward[1])>.999 ? axes[2] : axes[1],forward));
   return [right,unit(cross(forward,right)),forward];
 }
+function basisWithUp(forward,refUp) {
+  if (!refUp) return basis(forward);
+  const dir = unit(forward), projected = sub(refUp,scale(dir,dot(refUp,dir)));
+  if (dot(projected,projected)<1e-6) return basis(dir);
+  const up = unit(projected);
+  return [unit(cross(up,dir)),up,dir];
+}
 const rotate = (v,b) => add(add(scale(b[0],v[0]),scale(b[1],v[1])),scale(b[2],v[2]));
+const composeBasis = (a,b) => [rotate(b[0],a),rotate(b[1],a),rotate(b[2],a)];
+function quatMul(a,b) {
+  return [
+    a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
+    a[3]*b[1]+a[1]*b[3]+a[2]*b[0]-a[0]*b[2],
+    a[3]*b[2]+a[2]*b[3]+a[0]*b[1]-a[1]*b[0],
+    a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]
+  ];
+}
+function quatAngleAxis(deg,axis) {
+  const half = deg*Math.PI/360, s = Math.sin(half), u = unit(axis);
+  return [u[0]*s,u[1]*s,u[2]*s,Math.cos(half)];
+}
+function quatEuler([xDeg,yDeg,zDeg]) {
+  return quatMul(quatMul(quatAngleAxis(yDeg,axes[1]),quatAngleAxis(xDeg,axes[0])),quatAngleAxis(zDeg,axes[2]));
+}
+function quatBasis([qx,qy,qz,qw]) {
+  const x2=qx*2,y2=qy*2,z2=qz*2,xx=qx*x2,yy=qy*y2,zz=qz*z2,xy=qx*y2,xz=qx*z2,yz=qy*z2,wx=qw*x2,wy=qw*y2,wz=qw*z2;
+  return [
+    [1-(yy+zz),xy+wz,xz-wy],
+    [xy-wz,1-(xx+zz),yz+wx],
+    [xz+wy,yz-wx,1-(xx+yy)]
+  ];
+}
 const localPoint = (actor,v) => add(actor.position,rotate(v,basis(actor.forward)));
 function anchor(actor,bone,time) {
   if (!bone) return actor.position;
   return actor.anchor?.(bone,time) || localPoint(actor,[0,bone==='vfx_p_hit'?1.1:0,0]);
+}
+function anchorBasis(actor,bone,time) {
+  if (!bone) return basis(actor.forward);
+  return actor.anchorBasis?.(bone,time) || basis(actor.forward);
 }
 const live = actor => actor && actor.stats.chp>0 && actor.active!==false;
 
@@ -484,17 +520,38 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       });
       if(ruleAim){
         const targets=selectTargets(n.aimRule,c,eligible);
-        aimed=rosterTarget(targets,Math.max(1,n.castTargetIndex),n.rosterShortfall);c={...c,targets};
+        aimed=rosterTarget(targets,Math.max(1,n.castTargetIndex||0),n.rosterShortfall);c={...c,targets};
       }else{
         if(!aimed || !eligible(aimed))return;
         c={...c,targets:c.targets.filter(eligible)};
       }
     }
     if(!live(caster)||!live(aimed))return;
-    const start=add(anchor(caster,n.bone,now),rotate(xyz(n.from),basis(caster.forward)));
-    const flight={g,n,c,caster,born:now,visited:new Set(),cursor:c.targets.indexOf(aimed),contact:null};
+    const socketBasis=anchorBasis(caster,n.bone,now);
+    const launchBasis=n.offsetSpace===1?socketBasis:basis(caster.forward);
+    const start=add(anchor(caster,n.bone,now),rotate(xyz(n.from),launchBasis));
+    const upRef=n.inheritSocketRoll?socketBasis[1]:null;
+    const flight={g,n,c,caster,born:now,visited:new Set(),cursor:c.targets.indexOf(aimed),contact:null,upRef};
     startLeg(flight,start,aimed);
     shots.push(flight);emit('launch',c,n,{target:aimed.id,shot:flight});
+  }
+  function shotFrame(f,from,to){
+    const n=f.n, straight=!n.trajectory||n.trajectory===3;
+    const useTangent=n.trajectory===3||(!straight&&n.pathFacing===1);
+    let forward;
+    if(useTangent){
+      const step=to?sub(to,from):[0,0,0];
+      forward=length(step)>1e-6?unit(step):f.dir;
+    }else{
+      const aim=sub(f.end,from);
+      forward=n.trajectory&&length(aim)>1e-6?unit(aim):f.dir;
+    }
+    let frame=basisWithUp(forward,f.upRef);
+    if(!straight&&n.syncVisualRoll&&Math.abs(n.trajectoryRoll||0)>1e-4)
+      frame=composeBasis(frame,quatBasis(quatAngleAxis(-n.trajectoryRoll,axes[2])));
+    if(hasVec(n.visualRotation))
+      frame=composeBasis(frame,quatBasis(quatEuler(xyz(n.visualRotation))));
+    return frame;
   }
   function startLeg(f,start,aimed,trackingUpdate=false){
     if(!trackingUpdate)f.legBorn=now;
@@ -502,12 +559,12 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     const line=sub(end,start),dir=length(line)?unit(line):f.caster.forward;
     const distance=length(line),accel=n.acceleration;
     const speed=trackingUpdate?Math.max(0,n.speed+accel*(now-f.legBorn)):n.speed;
-    const timed=n.progressMode===1, duration=Math.max(.001,n.flightSeconds||0);
+    const timed=n.progressMode===1&&n.trajectory!==3, duration=Math.max(.001,n.flightSeconds||0);
     if(!timed&&speed<=0&&!n.followTarget)throw Error('按速度推进的投射物需要正初速');
     const reach=!timed&&accel<0?Math.min(distance,-speed*speed/(2*accel)):distance;
     const timeAt=d=>timed?(distance?duration*d/distance:0):d===0?0:2*d/(speed+Math.sqrt(Math.max(0,speed*speed+2*accel*d)));
     const at=t=>timed?distance*Math.min(1,t/duration):Math.min(reach,Math.max(0,(speed+.5*accel*t)*t));
-    Object.assign(f,{aimed,start,end,dir,basis:basis(dir),legStart:now,reach,timeAt,at,endTime:now+(timed?duration:timeAt(reach)),contact:null});
+    Object.assign(f,{aimed,start,end,dir,basis:basisWithUp(dir,f.upRef),legStart:now,reach,timeAt,at,endTime:now+(timed?duration:timeAt(reach)),contact:null});
     if(n.followTarget){
       if(speed<=0){f.endTime=now;f.position=()=>f.contact?.point??start;return;}
       f.endTime=Math.min(f.endTime,f.legBorn+n.trackingTimeout);
@@ -591,9 +648,8 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
           const sample=f.legStart+f.timeAt(next*total);
           end=Math.min(hi,begin+1/120,sample>begin+1e-8?sample:hi);
         }
-        const from=f.position(begin),delta=sub(f.position(end),from);
-        const aim=sub(f.end,from);
-        const frame=n.trajectory&&length(aim)>1e-6?basis(unit(aim)):f.basis;
+        const from=f.position(begin),to=f.position(end),delta=sub(to,from);
+        const frame=shotFrame(f,from,to);
         const p=add(from,rotate(xyz(n.offset),frame));
         for(const actor of eligible){
           const fraction=contactFraction(p,delta,frame,scale(xyz(n.size),.5),localPoint(actor,actor.hurtCenter),basis(actor.forward),scale(actor.hurtSize,.5));
@@ -615,18 +671,32 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
   function presentationTargets(n,c,actor){
     return n.selection ? selectTargets(n.selection,c) : actor ? [actor] : [];
   }
+  function cuePose(targetActor,n,time){
+    const base=n.followRotation?anchorBasis(targetActor,n.bone,time):basis(targetActor.forward);
+    const localRot=hasVec(n.visualRotation)?quatBasis(quatEuler(xyz(n.visualRotation))):null;
+    const facing=localRot?composeBasis(base,localRot):base;
+    const point=add(anchor(targetActor,n.bone,time),hasVec(n.offset)?rotate(xyz(n.offset),base):[0,0,0]);
+    return {point,base,facing};
+  }
   function playEffect(g,n,c) {
     const caster=entity(g,links(n,1)[0],c),target=entity(g,links(n,2)[0],c);
     const actor=n.onTarget?target:caster;
+    const effectScale=n.effectScale>0?n.effectScale:1;
+    const hasRot=hasVec(n.visualRotation), rotVec=xyz(n.visualRotation), offVec=xyz(n.offset);
     for(const shown of presentationTargets(n,c,actor)){
-      if(live(shown))emit('effect',c,n,{effect:n.fx,bone:n.bone,follow:n.follow,duration:n.value,actor:shown,point:anchor(shown,n.bone,now)});
+      if(!live(shown))continue;
+      const pose=cuePose(shown,n,now);
+      emit('effect',c,n,{effect:n.fx,bone:n.bone,follow:n.follow,followRotation:n.followRotation,
+        offset:offVec,rotation:rotVec,hasRotation:hasRot,scale:effectScale,facing:pose.facing,
+        duration:n.value,actor:shown,point:pose.point});
     }
     if(!n.triggerHit||!live(actor))return;
-    const origin=anchor(actor,n.bone,now),facing=basis(actor.forward);
+    const initial=cuePose(actor,n,now);
     function test() {
       if(!live(target))return;
-      const center=n.follow?anchor(actor,n.bone,now):origin;
-      const overlap=contactFraction(center,[0,0,0],facing,scale(xyz(n.size),.5),
+      const livePose=n.follow&&live(actor)?cuePose(actor,n,now):initial;
+      const center=livePose.point, hitFacing=livePose.facing;
+      const overlap=contactFraction(center,[0,0,0],hitFacing,scale(xyz(n.size),.5),
         localPoint(target,target.hurtCenter),basis(target.forward),scale(target.hurtSize,.5));
       emit(overlap===null?'miss':'contact',c,n,{point:center,target:target.id});
       if(overlap!==null)dispatchContact(g,n,c,target,null,center);
@@ -776,5 +846,5 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     if(c){c.token.interrupted=true;emit('interrupt',c,null);}
   }};
 }
-scope.LocalSkillRuntime={create,createCooldowns,speed};
+scope.LocalSkillRuntime={create,createCooldowns,speed,quatEuler,quatAngleAxis,quatBasis,composeBasis};
 })(globalThis);

@@ -459,15 +459,32 @@ try {
     if(age>clip.duration-exit)sample={...rest,from:sample,weight:smoothWeight((age-clip.duration+exit)/exit)};
     return sample;
   }
-  for(const actor of actors)actor.anchor=(bone,t)=>{
-    let sample;
-    if(actor.rig){
+  const actorBasis=actor=>{const [fx,,fz]=actor.forward;return [[fz,0,-fx],[0,1,0],[fx,0,fz]];};
+  const rotateByBasis=(v,b)=>[
+    b[0][0]*v[0]+b[1][0]*v[1]+b[2][0]*v[2],
+    b[0][1]*v[0]+b[1][1]*v[1]+b[2][1]*v[2],
+    b[0][2]*v[0]+b[1][2]*v[1]+b[2][2]*v[2]
+  ];
+  for(const actor of actors){
+    actor.anchor=(bone,t)=>{
+      let sample;
+      if(actor.rig){
+        const frame=pose(actor,t);
+        sample=actor.rig.gltf.anchor(bone,frame.clip,frame.age,frame);
+      }
+      const [x,y,z]=actor.position,[fx,,fz]=actor.forward;
+      return sample?[x+fz*sample.x+fx*sample.z,y+sample.y,z+fz*sample.z-fx*sample.x]:[x,y+(bone==='vfx_p_hit'?1.1:0),z];
+    };
+    actor.anchorBasis=(bone,t)=>{
+      const base=actorBasis(actor);
+      if(!bone||!actor.rig)return base;
       const frame=pose(actor,t);
-      sample=actor.rig.gltf.anchor(bone,frame.clip,frame.age,frame);
-    }
-    const [x,y,z]=actor.position,[fx,,fz]=actor.forward;
-    return sample?[x+fz*sample.x+fx*sample.z,y+sample.y,z+fz*sample.z-fx*sample.x]:[x,y+(bone==='vfx_p_hit'?1.1:0),z];
-  };
+      const sample=actor.rig.gltf.anchor(bone,frame.clip,frame.age,frame);
+      if(!sample?.right)return base;
+      const toWorld=([sx,sy,sz])=>{const [fx,,fz]=actor.forward;return [fz*sx+fx*sz,sy,fz*sz-fx*sx];};
+      return [toWorld(sample.right),toWorld(sample.up),toWorld(sample.forward)];
+    };
+  }
   const point=(actor,y)=>[actor.position[0],actor.position[1]+y,actor.position[2]];
   const modelTop=actor=>actor.rig?actor.rig.height*(actor.size??1):actor.hurtCenter[1]+actor.hurtSize[1]/2;
   function project(p){
@@ -521,11 +538,30 @@ try {
   }
   // The two atlases were baked facing world +Z and -Z. Rotate each projected
   // projectile around its own anchor, in screen pixels so portrait aspect is preserved.
-  function shotHeading(shot,at,reverse){
-    const a=project(at),b=project(shot.end);
+  function rotateHeading(h,deg){
+    if(!deg)return h;
+    const rad=deg*Math.PI/180,c=Math.cos(rad),s=Math.sin(rad);
+    const [hx,hy]=h||[0,1];
+    return [hx*c+hy*s,-hx*s+hy*c];
+  }
+  function basisScreenHeading(at,facing){
+    if(!facing)return undefined;
+    const up=facing[1],a=project(at),b=project([at[0]+up[0],at[1]+up[1],at[2]+up[2]]);
+    const dx=b[0]-a[0],dy=a[1]-b[1],len=Math.hypot(dx,dy);
+    return len>.001?[dx/len,dy/len]:[0,1];
+  }
+  function shotHeading(shot,at,reverse,t=time){
+    const n=shot.n, straight=!n.trajectory||n.trajectory===3;
+    const useTangent=n.trajectory===3||(!straight&&n.pathFacing===1);
+    const from=useTangent?shot.position(Math.max(shot.legStart,t-.016)):at;
+    const to=useTangent?shot.position(Math.min(shot.endTime,t+.016)):shot.end;
+    const a=project(from),b=project(to);
     const sign=reverse?-1:1,dx=(b[0]-a[0])*sign,dy=(a[1]-b[1])*sign;
     const length=Math.hypot(dx,dy);
-    return length>.001?[dx/length,dy/length]:shot.lastHeading;
+    let h=length>.001?[dx/length,dy/length]:shot.lastHeading;
+    const rollDeg=(!straight&&n.syncVisualRoll?-(n.trajectoryRoll||0):0)-(n.visualRotation?.z||0);
+    if(rollDeg)h=rotateHeading(h,reverse?-rollDeg:rollDeg);
+    return h;
   }
   function stamp(key,age,p,scale=1,loop=false,heading,shot){
     const fx=effects.get(key);if(!fx||age<0)return;
@@ -585,16 +621,21 @@ try {
     if(name==='effect'){
       if(e.actor.rig?.parts.some(part=>part.p.attachment===e.effect&&part.p.bone===e.bone))
         attachments.push({actor:e.actor,bone:e.bone,key:e.effect,end:t+e.duration});
-      else particles.push({key:keyFor(e.effect,e.actor!==hero),start:t,p:e.point,owner:e.follow?e.actor:null,bone:e.bone,
-        scale:1,end:e.duration>0?t+e.duration:null});
+      else{
+        const localRot=e.hasRotation?LocalSkillRuntime.quatBasis(LocalSkillRuntime.quatEuler(e.rotation)):null;
+        particles.push({key:keyFor(e.effect,e.actor!==hero),start:t,p:e.point,owner:e.follow?e.actor:null,bone:e.bone,
+          followRotation:!!e.followRotation,offset:e.offset,localRot,
+          heading:e.hasRotation?basisScreenHeading(e.point,e.facing):undefined,
+          scale:e.scale>0?e.scale:1,end:e.duration>0?t+e.duration:null});
+      }
     }
     if(name==='contact'&&e.shot){
       const n=e.shot.n;
       if(n.impact)particles.push({key:keyFor(n.impact,false),start:t,p:e.point,scale:n.impactScale});
     }
     if(name==='projectileEnd'&&e.shot){
-      const n=e.shot.n,reverse=e.shot.caster!==hero;
-      if(n.trail&&n.trailSeconds>0)particles.push({key:keyFor(n.trail,reverse),start:e.shot.born,p:e.point,scale:1,end:t+n.trailSeconds,heading:shotHeading(e.shot,e.point,reverse)});
+      const n=e.shot.n,reverse=e.shot.caster!==hero,shotScale=n.effectScale>0?n.effectScale:1;
+      if(n.trail&&n.trailSeconds>0)particles.push({key:keyFor(n.trail,reverse),start:e.shot.born,p:e.point,scale:shotScale,end:t+n.trailSeconds,heading:shotHeading(e.shot,e.point,reverse,t)});
     }
     if(name==='statusStart')buffs.add(e.status);if(name==='statusEnd')buffs.delete(e.status);
     const finisher=name==='hit'&&(recipient.finisher||lastDamageSegment.has(pkg.id)&&e.segment===lastDamageSegment.get(pkg.id));
@@ -602,6 +643,8 @@ try {
     if((name==='hit'||(name==='statusTick'&&e.attribute==='chp'))&&e.loss>0){
       const style=name==='statusTick'?'dot':e.loss>=12||finisher?'heavy':'normal';
       floatNumber(recipient,t,style,(e.relic?'雷殛 -':style==='dot'?'灼烧 -':'-')+displayAmount(e.loss));
+    }else if(name==='statusTick'&&e.attribute==='chp'&&e.loss<0){
+      floatNumber(recipient,t,'heal','+'+displayAmount(-e.loss));
     }
     const data={kind:name,skillId:pkg.id,node:e.node,sourceNode:e.sourceNode,projectileNode:e.projectileNode,cast:e.cast,time:t,elapsed:e.elapsed,
       frameSeconds:time-(t-e.elapsed),text:name==='cast'?pkg.name:(e.target||''),motion:e.motion,effect:e.effect||e.shot?.n.fx,bone:e.bone,
@@ -624,9 +667,13 @@ try {
       data.hudPoint=[100*x/overlay.width,100*y/overlay.height];
     }
     if(['launch','contact','hit','miss','evade','statusTick'].includes(name)){
-      const li=document.createElement('li'),label={launch:'发射',contact:'碰撞',hit:'命中',miss:'落空',evade:'未命中',statusTick:e.status==='burn'?'灼烧':e.status}[name];
-      li.textContent=e.elapsed.toFixed(3)+' 秒 · '+(e.sourceNode?e.sourceNode+' → ':'')+e.node+' · '+label+
-        (['hit','statusTick'].includes(name)?'　'+(targetCount>1?targetLetter(enemies.indexOf(recipient))+' ':'')+'扣血 '+e.loss+'，剩余 '+recipient.stats.chp:'');
+      const li=document.createElement('li'),label={launch:'发射',contact:'碰撞',hit:'命中',miss:'落空',evade:'未命中',
+        statusTick:e.status==='burn'?'灼烧':(e.status||(e.loss<0?'治疗':'属性结算'))}[name];
+      const enemyIdx=enemies.indexOf(recipient);
+      const who=targetCount>1&&enemyIdx>=0?targetLetter(enemyIdx)+' ':'';
+      const detail=['hit','statusTick'].includes(name)
+        ?(e.loss<0?'　'+who+'回血 '+(-e.loss)+'，当前 '+recipient.stats.chp:'　'+who+'扣血 '+e.loss+'，剩余 '+recipient.stats.chp):'';
+      li.textContent=e.elapsed.toFixed(3)+' 秒 · '+(e.sourceNode?e.sourceNode+' → ':'')+e.node+' · '+label+detail;
       const events=$('events');
       events.append(li);
       if(party?.endless&&events.childElementCount>64)events.firstElementChild.remove();
@@ -892,14 +939,27 @@ try {
       // Late sheets start at the current age. Their export is capped at six seconds.
       return fx!==null&&time<(f.end??f.start+(fx?fx.count/fx.rate:6));
     });
-    const transparent=particles.map(f=>({key:f.key,age:time-f.start,at:f.owner?f.owner.anchor(f.bone,time):f.p,scale:f.scale,heading:f.heading}));
+    const transparent=particles.map(f=>{
+      let at=f.p,heading=f.heading;
+      if(f.owner){
+        const base=f.followRotation?f.owner.anchorBasis(f.bone,time):actorBasis(f.owner);
+        const anchorPt=f.owner.anchor(f.bone,time);
+        if(f.offset&&(f.offset[0]||f.offset[1]||f.offset[2])){
+          const d=rotateByBasis(f.offset,base);
+          at=[anchorPt[0]+d[0],anchorPt[1]+d[1],anchorPt[2]+d[2]];
+        }else at=anchorPt;
+        if(f.followRotation&&f.localRot)
+          heading=basisScreenHeading(at,LocalSkillRuntime.composeBasis(base,f.localRot));
+      }
+      return {key:f.key,age:time-f.start,at,scale:f.scale,heading};
+    });
     for(const rt of runtimes.values())for(const shot of rt.shots){
-      const age=time-shot.born,rev=shot.caster!==hero;
+      const age=time-shot.born,rev=shot.caster!==hero,shotScale=shot.n.effectScale>0?shot.n.effectScale:1;
       const at=shot.position(time);
-      const heading=shotHeading(shot,at,rev);
+      const heading=shotHeading(shot,at,rev,time);
       shot.lastHeading=heading;
-      if(shot.n.trail)transparent.push({key:keyFor(shot.n.trail,rev),age,at,loop:true,heading,shot});
-      transparent.push({key:keyFor(shot.n.fx,rev),age,at,loop:true,heading,shot});
+      if(shot.n.trail)transparent.push({key:keyFor(shot.n.trail,rev),age,at,scale:shotScale,loop:true,heading,shot});
+      transparent.push({key:keyFor(shot.n.fx,rev),age,at,scale:shotScale,loop:true,heading,shot});
     }
     for(const [actor,until] of wards){
       if(until<=time){wards.delete(actor);continue;}

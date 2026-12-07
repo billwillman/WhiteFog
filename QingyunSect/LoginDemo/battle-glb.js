@@ -397,7 +397,9 @@ async function loadBattleGlb(source,gl){
     if(!Object.hasOwn(anchorIndices,name))return null;
     pose(clip,age,options);
     const m=nodes[anchorIndices[name]].world;
-    return {x:-m[12],y:m[13],z:m[14]};
+    const norm=(x,y,z)=>{const l=Math.hypot(x,y,z)||1;return [x/l,y/l,z/l];};
+    return {x:-m[12],y:m[13],z:m[14],
+      right:norm(m[0],-m[1],-m[2]),up:norm(-m[4],m[5],m[6]),forward:norm(-m[8],m[9],m[10])};
   }
   pose(clips.get(idle),0);
   let height=0;

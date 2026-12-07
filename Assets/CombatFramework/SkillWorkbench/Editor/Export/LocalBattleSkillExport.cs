@@ -58,10 +58,11 @@ public static class LocalBattleSkillExport
         public float[] shares;
         public bool follow, followRotation, onTarget, triggerHit;
         public float hitDelay, flightSeconds, trackingTimeout;
-        public bool followTarget;
-        public int trajectory, progressMode, halfWaves, castTargetIndex;
+        public bool followTarget, inheritSocketRoll, syncVisualRoll;
+        public int trajectory, progressMode, halfWaves, castTargetIndex, offsetSpace, pathFacing;
+        public float trajectoryRoll, effectScale;
         public SoftKitty.Action.RosterShortfall rosterShortfall;
-        public Vector3 amplitude;
+        public Vector3 amplitude, visualRotation;
         public List<ProjectilePathPoint> pathPoints;
         public Vector3 from, to, size, offset;
         public int[] ints;
@@ -272,9 +273,9 @@ public static class LocalBattleSkillExport
                     if (SkillWorkbench.IsSourceTime(x)) { n.op = "Reference"; break; }
                     var cue = OriginalSkillVisualAction.EffectFor(x, asset as OriginalSkillGraph);
                     if (SkillPrefabField.Resolve(cue?.prefabBinding) == null) throw new InvalidDataException("未支持的表现节点 " + x.Uid);
-                    if (cue.HasOffset || cue.HasRotation || cue.HasScale) throw new InvalidDataException(x.Uid + " 的特效启用了位置偏移、旋转或整体缩放，当前 H5 战斗包尚未支持。");
                     n.op = "Effect"; n.fx = LocalBattleEffectExport.EffectKey(asset as OriginalSkillGraph, x, cue); n.bone = cue.bone; n.follow = cue.followBone;
                     n.onTarget = cue.onTarget; n.value = cue.duration; n.followRotation = cue.followRotation;
+                    n.offset = cue.offset; n.visualRotation = cue.rotation; n.effectScale = cue.EffectiveScale;
                     n.triggerHit = cue.triggerHit; n.hitDelay = cue.hitDelay; n.size = cue.EffectiveHitBoxSize;
                     break;
                 case "Projectile":
@@ -282,13 +283,6 @@ public static class LocalBattleSkillExport
                     if (sourceShot == null)
                         throw new InvalidDataException(x.Uid + " 缺少投射物配置。");
                     var shot = sourceShot.WithOverrides(x);
-                    if (shot.launchOffsetSpace != SkillProjectile.OffsetSpace.CasterRotation ||
-                        shot.inheritSocketRoll ||
-                        shot.pathFacing != SkillProjectile.PathFacingMode.TowardTarget ||
-                        shot.visualRotation != Vector3.zero ||
-                        shot.syncVisualWithTrajectoryRoll ||
-                        shot.HasProjectileScale)
-                        throw new InvalidDataException(x.Uid + " 的投射物启用了骨骼局部偏移、切线朝向、弹体旋转或弹体缩放，当前 H5 战斗包尚未支持。");
                     if (x.useAimRule)
                     {
                         if (!x.aimRule || x.aimRule.settings == null)
@@ -304,6 +298,9 @@ public static class LocalBattleSkillExport
                     if (n.followTarget && ((shot.trajectory != SkillProjectile.TrajectoryType.Straight && !shot.UsesLaunchDisplacement) || shot.progressMode != SkillProjectile.ProgressMode.Speed || shot.speed <= 0))
                         throw new InvalidDataException(x.Uid + " 的 H5 追踪投射物尚未支持该轨迹或推进方式。");
                     n.trajectory = (int)shot.trajectory; n.progressMode = (int)shot.progressMode;
+                    n.offsetSpace = (int)shot.launchOffsetSpace; n.pathFacing = (int)shot.pathFacing;
+                    n.inheritSocketRoll = shot.inheritSocketRoll; n.syncVisualRoll = shot.syncVisualWithTrajectoryRoll;
+                    n.trajectoryRoll = shot.trajectoryRoll; n.visualRotation = shot.visualRotation; n.effectScale = shot.EffectiveProjectileScale;
                     n.flightSeconds = shot.flightSeconds; n.castTargetIndex = x.castTargetIndex;
                     if (x.castTargetIndex > 1) n.rosterShortfall = x.rosterShortfall;
                     n.amplitude = shot.RotateCurveOffset(shot.sineAmplitude); n.halfWaves = shot.sineHalfWaves; n.pathPoints = shot.EffectivePathPoints().ToList();
