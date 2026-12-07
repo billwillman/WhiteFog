@@ -19,7 +19,8 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   result.insertBefore(realmReceipt,byId('battle-return'));
   const controls=byId('battle-controls'),auto=byId('battle-auto');
   let raf=0,mode,plan,age=0,last=null,castIndex=0,active=null,victory=false;
-  let previewAutomatic=true, readyAt=0, party=null, nextAutoPoll=0;
+  let previewAutomatic=true, readyAt=0, party=null, nextAutoPoll=0, pendingCastUntil=0;
+  const skillCastGap=.22;
   const cooldowns=new Map(),feedback=byId('battle-feedback'),escortStatus=byId('escort-status');
   const challenge=byId('battle-next'),speedButton=byId('battle-speed');
   let battleSpeed=1,autoNextTimer=0;
@@ -73,7 +74,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
     const found=Object.keys(sourceMoves).find(k=>sourceMoves[k].id===id);
     if(found)return found;
     const key=String(id);
-    sourceMoves[key]={id,name:skillRules.combat.get(id)?.name||key,seconds:0};
+    sourceMoves[key]={id,name:skillRules.combat.get(id)?.name||key,seconds:1.5};
     return key;
   }
   const trainingReport=byId('training-report'),trainingEvents=new Map();
@@ -290,6 +291,8 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
           for(const move of data.data.moves??[]){
             const key=keyForMove(move.id);
             Object.assign(sourceMoves[key],move);
+            sourceMoves[key].seconds=Number.isFinite(move.castSeconds)&&move.castSeconds>0
+              ?move.castSeconds:Math.max(1.35,move.previewSeconds||sourceMoves[key].seconds||1.5);
           }
           clearTimeout(timeout);resolve();
         }
@@ -316,6 +319,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
         }
         if(mode==='thunderGlen'&&data.data.kind==='realmPhase'){
           realmCombat=Boolean(data.data.combat);
+          pendingCastUntil=0;
           scene.dataset.realmCombat=String(realmCombat);
           for(const id of ['battle-bar','battle-bag-toggle','battle-speed'])byId(id).inert=!realmCombat;
           if(!realmCombat)board.close();
@@ -338,13 +342,21 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
         if(party&&mode&&data.data.kind==='cooldown'&&data.data.actor==='player'){
           cooldowns.set(keyForMove(data.data.skillId),age+data.data.remaining);
         }
-        if(party&&mode&&data.data.kind==='cast'){
+        if(party&&mode&&data.data.kind==='cast'&&data.data.actor==='player'){
+          pendingCastUntil=0;
           const move=party.player.find(m=>m.id===data.data.skillId);
           if(move){
             const key=keyForMove(move.id);
-            cooldowns.set(key,age+move.cooldown);active={key,time:age};
+            const duration=Number.isFinite(data.data.duration)&&data.data.duration>0
+              ?data.data.duration:(sourceMoves[key].seconds||1.5);
+            cooldowns.set(key,age+move.cooldown);
+            active={key,time:age,duration};
+            nextAutoPoll=Math.max(nextAutoPoll,age+duration+skillCastGap);
           }
-
+        }
+        if(party&&mode&&data.data.kind==='denied'&&data.data.actor==='player'){
+          pendingCastUntil=0;
+          nextAutoPoll=Math.max(nextAutoPoll,age+.12);
         }
         if(['hit','statusTick'].includes(data.data.kind)){
           const hit=data.data;
@@ -366,7 +378,10 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   function cast(key,time){
     if(mode!=='skills'&&!party?.player.some(m=>m.id===sourceMoves[key]?.id))return;
     if(party){
-      if(!victory&&age>=(cooldowns.get(key)||0))input('cast',key);
+      if(!victory&&age>=(cooldowns.get(key)||0)&&age>=pendingCastUntil){
+        pendingCastUntil=age+.3;
+        input('cast',key);
+      }
       return;
     }
     // Reset the workbench fixture between automatic trials and when swapping the enemy model.
@@ -399,7 +414,9 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
   function tick(now){
     if(last!==null&&!document.hidden)age+=Math.min(.1,(now-last)/1000)*battleSpeed;
     last=document.hidden?null:now;
-    if(party&&!victory&&(mode!=='thunderGlen'||realmCombat)&&age>=nextAutoPoll&&(!active||age>=active.time+sourceMoves[active.key].seconds)){
+    const activeDuration=active?(party?(active.duration??sourceMoves[active.key].seconds):sourceMoves[active.key].previewSeconds):0;
+    if(party&&!victory&&(mode!=='thunderGlen'||realmCombat)&&age>=nextAutoPoll&&age>=pendingCastUntil&&
+      (!active||age>=active.time+activeDuration+skillCastGap)){
       const key=plan.slots.find(k=>k&&age>=(cooldowns.get(k)||0));
       if(key)cast(key,age);
       nextAutoPoll=age+.15;
@@ -411,7 +428,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
       cast(key,time);
     }
     if(age>=feedbackUntil)feedback.hidden=true;
-    const casting=active&&age<active.time+(party?sourceMoves[active.key].seconds:sourceMoves[active.key].previewSeconds) ? active.key:null;
+    const casting=active&&age<active.time+activeDuration?active.key:null;
     const text=casting?sourceMoves[casting].name:'';
     if(label.textContent!==text)label.textContent=text;label.hidden=!!party||!text;
     plan.slots.forEach((key,i)=>{
@@ -480,7 +497,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
       const slots=[];party.player.forEach((m,i)=>{slots[m.slot??i]=keyForMove(m.id);});
       plan={slots,casts:[]};
     }else plan=single?{slots:[skillKey],casts:[[.6,skillKey]],period:single.previewSeconds+2}:sourceEncounters.skills;
-    age=0;castIndex=0;active=null;victory=false;cooldowns.clear();nextAutoPoll=.25;feedbackUntil=0;feedback.hidden=true;defeated=false;previewAutomatic=true;readyAt=0;
+    age=0;castIndex=0;active=null;victory=false;cooldowns.clear();nextAutoPoll=.25;pendingCastUntil=0;feedbackUntil=0;feedback.hidden=true;defeated=false;previewAutomatic=true;readyAt=0;
     setSpeed(1);speedButton.hidden=!party;
     trainingEvents.clear();trainingReport.hidden=true;escortStatus.hidden=true;
     realmReceipt.hidden=true;

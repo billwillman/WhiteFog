@@ -78,7 +78,8 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         asset.ready=true;
         onTextureReady?.();
       };
-      image.src=(cavern&&window.cavernRuinsArt.images[name])||((road||cavern)&&window.escortRoadArt.images[name])||'battle-art/scenes/'+name;
+      const towerKey=towerTexture&&name.startsWith('tower/')?name.slice(6):name;
+      image.src=(towerTexture&&window.towerArenasArt?.images?.[towerKey])||(cavern&&window.cavernRuinsArt.images[name])||((road||cavern)&&window.escortRoadArt.images[name])||'battle-art/scenes/'+name;
     }
     return asset;
   }

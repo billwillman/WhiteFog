@@ -238,6 +238,17 @@ try {
     const entry=rigFiles.get(model);if(!entry)throw Error('未配置角色模型 '+model);
     rigs.set(model,await loadActor(entry.binding));
   }
+  const castDurations=new Map();
+  const moves=packages.map(p=>{
+    const rig=rigs.get(p.opponent?p.enemyModel:'player');
+    const entryGraph=p.graphs.find(g=>g.key===p.entry);
+    const animations=entryGraph.nodes.filter(n=>n.op==='Animation');
+    const previewSeconds=Math.max(0,...animations.map(n=>n.at+(rig?.clips.get(n.motionAsset||n.motion)?.duration??0)));
+    const maxActionAt=Math.max(0,...entryGraph.nodes.filter(n=>n.op!=='Animation').map(n=>(n.at||0)+(n.open||0)+(n.window||0)));
+    const castSeconds=Number((previewSeconds>0?Math.max(1.35,Math.min(previewSeconds,Math.max(1.5,maxActionAt+.65))):1.5).toFixed(2));
+    castDurations.set(p.id,castSeconds);
+    return {id:p.id,name:p.name,opponent:p.opponent,enemyModel:p.enemyModel,previewSeconds,castSeconds};
+  });
   let companionRig;
   if(training.ally && Object.hasOwn(trainingRules.companions,training.ally)){
     const binding='pet-'+training.ally;
@@ -606,8 +617,9 @@ try {
     }
     if(name==='flash')data.duration=e.duration;
     if(name==='cast'&&formal){
-      source.castTip.textContent=pkg.name;source.tipUntil=t+(e.duration??1.5);
-      data.duration=e.duration;
+      const castDuration=e.duration??castDurations.get(pkg.id)??1.5;
+      source.castTip.textContent=pkg.name;source.tipUntil=t+castDuration;
+      data.duration=castDuration;
       const [x,y]=project(point(source,source.hurtCenter[1]));
       data.hudPoint=[100*x/overlay.width,100*y/overlay.height];
     }
@@ -1044,6 +1056,7 @@ try {
     finish('enemy');
   }
   let cueUntil=0,defenses,recoverAt=0,gustDone=false,practiceHit=false,practiceImpactAt=null;
+  let heroCastUntil=0;
   function trainingLog(key,text,amount){
     send({kind:'training',key,text,amount,time});
     if(!embedded){trainingCue.textContent=text;trainingCue.hidden=false;cueUntil=time+1.25;}
@@ -1260,13 +1273,13 @@ try {
     if(convoy&&roadPhase!=='fighting'||idleFlight&&flightPhase!=='fighting')return;
     const target=enemies.find(actor=>actor.stats.chp>0);
     if(!target)return;
-    if(time>=nextPatrolCast&&time>=recoverAt){
+    if(time>=nextPatrolCast&&time>=recoverAt&&time>=heroCastUntil){
       for(let i=0;i<party.player.length;i++){
         const slot=(patrolSlot+i)%party.player.length,move=party.player[slot];
         if(cooldowns.remaining(hero,move.id,time))continue;
         release(move.id);
         patrolSlot=(slot+1)%party.player.length;
-        nextPatrolCast=time+1.15;
+        nextPatrolCast=Math.max(time+1.35,heroCastUntil+.25);
         break;
       }
     }
@@ -1367,7 +1380,7 @@ try {
     const newRound=next===0;
     if(newRound){
       round++;
-      recoverAt=0;bodyCharged=false;
+      recoverAt=0;heroCastUntil=0;bodyCharged=false;
       resetDefenses();
     }
     resetAllies(newRound?hero.maxHp:hero.stats.chp,ally?(newRound?ally.maxHp:ally.stats.chp):0);
@@ -1455,6 +1468,7 @@ try {
     actor.stats=Object.fromEntries((template?.attributes||[]).map(a=>[a.uid,a.value]));
   }
   function resetAllies(heroHp,allyHp){
+    heroCastUntil=0;
     resetUnit(hero);
     if(formal||!Number.isFinite(hero.stats.chp))Object.assign(hero.stats,{atk:training.attack,def:hero.stats.def??5,hp:training.hp,chp:heroHp});
     hero.motion=null;hero.tipUntil=0;hero.flashUntil=0;hero.guardDamage=guardDamage;
@@ -1490,6 +1504,7 @@ try {
     for(const runtime of runtimes.values())runtime.advance(time);
   }
   function reset(){
+    heroCastUntil=0;
     cooldowns=LocalSkillRuntime.createCooldowns(window.localBattleCooldowns);
     openingCast=null;ended=false;round=1;nextWaveAt=null;nextDamageLabel.clear();time=0;scrollZ=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
     heroRunDist=0;qinggongDusts=[];
@@ -1543,11 +1558,22 @@ try {
   }
   function release(id,opponent=null){
     const p=packages.find(p=>p.id===Number(id));
-    if(convoy&&roadPhase!=='fighting'||idleFlight&&flightPhase!=='fighting'||inRealm&&realm.status.phase!=='combat')return;
-    if(!p||ended||(!opponent&&time<recoverAt)||(formal&&!enemies.some(actor=>actor.stats.chp>0)))return;
+    const formalHero=formal&&!opponent;
+    if(formalHero&&time<heroCastUntil){
+      send({kind:'denied',actor:hero.id,skillId:p?.id??Number(id),text:'正在施法中'});
+      return;
+    }
+    if(convoy&&roadPhase!=='fighting'||idleFlight&&flightPhase!=='fighting'||inRealm&&realm.status.phase!=='combat'||
+      !p||ended||(!opponent&&time<recoverAt)||(formal&&!enemies.some(actor=>actor.stats.chp>0))){
+      if(formalHero)send({kind:'denied',actor:hero.id,skillId:p?.id??Number(id),text:'当前无法施放'});
+      return;
+    }
     const move=party&&(opponent?opponent.spec.enemy:party.player).find(slot=>slot.id===p.id);
     const caster=p.opponent?(opponent??enemy):hero;
-    if((party&&(!begun||!move||p.opponent!==!!opponent))||cooldowns.remaining(caster,p.id,time)>0)return;
+    if((party&&(!begun||!move||p.opponent!==!!opponent))||cooldowns.remaining(caster,p.id,time)>0){
+      if(formalHero)send({kind:'denied',actor:hero.id,skillId:p.id,text:'当前无法施放'});
+      return;
+    }
     preloadPackageFx(p);
     select(p);
     const rt=runtimes.get(p.id);
@@ -1566,6 +1592,7 @@ try {
       ?1+.12*Math.floor(realm.status.threat/20):1;
     const c=rt.cast(caster,target,graphLevels.get(p.id)??level,p.opponent?[]:targets.slice(1),(move?.power??1)*realmPower);
     if(c){
+      if(formal&&caster===hero)heroCastUntil=time+(castDurations.get(p.id)??1.5);
       casts.set(caster.id+':'+p.id,c);
       const rate=inRealm&&!opponent?(realm.relics.windBoots?.80:1)*(realm.debuffs.has('paralysis')?1.2:1):1;
       const remaining=cooldowns.start(caster,p.id,time,move?.cooldown,rate);
@@ -1580,7 +1607,7 @@ try {
           record(p,{kind:'hit',node:'雷殛剑匣',target:victim.id,time,elapsed:0,loss,relic:true},hero);
         }
       }
-    }else send({kind:'denied',skillId:p.id,text:'当前无法施放'});
+    }else send({kind:'denied',actor:caster.id,skillId:p.id,text:'当前无法施放'});
   }
   function play(id,clear){
     const p=packages.find(p=>p.id===Number(id));if(!p)throw Error('技能未装载 '+id);
@@ -1671,12 +1698,6 @@ try {
     resumePatrol();
   }else if(standby){select(packages.find(p=>p.id===Number(single)));reset();draw();}
   else await preview(single,true);
-  const moves=packages.map(p=>{
-    const rig=rigs.get(p.opponent?p.enemyModel:'player');
-    const animations=p.graphs.find(g=>g.key===p.entry).nodes.filter(n=>n.op==='Animation');
-    const previewSeconds=Math.max(0,...animations.map(n=>n.at+(rig.clips.get(n.motionAsset||n.motion)?.duration??0)));
-    return {id:p.id,name:p.name,opponent:p.opponent,enemyModel:p.enemyModel,previewSeconds};
-  });
   send({kind:'ready',moves});
 }catch(err){failed(err);}
 })();
