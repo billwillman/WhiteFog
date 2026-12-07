@@ -511,6 +511,7 @@ namespace SoftKitty
                 Row(ProjectileField.OrbitSpeedVariable, shot => shot.orbitSpeedVariableUid = DrawOrbitSpeedVariableField(contextGraph, shot.orbitSpeedVariableUid, "可选选择本技能声明的数值型动态变量（DynamicVariables）。施放时若外部通过 SetDynamicValue 传入或技能配置了默认值，本次发射优先使用该变量作为公转角速度（度/秒）。"));
                 Row(ProjectileField.OrbitStartAngle, shot => shot.orbitStartAngle = SkillFieldHelp.FloatField("初始相位角（度）", shot.orbitStartAngle, "0° 对应出手时施法者正前方，90° 为右侧。制作 3 枚均匀分布的护身球可共用同一配置并在 3 个节点分别复写 0、120、240。"));
                 Row(ProjectileField.FlightSeconds, shot => shot.flightSeconds = Mathf.Max(.001f, SkillFieldHelp.FloatField("公转时长（秒）", shot.flightSeconds, "从这一发出手开始绕身公转的持续秒数。")));
+                ProjectilePathPreview.DrawOrbit(active);
             }
             else
             {
@@ -535,10 +536,9 @@ namespace SoftKitty
                         using (new SkillFieldHelp.Row("路径点", "进度按全程百分比填写。偏移单位为米，沿起点看向瞄准点，X 向右、Y 向上、Z 向前。起点与终点的偏移为零。下图按当前生效的配置，在相距 8 米的起点和目标之间绘制飞行曲线。"))
                             EditorGUILayout.LabelField("路径点", EditorStyles.boldLabel);
                         Row(ProjectileField.PathPoints, DrawPathPoints);
-                        if (active.trajectory == SkillProjectile.TrajectoryType.Waypoints)
-                            ProjectilePathPreview.Draw(active);
                     }
                 }
+                ProjectilePathPreview.Draw(active);
                 if (launchToTarget)
                     DrawTrajectoryValue("飞行进度", "从发射点按位移取点", "位移 = (初速度 + 加速度 × 已飞秒数) × 已飞秒数，沿当前起点到目标的方向取点。");
                 else
