@@ -3296,7 +3296,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 0cd35bb1e932bed30e81df43d29a67f0
+        sourceHash: 977e47dad7205be2df55d449f5af578a
         tracks:
         - sourceUid: Node1
           statePath: Base Layer.chr_male_001@jian_xuantie_24100

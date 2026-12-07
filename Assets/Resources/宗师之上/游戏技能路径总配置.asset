@@ -183,6 +183,250 @@ MonoBehaviour:
     opponent: 1
     file: enemy-BoarKingBoss.js
     binding: battleBoarKingBoss
+  - model: {fileID: 1983572300914911065, guid: 9afc8e4c768ad8d4e941607d25155927, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: 7a44eab2fd229c045915b69d8e435c75, type: 2}
+    - {fileID: 7400000, guid: 6301c5a326065a24692a9cceb3d90306, type: 2}
+    - {fileID: 7400000, guid: 25f29c2c811bfd940ba671f162869666, type: 2}
+    opponent: 1
+    file: enemy-XianDubiMuxia.js
+    binding: battleXianDubiMuxia
+  - model: {fileID: 8875061498423521922, guid: b811d7960790aa344bbdff78c7dfd9c0, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    animations:
+    - {fileID: 7400000, guid: ae495ff493eb82a4eb6779467c3ac7a6, type: 2}
+    - {fileID: 7400000, guid: 65dca03baad573b439e9f43d89af7bb9, type: 2}
+    - {fileID: 7400000, guid: 272bba76b12ae89429cc723f76ffbce8, type: 2}
+    opponent: 1
+    file: enemy-HighJinlianYutu.js
+    binding: battleHighJinlianYutu
+  - model: {fileID: 4208074360057997818, guid: f20690c5922c08c4c8b76ddcbaaddde9, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: 0a5ceac546b5481499f7bbe59d7f8fc9, type: 2}
+    - {fileID: 7400000, guid: b1d2e87300b59f0409a07f63153af49c, type: 2}
+    - {fileID: 7400000, guid: 461baf196ee4e984b993d3af6a1a9dd3, type: 2}
+    - {fileID: 7400000, guid: 2ae71f1f39145bc46a315c5085448d7a, type: 2}
+    opponent: 1
+    file: enemy-Coyote.js
+    binding: battleCoyote
+  - model: {fileID: 1481708348131025089, guid: 824d6e40dd6306f4390321b36c48757d, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: 0a5ceac546b5481499f7bbe59d7f8fc9, type: 2}
+    - {fileID: 7400000, guid: b1d2e87300b59f0409a07f63153af49c, type: 2}
+    - {fileID: 7400000, guid: 461baf196ee4e984b993d3af6a1a9dd3, type: 2}
+    - {fileID: 7400000, guid: 2ae71f1f39145bc46a315c5085448d7a, type: 2}
+    opponent: 1
+    file: enemy-CoyoteElite.js
+    binding: battleCoyoteElite
+  - model: {fileID: 1735101519780424862, guid: fcfa814c873d35543ac3124156d41cc8, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: c19ea2b14a66d1149881d701f647d6d2, type: 2}
+    - {fileID: 7400000, guid: 5985918eee40fd243907ec814f83e0b3, type: 2}
+    - {fileID: 7400000, guid: 063099ebb62e4184f832ddd0d6cb41e4, type: 2}
+    - {fileID: 7400000, guid: eae8b1f8c98ecad4ab021e6b01c5f560, type: 2}
+    opponent: 1
+    file: enemy-WildBoar.js
+    binding: battleWildBoar
+  - model: {fileID: 6688944072344823484, guid: 49040d8644e58374f9fdd2ecd95df897, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: c19ea2b14a66d1149881d701f647d6d2, type: 2}
+    - {fileID: 7400000, guid: 5985918eee40fd243907ec814f83e0b3, type: 2}
+    - {fileID: 7400000, guid: 063099ebb62e4184f832ddd0d6cb41e4, type: 2}
+    - {fileID: 7400000, guid: eae8b1f8c98ecad4ab021e6b01c5f560, type: 2}
+    opponent: 1
+    file: enemy-BoarShaman.js
+    binding: battleBoarShaman
+  - model: {fileID: 6251247767253436945, guid: fe642170703a98d4482afe20891fc080, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bone010
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: d6378058d9de3e24c8fa9b313f66ec58, type: 2}
+    - {fileID: 7400000, guid: 2ffaae2ded085dd439a8e282161c89ac, type: 2}
+    - {fileID: 7400000, guid: f6e183ccb21cab746a157f9c3344273b, type: 2}
+    opponent: 1
+    file: enemy-Snake.js
+    binding: battleSnake
+  - model: {fileID: 3431113774550595932, guid: d9a7a1770c6ef3f4293a8a1432800bbe, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: d775b1b75524cd94381caebb49c92308, type: 2}
+    - {fileID: 7400000, guid: 9bf2da1f7d53f5749be98aa124855132, type: 2}
+    - {fileID: 7400000, guid: 916a0e4315da8d748b2786b6c76ff747, type: 2}
+    opponent: 1
+    file: enemy-SeaTurtle.js
+    binding: battleSeaTurtle
+  - model: {fileID: 4486738769406469177, guid: 5d3cefaae10a01548b85ea40700a1b51, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: d775b1b75524cd94381caebb49c92308, type: 2}
+    - {fileID: 7400000, guid: 9bf2da1f7d53f5749be98aa124855132, type: 2}
+    - {fileID: 7400000, guid: 916a0e4315da8d748b2786b6c76ff747, type: 2}
+    opponent: 1
+    file: enemy-SpiritTurtle.js
+    binding: battleSpiritTurtle
+  - model: {fileID: 858210336226160356, guid: d89f1fc55017b044a916120cbd99ea21, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bone010
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: cdfeadc7a8a0f2b429695e94bb3002fc, type: 2}
+    - {fileID: 7400000, guid: bb7488412c70d814ea48bf6b6d6e5a74, type: 2}
+    - {fileID: 7400000, guid: 7cf191a0a18412041be6a70af4717e0f, type: 2}
+    opponent: 1
+    file: enemy-Frog.js
+    binding: battleFrog
+  - model: {fileID: 2544769331846541589, guid: 143d9d32fa494994495054f8ac2db2d1, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bone010
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: cdfeadc7a8a0f2b429695e94bb3002fc, type: 2}
+    - {fileID: 7400000, guid: bb7488412c70d814ea48bf6b6d6e5a74, type: 2}
+    - {fileID: 7400000, guid: 7cf191a0a18412041be6a70af4717e0f, type: 2}
+    opponent: 1
+    file: enemy-Toad.js
+    binding: battleToad
+  - model: {fileID: 553650951638881351, guid: fcef204a182b1a94e9f766b71d6438cd, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bone010
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: c40645979cde7e640b45ccd30656dc15, type: 2}
+    - {fileID: 7400000, guid: f05554163eec1914c842f6beaba210d2, type: 2}
+    - {fileID: 7400000, guid: bbfaa5f63dd81e04f9d443d5f217781f, type: 2}
+    opponent: 1
+    file: enemy-Bat.js
+    binding: battleBat
+  - model: {fileID: 7203296961682865019, guid: fc6e5f165b99b194cabd3e5f8c6579f2, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bone010
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: 8958e4150e077bd45b4efe2d0ffc31b5, type: 2}
+    - {fileID: 7400000, guid: 5520680a2cee862449ec710e7d985738, type: 2}
+    - {fileID: 7400000, guid: add2c85e84630774e9a048abf408087b, type: 2}
+    opponent: 1
+    file: enemy-Monkey.js
+    binding: battleMonkey
+  - model: {fileID: 1810113870820378048, guid: d7ed15345352dd0479a1136550d78731, type: 3}
+    mount: {fileID: 0}
+    weapon: {fileID: 0}
+    weaponBones: []
+    anchors:
+    - root
+    - vfx_p_hit
+    - Bip001 L Hand
+    - Bip001 Pelvis
+    - vfx_p_top
+    animations:
+    - {fileID: 7400000, guid: 22224ac476c03724991d4ce58bf2aab7, type: 2}
+    - {fileID: 7400000, guid: 08a320fa5fde655459304d273b3cb4a6, type: 2}
+    - {fileID: 7400000, guid: 174e6d896aeed9642a0c7cb403d3f037, type: 2}
+    opponent: 1
+    file: enemy-ScorpionMinion.js
+    binding: battleScorpionMinion
   sceneActorGlb: {fileID: 4900000, guid: e6a273f1a6a646ff8e0c775dbe083940, type: 3}
   sceneActorBinding: localFlyingTarget
   bakeDiffuseShader: {fileID: 4800000, guid: 562f687e4a376ca41b5b9125b686bc86, type: 3}

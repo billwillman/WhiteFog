@@ -283,53 +283,109 @@ namespace SoftKitty
         [MenuItem("Tools/技能工作台/批量烘焙全部技能挂点")]
         public static void BakeAllProjectSkills()
         {
-            SkillAnimationClipField.SyncAllBindings(saveImmediately: true);
-            var ids = GameSkillPaths.FindSkills("t:GraphObject")
-                .Union(AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets/Resources" }));
-            int scanned = 0, saved = 0, baked = 0, skipped = 0, failed = 0;
-            foreach (var path in ids.Select(AssetDatabase.GUIDToAssetPath).OrderBy(p => p, StringComparer.Ordinal))
+            int scanned = 0, saved = 0, baked = 0, skipped = 0, failed = 0, total = 0;
+            bool cancelled = false;
+            var failedSamples = new List<string>();
+            try
             {
-                var skill = AssetDatabase.LoadAssetAtPath<GraphObject>(path);
-                if (!SkillPassiveField.IsActiveSkill(skill) || skill.RootSet == null) continue;
-                scanned++;
-                bool changed = false;
-                foreach (var node in skill.RootSet.Actions.Where(UsesSocket))
+                if (!Application.isBatchMode && EditorUtility.DisplayCancelableProgressBar("批量烘焙全部技能挂点", "正在同步动画与 Prefab 引用…", 0f))
                 {
-                    string bone = BakeBone(node);
-                    var actor = MotionEntity(skill, node);
-                    string label = $"{skill.name} {node.Uid} {node.ClassName} bone={bone ?? "<unbound>"} actor={actor}";
-                    try
+                    cancelled = true;
+                }
+                else
+                {
+                    SkillAnimationClipField.SyncAllBindings(saveImmediately: false);
+                    SkillPrefabField.SyncAllBindings(saveImmediately: false);
+                    var paths = GameSkillPaths.FindSkills("t:GraphObject")
+                        .Union(AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets/Resources" }))
+                        .Select(AssetDatabase.GUIDToAssetPath)
+                        .Where(p => !string.IsNullOrEmpty(p))
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(p => p, StringComparer.Ordinal)
+                        .ToArray();
+                    total = paths.Length;
+
+                    for (int i = 0; i < paths.Length; i++)
                     {
-                        RefreshSocket(skill, node, force: true);
-                        changed = true;
-                        baked++;
-                        Debug.Log($"SOCKET_BATCH BAKED {label} tracks={node.socketBake.tracks.Length}", skill);
-                    }
-                    catch (Exception e)
-                    {
-                        // A root launch or a contact recipient can fire without its own skill animation.
-                        if (e is InvalidOperationException && LaunchWithoutMotion(skill, node))
+                        string path = paths[i];
+                        if (!Application.isBatchMode && EditorUtility.DisplayCancelableProgressBar(
+                            "批量烘焙全部技能挂点",
+                            $"正在烘焙 ({i + 1}/{paths.Length})：{System.IO.Path.GetFileNameWithoutExtension(path)}",
+                            (float)(i + 1) / Mathf.Max(1, paths.Length)))
                         {
-                            if (node.socketBake?.enabled == true) { node.socketBake.enabled = false; changed = true; }
-                            skipped++;
-                            Debug.Log($"SOCKET_BATCH SKIP {label} · 发射对象没有技能动画。{e.Message}", skill);
+                            cancelled = true;
+                            break;
                         }
-                        else
+
+                        var skill = AssetDatabase.LoadAssetAtPath<GraphObject>(path);
+                        if (!SkillPassiveField.IsActiveSkill(skill) || skill.RootSet == null) continue;
+                        scanned++;
+                        bool changed = false;
+                        foreach (var node in skill.RootSet.Actions.Where(UsesSocket))
                         {
-                            failed++;
-                            Debug.LogError($"SOCKET_BATCH FAIL {label} · {e}", skill);
+                            string bone = BakeBone(node);
+                            var actor = MotionEntity(skill, node);
+                            string label = $"{skill.name} {node.Uid} {node.ClassName} bone={bone ?? "<unbound>"} actor={actor}";
+                            try
+                            {
+                                RefreshSocket(skill, node, force: true);
+                                changed = true;
+                                baked++;
+                                Debug.Log($"SOCKET_BATCH BAKED {label} tracks={node.socketBake.tracks.Length}", skill);
+                            }
+                            catch (Exception e)
+                            {
+                                // A root launch or a contact recipient can fire without its own skill animation.
+                                if (e is InvalidOperationException && LaunchWithoutMotion(skill, node))
+                                {
+                                    if (node.socketBake?.enabled == true) { node.socketBake.enabled = false; changed = true; }
+                                    skipped++;
+                                    Debug.Log($"SOCKET_BATCH SKIP {label} · 发射对象没有技能动画。{e.Message}", skill);
+                                }
+                                else
+                                {
+                                    failed++;
+                                    if (failedSamples.Count < 8) failedSamples.Add($"{skill.name} · {node.Uid}：{e.Message}");
+                                    Debug.LogError($"SOCKET_BATCH FAIL {label} · {e}", skill);
+                                }
+                            }
                         }
+                        if (!changed) continue;
+                        skill.InvalidateCompiledGraph();
+                        EditorUtility.SetDirty(skill);
+                        saved++;
+                        Debug.Log($"SOCKET_BATCH SAVE {path}", skill);
                     }
                 }
-                if (!changed) continue;
-                skill.InvalidateCompiledGraph();
-                EditorUtility.SetDirty(skill);
-                saved++;
-                Debug.Log($"SOCKET_BATCH SAVE {path}", skill);
             }
-            AssetDatabase.SaveAssets();
-            Debug.Log($"SOCKET_BATCH scanned={scanned} saved={saved} baked={baked} skipped={skipped} failed={failed}");
-            if (failed != 0) throw new InvalidOperationException($"有 {failed} 个挂点烘焙失败，详见 Console。");
+            finally
+            {
+                if (!Application.isBatchMode) EditorUtility.ClearProgressBar();
+            }
+
+            if (saved > 0) AssetDatabase.SaveAssets();
+            Debug.Log($"SOCKET_BATCH cancelled={cancelled} scanned={scanned}/{total} saved={saved} baked={baked} skipped={skipped} failed={failed}");
+            if (!Application.isBatchMode)
+            {
+                string header = cancelled
+                    ? $"已手动取消（已扫描 {scanned}/{total} 个主动技能）：\n"
+                    : $"已完成全部技能挂点重新烘焙（共扫描 {scanned} 个主动技能）：\n";
+                string summary = header +
+                                 $"• 保存技能数：{saved}\n" +
+                                 $"• 重烘挂点节点：{baked}\n" +
+                                 $"• 无动画跳过：{skipped}\n" +
+                                 $"• 失败节点：{failed}";
+                if (failedSamples.Count > 0)
+                {
+                    summary += "\n\n失败示例（完整列表见 Console）：\n" + string.Join("\n", failedSamples);
+                    if (failed > failedSamples.Count) summary += $"\n……其余 {failed - failedSamples.Count} 项详见 Console。";
+                }
+                EditorUtility.DisplayDialog("批量烘焙全部技能挂点", summary, "确定");
+            }
+            else if (failed != 0)
+            {
+                throw new InvalidOperationException($"有 {failed} 个挂点烘焙失败，详见 Console。");
+            }
         }
 
         private sealed class BakeSource
@@ -418,24 +474,105 @@ namespace SoftKitty
 
         private static int ReleaseCount(Action n) => SkillProjectile.IsImpactLaunch(n) ? 1 : FormulaImpactAction.SegmentCount(n);
 
+        private static bool IsSocketGeometryOrMotionFile(string assetPath)
+        {
+            string ext = System.IO.Path.GetExtension(assetPath);
+            if (string.IsNullOrEmpty(ext)) return false;
+            return ext.Equals(".prefab", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".fbx", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".anim", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".controller", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".overridecontroller", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".avatar", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsTextYamlAsset(string filePath)
+        {
+            string ext = System.IO.Path.GetExtension(filePath);
+            if (string.IsNullOrEmpty(ext)) return false;
+            return ext.Equals(".meta", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".prefab", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".anim", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".controller", StringComparison.OrdinalIgnoreCase)
+                || ext.Equals(".overridecontroller", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static byte[] ReadNormalizedBytes(string fullPath)
+        {
+            byte[] raw = System.IO.File.ReadAllBytes(fullPath);
+            if (!IsTextYamlAsset(fullPath) || raw.Length == 0) return raw;
+            // Normalize CRLF -> LF so Windows and macOS Git checkouts yield identical hashes.
+            int crCount = 0;
+            for (int i = 0; i < raw.Length - 1; i++)
+                if (raw[i] == (byte)'\r' && raw[i + 1] == (byte)'\n') crCount++;
+            if (crCount == 0) return raw;
+            var normalized = new byte[raw.Length - crCount];
+            int dst = 0;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                if (raw[i] == (byte)'\r' && i + 1 < raw.Length && raw[i + 1] == (byte)'\n') continue;
+                normalized[dst++] = raw[i];
+            }
+            return normalized;
+        }
+
+        private static readonly Dictionary<string, (long mainTicks, long metaTicks, string hash)> singleFileHashCache =
+            new Dictionary<string, (long, long, string)>(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly Dictionary<string, (double expiresAt, string[] deps)> dependencyPathCache =
+            new Dictionary<string, (double, string[])>(StringComparer.OrdinalIgnoreCase);
+
+        private static string SingleFileContentHash(string assetPath)
+        {
+            string fullPath = System.IO.Path.GetFullPath(assetPath);
+            if (!System.IO.File.Exists(fullPath)) return "missing";
+            long mainTicks = System.IO.File.GetLastWriteTimeUtc(fullPath).Ticks;
+            string metaPath = fullPath + ".meta";
+            long metaTicks = System.IO.File.Exists(metaPath) ? System.IO.File.GetLastWriteTimeUtc(metaPath).Ticks : 0L;
+            if (singleFileHashCache.TryGetValue(assetPath, out var cached) && cached.mainTicks == mainTicks && cached.metaTicks == metaTicks)
+                return cached.hash;
+
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            byte[] mainBytes = ReadNormalizedBytes(fullPath);
+            sha.TransformBlock(mainBytes, 0, mainBytes.Length, null, 0);
+            if (metaTicks != 0L)
+            {
+                byte[] metaBytes = ReadNormalizedBytes(metaPath);
+                sha.TransformBlock(metaBytes, 0, metaBytes.Length, null, 0);
+            }
+            sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            string hash = BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
+            singleFileHashCache[assetPath] = (mainTicks, metaTicks, hash);
+            return hash;
+        }
+
+        private static string[] GetGeometryOrMotionDependencies(string assetPath)
+        {
+            double now = EditorApplication.timeSinceStartup;
+            if (dependencyPathCache.TryGetValue(assetPath, out var cached) && now < cached.expiresAt)
+                return cached.deps;
+            var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { assetPath.Replace('\\', '/') };
+            foreach (var dep in AssetDatabase.GetDependencies(assetPath, recursive: true))
+            {
+                if (!string.IsNullOrEmpty(dep) && IsSocketGeometryOrMotionFile(dep))
+                    files.Add(dep.Replace('\\', '/'));
+            }
+            var sorted = files.OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToArray();
+            dependencyPathCache[assetPath] = (now + 5.0, sorted);
+            return sorted;
+        }
+
         private static string FileContentHash(string assetPath)
         {
             if (string.IsNullOrEmpty(assetPath)) return "-";
-            string fullPath = System.IO.Path.GetFullPath(assetPath);
-            if (!System.IO.File.Exists(fullPath)) return "missing";
+            var files = GetGeometryOrMotionDependencies(assetPath);
             using var sha = System.Security.Cryptography.SHA256.Create();
-            byte[] mainBytes = System.IO.File.ReadAllBytes(fullPath);
-            sha.TransformBlock(mainBytes, 0, mainBytes.Length, null, 0);
-            string metaPath = fullPath + ".meta";
-            if (System.IO.File.Exists(metaPath))
+            foreach (var file in files)
             {
-                byte[] metaBytes = System.IO.File.ReadAllBytes(metaPath);
-                sha.TransformFinalBlock(metaBytes, 0, metaBytes.Length);
+                byte[] entry = System.Text.Encoding.UTF8.GetBytes(file + ":" + SingleFileContentHash(file) + "\n");
+                sha.TransformBlock(entry, 0, entry.Length, null, 0);
             }
-            else
-            {
-                sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
-            }
+            sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
             return BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
         }
 
@@ -453,7 +590,7 @@ namespace SoftKitty
             if (!rig) throw new InvalidOperationException("请选择带 Animator 和所用挂点的角色 Prefab。");
             var bone = BakeBone(node);
             if (bone == null) throw new InvalidOperationException("请先选择有效挂点或命中盒。");
-            var stamps = new List<string> { "v3", AssetStamp(rig), bone, node.WaitTime.ToString("R", CultureInfo.InvariantCulture),
+            var stamps = new List<string> { "v4", AssetStamp(rig), bone, node.WaitTime.ToString("R", CultureInfo.InvariantCulture),
                 ReleaseCount(node).ToString(), node.Interval.ToString("R", CultureInfo.InvariantCulture), BakeRate(node).ToString() };
             if (IsBox(node))
             {

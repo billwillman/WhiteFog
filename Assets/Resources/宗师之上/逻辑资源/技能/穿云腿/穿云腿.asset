@@ -5953,7 +5953,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: ed33df636e26410a313120cb2afd46f7
+        sourceHash: bd459d4766aa9d2027fbb8aebaca902d
         tracks:
         - sourceUid: Node1
           statePath: 
