@@ -356,7 +356,6 @@ namespace SoftKitty
                             if (key == "hit.share") return "当前段系数";
                             if (key == SkillDynamicVariables.CastTargetCountKey) return "本次施法选中人数";
                             if (key == SkillDynamicVariables.CastTargetDistanceKey) return "本次施法主目标距离";
-                            if (key == SkillDynamicVariables.ExternalTargetCountKey) return "外部传入候选总人数";
                             if (key == SkillDynamicVariables.SelectedTargetCountKey) return "本次选择目标人数";
                             if (key == SkillDynamicVariables.SelectedTargetDistanceKey) return "当前选中目标距离";
                             if (key == SkillDynamicVariables.SelectedNearestDistanceKey) return "本次选出最近距离";

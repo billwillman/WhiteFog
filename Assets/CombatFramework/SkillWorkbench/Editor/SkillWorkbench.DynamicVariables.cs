@@ -436,7 +436,6 @@ namespace SoftKitty
             {
                 list.Add((SkillDynamicVariables.CastTargetCountKey, "本次施法选中人数 (" + SkillDynamicVariables.CastTargetCountKey + ")"));
                 list.Add((SkillDynamicVariables.CastTargetDistanceKey, "本次施法主目标距离（米） (" + SkillDynamicVariables.CastTargetDistanceKey + ")"));
-                list.Add((SkillDynamicVariables.ExternalTargetCountKey, "外部传入候选总人数 (" + SkillDynamicVariables.ExternalTargetCountKey + ")"));
             }
             if (HasUpstreamAction(graph, contextNode, "SelectTarget"))
             {

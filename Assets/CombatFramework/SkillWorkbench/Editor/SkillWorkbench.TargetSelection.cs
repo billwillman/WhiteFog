@@ -777,9 +777,7 @@ namespace SoftKitty
             string relative = graph is HitReactionGraph ? "受击者自身" :
                 graph is PassiveSkillGraph ? "被动持有者" :
                 IsBuffDesignGraph(graph) ? "状态施加者" : "施法者";
-            EditorGUILayout.LabelField("从哪里选", rule.UsesScenePool
-                ? SkillTargetSelection.PoolLabel(rule.EffectivePool, entry, relative)
-                : (entry ? "战斗提供的候选名单" : "本次施法目标名单"));
+            EditorGUILayout.LabelField("从哪里选", SkillTargetSelection.PoolLabel(rule.EffectivePool, entry, relative));
             if (!entry && CenterReferenceSummary(rule, graph) is string centerText)
                 EditorGUILayout.LabelField("选取中心", centerText, EditorStyles.wordWrappedLabel);
             if (!hasRoster && !rule.UsesScenePool)
@@ -861,7 +859,7 @@ namespace SoftKitty
             bool isHitReaction = false, bool afterProjectileContact = true, bool passive = false, string noRosterReason = null, bool buff = false,
             bool showExecutionMode = false, GraphObject contextGraph = null, NodeBase contextNode = null)
         {
-            const string poolHelp = "用基准角色的 friendly / hostile 标签识别敌方与同阵营本方友方（可选含自身或不含自身），或选当前场景全部实体。";
+            const string poolHelp = "用基准角色的 friendly / hostile 标签识别敌方与同阵营本方友方（可选含自身或不含自身），或选全部目标。";
             var activePool = rules.EffectivePool;
             if (isHitReaction || castEntry)
             {
@@ -870,22 +868,14 @@ namespace SoftKitty
                     : buff ? "状态施加者"
                     : noRosterReason != null && !noRosterReason.StartsWith("受击图", StringComparison.Ordinal) ? "施法者"
                     : "受击者自身";
-                if (!rules.UsesScenePool)
+                if (!castEntry && !rules.UsesScenePool)
                 {
-                    if (castEntry)
+                    EditorGUILayout.LabelField("候选范围", "本次施法已锁目标名单");
+                    EditorGUILayout.HelpBox((noRosterReason ?? "受击图没有主动施法目标名单") + "，候选范围需使用阵营范围。", MessageType.Warning);
+                    using (new EditorGUILayout.HorizontalScope())
                     {
-                        EditorGUILayout.LabelField("候选范围", "兼容旧项（自动按外部传入范围 / 当前场景敌方筛选）");
-                        if (GUILayout.Button("切换为标准阵营范围（敌方目标）")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies));
-                    }
-                    else
-                    {
-                        EditorGUILayout.LabelField("候选范围", "本次施法已锁目标名单");
-                        EditorGUILayout.HelpBox((noRosterReason ?? "受击图没有主动施法目标名单") + "，候选范围需使用阵营范围。", MessageType.Warning);
-                        using (new EditorGUILayout.HorizontalScope())
-                        {
-                            if (GUILayout.Button("改用敌方目标")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies));
-                            if (GUILayout.Button("改用本方目标（含自身）")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf));
-                        }
+                        if (GUILayout.Button("改用敌方目标")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies));
+                        if (GUILayout.Button("改用本方目标（含自身）")) change(() => rules.SetPool(SkillTargetSelection.CandidatePool.SceneAlliesIncludeSelf));
                     }
                 }
                 else
@@ -896,10 +886,11 @@ namespace SoftKitty
                         SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAlliesExcludeSelf, castEntry, relative),
                         SkillTargetSelection.PoolLabel(SkillTargetSelection.CandidatePool.SceneAllEntities, castEntry, relative)
                     };
-                    int currentSceneIndex = Mathf.Clamp((int)activePool - 1, 0, sceneOptions.Length - 1);
+                    var effectiveScenePool = rules.UsesScenePool ? activePool : SkillTargetSelection.CandidatePool.SceneEnemies;
+                    int currentSceneIndex = Mathf.Clamp((int)effectiveScenePool - 1, 0, sceneOptions.Length - 1);
                     int pickedSceneIndex = SkillFieldHelp.Popup("候选范围", currentSceneIndex, sceneOptions, poolHelp);
                     var nextPool = (SkillTargetSelection.CandidatePool)(pickedSceneIndex + 1);
-                    if (nextPool != activePool) change(() => rules.SetPool(nextPool));
+                    if (nextPool != effectiveScenePool) change(() => rules.SetPool(nextPool));
                 }
             }
             else

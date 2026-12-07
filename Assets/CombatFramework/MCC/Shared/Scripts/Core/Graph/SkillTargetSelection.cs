@@ -215,14 +215,13 @@ namespace SoftKitty
         public static string PoolLabel(CandidatePool pool, bool castEntry = false, string relativeTo = null)
         {
             string suffix = string.IsNullOrEmpty(relativeTo) ? "" : $"（相对{relativeTo}）";
-            const string scopeNote = "（外部传入范围 / 默认当前场景）";
             return pool switch
             {
-                CandidatePool.SceneEnemies => "敌方目标" + suffix + scopeNote,
-                CandidatePool.SceneAlliesIncludeSelf => "本方目标·含自身" + suffix + scopeNote,
-                CandidatePool.SceneAlliesExcludeSelf => "本方其他友方·不含自身" + suffix + scopeNote,
-                CandidatePool.SceneAllEntities => "全部目标·敌我双方" + scopeNote,
-                _ => castEntry ? "兼容旧项：外部传入/施法名单" : "本次施法已锁目标名单"
+                CandidatePool.SceneEnemies => "敌方目标" + suffix,
+                CandidatePool.SceneAlliesIncludeSelf => "本方目标·含自身" + suffix,
+                CandidatePool.SceneAlliesExcludeSelf => "本方其他友方·不含自身" + suffix,
+                CandidatePool.SceneAllEntities => "全部目标·敌我双方",
+                _ => castEntry ? "敌方目标" + suffix : "本次施法已锁目标名单"
             };
         }
 
