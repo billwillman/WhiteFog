@@ -84,7 +84,7 @@ Material:
     - _MaskTexAngle: 0
     - _MaskU: 0
     - _MaskV: 0
-    - _ParticleControl: 1
+    - _ParticleControl: 0
     - _UVParticleControl: 0
     - _U_Mirror: 0
     - _Uscroll: 0

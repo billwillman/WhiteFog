@@ -98,8 +98,11 @@ public static class LocalBattleActorExport
         var ordered = clips.ToArray();
         if (ordered.Length == 0) throw new InvalidDataException("Missing animations for " + binding);
         var glb = new LocalBattleGlb(root);
+        var particleShader = GameSkillPaths.Current?.particleShader;
         foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
-            if (renderer is MeshRenderer || renderer is SkinnedMeshRenderer) glb.AddRenderer(renderer, weapons);
+            if ((renderer is MeshRenderer || renderer is SkinnedMeshRenderer) &&
+                (particleShader == null || renderer.sharedMaterial?.shader != particleShader))
+                glb.AddRenderer(renderer, weapons);
 
         foreach (var clip in ordered)
             glb.AddAnimation(hero, clip, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(clip)), sampleRate);

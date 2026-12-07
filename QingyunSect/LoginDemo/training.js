@@ -2,24 +2,27 @@ const trainingRules=(()=>{
   const companions={adept:'守关阵修',blade:'巡山剑修',ward:'护阵弟子',healer:'青衣药修',rune:'赤符弟子',
     seer:'观星仙子',bell:'摇铃师妹',rabbit:'灵兔师妹',lantern:'执灯师妹'};
 
-  function roamRegion(id,name,subtitle,atlasPos,art,reward,resident,chest,collect,guard,signature){
+  function roamRegion(id,name,subtitle,atlasPos,art,reward,resident,chest,collect,guard,signature,affinity,customSpots,requiredSpots){
     const [partnerId,partnerName,title,rig]=resident;
-    const [chestTitle,prop,chestReward,chestPrompt,chestDone]=chest;
-    const [collectTitle,collectProp,collectReward,collectPrompt,collectDone]=collect;
-    const [guardTitle,enemyModel,enemyName,hp,atk,guardReward,guardPrompt,guardDone]=guard;
-    const spots=[
-      {id:'chest',kind:'chest',prop,tag:'探',title:chestTitle,pos:[-1.1,7],stepReward:chestReward,
-        prompt:chestPrompt??'开启'+chestTitle,
-        doneText:chestDone??'已开启'+chestTitle+'。'},
-      {id:collectProp==='roamCrystal'?'well':'herb',kind:'collect',prop:collectProp,tag:'采',title:collectTitle,pos:[1.1,15],
-        stepReward:collectReward,prompt:collectPrompt??'采集'+collectTitle,
-        doneText:collectDone??collectTitle+'已完成。'},
-      {id:'guard',kind:'skirmish',tag:'战',title:guardTitle,enemyModel,enemyName,hp,atk,pos:[0,22],stepReward:guardReward,
-        prompt:guardPrompt??'击败'+enemyName,
-        doneText:guardDone??'已击退'+enemyName+'。'}
-    ];
-    return {id,name,subtitle,atlasPos,scenePack:'roam-'+id,sceneMode:'roamWorld',art,reward,spots,
-      partners:[partnerId],npcs:[{id:partnerId,name:partnerName,title,rig,pos:[0,28],requiredSpots:spots.map(spot=>spot.id)}],
+    const spots=customSpots??(()=>{
+      const [chestTitle,prop,chestReward,chestPrompt,chestDone]=chest;
+      const [collectTitle,collectProp,collectReward,collectPrompt,collectDone]=collect;
+      const [guardTitle,enemyModel,enemyName,hp,atk,guardReward,guardPrompt,guardDone]=guard;
+      return [
+        {id:'chest',kind:'chest',prop,tag:'探',title:chestTitle,pos:[-1.1,7],stepReward:chestReward,
+          prompt:chestPrompt??'开启'+chestTitle,
+          doneText:chestDone??'已开启'+chestTitle+'。'},
+        {id:collectProp==='roamCrystal'?'well':'herb',kind:'collect',prop:collectProp,tag:'采',title:collectTitle,pos:[1.1,15],
+          stepReward:collectReward,prompt:collectPrompt??'采集'+collectTitle,
+          doneText:collectDone??collectTitle+'已完成。'},
+        {id:'guard',kind:'skirmish',tag:'战',title:guardTitle,enemyModel,enemyName,hp,atk,pos:[0,22],stepReward:guardReward,
+          prompt:guardPrompt??'击败'+enemyName,
+          doneText:guardDone??'已击退'+enemyName+'。'}
+      ];
+    })();
+    const req=requiredSpots??(affinity?.mode==='trial'?[]:spots.map(spot=>spot.id));
+    return {id,name,subtitle,atlasPos,scenePack:'roam-'+id,sceneMode:'roamWorld',art,reward,spots,affinity,
+      partners:[partnerId],npcs:[{id:partnerId,name:partnerName,title,rig,pos:[0,28],requiredSpots:req}],
       milestones:[{pct:20,reward:{cultivation:25,iron:3}},{pct:40,reward:{cultivation:35,pages:1}},
         {pct:60,reward:{cultivation:45,iron:4}},{pct:80,reward:{starstone:2,pages:1}},
         {pct:100,reward:{cultivation:60,...signature}}]};
@@ -27,37 +30,72 @@ const trainingRules=(()=>{
   const roamRegions={
     lotusPond:roamRegion('lotusPond','青玉莲汀','碧水木桥 · 桃坞药汀',[23,86],'scene-art/herb-farm-iso.jpg',
       {tickets:1,pages:2,cultivation:55},['rabbit','林小满','灵兔师妹','roamJuniorSister'],
-      ['桥畔青铜匣','roamChestBronze',{iron:3,cultivation:15},'开启木桥畔遗落的青铜灵匣','启开青铜灵匣，收得玄铁与灵气结晶。'],
-      ['采撷流光草','roamHerb',{cultivation:18},'采摘溪岸晨露滋养的流光灵草','收得一株流光灵草，清香沁脾。'],
-      ['驱赶山彘','野猪王','偷草山彘',72,8,{pages:1,cultivation:22},'击败桃树下偷食灵草的荒山野猪','击退偷食灵草的山彘，桃坞重归安宁。'],{seed_dew:1}),
+      null,null,null,{seed_dew:1},
+      {kind:'rabbitChase',mode:'world',badge:'寻兔捉迷藏',name:'寻兔捉迷藏',summary:'3D 桃坞不打怪，追回 3 只受惊乱跑的灵兔（轻功冲刺可截住）'},
+      [
+        {id:'rabbit1',kind:'rabbit',tag:'寻',title:'桥畔白兔',enemyModel:'金莲玉兔',enemyName:'桥畔白兔',pos:[-1.1,7],
+          stepReward:{cultivation:16,seed_dew:1},prompt:'轻功截住桥畔乱窜的小白兔',doneText:'抱回桥畔白兔，它蹭了蹭你的掌心。'},
+        {id:'rabbit2',kind:'rabbit',tag:'寻',title:'桃林灵兔',enemyModel:'金莲玉兔',enemyName:'桃林灵兔',pos:[1.1,15],
+          stepReward:{cultivation:18,pages:1},prompt:'追上桃树下蹦跳的灵兔',doneText:'安抚住桃林灵兔，顺手喂了束青草。'},
+        {id:'rabbit3',kind:'rabbit',tag:'寻',title:'溪石绒兔',enemyModel:'金莲玉兔',enemyName:'溪石绒兔',pos:[0,22],
+          stepReward:{cultivation:22,iron:3},prompt:'拦住溪石旁最调皮的绒兔',doneText:'三只灵兔悉数归笼，快去找林小满结缘！'}
+      ]),
     pineRoad:roamRegion('pineRoad','栖霞幽谷','林涧栈桥 · 翠谷营寨',[76,86],'scene-art/ancient-road.jpg',
       {tickets:1,sand:2,cultivation:60},['bell','唐小棠','摇铃师妹','roamJuniorSister'],
       ['林涧行囊匣','roamChestBronze',{iron:3,cultivation:15}],['幽谷灵草','roamHerb',{cultivation:20}],
-      ['拦路恶犬','野狗','拦路恶犬',74,9,{sand:1,cultivation:22}],{sand:2}),
+      ['林涧毒蛇','蛇','林涧毒蛇',74,9,{sand:1,cultivation:22}],{sand:2},
+      {kind:'bellMelody',mode:'trial',badge:'听铃辨音',name:'听铃辨音',summary:'聆听小棠摇响的五音古铃，按同顺序复现 2 轮旋律即可免费结识'}),
     swordTerrace:roamRegion('swordTerrace','云台剑坪','云纹石坪 · 试剑演武',[22,59],'scene-art/roam-swordyard.jpg',
       {tickets:1,iron:4,cultivation:55},['blade','顾长风','巡山剑修','localSwordsman'],
-      ['试剑白银匣','roamChestSilver',{iron:4,cultivation:15}],['古井拭剑','roamCrystal',{cultivation:20},'汲取古井寒泉拭净试剑石痕'],
-      ['试剑木傀','独臂木侠','试剑木傀',76,9,{pages:1,cultivation:22}],{iron:4}),
+      null,null,null,{iron:4},
+      {kind:'swordDuel',mode:'world',badge:'三招试剑',name:'三招试剑',summary:'不必开箱采草，直接在剑坪与顾长风 1v1 切磋取胜即抱拳结识'},
+      [
+        {id:'duel',kind:'duel',tag:'剑',title:'三招试剑 · 顾长风',enemyModel:'独臂木侠',enemyName:'顾长风 · 试剑分身',hp:78,atk:9,pos:[0,12],
+          stepReward:{pages:1,cultivation:26},prompt:'与顾长风展开三招剑道切磋',doneText:'顾长风收剑抱拳：「好剑法！道友请上前来一叙！」'},
+        {id:'chest',kind:'chest',prop:'roamChestSilver',tag:'探',title:'试剑白银匣',pos:[-1.2,17],
+          stepReward:{iron:4,cultivation:15},prompt:'开启试剑台畔的白银剑匣',doneText:'已开启试剑白银匣。'},
+        {id:'well',kind:'collect',prop:'roamCrystal',tag:'采',title:'古井拭剑',pos:[1.1,22],
+          stepReward:{cultivation:20},prompt:'汲取古井寒泉拭净试剑石痕',doneText:'寒泉拭剑完毕，剑意清明。'}
+      ],['duel']),
     goldenSand:roamRegion('goldenSand','流沙古驿','大漠边驿 · 沙海旌旗',[76,58],'scene-art/diorama-mine.jpg',
       {tickets:1,iron:5,cultivation:60},['ward','陆怀山','护阵弟子','roamElderYunya'],
-      ['边驿遗匣','roamChestBronze',{iron:4,cultivation:16}],['沙棘灵株','roamHerb',{cultivation:20}],
-      ['荒漠猎犬','野狗','荒漠猎犬',80,9,{iron:3,cultivation:24}],{iron:4}),
+      null,null,null,{iron:4},
+      {kind:'arrayOrder',mode:'world',badge:'沙海补阵',name:'沙海补阵',summary:'按「青龙 → 白虎 → 朱雀」方位顺序依次点亮 3 处阵眼稳住大漠边驿'},
+      [
+        {id:'pillar1',kind:'pillar',order:1,prop:'roamCrystal',tag:'阵',title:'① 青龙阵眼',pos:[-1.1,7],
+          stepReward:{iron:3,cultivation:16},prompt:'归位东方青龙阵眼（1/3）',doneText:'东方青龙阵眼亮起青光！下一处：② 白虎阵眼。'},
+        {id:'pillar2',kind:'pillar',order:2,prop:'roamCrystal',tag:'阵',title:'② 白虎阵眼',pos:[1.1,15],
+          stepReward:{iron:4,cultivation:20},prompt:'归位西方白虎阵眼（2/3）',doneText:'西方白虎阵眼轰然共振！下一处：③ 朱雀阵眼。'},
+        {id:'pillar3',kind:'pillar',order:3,prop:'roamCrystal',tag:'阵',title:'③ 朱雀阵眼',pos:[0,22],
+          stepReward:{iron:5,cultivation:24},prompt:'归位南方朱雀阵眼（3/3）',doneText:'三象阵眼齐明，流沙古驿大阵重归稳固！'}
+      ]),
     frostPalace:roamRegion('frostPalace','琼华雪涧','苍松覆雪 · 暖灯山舍',[23,35],'scene-art/meditation-cave.jpg',
       {tickets:1,seed_dew:1,cultivation:65},['healer','苏白芷','青衣药修','roamSeniorSister'],
       ['雪舍银匣','roamChestSilver',{iron:4,cultivation:18}],['寒泉汲露','roamCrystal',{cultivation:22},'于雪舍古井汲取凝霜灵泉'],
-      ['雪岭山彘','野猪王','雪岭山彘',84,10,{pages:1,cultivation:25}],{seed_dew:1}),
+      ['雪涧霜狼','郊狼','雪涧霜狼',84,10,{pages:1,cultivation:25}],{seed_dew:1},
+      {kind:'alchemyBrew',mode:'trial',badge:'寒泉煎方',name:'寒泉煎方',summary:'按白芷给出的雪山病症，选对君臣佐使 2 味灵草煎出 2 剂灵汤即结缘'}),
     mapleCourt:roamRegion('mapleCourt','秋枫仙苑','白玉雕栏 · 落英石灯',[76,35],'scene-art/outer-court.jpg',
       {tickets:1,pages:2,cultivation:70},['lantern','许秋禾','执灯师妹','roamJuniorSister'],
-      ['玉栏秘匣','roamChestSilver',{iron:4,cultivation:20}],['仙苑拾芳','roamHerb',{pages:1,cultivation:22}],
-      ['护苑灵兔','金莲玉兔','护苑灵兔',86,10,{cultivation:26}],{pages:2}),
+      null,null,null,{pages:2},
+      {kind:'lanternRiddle',mode:'world',badge:'枫亭灯谜',name:'枫亭灯谜',summary:'在 3D 枫苑依次点亮 3 盏石灯并猜中仙门灯谜，三灯皆明即结缘'},
+      [
+        {id:'lantern1',kind:'riddle',riddleIndex:0,prop:'roamCrystal',tag:'灯',title:'东亭红灯',pos:[-1.1,7],
+          stepReward:{iron:3,cultivation:20},prompt:'点亮东亭红灯，揭开第一道灯谜',doneText:'东亭红灯应声亮起，枫影摇曳！'},
+        {id:'lantern2',kind:'riddle',riddleIndex:1,prop:'roamCrystal',tag:'灯',title:'白玉石灯',pos:[1.1,15],
+          stepReward:{pages:1,cultivation:22},prompt:'点亮白玉石灯，揭开第二道灯谜',doneText:'白玉石灯暖光流转，再亮一灯便功成！'},
+        {id:'lantern3',kind:'riddle',riddleIndex:2,prop:'roamCrystal',tag:'灯',title:'枫桥长明灯',pos:[0,22],
+          stepReward:{pages:1,cultivation:26},prompt:'点亮枫桥长明灯，揭开终章灯谜',doneText:'三盏枫灯齐明，秋枫仙苑灯火通明！'}
+      ]),
     crimsonGate:roamRegion('crimsonGate','丹霞云阙','流云莲台 · 仙阙金灯',[24,13],'scene-art/diorama-qi.jpg',
       {tickets:1,sand:3,cultivation:75},['rune','裴照野','赤符弟子','roamElderYunya'],
       ['云阙金纹匣','roamChestSilver',{sand:1,cultivation:22}],['云台仙草','roamHerb',{cultivation:24}],
-      ['护阙剑傀','独臂木侠','护阙剑傀',90,11,{sand:1,cultivation:28}],{sand:2}),
+      ['护阙玉兔','高阶金莲玉兔','护阙玉兔',90,11,{sand:1,cultivation:28}],{sand:2},
+      {kind:'runeTrace',mode:'trial',badge:'一笔画符',name:'一笔画符',summary:'在九宫画符台按金线卦象一笔连成 2 道赤符轨迹即可免费结识'}),
     starStele:roamRegion('starStele','璇玑星墟','盘根古径 · 太极星坛',[76,13],'scene-art/roam-wilds.jpg',
       {tickets:1,starstone:3,cultivation:80},['seer','叶星澜','观星仙子','roamSeniorSister'],
       ['星墟秘藏匣','roamChestSilver',{starstone:1,cultivation:22}],['星辉灵株','roamHerb',{cultivation:25}],
-      ['躁动星灵','金莲玉兔','躁动星灵',94,11,{starstone:1,cultivation:30}],{starstone:3})
+      ['星墟幽蝠','蝙蝠','星墟幽蝠',94,11,{starstone:1,cultivation:30}],{starstone:3},
+      {kind:'starDial',mode:'trial',badge:'璇玑拨星',name:'璇玑拨星',summary:'拨动北斗三环星盘，让外中内三颗主星对齐正北紫微星轨即结缘'})
   };
   const paths={
     sword:{name:'剑修',art:'归锋',detail:'两次有效攻击叠满剑印，归锋削去云盾并提高这次伤害。'},
@@ -131,13 +169,31 @@ const trainingRules=(()=>{
     rabbit:{enemyModel:'金莲玉兔',enemySkills:[206260]},
     boar:{enemyModel:'野猪王',enemySkills:[201011,201010]},
     boarBoss:{enemyModel:'野猪王首领',enemySkills:[202041,202040]},
-    swordsman:{enemyModel:'独臂木侠',enemySkills:[102412]}
+    swordsman:{enemyModel:'独臂木侠',enemySkills:[102412]},
+    boarNew:{enemyModel:'野猪',enemySkills:[203100]},
+    boarHeal:{enemyModel:'雷灵猪',enemySkills:[203201]},
+    frog:{enemyModel:'青蛙',enemySkills:[203140]},
+    toad:{enemyModel:'蛤蟆',enemySkills:[203150]},
+    snake:{enemyModel:'蛇',enemySkills:[203010]},
+    bat:{enemyModel:'蝙蝠',enemySkills:[204050]},
+    monkey:{enemyModel:'猴子',enemySkills:[204060]},
+    coyote:{enemyModel:'郊狼',enemySkills:[200130]},
+    coyoteElite:{enemyModel:'郊狼精英',enemySkills:[200131]},
+    turtle:{enemyModel:'海龟',enemySkills:[203020]},
+    spiritTurtle:{enemyModel:'灵龟',enemySkills:[208110]},
+    scorpion:{enemyModel:'蝎子小怪',enemySkills:[205050]},
+    highRabbit:{enemyModel:'高阶金莲玉兔',enemySkills:[208080]},
+    xianDubi:{enemyModel:'仙·独臂木侠',enemySkills:[206164,206163,206162,206161,206160]}
   };
   const towerFormations=[
-    {detail:'击退迎面合围的巡塔灵犬与金莲剑侍。',waves:[['dog','dog'],['dog','rabbit','dog']]},
-    {detail:'击破覆甲重兽的前排冲锋阵。',waves:[['boar','boar'],['boar','dog','boar']]},
-    {detail:'闯过守阁木侠与玉莲阵灵的剑阵。',waves:[['swordsman','rabbit'],['rabbit','swordsman','rabbit']]},
-    {detail:'击退镇关影兽与覆甲重兽的双排夹击。',waves:[['dog','boar','dog'],['boar','dog','boar']]}
+    {detail:'击退沼泽妖蛙与毒蛇的合围。',waves:[['frog','toad'],['snake','toad','frog']]},
+    {detail:'警惕郊狼精英战嚎加攻，优先击破狼群。',waves:[['coyote','coyote'],['coyoteElite','coyote','coyote']]},
+    {detail:'雷灵猪会为残血同伴回血，先集火断疗。',waves:[['boarNew','boarNew'],['boarHeal','boarNew','boar']]},
+    {detail:'迎战幽谷飞蝠、毒蝎与掷石灵猴。',waves:[['bat','monkey'],['bat','scorpion','monkey']]},
+    {detail:'击破玄龟与高阶玉兔的水陆灵阵。',waves:[['turtle','frog'],['spiritTurtle','highRabbit','turtle']]},
+    {detail:'抵御荒漠毒蝎与郊狼精英的猛攻。',waves:[['scorpion','snake'],['scorpion','coyoteElite','snake']]},
+    {detail:'击退高阶玉兔与雷灵猪的持久战阵。',waves:[['highRabbit','rabbit'],['highRabbit','boarHeal','spiritTurtle']]},
+    {detail:'闯过守阁木侠与金莲妖灵的剑阵。',waves:[['swordsman','highRabbit'],['highRabbit','swordsman','scorpion']]}
   ];
   const generatedTowerFloors=[];
   let majorIndex=0,eliteIndex=0,formationIndex=0;
@@ -147,12 +203,12 @@ const trainingRules=(()=>{
     const bossKind=towerBossKind(f)||'normal';
     let bossName,bossModel,detail,reward;
     if(bossKind==='apex'){
-      bossName=chapter.apexBoss;bossModel='swordsman';
-      detail='闯过护阁剑阵，击破云盾并抵御震地，击败镇阁总首领「'+bossName+'」。';
+      bossName=chapter.apexBoss;bossModel='xianDubi';
+      detail='闯过护阁妖阵，击破云盾并留神扇形预警剑诀，击败镇阁总首领「'+bossName+'」。';
       reward={cultivation:420+k*14,tickets:2+Math.floor(f/100),sand:4+Math.floor(f/50),
         marrow:14+Math.floor(k/2),iron:28+k,starstone:12+Math.floor(k/4),seed_moon:4,seed_lotus:2+Math.floor(f/50)};
     }else if(bossKind==='major'){
-      bossName=towerMajor[majorIndex++%towerMajor.length];bossModel='swordsman';
+      bossName=towerMajor[majorIndex%towerMajor.length];bossModel=majorIndex++%2?'xianDubi':'swordsman';
       detail='击破云盾并抵御震地，击败十层镇关首领「'+bossName+'」。';
       reward={cultivation:240+k*10,tickets:1+Math.floor(f/100),sand:2+Math.floor(f/60),
         marrow:8+Math.floor(k/3),iron:18+Math.floor(k/2),starstone:6+Math.floor(k/6),seed_moon:3,
@@ -196,10 +252,10 @@ const trainingRules=(()=>{
     const lampWaves=[
       [{enemyModel:'',enemySkills:[],flock:{name:'雾鸢',health:30,attack:10,diveInterval:4.8,
         formation:[{x:-1.2,z:.1,firstDive:2.2},{x:1.2,z:.55,firstDive:4.6}]}},
-      wave(['dog','dog'],34,9,'窃油灵犬'),wave(['rabbit','dog','dog'],38,10,'袭灯妖群')],
-      [wave(['dog','dog','dog'],42,11,'窃油山犬'),wave(['boar','boar'],54,13,'覆甲山彘'),
+      wave(['frog','toad'],34,9,'窃油灵蛙'),wave(['snake','bat','frog'],38,10,'袭灯妖群')],
+      [wave(['coyote','monkey','boarNew'],42,11,'窃油山兽'),wave(['coyoteElite','coyote','boarNew'],54,13,'狼嚎山彘'),
       {...member('boar',86,15,'劫油凶彘'),slam:{first:3.2,windup:1.1,interval:5.5}}],
-      [wave(['dog','dog','rabbit'],48,12),wave(['boar','boar'],62,14),
+      [wave(['scorpion','bat','highRabbit'],48,12),wave(['boarHeal','turtle','spiritTurtle'],62,14),
       {...member('boarBoss',135,18,'劫灯赤鬃王'),slam:{first:3.5,windup:1.1,interval:5.8}}]
     ];
     for(const [index,post] of lampPosts.entries()){
@@ -209,7 +265,7 @@ const trainingRules=(()=>{
     }
     for(const stance of gateStances){
       const shielded=stance.id==='shield';
-      const boss=shielded?member('swordsman',9999,14,'镇关玄甲傀'):member('boarBoss',9999,15,'云关镇狱兽');
+      const boss=shielded?member('xianDubi',9999,14,'镇关仙木傀'):member('boarBoss',9999,15,'云关镇狱兽');
       if(!shielded)boss.slam={first:3.2,windup:1.1,interval:6.2};
       parties[stance.encounter]??={heading:'云关挑战 · 镇关武道竞演',title:stance.name,world:1,player,scene:'towerHall',
         ...boss,damageTrial:{seconds:35,mode:stance.id,vulnSeconds:shielded?5:4.5,vulnBonus:.5,
@@ -283,12 +339,15 @@ const trainingRules=(()=>{
     const percent=total?Math.round(tasks.length/total*100):0;
     const completed=total>0&&tasks.length===total;
     const resident=region?.partners[0];
+    const npc=region?.npcs[0];
     const recruited=resident&&(record?.recruited===resident||ownsPartner(s,resident))?resident:null;
     const milestonesClaimed=region?.milestones.filter(({pct})=>Array.isArray(record?.milestones)&&record.milestones.includes(pct)).map(({pct})=>pct)??[];
-    return {region,done:tasks,total,percent,completed,
+    const affinityReady=region?.affinity?.mode==='trial'?true:Boolean(npc?.requiredSpots.every(id=>tasks.includes(id)));
+    const affinityDone=Boolean(record?.affinityDone||recruited||(region?.affinity?.mode==='world'&&affinityReady));
+    return {region,done:tasks,total,percent,completed,affinityReady,affinityDone,
       rewarded:Boolean(record?.rewarded),recruited,milestonesClaimed,
       owned:region?.partners.filter(id=>ownsPartner(s,id))??[],
-      visitable:completed?[resident]:[]};
+      visitable:resident?[resident]:[]};
   }
   const canVisitPartner=(s,id)=>roamProgress(s,partnerRegion(id)?.id).visitable.includes(id);
   const roamBagStep=5*60*1000;
@@ -805,12 +864,38 @@ const trainingRules=(()=>{
         grantReward(s,bag.reward);
         return s.workshopReceipt='云游拾遗 · '+rewardText(bag.reward);
       }
+      case 'completeAffinity':{
+        sanitizePartners(s);
+        const region=partnerRegion(pick);
+        requireState(region,'该同门没有驻留游历区域');
+        const progress=roamProgress(s,region.id),npc=region.npcs[0];
+        if(region.affinity?.mode==='world'){
+          requireState(progress.affinityReady,'请先完成【'+region.affinity.name+'】结缘考验');
+        }
+        s.roam??={};
+        const record=s.roam[region.id]={tasks:progress.done,rewarded:progress.rewarded,
+          milestones:progress.milestonesClaimed,recruited:progress.recruited,affinityDone:true};
+        if(!ownsPartner(s,pick)){
+          s.partners[pick]={rank:0};
+          record.recruited=pick;
+          s.recruit||=pick;
+          s.ally=pick;s.allyRank=0;
+          const gift={pages:1,cultivation:30};
+          grantReward(s,gift);
+          s.workshopReceipt='【'+region.affinity.name+'】结缘功成 · 免费结识'+npc.name+'并赠 '+rewardText(gift)+'！';
+        }else{
+          s.workshopReceipt='重温【'+region.affinity.name+'】 · 与'+npc.name+'意气相投！';
+        }
+        return s.workshopReceipt;
+      }
       case 'visitPartner':{
         sanitizePartners(s);
         const region=partnerRegion(pick);
         requireState(region,'该同门没有驻留游历区域');
         const progress=roamProgress(s,region.id);
-        requireState(progress.completed,'需先完成'+region.name+'探索（'+progress.done.length+'/'+progress.total+'）方可递帖拜访');
+        s.roam??={};
+        s.roam[region.id]??={tasks:progress.done,rewarded:progress.rewarded,
+          milestones:progress.milestonesClaimed,recruited:progress.recruited,affinityDone:progress.affinityDone};
         requireState(region.npcs.length===1&&region.npcs[0].id===pick&&
           (!s.roam[region.id].recruited||s.roam[region.id].recruited===pick),'每境仅可结识一位驻留同门');
         requireState(s.tickets>=1,'拜访帖不足（可通过游历新区域、历练塔秘匣、云关竞演或日常圆满功绩匣获取）');
@@ -820,7 +905,7 @@ const trainingRules=(()=>{
           s.roam[region.id].recruited=pick;
           s.recruit||=pick;
           s.ally=pick;s.allyRank=0;
-          s.workshopReceipt='持帖拜访成功 · 与'+region.npcs.find(npc=>npc.id===pick).name+'结契同行！';
+          s.workshopReceipt='持帖直结成功 · 与'+region.npcs[0].name+'结契同行！';
         }else{
           const rank=partnerRank(s,pick);
           requireState(rank<2,'该同门星级已臻三星圆满');

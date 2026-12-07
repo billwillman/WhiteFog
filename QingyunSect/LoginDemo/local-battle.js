@@ -47,8 +47,8 @@ try {
       return {...spot,pos:[sx,z],position:[sx,groundY(sx,z),z]};
     })};
   }
-  const guardians=region?.spots.filter(spot=>spot.kind==='skirmish')??[];
-  const skirmish=guardians[0];
+  const guardians=region?.spots.filter(spot=>spot.enemyModel)??[];
+  const skirmish=guardians.find(spot=>spot.kind==='skirmish'||spot.kind==='duel')??guardians[0]??{enemyModel:'金莲玉兔',enemyName:'山灵',hp:72,atk:8};
   const formal=isRoam||(encounter!==null&&encounter!=='skills');
   // Match the elevation used by the Unity workbench and the baked particle colour/depth.
   // Lift the duel center above the bottom-docked controls.
@@ -319,7 +319,8 @@ try {
     }))));
   }
   const worldGuardians=guardians.map(spot=>({spot,rig:rigs.get(spot.enemyModel),
-    position:spot.position,forward:[0,0,-1],size:Math.min(1,2.35/rigs.get(spot.enemyModel).height)}));
+    position:spot.position,forward:[0,0,-1],
+    size:spot.kind==='rabbit'?Math.min(.78,1.35/rigs.get(spot.enemyModel).height):Math.min(1,2.35/rigs.get(spot.enemyModel).height)}));
   const program=makeProgram(gl,`
     attribute vec3 pos;attribute vec2 coords;uniform float size;uniform vec2 facing;uniform vec3 origin;uniform mat4 clipFromWorld;varying vec2 uv;
     void main(){vec3 p=pos*size;p.xz=vec2(p.x*facing.y+p.z*facing.x,p.z*facing.y-p.x*facing.x);
@@ -436,7 +437,7 @@ try {
     }
     headLayer.hidden=false;document.body.classList.add('world-duel');
   }
-  let begun=false,ended=false,current,span,time=0,last=null,frame=0,particles=[],numbers=[],attachments=[],runtimes,casts=new Map(),buffs=new Set();
+  let begun=false,ended=false,current,span,time=0,last=null,frame=0,particles=[],areaWarnings=[],numbers=[],attachments=[],runtimes,casts=new Map(),buffs=new Set();
   const lastDamageSegment=new Map();
   for(const pkg of packages){
     const segments=pkg.graphs.flatMap(graph=>graph.nodes.filter(n=>n.op==='FormulaImpact').map(n=>{
@@ -482,7 +483,7 @@ try {
     let runFrame={...loop(walk||idle,t),stridePhase:walk?null:t*13};
     if(convoy||realmRun||roamRun){
       const distance=roamRun?(actor.roamStride??0):realmRun?actor.realmStride:friendly?scrollZ-marchStartScrollZ:actor.roadRunDist;
-      const stride=roamRun&&window.roamSwordsmanRun?2.25*(actor.size??1):actor.hopStride??(rig.escortStride||2.1)*(actor.size??1);
+      const stride=roamRun&&window.roamSwordsmanRun?3.15*(actor.size??1):actor.hopStride??(rig.escortStride||2.1)*(actor.size??1);
       const cycle=distance/stride;
       const frame=loop(walk||idle,cycle*(walk||idle).duration);
       runFrame={...frame,time:frame.age,escortCycle:roamRun&&window.roamSwordsmanRun?null:cycle,escortStrideOverride:actor.hopStride/(actor.size??1)||undefined};
@@ -722,7 +723,31 @@ try {
       const n=e.shot.n,reverse=e.shot.caster!==hero,shotScale=n.effectScale>0?n.effectScale:1;
       if(n.trail&&n.trailSeconds>0)particles.push({key:keyFor(n.trail,reverse),start:e.shot.born,p:e.point,scale:shotScale,end:t+n.trailSeconds,heading:shotHeading(e.shot,e.point,reverse,t)});
     }
-    if(name==='statusStart')buffs.add(e.status);if(name==='statusEnd')buffs.delete(e.status);
+    if(name==='areaWarning'){
+      areaWarnings.push({...e,start:t,end:t+Math.max(.01,e.duration||1.5)});
+    }
+    if(name==='statusStart'){
+      buffs.add(e.status);
+      if(e.vfx){
+        const targetActor=e.actor||recipient;
+        if(targetActor){
+          const statusKey=targetActor.id+':'+e.status;
+          particles=particles.filter(p=>p.statusKey!==statusKey);
+          particles.push({key:keyFor(e.vfx,targetActor!==hero),start:t,p:targetActor.position,owner:targetActor,bone:'root',
+            scale:1,end:e.expires??(t+5),loop:true,statusKey});
+        }
+      }
+    }
+    if(name==='statusEnd'){
+      buffs.delete(e.status);
+      if(e.vfx){
+        const targetActor=e.actor||recipient;
+        if(targetActor){
+          const statusKey=targetActor.id+':'+e.status;
+          particles=particles.filter(p=>p.statusKey!==statusKey);
+        }
+      }
+    }
     const finisher=name==='hit'&&(recipient.finisher||lastDamageSegment.has(pkg.id)&&e.segment===lastDamageSegment.get(pkg.id));
     if(name==='hit')recipient.finisher=false;
     if((name==='hit'||(name==='statusTick'&&e.attribute==='chp'))&&e.loss>0){
@@ -1033,6 +1058,63 @@ try {
       glow.addColorStop(0,'#ffc96600');glow.addColorStop(.74,'#ffd78190');glow.addColorStop(1,'#ffb62c00');
       ctx.fillStyle=glow;ctx.fillRect(x-radius,y-radius,2*radius,2*radius);
     }
+    areaWarnings=areaWarnings.filter(w=>time<w.end&&(!w.cancelOnInterrupt||(!w.castToken?.interrupted&&w.actor?.stats?.chp>0&&!w.actor?.deathAt)));
+    if(areaWarnings.length){
+      ctx.save();
+      for(const w of areaWarnings){
+        const progress=Math.min(1,Math.max(0,(time-w.start)/Math.max(.01,w.duration)));
+        const gold=/gold/i.test(w.fx||'');
+        const fillCol=gold?'rgba(255,204,76,0.16)':'rgba(96,196,255,0.16)';
+        const progCol=gold?'rgba(255,196,64,0.34)':'rgba(96,204,255,0.34)';
+        const edgeCol=gold?'rgba(255,216,96,0.88)':'rgba(96,210,255,0.88)';
+        const fwd=w.forward||[0,0,1], right=[fwd[2],0,-fwd[0]];
+        const drawPoly=(pts,fill,stroke)=>{
+          if(pts.length<2)return;
+          ctx.beginPath();
+          pts.forEach((pt,idx)=>{const [sx,sy]=project(pt);if(idx===0)ctx.moveTo(sx,sy);else ctx.lineTo(sx,sy);});
+          ctx.closePath();
+          if(fill){ctx.fillStyle=fill;ctx.fill();}
+          if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2.2;ctx.stroke();}
+        };
+        if(w.shape===0){
+          const half=Math.max(1,Math.min(360,w.coneAngle||120))*Math.PI/360, steps=28;
+          const makeSector=r=>{
+            const pts=[w.point];
+            for(let i=0;i<=steps;i++){
+              const a=-half+(2*half*i)/steps, ca=Math.cos(a), sa=Math.sin(a);
+              const dx=fwd[0]*ca+right[0]*sa, dz=fwd[2]*ca+right[2]*sa;
+              pts.push([w.point[0]+dx*r,w.point[1],w.point[2]+dz*r]);
+            }
+            return pts;
+          };
+          drawPoly(makeSector(w.range),fillCol,edgeCol);
+          if(progress>.01)drawPoly(makeSector(w.range*progress),progCol,null);
+        }else if(w.shape===1){
+          const steps=32;
+          const makeCircle=r=>{
+            const pts=[];
+            for(let i=0;i<steps;i++){
+              const a=(Math.PI*2*i)/steps;
+              pts.push([w.point[0]+Math.cos(a)*r,w.point[1],w.point[2]+Math.sin(a)*r]);
+            }
+            return pts;
+          };
+          drawPoly(makeCircle(w.range),fillCol,edgeCol);
+          if(progress>.01)drawPoly(makeCircle(w.range*progress),progCol,null);
+        }else{
+          const hw=(w.rectWidth||2)*.5;
+          const makeRect=len=>[
+            [w.point[0]-right[0]*hw,w.point[1],w.point[2]-right[2]*hw],
+            [w.point[0]+right[0]*hw,w.point[1],w.point[2]+right[2]*hw],
+            [w.point[0]+right[0]*hw+fwd[0]*len,w.point[1],w.point[2]+right[2]*hw+fwd[2]*len],
+            [w.point[0]-right[0]*hw+fwd[0]*len,w.point[1],w.point[2]-right[2]*hw+fwd[2]*len]
+          ];
+          drawPoly(makeRect(w.range),fillCol,edgeCol);
+          if(progress>.01)drawPoly(makeRect(w.range*progress),progCol,null);
+        }
+      }
+      ctx.restore();
+    }
     particles=particles.filter(f=>{
       const fx=effects.get(f.key);
       // Late sheets start at the current age. Their export is capped at six seconds.
@@ -1050,7 +1132,7 @@ try {
         if(f.followRotation&&f.localRot)
           heading=basisScreenHeading(at,LocalSkillRuntime.composeBasis(base,f.localRot));
       }
-      return {key:f.key,age:time-f.start,at,scale:f.scale,heading};
+      return {key:f.key,age:time-f.start,at,scale:f.scale,loop:!!f.loop,heading};
     });
     for(const rt of runtimes.values())for(const shot of rt.shots){
       const age=time-shot.born,rev=shot.caster!==hero,shotScale=shot.n.effectScale>0?shot.n.effectScale:1;
@@ -1568,7 +1650,7 @@ try {
       resetDefenses();
     }
     resetAllies(newRound?hero.maxHp:hero.stats.chp,ally?(newRound?ally.maxHp:ally.stats.chp):0);
-    particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();wards.clear();nextDamageLabel.clear();
+    particles=[];areaWarnings=[];numbers=[];attachments=[];buffs.clear();casts.clear();wards.clear();nextDamageLabel.clear();
     resetRuntimes();
     enterWave(next);
   }
@@ -1694,7 +1776,7 @@ try {
   function reset(){
     heroCastUntil=0;
     cooldowns=LocalSkillRuntime.createCooldowns(window.localBattleCooldowns);
-    openingCast=null;ended=false;round=1;nextWaveAt=null;nextDamageLabel.clear();time=0;scrollZ=0;last=null;hero.motion=enemy.motion=null;particles=[];numbers=[];attachments=[];buffs.clear();casts.clear();
+    openingCast=null;ended=false;round=1;nextWaveAt=null;nextDamageLabel.clear();time=0;scrollZ=0;last=null;hero.motion=enemy.motion=null;particles=[];areaWarnings=[];numbers=[];attachments=[];buffs.clear();casts.clear();
     heroRunDist=0;qinggongDusts=[];
     resetAllies(training.hp,65);
     resetDefenses();
@@ -1714,7 +1796,7 @@ try {
   function clearRealmCombat(){
     for(const actor of enemies)actor.active=false;
     enemies=[];
-    particles=[];attachments=[];buffs.clear();casts.clear();wards.clear();nextDamageLabel.clear();
+    particles=[];areaWarnings=[];attachments=[];buffs.clear();casts.clear();wards.clear();nextDamageLabel.clear();
     hero.motion=null;if(ally)ally.motion=null;
     resetRuntimes();
   }

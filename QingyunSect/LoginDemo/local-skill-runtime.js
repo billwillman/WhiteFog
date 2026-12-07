@@ -610,22 +610,51 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     const statuses=tableFor(statusesByStats,target.stats);
     const key=def.key, expires=now+def.duration;
     const old=statuses.get(key);
-    if(old&&now<=old.expires){old.expires=expires;return;}
+    function applyDeclarative(until){
+      if(def.modifiers?.length){
+        const all=tableFor(modifiersByStats,target.stats);
+        const modSource='status:'+key;
+        for(const m of def.modifiers){
+          if(!all.has(m.attribute))all.set(m.attribute,new Map());
+          const entries=all.get(m.attribute);
+          entries.set(modSource,{op:m.op,value:m.value,until});
+        }
+      }
+      if(def.vulnPercent>0){
+        target.weakPercent=Math.max(target.weakUntil>now?(target.weakPercent||0):0,def.vulnPercent);
+        target.weakUntil=Math.max(target.weakUntil||0,until);
+      }
+    }
+    if(old&&now<=old.expires){old.expires=expires;applyDeclarative(expires);return;}
     const status={expires};statuses.set(key,status);
-    emit('statusStart',c,n,{target:target.id,status:def.key});
-    const child=graphs.get(def.graph), vars=Object.fromEntries(def.variables.map(v=>[v.uid,v.value]));vars.Layer=1;
+    applyDeclarative(expires);
+    emit('statusStart',c,n,{target:target.id,actor:target,status:def.key,vfx:def.vfx||'',expires});
+    const child=def.graph?graphs.get(def.graph):null;
+    const vars=Object.fromEntries((def.variables||[]).map(v=>[v.uid,v.value]));vars.Layer=1;
     const context={...c,target,vars,status:def.key};
     function tick(){
-      if(statuses.get(key)!==status||now>status.expires+1e-7||!live(target))return;
+      if(!child||statuses.get(key)!==status||now>status.expires+1e-7||!live(target))return;
       schedule(child,find(child,child.root).outputs[0].links,context,true);
       later(now+def.interval,tick);
     }
     function expire(){
       if(statuses.get(key)!==status)return;
       if(status.expires>now){later(status.expires,expire);return;}
-      statuses.delete(key);emit('statusEnd',c,n,{target:target.id,status:def.key});
+      statuses.delete(key);
+      if(def.modifiers?.length){
+        const all=modifiersByStats.get(target.stats);
+        const modSource='status:'+key;
+        if(all){
+          for(const m of def.modifiers){
+            const entries=all.get(m.attribute);
+            if(entries){entries.delete(modSource);if(!entries.size)all.delete(m.attribute);}
+          }
+        }
+      }
+      emit('statusEnd',c,n,{target:target.id,actor:target,status:def.key,vfx:def.vfx||''});
     }
-    later(now+def.interval,tick);later(expires,expire);
+    if(child)later(now+def.interval,tick);
+    later(expires,expire);
   }
   function launch(g,n,c){
     const caster=entity(g,links(n,1)[0],c);
@@ -941,6 +970,49 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
         target.stats[key]=Math.fround(key==='chp'?Math.max(0,after):after);
         emit('statusTick',c,n,{status:c.status,target:target.id,attribute:key,loss:before-target.stats[key],hp:target.stats.chp});return;
       }
+      case 'SkillVital':{
+        const target=entity(g,links(n,1)[0],c);
+        if(!live(target)||!links(n,2).length)return;
+        const amount=Math.max(0,value(g,links(n,2)[0],c));
+        if((n.ints?.[0]??0)===0){
+          target.shield=amount;
+          target.shieldUntil=now+Math.max(0,n.value||0);
+          emit('signal',c,n,{name:'护盾',target:target.id,value:amount});
+        }else{
+          const before=target.stats.chp,maxHp=target.stats.hp??target.maxHp??before;
+          const after=Math.fround(Math.min(maxHp,before+amount));
+          target.stats.chp=after;
+          emit('statusTick',c,n,{status:'heal',target:target.id,attribute:'chp',loss:before-after,hp:after});
+        }
+        return;
+      }
+      case 'AreaWarning':{
+        const facingMode=n.ints?.[0]??0, shapeMode=n.ints?.[1]??0;
+        const fl=n.floats||[];
+        const yawOffset=fl[0]||0, ox=fl[1]||0, oy=fl[2]??.3, oz=fl[3]||0;
+        const range=Math.max(.01,fl[4]||5), coneAngle=fl[5]??120, rectWidth=Math.max(.01,fl[6]||2), customScale=fl[7]>0?fl[7]:1;
+        const duration=Math.max(.01,n.duration||fl[8]||1.5);
+        const cancelOnInterrupt=n.flags?.length?!!n.flags[0]:true;
+        const aim=facingMode===0&&links(n,2).length?entity(g,links(n,2)[0],c):null;
+        for(const origin of presentationTargets(n,c,entity(g,links(n,1)[0],c))){
+          if(!origin)continue;
+          let dir=origin.facing||[0,0,1];
+          if(aim&&aim!==origin){
+            const dx=aim.position[0]-origin.position[0], dz=aim.position[2]-origin.position[2], len=Math.hypot(dx,dz);
+            if(len>1e-5)dir=[dx/len,0,dz/len];
+          }
+          const rad=yawOffset*Math.PI/180, cs=Math.cos(rad), sn=Math.sin(rad);
+          const fwd=[dir[0]*cs+dir[2]*sn,0,-dir[0]*sn+dir[2]*cs];
+          const right=[fwd[2],0,-fwd[0]];
+          const at=[origin.position[0]+right[0]*ox+fwd[0]*oz, origin.position[1]+oy, origin.position[2]+right[2]*ox+fwd[2]*oz];
+          emit('areaWarning',c,n,{
+            actor:origin, fx:n.fx||'', shape:shapeMode, point:at, forward:fwd,
+            range, coneAngle, rectWidth, customScale, start:now, end:now+duration, duration,
+            cancelOnInterrupt, castToken:c.token
+          });
+        }
+        return;
+      }
       default:throw Error('未支持动作 '+n.op);
     }
   }
@@ -974,7 +1046,7 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
   function cast(caster,target,level=1,additionalTargets=[],power=1,commandId=null,externalTargetProvider=defaultExternalProvider){
     const externalScope=createExternalScope(externalTargetProvider,caster);
     const hasCastRule=pkg.castRule&&(pkg.castRule.maxTargets>0||pkg.castRule.unlimitedTargets);
-    if(!live(caster)||(!live(target)&&!hasCastRule))return null;
+    if(!live(caster)||(!live(target)&&!hasCastRule&&!pkg.castWithoutTarget))return null;
     const poolActors=externalScope?externalScope.list():actors;
     const targets=target&&(!externalScope||externalScope.contains(target))?[target]:[];
     const limit=Math.max(1,pkg.targetLimit||1);
@@ -992,9 +1064,9 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
       const roster=[...new Set([target,...additionalTargets].filter(Boolean))];
       const picked=selectTargetCandidates(pkg.castRule,{...c,targets:roster},null,null,true);
       c.targets=picked.actors;c.target=c.targets[0];
-      if(!c.target)return null;
+      if(!c.target&&!pkg.castWithoutTarget)return null;
       target=c.target;
-    } else if(!c.target){
+    } else if(!c.target&&!pkg.castWithoutTarget){
       return null;
     }
     const primaryDistance=target?length(sub(target.position,caster.position)):-1;
@@ -1006,13 +1078,13 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     c.hasExternalTargets=!!externalScope;
     c.externalTargetCount=externalScope?externalScope.count:0;
     c.getExternalTargetInfo=actor=>externalScope?externalScope.getInfo(actor):null;
-    const stream=rollKey(BigInt(seed),'cast',actorKey(caster),String(pkg.randomId||pkg.name),actorKey(target));
+    const stream=rollKey(BigInt(seed),'cast',actorKey(caster),String(pkg.randomId||pkg.name),target?actorKey(target):'none');
     const ordinal=streams.get(stream)??0;
     c.roll=commandId==null?rollKey(stream,ordinal):rollKey(stream,'command',commandId);
     if(commandId==null)streams.set(stream,ordinal+1);
     const root=find(main,main.root);
     if(!links(root,0).every(k=>condition(main,k,c)))return null;
-    emit('cast',c,root,{target:target.id});schedule(main,root.outputs.flatMap(p=>p.links),c);advance(now);return c;
+    emit('cast',c,root,{target:target?.id||caster.id});schedule(main,root.outputs.flatMap(p=>p.links),c);advance(now);return c;
   }
   return {advance,cast,shots,get time(){return now;},
     setExternalTargets(provider){defaultExternalProvider=provider||null;},

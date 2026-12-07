@@ -128,6 +128,23 @@ public static class LocalBattleEffectExport
                         Capture(SkillPrefabField.Resolve(shot.prefabBinding),graph.previewAsOpponent,shot.speed);
                         Capture(SkillPrefabField.Resolve(shot.trailBinding),graph.previewAsOpponent,shot.speed);
                         Capture(SkillPrefabField.Resolve(shot.impactBinding),false);
+                    } else if (action.ClassName == "OverTimeEffect" && action.inputPort.Count > 2 && action.inputPort[2].uid.Count == 1) {
+                        var varUid = action.inputPort[2].uid[0].Split('#')[0];
+                        var vNode = graph.RootSet.Variables.FirstOrDefault(v => v.Uid == varUid && v.Type == VariableType.Constant);
+                        var db = GameManager.OverTimeEffectData;
+                        if (vNode != null && db != null) {
+                            int statusId = Mathf.FloorToInt(vNode.Constant);
+                            var keyEntry = db.IdManager.idToKey.FirstOrDefault(k => k.id == statusId);
+                            var eff = keyEntry != null ? db.overTimeEffects.FirstOrDefault(e => e.uid == keyEntry.key) : null;
+                            var vfxField = eff?.FindCustomField("vfx");
+                            var vfxPrefab = vfxField != null
+                                ? (SkillPrefabField.Resolve(new SkillPrefabBinding { path = vfxField.loadPath, guid = vfxField.assetGuid }) ?? vfxField.value as GameObject)
+                                : null;
+                            if (vfxPrefab) {
+                                Capture(vfxPrefab, false);
+                                Capture(vfxPrefab, true);
+                            }
+                        }
                     }
                 }
                 void Capture(GameObject prefab,bool reversed,float speed=0,string effectKey=null,BoneMotion boneMotion=null) {

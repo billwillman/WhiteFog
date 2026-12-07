@@ -14,7 +14,7 @@ public static class LocalBattleSkillExport
     {
         public int version = 1, id, targetLimit;
         public string name, entry, enemyModel, randomId;
-        public bool opponent;
+        public bool opponent, castWithoutTarget;
         public TargetQuery castRule;
         public List<Graph> graphs = new List<Graph>();
         public List<Status> statuses = new List<Status>();
@@ -73,6 +73,7 @@ public static class LocalBattleSkillExport
         public List<ProjectilePathPoint> pathPoints;
         public Vector3 from, to, size, offset;
         public int[] ints;
+        public float[] floats;
         public string[] strings, tags;
         public int hitTagMode, hitRelation;
         public UnitTagQuery[] hitTagConditions;
@@ -80,12 +81,14 @@ public static class LocalBattleSkillExport
         public Stage[] stages;
         public List<SkillLevelTable.Row> levels;
     }
+    [Serializable] private class StatusModifier { public string attribute; public int op; public float value; }
     [Serializable] private class Status
     {
-        public int id, maxLayer; public string key, graph; public float duration, interval;
+        public int id, maxLayer; public string key, graph, vfx; public float duration, interval, vulnPercent;
         public bool movementSpeed, layered, extendDuration, disableRefresh, dispellable;
         public float speedPerLayer;
         public List<DynamicFloat> variables;
+        public List<StatusModifier> modifiers;
     }
 
     [MenuItem("Tools/技能工作台/导出选中技能的 H5 本地战斗包")]
@@ -118,6 +121,7 @@ public static class LocalBattleSkillExport
         if (string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput)) throw new InvalidDataException("请在总配置中选择战斗包输出目录。");
         if (!source || source.sourceId <= 0) throw new InvalidDataException("请选择有原作 ID 的技能图。");
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
+            castWithoutTarget = source.castWithoutTarget,
             enemyModel = SkillPrefabField.NameOf(source.previewEnemyBinding), randomId = source.CombatRandomId, levels = source.skillLevelTable ? source.skillLevelTable.rows : null };
         if (source.CastSelection is SkillTargetSelection castRule)
             pkg.castRule = ExportQuery(castRule, source.CastTargetLimit,
@@ -219,18 +223,33 @@ public static class LocalBattleSkillExport
         if (asset is PassiveSkillGraph) throw new InvalidDataException(asset.name + " 是被动技能，无法作为 H5 主动技能导出。");
         if (asset && !(asset is OriginalSkillGraph) && asset.skillLevelTable)
             throw new InvalidDataException(asset.name + " 绑定了 H5 战斗包尚未支持的技能公共等级表。");
-        if (asset && (asset.castWithoutTarget || asset.RootSet.Actions.Any(a => a.ClassName == "BoneHitbox" ||
-            ((SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a)) && SkillProjectile.DirectionalFor(a)))))
-            throw new InvalidDataException(asset.name + " 使用了 H5 战斗包尚未支持的无目标施法、定向投射物或骨骼命中盒。");
+        if (asset && asset.RootSet.Actions.Any(a => a.ClassName == "BoneHitbox" ||
+            ((SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a)) && SkillProjectile.DirectionalFor(a))))
+            throw new InvalidDataException(asset.name + " 使用了 H5 战斗包尚未支持的定向投射物或骨骼命中盒。");
         string key = Key(asset);
         if (pkg.graphs.Any(item => item.key == key)) return key;
         var root = asset.RootSet;
         var graph = new Graph { key = key, root = root.Uid, output = (asset as SkillFormula)?.outputUid };
         graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName == "TriggerHitReaction" || a.ClassName == "PlaySound").Select(a => a.Uid));
+        bool pruned;
+        do
+        {
+            pruned = false;
+            bool AllOutputsSkipped(NodeBase node) =>
+                node.outputPort != null && node.outputPort.Any(p => p.uid.Count > 0) &&
+                node.outputPort.All(p => p.uid.All(link => graph.skipped.Contains(link.Split('#')[0])));
+            foreach (var b in root.Branchs) if (!graph.skipped.Contains(b.Uid) && AllOutputsSkipped(b)) { graph.skipped.Add(b.Uid); pruned = true; }
+            foreach (var gNode in root.ConditionGroups) if (!graph.skipped.Contains(gNode.Uid) && AllOutputsSkipped(gNode)) { graph.skipped.Add(gNode.Uid); pruned = true; }
+            foreach (var h in root.Handlers) if (!graph.skipped.Contains(h.Uid) && AllOutputsSkipped(h)) { graph.skipped.Add(h.Uid); pruned = true; }
+            foreach (var v in root.Variables) if (!graph.skipped.Contains(v.Uid) && AllOutputsSkipped(v)) { graph.skipped.Add(v.Uid); pruned = true; }
+            foreach (var mNode in root.Maths) if (!graph.skipped.Contains(mNode.Uid) && AllOutputsSkipped(mNode)) { graph.skipped.Add(mNode.Uid); pruned = true; }
+            foreach (var eNode in root.Entities) if (!graph.skipped.Contains(eNode.Uid) && AllOutputsSkipped(eNode)) { graph.skipped.Add(eNode.Uid); pruned = true; }
+        } while (pruned);
         pkg.graphs.Add(graph);
         Add(graph, root, "Root");
         foreach (var x in root.Entities)
         {
+            if (graph.skipped.Contains(x.Uid)) continue;
             var node = Add(graph, x, "Entity");
             node.type = (int)x.Type;
             if (x.Type == EntityType.Specified) node.key = x.EntityUid;
@@ -241,6 +260,7 @@ public static class LocalBattleSkillExport
             }
         }
         foreach (var x in root.Variables) {
+            if (graph.skipped.Contains(x.Uid)) continue;
             if (x.Type == VariableType.Attribute) AttributeObject.RequireDefinition(x.AttributeKey, asset.name + " · " + x.Uid);
             var n = Add(graph, x, "Variable"); n.type = (int)x.Type; n.value = x.Constant;
             n.key = x.Type == VariableType.Attribute ? x.AttributeKey : x.VariableUid;
@@ -250,9 +270,10 @@ public static class LocalBattleSkillExport
             if (x.Type == VariableType.BuffState) throw new InvalidDataException("当前 H5 战斗包尚未支持状态数值 " + x.Uid + " · " + x.BuffStateLabel);
             if (x.Type == VariableType.Random) throw new InvalidDataException("暂未导出随机变量 " + x.Uid);
         }
-        foreach (var x in root.Maths) Add(graph, x, "Math").key = x.Type.ToString();
+        foreach (var x in root.Maths) if (!graph.skipped.Contains(x.Uid)) Add(graph, x, "Math").key = x.Type.ToString();
         foreach (var x in root.Triggers) Add(graph, x, "Trigger");
         foreach (var x in root.Handlers) {
+            if (graph.skipped.Contains(x.Uid)) continue;
             if (x.ClassName == "OverTimeEffect" && x.IntValues.ElementAtOrDefault(3) != 0)
                 throw new InvalidDataException("当前 H5 战斗包尚未支持按状态标签判断条件 " + x.Uid);
             if (x.ClassName == "OverTimeEffect" && x.IntValues.ElementAtOrDefault(4) != 0)
@@ -261,8 +282,8 @@ public static class LocalBattleSkillExport
                 x.ClassName != "Tag" && x.ClassName != "TagCompare" && x.ClassName != "OverTimeEffect" && x.ClassName != "VariableCompare") throw new InvalidDataException("未支持条件 " + x.ClassName);
             var n = Add(graph, x, x.ClassName == "OverTimeEffect" ? "StatusCondition" : x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
         }
-        foreach (var group in root.ConditionGroups) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
-        foreach (var branch in root.Branchs) Add(graph, branch, "Branch").key = branch.Type.ToString();
+        foreach (var group in root.ConditionGroups) if (!graph.skipped.Contains(group.Uid)) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
+        foreach (var branch in root.Branchs) if (!graph.skipped.Contains(branch.Uid)) Add(graph, branch, "Branch").key = branch.Type.ToString();
         foreach (var x in root.Actions) {
             if (x.ClassName == "TriggerHitReaction" || x.ClassName == "PlaySound") continue;
             if (SkillAttributeEdits.UsesAttributeField(x))
@@ -361,18 +382,45 @@ public static class LocalBattleSkillExport
                     string uid = db.IdManager.idToKey.Single(k => k.id == id).key;
                     var effect = db.overTimeEffects.Single(e => e.uid == uid);
                     var statusGraph = (GraphObject)effect.DesignGraph;
-                    var factor = statusGraph.RootSet.Variables.FirstOrDefault(v =>
+                    var factor = statusGraph?.RootSet?.Variables?.FirstOrDefault(v =>
                         v.Type == VariableType.DynamicVariable && v.VariableUid == "每层移速倍率");
                     if (effect.permanent || effect.interruptCastOnEnter ||
                         (factor == null && (effect.layered || !effect.canBeRefreshed || effect.canBeExtended || n.ints[0] != 0)))
                         throw new InvalidDataException("未支持的状态配置 " + uid);
                     if (pkg.statuses.Any(s => s.id == id)) break;
+                    var vfxField = effect.FindCustomField("vfx");
+                    var vfxPrefab = vfxField != null
+                        ? (SkillPrefabField.Resolve(new SkillPrefabBinding { path = vfxField.loadPath, guid = vfxField.assetGuid }) ?? vfxField.value as GameObject)
+                        : null;
+                    var statusModifiers = effect.attributeModifiers != null && effect.attributeModifiers.Count > 0
+                        ? effect.attributeModifiers.Select(m => new StatusModifier {
+                            attribute = m.attributeUid,
+                            op = (int)m.operation,
+                            value = m.readVariable
+                                ? (effect.DynamicVariables?.Find(v => v.uid == m.variableUid)?.value ?? m.constantValue)
+                                : m.constantValue
+                        }).ToList()
+                        : null;
+                    float vulnPercent = effect.DynamicVariables?.Find(v => v.uid == "vulnPercent")?.value ?? 0f;
                     pkg.statuses.Add(new Status { id = id, key = uid, duration = effect.duration, interval = db.OverTimeEffectInterval,
                         movementSpeed = factor != null,
                         speedPerLayer = factor == null ? 0 : effect.DynamicVariables.Find(v => v.uid == factor.VariableUid)?.value ?? factor.Constant,
                         layered = effect.layered, maxLayer = effect.maxLayer, extendDuration = effect.canBeExtended,
                         disableRefresh = !effect.canBeRefreshed, dispellable = effect.canBeDispelled,
-                        graph = Compile(pkg, statusGraph), variables = effect.DynamicVariables });
+                        graph = statusGraph ? Compile(pkg, statusGraph) : "",
+                        vfx = vfxPrefab ? vfxPrefab.name : "",
+                        vulnPercent = vulnPercent,
+                        modifiers = statusModifiers,
+                        variables = effect.DynamicVariables });
+                    break;
+                case "AreaWarning":
+                    n.fx = SkillPrefabField.NameOf(AreaWarningAction.EffectiveBinding(x));
+                    n.floats = x.FloatValues.ToArray();
+                    n.flags = x.BoolValues.ToArray();
+                    n.duration = AreaWarningAction.DurationFor(x);
+                    break;
+                case "SkillVital":
+                    n.value = x.FloatValues.Count > 0 ? x.FloatValues[0] : 0f;
                     break;
                 case "TempAttributeChange":
                     if (!Enum.IsDefined(typeof(BasicMathFunction), n.ints[0]))

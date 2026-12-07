@@ -359,5 +359,9 @@ window.qingyunSkillIcons = {
 "weapon_cutin_san_01":{"file":"battle-art/skill-icons/skill/weapon_cutin_san_01.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"-2960961064910430610"},
 "weapon_cutin_san_02":{"file":"battle-art/skill-icons/skill/weapon_cutin_san_02.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"-8462103910657869460"},
 "weapon_cutin_san_03":{"file":"battle-art/skill-icons/skill/weapon_cutin_san_03.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"8782498503780622712"},
-"weapon_cutin_san_04":{"file":"battle-art/skill-icons/skill/weapon_cutin_san_04.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"-264852262755649881"}
+"weapon_cutin_san_04":{"file":"battle-art/skill-icons/skill/weapon_cutin_san_04.png","bundle":"resourcesab/ui_new/uiimage/icon/skill.ab","pathId":"-264852262755649881"},
+"208080":{"file":"battle-art/skill-icons/monsterhead/mon_jinlianyt_001.png","fallback":"monsterPortrait"},
+"208110":{"file":"battle-art/skill-icons/skill/mon_wugui_001.png","fallback":"monsterIcon"},
+"mon_bianfu_001":{"file":"battle-art/skill-icons/skill/mon_she_001.png","fallback":"monsterIcon"},
+"mon_houzi_001":{"file":"battle-art/skill-icons/skill/mon_jiaolang_001.png","fallback":"monsterIcon"}
 };

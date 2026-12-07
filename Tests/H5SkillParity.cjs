@@ -28,9 +28,10 @@ for (const id of localBattleSkillIds) {
   const [caster, target] = pkg.opponent ? [enemy, player] : [player, enemy];
   const events = [], runtime = LocalSkillRuntime.create(pkg, [player, enemy], e => events.push(e));
   assert.ok(runtime.cast(caster, target), pkg.name);
-  runtime.advance(3.4);
+  const advanceTo = pkg.graphs.some(g => g.nodes.some(n => n.op === 'AreaWarning')) ? 10.5 : 3.4;
+  runtime.advance(advanceTo);
   assert.ok(events.some(e => e.kind === 'animation' && e.motion), pkg.name);
-  assert.ok(events.some(e => e.kind === 'hit' || e.kind === 'evade'), pkg.name);
+  assert.ok(events.some(e => e.kind === 'hit' || e.kind === 'evade' || (pkg.castWithoutTarget && (e.kind === 'statusStart' || e.kind === 'statusTick'))), pkg.name);
   if (expectedHp.has(id)) assert.equal(target.stats.chp, expectedHp.get(id), pkg.name);
   const icon = fs.readFileSync(path.join(demo, skillRules.combatIcon(id)));
   assert.equal(icon.readUInt32BE(0), 0x89504e47, pkg.name);
