@@ -53,7 +53,7 @@ function realmLootRows(bag){
     ...bag.items.map((item,index)=>({index,icon:realmLootIcon(item),countText:'',type:{gear:'装备',book:'秘籍',orb:'经验珠'}[item.kind],quality:item.quality??skillRules.books.get(item.id)?.quality,name:
       item.kind==='gear'?trainingRules.gearQuality[item.quality]+trainingRules.gearSlots[item.slot].name+' · '+trainingRules.gearSlots[item.slot].label:
       item.kind==='book'?'武学书 · '+skillRules.books.get(item.id)?.name:
-      ['', '一品','二品','三品','四品','五品'][item.quality]+'武学经验珠'}))
+      (['','一品','二品','三品','四品','五品','六品','七品','八品','九品','十品'][item.quality]||item.quality+' 品')+'武学经验珠'}))
   ];
 }
 function realmLootText(bag){return realmLootRows(bag).map(({name,countText})=>name+(countText?' '+countText:'')).join('、')||'无';}

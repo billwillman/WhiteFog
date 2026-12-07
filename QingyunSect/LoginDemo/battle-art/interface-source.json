@@ -1,104 +1,16 @@
 {
   "sprites": {
-    "worldcombat_skill_state_bg01": {
-      "bundle": "atlas/worldcombat.ab",
-      "pathId": "-468280517955366991",
+    "21010": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "-2318048606462548615",
       "size": [
-        134,
-        158
-      ]
-    },
-    "worldcombat_bg_skill_group": {
-      "bundle": "atlas/worldcombat.ab",
-      "pathId": "-7671403937614460697",
-      "size": [
-        270,
-        60
+        128,
+        128
       ]
     },
     "21020": {
       "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
       "pathId": "-6584251650449223989",
-      "size": [
-        128,
-        128
-      ]
-    },
-    "25090": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
-      "pathId": "4874851870386447232",
-      "size": [
-        128,
-        128
-      ]
-    },
-    "25120": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
-      "pathId": "1302469977832712979",
-      "size": [
-        128,
-        128
-      ]
-    },
-    "quality_skill_new_01": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx1.ab",
-      "pathId": "3395840913623687571",
-      "size": [
-        154,
-        178
-      ]
-    },
-    "quality_skill_new_05": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx5.ab",
-      "pathId": "6392001999606071",
-      "size": [
-        154,
-        178
-      ]
-    },
-    "worldcombat_btn_switch": {
-      "bundle": "atlas/worldcombat.ab",
-      "pathId": "-1855005170789868540",
-      "size": [
-        100,
-        100
-      ]
-    },
-    "worldcombat_btn_combat": {
-      "bundle": "atlas/worldcombat.ab",
-      "pathId": "8068014671635003943",
-      "size": [
-        212,
-        212
-      ]
-    },
-    "22020": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
-      "pathId": "6839494479826813362",
-      "size": [
-        128,
-        128
-      ]
-    },
-    "quality_skill_new_02": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx2.ab",
-      "pathId": "8329101370266765232",
-      "size": [
-        154,
-        178
-      ]
-    },
-    "22030": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
-      "pathId": "2701509085356694056",
-      "size": [
-        128,
-        128
-      ]
-    },
-    "21010": {
-      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
-      "pathId": "-2318048606462548615",
       "size": [
         128,
         128
@@ -115,6 +27,22 @@
     "22010": {
       "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
       "pathId": "-3226837906153851634",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "22020": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "6839494479826813362",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "22030": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "2701509085356694056",
       "size": [
         128,
         128
@@ -216,9 +144,25 @@
         128
       ]
     },
+    "25090": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "4874851870386447232",
+      "size": [
+        128,
+        128
+      ]
+    },
     "25100": {
       "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
       "pathId": "3486470675019589045",
+      "size": [
+        128,
+        128
+      ]
+    },
+    "25120": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/skill.ab",
+      "pathId": "1302469977832712979",
       "size": [
         128,
         128
@@ -254,6 +198,118 @@
       "size": [
         128,
         128
+      ]
+    },
+    "worldcombat_skill_state_bg01": {
+      "bundle": "atlas/worldcombat.ab",
+      "pathId": "-468280517955366991",
+      "size": [
+        134,
+        158
+      ]
+    },
+    "worldcombat_bg_skill_group": {
+      "bundle": "atlas/worldcombat.ab",
+      "pathId": "-7671403937614460697",
+      "size": [
+        270,
+        60
+      ]
+    },
+    "quality_skill_new_01": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx1.ab",
+      "pathId": "3395840913623687571",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_05": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx5.ab",
+      "pathId": "6392001999606071",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "worldcombat_btn_switch": {
+      "bundle": "atlas/worldcombat.ab",
+      "pathId": "-1855005170789868540",
+      "size": [
+        100,
+        100
+      ]
+    },
+    "worldcombat_btn_combat": {
+      "bundle": "atlas/worldcombat.ab",
+      "pathId": "8068014671635003943",
+      "size": [
+        212,
+        212
+      ]
+    },
+    "quality_skill_new_02": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx2.ab",
+      "pathId": "8329101370266765232",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_03": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx3.ab",
+      "pathId": "-2268997327970340707",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_04": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx4.ab",
+      "pathId": "-5051301857640335480",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_06": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx6.ab",
+      "pathId": "5256744474733497807",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_07": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx7.ab",
+      "pathId": "655736785964464327",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_08": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx8.ab",
+      "pathId": "-6256156193004924507",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_09": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx9.ab",
+      "pathId": "-2987308362240613633",
+      "size": [
+        154,
+        178
+      ]
+    },
+    "quality_skill_new_10": {
+      "bundle": "resourcesab/ui_new/uiimage/icon/quality/idx10.ab",
+      "pathId": "6871437372831579333",
+      "size": [
+        154,
+        178
       ]
     }
   },

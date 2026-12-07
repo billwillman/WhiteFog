@@ -302,6 +302,10 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       const actor=entity(g,links(n,0)[0],c);
       return n.ints[0]===2?!!actor&&actor.active!==false:n.ints[0]===1?!actor:!!actor;
     }
+    if(n.op==='VariableCompare'){
+      const a=value(g,links(n,0)[0],c), b=value(g,links(n,1)[0],c);
+      return [a>b,a>=b,a===b,a<=b,a<b,a!==b][n.ints[0]]===true;
+    }
     if(n.op!=='AngleDifference')throw Error('未支持条件 '+n.op);
     const a=entity(g,links(n,0)[0],c), b=entity(g,links(n,1)[0],c);
     if(!a||!b)return false;
@@ -343,11 +347,14 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
   function settle(g,n,c,ordinal){
     const caster=entity(g,links(n,1)[0],c),target=entity(g,links(n,2)[0],c);
     if(!caster||!live(target))return;
-    const level=value(g,links(n,3)[0],c), row=n.levels.find(r=>r.level===level);
-    if(!row)throw Error('缺少技能等级 '+level);
+    const level=Math.round(value(g,links(n,3)[0],c));
     const segment=n.segment+ordinal;
-    const vars={...c.vars,'hit.index':segment,'hit.share':1};
-    for(const f of row.fields)vars['level.'+f.key]=f.value;
+    const vars={...c.vars,'skill.level':level,'hit.index':segment,'hit.share':1};
+    if(n.levels?.length){
+      const row=n.levels.find(r=>r.level===level);
+      if(!row)throw Error('缺少技能等级 '+level);
+      for(const f of row.fields)vars['level.'+f.key]=f.value;
+    }
     const settlement={...c,caster,target,vars,snap:caster===c.caster?c.snap:snapshot(caster,now)};
     const key=rollKey(c.roll,'formulaImpact',n.id,actorKey(target),ordinal);
     let damage=0,shield=0,power=c.power??1;
@@ -623,7 +630,8 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
   }
   function execute(g,n,c){
     switch(n.op){
-      case 'Reference': return;
+      case 'Reference':
+      case 'PlaySound': return;
       case 'Animation':
         for(const actor of presentationTargets(n,c,entity(g,links(n,1)[0],c)))
           emit('animation',c,n,{motion:n.motion,motionAsset:n.motionAsset,actor});
@@ -739,8 +747,12 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       if(targets.length>=limit)break;
       if(candidate&&actors.includes(candidate)&&!targets.includes(candidate))targets.push(candidate);
     }
+    const normalizedLevel=Math.max(1,Math.round(level));
+    const vars={'skill.level':normalizedLevel};
+    const sharedRow=pkg.levels?.find(r=>r.level===normalizedLevel);
+    if(sharedRow)for(const f of sharedRow.fields)vars['level.'+f.key]=f.value;
     const c={targets,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},
-      snap:snapshot(caster,now),power,vars:{'skill.level':level}};
+      snap:snapshot(caster,now),power,vars};
     if(pkg.castRule?.maxTargets>0){
       const roster=[...new Set([target,...additionalTargets].filter(Boolean))];
       c.targets=selectTargets(pkg.castRule,{...c,targets:roster});c.target=c.targets[0];

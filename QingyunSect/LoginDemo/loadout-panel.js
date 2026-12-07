@@ -35,12 +35,12 @@ function makeLoadoutPanel(access,onPreview){
     const shownCount=Number.isInteger(countOverride)?countOverride:inventory&&id?(book?(bag.books[id]?.count??0):1):null;
     if(book)el.dataset.quality=book.quality;
     const ui=window.qingyunBattleUi??{};
-    const qualityKey={1:'01',2:'02',3:'03',4:'04',5:'05'}[book?.quality];
+    const qualityKey=book?.quality?String(book.quality).padStart(2,'0'):'';
     const frame=ui['quality_skill_new_'+qualityKey]??(!id?ui.worldcombat_skill_state_bg01:null);
     if(frame)el.style.setProperty('--skill-frame','url("'+frame+'")');
     const caption=document.createElement('span');caption.className='skill-caption';caption.textContent=label;el.append(caption);
     if(inventory&&book&&!skillId(id)){
-      const badge=document.createElement('small');badge.className='material-book';badge.textContent='材料';el.append(badge);
+      const badge=document.createElement('small');badge.className='material-book';badge.textContent='待实装';el.append(badge);
     }
     el.setAttribute('aria-pressed',String(id!==0&&id===selected));
     const grade=showMartialBookGrade(el,skillRules.books.get(id),bag.books[id]?.rank);
@@ -140,7 +140,8 @@ function makeLoadoutPanel(access,onPreview){
   }
   function renderCompose(){
     composePage.replaceChildren();
-    const materials=skillInventory.unlockedBooks.filter(id=>skillInventory.spare(bag,id)>0&&
+    const candidateIds=[...new Set([...Object.keys(bag.books).map(Number),...skillInventory.unlockedBooks])];
+    const materials=candidateIds.filter(id=>id!==9999&&skillRules.books.has(id)&&skillInventory.spare(bag,id)>0&&
       skillInventory.orbQualities.includes(skillRules.books.get(id).quality+1));
     for(let i=0;i<2;i++)if(!materials.includes(ingredients[i]))ingredients[i]=0;
     const open=ingredients.indexOf(0),fixedSlot=open===0?ingredients[1]:ingredients[0];
@@ -213,16 +214,23 @@ function makeLoadoutPanel(access,onPreview){
     const heading=document.createElement('h3'),text=document.createElement('p');
     heading.textContent=name(id);
     if(book){
-      const cooldown=skillRules.combat.get(skill)?.cooldown;
+      const resolvedSkill=skill??skillRules.resolve(id,bag.books[id]?.advance??1,bag.books[id]?.level??0)?.skill;
+      const cooldown=skillRules.combat.get(resolvedSkill)?.cooldown;
       text.textContent=[
         skillInventory.qualityName(book.quality),
         info?.rank?info.rank+' 重':'未升重',
-        cooldown===undefined?'':('冷却 '+cooldown/1000+' 秒')
+        cooldown===undefined?'':('冷却 '+cooldown/1000+' 秒'),
+        skill?'':'战场招式待实装'
       ].filter(Boolean).join(' · ');
     }else text.textContent=trainingRules.paths[id]?.detail||'剧情传授';
     const bond=document.createElement('p');
     bond.textContent=martialSchoolDetail(id,bag.slots);
     details.append(heading,text,bond);
+    if(book&&!skill){
+      const note=document.createElement('p');
+      note.textContent='当前战场尚未收录该招式表现，可正常藏书、升重与合书推演。';
+      details.append(note);
+    }
     const actions=document.createElement('div');
     if(info?.cost){
       const count=skillInventory.orbCount(bag,info.quality),quality=skillInventory.qualityName(info.quality);

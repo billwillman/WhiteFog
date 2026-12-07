@@ -18,6 +18,7 @@ public static class LocalBattleSkillExport
         public TargetQuery castRule;
         public List<Graph> graphs = new List<Graph>();
         public List<Status> statuses = new List<Status>();
+        public List<SkillLevelTable.Row> levels;
     }
     [Serializable] private class Graph
     {
@@ -108,7 +109,7 @@ public static class LocalBattleSkillExport
         if (string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput)) throw new InvalidDataException("请在总配置中选择战斗包输出目录。");
         if (!source || source.sourceId <= 0) throw new InvalidDataException("请选择有原作 ID 的技能图。");
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
-            enemyModel = SkillPrefabField.NameOf(source.previewEnemyBinding), randomId = source.CombatRandomId };
+            enemyModel = SkillPrefabField.NameOf(source.previewEnemyBinding), randomId = source.CombatRandomId, levels = source.skillLevelTable ? source.skillLevelTable.rows : null };
         if (source.CastSelection is SkillTargetSelection castRule)
             pkg.castRule = ExportQuery(castRule, source.CastTargetLimit);
         Compile(pkg, source);
@@ -191,7 +192,7 @@ public static class LocalBattleSkillExport
     private static string Compile(Package pkg, GraphObject asset)
     {
         if (asset is PassiveSkillGraph) throw new InvalidDataException(asset.name + " 是被动技能，无法作为 H5 主动技能导出。");
-        if (asset && asset.skillLevelTable)
+        if (asset && !(asset is OriginalSkillGraph) && asset.skillLevelTable)
             throw new InvalidDataException(asset.name + " 绑定了 H5 战斗包尚未支持的技能公共等级表。");
         if (asset && (asset.castWithoutTarget || asset.RootSet.Actions.Any(a => a.ClassName == "BoneHitbox" ||
             ((SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a)) && SkillProjectile.DirectionalFor(a)))))
@@ -200,7 +201,7 @@ public static class LocalBattleSkillExport
         if (pkg.graphs.Any(item => item.key == key)) return key;
         var root = asset.RootSet;
         var graph = new Graph { key = key, root = root.Uid, output = (asset as SkillFormula)?.outputUid };
-        graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName == "TriggerHitReaction").Select(a => a.Uid));
+        graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName == "TriggerHitReaction" || a.ClassName == "PlaySound").Select(a => a.Uid));
         pkg.graphs.Add(graph);
         Add(graph, root, "Root");
         foreach (var x in root.Entities)
@@ -227,13 +228,13 @@ public static class LocalBattleSkillExport
             if (x.ClassName == "OverTimeEffect" && x.IntValues.ElementAtOrDefault(4) != 0)
                 throw new InvalidDataException("当前 H5 战斗包尚未支持按状态种数判断条件 " + x.Uid);
             if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist" && x.ClassName != "CheckUnitTag" &&
-                x.ClassName != "Tag" && x.ClassName != "TagCompare" && x.ClassName != "OverTimeEffect") throw new InvalidDataException("未支持条件 " + x.ClassName);
+                x.ClassName != "Tag" && x.ClassName != "TagCompare" && x.ClassName != "OverTimeEffect" && x.ClassName != "VariableCompare") throw new InvalidDataException("未支持条件 " + x.ClassName);
             var n = Add(graph, x, x.ClassName == "OverTimeEffect" ? "StatusCondition" : x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
         }
         foreach (var group in root.ConditionGroups) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
         foreach (var branch in root.Branchs) Add(graph, branch, "Branch").key = branch.Type.ToString();
         foreach (var x in root.Actions) {
-            if (x.ClassName == "TriggerHitReaction") continue;
+            if (x.ClassName == "TriggerHitReaction" || x.ClassName == "PlaySound") continue;
             if (SkillAttributeEdits.UsesAttributeField(x))
                 AttributeObject.RequireDefinition(x.StringValues.FirstOrDefault(), asset.name + " · " + x.Uid);
             if ((SkillProjectile.IsLaunch(x) || SkillProjectile.IsImpactLaunch(x)) && SkillProjectile.PiercesFor(x))
@@ -318,7 +319,7 @@ public static class LocalBattleSkillExport
                     calc.ValidateShares(segments);
                     if (segments > 1) n.shares = calc.segmentPercent.ToArray();
                     n.segment = calc.independentSegment ? calc.logicIndex : 1;
-                    n.share = calc.segmentPercent[0]; n.levels = calc.levels.rows;
+                    n.share = calc.segmentPercent[0]; n.levels = calc.levels ? calc.levels.rows : null;
                     n.stages = calc.GetStageEntries().Where(s => calc.IsStageEnabled(s.id)).Select(s => {
                         if (s.kind == SkillDamageFlow.Kind.ReportedResult)
                             throw new InvalidDataException("未支持的伤害环节 " + s.label);

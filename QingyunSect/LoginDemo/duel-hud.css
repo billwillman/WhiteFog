@@ -104,9 +104,15 @@
 }
 .realm-receipt li img{flex:none;width:25px;height:25px;object-fit:contain;filter:drop-shadow(0 0 4px #cfad5f66)}
 .realm-receipt button:focus-visible{outline:none;box-shadow:0 0 0 1px #ffe6a6,0 0 12px #f2c16673}
+.realm-receipt [data-quality="2"]{color:#91e4aa}
 .realm-receipt [data-quality="3"]{color:#85d3ff}
 .realm-receipt [data-quality="4"]{color:#dab3ff}
 .realm-receipt [data-quality="5"]{color:#ffd99b}
+.realm-receipt [data-quality="6"]{color:#ff948f}
+.realm-receipt [data-quality="7"]{color:#ffe87c}
+.realm-receipt [data-quality="8"]{color:#ffb2cc}
+.realm-receipt [data-quality="9"]{color:#d5a8ff}
+.realm-receipt [data-quality="10"]{color:#c9f28d}
 #story #battle-entry[data-encounter="thunderGlen"] #battle-result[data-outcome] #battle-return{
   background:var(--realm-gilt);color:#261405;border-color:#f2d292;text-shadow:none;
 }
@@ -185,18 +191,26 @@
 #battle-books .martial-actions{justify-content:center;margin-top:.65cqw}
 #story #battle-books .martial-actions button{width:auto;aspect-ratio:auto;min-height:27px;padding:.28em .6em;font-family:system-ui}
 #story #battle-books button:disabled{opacity:.48}
-#story #battle-books button{position:relative;inset:auto;transform:none;width:100%;aspect-ratio:1;padding:0;
+#story #battle-books button{position:relative;isolation:isolate;overflow:hidden;inset:auto;transform:none;width:100%;aspect-ratio:1;padding:0;
   background:linear-gradient(#4a3527,#241914);border:1px solid #c2b68d;border-radius:4px;color:#fff9dc;font:600 3cqw/1.1 serif}
+#story #battle-books button[data-shelf-book]::after{content:"";position:absolute;inset:0;background:var(--skill-frame,none) center/100% 100% no-repeat;pointer-events:none;opacity:.72}
 #battle-books img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
-#battle-books b{position:absolute;right:4%;bottom:0;text-shadow:0 1px 3px #111}
+#battle-books b{position:absolute;z-index:1;right:4%;bottom:0;text-shadow:0 1px 3px #111}
 #battle-books output{display:table;margin:.7cqw auto 0;padding:.2em .65em;border-radius:.25em;background:#261b16eb;text-align:center;font:500 2.9cqw/1.35 system-ui}
 #battle-books .picked,#battle-bar .picked{outline:2px solid #ffe078;outline-offset:1px}
 
 .battle-drag-book{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-70%);width:clamp(42px,12vmin,78px);
   aspect-ratio:1;border:2px solid #ffe078;border-radius:5px;background:#4a3527;box-shadow:0 3px 10px #2229;color:white;text-align:center}
 .martial-orb{--orb-light:#f5f7ff;--orb-base:#85a3b6;--orb-shadow:#456373;user-select:none;touch-action:none}
-.martial-orb[data-orb-quality="2"]{--orb-light:#f8ede6;--orb-base:#b5aaa3;--orb-shadow:#5e534c}
+.martial-orb[data-orb-quality="2"]{--orb-light:#d8ffee;--orb-base:#62be9d;--orb-shadow:#2b6b56}
 .martial-orb[data-orb-quality="3"]{--orb-light:#bdf5ff;--orb-base:#59b6e1;--orb-shadow:#2d6499}
+.martial-orb[data-orb-quality="4"]{--orb-light:#efd8ff;--orb-base:#a874e8;--orb-shadow:#553285}
+.martial-orb[data-orb-quality="5"]{--orb-light:#fff0c7;--orb-base:#e8a44e;--orb-shadow:#7e4b19}
+.martial-orb[data-orb-quality="6"]{--orb-light:#ffd8d6;--orb-base:#e8635e;--orb-shadow:#822624}
+.martial-orb[data-orb-quality="7"]{--orb-light:#fff9c9;--orb-base:#ebd04d;--orb-shadow:#826916}
+.martial-orb[data-orb-quality="8"]{--orb-light:#ffdbe9;--orb-base:#e681a6;--orb-shadow:#7d3350}
+.martial-orb[data-orb-quality="9"]{--orb-light:#f0dcff;--orb-base:#b67aeb;--orb-shadow:#5c2f87}
+.martial-orb[data-orb-quality="10"]{--orb-light:#ecffd1;--orb-base:#9fd95b;--orb-shadow:#4b751f}
 .martial-orb-mark{display:block;width:56%;max-width:42px;aspect-ratio:1;border-radius:50%;
   background:radial-gradient(circle at 33% 27%,#fff 0 8%,var(--orb-light) 16%,var(--orb-base) 55%,var(--orb-shadow) 88%);
   box-shadow:0 2px 5px #162e3766}
@@ -250,8 +264,6 @@ body.embedded main{width:100%;max-width:none}
 #battle-bar .martial-book-grade{inset:auto 0 4%;align-items:center}
 #battle-bar .martial-book-grade i{display:none}
 #battle-bar .martial-book-grade strong{background:none;text-shadow:0 1px 3px #120d06}
-#battle-bar > li[data-quality="3"] img:nth-child(2){filter:hue-rotate(78deg) saturate(1.16)}
-#battle-bar > li[data-quality="4"] img:nth-child(2){filter:hue-rotate(145deg) saturate(1.16)}
 .head-track u.head-shield{position:absolute;inset:-1px 0;background:linear-gradient(90deg,#5fd8ff,#b8fbff);box-shadow:0 0 6px #6be4ff;
   clip-path:inset(0 var(--shield-missing,100%) 0 0);transition:clip-path .22s ease-out;pointer-events:none}
 

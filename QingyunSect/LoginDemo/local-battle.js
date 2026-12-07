@@ -65,12 +65,14 @@ try {
       if(p.opponent!==isEnemy||(isEnemy&&party.waves.some(w=>(w.members??[w]).some(member=>member.enemy.some(m=>m.id===p.id)&&member.model!==p.enemyModel))))throw Error('技能包施放方与出战配置不符 '+p.id);
       if(isEnemy){graphLevels.set(p.id,1);continue;}
       const impacts=p.graphs.find(g=>g.key===p.entry).nodes.filter(n=>n.op==='FormulaImpact');
-      const match=n=>n.levels.find(row=>{
+      const match=rows=>rows.find(row=>{
         const fields=Object.fromEntries(row.fields.map(f=>[f.key,f.value]));
         if(fields['source.advance']!==undefined)return fields['source.advance']===slot.advance&&fields['source.level']===slot.level;
         return slot.advance===1&&slot.level===0&&row.level===1;
       });
-      const levels=impacts.map(n=>match(n)?.level);
+      const tables=[...(p.levels?.length?[p.levels]:[]),...impacts.map(n=>n.levels).filter(rows=>rows?.length)];
+      if(!tables.length){graphLevels.set(p.id,1);continue;}
+      const levels=tables.map(rows=>match(rows)?.level);
       if(levels.some(v=>v===undefined||v!==levels[0]))throw Error('工作台待导出对应阶级 '+p.name);
       graphLevels.set(p.id,levels[0]??1);
     }
@@ -1650,7 +1652,7 @@ try {
   if(inRealm){
     const {bookPools}=window.qingyunBookStart.progression;
     const books=[...new Set(Object.values(bookPools).flat())].filter(id=>
-      window.localBattleSkillIds.includes(skillRules.resolve(id,1,0)?.skill));
+      skillRules.books.has(id));
     realm=makeSecretRealm({hero,ally,send,fog:cavernFog,combat:startRealmCombat,clearCombat:clearRealmCombat,
       healFloat:(actor,amount)=>floatNumber(actor,time,'heal','+'+displayAmount(amount)),
       finish:()=>{ended=true;},project:camera.project,books,orbQualities:Object.keys(bookPools).map(Number)});

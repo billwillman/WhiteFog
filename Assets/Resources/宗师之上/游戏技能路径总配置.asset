@@ -75,8 +75,10 @@ MonoBehaviour:
     anchors:
     - root
     - weapon_r
+    - weapon_l
     - vfx_p_hit
     - Bip01 R Hand
+    - Bip01 L Hand
     animations:
     - {fileID: 7400000, guid: 044f9f9f84df62740a5f68cd4345ad92, type: 2}
     - {fileID: 7400000, guid: 69a44bd5c081a2c4a9c5271360b535d0, type: 2}
@@ -95,8 +97,10 @@ MonoBehaviour:
     anchors:
     - root
     - weapon_r
+    - weapon_l
     - vfx_p_hit
     - Bip01 R Hand
+    - Bip01 L Hand
     animations:
     - {fileID: 7400000, guid: 57a906c4f8fcf6145ba8364f836398cd, type: 2}
     - {fileID: 7400000, guid: 03dde26fe5d54d44d8e83cb7d961f2c8, type: 2}

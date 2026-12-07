@@ -448,7 +448,7 @@ function makeBattleEntry(art,onPracticeTrial,onProgressionJump) {
       if(skill){
         const quality=(book??skillRules.books.get(skill.id))?.quality||5;
         li.dataset.quality=quality;
-        frame.src=art.ui['quality_skill_new_0'+quality]||art.ui.quality_skill_new_02;
+        frame.src=art.ui['quality_skill_new_'+String(quality).padStart(2,'0')]||art.ui.quality_skill_new_02;
       }else delete li.dataset.quality;
       const enemy=mode==='skills'&&skill?.opponent;
       name.textContent=skill?(enemy?'敌方 · ':'')+skill.name:'';

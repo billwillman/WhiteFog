@@ -3,9 +3,9 @@ const skillInventory=(()=>{
   let database;
   const config=window.qingyunBookStart.progression;
   const interval=config.idleSeconds*1000;
-  const qualityName=quality=>['','一品','二品','三品','四品','五品'][quality]||quality+' 品';
-  const unlockedBooks=[...new Set(Object.values(config.bookPools).flat())].filter(id=>
-    window.localBattleSkillIds.includes(skillRules.resolve(id,1,0)?.skill));
+  const qualityName=quality=>['','一品','二品','三品','四品','五品','六品','七品','八品','九品','十品'][quality]||quality+' 品';
+  const isCollectibleBook=id=>id!==9999&&skillRules.books.has(id);
+  const unlockedBooks=[...new Set(Object.values(config.bookPools).flat())].filter(isCollectibleBook);
   const ownedRank=(state,id)=>state.books[id]?.rank??0;
   const orbs=(state,quality)=>state.orbs?.[quality]??0;
   function addOrbs(state,quality,count){
@@ -76,9 +76,9 @@ const skillInventory=(()=>{
     if(books.length!==2||books.some(book=>!book))throw Error('请选择两本武学书');
     const quality=books[0].quality;
     if(books[1].quality!==quality)throw Error('两本书必须同品阶');
-    if(books.some(book=>!unlockedBooks.includes(book.id)))throw Error('这本书当前无法作为合成材料');
+    if(books.some(book=>!isCollectibleBook(book.id)))throw Error('这本书当前无法作为合成材料');
     const next=unlockedBooks.filter(id=>skillRules.books.get(id).quality===quality+1);
-    if(!next.length)throw Error('当前试玩尚未开放更高品阶书池');
+    if(!next.length)throw Error('该品阶已达上限，无法继续合书进阶');
     const fixed=skillRules.fixedRecipes(ids).concat(skillRules.fixedRecipes([...ids].reverse()))
       .find(row=>window.qingyunBookStart.openRecipeLevels.includes(row.level_id)&&row.success===1000&&
         !row.limited_time&&!row.requirement&&!row.add&&!row.special_prop&&!row.safety&&!row.item&&!row.number&&
@@ -125,7 +125,7 @@ const skillInventory=(()=>{
     });
   }
   function rankInfo(state,id){
-    if(!state.books[id]?.count||!unlockedBooks.includes(id))return null;
+    if(!state.books[id]?.count||!isCollectibleBook(id))return null;
     const rank=ownedRank(state,id),quality=skillRules.books.get(id).quality;
     return {rank,quality,cost:config.rankCosts[rank],power:rank*config.powerPerRank};
   }
@@ -150,7 +150,7 @@ const skillInventory=(()=>{
       }else if(id){
         const item=state.books[id];
         if(!item?.count||!window.localBattleSkillIds.includes(skillRules.resolve(id,item.advance,item.level)?.skill))
-          throw Error('这本书目前仅可用作合成材料');
+          throw Error('这门功法尚未接入当前战场，可用于合书与藏书升重');
       }
       if(id&&old>=0)state.slots[old]=state.slots[slot];
       state.slots[slot]=id;
@@ -448,7 +448,7 @@ const skillInventory=(()=>{
         if(action==='comprehendSword'){
           const quality=unlockedBooks.reduce((best,id)=>{
             const grade=skillRules.books.get(id).quality;
-            return grade<=Math.min(4,tier.quality)?Math.max(grade,best):best;
+            return grade<=tier.quality?Math.max(grade,best):best;
           },1);
           const pool=unlockedBooks.filter(id=>skillRules.books.get(id).quality===quality);
           const book=pool[random(pool.length)];

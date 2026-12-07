@@ -31,7 +31,8 @@ button{font:inherit;color:#fff;background:#355d50;border:0;padding:.38rem .85rem
 <script src="battle-art/skills/index.js"></script><script src="battle-art/skill-tables.js"></script><script src="battle-art/skill-icons.js"></script><script src="skill-rules.js"></script><script src="battle-art/encounters.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="training.js"></script><script src="leisure-rules.js"></script><script src="skill-inventory.js"></script>
 <script>
 'use strict';
-const el=id=>document.getElementById(id), books=[...skillRules.books.values()];
+const el=id=>document.getElementById(id), books=[...skillRules.books.values()].filter(book=>book.id!==9999);
+const isAliasBook=book=>book.id>=25500&&book.id<28000&&skillRules.books.get(book.id-500)?.name===book.name;
 const option=(label,value)=>new Option(label,String(value));
 for(const id of window.localBattleSkillIds)el('preview-skill').add(option(skillRules.combat.get(id)?.name??id,id));
 el('preview-skill').onchange=event=>{
@@ -40,10 +41,11 @@ el('preview-skill').onchange=event=>{
   if(url)icon.src=url;else icon.removeAttribute('src');
   el('preview-link').href='index.html?preview=skills'+(id?'&skill='+encodeURIComponent(id):'');
 };
-el('book').replaceChildren(...books.map(book=>option(book.name,book.id)));
+el('book').replaceChildren(...books.map(book=>option(isAliasBook(book)?book.name+'（'+book.id+'）':book.name,book.id)));
 el('book').value='25090';
 const picker=document.querySelector('.icon-picker');
 for(const book of books){
+  if(isAliasBook(book))continue;
   const url=skillRules.bookIcon(book.id);
   if(!url)continue;
   const button=document.createElement('button'),image=new Image(44,44);
@@ -117,7 +119,9 @@ function showInventory(){
     return row;
   });
   el('owned').replaceChildren(...owned);
-  const materials=skillInventory.unlockedBooks.filter(id=>skillInventory.spare(bag,id)>0);
+  const candidateIds=[...new Set([...Object.keys(bag.books).map(Number),...skillInventory.unlockedBooks])];
+  const materials=candidateIds.filter(id=>id!==9999&&skillRules.books.has(id)&&skillInventory.spare(bag,id)>0&&
+    skillInventory.orbQualities.includes(skillRules.books.get(id).quality+1));
   for(const id of ['first','second']){
     const select=el(id),previous=+select.value;
     select.replaceChildren(...materials.map(book=>option(label(book)+' · '+quality(skillRules.books.get(book).quality)+' × '+skillInventory.spare(bag,book),book)));

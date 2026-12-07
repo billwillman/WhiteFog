@@ -65,8 +65,9 @@ function martialSchoolDetail(id,slots){
   const school=skillRules.schoolOf(id);
   if(!school)return '通用功法';
   const stats=skillRules.schoolProgress(slots).find(entry=>entry.school===school);
-  const names=school.books.filter(book=>book!==id).map(book=>skillRules.books.get(book)?.name??trainingRules.arts[book]);
-  return [martialSchoolStatus(stats),'同系：'+names.join('、'),
+  const names=school.books.filter(book=>book!==id).map(book=>skillRules.books.get(book)?.name??trainingRules.arts[book]).filter(Boolean);
+  const summary=names.length>6?names.slice(0,6).join('、')+'等 '+names.length+' 招':names.join('、');
+  return [martialSchoolStatus(stats),'同系：'+summary,
     stats.next?'上阵 '+stats.next.count+' 招：'+skillRules.schoolEffect(stats.next):''].filter(Boolean).join('。');
 }
 
