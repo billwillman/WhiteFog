@@ -1,5 +1,5 @@
-function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=true,roadTint=[1,1,1]){
-  const road=mode==='escortRoad',cavern=mode==='secretCavern',tau=2*Math.PI;
+function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=true,roadTint=[1,1,1],region=null){
+  const road=mode==='escortRoad',cavern=mode==='secretCavern',roaming=mode==='roamWorld',tau=2*Math.PI;
   const program=makeProgram(gl,`
     attribute vec3 point, normal, color;
     attribute vec2 coords;
@@ -27,6 +27,16 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         float edge=1.-smoothstep(0.,1.,length(uv*2.-1.));
         gl_FragColor=vec4(tint,edge*edge*(kind==2.?.72:.40)*(1.+glow));return;
       }
+      if(kind==9.){
+        float radius=length(uv*2.-1.);
+        float rim=smoothstep(.70,.86,radius)*(1.-smoothstep(.91,1.,radius));
+        gl_FragColor=vec4(tint,rim*.67);return;
+      }
+      if(kind==8.){
+        float cloud=sin(uv.x*23.+shift.y)+.5*sin(uv.x*47.-shift.y*.63);
+        float edge=sin(uv.x*3.14159)*sin(uv.y*3.14159);
+        gl_FragColor=vec4(tint,clamp(edge*(.65+.21*cloud)*glow,0.,.85));return;
+      }
       vec3 haze=mix(vec3(.85,.78,.66),vec3(.62,.69,.66),smoothstep(0.,12.,world.y));
       if(kind==4.){gl_FragColor=vec4(haze,1.);return;}
       vec4 c=texture2D(tex,(kind==1.||kind==6.||kind==7.)?uv:repeatUv==1.?p:fract(p));
@@ -43,7 +53,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     .map(name=>[name,gl.getUniformLocation(program,name)]));
   const anisotropy=gl.getExtension('EXT_texture_filter_anisotropic');
   const powerOfTwo=size=>(size&(size-1))===0;
-  function texture(name,strength=1,towerTexture=false,linear=false){
+  function texture(name,strength=1,towerTexture=false,linear=false,source=null,noMipmaps=false){
     const tex=gl.createTexture(),asset={tex,ready:false,repeat:false,strength};
     gl.bindTexture(gl.TEXTURE_2D,tex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
@@ -67,7 +77,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
           gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,premultiply);
         }
-        if(!linear&&powerOfTwo(image.width)&&powerOfTwo(image.height)){
+        if(!linear&&!noMipmaps&&powerOfTwo(image.width)&&powerOfTwo(image.height)){
           asset.repeat=!name.endsWith('.png');
           if(asset.repeat)for(const key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.REPEAT);
           gl.generateMipmap(gl.TEXTURE_2D);
@@ -79,7 +89,9 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         onTextureReady?.();
       };
       const towerKey=towerTexture&&name.startsWith('tower/')?name.slice(6):name;
-      image.src=(towerTexture&&window.towerArenasArt?.images?.[towerKey])||(cavern&&window.cavernRuinsArt.images[name])||((road||cavern)&&window.escortRoadArt.images[name])||'battle-art/scenes/'+name;
+      const embedded=window.escortRoadArt?.images?.[name]||window.cavernRuinsArt?.images?.[name]||
+        window.towerArenasArt?.images?.[towerKey];
+      if(source||embedded||location.protocol!=='file:')image.src=source||embedded||'battle-art/scenes/'+name;
     }
     return asset;
   }
@@ -163,10 +175,13 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     return m.upload(plain,kind);
   }
   const shadow=ellipse(.73,.54,[.11,.075,.061],2);
+  const roamRing=roaming?ellipse(1,1,[1,.77,.36],9):null;
+  const residentRing=roaming?ellipse(1,1,[.47,.96,.72],9):null;
+  const footstep=roaming?ellipse(.58,1,[1,.75,.28],3):null;
   const cartX=1.70,cartZ=-1.48,cartScale=.74;
   const cartShadow=road&&hasWagon?ellipse(1.5,2.3,[.13,.09,.06],2):null;
   const decode=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
-  const render=road?buildRoad():cavern?buildCavern():buildTower();
+  const render=road?buildRoad():cavern?buildCavern():roaming?buildRoamScene(region.id):buildTower();
   function uploadRoadMesh(name,asset,kind=0,art=window.escortRoadArt){
     const mesh=art.meshes[name],indices=decode(mesh.indices),vertices=decode(mesh.vertices);
     return {buffer:buffer(gl,gl.ARRAY_BUFFER,vertices),index:buffer(gl,gl.ELEMENT_ARRAY_BUFFER,indices),
@@ -388,10 +403,25 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
       gl.disable(gl.CULL_FACE);
     };
   }
+  function buildRoamScene(regionId){
+    const art=window.roamScenesArt?.[regionId];
+    if(!art)throw Error('缺少游历场景 '+regionId);
+    const skyColors={
+      frostPalace:[[.26,.36,.54],[.10,.16,.30]],
+      mapleCourt:[[.77,.82,.88],[.50,.63,.79]]
+    };
+    return buildLightmapped(art,skyColors[regionId]??art.skyColors,regionId);
+  }
   function buildTower(){
     const arenaId=[5002,5001,5004][Math.floor((Math.max(1,Math.min(300,floor))-1)/50)%3];
-    const art=window.towerArenasArt[arenaId];
-    const towerProgram=makeProgram(gl,`
+    const skyColors={
+      5002:[[.79,.86,.94],[.40,.58,.77]],5001:[[.77,.88,.88],[.39,.60,.69]],5004:[[.70,.79,.83],[.37,.48,.62]]
+    };
+    return buildLightmapped(window.towerArenasArt[arenaId],skyColors[arenaId]);
+  }
+  function buildLightmapped(art,skyColors,regionId){
+    const roamingScene=Boolean(regionId);
+    const lightmappedProgram=makeProgram(gl,`
       attribute vec3 point,normal;
       attribute vec2 coords,lightCoords;
       uniform mat4 clipFromWorld;
@@ -414,8 +444,8 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
       }`,`
       uniform sampler2D albedo,lightmap;
       uniform float kind,radiance,cutoff,repeatUV,time,phase,textured;
-      uniform bool lightmapOn;
-      uniform vec3 tint,skyLow,skyHigh;
+      uniform bool lightmapOn,roamingScene;
+      uniform vec3 tint,skyLow,skyHigh,focusPos,eyeWorld,ambientFloor;
       varying vec3 world,n;
       varying vec2 uv,lmUv;
       vec3 linearToDisplay(vec3 c){return pow(max(c,vec3(0.)),vec3(1./2.2));}
@@ -448,8 +478,9 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         }
         vec4 texel=texture2D(albedo,repeatUV==1.?fract(uv):uv);
         if((kind==1.||kind==2.)&&texel.a<cutoff)discard;
-        vec3 mist=mix(skyLow,skyHigh,.24);
-        float haze=smoothstep(11.,70.,world.z)*.76;
+        vec3 mist=mix(skyLow,skyHigh,roamingScene?.22:.24);
+        float dist=length(world.xz-focusPos.xz);
+        float haze=roamingScene?smoothstep(20.,46.,dist)*.80:smoothstep(11.,70.,world.z)*.76;
         if(kind==2.||kind==7.){
           vec2 margin=min(uv,1.-uv);
           float edge=smoothstep(0.,.16,margin.x)*smoothstep(0.,.17,margin.y);
@@ -457,6 +488,18 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
           gl_FragColor=vec4(mix(texel.rgb*tint,mist,.23+haze*.55),alpha);return;
         }
         if(kind==6.){
+          if(roamingScene){
+            float a=texture2D(albedo,fract(world.xz*.12+vec2(time*.02,time*.014))).r;
+            float b=texture2D(albedo,fract(world.xz*.21-vec2(time*.015,time*.022))).r;
+            float wave=(a+b)*.5;
+            vec3 normal=normalize(vec3((a-.5)*.19,1.,(b-.5)*.19));
+            vec3 viewDir=normalize(eyeWorld-world);
+            float fresnel=pow(1.-clamp(dot(normal,viewDir),0.,1.),3.);
+            vec3 water=mix(tint*.90,mix(skyLow,skyHigh,.45),.35+.25*wave);
+            water=mix(water,skyHigh,.20*fresnel);
+            water+=vec3(1.,.91,.73)*.17*pow(max(0.,dot(reflect(-normalize(vec3(-.42,.78,-.46)),normal),viewDir)),38.);
+            gl_FragColor=vec4(mix(water,mist,haze),mix(.82,.94,haze));return;
+          }
           float ripple=sin(world.x*4.+world.z*3.+time*.8)*sin(world.z*5.-time*.6);
           gl_FragColor=vec4(mix(tint+ripple*.013,mist,.27+haze),1.);return;
         }
@@ -464,19 +507,24 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         float sun=max(0.,dot(norm,normalize(vec3(-.42,.78,-.46))));
         vec3 hemi=mix(vec3(.45,.48,.52),vec3(.84,.87,.92),norm.y*.5+.5);
         vec3 indirect=lightmapOn
-          ?max(vec3(.25,.27,.30),texture2D(lightmap,lmUv).rgb*radiance)
+          ?max(ambientFloor,texture2D(lightmap,lmUv).rgb*radiance)
           :hemi+sun*vec3(.42,.37,.29);
         vec3 lit=linearToDisplay(pow(texel.rgb*tint,vec3(2.2))*indirect);
         gl_FragColor=vec4(mix(lit,mist,haze),1.);
       }`,['point','normal','coords','lightCoords']);
-    const tower=Object.fromEntries(['clipFromWorld','offset','kind','time','phase','albedo','lightmap',
-      'radiance','cutoff','repeatUV','textured','lightmapOn','tint','skyLow','skyHigh']
-      .map(name=>[name,gl.getUniformLocation(towerProgram,name)]));
+    const uniforms=Object.fromEntries(['clipFromWorld','offset','kind','time','phase','albedo','lightmap',
+      'radiance','cutoff','repeatUV','textured','lightmapOn','tint','skyLow','skyHigh','focusPos','eyeWorld','ambientFloor','roamingScene']
+      .map(name=>[name,gl.getUniformLocation(lightmappedProgram,name)]));
     const images=new Map();
-    function image(name,linear=false){
+    function image(name,linear=false,isCloudNoise=false){
       if(!name)return plain;
-      if(!images.has(name))images.set(name,texture('tower/'+name,1,true,linear));
-      return images.get(name);
+      const key=JSON.stringify([name,linear,isCloudNoise]);
+      if(!images.has(key)){
+        const source=roamingScene?art.images[name]:null;
+        if(roamingScene&&!source)throw Error('缺少游历贴图 '+name);
+        images.set(key,texture(roamingScene?name:'tower/'+name,1,true,linear,source,isCloudNoise));
+      }
+      return images.get(key);
     }
     const atlas=image(art.lightmap,true),effectImage=image(art.fxImage);
     const kinds={solid:0,cutout:1,backdrop:2,cloud:4,water:6,billboard:7};
@@ -484,7 +532,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
       const indices=decode(batch.indices);
       return {...batch,vertices:buffer(gl,gl.ARRAY_BUFFER,decode(batch.vertices)),
         indices:buffer(gl,gl.ELEMENT_ARRAY_BUFFER,indices),count:indices.length/2,
-        kind:kinds[batch.kind],asset:image(batch.image)};
+        kind:kinds[batch.kind],asset:image(batch.image,false,Boolean(batch.cloud3D))};
     });
     function upload(vertices,indices,kind,asset){
       return {vertices:buffer(gl,gl.ARRAY_BUFFER,new Float32Array(vertices)),
@@ -495,7 +543,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     const effectStyles={
       brazier:[.84,1.95,[1,.45,.10]],lotus:[.53,1.48,[.65,.95,.82]],stele:[.72,2.4,[.43,.72,1]]
     };
-    const effects=art.effects.map(({type,position},i)=>{
+    const effects=(art.effects??[]).map(({type,position},i)=>{
       const [width,height,tint]=effectStyles[type],vertices=[],indices=[];
       for(let plane=0;plane<3;plane++){
         const angle=(plane+.25)*Math.PI/3,x=Math.cos(angle)*width,z=Math.sin(angle)*width;
@@ -506,44 +554,58 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
       }
       return {...upload(vertices,indices,5,effectImage),position,tint,phase:i*2.1};
     }).sort((a,b)=>b.position[2]-a.position[2]);
-    function drawTower(mesh){
+    function drawBatch(mesh){
       gl.bindBuffer(gl.ARRAY_BUFFER,mesh.vertices);
       attribute(gl,0,3,40,0);attribute(gl,1,3,40,12);attribute(gl,2,2,40,24);attribute(gl,3,2,40,32);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);
-      gl.uniform1f(tower.kind,mesh.kind);gl.uniform1f(tower.phase,mesh.phase??mesh.layer??0);
-      gl.uniform1f(tower.cutoff,mesh.asset.ready?(mesh.cutoff??0):0);
-      gl.uniform1f(tower.repeatUV,Number(Boolean(mesh.repeat&&!mesh.asset.repeat)));
-      gl.uniform1f(tower.textured,Number(mesh.asset.ready));
-      gl.uniform1i(tower.lightmapOn,Number(Boolean(mesh.baked&&atlas.ready)));
-      gl.uniform3fv(tower.offset,mesh.position??[0,0,0]);
-      gl.uniform3fv(tower.tint,mesh.tint??[1,1,1]);
+      gl.uniform1f(uniforms.kind,mesh.kind);gl.uniform1f(uniforms.phase,mesh.phase??mesh.layer??0);
+      gl.uniform1f(uniforms.cutoff,mesh.asset.ready?(mesh.cutoff??0):0);
+      gl.uniform1f(uniforms.repeatUV,Number(Boolean(mesh.repeat&&!mesh.asset.repeat)));
+      gl.uniform1f(uniforms.textured,Number(mesh.asset.ready));
+      gl.uniform1i(uniforms.lightmapOn,Number(Boolean(mesh.baked&&atlas.ready)));
+      gl.uniform3fv(uniforms.offset,mesh.position??[0,0,0]);
+      gl.uniform3fv(uniforms.tint,mesh.tint??[1,1,1]);
       bindTexture(gl,0,mesh.asset.tex);
       gl.drawElements(gl.TRIANGLES,mesh.count,gl.UNSIGNED_SHORT,0);
     }
-    const clouds=batches.filter(batch=>batch.kind===4).reverse();
+    const volumeClouds=batches.filter(batch=>batch.cloud3D);
+    const cloudMaterials=window.qingyunRoamMaterials;
+    const cloudProg=volumeClouds.length&&cloudMaterials?.createCloudProgram(gl);
+    const clouds=batches.filter(batch=>batch.kind===4&&!batch.cloud3D).reverse();
+    const water=roamingScene?batches.filter(batch=>batch.kind===6):[];
     const backdrop=batches.filter(batch=>batch.kind===7);
-    const solids=batches.filter(batch=>batch.kind!==4&&batch.kind!==7);
-    const skyColors={
-      5002:[[.79,.86,.94],[.40,.58,.77]],5001:[[.77,.88,.88],[.39,.60,.69]],5004:[[.70,.79,.83],[.37,.48,.62]]
-    };
+    const solids=batches.filter(batch=>batch.kind!==4&&batch.kind!==7&&(!roamingScene||batch.kind!==6));
     return (time,scroll,realm,matrix)=>{
-      gl.useProgram(towerProgram);
-      gl.uniformMatrix4fv(tower.clipFromWorld,false,matrix);
-      gl.uniform1f(tower.time,time);gl.uniform1f(tower.radiance,art.radianceScale);
-      gl.uniform3fv(tower.skyLow,skyColors[arenaId][0]);gl.uniform3fv(tower.skyHigh,skyColors[arenaId][1]);
-      gl.uniform1i(tower.albedo,0);gl.uniform1i(tower.lightmap,1);
+      gl.useProgram(lightmappedProgram);
+      gl.uniformMatrix4fv(uniforms.clipFromWorld,false,matrix);
+      gl.uniform1f(uniforms.time,time);gl.uniform1f(uniforms.radiance,art.radianceScale);
+      gl.uniform3fv(uniforms.skyLow,skyColors[0]);gl.uniform3fv(uniforms.skyHigh,skyColors[1]);
+      const [focusX,focusZ]=realm?.view??[0,0];
+      const eyeWorld=realm?.eyeWorld??[0,0,0];
+      gl.uniform3f(uniforms.focusPos,focusX,0,focusZ);
+      gl.uniform3fv(uniforms.eyeWorld,eyeWorld);
+      gl.uniform3fv(uniforms.ambientFloor,regionId==='pineRoad'?[.36,.39,.42]:[.25,.27,.30]);
+      gl.uniform1i(uniforms.roamingScene,Number(roamingScene));
+      gl.uniform1i(uniforms.albedo,0);gl.uniform1i(uniforms.lightmap,1);
       bindTexture(gl,1,atlas.tex);
       gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
-      drawTower(sky);
+      drawBatch(sky);
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-      for(const layer of backdrop)if(layer.asset.ready)drawTower(layer);
+      for(const layer of backdrop)if(layer.asset.ready)drawBatch(layer);
       gl.disable(gl.BLEND);
       gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
-      for(const batch of solids)drawTower(batch);
+      for(const batch of solids)drawBatch(batch);
+      if(cloudProg){
+        for(const mesh of volumeClouds)if(mesh.asset.ready){
+          cloudMaterials.drawCloudBatch(gl,cloudProg,art,mesh,mesh.vertices,mesh.indices,mesh.count,mesh.asset.tex,matrix,eyeWorld,time*30);
+        }
+        gl.disable(gl.CULL_FACE);gl.frontFace(gl.CCW);gl.useProgram(lightmappedProgram);
+      }
       translucent(()=>{
-        for(const cloud of clouds)drawTower(cloud);
+        for(const batch of water)drawBatch(batch);
+        for(const cloud of clouds)drawBatch(cloud);
         gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
-        for(const effect of effects)drawTower(effect);
+        for(const effect of effects)drawBatch(effect);
       });
       gl.useProgram(program);
     };
@@ -556,15 +618,21 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
   }
   return (matrix,time,scroll,actors,realm)=>{
     gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.depthFunc(gl.LESS);gl.useProgram(program);
-    gl.uniformMatrix4fv(loc.clipFromWorld,false,matrix);gl.uniform1f(loc.mist,road?1:0);gl.uniform1i(loc.tex,0);
+    gl.uniformMatrix4fv(loc.clipFromWorld,false,matrix);gl.uniform1f(loc.mist,road||roaming?1:0);gl.uniform1i(loc.tex,0);
     gl.uniform3fv(loc.cavernTint,cavern?[[.74,.80,.90],[.80,.71,.92],[.66,.82,.90]][realm.floor]:road?roadTint:[1,1,1]);
     render(time,scroll,realm,matrix);
     translucent(()=>{
       for(const actor of actors){
-        const lift=Math.max(0,actor.position[1]||0);
-        draw(shadow,[actor.position[0],0,actor.position[2]],0,0,0,Math.max(.48,1-lift*.15));
+        const y=actor.groundY??(roaming?actor.position[1]:0);
+        const lift=Math.max(0,actor.position[1]-y);
+        draw(shadow,[actor.position[0],y,actor.position[2]],0,0,0,Math.max(.48,1-lift*.15));
       }
       if(cartShadow)draw(cartShadow,[cartX,0,cartZ+.42]);
+      if(roaming)for(const marker of realm.markers){
+        const [x,y,z]=marker.position;
+        const mesh=marker.footstep?footstep:marker.celadon?residentRing:roamRing;
+        draw(mesh,[x,y+.04-.015*marker.size,z],0,0,marker.footstep?.75:0,marker.size);
+      }
     });
   };
 }

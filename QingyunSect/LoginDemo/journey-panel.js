@@ -24,7 +24,7 @@ function makeJourneyPanel(access,getChapters,art,openIdle){
   }
   function loot(values,classes){
     const list=element('ul',classes);
-    const materials={'修为':'cultivation','武学书':'books','经验珠':'orb','伙伴心得':'pages','灵砂':'sand','云髓':'marrow','玄铁精矿':'iron','星纹石':'starstone','招募帖':'ticket'};
+    const materials={'修为':'cultivation','武学书':'books','经验珠':'orb','伙伴心得':'pages','灵砂':'sand','云髓':'marrow','玄铁精矿':'iron','星纹石':'starstone','拜访帖':'ticket','招募帖':'ticket'};
     for(const [name,amount] of values){
       const item=element('li');
       item.dataset.material=materials[name]??'cultivation';

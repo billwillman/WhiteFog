@@ -1,5 +1,64 @@
 const trainingRules=(()=>{
-  const companions={adept:'守关阵修',blade:'巡山剑修',ward:'护阵弟子'};
+  const companions={adept:'守关阵修',blade:'巡山剑修',ward:'护阵弟子',healer:'青衣药修',rune:'赤符弟子',
+    seer:'观星仙子',bell:'摇铃师妹',rabbit:'灵兔师妹',lantern:'执灯师妹'};
+
+  function roamRegion(id,name,subtitle,atlasPos,art,reward,resident,chest,collect,guard,signature){
+    const [partnerId,partnerName,title,rig]=resident;
+    const [chestTitle,prop,chestReward,chestPrompt,chestDone]=chest;
+    const [collectTitle,collectProp,collectReward,collectPrompt,collectDone]=collect;
+    const [guardTitle,enemyModel,enemyName,hp,atk,guardReward,guardPrompt,guardDone]=guard;
+    const spots=[
+      {id:'chest',kind:'chest',prop,tag:'探',title:chestTitle,pos:[-1.1,7],stepReward:chestReward,
+        prompt:chestPrompt??'开启'+chestTitle,
+        doneText:chestDone??'已开启'+chestTitle+'。'},
+      {id:collectProp==='roamCrystal'?'well':'herb',kind:'collect',prop:collectProp,tag:'采',title:collectTitle,pos:[1.1,15],
+        stepReward:collectReward,prompt:collectPrompt??'采集'+collectTitle,
+        doneText:collectDone??collectTitle+'已完成。'},
+      {id:'guard',kind:'skirmish',tag:'战',title:guardTitle,enemyModel,enemyName,hp,atk,pos:[0,22],stepReward:guardReward,
+        prompt:guardPrompt??'击败'+enemyName,
+        doneText:guardDone??'已击退'+enemyName+'。'}
+    ];
+    return {id,name,subtitle,atlasPos,scenePack:'roam-'+id,sceneMode:'roamWorld',art,reward,spots,
+      partners:[partnerId],npcs:[{id:partnerId,name:partnerName,title,rig,pos:[0,28],requiredSpots:spots.map(spot=>spot.id)}],
+      milestones:[{pct:20,reward:{cultivation:25,iron:3}},{pct:40,reward:{cultivation:35,pages:1}},
+        {pct:60,reward:{cultivation:45,iron:4}},{pct:80,reward:{starstone:2,pages:1}},
+        {pct:100,reward:{cultivation:60,...signature}}]};
+  }
+  const roamRegions={
+    lotusPond:roamRegion('lotusPond','青玉莲汀','碧水木桥 · 桃坞药汀',[23,86],'scene-art/herb-farm-iso.jpg',
+      {tickets:1,pages:2,cultivation:55},['rabbit','林小满','灵兔师妹','roamJuniorSister'],
+      ['桥畔青铜匣','roamChestBronze',{iron:3,cultivation:15},'开启木桥畔遗落的青铜灵匣','启开青铜灵匣，收得玄铁与灵气结晶。'],
+      ['采撷流光草','roamHerb',{cultivation:18},'采摘溪岸晨露滋养的流光灵草','收得一株流光灵草，清香沁脾。'],
+      ['驱赶山彘','野猪王','偷草山彘',72,8,{pages:1,cultivation:22},'击败桃树下偷食灵草的荒山野猪','击退偷食灵草的山彘，桃坞重归安宁。'],{seed_dew:1}),
+    pineRoad:roamRegion('pineRoad','栖霞幽谷','林涧栈桥 · 翠谷营寨',[76,86],'scene-art/ancient-road.jpg',
+      {tickets:1,sand:2,cultivation:60},['bell','唐小棠','摇铃师妹','roamJuniorSister'],
+      ['林涧行囊匣','roamChestBronze',{iron:3,cultivation:15}],['幽谷灵草','roamHerb',{cultivation:20}],
+      ['拦路恶犬','野狗','拦路恶犬',74,9,{sand:1,cultivation:22}],{sand:2}),
+    swordTerrace:roamRegion('swordTerrace','云台剑坪','云纹石坪 · 试剑演武',[22,59],'scene-art/roam-swordyard.jpg',
+      {tickets:1,iron:4,cultivation:55},['blade','顾长风','巡山剑修','localSwordsman'],
+      ['试剑白银匣','roamChestSilver',{iron:4,cultivation:15}],['古井拭剑','roamCrystal',{cultivation:20},'汲取古井寒泉拭净试剑石痕'],
+      ['试剑木傀','独臂木侠','试剑木傀',76,9,{pages:1,cultivation:22}],{iron:4}),
+    goldenSand:roamRegion('goldenSand','流沙古驿','大漠边驿 · 沙海旌旗',[76,58],'scene-art/diorama-mine.jpg',
+      {tickets:1,iron:5,cultivation:60},['ward','陆怀山','护阵弟子','roamElderYunya'],
+      ['边驿遗匣','roamChestBronze',{iron:4,cultivation:16}],['沙棘灵株','roamHerb',{cultivation:20}],
+      ['荒漠猎犬','野狗','荒漠猎犬',80,9,{iron:3,cultivation:24}],{iron:4}),
+    frostPalace:roamRegion('frostPalace','琼华雪涧','苍松覆雪 · 暖灯山舍',[23,35],'scene-art/meditation-cave.jpg',
+      {tickets:1,seed_dew:1,cultivation:65},['healer','苏白芷','青衣药修','roamSeniorSister'],
+      ['雪舍银匣','roamChestSilver',{iron:4,cultivation:18}],['寒泉汲露','roamCrystal',{cultivation:22},'于雪舍古井汲取凝霜灵泉'],
+      ['雪岭山彘','野猪王','雪岭山彘',84,10,{pages:1,cultivation:25}],{seed_dew:1}),
+    mapleCourt:roamRegion('mapleCourt','秋枫仙苑','白玉雕栏 · 落英石灯',[76,35],'scene-art/outer-court.jpg',
+      {tickets:1,pages:2,cultivation:70},['lantern','许秋禾','执灯师妹','roamJuniorSister'],
+      ['玉栏秘匣','roamChestSilver',{iron:4,cultivation:20}],['仙苑拾芳','roamHerb',{pages:1,cultivation:22}],
+      ['护苑灵兔','金莲玉兔','护苑灵兔',86,10,{cultivation:26}],{pages:2}),
+    crimsonGate:roamRegion('crimsonGate','丹霞云阙','流云莲台 · 仙阙金灯',[24,13],'scene-art/diorama-qi.jpg',
+      {tickets:1,sand:3,cultivation:75},['rune','裴照野','赤符弟子','roamElderYunya'],
+      ['云阙金纹匣','roamChestSilver',{sand:1,cultivation:22}],['云台仙草','roamHerb',{cultivation:24}],
+      ['护阙剑傀','独臂木侠','护阙剑傀',90,11,{sand:1,cultivation:28}],{sand:2}),
+    starStele:roamRegion('starStele','璇玑星墟','盘根古径 · 太极星坛',[76,13],'scene-art/roam-wilds.jpg',
+      {tickets:1,starstone:3,cultivation:80},['seer','叶星澜','观星仙子','roamSeniorSister'],
+      ['星墟秘藏匣','roamChestSilver',{starstone:1,cultivation:22}],['星辉灵株','roamHerb',{cultivation:25}],
+      ['躁动星灵','金莲玉兔','躁动星灵',94,11,{starstone:1,cultivation:30}],{starstone:3})
+  };
   const paths={
     sword:{name:'剑修',art:'归锋',detail:'两次有效攻击叠满剑印，归锋削去云盾并提高这次伤害。'},
     body:{name:'体修',art:'震岳',detail:'迎住震地保护药碗并蓄劲，下一次攻击震开云盾。'}
@@ -15,7 +74,7 @@ const trainingRules=(()=>{
     {name:'炼气圆满',attack:2,hp:20,cost:50,milestone:'innerEntered',requirement:'正式入门'},
     {name:'筑基初期',attack:4,hp:40,cost:50,activity:'tower3',requirement:'领取历练塔第三层首通奖励'}
   ];
-  const activityMaterials={cultivation:'修为',pages:'伙伴心得',tickets:'招募帖',sand:'灵砂',marrow:'云髓',iron:'玄铁精矿',starstone:'星纹石'};
+  const activityMaterials={cultivation:'修为',pages:'伙伴心得',tickets:'拜访帖',sand:'灵砂',marrow:'云髓',iron:'玄铁精矿',starstone:'星纹石'};
   const seedKey=key=>key.startsWith('seed_')?key.slice(5):null;
   const rewardName=key=>activityMaterials[key]??leisureRules.herbs[seedKey(key)]?.seed??key;
   const realmRewardKey=key=>key==='seed_lotus'?'seed_moon':key==='seed_zhi'?'seed_lotus':key;
@@ -24,7 +83,7 @@ const trainingRules=(()=>{
     for(const [key,amount] of Object.entries(reward)){
       const seed=seedKey(key);
       if(seed)leisureRules.addSeeds(s,seed,amount);
-      else s[key]+=amount;
+      else s[key]=(s[key]??0)+amount;
     }
   }
   const activities=window.qingyunActivities??{};
@@ -208,7 +267,46 @@ const trainingRules=(()=>{
     return {...next,open};
   };
   const swordCost=s=>s.swordRank===0?1:s.swordRank===1&&s.claimed.includes('innerEntered')?2:0;
-  const lessonCost=s=>s.allyRank===0?1:s.allyRank===1&&s.claimed.includes('innerEntered')?2:0;
+  const ownsPartner=(s,id)=>Object.hasOwn(companions,id)&&(id==='adept'
+    ?s.claimed.includes('ferry')&&s.gateRoute!=='hidden'
+    :Boolean(s.partners?.[id])||s.recruit===id);
+  const partnerRank=(s,id)=>id==='adept'?0:Math.min(2,count(s.partners?.[id]?.rank??(id===s.recruit?s.allyRank:0)));
+  const partnerRegion=id=>Object.values(roamRegions).find(region=>region.partners.includes(id))??null;
+  function roamProgress(s,regionId){
+    const region=Object.hasOwn(roamRegions,regionId)?roamRegions[regionId]:null;
+    const record=region?s.roam?.[regionId]:null;
+    const savedTasks=record?.tasks??record?.done;
+    const tasks=region?.spots.filter(spot=>record?.rewarded||
+      (Array.isArray(savedTasks)&&savedTasks.includes(spot.id))).map(spot=>spot.id)??[];
+    const total=region?.spots.length??0;
+
+    const percent=total?Math.round(tasks.length/total*100):0;
+    const completed=total>0&&tasks.length===total;
+    const resident=region?.partners[0];
+    const recruited=resident&&(record?.recruited===resident||ownsPartner(s,resident))?resident:null;
+    const milestonesClaimed=region?.milestones.filter(({pct})=>Array.isArray(record?.milestones)&&record.milestones.includes(pct)).map(({pct})=>pct)??[];
+    return {region,done:tasks,total,percent,completed,
+      rewarded:Boolean(record?.rewarded),recruited,milestonesClaimed,
+      owned:region?.partners.filter(id=>ownsPartner(s,id))??[],
+      visitable:completed?[resident]:[]};
+  }
+  const canVisitPartner=(s,id)=>roamProgress(s,partnerRegion(id)?.id).visitable.includes(id);
+  const roamBagStep=5*60*1000;
+  function previewRoamBag(s,now=Date.now()){
+    const at=Number.isFinite(s.roamBagAt)&&s.roamBagAt<=now?s.roamBagAt:now-3*roamBagStep;
+    const ticks=Math.min(72,Math.floor((now-at)/roamBagStep));
+    const scale=1+Object.keys(roamRegions).reduce((sum,id)=>sum+Number(roamProgress(s,id).completed),0);
+    const reward={cultivation:5*ticks*scale,iron:ticks*scale};
+    if(ticks>=6)reward.starstone=Math.floor(ticks/6);
+    return {at,ticks,scale,reward,nextIn:roamBagStep-(now-at)%roamBagStep};
+  }
+  function partnerLessonCost(s,id){
+    if(!ownsPartner(s,id)||id==='adept')return 0;
+    const rank=partnerRank(s,id);
+    return rank===0?1:rank===1&&s.claimed.includes('innerEntered')?2:0;
+  }
+  const lessonTarget=s=>s.ally&&s.ally!=='adept'?s.ally:s.recruit;
+  const lessonCost=s=>partnerLessonCost(s,lessonTarget(s));
   const mirrorStrength=s=>mirrorCut+(s.mirrorRank?4:0);
   const rewardItems=reward=>Object.entries(reward).map(([key,amount])=>({key,name:rewardName(key),amount}));
   const rewardText=reward=>rewardItems(reward).map(({name,amount})=>name+' +'+amount).join('、');
@@ -367,7 +465,7 @@ const trainingRules=(()=>{
   const storeKey='qingyun.third-bell.v1',minute=60000;
   function initial(now=Date.now()){
     const s={claimed:[],cultivation:0,pages:0,tickets:0,sand:0,marrow:0,iron:0,starstone:0,gearBag:[],gearEquipped:{},gearGrowth:{},dualTreasure:false,realm:1,breath:0,
-      recruit:'',ally:'',allyRank:0,bead:false,beadRank:0,swordRank:0,art:'',meditatingSince:0,
+      recruit:'',ally:'',allyRank:0,partners:{},roam:{},roamBagAt:now-3*roamBagStep,bead:false,beadRank:0,swordRank:0,art:'',meditatingSince:0,
       triedPaths:[],borrowedPath:'',mainPath:'',deliveryCleared:false,mirrorEquipped:false,mirrorRank:0,rune:false,gateRoute:'',activities:{},escortLevel:1,
       realmRuns:{day:0,used:0},activeRealmRuns:[],towerTributeAt:0,towerChests:[]};
     sanitizeDuties(s,now);
@@ -380,7 +478,27 @@ const trainingRules=(()=>{
     const updatedAt=count(record.updatedAt)&&record.updatedAt<=now?record.updatedAt:now;
     return Math.min(12,count(record.banked)+Math.floor((now-updatedAt)/45000));
   }
+  function sanitizePartners(s){
+    const partners={};
+    for(const id of Object.keys(s.partners??{})){
+      if(partnerRegion(id)&&s.partners[id]&&typeof s.partners[id]==='object')partners[id]={rank:partnerRank(s,id)};
+    }
+    if(partnerRegion(s.recruit)&&!partners[s.recruit])partners[s.recruit]={rank:Math.min(2,count(s.allyRank))};
+    s.partners=partners;
+    if(!partners[s.recruit])s.recruit=Object.keys(partners)[0]??'';
+    if(s.ally&&!ownsPartner(s,s.ally))s.ally='';
+    s.allyRank=partners[s.ally]?.rank??partners[s.recruit]?.rank??0;
+  }
   function sanitize(s,now){
+    sanitizePartners(s);
+    const roam={};
+    for(const id of Object.keys(roamRegions)){
+      const progress=roamProgress(s,id);
+      if(progress.done.length||progress.recruited)roam[id]={tasks:progress.done,rewarded:progress.rewarded,
+        milestones:progress.milestonesClaimed,recruited:progress.recruited};
+    }
+    s.roam=roam;
+    s.roamBagAt=previewRoamBag(s,now).at;
     sanitizeDuties(s,now);
     s.towerChests=Array.isArray(s.towerChests)?[...new Set(s.towerChests.filter(n=>Number.isSafeInteger(n)&&n>0))]:[];
     if(towerClearedFloor(s)>0&&(!Number.isSafeInteger(s.towerTributeAt)||s.towerTributeAt<=0||s.towerTributeAt>now))
@@ -423,7 +541,7 @@ const trainingRules=(()=>{
   function unlocks(state){
     const has=key=>state.claimed.includes(key);
     const partners=has('invite');
-    const companionSetup=partners&&!!state.recruit;
+    const companionSetup=partners&&(Boolean(state.recruit)||Object.keys(state.partners??{}).length>0);
     return {books:has('ferry'),practice:has('ferry')&&has('firstPractice'),partners,
       companionSetup,companionTraining:companionSetup&&has('firstLamp'),
       gear:has('stoneRoad'),paths:has('pathReady'),gate:has('gateChoice')};
@@ -654,16 +772,92 @@ const trainingRules=(()=>{
         requireState(next?.open,next?'先完成'+next.requirement:'已达到当前境界上限');
         pay(s,'cultivation',next.cost);s.realm++;break;
       }
-      case 'recruit':
-        requireState(unlocks(s).partners&&!s.recruit,'领取招募帖后可首次招募同门');pay(s,'tickets',1);
-        s.recruit=crypto.getRandomValues(new Uint8Array(1))[0]%2?'blade':'ward';
-        s.ally=s.recruit;break;
+      case 'completeRoamTask':{
+        const p=roamProgress(s,pick?.region),region=p.region;
+        const spot=region?.spots.find(candidate=>candidate.id===pick?.spot);
+        requireState(spot,'无效的游历任务');
+        if(p.done.includes(spot.id))return s.workshopReceipt;
+        s.roam??={};
+        const tasks=[...p.done,spot.id];
+        const record=s.roam[region.id]={tasks,rewarded:p.rewarded,milestones:p.milestonesClaimed,recruited:p.recruited};
+        grantReward(s,spot.stepReward);
+        s.workshopReceipt=spot.doneText+' · '+rewardText(spot.stepReward);
+        if(tasks.length===region.spots.length&&!record.rewarded){
+          record.rewarded=true;
+          grantReward(s,region.reward);
+          s.workshopReceipt=region.name+'游历圆满 · '+rewardText(region.reward);
+        }
+        return s.workshopReceipt;
+      }
+      case 'claimRoamMilestone':{
+        const p=roamProgress(s,pick?.region);
+        const chest=p.region?.milestones.find(chest=>chest.pct===pick?.pct);
+        requireState(chest&&p.percent>=chest.pct,'尚未达到秘匣所需探秘进度');
+        requireState(!p.milestonesClaimed.includes(chest.pct),'秘匣已经领取');
+        s.roam[p.region.id].milestones=[...p.milestonesClaimed,chest.pct];
+        grantReward(s,chest.reward);
+        return s.workshopReceipt='访仙录 '+chest.pct+'% 秘匣 · '+rewardText(chest.reward);
+      }
+      case 'claimRoamBag':{
+        const bag=previewRoamBag(s,now);
+        requireState(bag.ticks>0,'云游拾遗仍在积攒');
+        s.roamBagAt=bag.ticks===72?now:bag.at+bag.ticks*roamBagStep;
+        grantReward(s,bag.reward);
+        return s.workshopReceipt='云游拾遗 · '+rewardText(bag.reward);
+      }
+      case 'visitPartner':{
+        sanitizePartners(s);
+        const region=partnerRegion(pick);
+        requireState(region,'该同门没有驻留游历区域');
+        const progress=roamProgress(s,region.id);
+        requireState(progress.completed,'需先完成'+region.name+'探索（'+progress.done.length+'/'+progress.total+'）方可递帖拜访');
+        requireState(region.npcs.length===1&&region.npcs[0].id===pick&&
+          (!s.roam[region.id].recruited||s.roam[region.id].recruited===pick),'每境仅可结识一位驻留同门');
+        requireState(s.tickets>=1,'拜访帖不足（可通过游历新区域、历练塔秘匣、云关竞演或日常圆满功绩匣获取）');
+        if(!ownsPartner(s,pick)){
+          pay(s,'tickets',1);
+          s.partners[pick]={rank:0};
+          s.roam[region.id].recruited=pick;
+          s.recruit||=pick;
+          s.ally=pick;s.allyRank=0;
+          s.workshopReceipt='持帖拜访成功 · 与'+region.npcs.find(npc=>npc.id===pick).name+'结契同行！';
+        }else{
+          const rank=partnerRank(s,pick);
+          requireState(rank<2,'该同门星级已臻三星圆满');
+          requireState(rank===0||s.claimed.includes('innerEntered'),'晋升内门弟子后可继续拜访升至 3 星');
+          pay(s,'tickets',1);
+          s.partners[pick].rank=rank+1;
+          s.allyRank=s.partners[s.ally]?.rank??s.partners[s.recruit]?.rank??0;
+          s.workshopReceipt='持帖叙话论道 · 晋升 '+(rank+2)+' 星！';
+        }
+        return s.workshopReceipt;
+      }
+      case 'recruit':{
+        sanitizePartners(s);
+        const candidates=['blade','ward'].filter(id=>!ownsPartner(s,id));
+        requireState(unlocks(s).partners&&(!s.recruit||pick!=null)&&candidates.length,'领取拜访帖后可首次招募同门');
+        requireState(pick==null||candidates.includes(pick),'该同门不可在外院招募');
+        pay(s,'tickets',1);
+        const id=pick??candidates[crypto.getRandomValues(new Uint8Array(1))[0]%candidates.length];
+        s.partners[id]={rank:0};
+        const region=partnerRegion(id),progress=roamProgress(s,region.id);
+        s.roam??={};
+        s.roam[region.id]={tasks:progress.done,rewarded:progress.rewarded,milestones:progress.milestonesClaimed,recruited:id};
+        s.recruit||=id;
+        s.ally=id;s.allyRank=0;break;
+      }
       case 'ally':
-        requireState(unlocks(s).companionSetup&&(pick===''||(pick==='adept'&&has('ferry')&&s.gateRoute!=='hidden')||pick===s.recruit),'请先完成首次招募，再设置同行伙伴');
-        s.ally=pick;break;
-      case 'teach':
-        requireState(unlocks(s).companionTraining&&lessonCost(s),'伙伴当前无法继续指点');
-        pay(s,'pages',lessonCost(s));s.allyRank++;break;
+        requireState(pick===''||ownsPartner(s,pick),'请先结识该同门，再设置同行伙伴');
+        s.ally=pick;s.allyRank=partnerRank(s,pick);break;
+      case 'teach':{
+        sanitizePartners(s);
+        const target=pick??lessonTarget(s),cost=partnerLessonCost(s,target);
+        requireState(unlocks(s).companionTraining&&cost>0,'伙伴当前无法继续指点');
+        pay(s,'pages',cost);
+        s.partners[target].rank=partnerRank(s,target)+1;
+        s.allyRank=s.partners[s.ally]?.rank??s.partners[s.recruit]?.rank??0;
+        break;
+      }
       case 'bead':
         requireState(has('stoneRoad'),'船工尚未交付定风珠');
         s.bead=pick===true;if(s.bead)s.mirrorEquipped=false;break;
@@ -709,7 +903,7 @@ const trainingRules=(()=>{
       mainPath:s.mainPath,
       bead:bead?1+s.beadRank:0,mirror:mirror?mirrorStrength(s)+gear.shield:0,
       rune:(s.rune?runeCut:0)+(mirror?0:gear.shield),
-      ally:unlocks(s).companionSetup?s.ally:'',allyRank:s.ally===s.recruit?s.allyRank:0};
+      ally:unlocks(s).companionSetup?s.ally:'',allyRank:partnerRank(s,s.ally)};
   }
   function addHerbBeastEncounter(parties){
     const {world,player,waves}=parties.idleCart;
@@ -717,7 +911,7 @@ const trainingRules=(()=>{
     parties.herbBoss={heading:'秘谷灵株',title:'拔剑夺株 · 护药灵兽',world,player,scene:'escortRoad',
       waves:[{...beast,enemyName:'护药灵兽 · 金莲玉兔',health:52,attack:10}]};
   }
-  return {storeKey,initial,award,change,snapshot,unlocks,canStartPathTrial,companions,arts,paths,gateRoutes,learnedGateArt,erosion,runeCut,runeCost,mirrorStrength,meditation,realmInfo,breakthrough,swordCost,lessonCost,
+  return {storeKey,initial,award,change,snapshot,unlocks,canStartPathTrial,companions,roamRegions,ownsPartner,partnerRank,partnerRegion,roamProgress,canVisitPartner,previewRoamBag,rewardText,partnerLessonCost,arts,paths,gateRoutes,learnedGateArt,erosion,runeCut,runeCost,mirrorStrength,meditation,realmInfo,breakthrough,swordCost,lessonCost,
     count,rank,title,sanitize,legacyPatrolShares,meditationText,meditationRate,
     gearSlots,gearQuality,spiritAffixes,gearBonus,bagItem,forgeCost,enhanceCost,refineCost,canPay,costText,spareGear,
     addHerbBeastEncounter,ensureTowerEncounters,towerChapters,towerChapterId,towerBossKind,towerMilestones,towerClearedFloor,previewTowerTribute,nextTowerMilestone,

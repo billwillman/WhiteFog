@@ -51,7 +51,7 @@ function makeIdleDiorama(access,onState,launchBattle){
     const snapshot=trainingRules.snapshot(state);
     const ally=offer.companion?.id||state.ally||'';
     snapshot.ally=ally;
-    snapshot.allyRank=ally===state.recruit?state.allyRank:0;
+    snapshot.allyRank=trainingRules.partnerRank(state,ally);
     snapshot.arts=board.slots.filter(id=>snapshot.learnedArts.includes(id));
     const biome=skillInventory.idleBiomes[offer.focus];
     const params=new URLSearchParams({diorama:'1',biome:offer.focus,encounter:biome.encounter,

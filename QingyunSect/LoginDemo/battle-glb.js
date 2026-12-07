@@ -1,4 +1,4 @@
-async function loadBattleGlb(source,gl){
+async function loadBattleGlb(source,gl,groundClip=null){
   const file=new DataView(source);
   if(file.getUint32(0,true)!==0x46546c67||file.getUint32(4,true)!==2||file.getUint32(8,true)!==source.byteLength)
     throw Error('角色模型需要有效的 GLB 2.0 文件');
@@ -77,6 +77,8 @@ async function loadBattleGlb(source,gl){
     if(animation.extras?.assetId)clips.set(animation.extras.assetId,clip);
     if(!clips.has(clip.name))clips.set(clip.name,clip);
   }
+  if(groundClip)clips.set(groundClip.name,groundClip);
+  const groundIdle=groundClip?.name??model.extras?.groundIdle;
   const idle=model.extras?.idle??animations[0]?.name;
   if(!clips.has(idle))throw Error('角色 GLB 缺少待机动作');
 
@@ -204,7 +206,7 @@ async function loadBattleGlb(source,gl){
       nodes.forEach((node,n)=>channels.forEach((path,i)=>previous[n][i].set(node[path])));
     }
     for(const node of nodes)channels.forEach((path,i)=>node[path].set(node.definition[path]??defaults[i]));
-    const base=(grounded&&clips.get(model.extras?.groundIdle))||idleClip;
+    const base=(grounded&&clips.get(groundIdle))||idleClip;
     if(clip!==base)for(const track of base.tracks)applyTrack(track,time%base.duration||0);
     for(const track of clip.tracks)applyTrack(track,age);
     if(from&&weight<1)nodes.forEach((node,n)=>channels.forEach((path,i)=>
@@ -437,6 +439,31 @@ async function loadBattleGlb(source,gl){
   // Retarget the nearly in-place swordsman and the boar's long sprint to escort gaits.
   escortStride=mounted?2.55:runClip?.name==='jy_yezhuwang001@run'?strideLength*.65:strideLength||1.12;
   escortHop=idle==='mon_jinlianyt_001@idle';
-  return {parts,clips,idle,height,strideLength,escortStride,escortHop,groundIdle:model.extras?.groundIdle,run:model.extras?.run,
+  function addGroundRun(baseClip){
+    const existing=clips.get(model.extras?.groundRun)||runClip;
+    if(existing)return existing.name;
+    const base=clips.get(baseClip)||idleClip;
+    applySample({clip:base,age:0,time:0,grounded:true});
+    const duration=.64,times=Float32Array.from({length:17},(_,i)=>duration*i/16);
+    const tracks=base.tracks.filter(track=>!strideBones.some(([node])=>node===track.node&&track.path==='rotation'))
+      .map(track=>({...track,times:new Float32Array([0]),values:nodes[track.node][track.path].slice()}));
+    for(const [node,amplitude,offset] of strideBones){
+      const [x,y,z,w]=nodes[node].rotation;
+      const calf=nodes[node].definition.name.endsWith('Calf');
+      const values=new Float32Array(times.length*4);
+      times.forEach((_,i)=>{
+        const cycle=Math.sin(i/16*2*Math.PI+offset);
+        const angle=(calf?Math.max(0,cycle):cycle)*amplitude*1.35/2;
+        const c=Math.cos(angle),s=Math.sin(angle);
+        values.set([x*c+y*s,y*c-x*s,z*c+w*s,w*c-z*s],i*4);
+      });
+      tracks.push({node,path:'rotation',times,values});
+    }
+    const name='roam-ground-run';
+    clips.set(name,{name,duration,tracks});
+    lastSample=null;
+    return name;
+  }
+  return {parts,clips,idle,height,strideLength,escortStride,escortHop,addGroundRun,groundIdle,run:model.extras?.run,
     death:animations.find(clip=>clip.name.endsWith('@die'))?.name,gltf:{pose,vertices,anchor}};
 }

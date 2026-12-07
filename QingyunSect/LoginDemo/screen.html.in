@@ -90,6 +90,34 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
   <header><h2 id="partners-title">同行 · 宗门</h2><button type="button" aria-label="关闭同行">×</button></header>
   <nav aria-label="同行分类"><button type="button" data-partner-tab="companions">同行伙伴</button><button type="button" data-partner-tab="sect">宗门经营 · 预告</button></nav>
   <div class="partner-content"></div><output role="status"></output>
+  <div class="partner-modal" hidden></div>
+</dialog>
+<dialog id="roam-panel" class="scroll-sheet" aria-labelledby="roam-title">
+  <div class="roam-viewport"></div>
+  <div class="roam-territory">
+    <button type="button" class="roam-back">‹ 返回</button>
+    <h2 id="roam-title">山河云游</h2>
+    <small class="roam-area"></small>
+    <span class="roam-ticket"><img src="ui-art/mat-ticket.png" alt="拜访帖"><b></b></span>
+  </div>
+  <div class="roam-map-hud">
+    <button type="button" class="roam-minimap-btn" aria-label="打开山河舆图"><canvas class="roam-minimap" width="192" height="192"></canvas></button>
+    <div class="roam-medallions">
+      <button type="button" class="roam-btn-explore"></button>
+      <button type="button" class="roam-btn-visit"></button>
+    </div>
+  </div>
+  <div class="roam-guide">
+    <button type="button" class="roam-gain-pill"></button>
+    <button type="button" class="roam-task-card"></button>
+  </div>
+  <div class="roam-combat">
+    <div class="roam-skills"></div>
+    <button type="button" class="roam-auto" aria-pressed="true">自动御剑</button>
+    <button type="button" class="roam-dash" aria-label="御风轻功">御风<br>轻功</button>
+  </div>
+  <section class="roam-dialogue" aria-label="山河云游卷轴" hidden></section>
+  <output class="roam-receipt" aria-live="polite"></output>
 </dialog>
 <p id="notice" role="status">入云中…</p>
 <div id="story" hidden>
@@ -211,7 +239,7 @@ button:focus-visible{outline:2px solid #fff0be;outline-offset:4px}
 <script src="skill-rules.js"></script><script src="battle-art/battle-mist.js"></script><script src="battle-transition.js"></script>
 <script src="battle-art/encounters.js"></script>
 <script src="secret-realm.js"></script>
-<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="scroll-sheet.js"></script><script src="partners-panel.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="leisure-rules.js"></script><script src="leisure-panel.js"></script><script src="activity-panel.js"></script><script src="journey-panel.js"></script>
+<script src="martial-drag.js"></script><script src="battle-board.js"></script><script src="training.js"></script><script src="scroll-sheet.js"></script><script src="partners-panel.js"></script><script src="roam-panel.js"></script><script src="training-panel.js"></script><script src="battle-parties.js"></script><script src="battle-art/book-start.js"></script><script src="skill-inventory.js"></script><script src="backpack.js"></script><script src="loadout-panel.js"></script><script src="leisure-rules.js"></script><script src="leisure-panel.js"></script><script src="activity-panel.js"></script><script src="journey-panel.js"></script>
 <script>
 'use strict';
 /* PACKED_ASSETS */

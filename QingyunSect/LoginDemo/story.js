@@ -39,7 +39,7 @@ const firstChapter=(()=>{
     '1-3':'雾遮栈桥，你以岸上的湿柴火为记，替药舟引路。船上阵修稳住船身，与你一道闯过雾中的险水。',
     '1-4':'横来的云流岔了气息，阵修教你在舟头放平剑、缓缓吐息。岸上那人仍用裹着布的手照看火盆。',
     '1-5':'药舟贴住湿石阶，你把钟绳递给受伤的守渡弟子。第三声钟终于传到岸上，他也第一次告诉你，他叫许舟。',
-    '2-1':'许舟在航图上补出涨水会淹没的两级石阶。你领了招募帖，去剑坪约一位同门，准备为两座灯桩换油。',
+    '2-1':'许舟在航图上补出涨水会淹没的两级石阶。你领了拜访帖，去剑坪约一位同门，准备为两座灯桩换油。',
     '2-2':'你带同门按许舟的图找到油舟，为两座灯桩换油。灯工护住灯芯，你和同门在水面拦截雾鸢。',
     '2-2a':'第一盏灯才点亮，雾鸢已逼近油舟。同行弟子守船尾，你迎上去替灯工争取稳住灯芯的工夫。',
     '2-2b':'转弯后的第二座灯桩风势更急，雾鸢接连扑下。你和同门守在灯前，让后船仍有光可循。',
@@ -155,7 +155,8 @@ const firstChapter=(()=>{
       $('route-seal').textContent=route.name;
     }
   }
-  const partners=makePartnersPanel(trainingAccess,updateMap);
+  const roam=makeRoamPanel(trainingAccess,updateMap,async()=>isolated?null:skillInventory.loadout(await skillInventory.read()));
+  const partners=makePartnersPanel(trainingAccess,updateMap,roam.open);
   const training=makeTrainingPanel(trainingAccess,baseline=>openBattle('yard',null,baseline),updateMap,startPathTrial,key=>{
     const step=tasks[progress].pathStep;
     if((key==='borrowPath'&&step==='trial')||(key==='choosePath'&&step==='confirm')||
@@ -201,7 +202,7 @@ const firstChapter=(()=>{
       if(!first||!task.trainingReward)return;
       const {cultivation,tickets,sand,marrow}=task.trainingReward;
       const pages=task.firstClear?.universalPages??task.trainingReward.pages;
-      const rewards=[[cultivation,'修为'],[pages,'伙伴心得'],[tickets,'招募帖'],[sand,'灵砂'],[marrow,'云髓']]
+      const rewards=[[cultivation,'修为'],[pages,'伙伴心得'],[tickets,'拜访帖'],[sand,'灵砂'],[marrow,'云髓']]
         .filter(([amount])=>amount>0).map(([amount,name])=>name+' +'+amount);
       if(task.trainingReward.key==='deaconPromoted')rewards.push('晋升内门执事');
       if(rewards.length)return '首通所得 · '+rewards.join('　');
@@ -237,7 +238,7 @@ const firstChapter=(()=>{
       if(previous?.state==='current'||(previous&&!current&&!task.stageId))continue;
       const reward=task.trainingReward??{};
       const rewards=[[reward.cultivation,'修为'],[reward.pages??task.firstClear?.universalPages,'伙伴心得'],
-        [reward.tickets,'招募帖'],[reward.sand,'灵砂'],[reward.marrow,'云髓']]
+        [reward.tickets,'拜访帖'],[reward.sand,'灵砂'],[reward.marrow,'云髓']]
         .filter(([amount])=>amount>0).map(([amount,name])=>[name,amount]);
       nodes.set(key,{key,chapter,place:task.place,id:id??'主线',
         title:task.title??(battle?battleParties[battle]?.title:undefined)??task.text.replace(/^\d+-\d+[a-z]?\s*·\s*/, ''),
@@ -648,7 +649,7 @@ const firstChapter=(()=>{
   });
   const journey=makeJourneyPanel(trainingAccess,chapterCards,art,idlePanel.open);
   const backpack=makeBackpack(loadout);
-  const activities=makeActivityPanel(trainingAccess,activityCards,updateMap,art,openLeisure,idlePanel.open);
+  const activities=makeActivityPanel(trainingAccess,activityCards,updateMap,art,openLeisure,idlePanel.open,roam.open);
   $('gm-realm-reset').addEventListener('click',async()=>{
     const state = await trainingAccess('resetRealmRuns');
     updateMap(state);

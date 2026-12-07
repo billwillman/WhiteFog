@@ -1,8 +1,8 @@
-function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
+function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle,openRoam){
   const page=document.getElementById('activities-panel');
   const content=page.querySelector('.activity-body'),status=page.querySelector('output');
   const tabs=[...page.querySelectorAll('[data-activity-group]')],exit=page.querySelector('.activity-exit');
-  let group='travel',state,busy=false,request=0,towerFloor,towerChapter=null,towerResize,patrolTimer,tributeTimer;
+  let group='travel',travelSub='roam',state,busy=false,request=0,towerFloor,towerChapter=null,towerResize,patrolTimer,tributeTimer;
   const activeEntries=new Map();
   const leisure=makeLeisureView(playLeisure,art);
   leisure.onSelect(()=>{if(!busy){status.textContent='';render(true);}});
@@ -179,7 +179,34 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     copy.append(start);
     return row;
   }
+  function roamRegionsCard(){
+    const card=element('section','roam-activity-card');
+    const head=element('div','roam-atlas-top-bar roam-atlas-top-end');
+    const ticket=element('span','roam-ticket','拜访帖 ×'+state.tickets);
+    ticket.prepend(roamImage('mat-ticket.png'));
+    head.append(ticket);
+    card.append(makeRoamAtlas(state,null,id=>{
+      close();openRoam(id,()=>open({resume:true}));
+    },{header:head,visit:id=>dutyAction('visitPartner',id,'.roam-atlas-pin[aria-pressed=true]')}));
+    return card;
+  }
+  function travelSubTabs(){
+    const bar=element('div','roam-subtabs');
+    bar.setAttribute('role','tablist');bar.setAttribute('aria-label','游历玩法切换');
+    for(const [key,label] of [['roam','山河云游 · 八境寻仙'],['trials','山外试炼 · 切磋巡山']]){
+      const btn=element('button','',label);
+      btn.type='button';btn.disabled=busy;btn.dataset.travelSub=key;
+      btn.setAttribute('aria-pressed',String(travelSub===key));
+      btn.onclick=()=>{if(travelSub!==key&&!busy){travelSub=key;status.textContent='';render();}};
+      bar.append(btn);
+    }
+    return bar;
+  }
   function renderActivity(list){
+    if(group==='travel'){
+      content.append(travelSubTabs());
+      if(travelSub==='roam'){content.append(roamRegionsCard());return;}
+    }
     const selected=list.find(entry=>entry.key===activeEntries.get(group))??list.find(entry=>entry.state==='pending')??
       list.find(entry=>entry.state==='available')??list[0];
     if(!selected)return;
@@ -532,7 +559,7 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
     if(busy||tab.dataset.activityGroup===group)return;
     group=tab.dataset.activityGroup;status.textContent='';render();
   };
-  return {close,async open({resume=false,leisureKey}={}){
+  async function open({resume=false,leisureKey}={}){
     if(page.open)return;
     if(!resume){group=leisureKey?'leisure':'travel';towerFloor=null;towerChapter=null;activeEntries.clear();leisure.select(leisureKey);}
     const token=++request;
@@ -551,5 +578,6 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle){
       }
       status.textContent='';render();
     }catch(error){if(token===request)status.textContent=error.message;}
-  }};
+  }
+  return {close,open};
 }

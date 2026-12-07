@@ -191,8 +191,8 @@ const skillInventory=(()=>{
   const mineVeins=['表层玄铁脉','寒髓伴生脉','地心星纹母脉'];
   const mineThresholds=[100,260];
   const seasons=[['春霖','seed_dew'],['夏炎','seed_crimson'],['秋霜','seed_moon'],['冬雪','seed_lotus']];
-  const ownedCompanions=state=>state.claimed.includes('innerEntered')?Object.keys(specialties):
-    ['adept',...(['blade','ward'].includes(state.recruit)?[state.recruit]:[])];
+  const ownedCompanions=state=>Object.keys(trainingRules.companions).filter(id=>
+    trainingRules.ownsPartner(state,id)||((id==='blade'||id==='ward')&&state.claimed.includes('innerEntered')));
   function sanitizeSpecialties(idle,state,now){
     const owned=ownedCompanions(state),used=new Set();
     idle.stationed=Object.fromEntries(Object.keys(idleBiomes).map(realm=>{
@@ -204,7 +204,7 @@ const skillInventory=(()=>{
     idle.stationedDefaults=Array.isArray(idle.stationedDefaults)?idle.stationedDefaults.filter(id=>owned.includes(id)):[];
     for(const id of owned){
       const realm=specialties[id];
-      if(idle.stationedDefaults.includes(id))continue;
+      if(!realm||idle.stationedDefaults.includes(id))continue;
       if(!used.has(id)&&!idle.stationed[realm])idle.stationed[realm]=id;
       idle.stationedDefaults.push(id);
     }

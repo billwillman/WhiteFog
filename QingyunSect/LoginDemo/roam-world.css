@@ -1,0 +1,36 @@
+﻿body.roam-mode main{max-width:none}
+body.roam-mode :is(header,footer,#replay,#battle-transition){display:none}
+body.roam-mode.failed footer{display:block;bottom:24%;padding:12px;background:#211a16eb}
+body.roam-mode #field{touch-action:none;outline:none}
+.roam-world-labels{position:absolute;inset:0;pointer-events:none}
+.roam-world-labels button{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;white-space:nowrap;
+  padding:3px 7px;font:700 clamp(10px,3vw,14px)/1.3 KaiTi,serif;text-shadow:0 1px 3px #160e06;
+  box-shadow:0 2px 6px #0b0c10a3,inset 0 0 0 1px #f9e7bd29}
+.roam-world-labels .roam-spot-marker{background:linear-gradient(#6c4c2de8,#2b221aea);border-color:#e5bc72;border-radius:12px 3px}
+.roam-world-toast{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);width:max-content;max-width:64%;
+  border:1px solid #d5af6c;border-radius:5px 14px;color:#fff0c9;padding:6px 10px;pointer-events:none;
+  background:#29231cea;text-align:center;font:700 14px/1.4 KaiTi,serif;box-shadow:0 3px 14px #0008}
+.roam-joystick{position:absolute;left:5%;bottom:6%;width:clamp(54px,17vw,78px);aspect-ratio:1;touch-action:none;
+  display:grid;place-items:center;border:1px solid #cfdfbcaa;border-radius:50%;
+  background:radial-gradient(circle,#8ddbc23b 48%,#c7f3d03d 50%,#132a2c82 51%);box-shadow:inset 0 0 0 4px #bdedd322,0 3px 12px #0007}
+.roam-joystick::before{position:absolute;inset:8%;border:1px dashed #f6e4bca2;border-radius:50%;content:""}
+.roam-joystick span{width:41%;aspect-ratio:1;border-radius:50%;border:1px solid #bdf8df;
+  background:radial-gradient(circle at 35% 30%,#baf3d4,#316861);box-shadow:0 0 10px #8de7c983;pointer-events:none}
+
+.roam-joystick{left:14px;bottom:16px;width:78px;background:url("ui-art/fengshui-compass.png") center/108% no-repeat;
+  border-color:#d7b97ca8;box-shadow:0 0 12px #e6c47950}
+.roam-joystick::before{display:none}
+.roam-joystick span{width:32%;background:radial-gradient(circle at 34% 25%,#e0ffde,#72d5ad 45%,#296a56 85%)}
+.roam-world-labels [hidden]{display:none}
+.roam-world-labels .roam-spot-marker{color:#ffe8a9}
+.roam-world-labels .roam-npc-plaque{
+  color:#fff1bf;background:linear-gradient(145deg,#305346,#142921 75%);
+  border:1px solid #cdaf73;border-radius:4px 10px;padding:3px 7px;
+}
+.roam-npc-plaque small{display:block;color:#d5dfd0;font-size:.8em}
+.roam-npc-plaque[data-seal="可拜访"] small{color:#ffe29a}
+.roam-npc-plaque[data-seal="已结识 ★"] small{color:#a9ffcf}
+body.roam-mode .duel-heads[hidden]{display:none}
+.roam-world-labels .roam-context-btn{z-index:110;border-radius:20px;padding:5px 10px;color:#ffefbf;
+  background:linear-gradient(#426b55,#142f26);border-color:#e5bd76}
+.roam-world-toast{bottom:31%}

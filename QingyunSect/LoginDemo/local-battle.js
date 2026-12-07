@@ -2,6 +2,8 @@
 'use strict';
 const params=new URLSearchParams(location.search),embedded=parent!==window;
 const autoCast=params.has('diorama');
+const roamId=params.get('roam'),isRoam=params.has('roam');
+if(isRoam)document.body.classList.add('roam-mode');
 const biome=['qi','mine','herb'].includes(params.get('biome'))?params.get('biome'):'qi';
 let patrolPaused=false,patrolSpeed=1,resumePatrol;
 if(autoCast){
@@ -19,7 +21,7 @@ const $=id=>document.getElementById(id), canvas=$('field'),overlay=$('overlay'),
 const send=data=>{if(embedded)parent.postMessage({type:'qingyun-local-skill',data},'*');};
 if(embedded)document.body.classList.add('embedded');
 const standby=embedded&&params.has('standby');
-const entrance=standby||autoCast?null:makeBattleTransition($('battle-transition'));
+const entrance=standby||autoCast||isRoam?null:makeBattleTransition($('battle-transition'));
 if(entrance)entrance.wait('正在载入本地技能包…');
 function failed(error){entrance?.close();document.body.classList.add('failed');$('status').textContent=error.message;send({kind:'error',text:error.message});}
 function loadScript(path){
@@ -28,11 +30,30 @@ function loadScript(path){
 }
 try {
   const encounter=autoCast?({qi:'idleHidden',mine:'idleStore',herb:'idleCart'}[biome]):params.get('encounter');
-  const formal=encounter!==null&&encounter!=='skills';
+  let region=Object.hasOwn(trainingRules.roamRegions,roamId)?trainingRules.roamRegions[roamId]:null;
+  if(isRoam&&!region)throw Error('没有找到该游历区域');
+  let roamArt,roamNav;
+  if(isRoam){
+    await Promise.all([loadScript('battle-art/scenes/roam/'+region.scenePack+'.js'),
+      loadScript('battle-art/actors/roam-swordsman-idle.js'),
+      loadScript('battle-art/actors/roam-swordsman-run.js')]);
+    roamArt=window.roamScenesArt[region.id];
+    roamNav=makeRoamNavigation(roamArt.nav);
+    const {groundY,isWalkable}=roamNav;
+    region={...region,spots:region.spots.map((spot,index)=>{
+      const [x,,z]=roamArt.nav.spots[index];
+      const offset=[-1.25,1.25,0][index];
+      const sx=isWalkable(x+offset,z)?x+offset:x;
+      return {...spot,pos:[sx,z],position:[sx,groundY(sx,z),z]};
+    })};
+  }
+  const guardians=region?.spots.filter(spot=>spot.kind==='skirmish')??[];
+  const skirmish=guardians[0];
+  const formal=isRoam||(encounter!==null&&encounter!=='skills');
   // Match the elevation used by the Unity workbench and the baked particle colour/depth.
   // Lift the duel center above the bottom-docked controls.
   let speedRate=params.get("speed")==="2"?2:1;
-  const sceneFraction=formal&&!autoCast ? .88 : 1;
+  const sceneFraction=formal&&!autoCast&&!isRoam ? .88 : 1;
   let party=null;
   const training=Object.assign(trainingRules.snapshot(trainingRules.initial()),formal&&embedded?JSON.parse(params.get('training')||'null'):null);
   if(autoCast&&Object.hasOwn(trainingRules.companions,params.get('dioramaAlly')))training.ally=params.get('dioramaAlly');
@@ -48,8 +69,10 @@ try {
     if(autoCast)battleParties[encounter]={...battleParties[encounter],fixedSkills:false,escort:undefined,endless:true};
     const usePartySkills=!params.has('skill')&&!params.has('skills');
     const loadout=embedded&&params.has('loadout')?JSON.parse(params.get('loadout')):null;
-    party=resolveBattleParty(encounter,skillRules,usePartySkills?window.localBattleSkillIds:ids.map(Number),
-      autoCast&&!loadout?.length?null:loadout,training.arts,Number.isSafeInteger(previewEscortLevel)&&previewEscortLevel>0?previewEscortLevel:training.escortLevel);
+    if(isRoam)battleParties[roamId]={...battleParties.yard,practice:false,fixedSkills:false,scene:region.sceneMode,
+      waves:[{enemyModel:skirmish.enemyModel,enemyName:skirmish.enemyName,health:skirmish.hp,attack:skirmish.atk,enemySkills:[]}]};
+    party=resolveBattleParty(isRoam?roamId:encounter,skillRules,usePartySkills?window.localBattleSkillIds:ids.map(Number),
+      (autoCast||isRoam)&&!loadout?.length?null:loadout,training.arts,Number.isSafeInteger(previewEscortLevel)&&previewEscortLevel>0?previewEscortLevel:training.escortLevel);
     if(usePartySkills){
       ids=[...new Set([...party.player,...party.enemy].map(slot=>String(slot.id)))];
       single=ids[0];
@@ -80,7 +103,7 @@ try {
   const trial=party?.damageTrial;
   const sceneKey=party?.scene??encounter;
   const inRealm=encounter==='thunderGlen'&&sceneKey==='secretCavern';
-  const sceneMode=inRealm?'secretCavern':/^tower\d+$/.test(sceneKey)||sceneKey==='towerHall'?'towerHall':
+  const sceneMode=isRoam||sceneKey==='roamWorld'?'roamWorld':inRealm?'secretCavern':/^tower\d+$/.test(sceneKey)||sceneKey==='towerHall'?'towerHall':
     ['escortRoad','rearCart','idleCart'].includes(sceneKey)?'escortRoad':'clouds';
   const isGroundScene=sceneMode!=='clouds',onRoad=sceneMode==='escortRoad';
   const hasWagon=onRoad&&Boolean(party?.escort)&&!party.escort.beacon&&!autoCast;
@@ -99,8 +122,8 @@ try {
     if(remaining<marchBrake)return marchTravel-marchBrake*rampIntegral(remaining/marchBrake);
     return age-marchAccel/2;
   }
-  let realm;
-  const camera=idleFlight?makeBattleCamera(33,autoCast?.04:party.endless?.21:.10,15.5,8):
+  let realm,roam;
+  const camera=isRoam?makeBattleCamera(32,.12,16.5):idleFlight?makeBattleCamera(33,autoCast?.04:party.endless?.21:.10,15.5,8):
     sceneMode==='towerHall'?makeBattleCamera(28,.16,14.5):
     makeBattleCamera(inRealm?54:onRoad?36:isGroundScene?31:38,inRealm?.18:formal?.09:0,
       inRealm?20:onRoad?16:isGroundScene?13:0,onRoad?24:0);
@@ -119,6 +142,20 @@ try {
     };
     camera.depth=([x,y,z])=>(x*matrix[2]+y*matrix[6]+z*matrix[10]+matrix[14])*camera.scaleAt([x,y,z]);
     camera.scaleAt=([x,y,z])=>1/(x*matrix[3]+y*matrix[7]+z*matrix[11]+matrix[15]);
+  }
+  if(isRoam){
+    const {resize,matrix}=camera,base=new Float32Array(matrix);
+    camera.resize=(aspect,span)=>{
+      matrix.set(base);resize(aspect,span);
+      const [x,z]=roam?.view??[0,0],y=roam?.viewY??0;
+      for(let i=0;i<4;i++)matrix[12+i]-=x*matrix[i]+y*matrix[4+i]+z*matrix[8+i];
+      camera.eyeWorld=camera.towardEye.map((n,i)=>n*16.5+[x,y+1.05,z][i]);
+    };
+    camera.project=([x,y,z])=>{
+      const w=1/camera.scaleAt([x,y,z]);
+      return [(x*matrix[0]+z*matrix[8]+matrix[12])/w,
+        (x*matrix[1]+y*matrix[5]+z*matrix[9]+matrix[13])/w];
+    };
   }
   document.body.dataset.sceneMode=sceneMode;
   if(onRoad)canvas.setAttribute('aria-label',idleFlight?'山道御剑巡逻战斗':'山道护运战斗');
@@ -217,8 +254,14 @@ try {
     requests.set(k,task);
     return task;
   }
-  async function loadActor(binding,path=window.localBattleGlbFiles?.[binding]){
+  const actorLoads=new Map();
+  function loadActor(binding,path=window.localBattleGlbFiles?.[binding]){
+    if(!actorLoads.has(binding))actorLoads.set(binding,readActor(binding,path));
+    return actorLoads.get(binding);
+  }
+  async function readActor(binding,path){
     if(!path)throw Error('未配置角色 GLB '+binding);
+    const groundClip=isRoam&&binding==='localSwordsman'?window.roamSwordsmanIdle:null;
     if(location.protocol==='file:'){
       await loadScript('battle-art/'+path+'.js');
       const encoded=window.localBattleGlbs?.[binding];
@@ -226,19 +269,28 @@ try {
       delete window.localBattleGlbs[binding];
       const raw=atob(encoded),data=new Uint8Array(raw.length);
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i);
-      return loadBattleGlb(data.buffer,gl);
+      return loadBattleGlb(data.buffer,gl,groundClip);
     }
     const response=await fetch('battle-art/'+path);
     if(!response.ok)throw Error('无法读取角色 GLB '+path);
-    return loadBattleGlb(await response.arrayBuffer(),gl);
+    return loadBattleGlb(await response.arrayBuffer(),gl,groundClip);
   }
   const rigFiles=new Map(window.localBattleActors.opponents.map(entry=>[entry.model,entry]));
   const rigs=new Map([['player',await loadActor('localSwordsman')]]);
-  for(const model of new Set([...packages.map(p=>p.enemyModel),...(party?.waves??[]).flatMap(w=>(w.members??[w]).map(member=>member.model))].filter(Boolean))){
+  for(const model of new Set([...packages.map(p=>p.enemyModel),...guardians.map(spot=>spot.enemyModel),...(party?.waves??[]).flatMap(w=>(w.members??[w]).map(member=>member.model))].filter(Boolean))){
     const entry=rigFiles.get(model);if(!entry)throw Error('未配置角色模型 '+model);
     rigs.set(model,await loadActor(entry.binding));
   }
   const castDurations=new Map();
+  if(isRoam){
+    const rig=rigs.get('player');
+    if(window.roamSwordsmanRun){
+      rig.clips.set(window.roamSwordsmanRun.name,window.roamSwordsmanRun);
+      rig.groundRun=window.roamSwordsmanRun.name;
+    }else{
+      rig.groundRun=rig.addGroundRun('chr_male_001@jian_jichu_21020');
+    }
+  }
   const moves=packages.map(p=>{
     const rig=rigs.get(p.opponent?p.enemyModel:'player');
     const entryGraph=p.graphs.find(g=>g.key===p.entry);
@@ -250,10 +302,24 @@ try {
     return {id:p.id,name:p.name,opponent:p.opponent,enemyModel:p.enemyModel,previewSeconds,castSeconds};
   });
   let companionRig;
-  if(training.ally && Object.hasOwn(trainingRules.companions,training.ally)){
-    const binding='pet-'+training.ally;
+  if(!isRoam&&training.ally && Object.hasOwn(trainingRules.companions,training.ally)){
+    const allyModelMap={adept:'pet-adept',blade:'pet-blade',ward:'pet-ward',healer:'pet-adept',seer:'pet-adept',
+      rabbit:'pet-ward',rune:'pet-blade',lantern:'pet-blade',bell:'pet-ward'};
+    const binding=allyModelMap[training.ally];
     companionRig=await loadActor(binding,'actors/'+binding+'.glb');
   }
+  const residents=[],roamProps=[];
+  if(isRoam){
+    const npc=region.npcs[0], [x,,z]=roamArt.nav.npc;
+    const rig=npc.rig==='localSwordsman'?rigs.get('player'):await loadActor(npc.rig,'actors/'+npc.rig+'.glb');
+    residents.push({...npc,pos:[x,z],position:[x,roamNav.groundY(x,z),z],rig,forward:[0,0,-1],size:1});
+    roamProps.push(...await Promise.all(region.spots.filter(spot=>spot.prop).map(async spot=>({
+      spot,position:spot.position,forward:[0,0,1],size:spot.prop==='roamCrystal'?.62:1,
+      rig:await loadActor(spot.prop,'actors/'+spot.prop+'.glb')
+    }))));
+  }
+  const worldGuardians=guardians.map(spot=>({spot,rig:rigs.get(spot.enemyModel),
+    position:spot.position,forward:[0,0,-1],size:Math.min(1,2.35/rigs.get(spot.enemyModel).height)}));
   const program=makeProgram(gl,`
     attribute vec3 pos;attribute vec2 coords;uniform float size;uniform vec2 facing;uniform vec3 origin;uniform mat4 clipFromWorld;varying vec2 uv;
     void main(){vec3 p=pos*size;p.xz=vec2(p.x*facing.y+p.z*facing.x,p.z*facing.y-p.x*facing.x);
@@ -264,7 +330,7 @@ try {
   const amber=['yard','duel','pathTrial','rearCart','stonePass','tower1','tower2','tower3','mountainHunt','idleCart'];
   const thunder=['thunderGlen','hiddenFerry','idleHidden'];
   const clouds=isGroundScene?null:await makeBattleClouds(gl,art,autoCast?'celadon':party?.clouds??(thunder.includes(encounter)?'thunder':amber.includes(encounter)?'amber':'celadon'));
-  const ground=isGroundScene?makeBattleScene(gl,sceneMode,Number(encounter?.slice(5))||1,party?.escortLevel??1,()=>{if(sceneReady&&!begun)draw();},hasWagon,roadTint):null;
+  const ground=isGroundScene?makeBattleScene(gl,sceneMode,region?.floor??(Number(encounter?.slice(5))||1),party?.escortLevel??1,()=>{if(sceneReady&&!begun)draw();},hasWagon,roadTint,region):null;
   const cavernFog=inRealm?await makeCavernFog(gl,art):null;
   const needsFlyingTarget=formal
     ?party.waves.some(w=>!w.members&&!w.model)
@@ -407,18 +473,19 @@ try {
     const rig=actor.rig,motion=actor.motion,idle=rig.clips.get((isGroundScene&&rig.groundIdle)||rig.idle);
     const friendly=actor===hero||actor===ally;
     const realmRun=inRealm&&friendly&&actor.realmStride!=null;
-    const approaching=realmRun||onRoad&&(convoy?roadPhase==='marching':
+    const roamRun=isRoam&&friendly&&actor.roamMoving;
+    const approaching=actor.roamMoving||realmRun||onRoad&&(convoy?roadPhase==='marching':
       actor.marchTargetZ!=null&&actor.position[2]>actor.marchTargetZ);
-    const walk=(onRoad||realmRun)&&(rig.clips.get(rig.run)||[...rig.clips.values()].find(c=>/@(?:run|walk)/i.test(c.name)));
+    const walk=(onRoad||realmRun||actor.roamMoving)&&(rig.clips.get(rig.groundRun||rig.run)||rig.clips.get('chr_male_001@run')||[...rig.clips.values()].find(c=>/@(?:run|walk)/i.test(c.name)));
     const loop=(clip,age)=>samplePose(clip,Math.max(0,age)%clip.duration);
     const idleFrame=loop(idle,t);
     let runFrame={...loop(walk||idle,t),stridePhase:walk?null:t*13};
-    if(convoy||realmRun){
-      const distance=realmRun?actor.realmStride:friendly?scrollZ-marchStartScrollZ:actor.roadRunDist;
-      const stride=actor.hopStride??(rig.escortStride||2.1)*(actor.size??1);
+    if(convoy||realmRun||roamRun){
+      const distance=roamRun?(actor.roamStride??0):realmRun?actor.realmStride:friendly?scrollZ-marchStartScrollZ:actor.roadRunDist;
+      const stride=roamRun&&window.roamSwordsmanRun?2.25*(actor.size??1):actor.hopStride??(rig.escortStride||2.1)*(actor.size??1);
       const cycle=distance/stride;
       const frame=loop(walk||idle,cycle*(walk||idle).duration);
-      runFrame={...frame,time:frame.age,escortCycle:cycle,escortStrideOverride:actor.hopStride/(actor.size??1)||undefined};
+      runFrame={...frame,time:frame.age,escortCycle:roamRun&&window.roamSwordsmanRun?null:cycle,escortStrideOverride:actor.hopStride/(actor.size??1)||undefined};
     }
     let rest={time:t,...(approaching?runFrame:idleFrame),grounded:isGroundScene,
       escortGround:convoy&&friendly};
@@ -449,7 +516,7 @@ try {
         escortStrideOverride:runFrame.escortStrideOverride};
     }
     if(actor.deathAt!=null&&rig.death)return {...samplePose(rig.clips.get(rig.death),t-actor.deathAt),time:t,grounded:isGroundScene};
-    const clip=rig.clips.get(motion?.name),age=t-(motion?.start||0);
+    const clip=rig.clips.get(motion?.name),age=(t-(motion?.start||0))*(motion?.rate??1);
     if((convoy&&approaching)||!clip||age>=clip.duration)return rest;
     let sample={...samplePose(clip,age),time:t,grounded:isGroundScene};
     if(actor!==hero)return sample;
@@ -596,6 +663,24 @@ try {
       trialDamage+=e.loss;
       showEscort();
     }
+    if(name==='hit'&&source===hero&&enemies.includes(recipient)&&e.loss>=0&&recipient.stats.chp+e.loss>0&&!defenses.allyFirstHit&&
+      (training.ally==='rune'||training.ally==='lantern')&&ally?.stats.chp>0){
+      defenses.allyFirstHit=true;
+      const rune=training.ally==='rune';
+      const bonus=rune?Math.max(3,Math.round(hero.stats.atk*(.35+.15*training.allyRank))):
+        Math.max(2,Math.round(e.loss*(.25+.12*training.allyRank)));
+      const loss=Math.min(recipient.stats.chp,bonus);
+      recipient.stats.chp-=loss;e.loss+=loss;
+      trainingLog(rune?'allyRune':'allyLantern',rune?'裴照野 · 丹书引焰灼烧追加 '+bonus+' 点伤害':'许秋禾 · 枫灯照雾破妄增伤',bonus);
+    }
+    if(recipient===hero&&e.loss>0){
+      if(hero.stats.chp<=0&&training.ally==='seer'&&!defenses.allySaved&&ally?.stats.chp>0)
+        hero.stats.chp=seerSurvivalHp();
+      if(training.ally==='healer'&&!defenses.allyHealed&&ally?.stats.chp>0&&hero.stats.chp>0&&hero.stats.chp<=hero.maxHp*.5){
+        defenses.allyHealed=true;
+        healFromAlly('allyHealer','苏白芷 · 玉露回春',.18+.06*training.allyRank);
+      }
+    }
     keepPatrolAlive();
     if(inRealm&&hero.stats.chp<=0&&realm.relics.turtleArmor&&!realmRevived){
       realmRevived=true;hero.stats.chp=hero.maxHp*.25;hero.deathAt=null;
@@ -703,7 +788,7 @@ try {
       }
     }
     if(inRealm&&hero.stats.chp<=0){realm.settle(false);return;}
-    if(formal&&!inRealm&&!ended&&(hero.stats.chp<=0||(!idleFlight&&!party.endless&&waveIndex===waves.length-1&&enemies.every(actor=>actor.stats.chp<=0&&actor.deathAt==null)))){
+    if(formal&&!isRoam&&!inRealm&&!ended&&(hero.stats.chp<=0||(!idleFlight&&!party.endless&&waveIndex===waves.length-1&&enemies.every(actor=>actor.stats.chp<=0&&actor.deathAt==null)))){
       const ranked=trial&&Math.round(trialDamage)>=trainingRules.gateDamageTiers[0].dmg;
       finish(hero.stats.chp>0||ranked?'player':'enemy');
     }
@@ -892,11 +977,16 @@ try {
   function draw(){
     const w=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))),h=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)));
     if(canvas.width!==w||canvas.height!==h){canvas.width=overlay.width=w;canvas.height=overlay.height=h;}
-    camera.resize(w/h,span*(1+.19*flightZoom));presentation.begin(w,h);
+    camera.resize(w/h,isRoam?Math.max(4.4,4.5/(w/h)):span*(1+.19*flightZoom));presentation.begin(w,h);
     if(ground){gl.depthMask(true);gl.clearColor(...(inRealm?[.34,.37,.42,1]:[.50,.49,.43,1]));}
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const peacefulGuardians=roam?worldGuardians.filter(({spot})=>
+      !roam.sceneStatus.done.has(spot.id)&&roam.sceneStatus.fightingSpot!==spot.id):[];
+    const visibleProps=roamProps.filter(({spot})=>spot.prop!=='roamHerb'||!roam.sceneStatus.done.has(spot.id));
+    if(isRoam)headLayer.hidden=!roam?.fighting;
     if(ground)ground(camera.matrix,time,scrollZ,[hero,...(ally?.stats.chp>0?[ally]:[]),
-      ...enemies.filter(actor=>actor.active!==false&&actor.stats.chp>0)],realm?.status);
+      ...residents,...peacefulGuardians,...visibleProps,...enemies.filter(actor=>actor.active!==false&&actor.stats.chp>0)],
+      roam?{...roam.sceneStatus,view:roam.view,eyeWorld:camera.eyeWorld,markers:roam.markers()}:realm?.status);
     else clouds(time,w/h);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.useProgram(program);gl.uniformMatrix4fv(uniform.clipFromWorld,false,camera.matrix);
     for(let i=2;i<4;i++)gl.disableVertexAttribArray(i);
@@ -910,6 +1000,15 @@ try {
     }
     attachments=attachments.filter(a=>a.end>time);drawRig(hero);
     if(ally&&ally.stats.chp>0)drawRig(ally);
+    for(const resident of residents)if(resident.rig)drawRig(resident);
+    for(const guardian of peacefulGuardians)drawRig(guardian);
+    for(const prop of visibleProps){
+      const openAge=roam.openAge(prop.spot.id);
+      const clip=prop.rig.clips.get(openAge!==null?'open':prop.rig.idle);
+      if(!clip){drawRig(prop);continue;}
+      const age=openAge===null?time%clip.duration:Math.min(Math.max(0,clip.duration-1e-4),openAge);
+      drawRig(prop,prop.rig,samplePose(clip,age));
+    }
     for(const actor of enemies)if(actor.active!==false&&actor.rig)drawRig(actor);
     if(cavernFog){
       const view=realm.status.view;
@@ -979,7 +1078,8 @@ try {
     }
     presentation.present();
     realm?.layout();
-    if(formal){
+    roam?.draw();
+    if(formal&&!headLayer.hidden){
       const visible=[];
       for(const actor of actors){
         actor.head.hidden=actor.active===false||actor.stats.chp<=0||
@@ -1122,6 +1222,7 @@ try {
     if(!embedded){trainingCue.textContent=text;trainingCue.hidden=false;cueUntil=time+1.25;}
   }
   function recoverFromImpact(){
+    if(defenses.bellImpactAt===time){recoverAt=time;return;}
     const base=training.breath ? .35:1,bonus=party?.fixedSkills?0:training.impactRecovery??0;
     const seconds=Math.max(.2,Math.round((base-bonus)*100)/100);
     recoverAt=time+seconds;
@@ -1136,12 +1237,34 @@ try {
       damage-=reduced;
       trainingLog('schoolGuard',(gear?'护具与羁绊':'体修羁绊')+' · 主角抵消 '+reduced+' 点直接伤害',reduced);
     }
-    if(!ally||ally.stats.chp<=0||defenses.wards<=0||damage<=0)return damage;
-    const blocked=Math.min(damage,training.ally==='adept'?3:5);
+    if(!ally||ally.stats.chp<=0||defenses.wards<=0||damage<=0)return preventLethal(damage);
+    const bell=training.ally==='bell';
+    const blocked=Math.min(damage,training.ally==='adept'||bell?3:5);
     ally.motion={name:'attack',start:time};defenses.wards--;wards.set(hero,time+.7);
     floatNumber(hero,time,'ward','抵消 '+displayAmount(blocked));
-    trainingLog('allyWard',ally.name+'护持 · 本次为主角抵消 '+blocked+' 点伤害',blocked);
-    return damage-blocked;
+    if(bell){
+      defenses.bellImpactAt=recoverAt=time;
+      trainingLog('allyBell','唐小棠 · 双铃清音护心涤瘴',1);
+    }else trainingLog('allyWard',ally.name+'护持 · 本次为主角抵消 '+blocked+' 点伤害',blocked);
+    return preventLethal(damage-blocked);
+  }
+  function seerSurvivalHp(){
+    defenses.allySaved=true;hero.deathAt=null;wards.set(hero,time+1);
+    const hp=Math.max(1,Math.round(hero.maxHp*(.10+.06*training.allyRank)));
+    trainingLog('allySeer','叶星澜 · 星河护命挡下致命一击',1);
+    return hp;
+  }
+  function preventLethal(damage){
+    if(damage>=hero.stats.chp&&training.ally==='seer'&&!defenses.allySaved&&ally?.stats.chp>0)
+      return hero.stats.chp-seerSurvivalHp();
+    return damage;
+  }
+  function healFromAlly(key,label,fraction){
+    const heal=Math.min(hero.maxHp-hero.stats.chp,Math.round(hero.maxHp*fraction));
+    if(heal<=0)return;
+    hero.stats.chp+=heal;
+    floatNumber(hero,time,'heal','+'+displayAmount(heal));
+    trainingLog(key,label+'恢复 '+heal+' 点气血',heal);
   }
   function realmWard(actor,damage){
     const blocked=Math.min(damage,actor.realmShield??0);
@@ -1360,7 +1483,7 @@ try {
       const dt=last===null||document.hidden?0:Math.min(.12*speedRate,(ts-last)/1000*speedRate);
       time+=dt;
       if(convoy&&begun){if(!ended)advanceConvoy();}
-      else if(onRoad&&begun&&!idleFlight){
+      else if(onRoad&&begun&&!idleFlight&&!isRoam){
         const marching=enemies.every(actor=>actor.stats.chp<=0||actor.position[2]>actor.marchTargetZ+1.2);
         scrollZ+=dt*(marching?3.2:1.05);
         for(const actor of enemies)if(actor.stats.chp>0)
@@ -1371,6 +1494,7 @@ try {
       last=document.hidden?null:ts;
       if(begun&&escort?.remaining!=null)time=Math.min(time,timeLimit);
       for(const rt of runtimes.values()){if(!ended)rt.advance(time);}
+      if(roam){roam.advance(dt,time);draw();frame=requestAnimationFrame(tick);return;}
       if(begun&&!ended&&idleFlight)advanceFlight(dt);
       if(begun&&!ended)realm?.advance(dt,time);
       if(begun&&flock)advanceDives();
@@ -1453,6 +1577,9 @@ try {
       time,enemies:enemies.map(actor=>({id:actor.id,name:actor.name,health:actor.stats.chp,position:onRoad?[...actor.position]:undefined})),playerHp:hero.stats.chp});
   }
   function enterWave(index){
+    defenses.allyFirstHit=false;
+    if(index>0&&training.ally==='rabbit'&&ally?.stats.chp>0&&hero.stats.chp>0)
+      healFromAlly('allyRabbit','林小满 · 玉兔衔草',.12+.05*training.allyRank);
     for(const actor of enemies)actor.active=false;
     waveIndex=index;enemies=groups[index];enemy=enemies[0];flock=waves[index].flock;
     if(convoy){
@@ -1482,7 +1609,7 @@ try {
         continue;
       }
       actor.active=true;
-      if(onRoad){
+      if(onRoad&&!isRoam){
         if(convoy)actor.forward=[0,0,-1];
         actor.marchTargetZ=(convoy?1.55:3.25)+(memberIndex%2)*.55;
         actor.roadRunDist=0;
@@ -1554,7 +1681,8 @@ try {
   }
   function resetDefenses(){
     defenses={bead:training.bead===2?9:training.bead===1?5:0,guard:false,seal:0,substitute:false,rune:false,
-      wards:training.ally==='adept'?1:training.ally==='ward'?1+training.allyRank:0,
+      wards:training.ally==='adept'?1:['ward','bell'].includes(training.ally)?1+training.allyRank:0,
+      allyFirstHit:false,allySaved:false,allyHealed:false,bellImpactAt:-Infinity,
       intercepts:training.ally==='blade'?1+training.allyRank:0,intercepted:0};
   }
   function resetRuntimes(){
@@ -1643,18 +1771,18 @@ try {
       targets.sort((a,b)=>distanceToHero(a)-distanceToHero(b));
     }
     const target=p.opponent?hero:targets[0];
-    if((convoy||idleFlight||party?.escort?.beacon)&&target){
+    if((isRoam||convoy||idleFlight||party?.escort?.beacon)&&target){
       const x=target.position[0]-caster.position[0],z=target.position[2]-caster.position[2];
       const distance=Math.hypot(x,z);
       if(distance)caster.forward=[x/distance,0,z/distance];
     }
-    const realmPower=inRealm&&!opponent&&realm.relics.greedOrder
+    const realmPower=isRoam?1.65:inRealm&&!opponent&&realm.relics.greedOrder
       ?1+.12*Math.floor(realm.status.threat/20):1;
     const c=rt.cast(caster,target,graphLevels.get(p.id)??level,p.opponent?[]:targets.slice(1),(move?.power??1)*realmPower);
     if(c){
       if(formal&&caster===hero)heroCastUntil=time+(castDurations.get(p.id)??1.5);
       casts.set(caster.id+':'+p.id,c);
-      const rate=inRealm&&!opponent?(realm.relics.windBoots?.80:1)*(realm.debuffs.has('paralysis')?1.2:1):1;
+      const rate=isRoam?Math.min(1,1.55/Math.max(1,move.cooldown)):inRealm&&!opponent?(realm.relics.windBoots?.80:1)*(realm.debuffs.has('paralysis')?1.2:1):1;
       const remaining=cooldowns.start(caster,p.id,time,move?.cooldown,rate);
       if(move)send({kind:'cooldown',actor:caster.id,skillId:p.id,remaining});
       if(inRealm&&caster===hero&&realm.relics.thunderBox&&++thunderCasts%2===0){
@@ -1699,7 +1827,7 @@ try {
   }
   if(entrance)$('replay').onclick=()=>preview(current.id).catch(failed);
   window.addEventListener('message',({source,data})=>{
-    if(autoCast||!embedded||source!==parent||data?.type!=='qingyun-local-input')return;
+    if(isRoam||autoCast||!embedded||source!==parent||data?.type!=='qingyun-local-input')return;
     if(data.action==='statusLayout'){statusBottom=data.bottom;return;}
     try{
       if(data.action==='speed'){speedRate=data.rate===2?2:1;return;}
@@ -1746,7 +1874,54 @@ try {
     $('replay').hidden=true;
   }
   sceneReady=true;
-  if(autoCast){
+  if(isRoam){
+    begun=true;
+    select(packages.find(p=>p.id===Number(single)));
+    reset();
+    const [spawnX,,spawnZ]=roamArt.nav.spawn;
+    hero.position=[spawnX,roamNav.groundY(spawnX,spawnZ),spawnZ];
+    hero.forward=[0,0,1];
+    enemy.active=false;
+    let nextRoamMove=0;
+    roam=makeRoamWorld({region,nav:roamArt.nav,navigation:roamNav,canvas,camera,hero,enemy,residents,
+      progress:JSON.parse(params.get('progress')||'{}'),
+      skills:()=>party.player.map(move=>({id:move.id,name:packages.find(p=>p.id===move.id)?.name,
+        remaining:cooldowns.remaining(hero,move.id,time)})),
+      manualCast:release,
+      inspectMotion:'chr_male_001@jian_jichu_21020',
+      cast:()=>{
+        if(time<heroCastUntil)return;
+        for(let offset=0;offset<party.player.length;offset++){
+          const index=(nextRoamMove+offset)%party.player.length,move=party.player[index];
+          if(cooldowns.remaining(hero,move.id,time))continue;
+          release(move.id);nextRoamMove=(index+1)%party.player.length;break;
+        }
+      },
+      engage:spot=>{
+        enemy.model=spot.enemyModel;
+        enemy.rig=rigs.get(spot.enemyModel);
+        enemy.spec={...enemy.spec,health:spot.hp,attack:spot.atk,name:spot.enemyName,model:spot.enemyModel};
+        enemy.name=spot.enemyName;
+        enemy.size=Math.min(1,2.35/enemy.rig.height);
+        prepareEnemy(enemy);
+        enemy.maxHp=enemy.stats.chp;
+        enemy.stats.def=Math.min(2,enemy.stats.def);
+        enemy.position=[...spot.position];
+        enemy.active=true;
+        defenses.allyFirstHit=false;
+        heroCastUntil=time;
+        casts.clear();resetRuntimes();
+      },
+      retaliate:()=>{
+        const floor=Math.ceil(hero.maxHp*.25);
+        const loss=Math.min(Math.max(0,hero.stats.chp-floor),guardDamage(Math.max(1,enemy.stats.atk-hero.stats.def)));
+        hero.stats.chp-=loss;
+        hero.flashUntil=time+.17;
+        record({id:0,opponent:true},{kind:'hit',node:'游历切磋',time,elapsed:0,target:hero.id,loss},enemy);
+      }
+    });
+    draw();frame=requestAnimationFrame(tick);
+  }else if(autoCast){
     begun=true;
     select(packages.find(p=>p.id===Number(single)));
     reset();
