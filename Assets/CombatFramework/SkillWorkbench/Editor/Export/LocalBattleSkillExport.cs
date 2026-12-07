@@ -28,14 +28,21 @@ public static class LocalBattleSkillExport
         public List<TargetQuery> selections = new List<TargetQuery>();
     }
     [Serializable] private class Port { public string type; public string[] links; }
+    [Serializable] private class PriorityEntry { public string kind, attributeUid; public bool descending; }
     [Serializable] private class TargetQuery
     {
         public string node;
         public bool sceneEnemies;
         public int candidatePool;
         public int maxTargets;
+        public bool unlimitedTargets;
+        public int centerReference;
+        public bool excludeCenterTarget;
+        public float centerMaxDistance;
+        public int executionMode;
         public Criterion[] filters;
         public string[] priorities;
+        public PriorityEntry[] priorityEntries;
     }
     [Serializable] private class Criterion { public string kind; public float threshold, yawOffset, angle; public UnitTagQuery tag; }
     [Serializable] private class AimGate { public TargetQuery rule; public Criterion filter; }
@@ -59,7 +66,7 @@ public static class LocalBattleSkillExport
         public bool follow, followRotation, onTarget, triggerHit;
         public float hitDelay, flightSeconds, trackingTimeout;
         public bool followTarget, inheritSocketRoll, syncVisualRoll;
-        public int trajectory, progressMode, halfWaves, castTargetIndex, offsetSpace, pathFacing;
+        public int trajectory, progressMode, halfWaves, castTargetIndex, offsetSpace, pathFacing, projectileHitNumber, selectedListIndex;
         public float trajectoryRoll, effectScale;
         public SoftKitty.Action.RosterShortfall rosterShortfall;
         public Vector3 amplitude, visualRotation;
@@ -113,7 +120,8 @@ public static class LocalBattleSkillExport
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
             enemyModel = SkillPrefabField.NameOf(source.previewEnemyBinding), randomId = source.CombatRandomId, levels = source.skillLevelTable ? source.skillLevelTable.rows : null };
         if (source.CastSelection is SkillTargetSelection castRule)
-            pkg.castRule = ExportQuery(castRule, source.CastTargetLimit);
+            pkg.castRule = ExportQuery(castRule, source.CastTargetLimit,
+                (source.useLocalCastRule || source.primaryTargetRule) && castRule.unlimitedTargets);
         Compile(pkg, source);
         var folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), GameSkillPaths.Current.battleOutput, "skills");
         Directory.CreateDirectory(folder);
@@ -175,7 +183,7 @@ public static class LocalBattleSkillExport
     {
         if (rule is TargetUnitTag || rule is TargetAlive || rule is TargetUnhit || rule is TargetUnhitDuringCast || rule is TargetInRadius ||
             rule is TargetInSector || rule is TargetLowHealth || rule is TargetListOrder || rule is TargetNearest || rule is TargetLeastHealth ||
-            rule is TargetLeastHealthPercent) return rule.GetType().Name;
+            rule is TargetLeastHealthPercent || rule is TargetAttributePriority) return rule.GetType().Name;
         throw new InvalidDataException("H5 尚未实现选目标规则：" + (rule?.Label ?? "缺失规则"));
     }
 
@@ -186,12 +194,24 @@ public static class LocalBattleSkillExport
         angle = rule is TargetInSector arc ? arc.angle : 0
     };
 
-    private static TargetQuery ExportQuery(SkillTargetSelection rules, int limit) => new TargetQuery {
+    private static PriorityEntry ExportPriority(TargetPriority rule) => new PriorityEntry {
+        kind = ExportRule(rule),
+        descending = rule != null && rule.SupportsDirection && rule.descending,
+        attributeUid = rule is TargetAttributePriority attr ? attr.attributeUid ?? "" : ""
+    };
+
+    private static TargetQuery ExportQuery(SkillTargetSelection rules, int limit, bool unlimited = false) => new TargetQuery {
         sceneEnemies = rules.EffectivePool == SkillTargetSelection.CandidatePool.SceneEnemies,
         candidatePool = (int)rules.EffectivePool,
         maxTargets = limit,
+        unlimitedTargets = unlimited || rules.unlimitedTargets,
+        centerReference = (int)rules.centerReference,
+        excludeCenterTarget = rules.excludeCenterTarget,
+        centerMaxDistance = rules.centerMaxDistance,
+        executionMode = (int)rules.executionMode,
         filters = rules.filters.Select(ExportFilter).ToArray(),
-        priorities = rules.priorities.Select(ExportRule).ToArray()
+        priorities = rules.priorities.Select(ExportRule).ToArray(),
+        priorityEntries = rules.priorities.Select(ExportPriority).ToArray()
     };
 
     private static string Compile(Package pkg, GraphObject asset)
@@ -214,6 +234,11 @@ public static class LocalBattleSkillExport
             var node = Add(graph, x, "Entity");
             node.type = (int)x.Type;
             if (x.Type == EntityType.Specified) node.key = x.EntityUid;
+            if (x.Type == EntityType.SelectedTarget && x.selectedListIndex > 0)
+            {
+                node.selectedListIndex = x.selectedListIndex;
+                node.rosterShortfall = x.selectedListShortfall;
+            }
         }
         foreach (var x in root.Variables) {
             if (x.Type == VariableType.Attribute) AttributeObject.RequireDefinition(x.AttributeKey, asset.name + " · " + x.Uid);
@@ -244,19 +269,18 @@ public static class LocalBattleSkillExport
                 AttributeObject.RequireDefinition(x.StringValues.FirstOrDefault(), asset.name + " · " + x.Uid);
             if ((SkillProjectile.IsLaunch(x) || SkillProjectile.IsImpactLaunch(x)) && SkillProjectile.PiercesFor(x))
                 throw new InvalidDataException(x.Uid + " 配置了投射物穿透，当前 H5 战斗包尚未支持。");
-            if (x.projectileHitNumber > 0)
-                throw new InvalidDataException(x.Uid + " 配置了按投射物命中次数执行，当前 H5 战斗包尚未支持。");
             var n = Add(graph, x, SkillProjectile.IsLaunch(x) ? "Projectile" : x.ClassName);
             n.at = x.WaitTime; n.type = (int)x.Type; n.count = x.Count; n.interval = x.Interval; n.duration = x.KeepTime;
+            n.projectileHitNumber = x.projectileHitNumber;
             n.ints = x.IntValues.ToArray(); n.strings = x.StringValues.ToArray();
             if (x.ClassName == "OverTimeEffect" && ((x.buffByTag && n.ints.FirstOrDefault() != 0) ||
                 (x.ProducesStatusRemovalResult && x.outputPort.Any(port => port.uid.Count > 0)) ||
                 x.buffAddLayers > 1 || !string.IsNullOrEmpty(x.buffAddLayersVariableUid) ||
                 x.buffVariableOverrides?.Any(item => item != null && item.enabled && !string.IsNullOrEmpty(item.sourceVariableUid)) == true))
                 throw new InvalidDataException("当前 H5 战斗包尚未支持按标签移除、批量施加或按变量传入状态参数 " + x.Uid);
-            if (n.op == "SelectTarget" || SkillPresentationTargets.UsesRule(x)) {
+            if (n.op is "SelectTarget" or "CountTargets" || SkillPresentationTargets.UsesRule(x)) {
                 var rules = x.EffectiveSelection ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");
-                var query = ExportQuery(rules, rules.Limit);
+                var query = ExportQuery(rules, rules.Limit, rules.unlimitedTargets);
                 query.node = x.Uid;
                 graph.selections.Add(query);
             }
@@ -359,7 +383,7 @@ public static class LocalBattleSkillExport
                     n.value = x.FloatValues.Count > 0 ? x.FloatValues[0] : 0f;
                     break;
                 case "Event": n.flags = x.BoolValues.ToArray(); break;
-                case "SelectTarget": case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": break;
+                case "SelectTarget": case "CountTargets": case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": break;
                 default: throw new InvalidDataException(asset.name + " 包含未实现的节点 " + n.op + " " + x.Uid);
             }
         }

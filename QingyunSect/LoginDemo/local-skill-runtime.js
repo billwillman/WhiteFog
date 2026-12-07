@@ -190,8 +190,74 @@ function snapshot(actor,time){
   for(const key of modifiersByStats.get(actor.stats)?.keys()||[])snap[key]=attribute(actor,key,time);
   return Object.freeze(snap);
 }
-function create(pkg, actors, notify=()=>{}, seed=0) {
+let nextExternalRuntimeId=0;
+function ensureRuntimeId(actor){
+  if(!actor)return 0;
+  if(!actor.runtimeId)actor.runtimeId=++nextExternalRuntimeId;
+  return actor.runtimeId;
+}
+function createExternalScope(provider, caster){
+  if(caster)ensureRuntimeId(caster);
+  if(!provider)return null;
+  function readCount(){
+    if(Array.isArray(provider))return provider.length;
+    if(typeof provider.getTargetCount==='function')return provider.getTargetCount();
+    return Number(provider.targetCount||0);
+  }
+  function readAt(i){
+    if(Array.isArray(provider))return provider[i]??null;
+    return typeof provider.getTarget==='function'?provider.getTarget(i):null;
+  }
+  function readInfo(i, actor){
+    if(!Array.isArray(provider)){
+      if(typeof provider.tryGetTargetInfo==='function'){
+        const res=provider.tryGetTargetInfo(i, actor);
+        if(res)return res;
+      }
+      if(typeof provider.getTargetInfo==='function'){
+        const res=provider.getTargetInfo(i, actor);
+        if(res)return res;
+      }
+    }
+    return {externalIndex:i};
+  }
+  function list(){
+    const total=Math.max(0,readCount()), out=[], seen=new Set();
+    for(let i=0;i<total;i++){
+      const actor=readAt(i);
+      if(!actor)continue;
+      const id=ensureRuntimeId(actor);
+      if(id && !seen.has(id)){seen.add(id);out.push(actor);}
+    }
+    return out;
+  }
+  function contains(actor){
+    const targetId=ensureRuntimeId(actor);
+    if(!targetId)return false;
+    const total=Math.max(0,readCount());
+    for(let i=0;i<total;i++){
+      const item=readAt(i);
+      if(item && ensureRuntimeId(item)===targetId)return true;
+    }
+    return false;
+  }
+  function getInfo(actor){
+    const targetId=ensureRuntimeId(actor);
+    if(!targetId)return null;
+    const total=Math.max(0,readCount());
+    for(let i=0;i<total;i++){
+      const item=readAt(i);
+      if(item && ensureRuntimeId(item)===targetId)return readInfo(i, item);
+    }
+    return null;
+  }
+  // Pre-assign RuntimeIds on initial capture so external entities immediately receive IDs.
+  list();
+  return {provider,list,contains,getInfo,get count(){return list().length;}};
+}
+function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null) {
   if(pkg.version!==1) throw Error('不支持的技能包版本 '+pkg.version);
+  let defaultExternalProvider=externalTargetProvider;
   const graphs=new Map(pkg.graphs.map(g=>[g.key,{...g,nodes:new Map(g.nodes.map(n=>[n.id,n]))}]));
   for(const g of graphs.values()) {
     for(const selection of g.selections||[]) g.nodes.get(selection.node).selection=selection;
@@ -214,6 +280,21 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       default:return null;
     }
   }
+  function selectedListTarget(c, ordinal, shortfall, consumerId){
+    const list=c.selectedTargets?.length?c.selectedTargets:(c.selectedTarget?[c.selectedTarget]:[]);
+    if(!list.length)return null;
+    const index=ordinal-1;
+    if(index<list.length)return list[index];
+    switch(shortfall){
+      case 1:return list[index%list.length];
+      case 2:return list[list.length-1];
+      case 3:{
+        const key=rollKey(c.roll,'selectedListOverflow',consumerId||'');
+        return list[Number(key%BigInt(list.length))];
+      }
+      default:return null;
+    }
+  }
   const emit=(kind,c,n,detail={})=>notify({kind,cast:c.id,node:n?.id,elapsed:now-c.start,time:now,...detail},c.caster);
   const find=(g,id)=>{const n=g.nodes.get(id);if(!n)throw Error('缺少节点 '+id);return n;};
   const links=(n,i)=>n.inputs[i]?.links||[];
@@ -225,22 +306,24 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     if(!id)return null;
     const n=find(g,id);
     if(n.op==='Branch')return entity(g,links(n,branchPort(g,n,c)+1)[0],c);
-    if(n.type===3)return actors.find(actor=>actor.id===n.key)||null;
+    if(n.type===3)return (c.externalScope?c.externalScope.list():actors).find(actor=>actor.id===n.key)||null;
+    if(n.type===6 && (n.selectedListIndex||0)>0)return selectedListTarget(c,n.selectedListIndex,n.rosterShortfall||0,n.id);
     return [actors[0],c.caster,c.target,null,c.instance,nextTarget(c.contact),c.selectedTarget][n.type];
   }
-  function matchesFilter(filter,c,actor,distance,percent){
+  function matchesFilter(filter,c,actor,distanceSq,percent,refOrigin,refForward){
     switch(filter.kind){
       case 'TargetUnitTag':return tagMatches(actor,filter.tag);
       case 'TargetAlive':return live(actor);
       case 'TargetUnhit':return !c.contact?.flight.visited.has(actor);
       case 'TargetUnhitDuringCast':return !c.castHits?.has(actor);
-      case 'TargetInRadius':return distance<=filter.threshold*filter.threshold;
+      case 'TargetInRadius':return distanceSq<=filter.threshold*filter.threshold;
       case 'TargetInSector':{
-        const dx=actor.position[0]-c.caster.position[0], dz=actor.position[2]-c.caster.position[2];
+        const origin=refOrigin||c.caster.position, fwd=refForward||c.caster.forward;
+        const dx=actor.position[0]-origin[0], dz=actor.position[2]-origin[2];
         const squared=dx*dx+dz*dz;
         if(filter.threshold<0 || squared>filter.threshold*filter.threshold)return false;
         if(!squared || filter.angle>=360)return true;
-        const [fx,,fz]=c.caster.forward;
+        const [fx,,fz]=fwd;
         if(fx*fx+fz*fz<1e-10)return false;
         const bearing=Math.atan2(fz*dx-fx*dz,fx*dx+fz*dz)*180/Math.PI;
         const offset=((bearing-filter.yawOffset)%360+540)%360-180;
@@ -250,44 +333,84 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       default:throw Error('未知选目标筛选条件 '+filter.kind);
     }
   }
-  function selectTargets(rule,c,extra,encounterOrder) {
+  function resolveCenter(rule,c,castEntry){
+    const mode=castEntry?1:(rule.centerReference||0);
+    if(mode===1)return {origin:c.caster.position,forward:c.caster.forward,excluded:null};
+    if(mode===2){
+      if(c.target)return {origin:c.target.position,forward:c.target.forward,excluded:rule.excludeCenterTarget?c.target:null};
+      if(c.eventPoint)return {origin:c.eventPoint,forward:c.caster.forward,excluded:null};
+      return null;
+    }
+    if(mode===3){
+      if(!c.selectedTarget)return null;
+      return {origin:c.selectedTarget.position,forward:c.selectedTarget.forward,excluded:rule.excludeCenterTarget?c.selectedTarget:null};
+    }
+    return {origin:c.eventPoint||c.caster.position,forward:c.caster.forward,excluded:null};
+  }
+  function selectTargetCandidates(rule,c,extra,encounterOrder,castEntry=false) {
+    const center=resolveCenter(rule,c,castEntry);
+    if(!center)return {actors:[],distances:[]};
     const pool=rule.candidatePool||(rule.sceneEnemies?1:0), casterSide=side(c.caster);
-    const list=pool===1?(casterSide?actors.filter(actor=>actor!==c.caster&&casterSide*side(actor)===-1):[])
-      :pool===2?(casterSide?actors.filter(actor=>side(actor)===casterSide):[])
-      :pool===3?(casterSide?actors.filter(actor=>actor!==c.caster&&side(actor)===casterSide):[])
-      :pool===4?actors
-      :c.targets;
+    const hasExt=!!c.externalScope;
+    const baseActors=hasExt?c.externalScope.list():actors;
+    let list;
+    if(hasExt && pool===0 && !castEntry && c.targets?.length){
+      list=c.targets.filter(a=>c.externalScope.contains(a));
+    }else{
+      const effectivePool=hasExt&&pool===0?(casterSide?1:4):pool;
+      list=effectivePool===1?(casterSide?baseActors.filter(actor=>actor!==c.caster&&casterSide*side(actor)===-1):[])
+        :effectivePool===2?(casterSide?baseActors.filter(actor=>side(actor)===casterSide):[])
+        :effectivePool===3?(casterSide?baseActors.filter(actor=>actor!==c.caster&&side(actor)===casterSide):[])
+        :effectivePool===4?baseActors
+        :c.targets;
+    }
+    const prioritySpecs=rule.priorityEntries?.length
+      ?rule.priorityEntries
+      :(rule.priorities||[]).map(kind=>({kind,descending:false,attributeUid:''}));
     const matches=[], seen=new Set();
+    const maxDist=rule.centerMaxDistance>0?rule.centerMaxDistance:0;
     for(const actor of list){
-      if(!actor||actor.active===false||seen.has(actor))continue;
+      if(!actor||actor.active===false||actor===center.excluded||seen.has(actor))continue;
       seen.add(actor);
-      const delta=sub(actor.position,c.eventPoint||c.caster.position), distance=dot(delta,delta);
+      const delta=sub(actor.position,center.origin), distanceSq=dot(delta,delta);
+      if(maxDist>0 && distanceSq>maxDist*maxDist)continue;
       const health=actor.stats.chp, maxHealth=actor.stats.hp??actor.maxHp;
       const percent=maxHealth>0?100*health/maxHealth:Infinity;
-      if(!rule.filters.every(filter=>matchesFilter(filter,c,actor,distance,percent)) || (extra && !extra(actor)))continue;
-      const keys=rule.priorities.map(kind=>{
-        switch(kind){
+      if(!(rule.filters||[]).every(filter=>matchesFilter(filter,c,actor,distanceSq,percent,center.origin,center.forward)) || (extra && !extra(actor)))continue;
+      const keys=prioritySpecs.map(spec=>{
+        switch(spec.kind){
           case 'TargetListOrder':{const i=c.targets.indexOf(actor);return i<0?Infinity:i;}
-          case 'TargetNearest':return distance;
+          case 'TargetNearest':return distanceSq;
           case 'TargetLeastHealth':return health;
           case 'TargetLeastHealthPercent':return percent;
-          default:throw Error('未知目标排序 '+kind);
+          case 'TargetAttributePriority':{
+            const val=spec.attributeUid?attribute(actor,spec.attributeUid,now):0;
+            return Number.isFinite(val)?val:0;
+          }
+          default:throw Error('未知目标排序 '+spec.kind);
         }
       });
       encounterOrder?.set(actor,matches.length);
-      matches.push({actor,keys});
+      matches.push({actor,keys,distance:Math.sqrt(Math.max(0,distanceSq))});
     }
     matches.sort((a,b)=>{
-      const i=a.keys.findIndex((key,index)=>key!==b.keys[index]);
-      if(i>=0)return a.keys[i]<b.keys[i]?-1:1;
+      for(let i=0;i<prioritySpecs.length;i++){
+        if(a.keys[i]===b.keys[i])continue;
+        const cmp=a.keys[i]<b.keys[i]?-1:1;
+        return prioritySpecs[i].descending&&prioritySpecs[i].kind!=='TargetListOrder'?-cmp:cmp;
+      }
       const left=String(a.actor.id), right=String(b.actor.id);
       return left<right?-1:left>right?1:0;
     });
-    return matches.slice(0,Math.max(1,rule.maxTargets||1)).map(match=>match.actor);
+    const sliced=rule.unlimitedTargets?matches:matches.slice(0,Math.max(1,rule.maxTargets||1));
+    return {actors:sliced.map(m=>m.actor),distances:sliced.map(m=>m.distance)};
+  }
+  function selectTargets(rule,c,extra,encounterOrder,castEntry=false) {
+    return selectTargetCandidates(rule,c,extra,encounterOrder,castEntry).actors;
   }
   function canSteer(g,n,seen=new Set()){
     if(n.op==='RedirectProjectile')return true;
-    if((n.op!=='SelectTarget' && n.op!=='Branch')||seen.has(n.id))return false;
+    if((n.op!=='SelectTarget' && n.op!=='CountTargets' && n.op!=='Branch')||seen.has(n.id))return false;
     seen.add(n.id);
     return n.outputs.some(p=>p.links.some(link=>canSteer(g,find(g,link),seen)));
   }
@@ -603,7 +726,7 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     const contact=c.contact;
     if(!contact||contact.flight.contact!==contact)return;
     const next=entity(g,links(n,1)[0],c);
-    if(!live(next)||contact.flight.visited.has(next)||(!c.targets.includes(next)&&next!==c.selectedTarget))return;
+    if(!live(next)||contact.flight.visited.has(next)||(!c.targets.includes(next)&&next!==c.selectedTarget&&!c.selectedTargets?.includes(next)))return;
     const slot=c.legHit?'legChoice':'commonChoice';
     if(!contact[slot])contact[slot]={next,g,n,c};
   }
@@ -633,7 +756,8 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     const lo=Math.max(now,f.legBorn+n.open), hi=Math.min(until,f.endTime,n.window>0?f.legBorn+n.open+n.window:Infinity);
     let best=null;
     if(hi>=lo && xyz(n.size).every(v=>v>0)){
-      const eligible=actors.filter(actor=>!f.visited.has(actor)&&live(actor)&&(n.mask&(1<<actor.layer))&&
+      const collisionPool=f.c.externalScope?f.c.externalScope.list():actors;
+      const eligible=collisionPool.filter(actor=>!f.visited.has(actor)&&live(actor)&&(n.mask&(1<<actor.layer))&&
         acceptsContact(n,f.caster,actor,f.aimed));
       let begin=lo;
       while(eligible.length){
@@ -664,9 +788,14 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     return best||(until>=f.endTime?{time:f.endTime}:null);
   }
   function dispatchContact(g,n,c,recipient,contact=null,point=contact?.point,legHit=false) {
-    const actions=n.outputs.filter(port=>port.type==='BranchOutAction').flatMap(port=>port.links);
+    const actions=n.outputs.filter(port=>port.type==='BranchOutAction').flatMap(port=>port.links)
+      .filter(id=>{
+        if(!contact)return true;
+        const child=find(g,id);
+        return !(child.projectileHitNumber>0) || child.projectileHitNumber===contact.number;
+      });
     const roll=rollKey(c.roll,'contact',actorKey(recipient));
-    schedule(g,actions,{...c,roll,target:recipient,selectedTarget:null,eventPoint:point,sourceNode:n.id,contact,legHit,projectileNode:contact?contact.flight.n.id:null},true);
+    schedule(g,actions,{...c,roll,target:recipient,selectedTarget:null,selectedTargets:null,eventPoint:point,sourceNode:n.id,contact,legHit,projectileNode:contact?contact.flight.n.id:null},true);
   }
   function presentationTargets(n,c,actor){
     return n.selection ? selectTargets(n.selection,c) : actor ? [actor] : [];
@@ -737,16 +866,41 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       }
       case 'Effect':playEffect(g,n,c);return;
       case 'SelectTarget':{
-        const links=n.outputs.flatMap(port=>port.links);
+        const outLinks=n.outputs.flatMap(port=>port.links);
         const encounterOrder=new Map();
-        for(const selectedTarget of selectTargets(n.selection,c,null,encounterOrder)){
-          const branch={...c,selectedTarget};
-          if(n.selection.maxTargets>1){
-            branch.vars={...c.vars};
-            branch.roll=rollKey(c.roll,'select',n.id,actorKey(selectedTarget),encounterOrder.get(selectedTarget));
-          }
-          schedule(g,links,branch,!!c.sourceNode);
+        const picked=selectTargetCandidates(n.selection,c,null,encounterOrder);
+        const count=picked.actors.length;
+        if(!count)return;
+        let nearest=Infinity;
+        for(const d of picked.distances)if(d<nearest)nearest=d;
+        if(!Number.isFinite(nearest))nearest=-1;
+        if(n.selection.executionMode===1){
+          const first=picked.actors[0];
+          const vars={...c.vars,'select.count':count,'select.distance':picked.distances[0]??-1,'select.nearestDistance':nearest};
+          const branch={...c,selectedTarget:first,selectedTargets:picked.actors,vars,
+            roll:rollKey(c.roll,'selectList',n.id,actorKey(first),count)};
+          schedule(g,outLinks,branch,!!c.sourceNode);
+          return;
         }
+        const multi=n.selection.unlimitedTargets||(n.selection.maxTargets>1);
+        for(let i=0;i<count;i++){
+          const selectedTarget=picked.actors[i];
+          const vars={...c.vars,'select.count':count,'select.distance':picked.distances[i]??-1,'select.nearestDistance':nearest};
+          const branch={...c,selectedTarget,selectedTargets:picked.actors,vars};
+          if(multi)branch.roll=rollKey(c.roll,'select',n.id,actorKey(selectedTarget),encounterOrder.get(selectedTarget));
+          schedule(g,outLinks,branch,!!c.sourceNode);
+        }
+        return;
+      }
+      case 'CountTargets':{
+        const outLinks=n.outputs.flatMap(port=>port.links);
+        const picked=selectTargetCandidates(n.selection,c);
+        const count=picked.actors.length;
+        let nearest=Infinity;
+        for(const d of picked.distances)if(d<nearest)nearest=d;
+        const vars={...c.vars,'target.count':count,'target.nearestDistance':count>0&&Number.isFinite(nearest)?nearest:-1};
+        const branch={...c,vars,roll:rollKey(c.roll,'countTargets',n.id,count)};
+        schedule(g,outLinks,branch,!!c.sourceNode);
         return;
       }
       case 'RedirectProjectile':redirect(g,n,c);return;
@@ -780,7 +934,9 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
         return;
       }
       case 'AttributeChange':{
-        const target=entity(g,links(n,1)[0],c),amount=value(g,links(n,2)[0],c),key=n.strings[0],before=target.stats[key];
+        const target=entity(g,links(n,1)[0],c);
+        if(!target)return;
+        const amount=value(g,links(n,2)[0],c),key=n.strings[0],before=target.stats[key];
         const after=[amount,before+amount,before*amount,before-amount][n.ints[0]];
         target.stats[key]=Math.fround(key==='chp'?Math.max(0,after):after);
         emit('statusTick',c,n,{status:c.status,target:target.id,attribute:key,loss:before-target.stats[key],hp:target.stats.chp});return;
@@ -801,10 +957,11 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
         if(!actor){finishShot(f);continue;}
         f.visited.add(actor);
         f.c.castHits?.add(actor);
+        f.hitNumber=(f.hitNumber||0)+1;
         f.cursor=f.cursor<0?-1:f.cursor+1;
         const arrival=actor===f.aimed?f.arrival:null;
         f.arrival=null;
-        const contact={flight:f,point,next:f.cursor<0?null:f.c.targets[f.cursor],pending:0,legPending:0};
+        const contact={flight:f,point,number:f.hitNumber,next:f.cursor<0?null:f.c.targets[f.cursor],pending:0,legPending:0};
         f.contact=contact;
         dispatchContact(f.g,f.n,f.c,actor,contact);
         if(arrival)dispatchContact(arrival.g,arrival.n,arrival.c,actor,contact,point,true);
@@ -814,26 +971,41 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
       else{now=end;break;}
     }while(true);
   }
-  function cast(caster,target,level=1,additionalTargets=[],power=1,commandId=null){
-    if(!live(caster)||(!live(target)&&!(pkg.castRule?.maxTargets>0)))return null;
-    const targets=[target];
+  function cast(caster,target,level=1,additionalTargets=[],power=1,commandId=null,externalTargetProvider=defaultExternalProvider){
+    const externalScope=createExternalScope(externalTargetProvider,caster);
+    const hasCastRule=pkg.castRule&&(pkg.castRule.maxTargets>0||pkg.castRule.unlimitedTargets);
+    if(!live(caster)||(!live(target)&&!hasCastRule))return null;
+    const poolActors=externalScope?externalScope.list():actors;
+    const targets=target&&(!externalScope||externalScope.contains(target))?[target]:[];
     const limit=Math.max(1,pkg.targetLimit||1);
     for(const candidate of additionalTargets){
       if(targets.length>=limit)break;
-      if(candidate&&actors.includes(candidate)&&!targets.includes(candidate))targets.push(candidate);
+      if(candidate&&poolActors.includes(candidate)&&!targets.includes(candidate))targets.push(candidate);
     }
     const normalizedLevel=Math.max(1,Math.round(level));
     const vars={'skill.level':normalizedLevel};
     const sharedRow=pkg.levels?.find(r=>r.level===normalizedLevel);
     if(sharedRow)for(const f of sharedRow.fields)vars['level.'+f.key]=f.value;
-    const c={targets,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},
+    const c={targets,externalScope,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},
       snap:snapshot(caster,now),power,vars};
-    if(pkg.castRule?.maxTargets>0){
+    if(hasCastRule){
       const roster=[...new Set([target,...additionalTargets].filter(Boolean))];
-      c.targets=selectTargets(pkg.castRule,{...c,targets:roster});c.target=c.targets[0];
+      const picked=selectTargetCandidates(pkg.castRule,{...c,targets:roster},null,null,true);
+      c.targets=picked.actors;c.target=c.targets[0];
       if(!c.target)return null;
       target=c.target;
+    } else if(!c.target){
+      return null;
     }
+    const primaryDistance=target?length(sub(target.position,caster.position)):-1;
+    vars['cast.targetCount']=c.targets.length;
+    vars['cast.targetDistance']=primaryDistance;
+    vars['external.targetCount']=externalScope?externalScope.count:-1;
+    c.targetCount=c.targets.length;
+    c.primaryDistance=primaryDistance;
+    c.hasExternalTargets=!!externalScope;
+    c.externalTargetCount=externalScope?externalScope.count:0;
+    c.getExternalTargetInfo=actor=>externalScope?externalScope.getInfo(actor):null;
     const stream=rollKey(BigInt(seed),'cast',actorKey(caster),String(pkg.randomId||pkg.name),actorKey(target));
     const ordinal=streams.get(stream)??0;
     c.roll=commandId==null?rollKey(stream,ordinal):rollKey(stream,'command',commandId);
@@ -842,9 +1014,9 @@ function create(pkg, actors, notify=()=>{}, seed=0) {
     if(!links(root,0).every(k=>condition(main,k,c)))return null;
     emit('cast',c,root,{target:target.id});schedule(main,root.outputs.flatMap(p=>p.links),c);advance(now);return c;
   }
-  return {advance,cast,shots,get time(){return now;},interrupt(c){
-    if(c){c.token.interrupted=true;emit('interrupt',c,null);}
-  }};
+  return {advance,cast,shots,get time(){return now;},
+    setExternalTargets(provider){defaultExternalProvider=provider||null;},
+    interrupt(c){if(c){c.token.interrupted=true;emit('interrupt',c,null);}}};
 }
 scope.LocalSkillRuntime={create,createCooldowns,speed,quatEuler,quatAngleAxis,quatBasis,composeBasis};
 })(globalThis);
