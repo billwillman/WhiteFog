@@ -418,12 +418,33 @@ namespace SoftKitty
 
         private static int ReleaseCount(Action n) => SkillProjectile.IsImpactLaunch(n) ? 1 : FormulaImpactAction.SegmentCount(n);
 
+        private static string FileContentHash(string assetPath)
+        {
+            if (string.IsNullOrEmpty(assetPath)) return "-";
+            string fullPath = System.IO.Path.GetFullPath(assetPath);
+            if (!System.IO.File.Exists(fullPath)) return "missing";
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            byte[] mainBytes = System.IO.File.ReadAllBytes(fullPath);
+            sha.TransformBlock(mainBytes, 0, mainBytes.Length, null, 0);
+            string metaPath = fullPath + ".meta";
+            if (System.IO.File.Exists(metaPath))
+            {
+                byte[] metaBytes = System.IO.File.ReadAllBytes(metaPath);
+                sha.TransformFinalBlock(metaBytes, 0, metaBytes.Length);
+            }
+            else
+            {
+                sha.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+            }
+            return BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
+        }
+
         private static string AssetStamp(UnityEngine.Object asset)
         {
             if (!asset) return "-";
             var path = AssetDatabase.GetAssetPath(asset);
             AssetDatabase.TryGetGUIDAndLocalFileIdentifier(asset, out string guid, out long localId);
-            return guid + ":" + localId + ":" + AssetDatabase.GetAssetDependencyHash(path);
+            return guid + ":" + localId + ":" + FileContentHash(path);
         }
 
         internal static string SocketStamp(GraphObject skill, Action node)
@@ -432,7 +453,7 @@ namespace SoftKitty
             if (!rig) throw new InvalidOperationException("请选择带 Animator 和所用挂点的角色 Prefab。");
             var bone = BakeBone(node);
             if (bone == null) throw new InvalidOperationException("请先选择有效挂点或命中盒。");
-            var stamps = new List<string> { "v2", AssetStamp(rig), bone, node.WaitTime.ToString("R", CultureInfo.InvariantCulture),
+            var stamps = new List<string> { "v3", AssetStamp(rig), bone, node.WaitTime.ToString("R", CultureInfo.InvariantCulture),
                 ReleaseCount(node).ToString(), node.Interval.ToString("R", CultureInfo.InvariantCulture), BakeRate(node).ToString() };
             if (IsBox(node))
             {

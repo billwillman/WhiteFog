@@ -45306,7 +45306,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c49fddbae9ab2ce1d8de3d15ef3789e4
+        sourceHash: 0b2d060abdf21f32055c0a804c36d13d
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -45331,7 +45331,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: c49fddbae9ab2ce1d8de3d15ef3789e4
+        sourceHash: 0b2d060abdf21f32055c0a804c36d13d
         tracks:
         - sourceUid: Node1
           statePath: 

@@ -3249,7 +3249,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: d491afe0b5b7d200708d39bb80b08d91
+        sourceHash: ecb974d1bb22eac142cd41a95b54df87
         tracks:
         - sourceUid: Node1
           statePath: Base Layer.chr_male_001@jian_liangyi_23020

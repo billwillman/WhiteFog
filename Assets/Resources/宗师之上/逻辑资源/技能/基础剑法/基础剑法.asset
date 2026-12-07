@@ -4489,7 +4489,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 6cd1c22788e84cf2ee2fc4f82c51483c
+        sourceHash: b59206a3284ea102ebd0ee96c81f3135
         tracks:
         - sourceUid: Node1
           statePath: Base Layer.chr_male_001@jian_jichu_21020

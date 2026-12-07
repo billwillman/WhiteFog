@@ -12830,7 +12830,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 21a989a40b541e1a75dda09d009b5fe8
+        sourceHash: 6452bfc07df49c92cc7b917cb7596e32
         tracks:
         - sourceUid: Node1
           statePath: Base Layer.chr_male_001@jian_pokong_25090
@@ -12855,7 +12855,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 583cad9efc4fe35c319b68d106d77ff3
+        sourceHash: bd7afe5b8a8f05c3db382343ad12e126
         tracks:
         - sourceUid: Node1
           statePath: Base Layer.chr_male_001@jian_pokong_25090
@@ -12880,7 +12880,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: 1a0ee1173135c4b1a4ca7f7037ca62c7
+        sourceHash: 06f58cbc6feacac6a45dce9f4b9aa30d
         tracks:
         - sourceUid: Node1
           statePath: Base Layer.chr_male_001@jian_pokong_25090

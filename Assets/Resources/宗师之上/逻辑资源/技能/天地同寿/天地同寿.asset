@@ -2086,7 +2086,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: a3eba1f81bb7640aa68f9dc41bf63b98
+        sourceHash: 18e9e9718198ea83019d0ba241455627
         tracks:
         - sourceUid: Node1
           statePath: 
@@ -2111,7 +2111,7 @@ MonoBehaviour:
         referenceRigBinding:
           path: 
           guid: 
-        sourceHash: a3eba1f81bb7640aa68f9dc41bf63b98
+        sourceHash: 18e9e9718198ea83019d0ba241455627
         tracks:
         - sourceUid: Node1
           statePath: 
