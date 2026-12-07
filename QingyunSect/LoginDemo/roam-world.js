@@ -112,13 +112,13 @@ function makeRoamNavigation({grid,bounds,waypoints}){
     const [x,,z]=hero.position,[dx,,dz]=hero.forward;
     const from=[x,z];
     let to=from;
-    for(let length=.2;length<=4.41;length+=.2){
+    for(let length=.25;length<=11.05;length+=.25){
       const next=[x+dx*length,z+dz*length];
       if(!clear(from,next))break;
       to=next;
     }
     if(to===from)return;
-    route=[];destination=null;dashReady=time+2.5;
+    route=[];destination=null;dashReady=time+1.0;
     dash={from,to,start:time};
   }
   function face(pos,dt){
@@ -130,18 +130,32 @@ function makeRoamNavigation({grid,bounds,waypoints}){
     const heading=angle+turn*(1-Math.exp(-dt*18));
     hero.forward=[Math.sin(heading),0,Math.cos(heading)];
   }
+  const isCombat=spot=>spot.kind==='skirmish'||spot.kind==='duel';
   function interact(spot){
     if(task||paused||done.has(spot.id))return;
+    if(spot.kind==='pillar'&&spot.order>1){
+      const missing=region.spots.find(s=>s.kind==='pillar'&&s.order<spot.order&&!done.has(s.id));
+      if(missing){
+        route=[];destination=null;hero.roamMoving=false;
+        notify('阵势未通：须先归位【'+missing.title+'】！',3.2);
+        return;
+      }
+    }
+    if(spot.kind==='riddle'){
+      route=[];destination=null;hero.roamMoving=false;face(spot.pos,1);
+      send('openRiddle',{spot:spot.id,riddleIndex:spot.riddleIndex??0});
+      return;
+    }
     route=[];destination=null;hero.roamMoving=false;face(spot.pos,1);
     notify(spot.prompt);
     task={spot,started:time,attackAt:time+1.05};
-    if(spot.kind==='skirmish'){
+    if(isCombat(spot)){
       engage(spot);task.enemySize=enemy.size;sceneStatus.fightingSpot=spot.id;
     }else if(hero.rig.clips.has(inspectMotion))hero.motion={name:inspectMotion,start:time,rate:.63};
   }
   function finishTask(){
     const {spot}=task;
-    if(spot.kind==='skirmish'){enemy.active=false;enemy.size=task.enemySize;}
+    if(isCombat(spot)){enemy.active=false;enemy.size=task.enemySize;}
     hero.motion=null;task=null;sceneStatus.fightingSpot=null;
     done.add(spot.id);awaitingSave.add(spot.id);
     if(spot.kind==='chest')openedAt.set(spot.id,time);
@@ -165,10 +179,10 @@ function makeRoamNavigation({grid,bounds,waypoints}){
       if(distance(target.pos)<=2.4)talk(target);
       else walk(target.pos,target);
     }else if(done.has(target.id))notify(target.doneText);
-    else if(distance(target.pos)<=(target.kind==='skirmish'?1.05:2.4))interact(target);
+    else if(distance(target.pos)<=(isCombat(target)?1.05:2.4))interact(target);
     else walk(target.pos,target);
   }
-  const verbs={collect:'采撷',chest:'开启',skirmish:'挑战'};
+  const verbs={collect:'采撷',chest:'开启',skirmish:'挑战',duel:'试剑',rabbit:'捉住',pillar:'点亮',riddle:'猜灯'};
   const spotMarkers=region.spots.map(spot=>marker(()=>choose(spot),'roam-spot-marker'));
   const npcMarkers=residents.map(npc=>{
     const plaque=marker(()=>choose(npc),'roam-npc-plaque');
@@ -258,6 +272,13 @@ function makeRoamNavigation({grid,bounds,waypoints}){
       for(const id of data.progress.owned)owned.add(id);
       refresh();
     }
+    if(data.action==='solveRiddle'){
+      const spot=region.spots.find(s=>s.id===data.spot);
+      if(spot&&!done.has(spot.id)){
+        done.add(spot.id);awaitingSave.add(spot.id);refresh();
+        notify(spot.doneText,3);send('spotDone',{spot:spot.id});
+      }
+    }
     if(data.action==='moveInput'){
       if(!controls[data.code])return;
       if(data.down)keys.add(data.code);else keys.delete(data.code);
@@ -270,9 +291,9 @@ function makeRoamNavigation({grid,bounds,waypoints}){
     if(!paused)advanceWorld(dt);
     else hero.roamMoving=false;
     hero.position[1]=groundY(hero.position[0],hero.position[2]);
-    viewY+=(hero.position[1]-viewY)*(1-Math.exp(-dt*6));
-    view[0]+=(hero.position[0]-view[0])*(1-Math.exp(-dt*6));
-    view[1]+=(hero.position[2]-view[1])*(1-Math.exp(-dt*6));
+    viewY+=(hero.position[1]-viewY)*(1-Math.exp(-dt*12));
+    view[0]+=(hero.position[0]-view[0])*(1-Math.exp(-dt*12));
+    view[1]+=(hero.position[2]-view[1])*(1-Math.exp(-dt*12));
     if(now-lastTelemetry>=1/14){
       lastTelemetry=now;
       send('telemetry',{hero:[hero.position[0],hero.position[2],Math.atan2(hero.forward[0],hero.forward[2])],
@@ -281,9 +302,23 @@ function makeRoamNavigation({grid,bounds,waypoints}){
     }
   }
   function advanceWorld(dt){
+    for(const spot of region.spots){
+      if(spot.kind!=='rabbit'||done.has(spot.id))continue;
+      const dist=distance(spot.pos);
+      if(!dash&&dist<3.6&&dist>1.25){
+        const awayX=(spot.pos[0]-hero.position[0])/dist,awayZ=(spot.pos[1]-hero.position[2])/dist;
+        const speed=5.2*dt;
+        const nx=spot.pos[0]+awayX*speed,nz=spot.pos[1]+awayZ*speed;
+        if(clear(spot.pos,[nx,nz])){
+          spot.pos[0]=nx;spot.pos[1]=nz;
+          spot.position[0]=nx;spot.position[2]=nz;
+        }
+      }
+      spot.position[1]=groundY(spot.pos[0],spot.pos[1])+Math.abs(Math.sin(time*7.5+(spot.pos[0]||0)))*.18;
+    }
     if(task){
-      if(task.spot.kind!=='skirmish'){
-        if(time-task.started>=.85)finishTask();
+      if(!isCombat(task.spot)){
+        if(time-task.started>=(task.spot.kind==='rabbit'?.45:.85))finishTask();
       }else if(enemy.stats.chp<=0){
         const deathTime=enemy.rig.clips.get(enemy.rig.death)?.duration??.45;
         task.defeatedAt??=time;
@@ -301,7 +336,7 @@ function makeRoamNavigation({grid,bounds,waypoints}){
       return;
     }
     if(dash){
-      const t=Math.min(1,(time-dash.start)/.38),ease=t*t*(3-2*t);
+      const t=Math.min(1,(time-dash.start)/.28),ease=t*t*(3-2*t);
       const nx=dash.from[0]+(dash.to[0]-dash.from[0])*ease;
       const nz=dash.from[1]+(dash.to[1]-dash.from[1])*ease;
       hero.roamStride=(hero.roamStride??0)+Math.hypot(nx-hero.position[0],nz-hero.position[2]);
@@ -310,6 +345,8 @@ function makeRoamNavigation({grid,bounds,waypoints}){
       hero.roamMoving=true;
       if(t===1){
         dash=null;
+        const caught=region.spots.find(spot=>spot.kind==='rabbit'&&!done.has(spot.id)&&distance(spot.pos)<=2.25);
+        if(caught){interact(caught);return;}
         if(afterDash){
           const {pos,target,followRoad}=afterDash;
           afterDash=null;walk(pos,target,followRoad);
@@ -322,13 +359,25 @@ function makeRoamNavigation({grid,bounds,waypoints}){
     if(Math.hypot(dx,dz)>.08){
       route=[];destination=null;
       const length=Math.max(1,Math.hypot(dx,dz));
-      const x=hero.position[0]+dx/length*3.4*dt,z=hero.position[2]+dz/length*3.4*dt;
+      const x=hero.position[0]+dx/length*11.5*dt,z=hero.position[2]+dz/length*11.5*dt;
       const from=[hero.position[0],hero.position[2]];
       const next=[[x,z],[x,from[1]],[from[0],z]].find(point=>clear(from,point));
       if(next)moveTo(next,dt);else hero.roamMoving=false;
     }else if(route.length){
-      moveTo(route[0],dt);
-      if(distance(route[0])<.025)route.shift();
+      let budget=11.5*dt;
+      hero.roamMoving=budget>0;
+      while(route.length&&budget>0){
+        const target=route[0],dist=distance(target);
+        if(dist<.025){route.shift();continue;}
+        face(target,dt);
+        const take=Math.min(dist,budget);
+        const ratio=take/dist;
+        hero.position[0]+=(target[0]-hero.position[0])*ratio;
+        hero.position[2]+=(target[1]-hero.position[2])*ratio;
+        hero.roamStride=(hero.roamStride??0)+take;
+        budget-=take;
+        if(dist-take<.025)route.shift();
+      }
     }else hero.roamMoving=false;
     for(const npc of residents)if(distance(npc.pos)>2.4)nearby.delete(npc.id);
     const spot=region.spots.find(spot=>!done.has(spot.id)&&
@@ -344,7 +393,7 @@ function makeRoamNavigation({grid,bounds,waypoints}){
     hero.roamMoving=length>.001&&dt>0;
     if(!hero.roamMoving)return;
     face(pos,dt);
-    const step=Math.min(1,3.4*dt/length);
+    const step=Math.min(1,11.5*dt/length);
     const dx=(pos[0]-hero.position[0])*step,dz=(pos[1]-hero.position[2])*step;
     hero.position[0]+=dx;
     hero.position[2]+=dz;

@@ -59,16 +59,17 @@ function makeRoamAtlas(state,initialId,travel,{visit,header}={}){
     const people=roamElement('div',null,'roam-atlas-people');
     const npc=region.npcs[0],profile=partnerProfiles[npc.id];
     const rank=trainingRules.partnerRank(state,npc.id),owned=p.owned.includes(npc.id);
-    const status=owned?'已结识 ★':p.completed?'可递帖拜访':'待游历解锁';
+    const bond=region.affinity;
+    const status=owned?'已结识 ★':'免费结缘 · '+bond.badge;
     const copy=roamElement('div',null,'roam-atlas-person-copy');
     const line=roamElement('div',null,'roam-atlas-person-head');
-    line.append(roamElement('strong',npc.name+' · '+npc.title),roamElement('small',status));
-    copy.append(line,roamElement('small',profile.skillName+' · '+profile.effect(rank+1),'roam-atlas-talent'));
+    line.append(roamElement('strong',npc.name+' · '+npc.title),roamElement('small',status,'roam-affinity-pill'));
+    copy.append(line,roamElement('small',owned?(profile.skillName+' · '+profile.effect(rank+1)):bond.summary,'roam-atlas-talent'));
     people.append(roamPortraitBadge(state,npc,p),copy);
     const actions=roamElement('div',null,'roam-atlas-actions');
-    actions.append(roamButton('踏云游历',()=>travel(region.id),'partner-btn-jade'));
-    if(visit&&p.visitable.includes(npc.id)&&rank<2&&(rank===0||state.claimed.includes('innerEntered'))){
-      const action=roamButton(owned?'持帖论道升星 · 1帖':'持拜访帖结识 · 1帖',()=>visit(npc.id),'partner-btn-bronze');
+    actions.append(roamButton(owned?'踏云游历':'踏云 · '+bond.badge,()=>travel(region.id),'partner-btn-jade'));
+    if(visit&&(!owned||(rank<2&&(rank===0||state.claimed.includes('innerEntered'))))){
+      const action=roamButton(owned?'持帖升星 · 1帖':'持帖直结 · 1帖',()=>visit(npc.id),'partner-btn-bronze');
       action.disabled=!state.tickets;
       actions.append(action);
     }
@@ -110,7 +111,7 @@ function makeRoamPanel(access,onState,getLoadout){
     seer:'北斗星纹已与天河相应。难得同观此景，道友可愿留步一叙？',
     lantern:'这盏枫灯借你照路。若他日山中有雾，也好认得归途。'
   };
-  let state,region,frame,loadout,returnTo,modal,selectedNpc,receiptTimer,bagTimer;
+  let state,region,frame,loadout,returnTo,modal,selectedNpc,activeRiddle,receiptTimer,bagTimer;
   let session=0,pending=false,ready=false,auto=true,mapTab='atlas',telemetry=null,mapGeometry=null,atlasSelection=null;
   const completions=[],skillButtons=new Map();
   const progress=()=>trainingRules.roamProgress(state,region.id);
@@ -159,12 +160,17 @@ function makeRoamPanel(access,onState,getLoadout){
       (trainingRules.partnerRank(state,id)===0||state.claimed.includes('innerEntered')))&&state.tickets>0);
     const npc=region.npcs.find(npc=>p.visitable.includes(npc.id))??region.npcs[0];
     visit.replaceChildren(roamPortraitBadge(state,npc,p),element('small','同门'));
-    const task=nextTask(p),resident=region.npcs.find(npc=>p.visitable.includes(npc.id)&&!p.owned.includes(npc.id));
-    guide.replaceChildren(element('small','仙缘引路'),element('strong',task?'【'+task.tag+'】'+task.title+' 0/1':
-      resident?'【访】拜访'+resident.name:'本境探索圆满'),
-      element('span',task?task.prompt:resident?(state.tickets?'可递帖结识':'携拜访帖前往雅叙'):'山河舆图可前往其他游历区域'),
-      element('small',task||resident?'寻路 ›':'舆图 ›'));
-    guide.onclick=()=>task?walk(task):resident?walk(resident,'npc'):openModal('map');
+    const task=nextTask(p),resident=region.npcs[0],owned=p.owned.includes(resident.id);
+    const bond=region.affinity;
+    const trialFirst=!owned&&bond?.mode==='trial';
+    guide.replaceChildren(element('small',trialFirst?'专属结缘 · '+bond.badge:'仙缘引路'),
+      element('strong',trialFirst?'【缘】'+bond.name+' · 寻访'+resident.name:
+        task?'【'+task.tag+'】'+task.title+' 0/1':
+        !owned?'【缘】找'+resident.name+'免费结识':'本境探索圆满'),
+      element('span',trialFirst?bond.summary:
+        task?task.prompt:!owned?'专属结缘已成，前往雅叙即可免费结识':'山河舆图可前往其他游历区域'),
+      element('small',trialFirst?'前往结缘 ›':(task||!owned?'寻路 ›':'舆图 ›')));
+    guide.onclick=()=>trialFirst?openModal('trial',resident.id):task?walk(task):!owned?walk(resident,'npc'):openModal('map');
     renderBag();drawMinimap(p);
     send('progress',{progress:{done:p.done,owned:p.owned}});
     if(render&&modal)renderModal();
@@ -197,14 +203,14 @@ function makeRoamPanel(access,onState,getLoadout){
     ctx.fillStyle='#f6d989';ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(6,4);ctx.lineTo(0,1);ctx.lineTo(-6,4);ctx.fill();
     ctx.restore();
   }
-  function openModal(kind,id){
+  function openModal(kind,id,extra){
     if(!region||pending)return;
-    modal=kind;selectedNpc=id;dialogue.hidden=false;
+    modal=kind;selectedNpc=id;activeRiddle=extra??null;dialogue.hidden=false;
     send('pause',{paused:true});renderModal();
     dialogue.querySelector('button')?.focus();
   }
   function closeModal(){
-    modal=null;selectedNpc=null;dialogue.hidden=true;dialogue.classList.remove('roam-dialogue-full');dialogue.replaceChildren();
+    modal=null;selectedNpc=null;activeRiddle=null;dialogue.hidden=true;dialogue.classList.remove('roam-dialogue-full');dialogue.replaceChildren();
     send('pause',{paused:false});
   }
   function areaCards(p,exploration){
@@ -226,7 +232,8 @@ function makeRoamPanel(access,onState,getLoadout){
   }
   function renderModal(){
     const p=progress();
-    const titles={map:'山河舆图',explore:'访仙录 · 区域探索卷',visit:'本境同门名帖',npc:'同门雅叙'};
+    const titles={map:'山河舆图',explore:'访仙录 · 区域探索卷',visit:'本境同门名帖',npc:'同门雅叙',
+      trial:'专属结缘 · '+(region.affinity?.name??''),riddle:'枫亭猜灯 · 仙门灯谜'};
     const heading=element('div',null,'roam-scroll-heading');
     const closeButton=button('×',closeModal,'roam-close-card');closeButton.setAttribute('aria-label','合上卷轴');
     heading.append(element('h3',titles[modal]),closeButton);
@@ -270,31 +277,57 @@ function makeRoamPanel(access,onState,getLoadout){
         people.append(card);
       }
       dialogue.append(people);
+    }else if(modal==='trial'){
+      const id=selectedNpc??region.npcs[0].id;
+      const host=element('div',null,'affinity-host');
+      dialogue.append(host);
+      roamAffinity.renderTrial(region.affinity.kind,host,()=>{
+        closeModal();apply('completeAffinity',id);
+      });
+    }else if(modal==='riddle'&&activeRiddle){
+      const spot=region.spots.find(s=>s.id===activeRiddle.spot);
+      const host=element('div',null,'affinity-host');
+      dialogue.append(host);
+      roamAffinity.renderLanternRiddle(host,activeRiddle.riddleIndex,spot?.title??'枫亭石灯',()=>{
+        closeModal();send('solveRiddle',{spot:activeRiddle.spot});
+      });
     }else if(modal==='npc'){
       const id=selectedNpc,npc=region.npcs.find(npc=>npc.id===id),profile=partnerProfiles[id];
-      const owned=p.owned.includes(id),rank=trainingRules.partnerRank(state,id);
+      const owned=p.owned.includes(id),rank=trainingRules.partnerRank(state,id),bond=region.affinity;
       const portrait=element('div',null,'roam-dialogue-portrait');
       portrait.append(partnerPortrait(id,'roam-roster-portrait'));
       const talent=element('p',null,'roam-talent');
       talent.append(roamImage(profile.skillIcon.replace('ui-art/','')),element('span',profile.skillName+' · '+profile.effect(rank+1)));
+      const bondBox=element('p','专属结缘 · 【'+bond.name+'】：'+bond.summary,'roam-bond-note');
       dialogue.append(portrait,element('h4',npc.name+' · '+npc.title+(owned?' · '+'★'.repeat(rank+1):'')),
-        element('p','「'+greetings[id]+'」'),talent);
-      const missing=npc.requiredSpots.filter(id=>!p.done.includes(id));
-      if(missing.length){
-        const bar=element('progress');
-        bar.max=npc.requiredSpots.length;bar.value=bar.max-missing.length;
-        bar.setAttribute('aria-label','拜访前置进度');
-        dialogue.append(element('p','本境探索 '+bar.value+'/'+bar.max+' · '+missing.map(id=>region.spots.find(spot=>spot.id===id).title).join('、')),
-          bar,button('前往完成前置',()=>walk(region.spots.find(spot=>spot.id===missing[0]))));
-      }else if(rank>=2)dialogue.append(element('p','星级已臻三星圆满。'));
-      else if(rank===1&&!state.claimed.includes('innerEntered'))dialogue.append(element('p','晋升内门弟子后可论道升至三星。'));
-      else{
-        const action=button(owned?'持帖论道升星 · 1帖':'持拜访帖结识 · 1帖',()=>apply('visitPartner',id));
-        action.prepend(roamImage('mat-ticket.png'));action.disabled=pending||!state.tickets;
-        dialogue.append(action);
-        if(!state.tickets)dialogue.append(element('p','拜访帖不足 · 山河游历首通、历练塔秘匣、云关竞演或宗务功绩匣'));
-      }
-      if(owned){
+        element('p','「'+greetings[id]+'」'),talent,bondBox);
+      const missing=npc.requiredSpots.filter(spotId=>!p.done.includes(spotId));
+      if(!owned){
+        if(bond.mode==='trial'){
+          dialogue.append(button('开始【'+bond.name+'】· 免费结识',()=>openModal('trial',id),'partner-btn-jade'));
+        }else if(missing.length){
+          const bar=element('progress');
+          bar.max=npc.requiredSpots.length;bar.value=bar.max-missing.length;
+          bar.setAttribute('aria-label','结缘考验进度');
+          dialogue.append(element('p','【'+bond.name+'】进度 '+bar.value+'/'+bar.max+' · 待完成：'+missing.map(sid=>region.spots.find(spot=>spot.id===sid).title).join('、')),
+            bar,button('前往【'+bond.name+'】',()=>walk(region.spots.find(spot=>spot.id===missing[0])),'partner-btn-jade'));
+        }else{
+          dialogue.append(button('【'+bond.name+'】功成 · 免费结识',()=>apply('completeAffinity',id),'partner-btn-jade'));
+        }
+        const fast=button('持拜访帖直结 · 1帖',()=>apply('visitPartner',id),'partner-btn-bronze');
+        fast.prepend(roamImage('mat-ticket.png'));fast.disabled=pending||!state.tickets;
+        dialogue.append(fast);
+      }else{
+        if(bond.mode==='trial'){
+          dialogue.append(button('重温【'+bond.name+'】',()=>openModal('trial',id),'partner-btn-bronze'));
+        }
+        if(rank>=2)dialogue.append(element('p','星级已臻三星圆满。'));
+        else if(rank===1&&!state.claimed.includes('innerEntered'))dialogue.append(element('p','晋升内门弟子后可论道升至三星。'));
+        else{
+          const up=button('持帖论道升星 · 1帖',()=>apply('visitPartner',id),'partner-btn-jade');
+          up.prepend(roamImage('mat-ticket.png'));up.disabled=pending||!state.tickets;
+          dialogue.append(up);
+        }
         const active=state.ally===id,action=button(active?'已设为同行 · 休整待命':'设为同行出战',
           ()=>apply('ally',active?'':id),'partner-btn-bronze');
         action.disabled=pending;dialogue.append(action);
@@ -310,7 +343,7 @@ function makeRoamPanel(access,onState,getLoadout){
       if(action==='ally')announce(pick?'已设为同行出战':'同门已休整待命');
       else{
         announce(state.workshopReceipt,true);
-        if(action==='claimRoamBag'||action==='visitPartner')spawnUiFloat(viewport,state.workshopReceipt,'gold');
+        if(action==='claimRoamBag'||action==='visitPartner'||action==='completeAffinity')spawnUiFloat(viewport,state.workshopReceipt,'gold');
       }
     }catch(error){
       if(action==='completeRoamTask')send('progress',{progress:progress(),rejectedSpot:pick.spot});
@@ -331,7 +364,7 @@ function makeRoamPanel(access,onState,getLoadout){
     gain.disabled=true;
     const params=new URLSearchParams({roam:id,training:JSON.stringify(snapshot),progress:JSON.stringify({done:p.done,owned:p.owned})});
     if(loadout?.length)params.set('loadout',JSON.stringify(loadout));
-    frame.src='local-battle.html?'+params;viewport.prepend(frame);update();
+    frame.src='local-battle.html?v=fast2&'+params;viewport.prepend(frame);update();
   }
   async function open(id,back){
     if(panel.open)return;
@@ -376,6 +409,7 @@ function makeRoamPanel(access,onState,getLoadout){
     if(data.kind==='ready'){mapGeometry=data.map;ready=true;send('auto',{enabled:auto});update();}
     if(data.kind==='dismiss'&&modal)closeModal();
     if(data.kind==='talkNpc'&&region.partners.includes(data.partnerId))openModal('npc',data.partnerId);
+    if(data.kind==='openRiddle'&&region.spots.some(spot=>spot.id===data.spot))openModal('riddle',null,data);
     if(data.kind==='spotDone'&&region.spots.some(spot=>spot.id===data.spot)){
       completions.push({region:region.id,spot:data.spot});
       if(!pending)apply('completeRoamTask',completions.shift());
@@ -383,7 +417,7 @@ function makeRoamPanel(access,onState,getLoadout){
     if(data.kind==='telemetry'){
       telemetry=data;find('.roam-area').textContent=data.activeAreaName;
       dash.disabled=data.qinggongCd>0||data.fighting;
-      dash.style.setProperty('--cooldown',data.qinggongCd/2.5*100+'%');
+      dash.style.setProperty('--cooldown',data.qinggongCd/1.0*100+'%');
       drawMinimap(progress());
       for(const skill of data.skills.slice(0,4)){
         if(!skillButtons.has(skill.id)){

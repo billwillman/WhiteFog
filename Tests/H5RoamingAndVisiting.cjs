@@ -42,7 +42,7 @@ assert.equal(legacy.allyRank,1);
 assert.equal(legacy.partners.ward.rank,1);
 assert.equal(rules.ownsPartner(legacy,'adept'),true);
 const lotus=rules.roamRegions.lotusPond;
-assert.deepEqual(regionState(legacy,lotus).done,['chest','herb','guard']);
+assert.deepEqual(regionState(legacy,lotus).done,['rabbit1','rabbit2','rabbit3']);
 assert.equal(regionState(legacy,lotus).percent,100);
 assert.equal(regionState(legacy,lotus).rewarded,true);
 assert.equal(legacy.roam.goldenSand.recruited,'ward');
@@ -64,7 +64,7 @@ const fixtures={lotusPond:'rabbit',pineRoad:'bell',swordTerrace:'blade',goldenSa
   mapleCourt:'lantern',crimsonGate:'rune',starStele:'seer'};
 const regions=Object.values(rules.roamRegions);
 assert.equal(Object.keys(rules.roamRegions).length,8);
-const allVisitable=s=>Object.keys(rules.companions).filter(id=>rules.canVisitPartner(s,id));
+assert.equal(new Set(regions.map(r=>r.affinity.kind)).size,8,'All 8 regions must have distinct recruitment mechanics');
 for(const region of regions){
   const [npc]=region.npcs,id=fixtures[region.id],get=()=>regionState(state,region);
   assert.equal(region.partners.length,1);
@@ -80,28 +80,23 @@ for(const region of regions){
   assert.equal(nav.grid.walkable.length,nav.grid.heights.length);
   assert.equal(region.spots.length,3);
   assert.equal(region.reward.tickets,1);
-  assert.throws(()=>rules.change(state,'visitPartner',id,now),error=>error.message===
-    '需先完成'+region.name+'探索（0/3）方可递帖拜访');
+  if(region.affinity.mode==='world'){
+    assert.throws(()=>rules.change(state,'completeAffinity',id,now),/结缘考验/);
+  }
   assert.throws(()=>claim(state,region,20),/尚未达到/);
-  const before=state.tickets,unlocked=allVisitable(state);
+  const before=state.tickets;
   for(const [index,spot] of region.spots.entries()){
     complete(state,region,spot.id);
     assert.equal(get().percent,[33,67,100][index]);
     assert.equal(get().completed,index===2);
     assert.equal(get().rewarded,index===2);
     assert.equal(state.tickets,before+Number(index===2));
-    if(index<2){
-      assert.deepEqual(allVisitable(state),unlocked);
-      assert.throws(()=>rules.change(state,'visitPartner',id,now),error=>error.message.includes('（'+(index+1)+'/3）'));
-      assert.throws(()=>claim(state,region,index===0?40:80),/尚未达到/);
-    }
+    if(index<2)assert.throws(()=>claim(state,region,index===0?40:80),/尚未达到/);
     for(const pct of [[20],[40,60],[80,100]][index]){
       assert.match(claim(state,region,pct),/访仙录/);
       assert.throws(()=>claim(state,region,pct),/已经领取/);
     }
   }
-  assert.deepEqual(get().visitable,[id]);
-  assert.deepEqual(allVisitable(state).filter(candidate=>!unlocked.includes(candidate)),[id]);
   const after=json(state);
   complete(state,region,region.spots[2].id);
   assert.deepEqual(json(state),after);
@@ -109,8 +104,16 @@ for(const region of regions){
   const invalid=json(state);
   invalid.roam[region.id].recruited='adept';
   assert.throws(()=>rules.change(invalid,'visitPartner',id,now),/每境仅可结识/);
-  rules.change(state,'visitPartner',id,now);
-  assert.equal(state.tickets,before);
+  // Test free affinity recruitment (0 tickets spent!) on even indices, and fast ticket recruitment (1 ticket) on odd indices
+  if(region.affinity.mode==='trial'||region.id==='lotusPond'||region.id==='swordTerrace'){
+    const tBefore=state.tickets;
+    assert.match(rules.change(state,'completeAffinity',id,now),/免费结识/);
+    assert.equal(state.tickets,tBefore,'Completing unique affinity must recruit for free (0 tickets)');
+  }else{
+    const tBefore=state.tickets;
+    rules.change(state,'visitPartner',id,now);
+    assert.equal(state.tickets,tBefore-1);
+  }
   assert.equal(state.roam[region.id].recruited,id);
   assert.equal(state.ally,id);
 }

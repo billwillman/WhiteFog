@@ -483,7 +483,7 @@ try {
     let runFrame={...loop(walk||idle,t),stridePhase:walk?null:t*13};
     if(convoy||realmRun||roamRun){
       const distance=roamRun?(actor.roamStride??0):realmRun?actor.realmStride:friendly?scrollZ-marchStartScrollZ:actor.roadRunDist;
-      const stride=roamRun&&window.roamSwordsmanRun?3.15*(actor.size??1):actor.hopStride??(rig.escortStride||2.1)*(actor.size??1);
+      const stride=roamRun&&window.roamSwordsmanRun?4.2*(actor.size??1):actor.hopStride??(rig.escortStride||2.1)*(actor.size??1);
       const cycle=distance/stride;
       const frame=loop(walk||idle,cycle*(walk||idle).duration);
       runFrame={...frame,time:frame.age,escortCycle:roamRun&&window.roamSwordsmanRun?null:cycle,escortStrideOverride:actor.hopStride/(actor.size??1)||undefined};

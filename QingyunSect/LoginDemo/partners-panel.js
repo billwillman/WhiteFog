@@ -251,15 +251,16 @@ function makePartnersPanel(access,onState,openRoam){
     talent.append(roamImage(info.skillIcon.replace('ui-art/','')),element('span',info.effect(id==='adept'?1:3)));
     card.append(profile,talent);
     if(region){
-      const p=trainingRules.roamProgress(state,region.id),npc=region.npcs.find(npc=>npc.id===id);
-      const complete=npc.requiredSpots.filter(spot=>p.done.includes(spot)).length;
+      const p=trainingRules.roamProgress(state,region.id),bond=region.affinity;
       const sources=element('div',null,'roam-source-tags');
       for(const source of ticketSources.split('、'))sources.append(element('small',source));
-      card.append(element('p',region.name+' · 拜访前置 '+complete+'/'+npc.requiredSpots.length),
-        element('p','拜访帖 ×'+state.tickets),sources,element('p','访仙录秘匣另赠修炼材料。'));
+      card.append(
+        element('p','专属结缘 · 【'+bond.name+'】：'+bond.summary,'roam-bond-note'),
+        element('p',region.name+' · 探索 '+p.done.length+'/'+p.total+' · 拜访帖 ×'+state.tickets+'（可免费完成结缘，或持 1 帖直结/升星）'),
+        sources);
     }else card.append(element('p',state.gateRoute==='hidden'?'隐渡盟约路线下，沈砚舟暂驻旧渡。':'第一章接应药舟后结识沈砚舟。'));
     if(notice)card.append(element('p',notice,'roam-notice'));
-    if(region)card.append(button('前往 3D 游历 · '+region.name,'partner-btn-jade',()=>go(region)));
+    if(region)card.append(button('前往【'+region.affinity.badge+'】 · '+region.name,'partner-btn-jade',()=>go(region)));
     card.append(button('我知道了','partner-btn-bronze',hideModal));
   }
   function canDeepen(id){
