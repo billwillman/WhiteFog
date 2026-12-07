@@ -102,10 +102,10 @@ namespace SoftKitty
             }
         }
 
-        internal bool Resolve(GraphRuntimeState state, EntityComponent actor, out Track track, out float time)
-            => Resolve(state, actor, out track, out time, out _);
+        internal bool Resolve(GraphRuntimeState state, EntityComponent actor, out Track track, out float time, bool clampAfterEnd = false)
+            => Resolve(state, actor, out track, out time, out _, clampAfterEnd);
 
-        internal bool Resolve(GraphRuntimeState state, EntityComponent actor, out Track track, out float time, out float speed)
+        internal bool Resolve(GraphRuntimeState state, EntityComponent actor, out Track track, out float time, out float speed, bool clampAfterEnd = false)
         {
             track = null;
             time = 0;
@@ -114,6 +114,8 @@ namespace SoftKitty
                 !state.socketMotions.TryGetValue(actor.mData.RuntimeId, out var played)) return false;
             var graph = state.RootState.RootInstance.GetComponent<GraphInstance>().mGraph;
             if (graph.GetInstanceID() != played.graphId) return false;
+            Track fallbackAfterEnd = null;
+            float fallbackTime = 0f;
             foreach (var item in tracks)
             {
                 if (item.sourceUid != played.source || (!item.useMotionClock && item.ordinal != state.releaseOrdinal)) continue;
@@ -124,14 +126,31 @@ namespace SoftKitty
                     {
                         if (!played.virtualClock && !GameSkillPaths.UseAsyncPresentation) continue;
                         time = Time.time - played.started;
-                        if (!item.loop && time > item.duration) continue;
+                        if (!item.loop && time > item.duration)
+                        {
+                            if (clampAfterEnd && fallbackAfterEnd == null)
+                            {
+                                fallbackAfterEnd = item;
+                                fallbackTime = item.duration;
+                            }
+                            continue;
+                        }
                     }
                     else
                     {
                         int index = animator.GetLayerIndex(item.layer);
                         if (index < 0) continue;
                         var info = animator.GetCurrentAnimatorStateInfo(index);
-                        if (!info.IsName(item.statePath)) continue;
+                        if (!info.IsName(item.statePath))
+                        {
+                            float elapsed = Time.time - played.started;
+                            if (clampAfterEnd && !item.loop && elapsed >= item.duration && fallbackAfterEnd == null)
+                            {
+                                fallbackAfterEnd = item;
+                                fallbackTime = item.duration;
+                            }
+                            continue;
+                        }
                         time = info.normalizedTime * item.duration;
                         speed = animator.speed * info.speed * info.speedMultiplier;
                         float scale = UnitHitLagDriver.GetTimeScale(state.TimingOwnerId);
@@ -139,8 +158,18 @@ namespace SoftKitty
                     }
                 }
                 else time = item.useMotionClock ? Time.time - played.started : item.start;
-                if (item.useMotionClock && !item.useStateClock && !item.loop && time > item.duration) return false;
+                if (item.useMotionClock && !item.useStateClock && !item.loop && time > item.duration)
+                {
+                    if (!clampAfterEnd) return false;
+                    time = item.duration;
+                }
                 track = item;
+                return true;
+            }
+            if (fallbackAfterEnd != null)
+            {
+                track = fallbackAfterEnd;
+                time = fallbackTime;
                 return true;
             }
             return false;

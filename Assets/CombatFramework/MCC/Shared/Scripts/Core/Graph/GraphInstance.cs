@@ -103,7 +103,8 @@ namespace SoftKitty
         public void StartActionCoroutine(float _delay, int _count, float _keepTime, float _interval, NodeBase _node, GraphRuntimeState _runtime, System.Action onComplete = null)
         {
             var routine = ActionCo(_delay, _count, _keepTime, _interval, _node, _runtime, onComplete);
-            if (impactHost) impactHost.Schedule(routine);
+            var playback = impactHost ? impactHost : GetComponent<SkillPlayback>();
+            if (playback) playback.Schedule(routine);
             else StartCoroutine(routine);
         }
         protected SkillPlayback impactHost;

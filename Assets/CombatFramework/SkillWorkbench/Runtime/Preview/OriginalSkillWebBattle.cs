@@ -119,9 +119,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         SkillDamageNumbers.Observe(previewCaster);
         SkillDamageNumbers.Observe(previewTarget);
         var host = SkillPlayback.On(damage);
-        host.RetireAfter(1 + skill.RootSet.Actions.Select(a => a.WaitTime +
-            (a.Type == ActionType.Multiple_Time ? Mathf.Max(0, a.Count-1) * a.Interval :
-            a.Type == ActionType.For_X_Seconds ? a.KeepTime : 0)).DefaultIfEmpty(0).Max());
+        host.RetireAfter(1f + SkillPlayback.EstimateMaxChainSeconds(skill.RootSet));
         host.OriginalProjectileImpact = (source, victim) => SkillPlayback.ApplyIncomingDamage(source, victim, Mathf.Max(0, request.fallbackDamage));
         int sequence = ++previewCast;
         bool started = SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, damage, previewCaster.mData, previewTarget.mData, (index, victim, loss, shield) => {
@@ -249,9 +247,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         damage.Init();
         if (!damage.inited) { Destroy(go); yield break; }
         var playback = SkillPlayback.On(damage);
-        float last = 0;
-        foreach (var action in skill.RootSet.Actions) last = Mathf.Max(last, action.WaitTime);
-        playback.RetireAfter(1 + last);
+        playback.RetireAfter(1f + SkillPlayback.EstimateMaxChainSeconds(skill.RootSet));
         playback.OriginalProjectileImpact = (source, victim) => SkillPlayback.ApplyIncomingDamage(source, victim, 1f);
         if (SkillCooldownService.TryCast(GameSkillPaths.Current?.cooldownCatalog, damage, caster.mData, target.mData))
             Debug.Log("Skill cast " + sourceId);

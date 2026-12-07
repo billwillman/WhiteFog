@@ -1055,7 +1055,7 @@ namespace SoftKitty
                 damage.mGraph = skill;
                 damage.Init();
                 if (!damage.inited) { Destroy(go); info = "技能图初始化失败，请检查 Console。"; return false; }
-                SkillPlayback.On(damage).RetireAfter(1 + skill.RootSet.Actions.Select(a => a.WaitTime + Span(a)).DefaultIfEmpty(0).Max());
+                SkillPlayback.On(damage).RetireAfter(1f + SkillPlayback.EstimateMaxChainSeconds(skill.RootSet));
             }
             if (UsesSkillLevel(skill)) damage.SetDynamicValue("skill.level", Mathf.Max(1, skillLevel));
             if (variableOverrides != null && skill.dynamicVariables != null)

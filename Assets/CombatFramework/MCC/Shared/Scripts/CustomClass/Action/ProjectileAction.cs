@@ -353,7 +353,7 @@ namespace SoftKitty
         {
             if (node.socketBake?.enabled == true)
             {
-                if (!node.socketBake.Resolve(state, caster, out var track, out var time))
+                if (!node.socketBake.Resolve(state, caster, out var track, out var time, clampAfterEnd: true))
                 {
                     Debug.LogWarning(node.Uid + " 本次动作没有对应的发射挂点记录，请检查动作来源并重新烘焙。", caster);
                     pose = default;

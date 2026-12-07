@@ -657,7 +657,7 @@ namespace SoftKitty
                         if (start < 0) continue;
                         float duration = src.motionClock ? src.clip.length : box ? node.boneHitbox.seconds : 0;
                         bool loop = !string.IsNullOrEmpty(src.statePath) && src.clip.isLooping;
-                        if (!loop && !src.motionClock && (start + duration) * src.speed + src.offset * src.clip.length > src.clip.length + .0001f)
+                        if (box && !loop && !src.motionClock && (start + duration) * src.speed + src.offset * src.clip.length > src.clip.length + .0001f)
                             throw new InvalidOperationException($"{src.action.Uid} 取样时间 {(start + duration) * src.speed + src.offset * src.clip.length:R}s 超过 {src.clip.name} 长度 {src.clip.length:R}s。");
                         int intervals = duration > 0 ? Mathf.Max(1, Mathf.CeilToInt(duration * (comparisonRate ?? BakeRate(node)))) : 0;
                         var track = new SkillSocketBake.Track { sourceUid = src.action.Uid, layer = src.layer, statePath = src.statePath, clipName = src.clip.name,
@@ -668,6 +668,7 @@ namespace SoftKitty
                             float time = start + (intervals == 0 ? 0 : duration * j / intervals);
                             float clipTime = time * src.speed + src.clip.length * src.offset;
                             if (loop) clipTime = Mathf.Repeat(clipTime, src.clip.length);
+                            else if (!box) clipTime = Mathf.Clamp(clipTime, 0f, src.clip.length);
                             player.SetTime(clipTime);
                             playback.Evaluate(0);
                             var relative = unit.worldToLocalMatrix * anchor.localToWorldMatrix;

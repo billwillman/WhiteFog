@@ -100,6 +100,13 @@ namespace WhiteFog.Tests
                 for (int k=0; k<5; k++) Require(Vector3.Distance(track.Read(.1f+k*.2f).position,track.samples[k].position)<.0001f,"Spline knot");
                 var mid = track.Read(.4f).position;
                 Require(Vector3.Distance(mid, Vector3.Lerp(track.samples[1].position,track.samples[2].position,.5f))>.001f,"Spline flattened to a chord");
+                float savedWindowWait = window.WaitTime;
+                window.WaitTime = .5f;
+                bool hitboxOutOfRangeThrew = false;
+                try { SkillWorkbench.BakeSockets(melee, window); }
+                catch (InvalidOperationException) { hitboxOutOfRangeThrew = true; }
+                finally { window.WaitTime = savedWindowWait; }
+                Require(hitboxOutOfRangeThrew, "BoneHitbox extending past clip length must still throw");
                 CheckBranches(path,melee,motion,window,rig,clip);
                 var damage = SkillWorkbench.AddConfiguredAction(melee.RootSet, "AttributeChange", 0, 0, window);
                 damage.StringValues[0] = "chp";
@@ -111,6 +118,58 @@ namespace WhiteFog.Tests
                 branched.RootSet.Actions.Single(SkillMotion.UsesBinding).motion = new SkillMotion { state="Entry",layer="Base Layer",transitionSeconds=0 };
                 Bake(branched,branched.RootSet.Actions.Single(n=>n.ClassName=="BoneHitbox"));
                 EditorUtility.SetDirty(branched);
+
+                var refMotionAction = flight.RootSet.Actions.First(SkillMotion.UsesBinding);
+                var refClip = SkillAnimationClipField.Resolve(SkillMotion.For(refMotionAction, flight));
+                float repeatStep = Mathf.Max(.6f, refClip.length * .65f);
+
+                var rootRepeat = Object.Instantiate(flight);
+                rootRepeat.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                AssetDatabase.CreateAsset(rootRepeat, path + "/RootRepeat.asset");
+                var rootRepeatAnim = SkillWorkbench.AddConfiguredAction(rootRepeat.RootSet, "Animation", 0, 0);
+                rootRepeatAnim.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = SkillAnimationClipField.FromClip(refClip) };
+                var rootRepeatProj = SkillWorkbench.AddConfiguredAction(rootRepeat.RootSet, "Projectile", 0, .2f);
+                rootRepeatProj.Type = ActionType.Multiple_Time;
+                rootRepeatProj.Count = 3;
+                rootRepeatProj.Interval = repeatStep;
+                rootRepeatProj.projectileSnap = launches[0].projectileSnap;
+                rootRepeatProj.socketBake = new SkillSocketBake { enabled = true };
+                Bake(rootRepeat, rootRepeatProj);
+                Require(rootRepeatProj.socketBake.tracks.Length == 3 &&
+                    rootRepeatProj.socketBake.sourceHash == SkillWorkbench.SocketStamp(rootRepeat, rootRepeatProj),
+                    "Root repeated projectile past clip length failed to bake 3 ordinals");
+                var rootRepeatDmg = SkillWorkbench.AddConfiguredAction(rootRepeat.RootSet, "AttributeChange", 0, 0, rootRepeatProj);
+                rootRepeatDmg.StringValues[0] = "chp";
+                rootRepeatDmg.IntValues[0] = (int)AttributeChangeAction.operations.Substract;
+                rootRepeat.RootSet.Variables.Last().Constant = 4;
+                SkillWorkbench.BindEntityRole(rootRepeat.RootSet, rootRepeatDmg, 1, EntityType.Target);
+                EditorUtility.SetDirty(rootRepeat);
+
+                var selectRepeat = Object.Instantiate(flight);
+                selectRepeat.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                AssetDatabase.CreateAsset(selectRepeat, path + "/SelectRepeat.asset");
+                var selectAnim = SkillWorkbench.AddConfiguredAction(selectRepeat.RootSet, "Animation", 0, 0);
+                selectAnim.motion = new SkillMotion { source = SkillMotion.Source.AnimationClip, clipBinding = SkillAnimationClipField.FromClip(refClip) };
+                var selector = SkillWorkbench.AddConfiguredAction(selectRepeat.RootSet, "SelectTarget", 0, .2f);
+                selector.Type = ActionType.Multiple_Time;
+                selector.Count = 3;
+                selector.Interval = repeatStep;
+                selector.selectionRules = new SkillTargetSelection { sceneEnemies = true, maxTargets = 4 };
+                var childProj = SkillWorkbench.AddConfiguredAction(selectRepeat.RootSet, "Projectile", 0, .35f, selector);
+                childProj.projectileSnap = launches[0].projectileSnap;
+                childProj.socketBake = new SkillSocketBake { enabled = true };
+                Bake(selectRepeat, childProj);
+                Require(childProj.socketBake.tracks.Single().useMotionClock, "Downstream projectile must bake with useMotionClock");
+                float expectedChainSpan = .2f + 2f * repeatStep + .35f;
+                Require(Mathf.Abs(SkillPlayback.EstimateMaxChainSeconds(selectRepeat.RootSet) - expectedChainSpan) < .001f,
+                    "EstimateMaxChainSeconds did not accumulate parent repeat + child delay");
+                var selectDmg = SkillWorkbench.AddConfiguredAction(selectRepeat.RootSet, "AttributeChange", 0, 0, childProj);
+                selectDmg.StringValues[0] = "chp";
+                selectDmg.IntValues[0] = (int)AttributeChangeAction.operations.Substract;
+                selectRepeat.RootSet.Variables.Last().Constant = 5;
+                SkillWorkbench.BindEntityRole(selectRepeat.RootSet, selectDmg, 1, EntityType.Target);
+                EditorUtility.SetDirty(selectRepeat);
+
                 AssetDatabase.SaveAssets();
                 EditorSceneManager.OpenScene(AssetDatabase.GetAssetPath(GameSkillPaths.Current.previewScene));
                 SessionState.SetString(Session,path);
@@ -272,6 +331,54 @@ namespace WhiteFog.Tests
                     Require(Mathf.Abs(loss-(mode=="interrupted" || mode=="miss" || mode=="branch-high" ? 0 : 7))<.001f,"Wrong melee loss "+mode);
                     Object.Destroy(go);
                 }
+                if (instance) Object.Destroy(instance);
+                Time.captureFramerate = 60;
+                enemy.SetAttributeValue("hp", 500f);
+                enemy.SetAttributeValue("chp", 500f);
+                enemy.SetPosition(hero.transform.position + Vector3.forward * 4f, false);
+                Physics.SyncTransforms();
+
+                var selectRepeat = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(path + "/SelectRepeat.asset");
+                float selectWait = SkillPlayback.EstimateMaxChainSeconds(selectRepeat.RootSet) + 1.2f;
+                foreach (bool rigLoaded in new[] { true, false })
+                {
+                    visual.SetActive(rigLoaded);
+                    selectRepeat.InvalidateCompiledGraph();
+                    float hpBefore = enemy.GetAttributeFloat("chp");
+                    var hostGo = new GameObject("SelectRepeat test cast");
+                    var hostCast = hostGo.AddComponent<CombatDamage>();
+                    hostCast.enabled = false;
+                    hostCast.PhysicsDetection = false;
+                    hostCast.mGraph = selectRepeat;
+                    hostCast.Init();
+                    // Intentionally pass a short 0.4s retire timer to verify Busy keeps the host alive until all 3 waves finish.
+                    SkillPlayback.On(hostCast).RetireAfter(.4f);
+                    Require(hostCast.TryCastSkill(hero.mData, enemy.mData), "SelectRepeat cast rejected");
+                    await Wait(selectWait);
+                    float hpLoss = hpBefore - enemy.GetAttributeFloat("chp");
+                    Debug.Log($"SOCKET_BAKE selectRepeat rigLoaded={rigLoaded} hpLoss={hpLoss}");
+                    Require(Mathf.Abs(hpLoss - 15f) < .001f, $"Expected 3 waves (15 loss) on SelectRepeat rigLoaded={rigLoaded}, got {hpLoss}");
+                    await Wait(.2f);
+                    Require(hostGo == null, "SelectRepeat host did not retire after completion");
+                }
+
+                visual.SetActive(true);
+                var rootRepeat = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(path + "/RootRepeat.asset");
+                rootRepeat.InvalidateCompiledGraph();
+                float rootBefore = enemy.GetAttributeFloat("chp");
+                var rootGo = new GameObject("RootRepeat test cast");
+                var rootCast = rootGo.AddComponent<CombatDamage>();
+                rootCast.enabled = false;
+                rootCast.PhysicsDetection = false;
+                rootCast.mGraph = rootRepeat;
+                rootCast.Init();
+                SkillPlayback.On(rootCast).RetireAfter(1f + SkillPlayback.EstimateMaxChainSeconds(rootRepeat.RootSet));
+                Require(rootCast.TryCastSkill(hero.mData, enemy.mData), "RootRepeat cast rejected");
+                await Wait(SkillPlayback.EstimateMaxChainSeconds(rootRepeat.RootSet) + 1.2f);
+                float rootLoss = rootBefore - enemy.GetAttributeFloat("chp");
+                Debug.Log($"SOCKET_BAKE rootRepeat hpLoss={rootLoss}");
+                Require(Mathf.Abs(rootLoss - 12f) < .001f, $"Expected 3 waves (12 loss) on RootRepeat, got {rootLoss}");
+
                 Debug.Log("SOCKET_BAKE PASS");
                 Finish(path,0);
             }

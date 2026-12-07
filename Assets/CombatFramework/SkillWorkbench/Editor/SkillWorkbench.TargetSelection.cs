@@ -1112,7 +1112,8 @@ namespace SoftKitty
                     string rowTitle = priority != null && priority.SupportsDirection
                         ? (ordered ? (i + 1) + ". " : "") + priority.MetricLabel
                         : (ordered ? (i + 1) + ". " : "") + (currentItem?.Label ?? "缺失规则类型") +
-                          (isHitReaction && currentItem is TargetListOrder ? "（受击图无施法名单）" : "");
+                          (isHitReaction && currentItem is TargetListOrder ? "（受击图无施法名单）" : "") +
+                          (!afterProjectileContact && currentItem is TargetUnhit ? "（非投射物接触分支下恒满足）" : "");
                     EditorGUILayout.LabelField(rowTitle, GUILayout.MinWidth(95));
                     if (priority is TargetAttributePriority attrPriority)
                         DrawAttributePrioritySelector(attrPriority, change);

@@ -135,6 +135,70 @@ namespace SoftKitty
             retireAt = Time.time + seconds;
             TrackTemporaryObject(gameObject);
         }
+
+        public static float EstimateMaxChainSeconds(Root root)
+        {
+            if (root == null) return 0f;
+            var nodes = new Dictionary<string, NodeBase>();
+            if (root.Actions != null)
+                foreach (var a in root.Actions)
+                    if (a != null && !string.IsNullOrEmpty(a.Uid)) nodes[a.Uid] = a;
+            if (root.Branchs != null)
+                foreach (var b in root.Branchs)
+                    if (b != null && !string.IsNullOrEmpty(b.Uid)) nodes[b.Uid] = b;
+
+            static float NodeOwnSpan(Action a)
+            {
+                if (a.ClassName == "BoneHitbox" && a.boneHitbox != null)
+                    return Mathf.Max(0f, a.boneHitbox.seconds) + (FormulaImpactAction.SegmentCount(a) - 1) * Mathf.Max(.01f, a.Interval);
+                if (a.Type == ActionType.For_X_Seconds) return Mathf.Max(0f, a.KeepTime);
+                if (a.Type == ActionType.Multiple_Time) return Mathf.Max(0, a.Count - 1) * Mathf.Max(.01f, a.Interval);
+                return 0f;
+            }
+
+            var memo = new Dictionary<string, float>();
+            var visiting = new HashSet<string>();
+
+            float Measure(NodeBase node)
+            {
+                if (node == null) return 0f;
+                string key = node.Uid ?? "";
+                if (key.Length > 0 && memo.TryGetValue(key, out float cached)) return cached;
+                if (key.Length > 0 && !visiting.Add(key)) return 0f;
+
+                float own = node is Action act ? Mathf.Max(0f, act.WaitTime) + NodeOwnSpan(act) : 0f;
+                float maxChild = 0f;
+                if (node.outputPort != null)
+                {
+                    foreach (var port in node.outputPort)
+                    {
+                        if (port == null || (port.Type != "RootOut" && port.Type != "BranchOutAction") || port.uid == null) continue;
+                        foreach (var link in port.uid)
+                        {
+                            if (string.IsNullOrEmpty(link)) continue;
+                            int hash = link.IndexOf('#');
+                            string childUid = hash >= 0 ? link.Substring(0, hash) : link;
+                            if (nodes.TryGetValue(childUid, out var child))
+                                maxChild = Mathf.Max(maxChild, Measure(child));
+                        }
+                    }
+                }
+
+                float total = own + maxChild;
+                if (key.Length > 0)
+                {
+                    visiting.Remove(key);
+                    memo[key] = total;
+                }
+                return total;
+            }
+
+            float max = Measure(root);
+            if (root.Actions != null)
+                foreach (var a in root.Actions)
+                    if (a != null) max = Mathf.Max(max, Measure(a));
+            return max;
+        }
         private void LateUpdate()
         {
             // Animator has written this frame's bone transforms. Keep simultaneous swings in release order.
