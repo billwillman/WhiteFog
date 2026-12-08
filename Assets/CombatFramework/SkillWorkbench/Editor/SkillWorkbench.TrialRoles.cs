@@ -56,11 +56,30 @@ namespace SoftKitty
             public void Apply(Entity entity)
             {
                 if (entity.uid != templateUid) return;
+                TrialValue hpOverride = null;
+                TrialValue chpOverride = null;
                 foreach (var field in values)
                 {
                     var entry = entity.Attributes.Find(a => a.uid == field.uid);
                     if (entry != null && GameManager.AttributeData && GameManager.AttributeData.AttributeList.Exists(d => d.uid == field.uid && !d.stringValue))
+                    {
                         entry.SetValue(field.value);
+                        if (field.uid == "hp") hpOverride = field;
+                        else if (field.uid == "chp") chpOverride = field;
+                    }
+                }
+                if (hpOverride != null && chpOverride == null)
+                {
+                    var chpEntry = entity.Attributes.Find(a => a.uid == "chp");
+                    if (chpEntry != null && GameManager.AttributeData && GameManager.AttributeData.AttributeList.Exists(d => d.uid == "chp" && !d.stringValue))
+                        chpEntry.SetValue(hpOverride.value);
+                }
+                else if (chpOverride != null && hpOverride == null)
+                {
+                    var hpEntry = entity.Attributes.Find(a => a.uid == "hp");
+                    if (hpEntry != null && chpOverride.value > entity.GetAttributeFloat("hp") &&
+                        GameManager.AttributeData && GameManager.AttributeData.AttributeList.Exists(d => d.uid == "hp" && !d.stringValue))
+                        hpEntry.SetValue(chpOverride.value);
                 }
             }
         }
@@ -138,6 +157,7 @@ namespace SoftKitty
                     return;
                 }
                 var numbers = template.Attributes.Where(a => defs.AttributeList.Any(d => d.uid == a.uid && !d.stringValue)).ToArray();
+                bool hasExplicitChp = config.values.Any(v => v.uid == "chp");
                 foreach (var field in config.values.ToArray())
                 {
                     using (new EditorGUILayout.HorizontalScope())
@@ -152,6 +172,8 @@ namespace SoftKitty
                         }
                         if (GUILayout.Button("恢复", GUILayout.Width(48))) config.values.Remove(field);
                     }
+                    if (field.uid == "hp" && !hasExplicitChp && numbers.Any(a => a.uid == "chp"))
+                        EditorGUILayout.LabelField($"未单独覆盖 chp 时，试放开场当前生命将自动满血（{field.value:0.##}）", EditorStyles.wordWrappedMiniLabel);
                 }
                 var available = numbers.Where(a => config.values.All(v => v.uid != a.uid)).ToArray();
                 if (available.Length > 0)

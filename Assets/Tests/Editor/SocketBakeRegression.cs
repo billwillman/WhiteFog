@@ -379,10 +379,81 @@ namespace WhiteFog.Tests
                 Debug.Log($"SOCKET_BAKE rootRepeat hpLoss={rootLoss}");
                 Require(Mathf.Abs(rootLoss - 12f) < .001f, $"Expected 3 waves (12 loss) on RootRepeat, got {rootLoss}");
 
+                VerifyTrialRoleHpAutoSync(workbench, enemy.mData);
+
                 Debug.Log("SOCKET_BAKE PASS");
                 Finish(path,0);
             }
             catch(Exception ex) { Debug.LogException(ex); Finish(path,1); }
+        }
+
+        private static void VerifyTrialRoleHpAutoSync(SkillWorkbench workbench, Entity runtimeEnemy)
+        {
+            var enemyTrialField = typeof(SkillWorkbench).GetField("enemyTrial", BindingFlags.NonPublic | BindingFlags.Instance);
+            var trialRole = enemyTrialField.GetValue(workbench);
+            var roleType = trialRole.GetType();
+            var applyMethod = roleType.GetMethod("Apply", BindingFlags.Public | BindingFlags.Instance);
+
+            void SetOverrides(params (string uid, float val)[] items)
+            {
+                var so = new SerializedObject(workbench);
+                so.FindProperty("enemyTrial.templateUid").stringValue = runtimeEnemy.uid;
+                var list = so.FindProperty("enemyTrial.values");
+                list.ClearArray();
+                for (int i = 0; i < items.Length; i++)
+                {
+                    list.InsertArrayElementAtIndex(i);
+                    var elem = list.GetArrayElementAtIndex(i);
+                    elem.FindPropertyRelative("uid").stringValue = items[i].uid;
+                    elem.FindPropertyRelative("value").floatValue = items[i].val;
+                }
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            void ResetEnemy(float hp, float chp)
+            {
+                runtimeEnemy.Attributes.Find(a => a.uid == "hp").SetValue(hp);
+                runtimeEnemy.Attributes.Find(a => a.uid == "chp").SetValue(chp);
+            }
+
+            try
+            {
+                // 1. Only hp overridden -> chp automatically synced full to hp
+                ResetEnemy(100f, 80f);
+                SetOverrides(("hp", 1000f));
+                applyMethod.Invoke(enemyTrialField.GetValue(workbench), new object[] { runtimeEnemy });
+                Require(Mathf.Abs(runtimeEnemy.GetAttributeFloat("hp") - 1000f) < .001f &&
+                        Mathf.Abs(runtimeEnemy.GetAttributeFloat("chp") - 1000f) < .001f,
+                    $"Expected hp=1000 & chp=1000 when only hp overridden, got hp={runtimeEnemy.GetAttributeFloat("hp")} chp={runtimeEnemy.GetAttributeFloat("chp")}");
+
+                // 2. Both hp and chp overridden -> explicit injured chp respected
+                ResetEnemy(100f, 80f);
+                SetOverrides(("hp", 1000f), ("chp", 250f));
+                applyMethod.Invoke(enemyTrialField.GetValue(workbench), new object[] { runtimeEnemy });
+                Require(Mathf.Abs(runtimeEnemy.GetAttributeFloat("hp") - 1000f) < .001f &&
+                        Mathf.Abs(runtimeEnemy.GetAttributeFloat("chp") - 250f) < .001f,
+                    "Explicit hp + chp overrides were not both respected");
+
+                // 3. Only chp overridden above template hp -> hp expands to match chp
+                ResetEnemy(100f, 80f);
+                SetOverrides(("chp", 1200f));
+                applyMethod.Invoke(enemyTrialField.GetValue(workbench), new object[] { runtimeEnemy });
+                Require(Mathf.Abs(runtimeEnemy.GetAttributeFloat("hp") - 1200f) < .001f &&
+                        Mathf.Abs(runtimeEnemy.GetAttributeFloat("chp") - 1200f) < .001f,
+                    "Expected hp to expand when only chp is raised above template hp");
+
+                // 4. Only chp overridden below template hp -> template hp kept intact for low-health tests
+                ResetEnemy(100f, 80f);
+                SetOverrides(("chp", 35f));
+                applyMethod.Invoke(enemyTrialField.GetValue(workbench), new object[] { runtimeEnemy });
+                Require(Mathf.Abs(runtimeEnemy.GetAttributeFloat("hp") - 100f) < .001f &&
+                        Mathf.Abs(runtimeEnemy.GetAttributeFloat("chp") - 35f) < .001f,
+                    "Expected template hp=100 to stay intact when chp=35 is overridden below hp");
+            }
+            finally
+            {
+                SetOverrides();
+            }
         }
     }
 }
