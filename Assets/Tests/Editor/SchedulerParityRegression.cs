@@ -227,7 +227,7 @@ namespace WhiteFog.Tests
                 await VerifyDestructionAndCleanupGuarantees(hero.gameObject.scene);
 
                 // ---------------------------------------------------------------------------
-                // 6. Real Reference Skill (Mixed Phase 1 Scheduler + Phase 2 Legacy Projectile.Fly) A/B Parity
+                // 6. Real Reference Skill (Full Phase 1 + Phase 2 Zero-Coroutine Projectile Flight) A/B Parity
                 // ---------------------------------------------------------------------------
                 var refLegacy = await RunSkillCast(refSkill, hero, enemy, SkillScheduleMode.LegacyCoroutine,
                     seed: 990109u, interruptAfter: -1f);
@@ -235,8 +235,8 @@ namespace WhiteFog.Tests
                     seed: 990109u, interruptAfter: -1f);
 
                 Debug.Log($"SCHEDULER_PARITY refSkill legacy=({refLegacy.summary}) sched=({refSched.summary})");
-                Require(refSched.scheduledLaunches > 0 && refSched.legacyLaunches < refLegacy.legacyLaunches,
-                    $"Mixed reference skill should reduce legacy coroutines and schedule Phase-1 tasks: legacy={refLegacy.legacyLaunches} -> {refSched.legacyLaunches}, sched={refSched.scheduledLaunches}");
+                Require(refSched.legacyLaunches == 0 && refSched.scheduledLaunches > 0,
+                    $"Full CoroutineFreeScheduler projectile skill must launch ZERO Unity coroutines, got legacy={refSched.legacyLaunches}, sched={refSched.scheduledLaunches}");
                 Require(refLegacy.hpLoss > 0f && Mathf.Abs(refLegacy.hpLoss - refSched.hpLoss) < .001f,
                     $"Reference skill A/B HP loss mismatch: legacy={refLegacy.hpLoss} vs sched={refSched.hpLoss}");
                 Require(refLegacy.traceSignature == refSched.traceSignature,
@@ -367,11 +367,13 @@ namespace WhiteFog.Tests
                 await Wait(totalWait);
             }
 
-            // Wait briefly for RetireAfter + Busy drop to destroy hostGo
-            float retireDeadline = Time.time + 1.5f;
-            while (hostGo != null && Time.time < retireDeadline)
+            // Wait briefly for RetireAfter + Busy drop to destroy hostGo and drain scene ProjectileHost
+            var projHost = playback ? playback.ProjectileHost() : null;
+            float retireDeadline = Time.time + 2.0f;
+            while ((hostGo != null || (projHost != null && projHost.Busy)) && Time.time < retireDeadline)
                 await Task.Yield();
             Require(hostGo == null, $"Cast host did not retire cleanly under {mode} (Busy stuck!)");
+            Require(projHost == null || !projHost.Busy, $"Scene ProjectileHost remained Busy after flight ended under {mode}!");
 
             float hpLoss = hpBefore - enemy.GetAttributeFloat("chp");
             int legacyCount = SkillPlayback.LegacyCoroutineLaunchCount;

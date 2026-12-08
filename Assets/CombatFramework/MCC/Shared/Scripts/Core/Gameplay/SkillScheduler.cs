@@ -100,6 +100,8 @@ namespace SoftKitty
         }
 
         private static ulong NextSeq() => unchecked(++nextSequence);
+        internal static ulong NextSequence() => NextSeq();
+        internal static void CountScheduledLaunch() => ScheduledLaunchCount++;
 
         private Scene boundScene;
 
@@ -183,8 +185,18 @@ namespace SoftKitty
                 task?.OnDisposed();
                 return;
             }
-            var scheduler = ForOwner(task.Owner);
             ScheduledLaunchCount++;
+            EnqueuePreCountedUpdateTask(task);
+        }
+
+        internal static void EnqueuePreCountedUpdateTask(ISkillScheduledTask task)
+        {
+            if (task == null || !IsOwnerAlive(task.Owner))
+            {
+                task?.OnDisposed();
+                return;
+            }
+            var scheduler = ForOwner(task.Owner);
             if (task.BusyHost) task.BusyHost.RetainScheduled();
             var slot = new ActiveSlot { task = task, disposed = false };
             if (scheduler.iteratingUpdate) scheduler.pendingUpdateAdds.Add(slot);
@@ -255,12 +267,13 @@ namespace SoftKitty
             if (slot == null || slot.disposed) return;
             slot.disposed = true;
             var task = slot.task;
+            var busyHost = task?.BusyHost;
             slot.task = null;
             try { task?.OnDisposed(); }
             catch (Exception e) { Debug.LogException(e); }
             finally
             {
-                if (task?.BusyHost) task.BusyHost.ReleaseScheduled();
+                if (busyHost) busyHost.ReleaseScheduled();
             }
         }
 

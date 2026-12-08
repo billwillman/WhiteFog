@@ -34,6 +34,7 @@
 
 ## 技能制作平台设计规则
 
+- 技能制作平台（含技能工作台编辑器、运行时框架及所有新增或修改的动作节点、投射物、多段结算、受击/被动、位移与表现生命周期）一律禁止使用或新增 Unity 协程（`StartCoroutine`）：运行时延迟与帧步进统一走 `SkillScheduler` + `CombatClock`（一次性延迟走 `SkillScheduler.ScheduleDelayCallback`，持续状态机实现 `ISkillScheduledTask` 接入 `SkillScheduler` 的 `Update` / `FixedUpdate` 通道；编辑器侧分帧逻辑走 `EditorApplication.update` 或 `EditorApplication.delayCall`），并在宿主销毁、`SetActive(false)`、切场景及试放重置时通过 `OnDisposed()` 立即清理对象、归还资源槽与 `Busy` 计数。既有 `LegacyCoroutine` 分支仅作过渡回退隔离保留，禁止在新功能中调用或继续追加协程，验收须满足 `SkillPlayback.LegacyCoroutineLaunchCount == 0`。
 - 技能表现资源改为按路径加载时，每个引用同时保存项目资源路径和该资产 `.meta` 中的 GUID。工作台保留 Prefab、AudioClip 等资产选择框；选择、替换和清空时一起更新两项。编辑器以 GUID 识别原资产，在 Project 窗口拖动、重命名文件或整个父目录后，自动修正并保存所有受影响配置（包括未打开的技能和子目录中的资产）。打包前校验；原 GUID 已失效时提示缺失，即使旧路径出现同名新资产也不得误绑。Player 使用修正后的路径，由对应对象的 `BaseResLoaderAsyncMono` 加载和归还。剑身和拖尾归逻辑投射物，施法和轨道特效归实际播放角色，命中特效归实际受击者。
 
 - 凡是让策划指定「对哪些角色播放表现」的字段，包括「闪亮对象」、轨道或挂点特效的「表现目标」，都要在该字段自己的下拉菜单提供「高级：按规则选目标」。选中后就地配置或引用已有选目标规则，设置候选范围、筛选条件、排序和人数。切回直接指定角色时保留规则配置。施放者、触发事件的来源和实际受击者仍各自使用原绑定。

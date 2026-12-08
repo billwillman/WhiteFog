@@ -197,8 +197,7 @@ namespace SoftKitty
             var scheduler = state.trackPassiveDerivedFlights ? SkillPlayback.On(state.ExecutionHost) : host;
             state = state.ForFlight();
             ulong attackerId = caster.RegisteredRuntimeId;
-            scheduler.Schedule(Fly(host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle, new ProjectileSource(caster.mData), caster.transform.rotation,
-                caster.gameObject.scene.GetPhysicsScene(), new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits, state.EffectiveExternalTargets, (hit, point, contact) =>
+            System.Action<Entity, Vector3, ProjectileContact> onImpact = (hit, point, contact) =>
             {
                 if (PassiveSkillRunner.HasActivePassives)
                     CombatPassiveEventBus.NotifyCombatContact(state, attackerId, hit, point, contact.Number);
@@ -206,7 +205,17 @@ namespace SoftKitty
                 early?.Invoke(hit, point, contact);
                 settle?.Invoke(hit, point, contact);
                 actions?.Invoke(hit, point, contact);
-            }));
+            };
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                LaunchScheduledFlight(scheduler, host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle,
+                    new ProjectileSource(caster.mData), caster.transform.rotation, caster.gameObject.scene.GetPhysicsScene(),
+                    new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits,
+                    state.EffectiveExternalTargets, onImpact);
+                return;
+            }
+            scheduler.Schedule(Fly(host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle, new ProjectileSource(caster.mData), caster.transform.rotation,
+                caster.gameObject.scene.GetPhysicsScene(), new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits, state.EffectiveExternalTargets, onImpact));
         }
 
         internal static System.Action<Entity, Vector3> ContactHandler(Action node, GraphObject skill, SkillPlayback host,
@@ -767,6 +776,729 @@ namespace SoftKitty
                 if (boltSlot) boltSlot.DisposeSlot();
                 if (trailSlot && projectileNode) trailSlot.DisposeSlot();
                 if (projectileNode) Object.Destroy(projectileNode);
+            }
+        }
+
+        // ===================================================================================
+        // Phase 2: Pooled Coroutine-Free Projectile State Machine (Legacy Fly kept 100% intact)
+        // ===================================================================================
+
+        private static void LaunchScheduledFlight(SkillPlayback busyHost, SkillPlayback flightHost, string graphAddress, string passiveAddress,
+            SkillProjectile shot, Pose muzzle, ProjectileSource source, Quaternion launchFacing, PhysicsScene physics,
+            SkillEntityHandle aim, SkillTargetRoster targets, HashSet<ulong> castHits, SkillExternalTargetScope externalTargets,
+            System.Action<Entity, Vector3, ProjectileContact> impact)
+        {
+            if (!busyHost || !busyHost.gameObject.activeInHierarchy || !flightHost || !flightHost.gameObject.activeInHierarchy)
+                return;
+            SkillScheduler.CountScheduledLaunch();
+            var task = ActiveProjectileTask.Rent();
+            task.Bind(busyHost, flightHost, graphAddress, passiveAddress, shot, muzzle, source, launchFacing, physics,
+                aim, targets, castHits, externalTargets, impact);
+            bool keepAlive;
+            try
+            {
+                keepAlive = task.StartInitial();
+            }
+            catch
+            {
+                task.OnDisposed();
+                throw;
+            }
+            if (!keepAlive)
+            {
+                task.OnDisposed();
+                return;
+            }
+            task.ResetEnqueueFrame();
+            SkillScheduler.EnqueuePreCountedUpdateTask(task);
+        }
+
+        private sealed class ActiveProjectileTask : ISkillScheduledTask
+        {
+            private enum Phase : byte
+            {
+                None = 0,
+                Orbiting = 1,
+                FlyingLeg = 2,
+                WaitingNestedRedirect = 3,
+                WaitingLegRedirect = 4,
+            }
+
+            private static readonly Stack<ActiveProjectileTask> Pool = new Stack<ActiveProjectileTask>(32);
+
+            [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+            private static void ClearPoolOnReload() => Pool.Clear();
+
+            public static ActiveProjectileTask Rent()
+            {
+                if (Pool.Count > 0)
+                {
+                    var item = Pool.Pop();
+                    item.inPool = false;
+                    item.disposed = false;
+                    return item;
+                }
+                return new ActiveProjectileTask();
+            }
+
+            public MonoBehaviour Owner => busyHost;
+            public SkillPlayback BusyHost => busyHost;
+            public int EnqueueFrame { get; private set; }
+            public bool IsTimedWait => false;
+            public double WakeTime => 0d;
+            public ulong WakeSequence { get; private set; }
+            public bool PreTick() => true;
+
+            private bool inPool;
+            private bool disposed;
+            private Phase phase;
+
+            private SkillPlayback busyHost;
+            private SkillPlayback flightHost;
+            private string graphAddress;
+            private string passiveAddress;
+            private SkillProjectile shot;
+            private Pose muzzle;
+            private ProjectileSource source;
+            private Quaternion launchFacing;
+            private PhysicsScene physics;
+            private SkillEntityHandle aim;
+            private SkillTargetRoster targets;
+            private HashSet<ulong> castHits;
+            private SkillExternalTargetScope externalTargets;
+            private System.Action<Entity, Vector3, ProjectileContact> impact;
+
+            private HashSet<ulong> visited = new HashSet<ulong>();
+            private bool sharedVisited;
+            private int cursor;
+            private ProjectileContact previousLeg;
+            private ProjectileContact pendingHitContext;
+            private ProjectileContact pendingNested;
+            private int hitNumber;
+            private Vector3 flightDirection;
+            private PierceContacts piercing;
+            private Quaternion orbitBasis;
+
+            private bool tracking;
+            private IProjectileTrajectory trajectory;
+            private bool fromLaunch;
+            private bool timed;
+            private bool straight;
+            private bool useCurveTangent;
+            private Quaternion dirRotation;
+            private float duration;
+            private float stopTime;
+            private bool canStartFromRest;
+            private bool pursue;
+
+            private Vector3 point;
+            private Quaternion facing;
+            private Vector3 end;
+            private Vector3 prevOrbitCenter;
+
+            private GameObject projectileNode;
+            private SkillOwnedPrefabSlot boltSlot;
+            private SkillOwnedPrefabSlot trailSlot;
+
+            private SkillProjectile.HitQuery legQuery;
+            private Vector3 legOrigin;
+            private float legReferenceDistance;
+            private float legProgress;
+            private float legElapsed;
+            private float legSpeed;
+            private bool legInstant;
+            private SkillEntityHandle legContact;
+            private Vector3 legContactPoint;
+
+            public void Bind(SkillPlayback busyHost, SkillPlayback flightHost, string graphAddress, string passiveAddress,
+                SkillProjectile shot, Pose muzzle, ProjectileSource source, Quaternion launchFacing, PhysicsScene physics,
+                SkillEntityHandle aim, SkillTargetRoster targets, HashSet<ulong> castHits, SkillExternalTargetScope externalTargets,
+                System.Action<Entity, Vector3, ProjectileContact> impact)
+            {
+                this.busyHost = busyHost;
+                this.flightHost = flightHost;
+                this.graphAddress = graphAddress;
+                this.passiveAddress = passiveAddress;
+                this.shot = shot;
+                this.muzzle = muzzle;
+                this.source = source;
+                this.launchFacing = launchFacing;
+                this.physics = physics;
+                this.aim = aim;
+                this.targets = targets;
+                this.castHits = castHits;
+                this.externalTargets = externalTargets;
+                this.impact = impact;
+                EnqueueFrame = CombatClock.FrameCount;
+                WakeSequence = SkillScheduler.NextSequence();
+                phase = Phase.None;
+            }
+
+            public void ResetEnqueueFrame() => EnqueueFrame = CombatClock.FrameCount;
+
+            private void RecordContact(EntityComponent actor, Vector3 at)
+            {
+                visited.Add(actor.mData.RuntimeId);
+                castHits?.Add(actor.mData.RuntimeId);
+                if (shot.impactBinding != null && shot.impactBinding.TryGetAddress(out string impactAddress))
+                {
+                    SkillWorldEffectPlayback.Spawn(
+                        flightHost.gameObject.scene,
+                        impactAddress,
+                        at,
+                        Quaternion.identity,
+                        Vector3.one * shot.impactScale,
+                        shot.impactDuration,
+                        CombatClock.Now());
+                }
+            }
+
+            private void OnPierceContact(EntityComponent actor, Vector3 at, int number)
+            {
+                RecordContact(actor, at);
+                sharedVisited = true;
+                impact?.Invoke(actor.mData, at, new ProjectileContact(0, visited, null, number) { RollNumber = number, Direction = flightDirection });
+            }
+
+            private Vector3 OrbitCenter(EntityComponent actor)
+            {
+                bool hasSocket = !string.IsNullOrEmpty(shot.launchBone) && shot.launchBone != "root";
+                var anchor = hasSocket
+                    ? OriginalSkillVisualAction.Anchor(actor, shot.launchBone)
+                    : OriginalSkillVisualAction.ActorRoot(actor.transform);
+                Quaternion centerBasis = shot.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket && hasSocket
+                    ? anchor.rotation
+                    : launchFacing;
+                return anchor.position + centerBasis * shot.EffectiveLocalLaunchOffset;
+            }
+
+            private float OrbitAngle(float timeSeconds)
+            {
+                double raw = ((double)shot.orbitStartAngle + (double)shot.orbitAngularSpeed * timeSeconds) % 360.0;
+                if (raw < 0.0) raw += 360.0;
+                return (float)raw;
+            }
+
+            private void EvaluateOrbit(Vector3 center, float angleDeg, out Vector3 orbitPos, out Quaternion orbitFacing)
+            {
+                Quaternion radial = orbitBasis * Quaternion.Euler(0f, angleDeg, 0f);
+                orbitPos = center + radial * (Vector3.forward * shot.orbitRadius);
+                Quaternion tangent = radial * Quaternion.Euler(0f, shot.orbitAngularSpeed < 0f ? -90f : 90f, 0f);
+                orbitFacing = shot.visualRotation == Vector3.zero ? tangent : tangent * Quaternion.Euler(shot.visualRotation);
+            }
+
+            private Vector3? PathUp() => shot.IsDirectional
+                ? (Vector3?)(dirRotation * Vector3.up)
+                : (shot.inheritSocketRoll ? (Vector3?)(muzzle.rotation * Vector3.up) : null);
+
+            private ProjectilePathContext MakeContext(Vector3 a, Vector3 b) =>
+                new ProjectilePathContext(a, b, shot.IsDirectional ? dirRotation : launchFacing, shot.trajectoryRoll, PathUp());
+
+            private Quaternion ComputeFacing(Vector3 currentPos, Vector3 nextOrTargetPos, bool useStepTangent)
+            {
+                Quaternion baseFacing;
+                if (shot.IsDirectional && straight)
+                {
+                    baseFacing = dirRotation;
+                }
+                else
+                {
+                    Vector3 dir = useStepTangent ? (nextOrTargetPos - currentPos) : (end - currentPos);
+                    if (dir.sqrMagnitude <= .000001f)
+                    {
+                        baseFacing = shot.IsDirectional ? dirRotation : launchFacing;
+                    }
+                    else if (!shot.IsDirectional && !shot.inheritSocketRoll && !shot.syncVisualWithTrajectoryRoll)
+                    {
+                        baseFacing = Quaternion.LookRotation(dir);
+                    }
+                    else
+                    {
+                        Vector3 dirNorm = dir.normalized;
+                        Quaternion fallbackFacing = shot.IsDirectional ? dirRotation : launchFacing;
+                        Vector3 refUp = shot.IsDirectional
+                            ? (dirRotation * Vector3.up)
+                            : (shot.inheritSocketRoll
+                                ? (muzzle.rotation * Vector3.up)
+                                : (Mathf.Abs(dirNorm.y) < .999f ? Vector3.up : fallbackFacing * Vector3.forward));
+                        Vector3 projectedUp = Vector3.ProjectOnPlane(refUp, dirNorm);
+                        if (projectedUp.sqrMagnitude < .000001f)
+                            projectedUp = Vector3.ProjectOnPlane(Mathf.Abs(dirNorm.y) < .999f ? Vector3.up : fallbackFacing * Vector3.forward, dirNorm);
+                        if (projectedUp.sqrMagnitude < .000001f)
+                            projectedUp = Vector3.Cross(dirNorm, Vector3.right).sqrMagnitude > .000001f ? Vector3.Cross(dirNorm, Vector3.right) : Vector3.up;
+                        baseFacing = Quaternion.LookRotation(dirNorm, projectedUp.normalized);
+                        if (shot.syncVisualWithTrajectoryRoll && Mathf.Abs(shot.trajectoryRoll) > .0001f)
+                            baseFacing = baseFacing * Quaternion.AngleAxis(-shot.trajectoryRoll, Vector3.forward);
+                    }
+                }
+                return shot.visualRotation == Vector3.zero ? baseFacing : baseFacing * Quaternion.Euler(shot.visualRotation);
+            }
+
+            private Quaternion InitialLegFacing(Vector3 fromPos, Vector3 toPos)
+            {
+                if (shot.IsDirectional && straight)
+                    return ComputeFacing(fromPos, toPos, false);
+                Vector3 lookTarget = toPos;
+                bool tangent = false;
+                if (!straight && useCurveTangent && (toPos - fromPos).sqrMagnitude > .000001f)
+                {
+                    lookTarget = trajectory.EvaluatePosition(MakeContext(fromPos, toPos), 0.02f);
+                    tangent = true;
+                }
+                return ComputeFacing(fromPos, lookTarget, tangent);
+            }
+
+            private EntityComponent ScanOrbit(Vector3 a, Vector3 b, Quaternion boxFacing, float start, float finish, out Vector3 stop)
+            {
+                flightDirection = b != a ? (b - a).normalized : boxFacing * Vector3.forward;
+                return piercing == null ? shot.Contact(legQuery, a, b, boxFacing, start, finish, out stop)
+                    : piercing.Scan(legQuery, a, b, boxFacing, start, finish, out stop);
+            }
+
+            private EntityComponent ScanLeg(Vector3 a, Vector3 b, float start, float finish, out Vector3 stop)
+            {
+                flightDirection = b != a ? b - a : facing * Vector3.forward;
+                return piercing == null ? shot.Contact(legQuery, a, b, facing, start, finish, out stop)
+                    : piercing.Scan(legQuery, a, b, facing, start, finish, out stop);
+            }
+
+            private bool CanContinueFlyingLeg()
+                => legContact.Id == 0 && !legInstant && legProgress < 1f && legElapsed < stopTime && (timed || legSpeed > 0f || canStartFromRest);
+
+            public bool StartInitial()
+            {
+                if (!shot.IsDirectional && !aim.Actor) return false;
+                cursor = 0;
+                while (targets != null && cursor < targets.Count && targets.IdAt(cursor) != aim.Id) cursor++;
+                previousLeg = null;
+                pendingHitContext = null;
+                pendingNested = null;
+                hitNumber = 0;
+                flightDirection = launchFacing * Vector3.forward;
+                piercing = shot.pierce ? new PierceContacts(shot, OnPierceContact) : null;
+
+                Vector3 basisForward = Vector3.ProjectOnPlane(launchFacing * Vector3.forward, Vector3.up);
+                if (basisForward.sqrMagnitude < .000001f) basisForward = Vector3.forward;
+                orbitBasis = Quaternion.LookRotation(basisForward.normalized, Vector3.up);
+                if (shot.orbitPlaneAngles != Vector3.zero)
+                    orbitBasis = orbitBasis * Quaternion.Euler(shot.orbitPlaneAngles);
+
+                tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
+                trajectory = shot.CreateTrajectory();
+                fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
+                timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
+                straight = shot.IsStraight;
+                useCurveTangent = fromLaunch || (!straight && shot.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent);
+                Quaternion dirBasis = shot.launchDirection == SkillProjectile.LaunchDirection.MuzzleForward ? muzzle.rotation : launchFacing;
+                dirRotation = shot.launchAngles == Vector3.zero ? dirBasis : dirBasis * Quaternion.Euler(shot.launchAngles);
+
+                end = default;
+                prevOrbitCenter = default;
+
+                if (shot.IsOrbit)
+                {
+                    if (!(shot.orbitRadius > 0f) || float.IsInfinity(shot.orbitRadius) ||
+                        float.IsNaN(shot.orbitAngularSpeed) || float.IsInfinity(shot.orbitAngularSpeed) ||
+                        float.IsNaN(shot.orbitStartAngle) || float.IsInfinity(shot.orbitStartAngle) ||
+                        !(shot.flightSeconds > 0f) || float.IsInfinity(shot.flightSeconds))
+                        return false;
+                    var initialCaster = GameManager.FindEntityInstance(source.Caster);
+                    if (!SkillProjectile.IsLive(initialCaster)) return false;
+                    prevOrbitCenter = OrbitCenter(initialCaster);
+                    EvaluateOrbit(prevOrbitCenter, OrbitAngle(0f), out point, out facing);
+                    flightDirection = facing * Vector3.forward;
+                }
+                else
+                {
+                    Quaternion offsetBasis = shot.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket && !string.IsNullOrEmpty(shot.launchBone)
+                        ? muzzle.rotation
+                        : launchFacing;
+                    point = muzzle.position + offsetBasis * shot.EffectiveLocalLaunchOffset;
+                    Vector3 forward = dirRotation * Vector3.forward;
+                    if (shot.IsDirectional && shot.maxDistance <= 0f) return false;
+                    end = shot.IsDirectional ? point + forward * shot.maxDistance : TargetPoint(shot, aim.Actor);
+                    facing = InitialLegFacing(point, end);
+                }
+
+                projectileNode = new GameObject("投射物", typeof(BaseResLoaderAsyncMono));
+                projectileNode.transform.SetParent(flightHost.transform, false);
+                HitReactionGraphReference.Retain(projectileNode, graphAddress);
+                PassiveGraphReference.Retain(projectileNode, passiveAddress);
+                projectileNode.transform.SetPositionAndRotation(point, facing);
+                SkillPlayback.TrackTemporaryObject(projectileNode);
+                var projectileLoader = projectileNode.GetComponent<BaseResLoaderAsyncMono>();
+                Vector3 visualScale = Vector3.one * shot.EffectiveProjectileScale;
+                if (shot.prefabBinding != null && shot.prefabBinding.TryGetAddress(out string boltAddress))
+                {
+                    boltSlot = SkillOwnedPrefabSlot.Create(
+                        projectileLoader,
+                        projectileNode.transform,
+                        "剑身",
+                        boltAddress,
+                        CombatClock.Now(),
+                        timed: false,
+                        applyCatchUp: true,
+                        movingWorldTrail: false,
+                        scale: visualScale,
+                        resetRootPose: true);
+                }
+                if (shot.trailBinding != null && shot.trailBinding.TryGetAddress(out string trailAddress))
+                {
+                    trailSlot = SkillOwnedPrefabSlot.Create(
+                        projectileLoader,
+                        projectileNode.transform,
+                        "拖尾",
+                        trailAddress,
+                        CombatClock.Now(),
+                        timed: false,
+                        applyCatchUp: true,
+                        movingWorldTrail: true,
+                        scale: visualScale,
+                        resetRootPose: true);
+                }
+
+                duration = Mathf.Max(.001f, shot.flightSeconds);
+                stopTime = fromLaunch && shot.acceleration < 0f ? -shot.speed / (2f * shot.acceleration) : float.PositiveInfinity;
+                canStartFromRest = fromLaunch && shot.speed == 0f && shot.acceleration > 0f;
+                pursue = !fromLaunch && !timed && straight;
+
+                if (shot.IsOrbit)
+                {
+                    legQuery = new SkillProjectile.HitQuery(shot, source, aim, physics,
+                        piercing == null ? visited : null, accepts: piercing?.Accepts, externalTargets: externalTargets);
+                    legElapsed = 0f;
+                    legContact = new SkillEntityHandle(ScanOrbit(point, point, facing, 0f, 0f, out legContactPoint));
+                    if (legContact.Id == 0 && legElapsed < duration)
+                    {
+                        phase = Phase.Orbiting;
+                        return true;
+                    }
+                    CompleteOrbit();
+                    FinishNormally();
+                    return false;
+                }
+
+                return BeginLeg();
+            }
+
+            public bool Step()
+            {
+                if (!flightHost || !flightHost.gameObject.activeInHierarchy) return false;
+                switch (phase)
+                {
+                    case Phase.Orbiting:
+                        return StepOrbit();
+                    case Phase.FlyingLeg:
+                        return StepFlyingLeg();
+                    case Phase.WaitingNestedRedirect:
+                        if (pendingNested != null && pendingNested.Waiting)
+                        {
+                            WakeSequence = SkillScheduler.NextSequence();
+                            return true;
+                        }
+                        return AfterNestedRedirectReady();
+                    case Phase.WaitingLegRedirect:
+                        if (previousLeg != null && previousLeg.Waiting)
+                        {
+                            WakeSequence = SkillScheduler.NextSequence();
+                            return true;
+                        }
+                        return AfterLegRedirectReady();
+                    default:
+                        return false;
+                }
+            }
+
+            private bool StepOrbit()
+            {
+                var liveCaster = GameManager.FindEntityInstance(source.Caster);
+                if (!SkillProjectile.IsLive(liveCaster))
+                {
+                    CompleteOrbit();
+                    FinishNormally();
+                    return false;
+                }
+                float frameDt = Mathf.Min(UnitHitLagDriver.EffectiveDeltaTime(source.CasterId), duration - legElapsed);
+                Vector3 currentCenter = OrbitCenter(liveCaster);
+                if (frameDt <= 0f)
+                {
+                    prevOrbitCenter = currentCenter;
+                    EvaluateOrbit(currentCenter, OrbitAngle(legElapsed), out point, out facing);
+                    if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                }
+                else
+                {
+                    float angleSpan = Mathf.Abs(shot.orbitAngularSpeed) * frameDt;
+                    int steps = Mathf.Clamp(Mathf.CeilToInt(angleSpan / 10f), 1, 512);
+                    for (int s = 1; s <= steps && legContact.Id == 0 && SkillProjectile.IsLive(GameManager.FindEntityInstance(source.Caster)); s++)
+                    {
+                        float u = (float)s / steps;
+                        float stepStart = legElapsed + frameDt * ((float)(s - 1) / steps);
+                        float stepEnd = legElapsed + frameDt * u;
+                        Vector3 subCenter = Vector3.Lerp(prevOrbitCenter, currentCenter, u);
+                        EvaluateOrbit(subCenter, OrbitAngle(stepEnd), out var nextPos, out var nextFacing);
+                        legContact = new SkillEntityHandle(ScanOrbit(point, nextPos, nextFacing, stepStart, stepEnd, out legContactPoint));
+                        point = legContact.Id != 0 ? legContactPoint : nextPos;
+                        facing = nextFacing;
+                    }
+                    legElapsed += frameDt;
+                    prevOrbitCenter = currentCenter;
+                    if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                }
+
+                if (legContact.Id == 0 && legElapsed < duration)
+                {
+                    WakeSequence = SkillScheduler.NextSequence();
+                    return true;
+                }
+                CompleteOrbit();
+                FinishNormally();
+                return false;
+            }
+
+            private void CompleteOrbit()
+            {
+                if (legContact.Id != 0 && piercing == null && legContact.Actor)
+                {
+                    point = legContactPoint;
+                    if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                    RecordContact(legContact.Actor, point);
+                    sharedVisited = true;
+                    var hitContext = new ProjectileContact(0, visited, null, 1) { RollNumber = 1, Direction = flightDirection };
+                    impact?.Invoke(legContact.Value, point, hitContext);
+                }
+            }
+
+            private bool BeginLeg()
+            {
+                legQuery = new SkillProjectile.HitQuery(shot, source, aim, physics,
+                    piercing == null ? visited : null, accepts: piercing?.Accepts, externalTargets: externalTargets);
+                legOrigin = point;
+                legReferenceDistance = Vector3.Distance(legOrigin, end);
+                legProgress = 0f;
+                legElapsed = 0f;
+                legSpeed = shot.speed;
+                legInstant = !timed && !fromLaunch && legSpeed <= 0f;
+                legContact = new SkillEntityHandle(ScanLeg(point, legInstant ? end : point, 0f, 0f, out legContactPoint));
+                if (CanContinueFlyingLeg())
+                {
+                    phase = Phase.FlyingLeg;
+                    WakeSequence = SkillScheduler.NextSequence();
+                    return true;
+                }
+                return BeginPostLegContact();
+            }
+
+            private bool StepFlyingLeg()
+            {
+                bool aimIsLive = legQuery.AimIsLive;
+                if (legQuery.designated && !aimIsLive) return BeginPostLegContact();
+                if (tracking && aimIsLive) end = TargetPoint(shot, aim.Actor);
+                float remaining = CombatClock.DeltaTime;
+                if (tracking) remaining = Mathf.Min(remaining, Mathf.Max(0f, shot.trackingTimeout - legElapsed));
+                var context = MakeContext(legOrigin, end);
+                if (fromLaunch)
+                {
+                    legReferenceDistance = Vector3.Distance(legOrigin, end);
+                    remaining = Mathf.Min(remaining, stopTime - legElapsed);
+                }
+                while (remaining > 0f && legProgress < 1f && legContact.Id == 0 && (timed || legSpeed > 0f || canStartFromRest))
+                {
+                    float sampleEnd = straight ? 1f : shot.NextSampleProgress(legProgress);
+                    float dt = straight ? remaining : Mathf.Min(remaining, 1f / 120f);
+                    float nextProgress;
+                    if (fromLaunch)
+                        nextProgress = SampleFromLaunch(shot, legElapsed, legReferenceDistance, ref dt);
+                    else if (timed)
+                    {
+                        float toSample = duration * (sampleEnd - legProgress);
+                        nextProgress = dt >= toSample ? sampleEnd : legProgress + dt / duration;
+                        dt = Mathf.Min(dt, toSample);
+                    }
+                    else
+                    {
+                        float distance = pursue ? Vector3.Distance(point, end) : legReferenceDistance * (sampleEnd - legProgress);
+                        if (shot.acceleration < 0f) dt = Mathf.Min(dt, legSpeed / -shot.acceleration);
+                        float step = dt * (legSpeed + .5f * shot.acceleration * dt);
+                        if (step >= distance)
+                        {
+                            dt = distance <= 0f ? 0f : 2f * distance / (legSpeed + Mathf.Sqrt(Mathf.Max(0f, legSpeed * legSpeed + 2f * shot.acceleration * distance)));
+                            nextProgress = sampleEnd;
+                        }
+                        else nextProgress = pursue ? step / distance : legProgress + step / legReferenceDistance;
+                    }
+                    if (nextProgress >= .999999f) nextProgress = 1f;
+                    var segment = pursue ? MakeContext(point, end) : context;
+                    var next = trajectory.EvaluatePosition(segment, nextProgress);
+                    Vector3 lookTarget = useCurveTangent ? next : end;
+                    if ((shot.IsDirectional && straight) || (lookTarget - point).sqrMagnitude > .000001f)
+                        facing = ComputeFacing(point, lookTarget, useCurveTangent);
+                    legContact = new SkillEntityHandle(ScanLeg(point, next, legElapsed, legElapsed + dt, out legContactPoint));
+                    point = legContact.Id != 0 ? legContactPoint : next;
+                    legElapsed += dt;
+                    remaining -= dt;
+                    legProgress = pursue && nextProgress < 1f ? 0f : nextProgress;
+                    legSpeed = Mathf.Max(0f, legSpeed + shot.acceleration * dt);
+                }
+                if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                if (tracking && legElapsed >= shot.trackingTimeout - .000001f) return BeginPostLegContact();
+                if (CanContinueFlyingLeg())
+                {
+                    WakeSequence = SkillScheduler.NextSequence();
+                    return true;
+                }
+                return BeginPostLegContact();
+            }
+
+            private bool BeginPostLegContact()
+            {
+                if (legContact.Id == 0 || piercing != null || !legContact.Actor)
+                {
+                    FinishNormally();
+                    return false;
+                }
+                point = legContactPoint;
+                if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                RecordContact(legContact.Actor, point);
+                hitNumber++;
+                ulong nextTarget = targets != null && ++cursor < targets.Count ? targets.IdAt(cursor) : 0;
+                sharedVisited = true;
+                pendingHitContext = new ProjectileContact(nextTarget, visited, targets, hitNumber) { Direction = flightDirection };
+                var completedLeg = aim.Matches(legContact.Actor) ? previousLeg : null;
+                pendingHitContext.ArrivedVia = completedLeg?.RedirectNode;
+                pendingHitContext.ArrivedViaTrigger = completedLeg?.RedirectTrigger;
+                var arrival = completedLeg?.OnNextHit;
+                pendingNested = arrival == null ? null : new ProjectileContact(nextTarget, visited, targets, hitNumber) { Direction = flightDirection };
+                var recipient = legContact;
+                impact?.Invoke(recipient.Value, point, pendingHitContext);
+                if (shot.IsDirectional)
+                {
+                    FinishNormally();
+                    return false;
+                }
+                if (recipient.Value != null) arrival?.Invoke(recipient.Value, point, pendingNested);
+                if (pendingNested != null && pendingNested.Waiting)
+                {
+                    phase = Phase.WaitingNestedRedirect;
+                    WakeSequence = SkillScheduler.NextSequence();
+                    return true;
+                }
+                return AfterNestedRedirectReady();
+            }
+
+            private bool AfterNestedRedirectReady()
+            {
+                previousLeg = pendingNested != null && pendingNested.TakeTarget() ? pendingNested : pendingHitContext;
+                pendingNested = null;
+                pendingHitContext = null;
+                if (previousLeg != null && previousLeg.Waiting)
+                {
+                    phase = Phase.WaitingLegRedirect;
+                    WakeSequence = SkillScheduler.NextSequence();
+                    return true;
+                }
+                return AfterLegRedirectReady();
+            }
+
+            private bool AfterLegRedirectReady()
+            {
+                aim = new SkillEntityHandle(previousLeg != null ? previousLeg.TakeTarget() : null);
+                if (!aim.Actor)
+                {
+                    FinishNormally();
+                    return false;
+                }
+                cursor = 0;
+                while (targets != null && cursor < targets.Count && targets.IdAt(cursor) != aim.Id) cursor++;
+                end = TargetPoint(shot, aim.Actor);
+                if ((end - point).sqrMagnitude > .000001f) facing = InitialLegFacing(point, end);
+                return BeginLeg();
+            }
+
+            private void FinishNormally()
+            {
+                if (boltSlot)
+                {
+                    boltSlot.DisposeSlot();
+                    boltSlot = null;
+                }
+                if (trailSlot && trailSlot.Instance && shot.trailSeconds > 0f && projectileNode)
+                {
+                    projectileNode.transform.position = point;
+                    foreach (var particles in trailSlot.Instance.GetComponentsInChildren<ParticleSystem>(true))
+                        particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                    Object.Destroy(projectileNode, shot.trailSeconds);
+                    projectileNode = null;
+                    trailSlot = null;
+                }
+                else if (trailSlot)
+                {
+                    trailSlot.DisposeSlot();
+                    trailSlot = null;
+                }
+            }
+
+            public void OnDisposed()
+            {
+                if (disposed) return;
+                disposed = true;
+
+                if (boltSlot)
+                {
+                    boltSlot.DisposeSlot();
+                    boltSlot = null;
+                }
+                if (trailSlot && projectileNode)
+                {
+                    trailSlot.DisposeSlot();
+                    trailSlot = null;
+                }
+                else
+                {
+                    trailSlot = null;
+                }
+                if (projectileNode)
+                {
+                    Object.Destroy(projectileNode);
+                    projectileNode = null;
+                }
+
+                busyHost = null;
+                flightHost = null;
+                graphAddress = null;
+                passiveAddress = null;
+                shot = null;
+                muzzle = default;
+                source = default;
+                aim = default;
+                targets = null;
+                castHits = null;
+                externalTargets = default;
+                impact = null;
+                piercing = null;
+                trajectory = null;
+                previousLeg = null;
+                pendingHitContext = null;
+                pendingNested = null;
+                legQuery = default;
+                legContact = default;
+                phase = Phase.None;
+
+                if (sharedVisited)
+                {
+                    visited = new HashSet<ulong>();
+                    sharedVisited = false;
+                }
+                else
+                {
+                    visited.Clear();
+                }
+
+                if (!inPool && Pool.Count < 128)
+                {
+                    inPool = true;
+                    Pool.Push(this);
+                }
             }
         }
     }

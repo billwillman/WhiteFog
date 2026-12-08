@@ -134,3 +134,16 @@ public enum SkillScheduleMode
 - `HitReactionRegression`（637 assertions，`leakedRefCounts=0`）
 - `AllSkillsAsyncRegression`（101/101 招全量异步试放，`leakedRefCounts=0, pendingAsync=0, loaderMaps=0`）
 - `H5SkillParity.cjs`（65 个技能导出包与图标对拍）
+
+---
+
+## 7. 第二步（二期投射物隔离与全系统 100% 零协程收口）验证记录
+
+二期在**完整保留原 `ProjectileAction.Fly` 协程**不动的前提下，完成了池化状态机 `ActiveProjectileTask` 双后端分流，并将「技能制作平台一律禁用 `StartCoroutine`、统一走 `SkillScheduler` + `CombatClock`」硬性规则写入 [AGENTS.md](../AGENTS.md)：
+
+1. **池化多阶段投射物状态机 `ActiveProjectileTask`**：完整覆盖 `Orbiting`（公转子步进与顿帧感知）、`FlyingLeg`（直线/曲线/路点/追踪 120Hz 扫掠）、`WaitingNestedRedirect` 与 `WaitingLegRedirect`（延迟弹射续飞决策等待），并在回池前隔离已共享给下游命中分支 `ProjectileContact` 的 `visited` 集合，以及在 `SkillScheduler.DisposeSlot` 调用 `OnDisposed()` 前预先捕获 `BusyHost` 确保派生技能占用计数精确归零。
+2. **全技能系统 100% 零协程对拍达成**：
+   - 《隐风刺》同种子对拍：`legacy=(loss=18.00, legacy=14, sched=0, marks=4)` vs `sched=(loss=18.00, legacy=0, sched=14, marks=4)`；
+   - 《万佛朝宗》同种子对拍：`legacy=(loss=114.50, legacy=33, sched=0, marks=3)` vs `sched=(loss=114.50, legacy=0, sched=33, marks=3)`；
+   - 新后端下 `SkillPlayback.LegacyCoroutineLaunchCount == 0` 且场景 `ProjectileHost().Busy` 正常归零。
+3. **全仓 18 项回归门禁二次全量复跑通过**：上述全部 18 项套件（含 140 项公转飞剑、273 项被动派生、637 项受击顿帧击退、101/101 招全量异步试放 `leakedRefCounts=0`、独立 Windows Player `Regression.exe` 与 65 个 H5 技能包）100% PASS。
