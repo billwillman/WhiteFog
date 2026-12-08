@@ -118,6 +118,47 @@ public static class LocalBattleSkillExport
             Export(AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid)));
     }
 
+    public static void ExportMissingFromCommandLine()
+    {
+        HashSet<int> filter = null;
+        foreach (var arg in Environment.GetCommandLineArgs())
+        {
+            if (arg.StartsWith("-exportIds=", StringComparison.OrdinalIgnoreCase))
+            {
+                filter = new HashSet<int>();
+                foreach (var part in arg.Substring("-exportIds=".Length).Split(',', ';'))
+                    if (int.TryParse(part.Trim(), out int id) && id > 0) filter.Add(id);
+            }
+        }
+        var outDir = !string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput)
+            ? Path.Combine(Path.GetDirectoryName(Application.dataPath), GameSkillPaths.Current.battleOutput, "skills")
+            : null;
+        int ok = 0, fail = 0;
+        var exported = new List<OriginalSkillGraph>();
+        foreach (var guid in GameSkillPaths.FindSkills("t:OriginalSkillGraph"))
+        {
+            var graph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(AssetDatabase.GUIDToAssetPath(guid));
+            if (!graph || graph.sourceId <= 0) continue;
+            if (filter != null && !filter.Contains(graph.sourceId)) continue;
+            if (filter == null && outDir != null && File.Exists(Path.Combine(outDir, graph.sourceId + ".js"))) continue;
+            try
+            {
+                Export(graph);
+                exported.Add(graph);
+                ok++;
+                Debug.Log($"[ExportMissing] OK {graph.sourceId} {graph.name}");
+            }
+            catch (Exception ex)
+            {
+                fail++;
+                Debug.LogWarning($"[ExportMissing] SKIP {graph.sourceId} {graph.name}: {ex.Message}");
+            }
+        }
+        if (exported.Count > 0)
+            LocalBattleEffectExport.Export(exported);
+        Debug.Log($"[ExportMissing] DONE ok={ok} fail={fail}");
+    }
+
     private static string Key(UnityEngine.Object o) => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(o));
     private static Port[] Ports(List<PortSetting> ports, HashSet<string> skipped) => ports.Select(p => new Port {
         type = p.Type, links = p.uid.Select(link => link.Split('#')[0]).Where(id => !skipped.Contains(id)).ToArray()
