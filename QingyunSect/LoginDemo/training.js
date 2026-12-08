@@ -365,6 +365,16 @@ const trainingRules=(()=>{
     return rank===0?1:rank===1&&s.claimed.includes('innerEntered')?2:0;
   }
   const lessonTarget=s=>s.ally&&s.ally!=='adept'?s.ally:s.recruit;
+  const bondTiers=[
+    {at:0,name:'点头之交',unlock:'可每日雅叙闲谈'},
+    {at:30,name:'同门道友',unlock:'开启每日赠礼'},
+    {at:80,name:'相知同修',unlock:'同行出战时天赋效果 +10%，可论道升至三星'},
+    {at:150,name:'莫逆之交',unlock:'赠专属信物：拜访帖 ×1、星纹石 ×3、修为 +100'},
+    {at:250,name:'生死之交',unlock:'双人合击（待开放）'},
+    {at:400,name:'至交',unlock:'每日赠修为 +40'}
+  ];
+  const bondLikes={blade:'iron',ward:'iron',healer:'marrow',rabbit:'pages',rune:'sand',seer:'starstone',bell:'pages',lantern:'sand',adept:'marrow'};
+  const bondGifts={iron:3,sand:1,marrow:1,starstone:1,pages:1};
   const lessonCost=s=>partnerLessonCost(s,lessonTarget(s));
   const mirrorStrength=s=>mirrorCut+(s.mirrorRank?4:0);
   const rewardItems=reward=>Object.entries(reward).map(([key,amount])=>({key,name:rewardName(key),amount}));
@@ -505,6 +515,7 @@ const trainingRules=(()=>{
     requireState(!['thunderGlen','lampSupply','gatePatrol'].includes(id)&&Object.hasOwn(activities,id)&&record?.earnedDay!=null,'没有可交差的活动奖励');
     const reward=id==='marrowEscort'?escortReward(escortLevel(s)):activities[id].reward;
     grantReward(s,reward);
+    bondFromBattle(s);
     if(id==='marrowEscort'){
       s.escortLevel=escortLevel(s)+1;
       addDailyMerit(s,'escort',now);
@@ -537,6 +548,40 @@ const trainingRules=(()=>{
     const updatedAt=count(record.updatedAt)&&record.updatedAt<=now?record.updatedAt:now;
     return Math.min(12,count(record.banked)+Math.floor((now-updatedAt)/45000));
   }
+  const legacyBond=[30,55,80];
+  function bondRecord(s,id){
+    s.partnerBond??={};
+    const day=activityDay(Date.now());
+    const raw=s.partnerBond[id];
+    const record=raw&&typeof raw==='object'?raw:{bond:ownsPartner(s,id)?legacyBond[partnerRank(s,id)]:0};
+    record.bond=Math.min(bondTiers.at(-1).at,count(record.bond));
+    if(record.day!==day){record.day=day;record.chat=0;record.gifts=0;record.battle=0;record.replay=0;record.tribute=0;}
+    s.partnerBond[id]=record;
+    return record;
+  }
+  function addBond(s,id,amount){
+    if(!id||!Object.hasOwn(companions,id)||!ownsPartner(s,id))return 0;
+    const record=bondRecord(s,id),before=record.bond;
+    record.bond=Math.min(bondTiers.at(-1).at,before+amount);
+    return record.bond-before;
+  }
+  const bondTierIndex=bond=>bondTiers.findLastIndex(tier=>bond>=tier.at);
+  function bondInfo(s,id){
+    const record=bondRecord(s,id),index=bondTierIndex(record.bond),tier=bondTiers[index],next=bondTiers[index+1];
+    return {bond:record.bond,tier:index+1,name:tier.name,unlock:tier.unlock,next,
+      progress:next?record.bond/next.at:1,like:bondLikes[id],
+      chatLeft:1-record.chat,giftsLeft:3-record.gifts,battleLeft:Math.max(0,20-record.battle),
+      keepsakeReady:index>=3&&!record.keepsake,tributeReady:index>=5&&!record.tribute};
+  }
+  function bondFromBattle(s){
+    const id=s.ally;
+    if(!id||!ownsPartner(s,id))return 0;
+    const record=bondRecord(s,id),gain=Math.min(2,20-record.battle);
+    if(gain<=0)return 0;
+    record.battle+=gain;
+    return addBond(s,id,gain);
+  }
+  const allyBondBonus=s=>s.ally&&ownsPartner(s,s.ally)&&bondTierIndex(bondRecord(s,s.ally).bond)>=2?.1:0;
   function sanitizePartners(s){
     const partners={};
     for(const id of Object.keys(s.partners??{})){
@@ -547,6 +592,9 @@ const trainingRules=(()=>{
     if(!partners[s.recruit])s.recruit=Object.keys(partners)[0]??'';
     if(s.ally&&!ownsPartner(s,s.ally))s.ally='';
     s.allyRank=partners[s.ally]?.rank??partners[s.recruit]?.rank??0;
+    const bonds={};
+    for(const id of Object.keys(companions))if(ownsPartner(s,id)){s.partnerBond??={};bonds[id]=bondRecord(s,id);}
+    s.partnerBond=bonds;
   }
   function sanitize(s,now){
     sanitizePartners(s);
@@ -775,9 +823,11 @@ const trainingRules=(()=>{
         return;
       case 'settleLampSupply':
         sanitizeDuties(s,now);
+        bondFromBattle(s);
         return settleLampSupply(s,pick,now);
       case 'settleGateTrial':
         sanitize(s,now);
+        bondFromBattle(s);
         return settleGateTrial(s,pick,now);
       case 'claimMeritChest':{
         sanitizeDuties(s,now);
@@ -876,7 +926,7 @@ const trainingRules=(()=>{
         const record=s.roam[region.id]={tasks:progress.done,rewarded:progress.rewarded,
           milestones:progress.milestonesClaimed,recruited:progress.recruited,affinityDone:true};
         if(!ownsPartner(s,pick)){
-          s.partners[pick]={rank:0};
+          s.partners[pick]={rank:0};(s.partnerBond??={})[pick]={bond:0};
           record.recruited=pick;
           s.recruit||=pick;
           s.ally=pick;s.allyRank=0;
@@ -884,9 +934,45 @@ const trainingRules=(()=>{
           grantReward(s,gift);
           s.workshopReceipt='【'+region.affinity.name+'】结缘功成 · 免费结识'+npc.name+'并赠 '+rewardText(gift)+'！';
         }else{
-          s.workshopReceipt='重温【'+region.affinity.name+'】 · 与'+npc.name+'意气相投！';
+          const record=bondRecord(s,pick);
+          const gain=record.replay?0:addBond(s,pick,10);
+          record.replay=1;
+          s.workshopReceipt='重温【'+region.affinity.name+'】 · 与'+npc.name+'意气相投！'+(gain?' 情谊 +'+gain:'（今日情谊已得）');
         }
         return s.workshopReceipt;
+      }
+      case 'chatPartner':{
+        requireState(ownsPartner(s,pick),'请先结识该同门');
+        const record=bondRecord(s,pick);
+        requireState(!record.chat,'今日已与这位同门雅叙过了');
+        record.chat=1;
+        const gain=addBond(s,pick,5);
+        return s.workshopReceipt='雅叙闲谈 · 情谊 +'+gain;
+      }
+      case 'giftPartner':{
+        requireState(ownsPartner(s,pick?.id),'请先结识该同门');
+        const info=bondInfo(s,pick.id),record=bondRecord(s,pick.id);
+        requireState(info.tier>=2,'情谊达「同门道友」后可赠礼');
+        requireState(record.gifts<3,'今日赠礼已满 3 次');
+        requireState(Object.hasOwn(bondGifts,pick.item),'无效的礼物');
+        pay(s,pick.item,bondGifts[pick.item]);
+        record.gifts++;
+        const liked=bondLikes[pick.id]===pick.item;
+        const gain=addBond(s,pick.id,liked?10:4);
+        return s.workshopReceipt=(liked?'正合心意！':'收下了礼物。')+'情谊 +'+gain;
+      }
+      case 'claimBondKeepsake':{
+        const info=bondInfo(s,pick);
+        requireState(info.keepsakeReady,'情谊达「莫逆之交」后可领专属信物');
+        const reward={tickets:1,starstone:3,cultivation:100};
+        grantReward(s,reward);bondRecord(s,pick).keepsake=1;
+        return s.workshopReceipt='专属信物 · '+rewardText(reward);
+      }
+      case 'claimBondTribute':{
+        const info=bondInfo(s,pick);
+        requireState(info.tributeReady,'情谊达「至交」后每日可领修为');
+        grantReward(s,{cultivation:40});bondRecord(s,pick).tribute=1;
+        return s.workshopReceipt='至交相赠 · 修为 +40';
       }
       case 'visitPartner':{
         sanitizePartners(s);
@@ -901,19 +987,22 @@ const trainingRules=(()=>{
         requireState(s.tickets>=1,'拜访帖不足（可通过游历新区域、历练塔秘匣、云关竞演或日常圆满功绩匣获取）');
         if(!ownsPartner(s,pick)){
           pay(s,'tickets',1);
-          s.partners[pick]={rank:0};
+          s.partners[pick]={rank:0};(s.partnerBond??={})[pick]={bond:0};
           s.roam[region.id].recruited=pick;
           s.recruit||=pick;
           s.ally=pick;s.allyRank=0;
+          addBond(s,pick,20);
           s.workshopReceipt='持帖直结成功 · 与'+region.npcs[0].name+'结契同行！';
         }else{
           const rank=partnerRank(s,pick);
           requireState(rank<2,'该同门星级已臻三星圆满');
           requireState(rank===0||s.claimed.includes('innerEntered'),'晋升内门弟子后可继续拜访升至 3 星');
+          requireState(rank===0||bondInfo(s,pick).tier>=3,'情谊达「相知同修」后可论道升至 3 星');
           pay(s,'tickets',1);
           s.partners[pick].rank=rank+1;
           s.allyRank=s.partners[s.ally]?.rank??s.partners[s.recruit]?.rank??0;
-          s.workshopReceipt='持帖叙话论道 · 晋升 '+(rank+2)+' 星！';
+          const gain=addBond(s,pick,20);
+          s.workshopReceipt='持帖叙话论道 · 晋升 '+(rank+2)+' 星！情谊 +'+gain;
         }
         return s.workshopReceipt;
       }
@@ -924,7 +1013,7 @@ const trainingRules=(()=>{
         requireState(pick==null||candidates.includes(pick),'该同门不可在外院招募');
         pay(s,'tickets',1);
         const id=pick??candidates[crypto.getRandomValues(new Uint8Array(1))[0]%candidates.length];
-        s.partners[id]={rank:0};
+        s.partners[id]={rank:0};(s.partnerBond??={})[id]={bond:0};
         const region=partnerRegion(id),progress=roamProgress(s,region.id);
         s.roam??={};
         s.roam[region.id]={tasks:progress.done,rewarded:progress.rewarded,milestones:progress.milestonesClaimed,recruited:id};
@@ -938,6 +1027,7 @@ const trainingRules=(()=>{
         sanitizePartners(s);
         const target=pick??lessonTarget(s),cost=partnerLessonCost(s,target);
         requireState(unlocks(s).companionTraining&&cost>0,'伙伴当前无法继续指点');
+        requireState(partnerRank(s,target)===0||bondInfo(s,target).tier>=3,'情谊达「相知同修」后可指点升至 3 星');
         pay(s,'pages',cost);
         s.partners[target].rank=partnerRank(s,target)+1;
         s.allyRank=s.partners[s.ally]?.rank??s.partners[s.recruit]?.rank??0;
@@ -988,7 +1078,7 @@ const trainingRules=(()=>{
       mainPath:s.mainPath,
       bead:bead?1+s.beadRank:0,mirror:mirror?mirrorStrength(s)+gear.shield:0,
       rune:(s.rune?runeCut:0)+(mirror?0:gear.shield),
-      ally:unlocks(s).companionSetup?s.ally:'',allyRank:partnerRank(s,s.ally)};
+      ally:unlocks(s).companionSetup?s.ally:'',allyRank:partnerRank(s,s.ally),allyBond:allyBondBonus(s)};
   }
   function addHerbBeastEncounter(parties){
     const {world,player,waves}=parties.idleCart;
@@ -997,6 +1087,7 @@ const trainingRules=(()=>{
       waves:[{...beast,enemyName:'护药灵兽 · 金莲玉兔',health:52,attack:10}]};
   }
   return {storeKey,initial,award,change,snapshot,unlocks,canStartPathTrial,companions,roamRegions,ownsPartner,partnerRank,partnerRegion,roamProgress,canVisitPartner,previewRoamBag,rewardText,partnerLessonCost,arts,paths,gateRoutes,learnedGateArt,erosion,runeCut,runeCost,mirrorStrength,meditation,realmInfo,breakthrough,swordCost,lessonCost,
+    bondTiers,bondLikes,bondGifts,bondInfo,
     count,rank,title,sanitize,legacyPatrolShares,meditationText,meditationRate,
     gearSlots,gearQuality,spiritAffixes,gearBonus,bagItem,forgeCost,enhanceCost,refineCost,canPay,costText,spareGear,
     addHerbBeastEncounter,ensureTowerEncounters,towerChapters,towerChapterId,towerBossKind,towerMilestones,towerClearedFloor,previewTowerTribute,nextTowerMilestone,

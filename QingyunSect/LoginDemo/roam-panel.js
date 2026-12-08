@@ -318,11 +318,17 @@ function makeRoamPanel(access,onState,getLoadout){
         fast.prepend(roamImage('mat-ticket.png'));fast.disabled=pending||!state.tickets;
         dialogue.append(fast);
       }else{
+        const bondInfo=trainingRules.bondInfo(state,id);
+        const bondLine=element('p','情谊 · 「'+bondInfo.name+'」 '+(bondInfo.next?bondInfo.bond+' / '+bondInfo.next.at:bondInfo.bond),'roam-bond-note');
+        dialogue.append(bondLine);
+        const chat=button(bondInfo.chatLeft?'雅叙闲谈 · 情谊 +5':'今日已雅叙',()=>apply('chatPartner',id),'partner-btn-jade');
+        chat.disabled=pending||!bondInfo.chatLeft;dialogue.append(chat);
         if(bond.mode==='trial'){
           dialogue.append(button('重温【'+bond.name+'】',()=>openModal('trial',id),'partner-btn-bronze'));
         }
         if(rank>=2)dialogue.append(element('p','星级已臻三星圆满。'));
         else if(rank===1&&!state.claimed.includes('innerEntered'))dialogue.append(element('p','晋升内门弟子后可论道升至三星。'));
+        else if(rank===1&&bondInfo.tier<3)dialogue.append(element('p','情谊达「相知同修」（80）后可论道升至三星。'));
         else{
           const up=button('持帖论道升星 · 1帖',()=>apply('visitPartner',id),'partner-btn-jade');
           up.prepend(roamImage('mat-ticket.png'));up.disabled=pending||!state.tickets;

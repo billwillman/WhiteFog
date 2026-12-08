@@ -143,6 +143,18 @@ function makePartnersPanel(access,onState,openRoam){
     plaque.append(element('h3',info.name),element('span',identity(selected)),element('span','【'+info.role+'】'),badge,stars);
     const portrait=partnerPortrait(selected,'partner-standee');
     stage.append(element('span',null,'partner-halo'),portrait,element('span',null,'partner-glow'),element('span',null,'partner-sparks'),plaque);
+    if(isOwned){
+      const bond=trainingRules.bondInfo(s,selected);
+      const badge=element('button',null,'partner-bond-badge');
+      badge.type='button';badge.disabled=busy;
+      const bar=element('i');bar.style.width=Math.round(bond.progress*100)+'%';
+      const track=element('span',null,'partner-bond-track');track.append(bar);
+      badge.append(element('small','情谊'),element('strong',bond.name),track,
+        element('em',bond.next?bond.bond+' / '+bond.next.at:'圆满'));
+      badge.classList.toggle('has-notice',bond.chatLeft>0||bond.keepsakeReady||bond.tributeReady);
+      badge.onclick=()=>showBond(selected);
+      stage.append(badge);
+    }
     if(!prompt){
       const talisman=element('button',null,'partner-talisman');
       talisman.type='button';
@@ -265,7 +277,59 @@ function makePartnersPanel(access,onState,openRoam){
   }
   function canDeepen(id){
     const rank=trainingRules.partnerRank(state,id);
-    return rank<2&&(rank===0||state.claimed.includes('innerEntered'));
+    return rank<2&&(rank===0||state.claimed.includes('innerEntered')&&trainingRules.bondInfo(state,id).tier>=3);
+  }
+  const giftNames={iron:'玄铁精矿',sand:'灵砂',marrow:'云髓',starstone:'星纹石',pages:'伙伴心得'};
+  const giftIcons={iron:'mat-iron.png',sand:'mat-sand.png',marrow:'mat-marrow.png',starstone:'mat-starstone.png',pages:'mat-pages.png'};
+  async function bondAct(id,key,pick){
+    if(busy)return;
+    busy=true;
+    let receipt='';
+    try{state=await access(key,pick);onState(state);receipt=state.workshopReceipt??'';status.textContent='';}
+    catch(error){receipt=error.message;}
+    finally{busy=false;render();showBond(id,receipt);}
+  }
+  function showBond(id,notice=''){
+    const info=meta[id],bond=trainingRules.bondInfo(state,id);
+    const card=showModal('同门情谊 · '+info.name);
+    card.classList.add('partner-bond-card');
+    const head=element('div',null,'partner-bond-head');
+    head.append(partnerPortrait(id,'partner-detail-portrait'));
+    const copy=element('div');
+    const bar=element('progress');bar.max=1;bar.value=bond.progress;
+    copy.append(element('strong',bond.name),
+      element('p',bond.next?'情谊 '+bond.bond+' / '+bond.next.at+' · 下一档「'+bond.next.name+'」':'情谊 '+bond.bond+' · 已臻至交'),bar);
+    head.append(copy);
+    const ladder=element('ol',null,'partner-bond-ladder');
+    trainingRules.bondTiers.forEach((tier,index)=>{
+      const step=element('li');
+      step.dataset.state=index+1<bond.tier?'done':index+1===bond.tier?'current':'locked';
+      step.append(element('b',tier.name),element('small',tier.at+' · '+tier.unlock));
+      ladder.append(step);
+    });
+    card.append(head,ladder);
+    const today=element('p','今日 · 雅叙 '+(bond.chatLeft?'未叙':'已叙')+' · 赠礼余 '+bond.giftsLeft+' 次 · 同行出战余 +'+bond.battleLeft,'partner-bond-today');
+    card.append(today);
+    const acts=element('div',null,'partner-bond-actions');
+    const chat=button(bond.chatLeft?'雅叙闲谈 · +5':'今日已雅叙','partner-btn-jade',()=>bondAct(id,'chatPartner',id));
+    chat.disabled=busy||!bond.chatLeft;acts.append(chat);
+    if(bond.keepsakeReady)acts.append(button('领取专属信物','partner-btn-jade',()=>bondAct(id,'claimBondKeepsake',id)));
+    if(bond.tributeReady)acts.append(button('至交赠礼 · 修为 +40','partner-btn-jade',()=>bondAct(id,'claimBondTribute',id)));
+    card.append(acts);
+    const gifts=element('div',null,'partner-bond-gifts');
+    gifts.append(element('h4',bond.tier>=2?'赠礼（心喜之物情谊 +10，其余 +4）':'赠礼 · 情谊达「同门道友」后开启'));
+    const grid=element('div',null,'partner-bond-gift-grid');
+    for(const [item,amount] of Object.entries(trainingRules.bondGifts)){
+      const liked=bond.like===item;
+      const g=button('','partner-bond-gift',()=>bondAct(id,'giftPartner',{id,item}));
+      g.disabled=busy||bond.tier<2||!bond.giftsLeft||(state[item]??0)<amount;
+      g.dataset.liked=String(liked);
+      g.append(roamImage(giftIcons[item]),element('span',giftNames[item]+' ×'+amount),element('small',liked?'心喜':'持有 '+(state[item]??0)));
+      grid.append(g);
+    }
+    gifts.append(grid);card.append(gifts);
+    if(notice)card.append(element('p',notice,'roam-notice'));
+    card.append(button('合上','partner-btn-bronze',hideModal));
   }
   function showSearch(){
     const card=showModal('');
@@ -300,16 +364,18 @@ function makePartnersPanel(access,onState,openRoam){
     }
     if(isOwned){
       row.append(action(s.ally===id?'休整待命':'同行出战','ally',bronze,false,s.ally===id?'':id));
-      if(cost&&unlocked.companionTraining&&s.pages>=cost)
+      if(cost&&unlocked.companionTraining&&s.pages>=cost&&(trainingRules.partnerRank(s,id)===0||trainingRules.bondInfo(s,id).tier>=3))
         row.append(action('心得指点 · '+cost+'份','teach',jade,false,id));
       else if(region&&canDeepen(id)&&s.tickets>0)
         row.append(trainingRules.canVisitPartner(s,id)?action('持帖论道 · 1帖','visitPartner',jade,false,id):
           button('持帖论道 · 1帖',jade,()=>showDetails(id,'同门论道','完成该同门的探索前置后即可持帖论道。')));
       else {
         const note=id==='adept'?'旧渡护道同门':trainingRules.partnerRank(s,id)===2?'星级已臻三星圆满':
-          !cost?'晋升内门后可升 3 星':!unlocked.companionTraining?'完成首轮巡灯后开放心得指点。':
+          !cost?'晋升内门后可升 3 星':trainingRules.partnerRank(s,id)===1&&trainingRules.bondInfo(s,id).tier<3?'情谊达「相知同修」后可升 3 星':
+          !unlocked.companionTraining?'完成首轮巡灯后开放心得指点。':
           '伙伴心得不足。可通过历练与宗务获取心得，或完成本域游历后持拜访帖论道。';
-        row.append(button(cost?'心得指点 · '+cost+'份':note,jade,()=>showDetails(id,'同门论道',note)));
+        const bondGate=note.startsWith('情谊');
+        row.append(button(bondGate?'情谊未足 · 查看':cost?'心得指点 · '+cost+'份':note,jade,()=>bondGate?showBond(id,note):showDetails(id,'同门论道',note)));
       }
     }else{
       row.append(button(region?'前往游历':'主线结识',bronze,()=>region?go(region):showDetails(id)));

@@ -668,8 +668,8 @@ try {
       (training.ally==='rune'||training.ally==='lantern')&&ally?.stats.chp>0){
       defenses.allyFirstHit=true;
       const rune=training.ally==='rune';
-      const bonus=rune?Math.max(3,Math.round(hero.stats.atk*(.35+.15*training.allyRank))):
-        Math.max(2,Math.round(e.loss*(.25+.12*training.allyRank)));
+      const bonus=rune?Math.max(3,Math.round(hero.stats.atk*(.35+.15*training.allyRank)*(1+(training.allyBond||0)))):
+        Math.max(2,Math.round(e.loss*(.25+.12*training.allyRank)*(1+(training.allyBond||0))));
       const loss=Math.min(recipient.stats.chp,bonus);
       recipient.stats.chp-=loss;e.loss+=loss;
       trainingLog(rune?'allyRune':'allyLantern',rune?'裴照野 · 丹书引焰灼烧追加 '+bonus+' 点伤害':'许秋禾 · 枫灯照雾破妄增伤',bonus);
@@ -679,7 +679,7 @@ try {
         hero.stats.chp=seerSurvivalHp();
       if(training.ally==='healer'&&!defenses.allyHealed&&ally?.stats.chp>0&&hero.stats.chp>0&&hero.stats.chp<=hero.maxHp*.5){
         defenses.allyHealed=true;
-        healFromAlly('allyHealer','苏白芷 · 玉露回春',.18+.06*training.allyRank);
+        healFromAlly('allyHealer','苏白芷 · 玉露回春',(.18+.06*training.allyRank)*(1+(training.allyBond||0)));
       }
     }
     keepPatrolAlive();
@@ -1332,7 +1332,7 @@ try {
   }
   function seerSurvivalHp(){
     defenses.allySaved=true;hero.deathAt=null;wards.set(hero,time+1);
-    const hp=Math.max(1,Math.round(hero.maxHp*(.10+.06*training.allyRank)));
+    const hp=Math.max(1,Math.round(hero.maxHp*(.10+.06*training.allyRank)*(1+(training.allyBond||0))));
     trainingLog('allySeer','叶星澜 · 星河护命挡下致命一击',1);
     return hp;
   }
@@ -1661,7 +1661,7 @@ try {
   function enterWave(index){
     defenses.allyFirstHit=false;
     if(index>0&&training.ally==='rabbit'&&ally?.stats.chp>0&&hero.stats.chp>0)
-      healFromAlly('allyRabbit','林小满 · 玉兔衔草',.12+.05*training.allyRank);
+      healFromAlly('allyRabbit','林小满 · 玉兔衔草',(.12+.05*training.allyRank)*(1+(training.allyBond||0)));
     for(const actor of enemies)actor.active=false;
     waveIndex=index;enemies=groups[index];enemy=enemies[0];flock=waves[index].flock;
     if(convoy){

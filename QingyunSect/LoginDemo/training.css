@@ -1721,3 +1721,47 @@ span.partner-skill-emblem{background:var(--cards) right bottom/200% 200%}
 #training-panel #training-content .cultivation-stage{min-height:max(100%,540px);background-position:0 0,0 0,center 30%}
 #training-panel #training-content .cultivation-dock .training-plaque-grid{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
 #training-panel #training-content .cultivation-dock .training-plaque-grid section{align-content:start}
+
+/* Partner friendship (同门情谊) */
+#partners-panel .partner-bond-badge{
+  position:absolute;right:3%;bottom:6%;z-index:3;display:grid;grid-template-columns:auto auto;align-items:center;column-gap:6px;row-gap:3px;
+  min-width:0;min-height:0;padding:6px 10px;margin:0;border-radius:8px 14px;
+  border:1px solid #e3c07acc;background:linear-gradient(180deg,#132824ee,#0a1513f5);
+  box-shadow:inset 0 1px 0 #ffe6a838,0 4px 14px #000b;color:#f2e6c4;text-align:left;
+}
+#partners-panel .partner-bond-badge small{font-size:10px;color:#9fc8b5;letter-spacing:.15em}
+#partners-panel .partner-bond-badge strong{font:700 14px/1.1 KaiTi,STKaiti,serif;color:#ffe6a6}
+#partners-panel .partner-bond-badge em{grid-column:2;font-style:normal;font-size:10px;color:#d9c79c;justify-self:end}
+.partner-bond-track{grid-column:1;height:5px;width:72px;border-radius:999px;background:#ffffff1c;overflow:hidden}
+.partner-bond-track i{display:block;height:100%;background:linear-gradient(90deg,#3d9b79,#f2cf7c)}
+#partners-panel .partner-bond-badge.has-notice::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#e2603b;box-shadow:0 0 8px #ffcf73}
+.partner-bond-card .partner-bond-head{display:flex;align-items:center;gap:12px}
+.partner-bond-card .partner-bond-head strong{font:700 20px/1.2 KaiTi,STKaiti,serif;color:#ffe4ab}
+.partner-bond-card progress{display:block;width:100%;height:8px;appearance:none;-webkit-appearance:none;border:1px solid #b8945788;border-radius:999px;background:#101e1a;overflow:hidden}
+.partner-bond-card progress::-webkit-progress-bar{background:#101e1a}
+.partner-bond-card progress::-webkit-progress-value{background:linear-gradient(90deg,#3d9b79,#f2cf7c)}
+.partner-bond-card progress::-moz-progress-bar{background:linear-gradient(90deg,#3d9b79,#f2cf7c)}
+.partner-bond-ladder{display:grid;gap:4px;margin:10px 0 6px;padding:0;list-style:none}
+.partner-bond-ladder li{display:grid;grid-template-columns:72px 1fr;gap:6px;align-items:center;padding:4px 8px;border-radius:6px 10px;background:#0f1f1bcc;border:1px solid #79a78c2e}
+.partner-bond-ladder li b{font:700 13px/1.2 KaiTi,STKaiti,serif;color:#9fb5aa}
+.partner-bond-ladder li small{font-size:11px;color:#a6b8ad;line-height:1.35}
+.partner-bond-ladder li[data-state=done] b{color:#d9c79c}
+.partner-bond-ladder li[data-state=current]{border-color:#f0cb7e;background:linear-gradient(90deg,#24473dcc,#132823cc);box-shadow:0 0 10px #f0cb7e44}
+.partner-bond-ladder li[data-state=current] b{color:#ffe6a6}
+.partner-bond-ladder li[data-state=current] small{color:#e2f2dc}
+.partner-bond-today{font-size:11.5px!important;color:#c7d9c3!important}
+.partner-bond-actions{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.partner-bond-gifts h4{margin:6px 0;font:700 14px KaiTi,STKaiti,serif;color:#ffe6a6}
+.partner-bond-gift-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#partners-panel .partner-modal-card .partner-bond-gift{
+  display:grid;justify-items:center;gap:2px;margin:0;padding:6px 2px;min-width:0;
+  border-radius:6px 10px;border:1px solid #a98c5e88;background:#13241fe6;color:#f2e6c4;font-size:10.5px;
+}
+.partner-bond-gift img{width:28px;height:28px;object-fit:contain}
+.partner-bond-gift small{font-size:9.5px;color:#a6c2b4}
+#partners-panel .partner-modal-card .partner-bond-gift[data-liked=true]{border-color:#f0cb7e;box-shadow:0 0 8px #f0cb7e55}
+.partner-bond-gift[data-liked=true] small{color:#ffcf73;font-weight:700}
+#partners-panel .partner-modal-card .partner-bond-gift:disabled{opacity:.45}
+#partners-panel .partner-bond-badge small{font-size:11px;color:#c8e4d6}
+#partners-panel .partner-bond-badge em{font-size:11px;color:#f2deb0}
+.partner-bond-track{background:#ffffff33}
