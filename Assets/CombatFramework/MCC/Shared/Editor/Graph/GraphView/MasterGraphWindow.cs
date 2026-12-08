@@ -478,7 +478,14 @@ namespace SoftKitty
                             Undo.RegisterCompleteObjectUndo(graphObject, "连接受击反馈");
                         graphView.NodeDic[_inputUid].baseData.inputPort[_inputIndex].uid.Add(_outputUid+"#"+ _outputIndex);
                         graphView.NodeDic[_outputUid].baseData.outputPort[_outputIndex].uid.Add(_inputUid + "#" + _inputIndex);
-                        if (_inputIndex == 0) SkillWorkbench.BindNewReactionTiming(graphView.NodeDic[_outputUid].baseData, graphView.NodeDic[_inputUid].baseData);
+                        if (_inputIndex == 0)
+                        {
+                            var fromNode = graphView.NodeDic[_outputUid].baseData;
+                            var toNode = graphView.NodeDic[_inputUid].baseData;
+                            SkillWorkbench.BindNewReactionTiming(fromNode, toNode);
+                            if (toNode is Action toAction && SkillWorkbench.IsSampledPointOnlyParent(graphObject.RootSet, fromNode))
+                                SkillWorkbench.ApplyDefaultSampledPointBinding(graphObject.RootSet, toAction, fromNode);
+                        }
                         validEdges.Add(edge);
                         Log("Edge Create:  " + _inputUid + "(" + _inputIndex + ") > " + _outputUid + "(" + _outputIndex + ")");
                     }

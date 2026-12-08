@@ -68,6 +68,94 @@ namespace SoftKitty
             "从该采样位置上方偏移处天降砸落"
         };
 
+        internal static bool IsSampledPointAllowedClass(string className) =>
+            className is "AreaWarning" or "OriginalSkillVisual" or "Projectile" or "SelectTarget" or "CountTargets" or "PlaySound" or "SampleAreaPoints";
+
+        internal static bool CanAcceptSampledPointParent(Action child)
+        {
+            if (child == null || !IsSampledPointAllowedClass(child.ClassName)) return false;
+            if (child.ClassName == "OriginalSkillVisual")
+            {
+                int stage = child.IntValues.ElementAtOrDefault(0);
+                return stage == 6 || stage == 3;
+            }
+            return true;
+        }
+
+        internal static bool IsSampledPointOnlyParent(Root root, NodeBase parent)
+        {
+            if (root == null || parent == null || parent is Root) return false;
+            var sources = ExecutionSources(root);
+            var visited = new HashSet<NodeBase>();
+            var pending = new Stack<NodeBase>();
+            pending.Push(parent);
+            bool foundAnyOrigin = false;
+            while (pending.Count > 0)
+            {
+                var node = pending.Pop();
+                if (!visited.Add(node)) continue;
+                if (node is Branch branch)
+                {
+                    bool pushed = false;
+                    foreach (var src in sources[branch.Uid + "#1"])
+                    {
+                        pending.Push(src);
+                        pushed = true;
+                    }
+                    if (!pushed) return false;
+                    continue;
+                }
+                foundAnyOrigin = true;
+                if (node is not Action { ClassName: "SampleAreaPoints" })
+                    return false;
+            }
+            return foundAnyOrigin;
+        }
+
+        internal static bool BranchSubtreeAcceptsSampledPoint(Root root, Branch branch)
+        {
+            if (root == null || branch == null) return true;
+            var actions = root.Actions.ToDictionary(a => a.Uid);
+            var branches = root.Branchs.ToDictionary(b => b.Uid);
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<Branch>();
+            pending.Push(branch);
+            while (pending.Count > 0)
+            {
+                var cur = pending.Pop();
+                if (!visited.Add(cur.Uid)) continue;
+                foreach (var port in cur.outputPort)
+                {
+                    if (port.Type != "RootOut" && port.Type != "BranchOutAction") continue;
+                    foreach (var link in port.uid)
+                    {
+                        string childUid = link.Split('#')[0];
+                        if (actions.TryGetValue(childUid, out var childAction) && !CanAcceptSampledPointParent(childAction))
+                            return false;
+                        if (branches.TryGetValue(childUid, out var childBranch))
+                            pending.Push(childBranch);
+                    }
+                }
+            }
+            return true;
+        }
+
+        internal static bool IsExclusivelyUnderSampledPoint(Root root, Action action)
+        {
+            if (root == null || action == null) return false;
+            var parents = ExecutionSources(root)[action.Uid + "#0"].ToArray();
+            return parents.Length > 0 && parents.All(p => IsSampledPointOnlyParent(root, p));
+        }
+
+        internal static bool UsesEffectiveSampledPoint(GraphObject asset, Action action) =>
+            asset != null && action != null &&
+            action.sampledPointUsage != SampledPointUsageMode.None &&
+            HasUpstreamAction(asset, action, "SampleAreaPoints");
+
+        internal static bool UsesSampledPointDestination(GraphObject asset, Action action) =>
+            UsesEffectiveSampledPoint(asset, action) &&
+            action.sampledPointUsage is SampledPointUsageMode.FlyToSampledPoint or SampledPointUsageMode.DropFromAboveSampledPoint;
+
         internal static bool HasUpstreamActionInRoot(Root root, NodeBase contextNode, string className)
         {
             if (root == null || contextNode == null) return false;
@@ -91,33 +179,57 @@ namespace SoftKitty
         {
             if (child == null || after == null) return;
             bool directlyUnderSampler = after is Action { ClassName: "SampleAreaPoints" } ||
+                IsSampledPointOnlyParent(root, after) ||
                 HasUpstreamActionInRoot(root, child, "SampleAreaPoints") ||
                 HasUpstreamActionInRoot(root, after, "SampleAreaPoints");
+
+            if (child.ClassName == "SampleAreaPoints" && (directlyUnderSampler || (root != null && AfterProjectileContact(root, child))))
+            {
+                child.areaPointSample ??= new AreaPointSampleSettings();
+                child.areaPointSample.centerMode = AreaPointSampleSettings.CenterMode.UpstreamPoint;
+                return;
+            }
+
             if (!directlyUnderSampler) return;
 
             switch (child.ClassName)
             {
                 case "AreaWarning":
                 case "OriginalSkillVisual":
-                    child.sampledPointUsage = SampledPointUsageMode.AtSampledPoint;
+                    if (child.sampledPointUsage == SampledPointUsageMode.None)
+                        child.sampledPointUsage = SampledPointUsageMode.AtSampledPoint;
                     break;
                 case "PlaySound":
                     Fill(child.BoolValues, 0, true);
                     child.BoolValues[0] = true;
-                    child.sampledPointUsage = SampledPointUsageMode.AtSampledPoint;
+                    if (child.sampledPointUsage == SampledPointUsageMode.None)
+                        child.sampledPointUsage = SampledPointUsageMode.AtSampledPoint;
                     break;
                 case "Projectile":
-                    child.sampledPointUsage = SampledPointUsageMode.DropFromAboveSampledPoint;
-                    child.sampledPointSpawnOffset = new Vector3(0f, 10f, 0f);
-                    child.triggerOnPointArrival = true;
+                    if (child.sampledPointUsage == SampledPointUsageMode.None)
+                    {
+                        child.sampledPointUsage = SampledPointUsageMode.DropFromAboveSampledPoint;
+                        if (child.sampledPointSpawnOffset == Vector3.zero)
+                            child.sampledPointSpawnOffset = new Vector3(0f, 10f, 0f);
+                        child.triggerOnPointArrival = true;
+                    }
                     break;
                 case "SelectTarget":
                 case "CountTargets":
                     child.selectionRules ??= new SkillTargetSelection();
-                    child.selectionRules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies);
-                    child.selectionRules.centerReference = SkillTargetSelection.CenterReference.SampledPoint;
-                    if (child.selectionRules.centerMaxDistance <= 0f)
+                    if (child.selectionRules.centerReference == SkillTargetSelection.CenterReference.Default &&
+                        child.selectionRules.centerMaxDistance <= 0f)
+                    {
+                        child.selectionRules.SetPool(SkillTargetSelection.CandidatePool.SceneEnemies);
+                        child.selectionRules.centerReference = SkillTargetSelection.CenterReference.SampledPoint;
                         child.selectionRules.centerMaxDistance = 2.5f;
+                    }
+                    else if (child.selectionRules.centerReference != SkillTargetSelection.CenterReference.SampledPoint)
+                    {
+                        child.selectionRules.centerReference = SkillTargetSelection.CenterReference.SampledPoint;
+                        if (child.selectionRules.centerMaxDistance <= 0f)
+                            child.selectionRules.centerMaxDistance = 2.5f;
+                    }
                     break;
             }
         }
@@ -673,6 +785,14 @@ namespace SoftKitty
                 if (!hasUpstreamSampler)
                 {
                     EditorGUILayout.HelpBox("当前动作已不在「区域采样取点」下游，以下采样位置筛选与落点绑定暂不生效（原有配置已保留，重新连回区域采样下游即可恢复生效）。", MessageType.Warning);
+                }
+                else if (graph?.RootSet != null && IsExclusivelyUnderSampledPoint(graph.RootSet, action) && !CanAcceptSampledPointParent(action))
+                {
+                    EditorGUILayout.HelpBox("当前动作不消费采样空间坐标，直接挂在「区域采样取点」下只会对固定角色重复执行。若需对落点周围角色结算伤害、施加状态或播放角色表现，请先挂「选择目标」「产生投射物」或开启命中盒的「挂点特效」。", MessageType.Warning);
+                }
+                else if (action.ClassName == "PlaySound" && !action.BoolValues.ElementAtOrDefault(0))
+                {
+                    EditorGUILayout.HelpBox("当前未开启「3D 音效」，将以全局 2D 播放；勾选下方「3D 音效」后可在每个采样坐标播放空间音效。", MessageType.Info);
                 }
 
                 using (new EditorGUI.DisabledScope(!hasUpstreamSampler))

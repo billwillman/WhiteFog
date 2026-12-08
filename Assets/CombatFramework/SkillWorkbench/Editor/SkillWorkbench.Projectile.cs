@@ -17,10 +17,12 @@ namespace SoftKitty
 
         private void AddActionChoices(GenericMenu menu, System.Action<string, int> choose, bool projectileContact = false, NodeBase parent = null)
         {
+            bool sampledPointParent = parent != null && graph?.RootSet != null && IsSampledPointOnlyParent(graph.RootSet, parent);
             string folder = Application.dataPath + "/CombatFramework/MCC/Shared/Scripts/CustomClass/Action";
             foreach (var file in Directory.GetFiles(folder, "*Action_interface.txt").OrderBy(f => f))
             {
                 string key = Path.GetFileName(file).Replace("Action_interface.txt", "");
+                if (sampledPointParent && !IsSampledPointAllowedClass(key)) continue;
                 if (graph is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
                 if (key is "SelectTarget" or "CountTargets" && !CanCreateTargetCountAction(graph, key)) continue;
                 if (key == "TriggerHitReaction" && !CanAddReactionFeedback(graph, parent)) continue;
@@ -28,12 +30,12 @@ namespace SoftKitty
                 if (key == "RedirectProjectile" && !projectileContact) continue;
                 if (key == "OriginalSkillVisual")
                 {
-                    if (graph is HitReactionGraph)
+                    if (!sampledPointParent && graph is HitReactionGraph)
                     {
                         menu.AddItem(new GUIContent("施法特效"), false, () => choose(key, 1));
                         menu.AddItem(new GUIContent("武器挂点特效"), false, () => choose(key, 2));
                     }
-                    menu.AddItem(new GUIContent("挂点特效（可配置命中盒）"), false, () => choose(key, 6));
+                    menu.AddItem(new GUIContent(sampledPointParent ? "挂点特效（落点特效 / 可配置命中盒）" : "挂点特效（可配置命中盒）"), false, () => choose(key, 6));
                 }
                 else if (key == "SkillSignal")
                 {
@@ -49,7 +51,19 @@ namespace SoftKitty
                 {
                     string label = ReactionActionLabel(key) ?? (key == "Animation" ? "播放角色动画" : GraphEditorText.Localize(key));
                     if (graph is HitReactionGraph && key == "Projectile") label = "产生反击投射物";
-                    if (projectileContact)
+                    if (sampledPointParent)
+                    {
+                        switch (key)
+                        {
+                            case "AreaWarning": label = "显示范围预警（落点地面预警）"; break;
+                            case "Projectile": label = "产生投射物（天降 / 射向落点 / 从落点发射）"; break;
+                            case "PlaySound": label = "播放音效（落点 3D 音效）"; break;
+                            case "SelectTarget": label = "选择目标（按采样位置筛选周围角色）"; break;
+                            case "CountTargets": label = "统计目标人数（按采样位置统计周围人数）"; break;
+                            case "SampleAreaPoints": label = "区域采样取点（以该位置为中心二次散射）"; break;
+                        }
+                    }
+                    else if (projectileContact)
                     {
                         switch (key)
                         {
@@ -211,9 +225,14 @@ namespace SoftKitty
             if (picked != current) change(() => shot.rosterShortfall = picked);
         }
 
-        internal static void DrawProjectileAimSource(Action shot, System.Action<System.Action> change, int limit)
+        internal static void DrawProjectileAimSource(Action shot, System.Action<System.Action> change, int limit, GraphObject contextGraph = null)
         {
             if (SkillProjectile.DirectionalFor(shot)) return;
+            if (contextGraph != null && UsesSampledPointDestination(contextGraph, shot))
+            {
+                EditorGUILayout.LabelField("落点目标", "上游采样空间位置");
+                return;
+            }
             GUILayout.Label(new GUIContent("瞄准目标", AimSourceHelp));
             int current = shot.useAimRule ? 2 : shot.castTargetIndex > 0 ? 1 : 0;
             int source = EditorGUILayout.Popup(current, AimSources);
@@ -363,6 +382,22 @@ namespace SoftKitty
                 }
                 else if (effective.hitRecipients == SkillProjectile.HitRecipients.FirstMatchingEntity)
                     contact = "沿途碰到并通过碰撞过滤的角色会被击中。";
+                if (UsesSampledPointDestination(graph, node))
+                {
+                    from = node.sampledPointUsage == SampledPointUsageMode.DropFromAboveSampledPoint
+                        ? $"从采样落点上方偏移 ({node.sampledPointSpawnOffset.x:0.#}, {node.sampledPointSpawnOffset.y:0.#}, {node.sampledPointSpawnOffset.z:0.#}) 米处生成，"
+                        : "从发射挂点出发，";
+                    aim = "飞向上游采样空间落点。";
+                    contact = effective.hitRecipients == SkillProjectile.HitRecipients.DesignatedTarget
+                        ? "沿途碰到的敌人会被击中。"
+                        : contact;
+                    if (node.triggerOnPointArrival && node.ClassName == "Projectile")
+                        contact += "抵达该空地采样落点时也会触发下游事件。";
+                }
+                else if (UsesEffectiveSampledPoint(graph, node) && node.sampledPointUsage == SampledPointUsageMode.AtSampledPoint && !effective.IsOrbit)
+                {
+                    from = "从上游采样空间位置出发，";
+                }
                 if (effective.IsOrbit)
                 {
                     string speedText = string.IsNullOrWhiteSpace(effective.orbitSpeedVariableUid)
@@ -1068,7 +1103,7 @@ namespace SoftKitty
                 if (node is Action action && (SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) &&
                     action.projectileSnap && action.projectileSnap.settings != null &&
                     !SkillProjectile.DirectionalFor(action) && !SkillProjectile.PiercesFor(action)) return true;
-                if (!(node is Action { ClassName: "RedirectProjectile" or "SampleAreaPoints" } || node is Action { ClassName: "SelectTarget" or "CountTargets" } selector && selector.EffectiveSelection != null ||
+                if (!(node is Action { ClassName: "RedirectProjectile" } || node is Action { ClassName: "SelectTarget" or "CountTargets" } selector && selector.EffectiveSelection != null ||
                     node is Branch { Type: BranchType.Action })) continue;
                 for (int port = 0; port < node.inputPort.Count; port++)
                     foreach (var owner in sources[node.Uid + "#" + port]) pending.Push(owner);
@@ -1081,16 +1116,24 @@ namespace SoftKitty
             int stage = node.IntValues.ElementAtOrDefault(0);
             if (stage != 1 && stage != 2 && stage != 6) return;
             var fx = OriginalSkillVisualAction.EffectFor(node, graph as OriginalSkillGraph)?.Copy() ?? new OriginalSkillGraph.EffectCue();
+            bool atSampledPoint = stage == 6 && UsesEffectiveSampledPoint(graph, node) && node.sampledPointUsage == SampledPointUsageMode.AtSampledPoint;
             EditorGUI.BeginChangeCheck();
             fx.prefabBinding = SkillPrefabField.Draw("特效 Prefab", fx.prefabBinding,
-                "这个动作播放的特效预制体。比如剑雨落地的粒子效果；落在哪里由「挂接对象」和「挂点」决定。",
+                "这个动作播放的特效预制体。比如剑雨落地的粒子效果；落在哪里由空间落点或「挂接对象」「挂点」决定。",
                 out bool fxChanged, out var fxPrefab);
             if (fxChanged)
                 fx.duration = SkillPrefabField.DefaultDuration(fxPrefab);
-            fx.onTarget = SkillFieldHelp.Popup("挂接对象", fx.onTarget ? 1 : 0, graph is HitReactionGraph ? new[] { "受击者自身", "表现目标" } : new[] { "施法者", "目标" }, "决定从哪个角色取得挂点位置。") == 1;
-            fx.bone = SkillFieldHelp.TextField("挂点", fx.bone ?? "", "填写模型中骨骼或子物体的名字，例如 vfx_p_hit。特效从这个位置出现。留空时使用角色物体的位置。");
-            fx.followBone = SkillFieldHelp.Toggle("跟随位置", fx.followBone, "开启后，特效跟着挂点移动，延迟判定也取挂点当时的位置。关闭后，特效和判定中心使用特效出现时记录的位置。");
-            fx.followRotation = SkillFieldHelp.Toggle("使用挂点旋转", fx.followRotation, "开启后用挂点的朝向生成特效，同时跟随位置时还会跟着挂点转动。关闭时使用角色朝向生成特效。");
+            if (atSampledPoint)
+            {
+                EditorGUILayout.LabelField("生成位置基准", "上游采样空间位置与水平朝向");
+            }
+            else
+            {
+                fx.onTarget = SkillFieldHelp.Popup("挂接对象", fx.onTarget ? 1 : 0, graph is HitReactionGraph ? new[] { "受击者自身", "表现目标" } : new[] { "施法者", "目标" }, "决定从哪个角色取得挂点位置。") == 1;
+                fx.bone = SkillFieldHelp.TextField("挂点", fx.bone ?? "", "填写模型中骨骼或子物体的名字，例如 vfx_p_hit。特效从这个位置出现。留空时使用角色物体的位置。");
+                fx.followBone = SkillFieldHelp.Toggle("跟随位置", fx.followBone, "开启后，特效跟着挂点移动，延迟判定也取挂点当时的位置。关闭后，特效和判定中心使用特效出现时记录的位置。");
+                fx.followRotation = SkillFieldHelp.Toggle("使用挂点旋转", fx.followRotation, "开启后用挂点的朝向生成特效，同时跟随位置时还会跟着挂点转动。关闭时使用角色朝向生成特效。");
+            }
             fx.offset = SkillFieldHelp.Vector3Field("特效位置偏移（米）", fx.offset,
                 "从挂点出发偏移特效出现位置（勾选「使用挂点旋转」时按挂点局部右 X、上 Y、前 Z 偏移，否则按角色局部右 X、上 Y、前 Z 偏移）。若开启触发目标命中，判定盒中心也会同步偏移。");
             fx.rotation = SkillFieldHelp.Vector3Field("特效旋转（度）", fx.rotation,

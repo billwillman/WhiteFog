@@ -49,13 +49,25 @@ namespace SoftKitty
                 if (x.target is not DropdownField) return;
                 Undo.RegisterCompleteObjectUndo(mainDataObject, "切换动作");
                 m_data.ClassName = x.newValue;
+                var execParents = SkillWorkbench.ExecutionSources(mainDataObject.RootSet)[m_data.Uid + "#0"].ToArray();
+                bool onlySampledPointParent = execParents.Length > 0 && execParents.All(p => SkillWorkbench.IsSampledPointOnlyParent(mainDataObject.RootSet, p));
+                if (onlySampledPointParent && m_data.ClassName == "OriginalSkillVisual")
+                {
+                    while (m_data.IntValues.Count == 0) m_data.IntValues.Add(6);
+                    m_data.IntValues[0] = 6;
+                }
                 InitializeSelectionRule();
                 if (m_data.ClassName == "Projectile") m_data.requiresProjectileSnap = true;
+                if (m_data.ClassName == "SampleAreaPoints") m_data.areaPointSample ??= new AreaPointSampleSettings();
                 DeleteAllCustomPort(m_data,1);
                 m_data.ResetInputPortSetting();
+                if (onlySampledPointParent)
+                    SkillWorkbench.ApplyDefaultSampledPointBinding(mainDataObject.RootSet, m_data, execParents[0]);
                 if (mainDataObject is PassiveSkillGraph passive)
                 {
                     SkillWorkbench.InitializePassiveInputs(passive, m_data);
+                    if (onlySampledPointParent)
+                        SkillWorkbench.ApplyDefaultSampledPointBinding(mainDataObject.RootSet, m_data, execParents[0]);
                     EditorUtility.SetDirty(passive);
                     MasterGraphWindow.ReloadGraph(passive);
                     return;
@@ -181,17 +193,40 @@ namespace SoftKitty
         internal void RefreshHitLinks(MasterGraphView view, IEnumerable<NodeBase> sources)
         {
             extensionContainer.Q<VisualElement>("hitLinks")?.RemoveFromHierarchy();
+            var sourceArr = sources.ToArray();
             var type = baseSettings.Q<DropdownField>("Type");
+            bool onlySampledPoint = sourceArr.Length > 0 &&
+                sourceArr.All(s => SkillWorkbench.IsSampledPointOnlyParent(mainDataObject.RootSet, s));
             bool allowFeedback = mainDataObject is not PassiveSkillGraph &&
-                (m_data.ClassName == "TriggerHitReaction" || sources.Any(source => SkillWorkbench.CanAddReactionFeedback(mainDataObject, source)));
-            if (allowFeedback && !type.choices.Contains("TriggerHitReaction")) type.choices.Add("TriggerHitReaction");
-            if (!allowFeedback) type.choices.Remove("TriggerHitReaction");
+                (m_data.ClassName == "TriggerHitReaction" || (!onlySampledPoint && sourceArr.Any(source => SkillWorkbench.CanAddReactionFeedback(mainDataObject, source))));
+            var desiredChoices = new List<string>(mainDataObject.ActionClassNames.Count + 1);
+            foreach (var cls in mainDataObject.ActionClassNames)
+            {
+                if (cls == m_data.ClassName)
+                {
+                    desiredChoices.Add(cls);
+                    continue;
+                }
+                if (onlySampledPoint && !SkillWorkbench.IsSampledPointAllowedClass(cls)) continue;
+                if (cls == "TriggerHitReaction" && !allowFeedback) continue;
+                desiredChoices.Add(cls);
+            }
+            if (allowFeedback && !desiredChoices.Contains("TriggerHitReaction"))
+                desiredChoices.Add("TriggerHitReaction");
+            if (!desiredChoices.Contains(m_data.ClassName) && !string.IsNullOrEmpty(m_data.ClassName))
+                desiredChoices.Add(m_data.ClassName);
+            if (!type.choices.SequenceEqual(desiredChoices))
+            {
+                type.choices.Clear();
+                type.choices.AddRange(desiredChoices);
+                type.SetValueWithoutNotify(m_data.ClassName);
+            }
             bool emits = SkillWorkbench.IsHitSource(m_data, mainDataObject);
-            var parents = sources.Where(n => SkillWorkbench.IsHitSource(n, mainDataObject)).OfType<Action>().Distinct().ToArray();
+            var parents = sourceArr.Where(n => SkillWorkbench.IsHitSource(n, mainDataObject)).OfType<Action>().Distinct().ToArray();
             var color = new Color(.97f, .69f, .28f);
             if (input.Count > 0)
             {
-                bool onlyHits = parents.Length > 0 && sources.All(s => SkillWorkbench.IsHitSource(s, mainDataObject));
+                bool onlyHits = parents.Length > 0 && sourceArr.All(s => SkillWorkbench.IsHitSource(s, mainDataObject));
                 input[0].portName = onlyHits ? (parents.Any(p => p.ClassName is "SelectTarget" or "CountTargets" or "SampleAreaPoints" || p.ProducesStatusRemovalResult) ? "事件输入" : "命中输入") : GraphEditorText.Localize(m_data.inputPort[0].Name);
                 input[0].portColor = parents.Length > 0 ? color : portColors[m_data.inputPort[0].Type];
             }
@@ -335,7 +370,7 @@ namespace SoftKitty
                             mainDataObject.InvalidateCompiledGraph();
                             EditorUtility.SetDirty(mainDataObject);
                             if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
-                        }, mainDataObject.CastTargetLimit);
+                        }, mainDataObject.CastTargetLimit, mainDataObject);
                 }) { name = "projectileAimRule" };
                 aim.style.width = 250;
                 extensionContainer.Add(aim);

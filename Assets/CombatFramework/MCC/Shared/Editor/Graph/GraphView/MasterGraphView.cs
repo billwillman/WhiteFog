@@ -22,6 +22,15 @@ namespace SoftKitty
                 var input = startPort.direction == Direction.Input ? startPort : port;
                 if (input.node is ActionNode feedback && feedback.data.ClassName == "TriggerHitReaction" && feedback.input[0] == input &&
                     output.node is NodeBaseEditor emitter && !SkillWorkbench.CanAddReactionFeedback(graph, emitter.baseData)) return true;
+                if (output.direction == Direction.Output && output.node is NodeBaseEditor sampledEmitter &&
+                    SkillWorkbench.IsSampledPointOnlyParent(graph.RootSet, sampledEmitter.baseData))
+                {
+                    if (input.node is ActionNode sampledAction && sampledAction.input.Count > 0 && sampledAction.input[0] == input &&
+                        !SkillWorkbench.CanAcceptSampledPointParent(sampledAction.data)) return true;
+                    if (input.node is BranchNode sampledBranch && sampledBranch.data.Type == BranchType.Action &&
+                        sampledBranch.input.Count > 1 && sampledBranch.input[1] == input &&
+                        !SkillWorkbench.BranchSubtreeAcceptsSampledPoint(graph.RootSet, sampledBranch.data)) return true;
+                }
                 return input.node is ActionNode receiver && receiver.data.ClassName == "RedirectProjectile" &&
                     receiver.input[0] == input && output.direction == Direction.Output &&
                     output.node is NodeBaseEditor source && !SkillWorkbench.CanContinueProjectile(graph.RootSet, source.baseData);

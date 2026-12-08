@@ -259,6 +259,7 @@ namespace SoftKitty.Tests
             var projChild = AddGraphAction(active, "Projectile", sampler);
             var selChild = AddGraphAction(active, "SelectTarget", sampler);
             var cntChild = AddGraphAction(active, "CountTargets", sampler);
+            var secSamplerChild = AddGraphAction(active, "SampleAreaPoints", sampler);
             var orphanWarn = AddGraphAction(active, "AreaWarning");
 
             Check(warnChild.sampledPointUsage == SampledPointUsageMode.AtSampledPoint, "下游 AreaWarning 默认应绑定 AtSampledPoint");
@@ -272,7 +273,93 @@ namespace SoftKitty.Tests
                 "下游 SelectTarget 默认应以采样落点为圆心并开启半径");
             Check(cntChild.selectionRules?.centerReference == SkillTargetSelection.CenterReference.SampledPoint,
                 "下游 CountTargets 默认应以采样落点为圆心");
+            Check(secSamplerChild.areaPointSample?.centerMode == AreaPointSampleSettings.CenterMode.UpstreamPoint,
+                "下游二次散射 SampleAreaPoints 默认应设为 UpstreamPoint");
             Check(orphanWarn.sampledPointUsage == SampledPointUsageMode.None, "非采样下游的 AreaWarning 应保持 None");
+
+            // Strict downstream ActionNode menu & GraphView port filtering checks
+            Check(SkillWorkbench.IsSampledPointOnlyParent(active.RootSet, sampler), "SampleAreaPoints 应识别为纯采样点父节点");
+            var branchUnderSampler = SkillWorkbench.AddExecutionBranch(active.RootSet, sampler, 0);
+            Check(SkillWorkbench.IsSampledPointOnlyParent(active.RootSet, branchUnderSampler), "SampleAreaPoints 下的条件分支仍应继承纯采样点约束");
+            Check(!SkillWorkbench.IsSampledPointOnlyParent(active.RootSet, selChild), "SelectTarget 选出角色后应解除纯采样点约束");
+            Check(!SkillWorkbench.IsSampledPointOnlyParent(active.RootSet, projChild), "Projectile 命中事件应解除纯采样点约束");
+            Check(!SkillWorkbench.CanContinueProjectile(active.RootSet, sampler), "SampleAreaPoints 不得允许上游单发投射物续飞转向");
+
+            var wbWindow = ScriptableObject.CreateInstance<SkillWorkbench>();
+            var graphField = typeof(SkillWorkbench).GetField("graph", AllFlags);
+            var addChoicesMethod = typeof(SkillWorkbench).GetMethod("AddActionChoices", AllFlags);
+            Check(wbWindow != null && graphField != null && addChoicesMethod != null, "定位 SkillWorkbench.AddActionChoices");
+            try
+            {
+                List<(string key, int stage)> CollectMenuChoices(GraphObject g, NodeBase parent)
+                {
+                    graphField.SetValue(wbWindow, g);
+                    var menu = new GenericMenu();
+                    var picked = new List<(string key, int stage)>();
+                    System.Action<string, int> cb = (k, st) => picked.Add((k, st));
+                    addChoicesMethod.Invoke(wbWindow, new object[] { menu, cb, SkillWorkbench.CanContinueProjectile(g.RootSet, parent), parent });
+                    var itemsField = typeof(GenericMenu).GetField("menuItems", AllFlags) ?? typeof(GenericMenu).GetField("m_MenuItems", AllFlags);
+                    var items = itemsField?.GetValue(menu) as IEnumerable;
+                    if (items != null)
+                    {
+                        foreach (var item in items)
+                        {
+                            var funcField = item.GetType().GetField("func", AllFlags);
+                            var fn = funcField?.GetValue(item) as GenericMenu.MenuFunction;
+                            fn?.Invoke();
+                        }
+                    }
+                    return picked;
+                }
+
+                var activeSamplerMenu = CollectMenuChoices(active, sampler);
+                var activeExpected = new HashSet<string> { "AreaWarning", "OriginalSkillVisual", "Projectile", "PlaySound", "SelectTarget", "CountTargets", "SampleAreaPoints" };
+                Check(activeSamplerMenu.Count == 7 && activeSamplerMenu.All(x => activeExpected.Contains(x.key)) &&
+                      activeSamplerMenu.Where(x => x.key == "OriginalSkillVisual").All(x => x.stage == 6),
+                    "主动技能 SampleAreaPoints 下游菜单必须严格收敛为 7 类空间消费动作: " + string.Join(",", activeSamplerMenu.Select(x => x.key + "#" + x.stage)));
+
+                var branchMenu = CollectMenuChoices(active, branchUnderSampler);
+                Check(branchMenu.Count == 7 && branchMenu.All(x => activeExpected.Contains(x.key)),
+                    "SampleAreaPoints -> 条件分支 下游菜单同样必须收敛为 7 类空间消费动作");
+
+                var afterSelectMenu = CollectMenuChoices(active, selChild);
+                Check(afterSelectMenu.Any(x => x.key == "FormulaImpact") && afterSelectMenu.Any(x => x.key == "OverTimeEffect") &&
+                      afterSelectMenu.Any(x => x.key == "Flash"),
+                    "SampleAreaPoints -> SelectTarget 选出角色后必须正常开放伤害结算、Buff、闪白等角色动作");
+
+                var rMenuSampler = AddGraphAction(reaction, "SampleAreaPoints");
+                var reactionSamplerMenu = CollectMenuChoices(reaction, rMenuSampler);
+                Check(reactionSamplerMenu.All(x => activeExpected.Contains(x.key)) &&
+                      reactionSamplerMenu.Where(x => x.key == "OriginalSkillVisual").All(x => x.stage == 6),
+                    "受击图 SampleAreaPoints 下游菜单不得混入受击微移/顿帧或施法/武器骨骼特效");
+                active.RootSet.Branchs.Remove(branchUnderSampler);
+                sampler.outputPort[0].uid.Remove(branchUnderSampler.Uid + "#1");
+                reaction.RootSet.Actions.Remove(rMenuSampler);
+                reaction.RootSet.outputPort[0].uid.Remove(rMenuSampler.Uid + "#0");
+
+                var pMenuSampler = AddGraphAction(passive, "SampleAreaPoints");
+                var passiveSamplerMenu = CollectMenuChoices(passive, pMenuSampler);
+                var passiveExpected = new HashSet<string> { "SelectTarget", "CountTargets", "SampleAreaPoints" };
+                Check(passiveSamplerMenu.Count == 3 && passiveSamplerMenu.All(x => passiveExpected.Contains(x.key)),
+                    "被动图 SampleAreaPoints 下游菜单必须收敛为 SelectTarget / CountTargets / SampleAreaPoints");
+                passive.RootSet.Actions.Remove(pMenuSampler);
+                passive.RootSet.outputPort[0].uid.Remove(pMenuSampler.Uid + "#0");
+            }
+            finally
+            {
+                Object.DestroyImmediate(wbWindow);
+            }
+
+            // GraphView port compatibility check
+            var badFlash = AddGraphAction(active, "Flash");
+            var badCastVfx = SkillWorkbench.AddConfiguredAction(active.RootSet, "OriginalSkillVisual", 1, 0f);
+            Check(SkillWorkbench.CanAcceptSampledPointParent(warnChild) &&
+                  SkillWorkbench.CanAcceptSampledPointParent(visualChild) &&
+                  SkillWorkbench.CanAcceptSampledPointParent(projChild) &&
+                  SkillWorkbench.CanAcceptSampledPointParent(selChild) &&
+                  !SkillWorkbench.CanAcceptSampledPointParent(badFlash) &&
+                  !SkillWorkbench.CanAcceptSampledPointParent(badCastVfx),
+                "节点图端口兼容性判定必须拒绝非空间动作与非轨道挂点特效");
 
             // Scoped dynamic variables: sample.index / sample.count / sample.distance
             var builtInMethod = typeof(SkillWorkbench).GetMethod("BuiltInDynamicVariables", AllFlags)

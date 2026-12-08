@@ -51,6 +51,7 @@ namespace SoftKitty
             if (graph is PassiveSkillGraph passive) ConfigurePassiveAction(passive, action);
             else if (!(graph is HitReactionGraph) && !HasCastTargetRoster(graph) && action.ClassName is "SelectTarget" or "CountTargets")
                 action.selectionRules = SkillTargetSelection.CreateForHitReaction(AfterProjectileContact(root, action));
+            if (after != null) ApplyDefaultSampledPointBinding(root, action, after);
             TryAutoBakeSocket(graph, action);
             return action;
         }

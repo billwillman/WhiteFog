@@ -1254,10 +1254,16 @@ namespace SoftKitty
                         sampler.areaPointSample?.centerMode == AreaPointSampleSettings.CenterMode.UpstreamPoint) continue;
                     if (sampler.ClassName == "SampleAreaPoints" && field.Uid == "aimEntity" &&
                         sampler.areaPointSample?.facingMode != AreaPointSampleSettings.FacingMode.LookAtReferenceEntity) continue;
+                    if (UsesEffectiveSampledPoint(graph, sampler) && sampler.sampledPointUsage == SampledPointUsageMode.AtSampledPoint)
+                    {
+                        if (sampler.ClassName == "AreaWarning" && field.Uid == "caster") continue;
+                        if (sampler.ClassName == "OriginalSkillVisual" && field.Uid == "target") continue;
+                        if (sampler.ClassName == "PlaySound" && sampler.BoolValues.ElementAtOrDefault(0) && field.Uid == "position") continue;
+                    }
                 }
                 int index = field.Index + offset;
                 var projectile = index == 2 && node is Action shot && (SkillProjectile.IsLaunch(shot) || SkillProjectile.IsImpactLaunch(shot)) ? shot : null;
-                if (projectile != null && SkillProjectile.DirectionalFor(projectile)) continue;
+                if (projectile != null && (SkillProjectile.DirectionalFor(projectile) || UsesSampledPointDestination(graph, projectile))) continue;
                 string help = GraphEditorText.Localize(field.ToolTips);
                 if (projectile != null) help = AimSourceHelp;
                 else if (node.ClassName == "OriginalSkillVisual" && field.Uid == "target")
