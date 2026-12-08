@@ -10,7 +10,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
-  m_Name: "\u6ca7\u6d6a\u5251\u6cd524110_\u539f\u8868\u7b49\u7ea7"
+  m_Name: "\u6CA7\u6D6A\u5251\u6CD524110_\u539F\u8868\u7B49\u7EA7"
   m_EditorClassIdentifier: 
   rows:
   - level: 1
@@ -25,6 +25,10 @@ MonoBehaviour:
       value: 0
     - key: source.skillId
       value: 24110
+    - key: slowFactor
+      value: 0.85
+    - key: slowDuration
+      value: 4
   - level: 2
     fields:
     - key: ratio
@@ -37,6 +41,10 @@ MonoBehaviour:
       value: 1
     - key: source.skillId
       value: 24110
+    - key: slowFactor
+      value: 0.85
+    - key: slowDuration
+      value: 4
   - level: 3
     fields:
     - key: ratio
@@ -49,6 +57,10 @@ MonoBehaviour:
       value: 2
     - key: source.skillId
       value: 24110
+    - key: slowFactor
+      value: 0.85
+    - key: slowDuration
+      value: 4
   - level: 4
     fields:
     - key: ratio
@@ -61,6 +73,10 @@ MonoBehaviour:
       value: 3
     - key: source.skillId
       value: 24110
+    - key: slowFactor
+      value: 0.85
+    - key: slowDuration
+      value: 4
   - level: 5
     fields:
     - key: ratio
@@ -73,6 +89,10 @@ MonoBehaviour:
       value: 4
     - key: source.skillId
       value: 24110
+    - key: slowFactor
+      value: 0.85
+    - key: slowDuration
+      value: 4
   - level: 6
     fields:
     - key: ratio
@@ -85,6 +105,10 @@ MonoBehaviour:
       value: 5
     - key: source.skillId
       value: 24111
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 4
   - level: 7
     fields:
     - key: ratio
@@ -97,6 +121,10 @@ MonoBehaviour:
       value: 0
     - key: source.skillId
       value: 24111
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 4
   - level: 8
     fields:
     - key: ratio
@@ -109,6 +137,10 @@ MonoBehaviour:
       value: 1
     - key: source.skillId
       value: 24111
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 4
   - level: 9
     fields:
     - key: ratio
@@ -121,6 +153,10 @@ MonoBehaviour:
       value: 2
     - key: source.skillId
       value: 24111
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 4
   - level: 10
     fields:
     - key: ratio
@@ -133,6 +169,10 @@ MonoBehaviour:
       value: 3
     - key: source.skillId
       value: 24111
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 4
   - level: 11
     fields:
     - key: ratio
@@ -145,6 +185,10 @@ MonoBehaviour:
       value: 4
     - key: source.skillId
       value: 24112
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 5
   - level: 12
     fields:
     - key: ratio
@@ -157,6 +201,10 @@ MonoBehaviour:
       value: 0
     - key: source.skillId
       value: 24112
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 5
   - level: 13
     fields:
     - key: ratio
@@ -169,6 +217,10 @@ MonoBehaviour:
       value: 1
     - key: source.skillId
       value: 24112
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 5
   - level: 14
     fields:
     - key: ratio
@@ -181,6 +233,10 @@ MonoBehaviour:
       value: 2
     - key: source.skillId
       value: 24112
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 5
   - level: 15
     fields:
     - key: ratio
@@ -193,6 +249,10 @@ MonoBehaviour:
       value: 3
     - key: source.skillId
       value: 24112
+    - key: slowFactor
+      value: 0.8
+    - key: slowDuration
+      value: 5
   - level: 16
     fields:
     - key: ratio
@@ -205,3 +265,7 @@ MonoBehaviour:
       value: 4
     - key: source.skillId
       value: 24113
+    - key: slowFactor
+      value: 0.75
+    - key: slowDuration
+      value: 5

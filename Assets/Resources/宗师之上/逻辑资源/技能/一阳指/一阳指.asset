@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eacfb668fd66a9a409976025d215ffa0, type: 3}
   m_Name: "\u4E00\u9633\u6307"
   m_EditorClassIdentifier: 
-  skillLevelTable: {fileID: 0}
+  skillLevelTable: {fileID: 11400000, guid: 339eab6d2d1e17643aa95c3866a83e27, type: 2}
   RootSet:
     mType: 0
     Name: Root
@@ -220,6 +220,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node3
@@ -369,6 +376,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node6
@@ -509,6 +523,13 @@ MonoBehaviour:
         rid: 6846958084931452934
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node9
@@ -649,6 +670,13 @@ MonoBehaviour:
         rid: 6846958084931452935
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node12
@@ -786,6 +814,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node15
@@ -935,6 +970,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node18
@@ -1084,6 +1126,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node21
@@ -1143,11 +1192,6 @@ MonoBehaviour:
         - BranchInAction
         uid:
         - Node32#0
-        - Node38#0
-        - Node47#0
-        - Node56#0
-        - Node65#0
-        - Node74#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -1311,6 +1355,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node25
@@ -1451,6 +1502,13 @@ MonoBehaviour:
         rid: 6846958084931452937
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node28
@@ -1569,6 +1627,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node32
@@ -1607,8 +1672,7 @@ MonoBehaviour:
         Type: ConditionIn
         acceptedTypes:
         - ConditionOut
-        uid:
-        - Node35#0
+        uid: []
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -1667,18 +1731,18 @@ MonoBehaviour:
       - uid: burnRatio
         enabled: 1
         value: 1.2
-        sourceVariableUid: 
-        savedSourceVariableUid: 
+        sourceVariableUid: level.yanghuoRatio
+        savedSourceVariableUid: level.yanghuoRatio
       - uid: attackRatio
         enabled: 1
         value: 0.9
-        sourceVariableUid: 
-        savedSourceVariableUid: 
+        sourceVariableUid: level.yanghuoAtkRatio
+        savedSourceVariableUid: level.yanghuoAtkRatio
       - uid: duration
         enabled: 1
         value: 2
-        sourceVariableUid: 
-        savedSourceVariableUid: 
+        sourceVariableUid: level.yanghuoDuration
+        savedSourceVariableUid: level.yanghuoDuration
       cooldownModify:
         rid: -2
       derivedSkill:
@@ -1720,765 +1784,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node38
-      Position: {x: 1672, y: 4924}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node5#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node34#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node41#0
-        - Node44#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: burnRatio
-        enabled: 1
-        value: 1.2
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: attackRatio
-        enabled: 1
-        value: 0.85
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: duration
-        enabled: 1
-        value: 2
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node47
-      Position: {x: 1672, y: 5744}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node5#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node34#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node50#0
-        - Node53#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: burnRatio
-        enabled: 1
-        value: 1.3
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: attackRatio
-        enabled: 1
-        value: 0.85
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: duration
-        enabled: 1
-        value: 2
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node56
-      Position: {x: 1672, y: 6564}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node5#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node34#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node59#0
-        - Node62#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: burnRatio
-        enabled: 1
-        value: 1.3
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: attackRatio
-        enabled: 1
-        value: 0.85
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: duration
-        enabled: 1
-        value: 3
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node65
-      Position: {x: 1672, y: 7384}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node5#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node34#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node68#0
-        - Node71#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: burnRatio
-        enabled: 1
-        value: 1.4
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: attackRatio
-        enabled: 1
-        value: 0.85
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: duration
-        enabled: 1
-        value: 3
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
-    - mType: 0
-      Name: Action
-      Uid: Node74
-      Position: {x: 1672, y: 8204}
-      NodeIndex: 0
-      inputPort:
-      - Name: Action
-        Type: ActionIn
-        acceptedTypes:
-        - RootOut
-        - BranchOutAction
-        uid:
-        - Node21#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid:
-        - Node5#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 2
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node34#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: "\u52A8\u4F5C\u524D\u7F6E\u6761\u4EF6"
-        Type: ConditionIn
-        acceptedTypes:
-        - ConditionOut
-        uid:
-        - Node77#0
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      outputPort: []
-      minimized: 0
-      InstanceCache: 0
-      ClassName: OverTimeEffect
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: entity
-          Label: Entity
-          ToolTips: The target entity.
-          Type: 8
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: id
-          Label: Effect id
-          ToolTips: The int id of the over time effect.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: action
-          Label: Action Type
-          ToolTips: The type of the action.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Add Effect
-          - Dispell Effect
-          - Remove Effect
-      Type: 0
-      includeInReactionDuration: 0
-      Count: 1
-      WaitTime: 0
-      KeepTime: 0
-      Interval: 0
-      hitReactionKey: 
-      hitReactionMode: 0
-      hitReactionTiming: 0
-      hitReactionStageId: 
-      customStageTag: 
-      markCritical: 0
-      passiveSnapshotMode: 0
-      buffByTag: 0
-      buffTag: 
-      buffAddLayers: 1
-      buffAddLayersVariableUid: 
-      buffVariableOverrides:
-      - uid: burnRatio
-        enabled: 1
-        value: 1.5
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: attackRatio
-        enabled: 1
-        value: 0.85
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      - uid: duration
-        enabled: 1
-        value: 3
-        sourceVariableUid: 
-        savedSourceVariableUid: 
-      cooldownModify:
-        rid: -2
-      derivedSkill:
-        rid: -2
-      knockback:
-        rid: -2
-      tilt:
-        rid: -2
-      lag:
-        rid: -2
-      calculation:
-        rid: -2
-      motion:
-        rid: -2
-      selectionRules:
-        rid: -2
-      selectionRuleAsset: {fileID: 0}
-      projectile:
-        rid: -2
-      boneHitbox:
-        rid: -2
-      socketBake:
-        rid: -2
-      castTargetIndex: 0
-      rosterShortfall: 0
-      aimRule: {fileID: 0}
-      useAimRule: 0
-      aimConditions: []
-      projectileSnap: {fileID: 0}
-      requiresProjectileSnap: 0
-      projectileSpeedOverride: 0
-      projectileOverrideMask: 0
-      projectileHitNumber: 0
-      projectileOverrides:
-        rid: -2
-      visualEffect:
-        rid: -2
-      audioBinding:
-        rid: -2
-      prefabBinding:
-        rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node30
@@ -2582,809 +1894,16 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     Triggers: []
     ConditionGroups: []
-    Handlers:
-    - mType: 0
-      Name: Condition
-      Uid: Node35
-      Position: {x: 1256, y: 4484}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node37#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node32#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 03000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node41
-      Position: {x: 1256, y: 5304}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node37#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node38#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node44
-      Position: {x: 1256, y: 5524}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node46#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node38#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 03000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node50
-      Position: {x: 1256, y: 6124}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node46#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node47#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node53
-      Position: {x: 1256, y: 6344}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node55#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node47#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 03000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node59
-      Position: {x: 1256, y: 6944}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node55#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node56#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node62
-      Position: {x: 1256, y: 7164}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node64#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node56#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 03000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node68
-      Position: {x: 1256, y: 7764}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node64#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node65#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node71
-      Position: {x: 1256, y: 7984}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node73#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node65#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 03000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
-    - mType: 0
-      Name: Condition
-      Uid: Node77
-      Position: {x: 1256, y: 8584}
-      NodeIndex: 0
-      inputPort:
-      - Name: 0
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node24#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      - Name: 1
-        Type: CustomVariable
-        acceptedTypes:
-        - Variable
-        uid:
-        - Node73#0
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 1
-      outputPort:
-      - Name: Condition
-        Type: ConditionOut
-        acceptedTypes:
-        - TriggerIn
-        - ConditionIn
-        - BranchIn
-        uid:
-        - Node74#3
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      ClassName: VariableCompare
-      IntValues: 00000000
-      FloatValues: []
-      StringValues: []
-      BoolValues: 
-      CustomInterface:
-        Elements:
-        - Uid: var1
-          Label: Variable A
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 0
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: var2
-          Label: Variable B
-          ToolTips: Variable for comparison.
-          Type: 4
-          Index: 1
-          VisibleBind: 
-          EnumOptions: []
-        - Uid: logic
-          Label: Comparison Method
-          ToolTips: Comparison logic for A xxx B.
-          Type: 7
-          Index: 0
-          VisibleBind: 
-          EnumOptions:
-          - Greater
-          - Greater Or Equal
-          - Equal
-          - Less Or Equal
-          - Less
-          - Different
-      ClassType: 0
-      skillFilter:
-        rid: -2
-      passiveConditionAsset: {fileID: 0}
-      passiveSnapshotMode: 0
-      StateType: 0
-      xTimeCount: 1
-      HandlerIndex: 0
+    Handlers: []
     Maths: []
     Variables:
     - mType: 0
@@ -3452,16 +1971,6 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node21#3
-        - Node35#0
-        - Node41#0
-        - Node44#0
-        - Node50#0
-        - Node53#0
-        - Node59#0
-        - Node62#0
-        - Node68#0
-        - Node71#0
-        - Node77#0
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3501,11 +2010,6 @@ MonoBehaviour:
         - BranchInValue
         uid:
         - Node32#2
-        - Node38#2
-        - Node47#2
-        - Node56#2
-        - Node65#2
-        - Node74#2
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3513,206 +2017,6 @@ MonoBehaviour:
       InstanceCache: 0
       Type: 0
       Constant: 8
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 0
-      Name: Variable
-      Uid: Node37
-      Position: {x: 840, y: 4604}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node35#1
-        - Node41#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      Type: 0
-      Constant: 5
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 0
-      Name: Variable
-      Uid: Node46
-      Position: {x: 840, y: 5644}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node44#1
-        - Node50#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      Type: 0
-      Constant: 10
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 0
-      Name: Variable
-      Uid: Node55
-      Position: {x: 840, y: 6464}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node53#1
-        - Node59#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      Type: 0
-      Constant: 15
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 0
-      Name: Variable
-      Uid: Node64
-      Position: {x: 840, y: 7284}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node62#1
-        - Node68#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      Type: 0
-      Constant: 20
-      AttributeKey: Attack
-      VariableUid: 
-      buffScope: 0
-      buffMetric: 0
-      buffKey: 
-      buffVariableUid: 
-      Max: 1
-      passiveSnapshotMode: 0
-    - mType: 0
-      Name: Variable
-      Uid: Node73
-      Position: {x: 840, y: 8104}
-      NodeIndex: 0
-      inputPort:
-      - Name: Entity
-        Type: EntityIn
-        acceptedTypes:
-        - EntityOut
-        uid: []
-        connectedNodes: []
-        allowMutipleConnection: 0
-        createByDefault: 0
-      outputPort:
-      - Name: Variable
-        Type: Variable
-        acceptedTypes:
-        - Variable
-        - MathIn
-        - CustomVariable
-        - BranchInValue
-        uid:
-        - Node71#1
-        - Node77#1
-        connectedNodes: []
-        allowMutipleConnection: 1
-        createByDefault: 1
-      minimized: 0
-      InstanceCache: 0
-      Type: 0
-      Constant: 25
       AttributeKey: Attack
       VariableUid: 
       buffScope: 0
@@ -3772,11 +2076,6 @@ MonoBehaviour:
         - Node21#2
         - Node25#1
         - Node32#1
-        - Node38#1
-        - Node47#1
-        - Node56#1
-        - Node65#1
-        - Node74#1
         connectedNodes: []
         allowMutipleConnection: 1
         createByDefault: 1
@@ -3889,7 +2188,7 @@ MonoBehaviour:
     - rid: -2
       type: {class: , ns: , asm: }
     - rid: 1000
-      type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillTargetSelection, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         sceneEnemies: 1
         candidatePool: 0
@@ -3904,14 +2203,14 @@ MonoBehaviour:
         priorities:
         - rid: 1002
     - rid: 1001
-      type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: TargetAlive, ns: SoftKitty, asm: CombatFramework.Runtime}
       data: 
     - rid: 1002
-      type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: TargetNearest, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         descending: 0
     - rid: 6846958084931452932
-      type: {class: SkillMotion, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillMotion, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         source: 1
         layer: Base Layer
@@ -3931,7 +2230,7 @@ MonoBehaviour:
         clipEarlyExitSeconds: 0
         clipBlendVersion: 1
     - rid: 6846958084931452933
-      type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         prefabBinding:
           path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u4E00\u9633\u6307/\u7279\u6548/eff_cha_yiyangzhi_shifa.prefab"
@@ -3948,19 +2247,19 @@ MonoBehaviour:
         scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958084931452934
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillAudioBinding, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u4E00\u9633\u6307/\u97F3\u6548/sfx_chr_male_001@zhi_yiyang_25010.wav"
         guid: 41f655d1e01f9374981b59bc783a442d
         clipLength: 2.1808126
     - rid: 6846958084931452935
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillAudioBinding, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u4E00\u9633\u6307/\u97F3\u6548/sfx_eff_cha_yiyangzhi_shifa.wav"
         guid: e2bb905a45e401c45aac322713d03866
         clipLength: 0.8182313
     - rid: 6846958084931452936
-      type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillCalculation, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         mode: 1
         nativeGraph: {fileID: 0}
@@ -3979,13 +2278,13 @@ MonoBehaviour:
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
     - rid: 6846958084931452937
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillAudioBinding, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u4E00\u9633\u6307/\u97F3\u6548/sfx_eff_cha_yiyangzhi_hit.wav"
         guid: 3c8f855eb5b5f8a40ac5ff08c70e0d42
         clipLength: 0.9605669
     - rid: 6846958084931452938
-      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         enabled: 1
         rate: 60
@@ -4010,7 +2309,7 @@ MonoBehaviour:
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
     - rid: 6846958141722329089
-      type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillTargetSelection, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         sceneEnemies: 1
         candidatePool: 0
@@ -4026,12 +2325,12 @@ MonoBehaviour:
         priorities:
         - rid: 6846958141722329092
     - rid: 6846958141722329090
-      type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: TargetAlive, ns: SoftKitty, asm: CombatFramework.Runtime}
       data: 
     - rid: 6846958141722329091
-      type: {class: TargetUnhit, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: TargetUnhit, ns: SoftKitty, asm: CombatFramework.Runtime}
       data: 
     - rid: 6846958141722329092
-      type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: TargetNearest, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         descending: 0

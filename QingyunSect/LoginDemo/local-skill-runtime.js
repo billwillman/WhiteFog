@@ -82,9 +82,73 @@ const math = {
 // Modifiers belong to the receiver across skill packages. A replay replaces its stats object.
 const movementByStats=new WeakMap();
 const statusesByStats=new WeakMap(), modifiersByStats=new WeakMap();
+let nextStatusLayerId=0;
 function tableFor(store,stats){
   if(!store.has(stats))store.set(stats,new Map());
   return store.get(stats);
+}
+function normalizeStatusVar(type,raw){
+  const num=Number.isFinite(raw)?raw:0;
+  if(type===1)return Math.round(Math.max(-16777216,Math.min(16777216,num)));
+  if(type===2)return num!==0?1:0;
+  return Math.fround(num);
+}
+function buildStatusVars(def,overrides,contextVars){
+  const vars={};
+  const types=new Map();
+  for(const v of def.variables||[])if(v?.uid&&v.uid!=='Layer'&&v.uid!=='TotalLayers')vars[v.uid]=v.value;
+  for(const d of def.declaredVars||[]){
+    if(!d?.uid||d.uid==='Layer'||d.uid==='TotalLayers')continue;
+    types.set(d.uid,d.type);
+    vars[d.uid]=normalizeStatusVar(d.type,d.defaultValue);
+  }
+  for(const ov of overrides||[]){
+    if(!ov?.uid||ov.uid==='Layer'||ov.uid==='TotalLayers')continue;
+    const src=ov.source?.trim();
+    const raw=(src&&contextVars&&Object.prototype.hasOwnProperty.call(contextVars,src))?contextVars[src]:ov.value;
+    vars[ov.uid]=types.has(ov.uid)?normalizeStatusVar(types.get(ov.uid),raw):raw;
+  }
+  return vars;
+}
+function resolveStatusDuration(def,vars){
+  const key=def.durationVar?.trim();
+  if(key&&vars&&Number.isFinite(vars[key])&&vars[key]>0)return vars[key];
+  return def.duration;
+}
+function resolveAddLayers(def,n,contextVars){
+  if(!def.layered)return 1;
+  let layers=Math.max(1,n.buffAddLayers||1);
+  const key=n.buffAddLayersVar?.trim();
+  if(key&&contextVars&&Object.prototype.hasOwnProperty.call(contextVars,key)&&Number.isFinite(contextVars[key]))
+    layers=Math.max(1,Math.round(contextVars[key]));
+  return layers;
+}
+function removeModifierPrefix(stats,prefix){
+  const all=modifiersByStats.get(stats);
+  if(!all)return;
+  for(const [attr,entries] of [...all.entries()]){
+    for(const k of [...entries.keys()])if(typeof k==='string'&&k.startsWith(prefix))entries.delete(k);
+    if(!entries.size)all.delete(attr);
+  }
+}
+function writeStatusModifiers(stats,def,prefix,vars,count,until){
+  if(!def.modifiers?.length)return;
+  const all=tableFor(modifiersByStats,stats);
+  def.modifiers.forEach((m,idx)=>{
+    if(!m?.attribute||(m.op!==0&&m.op!==1))return;
+    let base=m.value;
+    const varKey=m.variableUid?.trim();
+    if(m.readVariable&&varKey){
+      if(vars&&Number.isFinite(vars[varKey]))base=vars[varKey];
+      else{
+        const decl=(def.declaredVars||[]).find(d=>d?.uid===varKey);
+        if(decl)base=normalizeStatusVar(decl.type,decl.defaultValue);
+      }
+    }
+    const val=Math.fround(m.op===0?base*count:Math.pow(base,count));
+    if(!all.has(m.attribute))all.set(m.attribute,new Map());
+    all.get(m.attribute).set(prefix+idx,{op:m.op,value:val,until,statusOwned:true});
+  });
 }
 // Same UTF-16 FNV and SplitMix64 keys as Unity CombatRoll. Each named draw is independent.
 function rollKey(seed,...parts){
@@ -199,14 +263,21 @@ function acceptsContact(n,caster,actor,aimed,fixedEnd=false){
 function vacantTagSlot(key){
   return '@unit-tag-empty/'+(key==='friendly'||key==='hostile'?'faction':'tag/'+encodeURIComponent(key))+'/';
 }
-function speed(actor){
+function speed(actor,time){
   let result=actor.stats.speed??100;
   const active=movementByStats.get(actor.stats);
   if(active)for(const effect of active.values())result=Math.fround(result*effect.factor);
+  const modifiers=modifiersByStats.get(actor.stats)?.get('speed');
+  if(modifiers)for(const entry of modifiers.values()){
+    if(time!==undefined?time>=entry.until:!entry.statusOwned)continue;
+    const {op,value}=entry;
+    result=Math.fround(op===1?result*value:op===2?value:result+value);
+  }
   return result;
 }
 function attribute(actor,key,time){
-  let result=key==='speed'?speed(actor):actor.stats[key];
+  if(key==='speed')return speed(actor,time);
+  let result=actor.stats[key];
   const modifiers=modifiersByStats.get(actor.stats)?.get(key);
   if(modifiers)for(const entry of modifiers.values()){
     if(time>=entry.until)continue;
@@ -217,7 +288,7 @@ function attribute(actor,key,time){
   return result;
 }
 function snapshot(actor,time){
-  const snap={...actor.stats,speed:speed(actor)};
+  const snap={...actor.stats,speed:speed(actor,time)};
   for(const key of modifiersByStats.get(actor.stats)?.keys()||[])snap[key]=attribute(actor,key,time);
   return Object.freeze(snap);
 }
@@ -459,6 +530,10 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     }
     if(n.type===0)return n.value;
     if(n.type===2)return c.vars[n.key]??n.value;
+    if(n.type===3){
+      const lo=Math.min(n.value??0,n.duration??0), hi=Math.max(n.value??0,n.duration??0);
+      return lo===hi?lo:Math.fround(lo+rollFloat(rollKey(c.roll,'variable',n.id))*(hi-lo));
+    }
     const owner=entity(g,links(n,0)[0],c);
     const result=owner===c.caster?c.snap[n.key]:attribute(owner,n.key,now);
     if(!Number.isFinite(result)) throw Error('缺少属性 '+n.key);
@@ -595,103 +670,256 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
       }
     }
   }
-  function changeMovementStatus(child,def,n,c,target){
+  function changeMovementStatus(child,def,n,c,target,vars,dur,addLayers){
     let states=movementByStats.get(target.stats);
     if(!states){states=new Map();movementByStats.set(target.stats,states);}
-    const existing=states.get(def.key),op=n.ints[0];
-    if(op===2){existing?.remove();return;}
-    if(op===1){
-      if(!existing||!def.dispellable)return;
-      if(existing.vars.Layer===1)existing.remove();
-      else{existing.vars.Layer--;existing.update();}
+    const existing=states.get(def.key);
+    const perLayer=Number.isFinite(vars['每层移速倍率'])?vars['每层移速倍率']:def.speedPerLayer;
+    const maxLayer=Math.max(1,def.maxLayer||1);
+    if(existing&&now<=existing.expires){
+      for(let i=0;i<addLayers;i++){
+        if(def.layered)existing.layer=Math.min(existing.layer+1,maxLayer);
+        if(def.extendDuration)existing.expires+=dur;
+        if(!def.disableRefresh)existing.expires=Math.max(existing.expires,now+dur);
+      }
+      existing.perLayer=perLayer;
+      Object.assign(existing.vars,vars,{Layer:existing.layer,TotalLayers:existing.layer});
+      existing.update();
       return;
     }
-    if(existing){
-      if(def.layered)existing.vars.Layer=Math.min(existing.vars.Layer+1,def.maxLayer);
-      if(def.extendDuration)existing.expires+=def.duration;
-      if(!def.disableRefresh)existing.expires=Math.max(existing.expires,now+def.duration);
-      existing.update();return;
+    let initLayer=1, initExpires=now+dur;
+    for(let i=1;i<addLayers;i++){
+      if(def.layered)initLayer=Math.min(initLayer+1,maxLayer);
+      if(def.extendDuration)initExpires+=dur;
+      if(!def.disableRefresh)initExpires=Math.max(initExpires,now+dur);
     }
-    const vars=Object.fromEntries(def.variables.map(v=>[v.uid,v.value]));
-    vars.Layer=1;
-    const state={vars,factor:def.speedPerLayer,expires:now+def.duration,update,remove};
-    const context={...c,target,vars,status:def.key,movement:state};
+    const stateVars={...vars,Layer:initLayer,TotalLayers:initLayer};
+    const state={def,layer:initLayer,perLayer,vars:stateVars,factor:Math.fround(Math.pow(perLayer,initLayer)),
+      expires:initExpires,update,dispelOne,removeAll};
+    const context={...c,target,vars:stateVars,status:def.key,movement:state};
     function notifyChange(kind,layer){
       emit(kind,c,n,{target:target.id,status:def.key,layer,expires:state.expires});
     }
     function update(){
-      state.factor=Math.fround(Math.pow(def.speedPerLayer,vars.Layer));
-      notifyChange('statusUpdate',vars.Layer);
+      state.vars.Layer=state.vars.TotalLayers=state.layer;
+      state.factor=Math.fround(Math.pow(state.perLayer,state.layer));
+      notifyChange('statusUpdate',state.layer);
     }
-    function remove(){
-      if(states.get(def.key)!==state)return;
-      states.delete(def.key);notifyChange('statusEnd',0);
+    function dispelOne(){
+      if(states.get(def.key)!==state||now>state.expires||!def.dispellable)return 0;
+      if(state.layer<=1)return removeAll();
+      state.layer--;
+      update();
+      return 1;
+    }
+    function removeAll(){
+      if(states.get(def.key)!==state)return 0;
+      const removed=now<=state.expires?state.layer:0;
+      states.delete(def.key);
+      state.vars.Layer=state.vars.TotalLayers=0;
+      notifyChange('statusEnd',0);
+      return removed;
     }
     function tick(){
-      if(states.get(def.key)!==state||now>state.expires||!live(target))return;
-      schedule(child,find(child,child.root).outputs[0].links,context,true);
+      if(states.get(def.key)!==state||now>state.expires+1e-7||!live(target))return;
+      if(child)schedule(child,find(child,child.root).outputs[0].links,
+        {...context,vars:{...state.vars,Layer:state.layer,TotalLayers:state.layer}},true);
       later(now+def.interval,tick);
     }
     function expire(){
       if(states.get(def.key)!==state)return;
-      if(now<state.expires)later(state.expires,expire);else remove();
+      if(now<state.expires)later(state.expires+1e-6,expire);else removeAll();
     }
     states.set(def.key,state);
-    notifyChange('statusStart',1);
-    later(now+def.interval,tick);later(state.expires,expire);
+    notifyChange('statusStart',state.layer);
+    later(now+def.interval,tick);later(state.expires+1e-6,expire);
+  }
+  function removeOrDispelStatuses(g,n,c,target,dispel){
+    let removedLayers=0, removedCount=0;
+    const statuses=statusesByStats.get(target.stats);
+    const movements=movementByStats.get(target.stats);
+    function applyEntry(entry){
+      if(!entry||now>entry.expires)return;
+      const delta=dispel?entry.dispelOne?.()??0:entry.removeAll?.()??0;
+      if(delta>0){removedLayers+=delta;removedCount++;}
+    }
+    if(n.buffByTag){
+      const wanted=n.buffTag?.trim();
+      if(wanted){
+        if(statuses)for(const entry of [...statuses.values()])if(entry.def?.tags?.includes(wanted))applyEntry(entry);
+        if(movements)for(const entry of [...movements.values()])if(entry.def?.tags?.includes(wanted))applyEntry(entry);
+      }
+    }else if(links(n,2).length){
+      const id=Math.floor(value(g,links(n,2)[0],c));
+      const def=pkg.statuses.find(s=>s.id===id);
+      if(def){
+        applyEntry(statuses?.get(def.key));
+        applyEntry(movements?.get(def.key));
+      }
+    }
+    const outLinks=n.outputs?.[0]?.links||[];
+    if(outLinks.length){
+      schedule(g,outLinks,{...c,vars:{...c.vars,'status.removedLayers':removedLayers,'status.removedCount':removedCount}},!!c.sourceNode);
+    }
   }
   function addStatus(g,n,c) {
-    const target=entity(g,links(n,1)[0],c), def=pkg.statuses.find(s=>s.id===Math.floor(value(g,links(n,2)[0],c)));
-    if(!def||!live(target))return;
-    if(def.movementSpeed){changeMovementStatus(graphs.get(def.graph),def,n,c,target);return;}
+    const target=entity(g,links(n,1)[0],c);
+    if(!target)return;
+    const op=n.ints?.[0]??0;
+    if(op===1||op===2){removeOrDispelStatuses(g,n,c,target,op===1);return;}
+    if(!live(target)||!links(n,2).length)return;
+    const def=pkg.statuses.find(s=>s.id===Math.floor(value(g,links(n,2)[0],c)));
+    if(!def)return;
+    const addLayers=resolveAddLayers(def,n,c.vars);
+    const vars=buildStatusVars(def,n.buffOverrides,c.vars);
+    const dur=resolveStatusDuration(def,vars);
+    if(def.movementSpeed){changeMovementStatus(def.graph?graphs.get(def.graph):null,def,n,c,target,vars,dur,addLayers);return;}
     const statuses=tableFor(statusesByStats,target.stats);
-    const key=def.key, expires=now+def.duration;
+    const key=def.key, maxLayer=Math.max(1,def.maxLayer||1);
+    const child=def.graph?graphs.get(def.graph):null;
     const old=statuses.get(key);
-    function applyDeclarative(until){
-      if(def.modifiers?.length){
-        const all=tableFor(modifiersByStats,target.stats);
-        const modSource='status:'+key;
-        for(const m of def.modifiers){
-          if(!all.has(m.attribute))all.set(m.attribute,new Map());
-          const entries=all.get(m.attribute);
-          entries.set(modSource,{op:m.op,value:m.value,until});
+    if(def.layered&&def.stackingMode===1){
+      const added=!(old&&old.independent&&old.layers.length>0&&now<=old.expires);
+      const status=added?{def,independent:true,layers:[],expires:0,vars:{...vars,Layer:0,TotalLayers:0}}:old;
+      if(added){
+        removeModifierPrefix(target.stats,'status:'+key+'#');
+        statuses.set(key,status);
+      }
+      function syncSummary(){
+        status.layers=status.layers.filter(l=>!l.removed);
+        if(!status.layers.length){
+          removeModifierPrefix(target.stats,'status:'+key+'#');
+          status.vars.Layer=status.vars.TotalLayers=0;
+          status.expires=0;
+          if(statuses.get(key)===status){
+            statuses.delete(key);
+            emit('statusEnd',c,n,{target:target.id,actor:target,status:key,vfx:def.vfx||''});
+          }
+          return;
         }
+        status.expires=Math.max(...status.layers.map(l=>l.expires));
+        const latest=status.layers[status.layers.length-1].vars;
+        status.vars={...latest,Layer:status.layers.length,TotalLayers:status.layers.length};
+        if(def.vulnPercent>0){
+          target.weakPercent=Math.max(target.weakUntil>now?(target.weakPercent||0):0,def.vulnPercent);
+          target.weakUntil=Math.max(target.weakUntil||0,status.expires);
+        }
+      }
+      function evictEarliest(){
+        if(!status.layers.length)return;
+        const earliest=status.layers.reduce((best,cur)=>
+          (cur.expires<best.expires||(cur.expires===best.expires&&cur.layerId<best.layerId))?cur:best);
+        earliest.removed=true;
+        removeModifierPrefix(target.stats,'status:'+key+'#L'+earliest.layerId+'#');
+        status.layers=status.layers.filter(l=>!l.removed);
+      }
+      status.dispelOne=()=>{
+        if(!def.dispellable||statuses.get(key)!==status||!status.layers.length)return 0;
+        evictEarliest();
+        syncSummary();
+        if(status.layers.length)emit('statusUpdate',c,n,{target:target.id,actor:target,status:key,layer:status.layers.length,vfx:def.vfx||'',expires:status.expires});
+        return 1;
+      };
+      status.removeAll=()=>{
+        if(statuses.get(key)!==status)return 0;
+        const prev=status.layers.length;
+        for(const l of status.layers)l.removed=true;
+        status.layers=[];
+        syncSummary();
+        return prev;
+      };
+      for(let i=0;i<addLayers;i++){
+        if(status.layers.length>=maxLayer)evictEarliest();
+        const layer={layerId:++nextStatusLayerId,expires:now+dur,vars:{...vars},caster:c.caster,snap:c.snap,removed:false};
+        status.layers.push(layer);
+        writeStatusModifiers(target.stats,def,'status:'+key+'#L'+layer.layerId+'#',layer.vars,1,layer.expires+1e-6);
+        function tickLayer(){
+          if(!child||layer.removed||statuses.get(key)!==status||now>layer.expires+1e-7||!live(target))return;
+          const tickCtx={...c,caster:layer.caster,snap:layer.snap,target,status:key,
+            vars:{...layer.vars,Layer:1,TotalLayers:status.layers.length}};
+          schedule(child,find(child,child.root).outputs[0].links,tickCtx,true);
+          later(now+def.interval,tickLayer);
+        }
+        function expireLayer(){
+          if(layer.removed||statuses.get(key)!==status)return;
+          if(layer.expires>now){later(layer.expires+1e-6,expireLayer);return;}
+          layer.removed=true;
+          removeModifierPrefix(target.stats,'status:'+key+'#L'+layer.layerId+'#');
+          syncSummary();
+        }
+        if(child)later(now+def.interval,tickLayer);
+        later(layer.expires+1e-6,expireLayer);
+      }
+      syncSummary();
+      emit(added?'statusStart':'statusUpdate',c,n,{target:target.id,actor:target,status:def.key,layer:status.layers.length,vfx:def.vfx||'',expires:status.expires});
+      return;
+    }
+    if(old&&!old.independent&&now<=old.expires){
+      for(let i=0;i<addLayers;i++){
+        if(def.layered)old.layer=Math.min(maxLayer,old.layer+1);
+        if(def.extendDuration)old.expires+=dur;
+        if(!def.disableRefresh)old.expires=Math.max(old.expires,now+dur);
+      }
+      if(!def.layered){old.caster=c.caster;old.snap=c.snap;}
+      old.baseVars={...vars};
+      old.refreshDeclarative();
+      emit('statusUpdate',c,n,{target:target.id,actor:target,status:def.key,layer:old.layer,vfx:def.vfx||'',expires:old.expires});
+      return;
+    }
+    removeModifierPrefix(target.stats,'status:'+key+'#');
+    let initLayer=1, initExpires=now+dur;
+    for(let i=1;i<addLayers;i++){
+      if(def.layered)initLayer=Math.min(maxLayer,initLayer+1);
+      if(def.extendDuration)initExpires+=dur;
+      if(!def.disableRefresh)initExpires=Math.max(initExpires,now+dur);
+    }
+    const status={def,independent:false,layer:initLayer,expires:initExpires,caster:c.caster,snap:c.snap,
+      baseVars:{...vars},vars:{...vars,Layer:initLayer,TotalLayers:initLayer},refreshDeclarative,dispelOne,removeAll};
+    function refreshDeclarative(){
+      status.vars={...status.baseVars,Layer:status.layer,TotalLayers:status.layer};
+      removeModifierPrefix(target.stats,'status:'+key+'#');
+      if(def.modifiers?.length){
+        writeStatusModifiers(target.stats,def,'status:'+key+'#S#',status.baseVars,status.layer,status.expires+1e-6);
       }
       if(def.vulnPercent>0){
         target.weakPercent=Math.max(target.weakUntil>now?(target.weakPercent||0):0,def.vulnPercent);
-        target.weakUntil=Math.max(target.weakUntil||0,until);
+        target.weakUntil=Math.max(target.weakUntil||0,status.expires);
       }
     }
-    if(old&&now<=old.expires){old.expires=expires;applyDeclarative(expires);return;}
-    const status={expires};statuses.set(key,status);
-    applyDeclarative(expires);
-    emit('statusStart',c,n,{target:target.id,actor:target,status:def.key,vfx:def.vfx||'',expires});
-    const child=def.graph?graphs.get(def.graph):null;
-    const vars=Object.fromEntries((def.variables||[]).map(v=>[v.uid,v.value]));vars.Layer=1;
-    const context={...c,target,vars,status:def.key};
+    function dispelOne(){
+      if(!def.dispellable||statuses.get(key)!==status||now>status.expires)return 0;
+      if(status.layer<=1)return removeAll();
+      status.layer--;
+      refreshDeclarative();
+      emit('statusUpdate',c,n,{target:target.id,actor:target,status:key,layer:status.layer,vfx:def.vfx||'',expires:status.expires});
+      return 1;
+    }
+    function removeAll(){
+      if(statuses.get(key)!==status)return 0;
+      const prev=now<=status.expires?status.layer:0;
+      statuses.delete(key);
+      removeModifierPrefix(target.stats,'status:'+key+'#');
+      status.vars.Layer=status.vars.TotalLayers=0;
+      emit('statusEnd',c,n,{target:target.id,actor:target,status:def.key,vfx:def.vfx||''});
+      return prev;
+    }
+    statuses.set(key,status);
+    refreshDeclarative();
+    emit('statusStart',c,n,{target:target.id,actor:target,status:def.key,layer:status.layer,vfx:def.vfx||'',expires:status.expires});
     function tick(){
       if(!child||statuses.get(key)!==status||now>status.expires+1e-7||!live(target))return;
-      schedule(child,find(child,child.root).outputs[0].links,context,true);
+      const tickCtx={...c,caster:status.caster,snap:status.snap,target,status:def.key,
+        vars:{...status.baseVars,Layer:status.layer,TotalLayers:status.layer}};
+      schedule(child,find(child,child.root).outputs[0].links,tickCtx,true);
       later(now+def.interval,tick);
     }
     function expire(){
       if(statuses.get(key)!==status)return;
-      if(status.expires>now){later(status.expires,expire);return;}
-      statuses.delete(key);
-      if(def.modifiers?.length){
-        const all=modifiersByStats.get(target.stats);
-        const modSource='status:'+key;
-        if(all){
-          for(const m of def.modifiers){
-            const entries=all.get(m.attribute);
-            if(entries){entries.delete(modSource);if(!entries.size)all.delete(m.attribute);}
-          }
-        }
-      }
-      emit('statusEnd',c,n,{target:target.id,actor:target,status:def.key,vfx:def.vfx||''});
+      if(status.expires>now){later(status.expires+1e-6,expire);return;}
+      removeAll();
     }
     if(child)later(now+def.interval,tick);
-    later(expires,expire);
+    later(status.expires+1e-6,expire);
   }
   function launch(g,n,c){
     const caster=entity(g,links(n,1)[0],c);
@@ -1327,6 +1555,9 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     }
     const normalizedLevel=Math.max(1,Math.round(level));
     const vars={'skill.level':normalizedLevel};
+    for(const d of pkg.declaredVars||[]){
+      if(d?.uid&&d.uid!=='skill.level')vars[d.uid]=normalizeStatusVar(d.type,d.defaultValue);
+    }
     const sharedRow=pkg.levels?.find(r=>r.level===normalizedLevel);
     if(sharedRow)for(const f of sharedRow.fields)vars['level.'+f.key]=f.value;
     const c={targets,externalScope,castHits:trackCastHits?new Set():null,id:++castNo,start:now,caster,target,instance:caster,token:{interrupted:false},

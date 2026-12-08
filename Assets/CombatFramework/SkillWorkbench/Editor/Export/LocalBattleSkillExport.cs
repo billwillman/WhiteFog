@@ -19,6 +19,7 @@ public static class LocalBattleSkillExport
         public List<Graph> graphs = new List<Graph>();
         public List<Status> statuses = new List<Status>();
         public List<SkillLevelTable.Row> levels;
+        public List<StatusVarDef> declaredVars;
     }
     [Serializable] private class Graph
     {
@@ -94,14 +95,23 @@ public static class LocalBattleSkillExport
         public bool[] flags;
         public Stage[] stages;
         public List<SkillLevelTable.Row> levels;
+        public int buffAddLayers;
+        public string buffAddLayersVar;
+        public StatusVarOverride[] buffOverrides;
+        public bool buffByTag;
+        public string buffTag;
     }
-    [Serializable] private class StatusModifier { public string attribute; public int op; public float value; }
+    [Serializable] private class StatusVarDef { public string uid; public int type; public float defaultValue; }
+    [Serializable] private class StatusVarOverride { public string uid; public float value; public string source; }
+    [Serializable] private class StatusModifier { public string attribute; public int op; public float value; public bool readVariable; public string variableUid; }
     [Serializable] private class Status
     {
-        public int id, maxLayer; public string key, graph, vfx; public float duration, interval, vulnPercent;
-        public bool movementSpeed, layered, extendDuration, disableRefresh, dispellable;
+        public int id, maxLayer, stackingMode; public string key, graph, vfx, durationVar; public float duration, interval, vulnPercent;
+        public bool movementSpeed, layered, extendDuration, disableRefresh, dispellable, interruptOnEnter;
         public float speedPerLayer;
+        public string[] tags;
         public List<DynamicFloat> variables;
+        public List<StatusVarDef> declaredVars;
         public List<StatusModifier> modifiers;
     }
 
@@ -171,17 +181,29 @@ public static class LocalBattleSkillExport
         return node;
     }
 
-    public static void Export(OriginalSkillGraph source)
+    public static string CompileToJson(OriginalSkillGraph source) => JsonUtility.ToJson(BuildPackage(source));
+
+    private static Package BuildPackage(OriginalSkillGraph source)
     {
-        if (string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput)) throw new InvalidDataException("请在总配置中选择战斗包输出目录。");
         if (!source || source.sourceId <= 0) throw new InvalidDataException("请选择有原作 ID 的技能图。");
         var pkg = new Package { id = source.sourceId, targetLimit = Mathf.Max(1, source.castTargetLimit), name = source.name, entry = Key(source), opponent = source.previewAsOpponent,
             castWithoutTarget = source.castWithoutTarget,
-            enemyModel = SkillPrefabField.NameOf(source.previewEnemyBinding), randomId = source.CombatRandomId, levels = source.skillLevelTable ? source.skillLevelTable.rows : null };
+            enemyModel = SkillPrefabField.NameOf(source.previewEnemyBinding), randomId = source.CombatRandomId, levels = source.skillLevelTable ? source.skillLevelTable.rows : null,
+            declaredVars = source.dynamicVariables != null && source.dynamicVariables.Count > 0
+                ? source.dynamicVariables.Where(d => d != null && !string.IsNullOrWhiteSpace(d.uid))
+                    .Select(d => new StatusVarDef { uid = d.uid, type = (int)d.type, defaultValue = d.defaultValue }).ToList()
+                : null };
         if (source.CastSelection is SkillTargetSelection castRule)
             pkg.castRule = ExportQuery(castRule, source.CastTargetLimit,
                 (source.useLocalCastRule || source.primaryTargetRule) && castRule.unlimitedTargets);
         Compile(pkg, source);
+        return pkg;
+    }
+
+    public static void Export(OriginalSkillGraph source)
+    {
+        if (string.IsNullOrWhiteSpace(GameSkillPaths.Current?.battleOutput)) throw new InvalidDataException("请在总配置中选择战斗包输出目录。");
+        var pkg = BuildPackage(source);
         var folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), GameSkillPaths.Current.battleOutput, "skills");
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, pkg.id + ".js");
@@ -229,11 +251,22 @@ public static class LocalBattleSkillExport
 
     private static void WritePackage(string path, string data)
     {
-        if (File.Exists(path) && File.ReadAllText(path) == data) return;
+        var utf8 = new UTF8Encoding(false);
+        if (File.Exists(path))
+        {
+            if (File.ReadAllText(path, utf8) == data) return;
+            var attrs = File.GetAttributes(path);
+            if ((attrs & FileAttributes.ReadOnly) != 0)
+                File.SetAttributes(path, attrs & ~FileAttributes.ReadOnly);
+        }
         var temp = Path.Combine(Path.GetDirectoryName(path), Path.GetRandomFileName());
         try {
-            File.WriteAllText(temp, data, new UTF8Encoding(false));
-            if (File.Exists(path)) File.Replace(temp, path, null);
+            File.WriteAllText(temp, data, utf8);
+            if (File.Exists(path))
+            {
+                try { File.Replace(temp, path, null); }
+                catch (IOException) { File.Copy(temp, path, true); }
+            }
             else File.Move(temp, path);
         } finally { if (File.Exists(temp)) File.Delete(temp); }
     }
@@ -319,11 +352,8 @@ public static class LocalBattleSkillExport
             if (x.Type == VariableType.Attribute) AttributeObject.RequireDefinition(x.AttributeKey, asset.name + " · " + x.Uid);
             var n = Add(graph, x, "Variable"); n.type = (int)x.Type; n.value = x.Constant;
             n.key = x.Type == VariableType.Attribute ? x.AttributeKey : x.VariableUid;
-            if (x.Type == VariableType.DynamicVariable &&
-                (x.VariableUid == SkillDynamicVariables.RemovedStatusLayersKey || x.VariableUid == SkillDynamicVariables.RemovedStatusCountKey))
-                throw new InvalidDataException("当前 H5 战斗包尚未支持状态移除结果变量 " + x.Uid + " · " + x.VariableUid);
+            if (x.Type == VariableType.Random) n.duration = x.Max;
             if (x.Type == VariableType.BuffState) throw new InvalidDataException("当前 H5 战斗包尚未支持状态数值 " + x.Uid + " · " + x.BuffStateLabel);
-            if (x.Type == VariableType.Random) throw new InvalidDataException("暂未导出随机变量 " + x.Uid);
         }
         foreach (var x in root.Maths) if (!graph.skipped.Contains(x.Uid)) Add(graph, x, "Math").key = x.Type.ToString();
         foreach (var x in root.Triggers) Add(graph, x, "Trigger");
@@ -354,11 +384,25 @@ public static class LocalBattleSkillExport
             n.sampledPointSpawnOffset = x.sampledPointSpawnOffset;
             n.triggerOnPointArrival = x.triggerOnPointArrival;
             n.ints = x.IntValues.ToArray(); n.strings = x.StringValues.ToArray();
-            if (x.ClassName == "OverTimeEffect" && ((x.buffByTag && n.ints.FirstOrDefault() != 0) ||
-                (x.ProducesStatusRemovalResult && x.outputPort.Any(port => port.uid.Count > 0)) ||
-                x.buffAddLayers > 1 || !string.IsNullOrEmpty(x.buffAddLayersVariableUid) ||
-                x.buffVariableOverrides?.Any(item => item != null && item.enabled && !string.IsNullOrEmpty(item.sourceVariableUid)) == true))
-                throw new InvalidDataException("当前 H5 战斗包尚未支持按标签移除、批量施加或按变量传入状态参数 " + x.Uid);
+            if (x.ClassName == "OverTimeEffect")
+            {
+                n.buffAddLayers = Mathf.Max(1, x.buffAddLayers);
+                n.buffAddLayersVar = x.buffAddLayersVariableUid ?? "";
+                n.buffByTag = x.buffByTag;
+                n.buffTag = x.buffTag ?? "";
+                if (x.buffVariableOverrides != null && x.buffVariableOverrides.Count > 0)
+                {
+                    n.buffOverrides = x.buffVariableOverrides
+                        .Where(item => item != null && item.enabled && !string.IsNullOrWhiteSpace(item.uid))
+                        .Select(item => new StatusVarOverride
+                        {
+                            uid = item.uid,
+                            value = item.value,
+                            source = item.sourceVariableUid ?? ""
+                        })
+                        .ToArray();
+                }
+            }
             if (n.op is "SelectTarget" or "CountTargets" || SkillPresentationTargets.UsesRule(x)) {
                 var rules = x.EffectiveSelection ?? throw new InvalidDataException(x.Uid + " 缺少选目标规则。");
                 var query = ExportQuery(rules, rules.Limit, rules.unlimitedTargets);
@@ -436,18 +480,21 @@ public static class LocalBattleSkillExport
                     }).ToArray();
                     break;
                 case "OverTimeEffect":
+                    var db = GameManager.OverTimeEffectData;
+                    int oteOp = n.ints.FirstOrDefault();
+                    if (x.buffByTag && oteOp != 0)
+                        break;
                     var variable = root.Variables.Single(v => v.Uid == n.inputs[2].links.Single() && v.Type == VariableType.Constant);
                     int id = Mathf.FloorToInt(variable.Constant);
-                    var db = GameManager.OverTimeEffectData;
+                    if (id < 0) break;
                     string uid = db.IdManager.idToKey.Single(k => k.id == id).key;
                     var effect = db.overTimeEffects.Single(e => e.uid == uid);
+                    if (effect.permanent)
+                        throw new InvalidDataException("未支持常驻状态配置 " + uid);
+                    if (pkg.statuses.Any(s => s.id == id)) break;
                     var statusGraph = (GraphObject)effect.DesignGraph;
                     var factor = statusGraph?.RootSet?.Variables?.FirstOrDefault(v =>
                         v.Type == VariableType.DynamicVariable && v.VariableUid == "每层移速倍率");
-                    if (effect.permanent || effect.interruptCastOnEnter ||
-                        (factor == null && (effect.layered || !effect.canBeRefreshed || effect.canBeExtended || n.ints[0] != 0)))
-                        throw new InvalidDataException("未支持的状态配置 " + uid);
-                    if (pkg.statuses.Any(s => s.id == id)) break;
                     var vfxField = effect.FindCustomField("vfx");
                     var vfxPrefab = vfxField != null
                         ? (SkillPrefabField.Resolve(new SkillPrefabBinding { path = vfxField.loadPath, guid = vfxField.assetGuid }) ?? vfxField.value as GameObject)
@@ -457,21 +504,34 @@ public static class LocalBattleSkillExport
                             attribute = m.attributeUid,
                             op = (int)m.operation,
                             value = m.readVariable
-                                ? (effect.DynamicVariables?.Find(v => v.uid == m.variableUid)?.value ?? m.constantValue)
-                                : m.constantValue
+                                ? (effect.DynamicVariables?.Find(v => v.uid == m.variableUid)?.value
+                                    ?? effect.DeclaredVariables?.Find(v => v != null && v.uid == m.variableUid)?.defaultValue
+                                    ?? m.constantValue)
+                                : m.constantValue,
+                            readVariable = m.readVariable,
+                            variableUid = m.variableUid ?? ""
                         }).ToList()
                         : null;
+                    var statusDeclared = effect.DeclaredVariables != null && effect.DeclaredVariables.Count > 0
+                        ? effect.DeclaredVariables.Where(d => d != null && !string.IsNullOrWhiteSpace(d.uid))
+                            .Select(d => new StatusVarDef { uid = d.uid, type = (int)d.type, defaultValue = d.defaultValue }).ToList()
+                        : null;
+                    var statusTags = (effect.tags ?? new List<string>()).Append(effect.category)
+                        .Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => t.Trim()).Distinct().ToArray();
                     float vulnPercent = effect.DynamicVariables?.Find(v => v.uid == "vulnPercent")?.value ?? 0f;
-                    pkg.statuses.Add(new Status { id = id, key = uid, duration = effect.duration, interval = db.OverTimeEffectInterval,
+                    pkg.statuses.Add(new Status { id = id, key = uid, duration = effect.duration, durationVar = effect.durationVariableUid ?? "",
+                        interval = db.OverTimeEffectInterval,
                         movementSpeed = factor != null,
                         speedPerLayer = factor == null ? 0 : effect.DynamicVariables.Find(v => v.uid == factor.VariableUid)?.value ?? factor.Constant,
-                        layered = effect.layered, maxLayer = effect.maxLayer, extendDuration = effect.canBeExtended,
-                        disableRefresh = !effect.canBeRefreshed, dispellable = effect.canBeDispelled,
+                        layered = effect.layered, stackingMode = (int)effect.stackingMode, maxLayer = effect.maxLayer, extendDuration = effect.canBeExtended,
+                        disableRefresh = !effect.canBeRefreshed, dispellable = effect.canBeDispelled, interruptOnEnter = effect.interruptCastOnEnter,
+                        tags = statusTags,
                         graph = statusGraph ? Compile(pkg, statusGraph) : "",
                         vfx = vfxPrefab ? vfxPrefab.name : "",
                         vulnPercent = vulnPercent,
                         modifiers = statusModifiers,
-                        variables = effect.DynamicVariables });
+                        variables = effect.DynamicVariables,
+                        declaredVars = statusDeclared });
                     break;
                 case "AreaWarning":
                     n.fx = SkillPrefabField.NameOf(AreaWarningAction.EffectiveBinding(x));

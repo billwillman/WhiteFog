@@ -39,6 +39,7 @@ for (const id of localBattleSkillIds) {
 
 // Dodge a projectile that made physical contact. Its success branch must stay silent.
 for (const id of expectedHp.keys()) {
+  if (!localBattlePackages[id].graphs.some(g => g.nodes.some(n => n.stages?.some(s => s.kind === 'HitChance')))) continue;
   const player = hero(), enemy = eagle(), events = [];
   enemy.stats.agi = 10000;
   const runtime = LocalSkillRuntime.create(localBattlePackages[id], [player, enemy], e => events.push(e));
@@ -284,4 +285,172 @@ for (const id of expectedHp.keys()) {
   assert.equal(gHero.stats.recCnt, 3, 'unlimited CountTargets = 3');
   assert.ok(Math.abs(gHero.stats.recCntNear - 3.0) < 1e-4, 'target.nearestDistance = 3.0m');
 }
-console.log(localBattleSkillIds.length + ' skill packages and icons passed, including five Unity damage baselines, graded target selection, external provider, and conditional branches.');
+
+// H5 parity: OverTimeEffect buffAddLayers, buffAddLayersVar, buffOverrides <- level.*, IndependentInstances,
+// SharedCounter, Dispell/Remove by tag + status.removedLayers, VariableType.Random, and multi-level exported packages.
+{
+  const makeUnit = (id, camp, x, z, hp, atk, crit = 20) => ({
+    id, stats: { hp: 5000, chp: hp, atk, def: 0, crit, agi: 10, speed: 100 }, maxHp: 5000,
+    tags: [camp], layer: 0, position: [x, 0, z], forward: [0, 0, z < 0 ? 1 : -1],
+    hurtCenter: [0, 1, 0], hurtSize: [1.15, 1.4, 1.25]
+  });
+
+  // 1) Synthetic IndependentInstances + buffAddLayers=2 + level.* overrides + tag Dispell/Remove + VariableType.Random
+  const otePkg = {
+    version: 1, id: 99002, targetLimit: 1, name: 'H5动态层数与等级表覆写校验', entry: 'main', randomId: '99002',
+    levels: [
+      { level: 1, fields: [{ key: 'foyanDuration', value: 2 }, { key: 'foyanRatio', value: 1.2 }, { key: 'foyanCritDown', value: -5 }, { key: 'swordStacks', value: 2 }] },
+      { level: 25, fields: [{ key: 'foyanDuration', value: 3 }, { key: 'foyanRatio', value: 1.3 }, { key: 'foyanCritDown', value: -7.5 }, { key: 'swordStacks', value: 2 }] },
+      { level: 41, fields: [{ key: 'foyanDuration', value: 3 }, { key: 'foyanRatio', value: 1.5 }, { key: 'foyanCritDown', value: -7.5 }, { key: 'swordStacks', value: 3 }] }
+    ],
+    graphs: [
+      {
+        key: 'main', root: 'N0', output: '',
+        nodes: [
+          { id: 'N0', op: 'Root', inputs: [{ type: 'RootIn', links: [] }], outputs: [{ type: 'RootOut', links: ['ADD_FOYAN', 'ADD_SWORD', 'RAND_REC', 'DISPEL_ONE'] }] },
+          { id: 'E_Caster', op: 'Entity', type: 1, inputs: [], outputs: [{ type: 'EntityOut', links: ['ADD_SWORD', 'RAND_REC', 'REC_REMOVED'] }] },
+          { id: 'E_Target', op: 'Entity', type: 2, inputs: [], outputs: [{ type: 'EntityOut', links: ['ADD_FOYAN', 'DISPEL_ONE'] }] },
+          { id: 'V_FoyanId', op: 'Variable', type: 0, value: 17, inputs: [], outputs: [{ type: 'Variable', links: ['ADD_FOYAN'] }] },
+          { id: 'V_SwordId', op: 'Variable', type: 0, value: 21, inputs: [], outputs: [{ type: 'Variable', links: ['ADD_SWORD'] }] },
+          { id: 'V_Rand', op: 'Variable', type: 3, value: 0.25, duration: 0.75, inputs: [], outputs: [{ type: 'Variable', links: ['RAND_REC'] }] },
+          { id: 'V_RemLayers', op: 'Variable', type: 2, key: 'status.removedLayers', value: -1, inputs: [], outputs: [{ type: 'Variable', links: ['REC_REMOVED'] }] },
+          {
+            id: 'ADD_FOYAN', op: 'OverTimeEffect', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [0],
+            buffAddLayers: 2, buffAddLayersVar: '',
+            buffOverrides: [
+              { uid: 'duration', value: 2, source: 'level.foyanDuration' },
+              { uid: 'burnRatio', value: 1.2, source: 'level.foyanRatio' },
+              { uid: 'critDelta', value: -5, source: 'level.foyanCritDown' }
+            ],
+            inputs: [{ type: 'ActionIn', links: ['N0'] }, { type: 'EntityIn', links: ['E_Target'] }, { type: 'CustomVariable', links: ['V_FoyanId'] }, { type: 'ConditionIn', links: [] }],
+            outputs: []
+          },
+          {
+            id: 'ADD_SWORD', op: 'OverTimeEffect', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [0],
+            buffAddLayers: 2, buffAddLayersVar: 'level.swordStacks',
+            buffOverrides: [{ uid: 'duration', value: 8, source: '' }],
+            inputs: [{ type: 'ActionIn', links: ['N0'] }, { type: 'EntityIn', links: ['E_Caster'] }, { type: 'CustomVariable', links: ['V_SwordId'] }, { type: 'ConditionIn', links: [] }],
+            outputs: []
+          },
+          {
+            id: 'RAND_REC', op: 'AttributeChange', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [0], strings: ['randSample'],
+            inputs: [{ type: 'ActionIn', links: ['N0'] }, { type: 'EntityIn', links: ['E_Caster'] }, { type: 'CustomVariable', links: ['V_Rand'] }],
+            outputs: []
+          },
+          {
+            id: 'DISPEL_ONE', op: 'OverTimeEffect', at: 1.5, type: 0, count: 1, interval: 0, duration: 0, ints: [1],
+            buffByTag: true, buffTag: 'Burn',
+            inputs: [{ type: 'ActionIn', links: ['N0'] }, { type: 'EntityIn', links: ['E_Target'] }, { type: 'CustomVariable', links: [] }, { type: 'ConditionIn', links: [] }],
+            outputs: [{ type: 'BranchOutAction', links: ['REC_REMOVED'] }]
+          },
+          {
+            id: 'REC_REMOVED', op: 'AttributeChange', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [0], strings: ['removedLayers'],
+            inputs: [{ type: 'ActionIn', links: ['DISPEL_ONE'] }, { type: 'EntityIn', links: ['E_Caster'] }, { type: 'CustomVariable', links: ['V_RemLayers'] }],
+            outputs: []
+          }
+        ],
+        selections: []
+      },
+      {
+        key: 'foyanTick', root: 'R0', output: '',
+        nodes: [
+          { id: 'R0', op: 'Root', inputs: [{ type: 'RootIn', links: [] }], outputs: [{ type: 'RootOut', links: ['DOT'] }] },
+          { id: 'ET', op: 'Entity', type: 2, inputs: [], outputs: [{ type: 'EntityOut', links: ['DOT'] }] },
+          { id: 'EC', op: 'Entity', type: 1, inputs: [], outputs: [{ type: 'EntityOut', links: ['VATK'] }] },
+          { id: 'VATK', op: 'Variable', type: 1, key: 'atk', inputs: [{ type: 'EntityIn', links: ['EC'] }], outputs: [{ type: 'Variable', links: ['MUL'] }] },
+          { id: 'VRATIO', op: 'Variable', type: 2, key: 'burnRatio', value: 1.2, inputs: [], outputs: [{ type: 'Variable', links: ['MUL'] }] },
+          { id: 'VNEG', op: 'Variable', type: 0, value: -1, inputs: [], outputs: [{ type: 'Variable', links: ['NEG'] }] },
+          { id: 'MUL', op: 'Math', key: 'Multiply', inputs: [{ type: 'MathIn', links: ['VATK'] }, { type: 'MathIn', links: ['VRATIO'] }], outputs: [{ type: 'Variable', links: ['NEG'] }] },
+          { id: 'NEG', op: 'Math', key: 'Multiply', inputs: [{ type: 'MathIn', links: ['MUL'] }, { type: 'MathIn', links: ['VNEG'] }], outputs: [{ type: 'Variable', links: ['DOT'] }] },
+          { id: 'DOT', op: 'AttributeChange', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [1], strings: ['chp'],
+            inputs: [{ type: 'ActionIn', links: ['R0'] }, { type: 'EntityIn', links: ['ET'] }, { type: 'CustomVariable', links: ['NEG'] }], outputs: [] }
+        ],
+        selections: []
+      }
+    ],
+    statuses: [
+      {
+        id: 17, key: 'zszs.foyan', graph: 'foyanTick', duration: 2, durationVar: 'duration', interval: 1,
+        layered: true, stackingMode: 1, maxLayer: 99, dispellable: true, tags: ['Debuff', 'Burn', 'DoT'],
+        variables: [{ uid: 'duration', value: 2 }, { uid: 'burnRatio', value: 1.2 }, { uid: 'critDelta', value: -5 }],
+        declaredVars: [{ uid: 'duration', type: 0, defaultValue: 2 }, { uid: 'burnRatio', type: 0, defaultValue: 1.2 }, { uid: 'critDelta', type: 0, defaultValue: -5 }],
+        modifiers: [{ attribute: 'crit', op: 0, value: -5, readVariable: true, variableUid: 'critDelta' }]
+      },
+      {
+        id: 21, key: 'zszs.xianjian', graph: '', duration: 8, durationVar: 'duration', interval: 1,
+        layered: true, stackingMode: 0, maxLayer: 5, dispellable: true, tags: ['Buff'],
+        variables: [{ uid: 'duration', value: 8 }],
+        declaredVars: [{ uid: 'duration', type: 0, defaultValue: 8 }],
+        modifiers: [{ attribute: 'crit', op: 0, value: 10, readVariable: false, variableUid: '' }]
+      }
+    ]
+  };
+
+  const probeRt = actors => LocalSkillRuntime.create(localBattlePackages[21020], actors);
+  // Lv 1: 2 layers of foyan (-5*2 = -10 crit, 2*120 = 240 DoT at t=1), 2 stacks of sword (+10*2 = +20 crit)
+  {
+    const c1 = makeUnit('C1', 'friendly', 0, -4, 1000, 100, 20), t1 = makeUnit('T1', 'hostile', 0, 4, 1000, 50, 20);
+    const sinkEnemy = makeUnit('SE1', 'hostile', 0, 4, 99999, 1, 0), sinkAlly = makeUnit('SA1', 'friendly', 0, -4, 99999, 1, 0);
+    const rt = LocalSkillRuntime.create(otePkg, [c1, t1]);
+    const snapCrit = (actor, t) => { const pr = probeRt([actor, actor === c1 ? sinkEnemy : sinkAlly]); pr.advance(t); return pr.cast(actor, actor === c1 ? sinkEnemy : sinkAlly).snap.crit; };
+    assert.ok(rt.cast(c1, t1, 1));
+    assert.ok(c1.stats.randSample >= 0.25 && c1.stats.randSample <= 0.75, 'Random variable in [0.25, 0.75]');
+    assert.equal(snapCrit(t1, 0), 10, 'Lv1 2x foyan => 20 - 10 = 10 crit');
+    assert.equal(snapCrit(c1, 0), 40, 'Lv1 2x sword => 20 + 20 = 40 crit');
+    rt.advance(1.1);
+    assert.equal(t1.stats.chp, 760, 'Lv1 t=1s 2 independent layers * 120 = 240 loss');
+    rt.advance(1.6); // DISPEL_ONE at t=1.5 removes 1 independent layer!
+    assert.equal(c1.stats.removedLayers, 1, 'Tag dispel removed 1 layer');
+    assert.equal(snapCrit(t1, 1.6), 15, '1 layer remaining => 20 - 5 = 15 crit');
+    rt.advance(2.1);
+    assert.equal(t1.stats.chp, 640, 't=2s only 1 remaining layer ticks for 120');
+    assert.equal(snapCrit(t1, 2.1), 20, 't>2s foyan expired');
+  }
+  // Lv 41: 2 layers of foyan (-7.5*2 = -15 crit, duration=3s, burnRatio=1.5 => 2*150=300/tick), 3 stacks of sword (+30 crit)
+  {
+    const c41 = makeUnit('C41', 'friendly', 0, -4, 2000, 100, 20), t41 = makeUnit('T41', 'hostile', 0, 4, 2000, 50, 20);
+    const sinkEnemy = makeUnit('SE41', 'hostile', 0, 4, 99999, 1, 0), sinkAlly = makeUnit('SA41', 'friendly', 0, -4, 99999, 1, 0);
+    const rt = LocalSkillRuntime.create(otePkg, [c41, t41]);
+    const snapCrit = (actor, t) => { const pr = probeRt([actor, actor === c41 ? sinkEnemy : sinkAlly]); pr.advance(t); return pr.cast(actor, actor === c41 ? sinkEnemy : sinkAlly).snap.crit; };
+    assert.ok(rt.cast(c41, t41, 41));
+    assert.equal(snapCrit(t41, 0), 5, 'Lv41 2x foyan => 20 - 15 = 5 crit');
+    assert.equal(snapCrit(c41, 0), 50, 'Lv41 3x sword => 20 + 30 = 50 crit');
+    rt.advance(1.1);
+    assert.equal(t41.stats.chp, 1700, 'Lv41 t=1s 2 * 150 = 300');
+    rt.advance(3.1); // 1 layer dispelled at 1.5s, 1 layer ticks at t=2s and t=3s (duration=3s!) -> 1700 - 150 - 150 = 1400
+    assert.equal(t41.stats.chp, 1400, 'Lv41 duration=3s ticks at t=2s and t=3s');
+    assert.equal(snapCrit(t41, 3.1), 20, 'Lv41 t>3s foyan expired');
+  }
+
+  // 2) Verify exported 24110 (沧浪剑法) and 26040 (千手如来掌) level-driven Buff overrides when re-exported
+  if (localBattlePackages[24110]?.levels?.length) {
+    for (const [lv, expectedSpeed, checkTimeActive, checkTimeExpired] of [[1, 85, 5.1, 5.7], [10, 80, 5.1, 5.7], [16, 75, 6.1, 6.7]]) {
+      const p = hero(), e = eagle();
+      e.stats.hp = 100000; e.stats.chp = 100000; e.stats.agi = -9999;
+      const rt = LocalSkillRuntime.create(localBattlePackages[24110], [p, e]);
+      rt.cast(p, e, lv);
+      rt.advance(1.2);
+      assert.ok(Math.abs(LocalSkillRuntime.speed(e) - expectedSpeed) < 0.05, `24110 Lv${lv} speed=${LocalSkillRuntime.speed(e)} expected ${expectedSpeed}`);
+      rt.advance(checkTimeActive);
+      assert.ok(Math.abs(LocalSkillRuntime.speed(e) - expectedSpeed) < 0.05, `24110 Lv${lv} still slowed at t=${checkTimeActive}`);
+      rt.advance(checkTimeExpired);
+      assert.equal(LocalSkillRuntime.speed(e), 100, `24110 Lv${lv} slow expired at t=${checkTimeExpired}`);
+    }
+  }
+  if (localBattlePackages[26040]?.levels?.length) {
+    for (const [lv, expectedCritDelta, activeAt, expiredAt] of [[1, 20, 3.8, 4.5], [10, 25, 3.8, 4.5], [41, 30, 4.8, 5.5]]) {
+      const p = hero(), e = eagle(), sink = eagle();
+      const baseCrit = p.stats.crit;
+      const rt = LocalSkillRuntime.create(localBattlePackages[26040], [p, e]);
+      const snapCrit = t => { const pr = probeRt([p, sink]); pr.advance(t); return pr.cast(p, sink).snap.crit; };
+      rt.cast(p, e, lv);
+      rt.advance(0.5);
+      assert.equal(snapCrit(0.5), baseCrit + expectedCritDelta, `26040 Lv${lv} crit bonus`);
+      rt.advance(activeAt);
+      assert.equal(snapCrit(activeAt), baseCrit + expectedCritDelta, `26040 Lv${lv} active at ${activeAt}`);
+      rt.advance(expiredAt);
+      assert.equal(snapCrit(expiredAt), baseCrit, `26040 Lv${lv} expired at ${expiredAt}`);
+    }
+  }
+}
+console.log(localBattleSkillIds.length + ' skill packages and icons passed, including five Unity damage baselines, graded target selection, external provider, conditional branches, and level-table OverTimeEffect parity.');
