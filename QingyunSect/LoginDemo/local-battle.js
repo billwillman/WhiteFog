@@ -705,11 +705,11 @@ try {
       if(formal&&clip&&e.actor===source&&source.tipUntil>t)source.tipUntil=t+clip.duration;
     }
     if(name==='effect'){
-      if(e.actor.rig?.parts.some(part=>part.p.attachment===e.effect&&part.p.bone===e.bone))
+      if(e.actor?.rig?.parts.some(part=>part.p.attachment===e.effect&&part.p.bone===e.bone))
         attachments.push({actor:e.actor,bone:e.bone,key:e.effect,end:t+e.duration});
       else{
         const localRot=e.hasRotation?LocalSkillRuntime.quatBasis(LocalSkillRuntime.quatEuler(e.rotation)):null;
-        particles.push({key:keyFor(e.effect,e.actor!==hero),start:t,p:e.point,owner:e.follow?e.actor:null,bone:e.bone,
+        particles.push({key:keyFor(e.effect,e.actor?e.actor!==hero:source!==hero),start:t,p:e.point,owner:e.follow?e.actor:null,bone:e.bone,
           followRotation:!!e.followRotation,offset:e.offset,localRot,
           heading:e.hasRotation?basisScreenHeading(e.point,e.facing):undefined,
           scale:e.scale>0?e.scale:1,end:e.duration>0?t+e.duration:null});
@@ -1058,7 +1058,7 @@ try {
       glow.addColorStop(0,'#ffc96600');glow.addColorStop(.74,'#ffd78190');glow.addColorStop(1,'#ffb62c00');
       ctx.fillStyle=glow;ctx.fillRect(x-radius,y-radius,2*radius,2*radius);
     }
-    areaWarnings=areaWarnings.filter(w=>time<w.end&&(!w.cancelOnInterrupt||(!w.castToken?.interrupted&&w.actor?.stats?.chp>0&&!w.actor?.deathAt)));
+    areaWarnings=areaWarnings.filter(w=>time<w.end&&(!w.cancelOnInterrupt||(!w.castToken?.interrupted&&(!w.actor||(w.actor.stats?.chp>0&&!w.actor.deathAt)))));
     if(areaWarnings.length){
       ctx.save();
       for(const w of areaWarnings){

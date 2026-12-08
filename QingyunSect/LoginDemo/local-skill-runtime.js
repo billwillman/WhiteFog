@@ -103,7 +103,35 @@ function rollKey(seed,...parts){
   return seed;
 }
 const actorKey=actor=>String(actor.randomId??actor.id);
-const passesRoll=(probability,key)=>probability>0 && (probability>=1||Number(key>>40n)/16777216<probability);
+const rollFloat=key=>Number(key>>40n)/16777216;
+const passesRoll=(probability,key)=>probability>0 && (probability>=1||rollFloat(key)<probability);
+function matchesSamplePointFilter(n,sp){
+  if(!sp||!n.samplePointFilterMode)return true;
+  if(sp.index<=0||sp.count<=0)return false;
+  if(n.samplePointFilterMode===2)return sp.index===sp.count;
+  const spec=(n.samplePointIndicesSpec||'').trim();
+  if(!spec)return sp.index===1;
+  for(const raw of spec.split(/[,，;；\s]+/)){
+    if(!raw)continue;
+    const m=raw.match(/^(-?\d+)\s*[-~]\s*(-?\d+)$/);
+    if(m){
+      let lo=Number(m[1]),hi=Number(m[2]);
+      if(lo>hi)[lo,hi]=[hi,lo];
+      if(sp.index>=lo&&sp.index<=hi)return true;
+    }else if(Number(raw)===sp.index)return true;
+  }
+  return false;
+}
+function planarForward(v){
+  if(!v)return [0,0,1];
+  const len=Math.hypot(v[0]||0,v[2]||0);
+  return len>1e-5?[(v[0]||0)/len,0,(v[2]||0)/len]:[0,0,1];
+}
+function rotateYaw(fwd,deg){
+  if(!deg||Math.abs(deg)<=1e-4)return fwd;
+  const rad=deg*Math.PI/180, cs=Math.cos(rad), sn=Math.sin(rad);
+  return [fwd[0]*cs+fwd[2]*sn,0,-fwd[0]*sn+fwd[2]*cs];
+}
 function createCooldowns(catalog){
   const actors=new WeakMap(), durations=new Map((catalog?.skills||[]).map(s=>[s.id,s.seconds]));
   function remaining(actor,id,now){return Math.max(0,(actors.get(actor)?.get(id)??0)-now);}
@@ -156,8 +184,11 @@ function tagMatches(actor,query){
   }
   return query.exclude ? !found : found;
 }
-function acceptsContact(n,caster,actor,aimed){
-  if(n.recipients===0 ? actor!==aimed : actor===caster)return false;
+function acceptsContact(n,caster,actor,aimed,fixedEnd=false){
+  if(fixedEnd && n.recipients===0){
+    if(actor===caster)return false;
+    if(!n.hitTagMode)return side(caster)*side(actor)===-1;
+  }else if(n.recipients===0 ? actor!==aimed : actor===caster)return false;
   if(!n.hitTagMode)return n.recipients===0||(n.tags||[]).some(t=>actor.tags.includes(t)||
     (t==='Player'&&side(actor)===1)||(t==='Enemy'&&side(actor)===-1));
   if(n.hitRelation && side(caster)*side(actor)!==(n.hitRelation===1?-1:1))return false;
@@ -345,6 +376,11 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
       if(!c.selectedTarget)return null;
       return {origin:c.selectedTarget.position,forward:c.selectedTarget.forward,excluded:rule.excludeCenterTarget?c.selectedTarget:null};
     }
+    if(mode===4){
+      if(!c.sampledPoint)return null;
+      return {origin:c.sampledPoint.position,forward:c.sampledPoint.forward,excluded:null};
+    }
+    if(c.sampledPoint&&!c.contact)return {origin:c.sampledPoint.position,forward:c.sampledPoint.forward,excluded:null};
     return {origin:c.eventPoint||c.caster.position,forward:c.caster.forward,excluded:null};
   }
   function selectTargetCandidates(rule,c,extra,encounterOrder,castEntry=false) {
@@ -410,7 +446,7 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
   }
   function canSteer(g,n,seen=new Set()){
     if(n.op==='RedirectProjectile')return true;
-    if((n.op!=='SelectTarget' && n.op!=='CountTargets' && n.op!=='Branch')||seen.has(n.id))return false;
+    if((n.op!=='SelectTarget' && n.op!=='CountTargets' && n.op!=='SampleAreaPoints' && n.op!=='Branch')||seen.has(n.id))return false;
     seen.add(n.id);
     return n.outputs.some(p=>p.links.some(link=>canSteer(g,find(g,link),seen)));
   }
@@ -494,7 +530,8 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
       }
       for(let i=0;i<count;i++)later(now+n.at+i*step,()=>{
         try {
-          if((!detached&&c.token.interrupted)||!n.inputs.filter(p=>p.type==='ConditionIn').every(p=>p.links.every(k=>condition(g,k,c))))return;
+          if((!detached&&c.token.interrupted)||!matchesSamplePointFilter(n,c.sampledPoint)||
+            !n.inputs.filter(p=>p.type==='ConditionIn').every(p=>p.links.every(k=>condition(g,k,c))))return;
           if(n.op==='FormulaImpact')settle(g,n,c,i);
           else execute(g,n,{...c,roll:rollKey(c.roll,'release',n.id,i)});
         } finally {
@@ -659,33 +696,48 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
   function launch(g,n,c){
     const caster=entity(g,links(n,1)[0],c);
     if(!live(caster))return;
+    const sp=c.sampledPoint, usage=sp?(n.sampledPointUsage||0):0;
+    const toFixed=usage===2||usage===3;
     const ruleAim=n.aimRule?.maxTargets>0;
-    let aimed;
-    if(!ruleAim)aimed=n.castTargetIndex>0?rosterTarget(c.targets,n.castTargetIndex,n.rosterShortfall):entity(g,links(n,2)[0],c);
-    if(ruleAim || n.aimGates?.length){
-      const allowed=(n.aimGates||[]).map(gate=>gate.rule?.maxTargets>0 ? new Set(selectTargets(gate.rule,c)) : gate.filter);
-      const eligible=actor=>allowed.every(gate=>{
-        if(gate instanceof Set)return gate.has(actor);
-        if(!gate?.kind)return false;
-        const delta=sub(actor.position,c.eventPoint||caster.position), hp=actor.stats.hp??actor.maxHp;
-        return matchesFilter(gate,c,actor,dot(delta,delta),hp>0?100*actor.stats.chp/hp:Infinity);
-      });
-      if(ruleAim){
-        const targets=selectTargets(n.aimRule,c,eligible);
-        aimed=rosterTarget(targets,Math.max(1,n.castTargetIndex||0),n.rosterShortfall);c={...c,targets};
-      }else{
-        if(!aimed || !eligible(aimed))return;
-        c={...c,targets:c.targets.filter(eligible)};
+    let aimed=null;
+    if(!toFixed){
+      if(!ruleAim)aimed=n.castTargetIndex>0?rosterTarget(c.targets,n.castTargetIndex,n.rosterShortfall):entity(g,links(n,2)[0],c);
+      if(ruleAim || n.aimGates?.length){
+        const allowed=(n.aimGates||[]).map(gate=>gate.rule?.maxTargets>0 ? new Set(selectTargets(gate.rule,c)) : gate.filter);
+        const eligible=actor=>allowed.every(gate=>{
+          if(gate instanceof Set)return gate.has(actor);
+          if(!gate?.kind)return false;
+          const delta=sub(actor.position,c.eventPoint||caster.position), hp=actor.stats.hp??actor.maxHp;
+          return matchesFilter(gate,c,actor,dot(delta,delta),hp>0?100*actor.stats.chp/hp:Infinity);
+        });
+        if(ruleAim){
+          const targets=selectTargets(n.aimRule,c,eligible);
+          aimed=rosterTarget(targets,Math.max(1,n.castTargetIndex||0),n.rosterShortfall);c={...c,targets};
+        }else{
+          if(!aimed || !eligible(aimed))return;
+          c={...c,targets:c.targets.filter(eligible)};
+        }
       }
+      if(!live(aimed))return;
     }
-    if(!live(caster)||!live(aimed))return;
     const socketBasis=anchorBasis(caster,n.bone,now);
     const launchBasis=n.offsetSpace===1?socketBasis:basis(caster.forward);
-    const start=add(anchor(caster,n.bone,now),rotate(xyz(n.from),launchBasis));
+    let start;
+    if(usage===3){
+      const dropOff=hasVec(n.sampledPointSpawnOffset)?xyz(n.sampledPointSpawnOffset):[0,10,0];
+      start=add(sp.position,dropOff);
+    }else if(usage===1){
+      const spBasis=basis(sp.forward);
+      const off=hasVec(n.sampledPointSpawnOffset)?xyz(n.sampledPointSpawnOffset):xyz(n.from);
+      start=add(sp.position,rotate(off,spBasis));
+    }else{
+      start=add(anchor(caster,n.bone,now),rotate(xyz(n.from),launchBasis));
+    }
+    const fixedEnd=toFixed?add(sp.position,rotate(xyz(n.to),basis(sp.forward))):null;
     const upRef=n.inheritSocketRoll?socketBasis[1]:null;
-    const flight={g,n,c,caster,born:now,visited:new Set(),cursor:c.targets.indexOf(aimed),contact:null,upRef};
-    startLeg(flight,start,aimed);
-    shots.push(flight);emit('launch',c,n,{target:aimed.id,shot:flight});
+    const flight={g,n,c,caster,born:now,visited:new Set(),cursor:aimed?c.targets.indexOf(aimed):-1,contact:null,upRef,fixedEnd};
+    startLeg(flight,start,aimed,false,fixedEnd);
+    shots.push(flight);emit('launch',c,n,{target:aimed?.id??null,point:fixedEnd||undefined,shot:flight});
   }
   function shotFrame(f,from,to){
     const n=f.n, straight=!n.trajectory||n.trajectory===3;
@@ -705,9 +757,9 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
       frame=composeBasis(frame,quatBasis(quatEuler(xyz(n.visualRotation))));
     return frame;
   }
-  function startLeg(f,start,aimed,trackingUpdate=false){
+  function startLeg(f,start,aimed,trackingUpdate=false,fixedEnd=null){
     if(!trackingUpdate)f.legBorn=now;
-    const n=f.n,end=add(anchor(aimed,n.targetBone,now),rotate(xyz(n.to),basis(aimed.forward)));
+    const n=f.n, end=fixedEnd||add(anchor(aimed,n.targetBone,now),rotate(xyz(n.to),basis(aimed.forward)));
     const line=sub(end,start),dir=length(line)?unit(line):f.caster.forward;
     const distance=length(line),accel=n.acceleration;
     const speed=trackingUpdate?Math.max(0,n.speed+accel*(now-f.legBorn)):n.speed;
@@ -716,8 +768,8 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     const reach=!timed&&accel<0?Math.min(distance,-speed*speed/(2*accel)):distance;
     const timeAt=d=>timed?(distance?duration*d/distance:0):d===0?0:2*d/(speed+Math.sqrt(Math.max(0,speed*speed+2*accel*d)));
     const at=t=>timed?distance*Math.min(1,t/duration):Math.min(reach,Math.max(0,(speed+.5*accel*t)*t));
-    Object.assign(f,{aimed,start,end,dir,basis:basisWithUp(dir,f.upRef),legStart:now,reach,timeAt,at,endTime:now+(timed?duration:timeAt(reach)),contact:null});
-    if(n.followTarget){
+    Object.assign(f,{aimed,fixedEnd,start,end,dir,basis:basisWithUp(dir,f.upRef),legStart:now,reach,timeAt,at,endTime:now+(timed?duration:timeAt(reach)),contact:null});
+    if(n.followTarget&&!fixedEnd){
       if(speed<=0){f.endTime=now;f.position=()=>f.contact?.point??start;return;}
       f.endTime=Math.min(f.endTime,f.legBorn+n.trackingTimeout);
     }
@@ -777,8 +829,8 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
   function nextContact(f,until){
     const n=f.n;
     if(f.contact)return null;
-    if(n.recipients===0&&!live(f.aimed))return {time:now};
-    if(n.followTarget&&live(f.aimed)&&now<f.legBorn+n.trackingTimeout){
+    if(!f.fixedEnd&&n.recipients===0&&!live(f.aimed))return {time:now};
+    if(!f.fixedEnd&&n.followTarget&&live(f.aimed)&&now<f.legBorn+n.trackingTimeout){
       const aim=add(anchor(f.aimed,n.targetBone,now),rotate(xyz(n.to),basis(f.aimed.forward)));
       if(length(sub(aim,f.end))>1e-7)startLeg(f,f.position(now),f.aimed,true);
     }
@@ -787,7 +839,7 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     if(hi>=lo && xyz(n.size).every(v=>v>0)){
       const collisionPool=f.c.externalScope?f.c.externalScope.list():actors;
       const eligible=collisionPool.filter(actor=>!f.visited.has(actor)&&live(actor)&&(n.mask&(1<<actor.layer))&&
-        acceptsContact(n,f.caster,actor,f.aimed));
+        acceptsContact(n,f.caster,actor,f.aimed,!!f.fixedEnd));
       let begin=lo;
       while(eligible.length){
         let end=hi;
@@ -841,6 +893,29 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     const actor=n.onTarget?target:caster;
     const effectScale=n.effectScale>0?n.effectScale:1;
     const hasRot=hasVec(n.visualRotation), rotVec=xyz(n.visualRotation), offVec=xyz(n.offset);
+    if(n.sampledPointUsage===1 && c.sampledPoint){
+      const sp=c.sampledPoint, base=basis(sp.forward);
+      const localRot=hasRot?quatBasis(quatEuler(rotVec)):null;
+      const facing=localRot?composeBasis(base,localRot):base;
+      const point=add(sp.position,hasVec(n.offset)?rotate(offVec,base):[0,0,0]);
+      emit('effect',c,n,{effect:n.fx,bone:'',follow:false,followRotation:false,
+        offset:offVec,rotation:rotVec,hasRotation:hasRot,scale:effectScale,facing,
+        duration:n.value,actor:null,point});
+      if(n.triggerHit){
+        function testPoint(){
+          const pool=target&&live(target)?[target]:(c.externalScope?c.externalScope.list():actors).filter(a=>live(a)&&a!==caster&&side(caster)*side(a)===-1);
+          let hitAny=false;
+          for(const cand of pool){
+            const overlap=contactFraction(point,[0,0,0],facing,scale(xyz(n.size),.5),
+              localPoint(cand,cand.hurtCenter),basis(cand.forward),scale(cand.hurtSize,.5));
+            if(overlap!==null){hitAny=true;emit('contact',c,n,{point,target:cand.id});dispatchContact(g,n,c,cand,null,point);}
+          }
+          if(!hitAny)emit('miss',c,n,{point,target:target?.id??null});
+        }
+        if(n.hitDelay>0)later(now+n.hitDelay,testPoint);else testPoint();
+      }
+      return;
+    }
     for(const shown of presentationTargets(n,c,actor)){
       if(!live(shown))continue;
       const pose=cuePose(shown,n,now);
@@ -860,6 +935,175 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
       if(overlap!==null)dispatchContact(g,n,c,target,null,center);
     }
     if(n.hitDelay>0)later(now+n.hitDelay,test);else test();
+  }
+  function sampleUniformLocal(s,u1,u2){
+    if(s.shape===0){
+      const rMax=Math.max(0,s.outerRadius??4), rMin=Math.max(0,Math.min(rMax,s.innerRadius||0));
+      const r=Math.sqrt(rMin*rMin+u1*(rMax*rMax-rMin*rMin)), th=u2*Math.PI*2;
+      return [r*Math.sin(th),0,r*Math.cos(th)];
+    }
+    if(s.shape===1){
+      const rx=Math.max(0,s.ellipseRadiusX??3), rz=Math.max(0,s.ellipseRadiusZ??5);
+      const rho0=Math.max(0,Math.min(1,s.innerRatio||0));
+      const rho=Math.sqrt(rho0*rho0+u1*(1-rho0*rho0)), th=u2*Math.PI*2;
+      return [rx*rho*Math.sin(th),0,rz*rho*Math.cos(th)];
+    }
+    if(s.shape===2){
+      const rMax=Math.max(0,s.outerRadius??4), rMin=Math.max(0,Math.min(rMax,s.innerRadius||0));
+      const r=Math.sqrt(rMin*rMin+u1*(rMax*rMax-rMin*rMin));
+      const half=Math.max(1,Math.min(360,s.sectorAngle??120))*0.5*Math.PI/180;
+      const th=-half+(2*half)*u2;
+      return [r*Math.sin(th),0,r*Math.cos(th)];
+    }
+    if(s.shape===3){
+      const w=Math.max(0,s.rectWidth??4), l=Math.max(0,s.rectLength??6);
+      return [(u1-0.5)*w,0,(u2-0.5)*l];
+    }
+    return [0,0,0];
+  }
+  function sampleStratifiedLocal(s,index,count,u1,u2){
+    const jitter=Math.max(0,Math.min(1,s.jitterRatio??0.35));
+    if(s.shape===3){
+      const w=Math.max(0,s.rectWidth??4), l=Math.max(0,s.rectLength??6);
+      const aspect=l>1e-4?Math.max(0.1,Math.min(10,w/l)):1;
+      const cols=Math.max(1,Math.min(count,math.Round(Math.sqrt(count*aspect))));
+      const rows=Math.ceil(count/cols), col=index%cols, row=Math.floor(index/cols);
+      const colsInRow=row===rows-1?Math.max(1,count-row*cols):cols;
+      const nx=Math.max(0,Math.min(1,(col+0.5+(u1-0.5)*jitter)/colsInRow));
+      const nz=Math.max(0,Math.min(1,(row+0.5+(u2-0.5)*jitter)/rows));
+      return [(nx-0.5)*w,0,(nz-0.5)*l];
+    }
+    const radialU=Math.max(0,Math.min(1,0.5+(u1-0.5)*Math.max(0.0001,jitter)));
+    const angularU=(index+0.5+(u2-0.5)*jitter)/Math.max(1,count);
+    const radWeight=jitter>0.0001?radialU:1;
+    if(s.shape===2){
+      const rMax=Math.max(0,s.outerRadius??4), rMin=Math.max(0,Math.min(rMax,s.innerRadius||0));
+      const r=Math.sqrt(rMin*rMin+radWeight*(rMax*rMax-rMin*rMin));
+      const half=Math.max(1,Math.min(360,s.sectorAngle??120))*0.5*Math.PI/180;
+      const th=-half+(2*half)*Math.max(0,Math.min(1,angularU));
+      return [r*Math.sin(th),0,r*Math.cos(th)];
+    }
+    const angle=angularU*Math.PI*2;
+    if(s.shape===1){
+      const rx=Math.max(0,s.ellipseRadiusX??3), rz=Math.max(0,s.ellipseRadiusZ??5);
+      const rho0=Math.max(0,Math.min(1,s.innerRatio||0));
+      const rho=Math.sqrt(rho0*rho0+radWeight*(1-rho0*rho0));
+      return [rx*rho*Math.sin(angle),0,rz*rho*Math.cos(angle)];
+    }
+    const rMax=Math.max(0,s.outerRadius??4), rMin=Math.max(0,Math.min(rMax,s.innerRadius||0));
+    const r=Math.sqrt(rMin*rMin+radWeight*(rMax*rMax-rMin*rMin));
+    return [r*Math.sin(angle),0,r*Math.cos(angle)];
+  }
+  function sampleAreaPoints(g,n,c){
+    const outLinks=n.outputs.flatMap(port=>port.links);
+    if(!outLinks.length)return;
+    const s=n.areaSample||{};
+    const aimEntity=s.facingMode===2&&links(n,2).length?entity(g,links(n,2)[0],c):null;
+    const casterPos=c.caster?.position||null, aimPos=aimEntity?.position||null;
+    const buildBasis=(pos,rawFwd)=>{
+      let fwd=[0,0,1];
+      if((s.facingMode||0)===0){
+        if(casterPos){
+          const dx=pos[0]-casterPos[0], dz=pos[2]-casterPos[2], len=Math.hypot(dx,dz);
+          fwd=len>1e-5?[dx/len,0,dz/len]:planarForward(rawFwd);
+        }else fwd=planarForward(rawFwd);
+      }else if(s.facingMode===1)fwd=planarForward(rawFwd);
+      else if(s.facingMode===2){
+        if(aimPos){
+          const dx=aimPos[0]-pos[0], dz=aimPos[2]-pos[2], len=Math.hypot(dx,dz);
+          fwd=len>1e-5?[dx/len,0,dz/len]:planarForward(rawFwd);
+        }else fwd=planarForward(rawFwd);
+      }
+      return rotateYaw(fwd,s.yawOffsetDegrees||0);
+    };
+    const centers=[];
+    const addCenter=(rawPos,rawFwd,centerEntity=null)=>{
+      const fwd=buildBasis(rawPos,rawFwd);
+      const b=basis(fwd);
+      const origin=hasVec(s.localOffset)?add(rawPos,rotate(xyz(s.localOffset),b)):rawPos;
+      centers.push({origin,forward:fwd,basis:b,centerEntity});
+    };
+    if(s.centerMode===1){
+      if(c.sampledPoint)addCenter(c.sampledPoint.position,c.sampledPoint.forward,c.sampledPoint.centerEntity);
+      else if(c.eventPoint)addCenter(c.eventPoint,c.caster?.forward,c.target||null);
+    }else if(n.selection){
+      for(const cand of selectTargets(n.selection,c)){
+        if(!live(cand))continue;
+        addCenter(cand.position,cand.forward,cand);
+        if(s.onlyFirstRuleTarget)break;
+      }
+    }else{
+      const centerEntity=links(n,1).length?entity(g,links(n,1)[0],c):(c.target||c.caster);
+      if(centerEntity)addCenter(centerEntity.position,centerEntity.forward,centerEntity);
+      else if(c.sampledPoint)addCenter(c.sampledPoint.position,c.sampledPoint.forward,c.sampledPoint.centerEntity);
+      else if(c.eventPoint)addCenter(c.eventPoint,c.caster?.forward,null);
+    }
+    const useSpacing=(s.distribution||0)===0 && (s.minPointSpacing||0)>0.0001;
+    const minSpacingSq=(s.minPointSpacing||0)*(s.minPointSpacing||0);
+    centers.forEach((center,centerOrd)=>{
+      let raw=4;
+      const evalCtx=center.centerEntity&&n.selection?{...c,target:center.centerEntity,selectedTarget:center.centerEntity}:c;
+      if(s.pointCountFormula)raw=formula(s.pointCountFormula,evalCtx);
+      else if(links(n,3).length)raw=value(g,links(n,3)[0],evalCtx);
+      if(!Number.isFinite(raw))return;
+      const count=Math.max(0,Math.min(64,math.Round(raw)));
+      if(count<=0)return;
+      const baseRoll=rollKey(c.roll,'sampleArea',n.id,centerOrd);
+      const locals=[];
+      for(let i=0;i<count;i++){
+        if(s.distribution===1){
+          const r=rollKey(baseRoll,'strat',i);
+          locals.push(sampleStratifiedLocal(s,i,count,rollFloat(rollKey(r,0)),rollFloat(rollKey(r,1))));
+        }else if(!useSpacing||i===0){
+          const r=rollKey(baseRoll,'pt',i);
+          locals.push(sampleUniformLocal(s,rollFloat(rollKey(r,0)),rollFloat(rollKey(r,1))));
+        }else{
+          let best=[0,0,0], bestSq=-1;
+          for(let attempt=0;attempt<24;attempt++){
+            const r=rollKey(baseRoll,'cand',i,attempt);
+            const cand=sampleUniformLocal(s,rollFloat(rollKey(r,0)),rollFloat(rollKey(r,1)));
+            let nearestSq=Infinity;
+            for(let prev=0;prev<i;prev++){
+              const dx=cand[0]-locals[prev][0], dz=cand[2]-locals[prev][2], dSq=dx*dx+dz*dz;
+              if(dSq<nearestSq)nearestSq=dSq;
+            }
+            if(nearestSq>=minSpacingSq){best=cand;bestSq=nearestSq;break;}
+            if(nearestSq>bestSq){bestSq=nearestSq;best=cand;}
+          }
+          locals.push(best);
+        }
+      }
+      const points=locals.map((local,i)=>{
+        const world=add(center.origin,rotate(local,center.basis));
+        const dist=Math.hypot(local[0],local[2]);
+        let ptFwd=center.forward;
+        if(dist>1e-4&&s.shape===2)ptFwd=planarForward(rotate(local,center.basis));
+        return {position:world,forward:ptFwd,areaCenter:center.origin,index:i+1,count,distance:dist,centerEntity:center.centerEntity};
+      });
+      const emitPt=pt=>{
+        const vars={...c.vars,'sample.index':pt.index,'sample.count':pt.count,'sample.distance':pt.distance};
+        const branch={...c,sampledPoint:pt,eventPoint:pt.position,vars,
+          selectedTarget:pt.centerEntity&&n.selection?pt.centerEntity:c.selectedTarget,
+          roll:rollKey(c.roll,'samplePt',n.id,centerOrd,pt.index)};
+        emit('sampleAreaPoint',branch,n,{point:pt.position,forward:pt.forward,index:pt.index,count:pt.count,distance:pt.distance});
+        schedule(g,outLinks,branch,!!c.sourceNode);
+      };
+      emitPt(points[0]);
+      if(points.length<=1)return;
+      const interval=s.pointInterval||0, cancel=s.cancelRemainingOnInterrupt!==false;
+      if(interval<=0.0001){
+        for(let i=1;i<points.length;i++){
+          if(cancel&&c.token.interrupted)break;
+          emitPt(points[i]);
+        }
+      }else{
+        const step=Math.max(0.01,interval);
+        for(let i=1;i<points.length;i++){
+          const pt=points[i];
+          later(now+i*step,()=>{if(!(cancel&&c.token.interrupted))emitPt(pt);});
+        }
+      }
+    });
   }
   function execute(g,n,c){
     switch(n.op){
@@ -932,6 +1176,7 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
         schedule(g,outLinks,branch,!!c.sourceNode);
         return;
       }
+      case 'SampleAreaPoints':sampleAreaPoints(g,n,c);return;
       case 'RedirectProjectile':redirect(g,n,c);return;
       case 'Projectile':launch(g,n,c);return;
       case 'OverTimeEffect':addStatus(g,n,c);return;
@@ -994,6 +1239,23 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
         const duration=Math.max(.01,n.duration||fl[8]||1.5);
         const cancelOnInterrupt=n.flags?.length?!!n.flags[0]:true;
         const aim=facingMode===0&&links(n,2).length?entity(g,links(n,2)[0],c):null;
+        if(n.sampledPointUsage===1 && c.sampledPoint){
+          const sp=c.sampledPoint;
+          let dir=planarForward(sp.forward);
+          if(aim){
+            const dx=aim.position[0]-sp.position[0], dz=aim.position[2]-sp.position[2], len=Math.hypot(dx,dz);
+            if(len>1e-5)dir=[dx/len,0,dz/len];
+          }
+          const fwd=rotateYaw(dir,yawOffset);
+          const right=[fwd[2],0,-fwd[0]];
+          const at=[sp.position[0]+right[0]*ox+fwd[0]*oz, sp.position[1]+oy, sp.position[2]+right[2]*ox+fwd[2]*oz];
+          emit('areaWarning',c,n,{
+            actor:null, fx:n.fx||'', shape:shapeMode, point:at, forward:fwd,
+            range, coneAngle, rectWidth, customScale, start:now, end:now+duration, duration,
+            cancelOnInterrupt, castToken:c.token
+          });
+          return;
+        }
         for(const origin of presentationTargets(n,c,entity(g,links(n,1)[0],c))){
           if(!origin)continue;
           let dir=origin.facing||[0,0,1];
@@ -1026,7 +1288,16 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
         const {f,actor}=first;now=Math.min(horizon,Math.max(now,first.time));
         const point=f.position(now);
         emit(actor?'contact':'miss',f.c,f.n,{point,target:actor?.id,shot:f});
-        if(!actor){finishShot(f);continue;}
+        if(!actor){
+          if(f.fixedEnd){
+            emit('pointArrival',f.c,f.n,{point,shot:f});
+            if(f.n.triggerOnPointArrival){
+              const actions=f.n.outputs.filter(port=>port.type==='BranchOutAction').flatMap(port=>port.links);
+              if(actions.length)schedule(f.g,actions,{...f.c,eventPoint:point,sourceNode:f.n.id,contact:null,projectileNode:f.n.id},true);
+            }
+          }
+          finishShot(f);continue;
+        }
         f.visited.add(actor);
         f.c.castHits?.add(actor);
         f.hitNumber=(f.hitNumber||0)+1;
