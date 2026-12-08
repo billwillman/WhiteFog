@@ -3,6 +3,7 @@ using System.Collections.Generic;
 namespace SoftKitty
 {
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public class Branch : NodeBase
     {
         public BranchType Type = BranchType.Variable;

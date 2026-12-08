@@ -98,6 +98,7 @@ namespace SoftKitty
     /// Root node can access all nodes in the Graph, and it is a expandable node which you can use the 'Custom Graph Interface Tool' to create your custom Root Node.
     /// </summary>
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public class Root : CustomNode
     {
         /// <summary>

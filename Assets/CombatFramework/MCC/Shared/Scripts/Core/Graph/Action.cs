@@ -5,6 +5,7 @@ using System.Collections.Generic;
 namespace SoftKitty
 {
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public class Action : CustomNode
     {
         public ActionType Type = ActionType.Only_Once;

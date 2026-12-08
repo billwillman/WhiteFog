@@ -57,28 +57,28 @@ namespace SoftKitty
         }
     }
 
-    [Serializable] public sealed class TargetAlive : TargetFilter
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetAlive : TargetFilter
     {
         public override string Label => "目标存活";
         public override bool Matches(TargetCandidate c) => c.IsLiveCandidate;
     }
-    [Serializable] public sealed class TargetUnhit : TargetFilter
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetUnhit : TargetFilter
     {
         public override string Label => "本枚投射物尚未接触";
         public override bool Matches(TargetCandidate c) => !c.AlreadyHit;
     }
-    [Serializable] public sealed class TargetUnhitDuringCast : TargetFilter
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetUnhitDuringCast : TargetFilter
     {
         public override string Label => "本次施法的投射物均未接触";
         public override bool Matches(TargetCandidate c) => !c.HitDuringCast;
     }
-    [Serializable] public sealed class TargetInRadius : TargetFilter
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetInRadius : TargetFilter
     {
         [Min(0), InspectorName("半径（米）")] public float radius = 8;
         public override string Label => "在指定半径内";
         public override bool Matches(TargetCandidate c) => c.DistanceSquared <= radius * radius;
     }
-    [Serializable] public sealed class TargetInSector : TargetFilter
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetInSector : TargetFilter
     {
         [Min(0), InspectorName("水平半径（米）")] public float radius = 8;
         [Range(-180, 180), InspectorName("朝向偏角（度）"), Tooltip("相对中心点当前正前方，正数向右，负数向左。")]
@@ -106,19 +106,19 @@ namespace SoftKitty
         }
     }
 
-    [Serializable] public sealed class TargetLowHealth : TargetFilter
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetLowHealth : TargetFilter
     {
         [Range(0,100), InspectorName("生命比例上限（%）")] public float percent = 50;
         public override string Label => "生命比例不超过";
         public override bool Matches(TargetCandidate c) => c.HealthPercent <= percent;
     }
-    [Serializable] public sealed class TargetListOrder : TargetPriority
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetListOrder : TargetPriority
     {
         public override bool SupportsDirection => false;
         public override string Label => "按施法名单顺序";
         public override float Key(TargetCandidate c) => c.ListIndex;
     }
-    [Serializable] public sealed class TargetNearest : TargetPriority
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetNearest : TargetPriority
     {
         public override string MetricLabel => "离中心距离";
         public override string AscLabel => "从小到大（由近到远）";
@@ -126,7 +126,7 @@ namespace SoftKitty
         public override string Label => descending ? "离参考点最远（从大到小）" : "离参考点最近";
         public override float Key(TargetCandidate c) => c.DistanceSquared;
     }
-    [Serializable] public sealed class TargetLeastHealth : TargetPriority
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetLeastHealth : TargetPriority
     {
         public override string MetricLabel => "当前生命值";
         public override string AscLabel => "从小到大（由低到高）";
@@ -134,7 +134,7 @@ namespace SoftKitty
         public override string Label => descending ? "当前生命值最高（从大到小）" : "当前生命值最低";
         public override float Key(TargetCandidate c) => c.Health;
     }
-    [Serializable] public sealed class TargetLeastHealthPercent : TargetPriority
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetLeastHealthPercent : TargetPriority
     {
         public override string MetricLabel => "生命百分比";
         public override string AscLabel => "从小到大（由低到高）";
@@ -142,7 +142,7 @@ namespace SoftKitty
         public override string Label => descending ? "生命比例最高（从大到小）" : "生命比例最低";
         public override float Key(TargetCandidate c) => c.HealthPercent;
     }
-    [Serializable] public sealed class TargetAttributePriority : TargetPriority
+    [Serializable, UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")] public sealed class TargetAttributePriority : TargetPriority
     {
         [InspectorName("属性标识")] public string attributeUid = "atk";
         public override string MetricLabel => "角色属性";
@@ -172,6 +172,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillTargetSelection
     {
         public enum CandidatePool

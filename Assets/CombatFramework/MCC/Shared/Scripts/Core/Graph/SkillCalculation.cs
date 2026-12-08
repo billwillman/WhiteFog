@@ -5,6 +5,7 @@ using UnityEngine;
 namespace SoftKitty
 {
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillCalculation
     {
         // Keep the numeric values of previously published editor assets.

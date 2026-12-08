@@ -11,6 +11,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class HitKnockbackSettings
     {
         public enum DistanceMode { ByMaxHpDamageRatio, FixedDistance }
@@ -43,6 +44,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class HitBoneTiltSettings
     {
         public enum Coexistence { WhenBodyAnimSkippedOrAbsent, AlwaysAdditive }
@@ -58,6 +60,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class HitLagSettings
     {
         public enum Scope { VictimOnly, VictimAndAttacker }

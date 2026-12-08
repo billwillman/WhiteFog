@@ -5,6 +5,7 @@ using System.Collections.Generic;
 namespace SoftKitty
 {
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public class Trigger : NodeBase
     {
         public List<NodeBase> TriggerConditions = new List<NodeBase>();//Runtime

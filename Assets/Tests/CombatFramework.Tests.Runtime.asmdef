@@ -1,0 +1,21 @@
+{
+    "name": "CombatFramework.Tests.Runtime",
+    "rootNamespace": "",
+    "references": [
+        "CombatFramework.Runtime",
+        "SoftKitty.CombatRandom",
+        "ResLib.Runtime",
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

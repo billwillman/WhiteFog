@@ -5,6 +5,7 @@ namespace SoftKitty
 {
 
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public class EntityClass : NodeBase
     {
         public EntityType Type = EntityType.Player;

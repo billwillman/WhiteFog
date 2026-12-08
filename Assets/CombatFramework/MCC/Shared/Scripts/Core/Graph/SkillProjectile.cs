@@ -38,6 +38,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillProjectile
     {
         public const float MaxOrbitAngularSpeed = 7200f;

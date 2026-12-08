@@ -90,6 +90,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class TargetUnitTag : TargetFilter
     {
         [InspectorName("Unit Tag")] public UnitTagQuery query;

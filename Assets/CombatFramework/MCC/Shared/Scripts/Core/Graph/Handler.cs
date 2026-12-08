@@ -3,6 +3,7 @@ using UnityEngine;
 namespace SoftKitty
 {
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public class Handler : Condition
     {
         [SerializeReference] public TriggerSkillFilterSettings skillFilter;

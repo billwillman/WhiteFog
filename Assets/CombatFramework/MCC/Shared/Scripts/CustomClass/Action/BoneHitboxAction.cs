@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 namespace SoftKitty
 {
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillBoneHitbox
     {
         public SkillPrefabBinding prefabBinding;

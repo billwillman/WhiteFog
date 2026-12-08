@@ -5,6 +5,7 @@ namespace SoftKitty
     public sealed class OriginalSkillGraph : GraphObject
     {
         [System.Serializable]
+        [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp", "OriginalSkillGraph/EffectCue")]
         public sealed class EffectCue
         {
             public SkillPrefabBinding prefabBinding;

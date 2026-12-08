@@ -7,6 +7,9 @@ using System.Linq;
 #endif
 
 [assembly: InternalsVisibleTo("Assembly-CSharp-Editor")]
+[assembly: InternalsVisibleTo("CombatFramework.Editor")]
+[assembly: InternalsVisibleTo("CombatFramework.Tests.Runtime")]
+[assembly: InternalsVisibleTo("CombatFramework.Tests.Editor")]
 
 namespace SoftKitty
 {

@@ -9,6 +9,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillCooldownModifySettings
     {
         public enum Scope { SpecificSkill, ByCooldownTag, AllCoolingSkills, RandomCoolingSkill }
@@ -25,6 +26,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class DerivedSkillSettings
     {
         public SkillGraphBinding skillBinding = new SkillGraphBinding();
@@ -37,6 +39,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class TriggerSkillFilterSettings
     {
         public enum MatchMode { SpecificSkills, ByCooldownTag }

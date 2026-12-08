@@ -5,6 +5,7 @@ namespace SoftKitty
 {
     // Samples belong to one action on one skill. Times are relative to its motion, never world time.
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillSocketBake
     {
         public bool enabled;

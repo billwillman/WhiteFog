@@ -1,0 +1,28 @@
+{
+    "name": "CombatFramework.Tests.Editor",
+    "rootNamespace": "",
+    "references": [
+        "CombatFramework.Runtime",
+        "CombatFramework.Editor",
+        "CombatFramework.Tests.Runtime",
+        "SoftKitty.CombatRandom",
+        "ResLib.Runtime",
+        "ResLib.Editor",
+        "UnityEngine.UI",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Core.Editor",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Universal.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

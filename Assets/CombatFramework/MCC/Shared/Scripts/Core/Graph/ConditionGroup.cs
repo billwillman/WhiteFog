@@ -6,6 +6,7 @@ namespace SoftKitty
 {
 
     [System.Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public class ConditionGroup : Condition
     {
         public List<NodeBase> Handlers= new List<NodeBase>();//Runtime

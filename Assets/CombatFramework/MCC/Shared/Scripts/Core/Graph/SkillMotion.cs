@@ -56,6 +56,7 @@ namespace SoftKitty
     }
 
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillMotion : ISerializationCallbackReceiver
     {
         public const float DefaultClipBlendInSeconds = 0.20f;

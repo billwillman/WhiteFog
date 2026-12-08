@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 namespace SoftKitty
 {
     [Serializable]
+    [UnityEngine.Scripting.APIUpdating.MovedFrom(true, "SoftKitty", "Assembly-CSharp")]
     public sealed class SkillAudioBinding
     {
         public string path = "";
