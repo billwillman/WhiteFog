@@ -302,7 +302,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice,openP
           !s.breath?[action('1 颗一品珠参悟','breath',null,!(s.martial?.orbs>0))]:[],prompt?'ui-art/mat-orb.png':null);
         if(!prompt)card.prepend(picture('ui-art/mat-orb.png','dock-icon'));
       }
-      if(!allowsItem('yard'))return;
+      if(!prompt||!allowsItem('yard'))return;
       const trial=(label,baseline)=>button(label,()=>{dismiss(false);onPractice(baseline);});
       const buttons=[trial('试打木人',false)];
       if(s.swordRank||s.breath){
@@ -310,8 +310,7 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice,openP
         buttons.push(trial('对照'+label,true));
       }
       const results=[...samples.values()].map(s=>s.label+'（攻 '+s.attack+'）'+s.secondsToCast.toFixed(2)+'s 出招 · 首击 '+Number(s.damage.toFixed(2)));
-      const yardCard=row('剑坪试招',results.length?results.join('；'):'同一具木人、同一股云流，实测出招与首击',buttons,prompt?'equipment-art/sword.webp':null);
-      if(!prompt)yardCard.prepend(picture('equipment-art/sword.webp','dock-icon'));
+      row('剑坪试招',results.length?results.join('；'):'同一具木人、同一股云流，实测出招与首击',buttons,'equipment-art/sword.webp');
     }else if(tab==='paths'){
       const selected=s.mainPath||s.borrowedPath;
       const canTrial=allowsItem('pathTrial')&&trainingRules.canStartPathTrial(s);

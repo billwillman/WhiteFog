@@ -1720,6 +1720,7 @@ span.partner-skill-emblem{background:var(--cards) right bottom/200% 200%}
 #training-panel #training-content .cultivation-dock .training-plaque-grid{align-items:stretch}
 #training-panel #training-content .cultivation-stage{min-height:max(100%,540px);background-position:0 0,0 0,center 30%}
 #training-panel #training-content .cultivation-dock .training-plaque-grid{width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+#training-panel #training-content .cultivation-dock .training-plaque-grid:has(> :only-child){grid-template-columns:1fr}
 #training-panel #training-content .cultivation-dock .training-plaque-grid section{align-content:start}
 
 /* Partner friendship (同门情谊) */
