@@ -19,6 +19,12 @@ namespace SoftKitty
         [InspectorName("异步加载（BaseResLoaderAsyncMono 异步接口）")] Async = 1,
     }
 
+    public enum SkillScheduleMode
+    {
+        [InspectorName("无协程集中调度器（SkillScheduler · 零协程）")] CoroutineFreeScheduler = 0,
+        [InspectorName("传统协程调度（Unity Coroutine · 过渡保留）")] LegacyCoroutine = 1,
+    }
+
     public sealed class GameSkillPaths : ScriptableObject
     {
         public const string SettingsKey = "com.softkitty.skillworkbench.content";
@@ -29,6 +35,8 @@ namespace SoftKitty
         [InspectorName("技能冷却配置"), Tooltip("记录本游戏每招的基础冷却及事件筛选标签。施放入口和工作台 Preview 使用同一份配置。")] public SkillCooldownCatalog cooldownCatalog;
         [Header("资源加载"), InspectorName("表现资源加载模式"), Tooltip("选择技能表现资源（Prefab、AudioClip 与 AnimationClip）通过宿主 BaseResLoaderAsyncMono 调用同步接口还是异步接口。小游戏远程资源建议选择异步加载。")]
         public SkillPresentationLoadMode presentationLoadMode = SkillPresentationLoadMode.Sync;
+        [InspectorName("技能运行调度后端"), Tooltip("选择技能运行时延迟、重复执行、位移与投射物飞行由无协程集中调度器 SkillScheduler（基于 CombatClock）驱动，还是回退传统 Unity 协程驱动。过渡期两套后端同时参与编译，可一键切换或跑同种子 A/B 对拍测试。")]
+        public SkillScheduleMode scheduleMode = SkillScheduleMode.CoroutineFreeScheduler;
         /// <summary>
         /// 控制运行时自动创建的 NsLibSkillAssetLoader 是否标记为 DontDestroyOnLoad。
         /// 默认关闭（false）：随首次访问时所在的战斗场景卸载自动销毁并归还引用。
@@ -116,15 +124,23 @@ namespace SoftKitty
         }
 
         private static SkillPresentationLoadMode? overrideLoadMode;
+        private static SkillScheduleMode? overrideScheduleMode;
         public static bool UseAsyncPresentation =>
             (overrideLoadMode ?? (Current ? Current.presentationLoadMode : SkillPresentationLoadMode.Sync)) == SkillPresentationLoadMode.Async;
+        public static bool UseCoroutineFreeScheduler =>
+            (overrideScheduleMode ?? (Current ? Current.scheduleMode : SkillScheduleMode.CoroutineFreeScheduler)) == SkillScheduleMode.CoroutineFreeScheduler;
         public static bool PersistLogicLoaderAcrossScenes =>
             Current && Current.persistLogicLoaderAcrossScenes;
 
         internal static void SetPresentationLoadModeOverride(SkillPresentationLoadMode? mode) => overrideLoadMode = mode;
+        internal static void SetScheduleModeOverride(SkillScheduleMode? mode) => overrideScheduleMode = mode;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStaticOverrides() => overrideLoadMode = null;
+        private static void ResetStaticOverrides()
+        {
+            overrideLoadMode = null;
+            overrideScheduleMode = null;
+        }
 
         private static GameSkillPaths active;
         public static GameSkillPaths Current

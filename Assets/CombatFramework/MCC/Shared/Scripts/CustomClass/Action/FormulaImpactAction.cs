@@ -131,8 +131,8 @@ namespace SoftKitty
                 arrival.contactDirection = contact.Direction;
                 arrival.contactNumber = contact.Number;
                 if (contact.RollNumber > 0) arrival.SetContactKey(hit.CombatRandomId, contact.RollNumber);
-                settlement.Schedule(Strike(settlement, dealer, new SkillEntityHandle(hit), arrival.RootState, stages, count, weights,
-                    arrival, nativeGraph, program, point));
+                settlement.ScheduleImpact(Strike(settlement, dealer, new SkillEntityHandle(hit), arrival.RootState, stages, count, weights,
+                    arrival, nativeGraph, program, point), false);
             };
         }
 
@@ -208,7 +208,7 @@ namespace SoftKitty
             }
             for (int i = 0; i < count; i++)
             {
-                if (records == null && i > 0) yield return new WaitForSeconds(Mathf.Max(.01f, Interval));
+                if (records == null && i > 0) yield return SkillPlayback.WaitSeconds(Mathf.Max(.01f, Interval));
                 if (!victim.CanSettle(style)) yield break;
                 if (style == SkillPlayback.Style.Direct && cast.CastInterrupted) yield break;
                 if (records == null && style == SkillPlayback.Style.Direct && !ImpactConditionsMet(ref cast, reactionInputs, (uint)i)) continue;
@@ -252,7 +252,7 @@ namespace SoftKitty
                     if (checkpoint == GeneratedDamageProgram.Checkpoint.Confirmed)
                     {
                         ApplyFirstWeakness(victim.Health, vulnerabilityEnabled);
-                        if (i == 0 && FloatValues[5] > 0) yield return new WaitForSeconds(FloatValues[5]);
+                        if (i == 0 && FloatValues[5] > 0) yield return SkillPlayback.WaitSeconds(FloatValues[5]);
                         if (!victim.CanSettle(style) || (style == SkillPlayback.Style.Direct && cast.CastInterrupted)) yield break;
                         input.Reactions?.Confirm();
                     }

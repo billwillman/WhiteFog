@@ -772,8 +772,15 @@ namespace SoftKitty
         public void Move(Vector3 offset, float duration, bool worldSpace, bool stickToGround, bool interruptCast)
         {
             if (offset == Vector3.zero) return;
-            StartCoroutine(MoveCo(offset, Mathf.Max(Time.fixedDeltaTime, duration), worldSpace, stickToGround,
-                interruptCast ? mData : null));
+            float dur = Mathf.Max(CombatClock.FixedDeltaTime, duration);
+            var interrupt = interruptCast ? mData : null;
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.ScheduleEntityFixedMove(this, offset, dur, worldSpace, stickToGround, interrupt);
+                return;
+            }
+            SkillPlayback.CountLegacyCoroutine();
+            StartCoroutine(MoveCo(offset, dur, worldSpace, stickToGround, interrupt));
         }
 
         /// <summary>
@@ -784,7 +791,14 @@ namespace SoftKitty
         /// <param name="_worldSpace"></param>
         public void Rotate(Vector3 _angleOffset, float _duration, bool _worldSpace)
         {
-            StartCoroutine(RotateCo(_angleOffset, Mathf.Max(Time.deltaTime, _duration), _worldSpace));
+            float dur = Mathf.Max(CombatClock.DeltaTime, _duration);
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.ScheduleEntityRotate(this, _angleOffset, dur, _worldSpace);
+                return;
+            }
+            SkillPlayback.CountLegacyCoroutine();
+            StartCoroutine(RotateCo(_angleOffset, dur, _worldSpace));
         }
 
         /// <summary>
@@ -794,7 +808,14 @@ namespace SoftKitty
         /// <param name="_duration"></param>
         public void Scale(Vector3 _scale, float _duration)
         {
-            StartCoroutine(ScaleCo(_scale, Mathf.Max(Time.deltaTime, _duration)));
+            float dur = Mathf.Max(CombatClock.DeltaTime, _duration);
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.ScheduleEntityScale(this, _scale, dur);
+                return;
+            }
+            SkillPlayback.CountLegacyCoroutine();
+            StartCoroutine(ScaleCo(_scale, dur));
         }
 
         /// <summary>

@@ -30,9 +30,27 @@ namespace SoftKitty
         // Preserve the values used by previously authored graphs.
         public enum Style { Direct = 0, Sword = 1, Orb = 2, Mist = 3, Projectile = 4 }
         private int running;
-        private float retireAt = float.PositiveInfinity;
+        private int scheduled;
+        private double retireAt = double.PositiveInfinity;
         private List<IEnumerator> afterAnimation;
-        public bool Busy => running > 0 || afterAnimation?.Count > 0;
+        public bool Busy => running > 0 || scheduled > 0 || afterAnimation?.Count > 0;
+
+        public static int LegacyCoroutineLaunchCount { get; private set; }
+        internal static void CountLegacyCoroutine() => LegacyCoroutineLaunchCount++;
+        internal static void ResetDiagnosticCounters() => LegacyCoroutineLaunchCount = 0;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticDiagnostics()
+        {
+            LegacyCoroutineLaunchCount = 0;
+            projectileHosts.Clear();
+        }
+
+        internal void RetainScheduled() => scheduled++;
+        internal void ReleaseScheduled() => scheduled = Mathf.Max(0, scheduled - 1);
+
+        internal static object WaitSeconds(float seconds)
+            => GameSkillPaths.UseCoroutineFreeScheduler ? (object)new SkillWaitSeconds(seconds) : new WaitForSeconds(seconds);
 
         internal void SampleAfterAnimation(IEnumerator window)
         {
@@ -92,6 +110,11 @@ namespace SoftKitty
                 if (!cast.CastInterrupted) release();
                 return;
             }
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.ScheduleReleases(this, cast, caster?.RuntimeId ?? 0, wait, count, interval, release);
+                return;
+            }
             Schedule(WaitForRelease(cast, caster?.RuntimeId ?? 0, wait, count, interval, release));
         }
 
@@ -132,7 +155,7 @@ namespace SoftKitty
 
         public void RetireAfter(float seconds)
         {
-            retireAt = Time.time + seconds;
+            retireAt = CombatClock.Now() + seconds;
             TrackTemporaryObject(gameObject);
         }
 
@@ -211,12 +234,17 @@ namespace SoftKitty
                 afterAnimation.RemoveAt(i--);
                 count--;
             }
-            if (!Busy && Time.time >= retireAt) Destroy(gameObject);
+            if (!Busy && CombatClock.Now() >= retireAt) Destroy(gameObject);
         }
 
         // Commit an immediate passive impact up to its first authored wait in the caller's stack.
         internal void ScheduleImpact(IEnumerator routine, bool synchronous)
         {
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.ScheduleRoutine(this, routine, synchronous);
+                return;
+            }
             if (!synchronous) { Schedule(routine); return; }
             if (routine.MoveNext()) Schedule(ResumeImpact(routine));
             else (routine as System.IDisposable)?.Dispose();
@@ -228,7 +256,11 @@ namespace SoftKitty
             finally { (routine as System.IDisposable)?.Dispose(); }
         }
 
-        public void Schedule(IEnumerator routine) => StartCoroutine(Track(routine));
+        public void Schedule(IEnumerator routine)
+        {
+            LegacyCoroutineLaunchCount++;
+            StartCoroutine(Track(routine));
+        }
         private IEnumerator Track(IEnumerator routine)
         {
             running++;
@@ -272,8 +304,19 @@ namespace SoftKitty
             return points;
         }
 
+        internal LineRenderer CreateTraceLine(string label, Color color, float width, bool loop) => Trace(label, color, width, loop);
+        internal static Vector3[] BuildRingShape(float radius, bool vertical) => Ring(radius, vertical);
+        internal static Vector3 ComputeSignalPosition(EntityComponent actor, Vector3 fallback, bool shield) => SignalPosition(actor, fallback, shield);
+
         public void Signal(EntityComponent actor, Vector3 point, string label, float seconds, Color color)
-            => Schedule(Pulse(new SkillEntityHandle(actor), point, label, Mathf.Max(.05f, seconds), color));
+        {
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.SchedulePulse(this, new SkillEntityHandle(actor), point, label, Mathf.Max(.05f, seconds), color);
+                return;
+            }
+            Schedule(Pulse(new SkillEntityHandle(actor), point, label, Mathf.Max(.05f, seconds), color));
+        }
 
         private IEnumerator Pulse(SkillEntityHandle owner, Vector3 point, string label, float seconds, Color color)
         {
@@ -340,7 +383,7 @@ namespace SoftKitty
             {
                 while (!query.designated || query.AimIsLive)
                 {
-                    float nextTime = Mathf.Min(seconds, time + Time.deltaTime);
+                    float nextTime = Mathf.Min(seconds, time + CombatClock.DeltaTime);
                     float u = seconds > 0 ? nextTime / seconds : 1;
                     if (query.AimIsLive) end = Position(target.Value, aim.Actor);
                     var next = Vector3.Lerp(start, end, u) + Vector3.up * (4 * arc * u * (1 - u));

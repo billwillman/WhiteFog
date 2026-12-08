@@ -63,7 +63,7 @@ namespace SoftKitty
                 arrival.RootState.RootInstance = settlement.gameObject;
                 arrival.RootState.SetInvolvedEntity("Target", hit);
                 if (contact.RollNumber > 0) arrival.SetContactKey(hit.CombatRandomId, contact.RollNumber);
-                settlement.Schedule(Strike(settlement, dealer, new SkillEntityHandle(hit), arrival, true));
+                settlement.ScheduleImpact(Strike(settlement, dealer, new SkillEntityHandle(hit), arrival, true), false);
             };
         }
 
@@ -99,12 +99,12 @@ namespace SoftKitty
                 SkillDefence.Weaken(victim.Health, FloatValues[3], FloatValues[4]);
                 host.Signal(victim.Actor, victim.Position, "易伤", FloatValues[4], new Color(.9f,.3f,.85f));
             }
-            if (FloatValues[5] > 0) yield return new WaitForSeconds(FloatValues[5]);
+            if (FloatValues[5] > 0) yield return SkillPlayback.WaitSeconds(FloatValues[5]);
             float interval = Mathf.Max(.01f, Interval);
             int count = FormulaImpactAction.SegmentCount(this);
             for (int i = 0; i < count; i++)
             {
-                if (i > 0) yield return new WaitForSeconds(interval);
+                if (i > 0) yield return SkillPlayback.WaitSeconds(interval);
                 if (!victim.CanSettle(style)) yield break;
                 if (style == SkillPlayback.Style.Direct && cast.CastInterrupted) yield break;
                 if (style == SkillPlayback.Style.Direct && !ImpactConditionsMet(ref cast, reactionInputs, (uint)i)) continue;

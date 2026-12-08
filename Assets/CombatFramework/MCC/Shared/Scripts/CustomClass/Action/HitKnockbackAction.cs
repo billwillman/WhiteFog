@@ -32,10 +32,22 @@ namespace SoftKitty
             var host = runtime.RootState.RootInstance.GetComponent<GraphInstance>();
             uint wall = settings.enableWallCheck && outputPort.Count > 0 && outputPort[0].connectedNodes.Count > 0
                 ? HitReactionRunner.RegisterWallOutput(runtime, outputPort[0]) : 0;
-            SkillPlayback.On(host).Schedule(Move(id, runtime.ReactionOwnerId, runtime.ReactionRunId, wall,
+            var playback = SkillPlayback.On(host);
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.ScheduleKnockback(playback, id, runtime.ReactionOwnerId, runtime.ReactionRunId, wall,
+                    hit.HitDirection, distance, settings.duration, settings.curveMode, settings.stickToGround,
+                    settings.enableWallCheck, settings.obstacleLayers);
+                return;
+            }
+            playback.Schedule(Move(id, runtime.ReactionOwnerId, runtime.ReactionRunId, wall,
                 hit.HitDirection, distance, settings.duration, settings.curveMode, settings.stickToGround,
                 settings.enableWallCheck, settings.obstacleLayers));
         }
+
+        internal static bool ExecuteStep(ulong actorId, Vector3 dir, float step, bool ground, bool checkWall, int layers,
+            ref float moved, out Vector3 point, out Vector3 normal)
+            => Step(actorId, dir, step, ground, checkWall, layers, ref moved, out point, out normal);
 
         private static IEnumerator Move(ulong actorId, ulong owner, ulong run, uint wall, Vector3 dir, float distance,
             float duration, HitKnockbackSettings.CurveMode curve, bool ground, bool checkWall, int layers)

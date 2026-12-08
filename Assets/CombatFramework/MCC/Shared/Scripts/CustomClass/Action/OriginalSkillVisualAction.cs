@@ -117,7 +117,10 @@ namespace SoftKitty
             if (cue.hitDelay > 0)
             {
                 var timer = state.detachedDerived ? host : host.ProjectileHost();
-                timer.Schedule(DelayedHit(cue.hitDelay, TestHit));
+                if (GameSkillPaths.UseCoroutineFreeScheduler)
+                    SkillScheduler.ScheduleDelayCallback(timer, cue.hitDelay, TestHit, timer);
+                else
+                    timer.Schedule(DelayedHit(cue.hitDelay, TestHit));
             }
             else TestHit();
         }

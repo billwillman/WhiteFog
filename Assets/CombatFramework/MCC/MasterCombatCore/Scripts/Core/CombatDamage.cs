@@ -119,6 +119,7 @@ namespace SoftKitty
         [HideInInspector]
         public bool ui_projectile = false;
         private Coroutine AutoDisableCo;
+        private ulong autoDisableTimerId;
         private Dictionary<ulong, float> DamagedEntities = new Dictionary<ulong, float>();
         private List<ulong> PendingRemoveEntities = new List<ulong>();
         private List<ulong> DamagedEntitiesKeys = new List<ulong>();
@@ -537,8 +538,29 @@ namespace SoftKitty
         public void SetEnable(float _autoDisableAfterSeconds)
         {
             SetEnable(true);
-            if (AutoDisableCo != null) StopCoroutine(AutoDisableCo);
-            AutoDisableCo=StartCoroutine(AutoDisableLater(_autoDisableAfterSeconds));
+            if (AutoDisableCo != null)
+            {
+                StopCoroutine(AutoDisableCo);
+                AutoDisableCo = null;
+            }
+            if (autoDisableTimerId != 0)
+            {
+                SkillScheduler.CancelTimer(gameObject.scene, autoDisableTimerId);
+                autoDisableTimerId = 0;
+            }
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                autoDisableTimerId = SkillScheduler.ScheduleDelayCallback(this, _autoDisableAfterSeconds, () =>
+                {
+                    autoDisableTimerId = 0;
+                    SetEnable(false);
+                });
+            }
+            else
+            {
+                SkillPlayback.CountLegacyCoroutine();
+                AutoDisableCo = StartCoroutine(AutoDisableLater(_autoDisableAfterSeconds));
+            }
         }
 
         /// <summary>
@@ -1115,7 +1137,24 @@ namespace SoftKitty
 #if UNITY_EDITOR
             if (SGD_Settings.Instance.GraphDebugMode)
             {
-                StartCoroutine(DebugCo(mRuntime, currentRootInstance.GetLatestDelay()));
+                if (GameSkillPaths.UseCoroutineFreeScheduler)
+                {
+                    var capturedRuntime = mRuntime;
+                    SkillScheduler.ScheduleDelayCallback(this, currentRootInstance.GetLatestDelay(), () =>
+                    {
+                        if (!this) return;
+                        SkillScheduler.ScheduleDelayCallback(this, 0f, () =>
+                        {
+                            if (this && currentRootInstance != null && mGraph)
+                                Debug.Log(currentRootInstance.GenerateGraphDebugText("****This is a debug text of [" + gameObject.name + "] DealDamage() with GraphObject[" + mGraph.name + "], copy this text and paste in the Debug panel of 'Graph View' window.****", capturedRuntime));
+                        });
+                    });
+                }
+                else
+                {
+                    SkillPlayback.CountLegacyCoroutine();
+                    StartCoroutine(DebugCo(mRuntime, currentRootInstance.GetLatestDelay()));
+                }
                 Debug.Log(currentRootInstance.GenerateGraphDebugText("****This is a debug text of [" + gameObject.name + "] DealDamage() with GraphObject[" + mGraph.name + "], copy this text and paste in the Debug panel of 'Graph View' window.****", mRuntime));
             }
 #endif

@@ -35,6 +35,7 @@ public sealed class SkillPreviewTrial : MonoBehaviour
             trial = hero.gameObject.AddComponent<SkillPreviewTrial>();
         trial.OpponentSlot = opponent;
         SkillPlayback.TemporaryObjectCreated -= trial.Track;
+        SkillScheduler.ClearScene(hero.gameObject.scene);
         foreach (var obj in trial.spawned)
         {
             if (!obj) continue;
@@ -62,6 +63,7 @@ public sealed class SkillPreviewTrial : MonoBehaviour
     {
         actor.InterruptCast();
         actor.StopAllCoroutines();
+        SkillScheduler.CancelForOwner(actor);
         GameManager.EntityManagerData.ResetPreviewEntity(actor, template, independent);
         foreach (var animator in actor.GetComponentsInChildren<Animator>(true))
         {

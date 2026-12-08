@@ -102,10 +102,19 @@ namespace SoftKitty
 
         public void StartActionCoroutine(float _delay, int _count, float _keepTime, float _interval, NodeBase _node, GraphRuntimeState _runtime, System.Action onComplete = null)
         {
+            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            {
+                SkillScheduler.ScheduleGraphAction(this, currentRootInstance, _delay, _count, _keepTime, _interval, _node, _runtime, impactHost, onComplete);
+                return;
+            }
             var routine = ActionCo(_delay, _count, _keepTime, _interval, _node, _runtime, onComplete);
             var playback = impactHost ? impactHost : GetComponent<SkillPlayback>();
             if (playback) playback.Schedule(routine);
-            else StartCoroutine(routine);
+            else
+            {
+                SkillPlayback.CountLegacyCoroutine();
+                StartCoroutine(routine);
+            }
         }
         protected SkillPlayback impactHost;
 
