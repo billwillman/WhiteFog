@@ -364,7 +364,8 @@ public static class LocalBattleSkillExport
             if (x.ClassName == "OverTimeEffect" && x.IntValues.ElementAtOrDefault(4) != 0)
                 throw new InvalidDataException("当前 H5 战斗包尚未支持按状态种数判断条件 " + x.Uid);
             if (x.ClassName != "AngleDifference" && x.ClassName != "EntityExist" && x.ClassName != "CheckUnitTag" &&
-                x.ClassName != "Tag" && x.ClassName != "TagCompare" && x.ClassName != "OverTimeEffect" && x.ClassName != "VariableCompare") throw new InvalidDataException("未支持条件 " + x.ClassName);
+                x.ClassName != "Tag" && x.ClassName != "TagCompare" && x.ClassName != "OverTimeEffect" &&
+                x.ClassName != "VariableCompare" && x.ClassName != "VariableRange") throw new InvalidDataException("未支持条件 " + x.ClassName);
             var n = Add(graph, x, x.ClassName == "OverTimeEffect" ? "StatusCondition" : x.ClassName); n.ints = x.IntValues.ToArray(); n.flags = x.BoolValues.ToArray(); n.strings = x.StringValues.ToArray();
         }
         foreach (var group in root.ConditionGroups) if (!graph.skipped.Contains(group.Uid)) Add(graph, group, "ConditionGroup").key = group.Type.ToString();

@@ -102,6 +102,11 @@ namespace SoftKitty
             m_data.ResetInputPortSetting();
             extensionContainer.Add(new IMGUIContainer(() =>
             {
+                if (m_data.ClassName == "VariableRange" && mainDataObject?.RootSet != null)
+                {
+                    SkillWorkbench.DrawVariableRangeHint(mainDataObject.RootSet, m_data);
+                    return;
+                }
                 if (m_data.ClassName != "OverTimeEffect") return;
                 using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
                 SkillWorkbench.DrawOverTimeEffectHandler(m_data, write => SkillWorkbench.EditGraphVariables(mainDataObject, write));

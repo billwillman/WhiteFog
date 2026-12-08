@@ -1095,6 +1095,7 @@ namespace SoftKitty
                         DrawEntityInputs(handler, 0, context ?? owner);
                         if (handler.ClassName == "OverTimeEffect") DrawOverTimeEffectHandler(handler, Change);
                         else DrawFields(handler, 0, context ?? owner);
+                        if (handler.ClassName == "VariableRange") DrawVariableRangeHint(root, handler);
                         if (graph is PassiveSkillGraph) DrawPassiveHandler(graph, handler, Change);
                         DrawHandlerOutput(handler);
                     }
@@ -1109,6 +1110,48 @@ namespace SoftKitty
                         else EditorGUILayout.HelpBox("此连线形成循环，请删除循环连线。", MessageType.Error);
                     }
                 }
+            }
+        }
+
+        internal static string FormatVariableRangeRule(VariableRangeHandler.BoundaryModes boundary, VariableRangeHandler.RangeScopes scope)
+        {
+            if (scope == VariableRangeHandler.RangeScopes.Outside)
+            {
+                return boundary switch
+                {
+                    VariableRangeHandler.BoundaryModes.Closed => "待判断值 < 下界  或  待判断值 > 上界",
+                    VariableRangeHandler.BoundaryModes.Open => "待判断值 ≤ 下界  或  待判断值 ≥ 上界",
+                    VariableRangeHandler.BoundaryModes.LeftClosedRightOpen => "待判断值 < 下界  或  待判断值 ≥ 上界",
+                    VariableRangeHandler.BoundaryModes.LeftOpenRightClosed => "待判断值 ≤ 下界  或  待判断值 > 上界",
+                    _ => ""
+                };
+            }
+            return boundary switch
+            {
+                VariableRangeHandler.BoundaryModes.Closed => "下界 ≤ 待判断值 ≤ 上界",
+                VariableRangeHandler.BoundaryModes.Open => "下界 < 待判断值 < 上界",
+                VariableRangeHandler.BoundaryModes.LeftClosedRightOpen => "下界 ≤ 待判断值 < 上界",
+                VariableRangeHandler.BoundaryModes.LeftOpenRightClosed => "下界 < 待判断值 ≤ 上界",
+                _ => ""
+            };
+        }
+
+        internal static void DrawVariableRangeHint(Root root, Handler handler)
+        {
+            if (handler == null || handler.ClassName != "VariableRange") return;
+            var boundary = (VariableRangeHandler.BoundaryModes)handler.IntValues.ElementAtOrDefault(0);
+            var scope = (VariableRangeHandler.RangeScopes)handler.IntValues.ElementAtOrDefault(1);
+            EditorGUILayout.LabelField("判定规则：" + FormatVariableRangeRule(boundary, scope), EditorStyles.wordWrappedMiniLabel);
+            if (root == null) return;
+            var minVar = BoundVariableOnPort(root, handler, 1);
+            var maxVar = BoundVariableOnPort(root, handler, 2);
+            if (minVar != null && maxVar != null &&
+                minVar.Type == VariableType.Constant && maxVar.Type == VariableType.Constant)
+            {
+                if (minVar.Constant > maxVar.Constant)
+                    EditorGUILayout.HelpBox("当前固定下界大于上界（空区间）：「在区间内」恒为不满足，「在区间外」恒为满足。请核对上下界是否填反。", MessageType.Warning);
+                else if (Mathf.Approximately(minVar.Constant, maxVar.Constant) && boundary != VariableRangeHandler.BoundaryModes.Closed)
+                    EditorGUILayout.HelpBox("当前上下界相等且非闭区间（空区间）：「在区间内」恒为不满足，仅闭区间 [下界, 上界] 可匹配单点相等。", MessageType.Warning);
             }
         }
 
@@ -1163,7 +1206,7 @@ namespace SoftKitty
                         break;
                     case NodeInterfaceElementType.Input_Float:
                         var value = new VariableClass(root) { Position = inputPosition };
-                        if ((action.ClassName, field.Uid) is ("HitKnockback", "multiplier") or ("PlaySound", "volumn") or ("Transform", "magnification")) value.Constant = 1f;
+                        if ((action.ClassName, field.Uid) is ("HitKnockback", "multiplier") or ("PlaySound", "volumn") or ("Transform", "magnification") or ("VariableRange", "max")) value.Constant = 1f;
                         if (action.ClassName == "ModifySkillCooldown" && field.Uid == "amount") value.Constant = 1f;
                         if (action.ClassName == "SampleAreaPoints" && field.Uid == "pointCount") value.Constant = 4f;
                         if (action.ClassName == "TriggerDerivedSkill" && field.Uid == "skillLevel")

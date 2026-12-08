@@ -581,6 +581,13 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
       const a=value(g,links(n,0)[0],c), b=value(g,links(n,1)[0],c);
       return [a>b,a>=b,a===b,a<=b,a<b,a!==b][n.ints[0]]===true;
     }
+    if(n.op==='VariableRange'){
+      const x=value(g,links(n,0)[0],c), a=value(g,links(n,1)[0],c), b=value(g,links(n,2)[0],c);
+      if(Number.isNaN(x)||Number.isNaN(a)||Number.isNaN(b))return false;
+      const mode=n.ints?.[0]??0, scopeMode=n.ints?.[1]??0;
+      const inside=[x>=a&&x<=b,x>a&&x<b,x>=a&&x<b,x>a&&x<=b][mode]===true;
+      return scopeMode===1?!inside:inside;
+    }
     if(n.op!=='AngleDifference')throw Error('未支持条件 '+n.op);
     const a=entity(g,links(n,0)[0],c), b=entity(g,links(n,1)[0],c);
     if(!a||!b)return false;

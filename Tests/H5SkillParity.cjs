@@ -453,4 +453,98 @@ for (const id of expectedHp.keys()) {
     }
   }
 }
+
+// H5 parity: VariableRange (区间判断) 4 open/closed modes x Inside/Outside, dynamic bounds, degenerate & inverted intervals, NaN.
+{
+  const evalRangeInRuntime = (xVal, aVal, bVal, boundaryMode, rangeScope, useDynamic = false) => {
+    const pkg = {
+      version: 1, id: 99003, targetLimit: 1, name: 'H5区间判断校验', entry: 'main', randomId: '99003',
+      castWithoutTarget: true,
+      levels: [{ level: 1, fields: [{ key: 'lo', value: aVal }, { key: 'hi', value: bVal }] }],
+      graphs: [{
+        key: 'main', root: 'N0', output: '',
+        nodes: [
+          { id: 'N0', op: 'Root', inputs: [{ type: 'RootIn', links: [] }], outputs: [{ type: 'RootOut', links: ['ACT', 'BR'] }] },
+          { id: 'EC', op: 'Entity', type: 1, inputs: [], outputs: [{ type: 'EntityOut', links: ['ACT', 'BT', 'BF'] }] },
+          { id: 'VX', op: 'Variable', type: 0, value: xVal, inputs: [], outputs: [{ type: 'Variable', links: ['VR'] }] },
+          useDynamic
+            ? { id: 'VA', op: 'Variable', type: 2, key: 'level.lo', value: 0, inputs: [], outputs: [{ type: 'Variable', links: ['VR'] }] }
+            : { id: 'VA', op: 'Variable', type: 0, value: aVal, inputs: [], outputs: [{ type: 'Variable', links: ['VR'] }] },
+          useDynamic
+            ? { id: 'VB', op: 'Variable', type: 2, key: 'level.hi', value: 0, inputs: [], outputs: [{ type: 'Variable', links: ['VR'] }] }
+            : { id: 'VB', op: 'Variable', type: 0, value: bVal, inputs: [], outputs: [{ type: 'Variable', links: ['VR'] }] },
+          { id: 'V1', op: 'Variable', type: 0, value: 1, inputs: [], outputs: [{ type: 'Variable', links: ['ACT', 'BT'] }] },
+          { id: 'V2', op: 'Variable', type: 0, value: 2, inputs: [], outputs: [{ type: 'Variable', links: ['BF'] }] },
+          {
+            id: 'VR', op: 'VariableRange', ints: [boundaryMode, rangeScope],
+            inputs: [{ type: 'CustomVariable', links: ['VX'] }, { type: 'CustomVariable', links: ['VA'] }, { type: 'CustomVariable', links: ['VB'] }],
+            outputs: [{ type: 'ConditionOut', links: ['ACT', 'BR'] }]
+          },
+          {
+            id: 'ACT', op: 'AttributeChange', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [0], strings: ['preHit'],
+            inputs: [{ type: 'ActionIn', links: ['N0'] }, { type: 'EntityIn', links: ['EC'] }, { type: 'CustomVariable', links: ['V1'] }, { type: 'ConditionIn', links: ['VR'] }],
+            outputs: []
+          },
+          {
+            id: 'BR', op: 'Branch', key: 'Action',
+            inputs: [{ type: 'BranchIn', links: ['VR'] }, { type: 'BranchInAction', links: ['N0'] }],
+            outputs: [{ type: 'BranchOutAction', links: ['BT'] }, { type: 'BranchOutAction', links: ['BF'] }]
+          },
+          {
+            id: 'BT', op: 'AttributeChange', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [0], strings: ['branchRes'],
+            inputs: [{ type: 'ActionIn', links: ['BR'] }, { type: 'EntityIn', links: ['EC'] }, { type: 'CustomVariable', links: ['V1'] }],
+            outputs: []
+          },
+          {
+            id: 'BF', op: 'AttributeChange', at: 0, type: 0, count: 1, interval: 0, duration: 0, ints: [0], strings: ['branchRes'],
+            inputs: [{ type: 'ActionIn', links: ['BR'] }, { type: 'EntityIn', links: ['EC'] }, { type: 'CustomVariable', links: ['V2'] }],
+            outputs: []
+          }
+        ],
+        selections: []
+      }],
+      statuses: []
+    };
+    const u = {
+      id: 'U', stats: { hp: 100, chp: 100, atk: 10, preHit: 0, branchRes: 0 }, maxHp: 100,
+      tags: ['friendly'], layer: 0, position: [0, 0, 0], forward: [0, 0, 1], hurtCenter: [0, 1, 0], hurtSize: [1, 1, 1]
+    };
+    const rt = LocalSkillRuntime.create(pkg, [u]);
+    assert.ok(rt.cast(u, null, 1));
+    rt.advance(0.05);
+    const passed = u.stats.preHit === 1;
+    assert.equal(u.stats.branchRes, passed ? 1 : 2, 'Action precondition and Branch must agree');
+    return passed;
+  };
+
+  // 40-case truth table on [2, 5]: points 1, 2, 3.5, 5, 6
+  const points = [1, 2, 3.5, 5, 6];
+  const expectedInside = [
+    [false, true, true, true, false],   // 0: Closed [2, 5]
+    [false, false, true, false, false], // 1: Open (2, 5)
+    [false, true, true, false, false],  // 2: LeftClosedRightOpen [2, 5)
+    [false, false, true, true, false]   // 3: LeftOpenRightClosed (2, 5]
+  ];
+  for (let mode = 0; mode < 4; mode++) {
+    for (let pi = 0; pi < points.length; pi++) {
+      const exp = expectedInside[mode][pi];
+      assert.equal(evalRangeInRuntime(points[pi], 2, 5, mode, 0, pi % 2 === 1), exp, `mode=${mode} Inside x=${points[pi]}`);
+      assert.equal(evalRangeInRuntime(points[pi], 2, 5, mode, 1, pi % 2 === 0), !exp, `mode=${mode} Outside x=${points[pi]}`);
+    }
+  }
+  // Degenerate point interval A == B == 4
+  assert.equal(evalRangeInRuntime(4, 4, 4, 0, 0), true, '[4, 4] Inside at 4');
+  assert.equal(evalRangeInRuntime(4, 4, 4, 0, 1), false, '[4, 4] Outside at 4');
+  for (const mode of [1, 2, 3]) {
+    assert.equal(evalRangeInRuntime(4, 4, 4, mode, 0), false, `open/half-open (4,4) mode=${mode} Inside`);
+    assert.equal(evalRangeInRuntime(4, 4, 4, mode, 1), true, `open/half-open (4,4) mode=${mode} Outside`);
+  }
+  // Inverted bounds A > B ([8, 3]) => empty interval
+  for (let mode = 0; mode < 4; mode++) {
+    assert.equal(evalRangeInRuntime(5, 8, 3, mode, 0), false, `inverted [8,3] mode=${mode} Inside`);
+    assert.equal(evalRangeInRuntime(5, 8, 3, mode, 1), true, `inverted [8,3] mode=${mode} Outside`);
+    assert.equal(evalRangeInRuntime(NaN, 2, 5, mode, 0), false, `NaN Inside mode=${mode}`);
+    assert.equal(evalRangeInRuntime(NaN, 2, 5, mode, 1), false, `NaN Outside mode=${mode}`);
+  }
+}
 console.log(localBattleSkillIds.length + ' skill packages and icons passed, including five Unity damage baselines, graded target selection, external provider, conditional branches, and level-table OverTimeEffect parity.');
