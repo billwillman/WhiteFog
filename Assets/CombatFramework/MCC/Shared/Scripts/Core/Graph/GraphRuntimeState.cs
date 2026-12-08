@@ -82,6 +82,7 @@ namespace SoftKitty
         internal int sourceGraphInstanceId;
         internal Vector3 contactDirection;
         internal Vector3? hitPoint, hitOrigin;
+        internal SampledPointContext sampledPoint;
         internal int contactNumber;
         private ulong reactionOwnerId, reactionRunId;
         internal ulong TimingOwnerId => reactionOwnerId != 0 ? reactionOwnerId : castOwnerId;
@@ -157,7 +158,7 @@ namespace SoftKitty
                     RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId, virtualClock);
         }
         internal ProjectileContact projectileHit;
-        private ulong selectedTargetId;
+        internal ulong selectedTargetId;
         internal SkillTargetRoster selectedTargets;
         internal float[] selectedTargetDistances;
         internal Entity selectedTarget
@@ -308,6 +309,30 @@ namespace SoftKitty
             {
                 branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
                 for (int i = 0; i < branch.NodeStates.Length; i++) branch.NodeStates[i].lastHash = ~Hash;
+            }
+            return branch;
+        }
+
+        internal GraphRuntimeState ForSampledPoint(string nodeUid, uint centerOrdinal, in SampledPointContext point)
+        {
+            var branch = this;
+            branch.Hash = Action.NextExecutionHash();
+            branch.sampledPoint = point;
+            if (point.centerEntityId != 0 && branch.selectedTargetId == 0)
+                branch.selectedTargetId = point.centerEntityId;
+            branch.releaseKey = EventKey.With("samplePoint").With(nodeUid).With(centerOrdinal).With((uint)Mathf.Max(0, point.index));
+            branch.RootState.InvolvedEntityDic = RootState.InvolvedEntityDic != null
+                ? new Dictionary<string, ulong>(RootState.InvolvedEntityDic) : new Dictionary<string, ulong>();
+            branch.RootState.DynamicVariableDic = RootState.DynamicVariableDic != null
+                ? new Dictionary<string, float>(RootState.DynamicVariableDic) : new Dictionary<string, float>();
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SamplePointIndexKey] = Mathf.Max(0, point.index);
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SamplePointCountKey] = Mathf.Max(0, point.count);
+            branch.RootState.DynamicVariableDic[SkillDynamicVariables.SamplePointDistanceKey] = Mathf.Max(0f, point.distance);
+            if (HandlerStates != null) branch.HandlerStates = (HandlerRuntimeState[])HandlerStates.Clone();
+            if (NodeStates != null)
+            {
+                branch.NodeStates = (NodeRuntimeState[])NodeStates.Clone();
+                for (int i = 0; i < branch.NodeStates.Length; i++) branch.NodeStates[i].lastHash = 0;
             }
             return branch;
         }

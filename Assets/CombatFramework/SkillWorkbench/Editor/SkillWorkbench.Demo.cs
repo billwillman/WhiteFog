@@ -969,7 +969,10 @@ namespace SoftKitty
         }
 
         private static bool UsesSkillLevel(GraphObject skill) => skill && skill.RootSet != null &&
-            (skill.skillLevelTable || skill.RootSet.Variables.Any(v => v.Type == VariableType.DynamicVariable && v.VariableUid == "skill.level"));
+            (skill.skillLevelTable ||
+             skill.RootSet.Variables.Any(v => v.Type == VariableType.DynamicVariable && v.VariableUid == "skill.level") ||
+             skill.RootSet.Actions.Any(a => a?.ClassName == "SampleAreaPoints" &&
+                 a.areaPointSample?.pointCountFormula?.RootSet?.Variables?.Any(v => v.Type == VariableType.DynamicVariable && v.VariableUid == "skill.level") == true));
 
         internal static bool TryDemoCast(GraphObject skill, bool arrange, float distance, out EntityComponent caster,
             out EntityComponent receiver, out string info, int skillLevel = 1, bool? asOpponent = null,

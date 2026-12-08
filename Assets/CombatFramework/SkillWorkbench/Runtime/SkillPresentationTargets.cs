@@ -7,7 +7,7 @@ namespace SoftKitty
         // Boolean indices belong to each MCC action's interface. Reserve the first unused index.
         private static int ModeSlot(Action action) => action?.ClassName switch
         {
-            "Flash" or "Animation" or "OriginalSkillVisual" => 0,
+            "Flash" or "Animation" or "OriginalSkillVisual" or "SampleAreaPoints" => 0,
             "PlaySound" or "SkillSignal" or "AreaWarning" => 1,
             "Instantiate" => 6,
             _ => -1
@@ -16,6 +16,8 @@ namespace SoftKitty
         public static int Input(Action action)
         {
             if (ModeSlot(action) < 0) return -1;
+            if (action.ClassName == "SampleAreaPoints" && action.areaPointSample?.centerMode == AreaPointSampleSettings.CenterMode.UpstreamPoint)
+                return -1;
             if (action.ClassName == "OriginalSkillVisual")
                 return action.IntValues.Count > 0 && action.IntValues[0] is 0 or 1 or 2 or 6 ? 2 : -1;
             if ((action.ClassName == "PlaySound" || action.ClassName == "Instantiate") &&

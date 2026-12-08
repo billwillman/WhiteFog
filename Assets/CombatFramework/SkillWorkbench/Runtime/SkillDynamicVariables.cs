@@ -93,6 +93,9 @@ namespace SoftKitty
         public const string SelectedNearestDistanceKey = "select.nearestDistance";
         public const string CountedTargetCountKey = "target.count";
         public const string CountedNearestDistanceKey = "target.nearestDistance";
+        public const string SamplePointIndexKey = "sample.index";
+        public const string SamplePointCountKey = "sample.count";
+        public const string SamplePointDistanceKey = "sample.distance";
         public const string ExternalTargetCountKey = "external.targetCount";
 
         public static bool IsReservedKey(string key, bool isPassive)
@@ -105,6 +108,7 @@ namespace SoftKitty
                 k == CastTargetCountKey || k == CastTargetDistanceKey ||
                 k == SelectedTargetCountKey || k == SelectedTargetDistanceKey || k == SelectedNearestDistanceKey ||
                 k == CountedTargetCountKey || k == CountedNearestDistanceKey ||
+                k == SamplePointIndexKey || k == SamplePointCountKey || k == SamplePointDistanceKey ||
                 k == ExternalTargetCountKey)
                 return true;
             return k == "Layer" || k == "TotalLayers" || k.StartsWith("passive.", StringComparison.Ordinal);

@@ -15,11 +15,19 @@ namespace SoftKitty
 
         public override void Run(GraphInstance instance, GraphRuntimeState state) => Schedule(this, instance, state);
 
+        private static bool UsesSampledDestination(Action node, in GraphRuntimeState state) =>
+            state.sampledPoint.hasValue &&
+            (node.sampledPointUsage == SampledPointUsageMode.FlyToSampledPoint ||
+             node.sampledPointUsage == SampledPointUsageMode.DropFromAboveSampledPoint);
+
         internal static void Schedule(Action node, GraphInstance instance, GraphRuntimeState state)
         {
+            if (state.sampledPoint.hasValue && node.samplePointFilterMode != SamplePointFilterMode.EveryPoint &&
+                !SampleAreaPointsAction.MatchesPointFilter(node, state.sampledPoint.index, state.sampledPoint.count))
+                return;
             var source = SkillPlayback.ReadEntity(node, 1, state);
             var target = SkillPlayback.ReadEntity(node, 2, state);
-            if (source == null || (target == null && !SkillProjectile.CanFindOwnTarget(node))) return;
+            if (source == null || (target == null && !SkillProjectile.CanFindOwnTarget(node) && !UsesSampledDestination(node, in state))) return;
             var host = SkillPlayback.On(instance);
             var fallback = host.OriginalProjectileImpact;
             state.NodeStates[node.NodeIndex].lastBool = true;
@@ -46,12 +54,14 @@ namespace SoftKitty
             System.Action<Entity, Entity> fallback)
         {
             var caster = SkillPlayback.FindActor(source);
-            var victim = ResolveAim(node, state, source, target, out var flightTargets);
-            if (!caster || (!SkillProjectile.DirectionalFor(node) && !SkillProjectile.IsLive(victim))) return;
+            bool toSampled = UsesSampledDestination(node, in state);
+            IReadOnlyList<Entity> targets = null;
+            var victim = toSampled ? null : ResolveAim(node, state, source, target, out targets);
+            if (!caster || (!toSampled && !SkillProjectile.DirectionalFor(node) && !SkillProjectile.IsLive(victim))) return;
             var host = SkillPlayback.On(instance).ProjectileHost();
             var skill = instance.mGraph;
             state.BeginTracedFlight(node.Uid);
-            StartFlight(node, skill, host, state, caster, victim, flightTargets, fallback, null);
+            StartFlight(node, skill, host, state, caster, victim, targets, fallback, null);
         }
 
         internal static void LaunchImpact(Action node, GraphObject skill, SkillPlayback host, GraphRuntimeState state,
@@ -59,8 +69,10 @@ namespace SoftKitty
         {
             if (!node.projectileSnap || node.projectileSnap.settings == null) return;
             var caster = SkillPlayback.FindActor(source);
-            var victim = ResolveAim(node, state, source, target, out var flightTargets);
-            if (!caster || (!SkillProjectile.DirectionalFor(node) && !SkillProjectile.IsLive(victim))) return;
+            bool toSampled = UsesSampledDestination(node, in state);
+            IReadOnlyList<Entity> targets = null;
+            var victim = toSampled ? null : ResolveAim(node, state, source, target, out targets);
+            if (!caster || (!toSampled && !SkillProjectile.DirectionalFor(node) && !SkillProjectile.IsLive(victim))) return;
             var origin = SkillPlayback.Position(source, caster);
             if (victim && node.FloatValues[0] > 0 && Vector3.Distance(origin, SkillPlayback.Position(victim.mData, victim)) > node.FloatValues[0])
             {
@@ -69,7 +81,7 @@ namespace SoftKitty
             }
             // A formula launch creates a single projectile; its damage segments are settled downstream.
             state.releaseOrdinal = 0;
-            StartFlight(node, skill, host, state, caster, victim, flightTargets, null, settle);
+            StartFlight(node, skill, host, state, caster, victim, targets, null, settle);
         }
 
         private static EntityComponent ResolveAim(Action node, GraphRuntimeState state, Entity source, Entity target, out IReadOnlyList<Entity> flightTargets)
@@ -192,7 +204,38 @@ namespace SoftKitty
             if (shot.IsDirectional && !shot.IsOrbit && SkillProjectile.IsImpactLaunch(node) && node.FloatValues[0] > 0)
                 shot.maxDistance = Mathf.Min(shot.maxDistance, node.FloatValues[0]);
             Pose muzzle = default;
-            if (!shot.IsOrbit && !TryMuzzle(node, shot, caster, state, out muzzle)) return;
+            Quaternion launchFacing = caster.transform.rotation;
+            Vector3? fixedDestination = null;
+            if (!shot.IsOrbit && state.sampledPoint.hasValue && node.sampledPointUsage != SampledPointUsageMode.None)
+            {
+                var pt = state.sampledPoint;
+                if (node.sampledPointUsage == SampledPointUsageMode.AtSampledPoint)
+                {
+                    muzzle = new Pose(pt.position, pt.rotation);
+                    launchFacing = pt.rotation;
+                }
+                else if (node.sampledPointUsage == SampledPointUsageMode.FlyToSampledPoint)
+                {
+                    if (!TryMuzzle(node, shot, caster, state, out muzzle)) return;
+                    fixedDestination = pt.position + pt.rotation * shot.impactOffset;
+                    Vector3 toPt = fixedDestination.Value - muzzle.position;
+                    toPt.y = 0f;
+                    if (toPt.sqrMagnitude > 1e-6f) launchFacing = Quaternion.LookRotation(toPt.normalized, Vector3.up);
+                }
+                else if (node.sampledPointUsage == SampledPointUsageMode.DropFromAboveSampledPoint)
+                {
+                    Vector3 dest = pt.position + pt.rotation * shot.impactOffset;
+                    Vector3 spawnOffset = pt.rotation * node.sampledPointSpawnOffset;
+                    Vector3 spawnPos = dest + spawnOffset;
+                    Vector3 dropDir = dest - spawnPos;
+                    Quaternion dropRot = dropDir.sqrMagnitude > 1e-6f ? Quaternion.LookRotation(dropDir.normalized, pt.rotation * Vector3.forward) : pt.rotation;
+                    muzzle = new Pose(spawnPos, dropRot);
+                    launchFacing = pt.rotation;
+                    fixedDestination = dest;
+                }
+            }
+            else if (!shot.IsOrbit && !TryMuzzle(node, shot, caster, state, out muzzle)) return;
+
             // Count this flight on its derived cast. The scene host still owns visuals and contact branches.
             var scheduler = state.trackPassiveDerivedFlights ? SkillPlayback.On(state.ExecutionHost) : host;
             state = state.ForFlight();
@@ -206,15 +249,35 @@ namespace SoftKitty
                 settle?.Invoke(hit, point, contact);
                 actions?.Invoke(hit, point, contact);
             };
-            if (GameSkillPaths.UseCoroutineFreeScheduler)
+            System.Action<Vector3, Vector3> onPointArrival = null;
+            if (fixedDestination.HasValue && node.triggerOnPointArrival && node.outputPort.Count > 0 && node.outputPort[0].connectedNodes.Count > 0)
+            {
+                var dealerSource = new ProjectileSource(caster.mData);
+                var originPos = SkillPlayback.Position(caster.mData, caster);
+                var savedHandlers = (HandlerRuntimeState[])state.HandlerStates.Clone();
+                onPointArrival = (landPoint, dir) =>
+                {
+                    var arrival = state.ForCast(null);
+                    arrival.HandlerStates = (HandlerRuntimeState[])savedHandlers.Clone();
+                    arrival.projectileContact = true;
+                    arrival.hitPoint = landPoint;
+                    arrival.hitOrigin = originPos;
+                    arrival.contactDirection = dir;
+                    arrival.contactNumber = 1;
+                    var fallbackTarget = arrival.RootState.GetInvolvedEntity("Target") ?? dealerSource.Caster;
+                    if (fallbackTarget != null)
+                        GraphInstance.RunOnProjectileHit(skill, node, arrival, host.gameObject, landPoint, dealerSource.Caster, fallbackTarget, false);
+                };
+            }
+            if (GameSkillPaths.UseCoroutineFreeScheduler || fixedDestination.HasValue)
             {
                 LaunchScheduledFlight(scheduler, host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle,
-                    new ProjectileSource(caster.mData), caster.transform.rotation, caster.gameObject.scene.GetPhysicsScene(),
+                    new ProjectileSource(caster.mData), launchFacing, caster.gameObject.scene.GetPhysicsScene(),
                     new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits,
-                    state.EffectiveExternalTargets, onImpact);
+                    state.EffectiveExternalTargets, onImpact, fixedDestination, onPointArrival);
                 return;
             }
-            scheduler.Schedule(Fly(host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle, new ProjectileSource(caster.mData), caster.transform.rotation,
+            scheduler.Schedule(Fly(host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle, new ProjectileSource(caster.mData), launchFacing,
                 caster.gameObject.scene.GetPhysicsScene(), new SkillEntityHandle(victim), SkillTargetRoster.Capture(flightTargets), state.castProjectileHits, state.EffectiveExternalTargets, onImpact));
         }
 
@@ -786,14 +849,15 @@ namespace SoftKitty
         private static void LaunchScheduledFlight(SkillPlayback busyHost, SkillPlayback flightHost, string graphAddress, string passiveAddress,
             SkillProjectile shot, Pose muzzle, ProjectileSource source, Quaternion launchFacing, PhysicsScene physics,
             SkillEntityHandle aim, SkillTargetRoster targets, HashSet<ulong> castHits, SkillExternalTargetScope externalTargets,
-            System.Action<Entity, Vector3, ProjectileContact> impact)
+            System.Action<Entity, Vector3, ProjectileContact> impact, Vector3? fixedDestination = null,
+            System.Action<Vector3, Vector3> onDestinationReached = null)
         {
             if (!busyHost || !busyHost.gameObject.activeInHierarchy || !flightHost || !flightHost.gameObject.activeInHierarchy)
                 return;
             SkillScheduler.CountScheduledLaunch();
             var task = ActiveProjectileTask.Rent();
             task.Bind(busyHost, flightHost, graphAddress, passiveAddress, shot, muzzle, source, launchFacing, physics,
-                aim, targets, castHits, externalTargets, impact);
+                aim, targets, castHits, externalTargets, impact, fixedDestination, onDestinationReached);
             bool keepAlive;
             try
             {
@@ -867,6 +931,8 @@ namespace SoftKitty
             private HashSet<ulong> castHits;
             private SkillExternalTargetScope externalTargets;
             private System.Action<Entity, Vector3, ProjectileContact> impact;
+            private Vector3? fixedDestination;
+            private System.Action<Vector3, Vector3> onDestinationReached;
 
             private HashSet<ulong> visited = new HashSet<ulong>();
             private bool sharedVisited;
@@ -913,7 +979,8 @@ namespace SoftKitty
             public void Bind(SkillPlayback busyHost, SkillPlayback flightHost, string graphAddress, string passiveAddress,
                 SkillProjectile shot, Pose muzzle, ProjectileSource source, Quaternion launchFacing, PhysicsScene physics,
                 SkillEntityHandle aim, SkillTargetRoster targets, HashSet<ulong> castHits, SkillExternalTargetScope externalTargets,
-                System.Action<Entity, Vector3, ProjectileContact> impact)
+                System.Action<Entity, Vector3, ProjectileContact> impact, Vector3? fixedDestination = null,
+                System.Action<Vector3, Vector3> onDestinationReached = null)
             {
                 this.busyHost = busyHost;
                 this.flightHost = flightHost;
@@ -929,6 +996,8 @@ namespace SoftKitty
                 this.castHits = castHits;
                 this.externalTargets = externalTargets;
                 this.impact = impact;
+                this.fixedDestination = fixedDestination;
+                this.onDestinationReached = onDestinationReached;
                 EnqueueFrame = CombatClock.FrameCount;
                 WakeSequence = SkillScheduler.NextSequence();
                 phase = Phase.None;
@@ -997,7 +1066,7 @@ namespace SoftKitty
             private Quaternion ComputeFacing(Vector3 currentPos, Vector3 nextOrTargetPos, bool useStepTangent)
             {
                 Quaternion baseFacing;
-                if (shot.IsDirectional && straight)
+                if (shot.IsDirectional && !fixedDestination.HasValue && straight)
                 {
                     baseFacing = dirRotation;
                 }
@@ -1006,9 +1075,10 @@ namespace SoftKitty
                     Vector3 dir = useStepTangent ? (nextOrTargetPos - currentPos) : (end - currentPos);
                     if (dir.sqrMagnitude <= .000001f)
                     {
-                        baseFacing = shot.IsDirectional ? dirRotation : launchFacing;
+                        baseFacing = shot.IsDirectional && !fixedDestination.HasValue ? dirRotation : launchFacing;
                     }
-                    else if (!shot.IsDirectional && !shot.inheritSocketRoll && !shot.syncVisualWithTrajectoryRoll)
+                    else if (!shot.IsDirectional && !shot.inheritSocketRoll && !shot.syncVisualWithTrajectoryRoll &&
+                             Mathf.Abs(dir.y) < dir.magnitude * .999f)
                     {
                         baseFacing = Quaternion.LookRotation(dir);
                     }
@@ -1036,7 +1106,7 @@ namespace SoftKitty
 
             private Quaternion InitialLegFacing(Vector3 fromPos, Vector3 toPos)
             {
-                if (shot.IsDirectional && straight)
+                if (shot.IsDirectional && !fixedDestination.HasValue && straight)
                     return ComputeFacing(fromPos, toPos, false);
                 Vector3 lookTarget = toPos;
                 bool tangent = false;
@@ -1067,7 +1137,8 @@ namespace SoftKitty
 
             public bool StartInitial()
             {
-                if (!shot.IsDirectional && !aim.Actor) return false;
+                bool toFixedPoint = fixedDestination.HasValue;
+                if (!shot.IsDirectional && !toFixedPoint && !aim.Actor) return false;
                 cursor = 0;
                 while (targets != null && cursor < targets.Count && targets.IdAt(cursor) != aim.Id) cursor++;
                 previousLeg = null;
@@ -1083,7 +1154,7 @@ namespace SoftKitty
                 if (shot.orbitPlaneAngles != Vector3.zero)
                     orbitBasis = orbitBasis * Quaternion.Euler(shot.orbitPlaneAngles);
 
-                tracking = !shot.IsDirectional && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
+                tracking = !shot.IsDirectional && !toFixedPoint && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
                 trajectory = shot.CreateTrajectory();
                 fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
                 timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
@@ -1107,6 +1178,12 @@ namespace SoftKitty
                     prevOrbitCenter = OrbitCenter(initialCaster);
                     EvaluateOrbit(prevOrbitCenter, OrbitAngle(0f), out point, out facing);
                     flightDirection = facing * Vector3.forward;
+                }
+                else if (toFixedPoint)
+                {
+                    point = muzzle.position;
+                    end = fixedDestination.Value;
+                    facing = (end - point).sqrMagnitude > .000001f ? InitialLegFacing(point, end) : muzzle.rotation;
                 }
                 else
                 {
@@ -1272,7 +1349,9 @@ namespace SoftKitty
             private bool BeginLeg()
             {
                 legQuery = new SkillProjectile.HitQuery(shot, source, aim, physics,
-                    piercing == null ? visited : null, accepts: piercing?.Accepts, externalTargets: externalTargets);
+                    piercing == null ? visited : null,
+                    enemiesOnly: fixedDestination.HasValue && shot.hitRecipients == SkillProjectile.HitRecipients.DesignatedTarget,
+                    accepts: piercing?.Accepts, externalTargets: externalTargets);
                 legOrigin = point;
                 legReferenceDistance = Vector3.Distance(legOrigin, end);
                 legProgress = 0f;
@@ -1292,7 +1371,7 @@ namespace SoftKitty
             private bool StepFlyingLeg()
             {
                 bool aimIsLive = legQuery.AimIsLive;
-                if (legQuery.designated && !aimIsLive) return BeginPostLegContact();
+                if (!fixedDestination.HasValue && legQuery.designated && !aimIsLive) return BeginPostLegContact();
                 if (tracking && aimIsLive) end = TargetPoint(shot, aim.Actor);
                 float remaining = CombatClock.DeltaTime;
                 if (tracking) remaining = Mathf.Min(remaining, Mathf.Max(0f, shot.trackingTimeout - legElapsed));
@@ -1354,6 +1433,21 @@ namespace SoftKitty
             {
                 if (legContact.Id == 0 || piercing != null || !legContact.Actor)
                 {
+                    if (legContact.Id == 0 && fixedDestination.HasValue && (legProgress >= 1f || legInstant))
+                    {
+                        if (shot.impactBinding != null && shot.impactBinding.TryGetAddress(out string impactAddress) && flightHost)
+                        {
+                            SkillWorldEffectPlayback.Spawn(
+                                flightHost.gameObject.scene,
+                                impactAddress,
+                                point,
+                                Quaternion.identity,
+                                Vector3.one * shot.impactScale,
+                                shot.impactDuration,
+                                CombatClock.Now());
+                        }
+                        onDestinationReached?.Invoke(point, flightDirection);
+                    }
                     FinishNormally();
                     return false;
                 }
@@ -1475,6 +1569,8 @@ namespace SoftKitty
                 castHits = null;
                 externalTargets = default;
                 impact = null;
+                fixedDestination = null;
+                onDestinationReached = null;
                 piercing = null;
                 trajectory = null;
                 previousLeg = null;

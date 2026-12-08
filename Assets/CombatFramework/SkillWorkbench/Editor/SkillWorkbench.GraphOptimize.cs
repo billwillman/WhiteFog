@@ -558,6 +558,14 @@ namespace SoftKitty
                        .Append(a.requiresProjectileSnap ? '1' : '0').Append('|')
                        .Append(CanonicalFloatBits(a.projectileSpeedOverride)).Append('|')
                        .Append((long)a.projectileOverrideFields).Append('|')
+                       .Append((int)a.samplePointFilterMode).Append('|')
+                       .Append(a.samplePointIndicesSpec ?? "").Append('|')
+                       .Append((int)a.sampledPointUsage).Append('|')
+                       .Append(CanonicalFloatBits(a.sampledPointSpawnOffset.x)).Append(',')
+                       .Append(CanonicalFloatBits(a.sampledPointSpawnOffset.y)).Append(',')
+                       .Append(CanonicalFloatBits(a.sampledPointSpawnOffset.z)).Append('|')
+                       .Append(a.triggerOnPointArrival ? '1' : '0').Append('|')
+                       .Append(ObjectRefKey(a.areaPointSample?.pointCountFormula)).Append('|')
                        .Append(CalculationSignature(a.calculation)).Append('|');
 
                 if (a.buffVariableOverrides != null && a.buffVariableOverrides.Count > 0)
@@ -585,7 +593,8 @@ namespace SoftKitty
                        .Append(SerializedDataSignature(a.boneHitbox)).Append('|')
                        .Append(SerializedDataSignature(a.visualEffect)).Append('|')
                        .Append(SerializedDataSignature(a.audioBinding)).Append('|')
-                       .Append(SerializedDataSignature(a.prefabBinding)).Append('|');
+                       .Append(SerializedDataSignature(a.prefabBinding)).Append('|')
+                       .Append(SerializedDataSignature(a.areaPointSample)).Append('|');
 
                 // Normalize RecipientSelector's StringValues[0] ("<childUid>#<port>") relative to its sole child so pairs match.
                 string soleChildUid = a.ClassName == "SelectTarget" && a.outputPort.Count > 0 && a.outputPort[0].uid.Count == 1

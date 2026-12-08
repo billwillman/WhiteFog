@@ -50,7 +50,7 @@ namespace SoftKitty.Tests
         private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         private static string Folder => SessionState.GetString(Key + "folder", "");
         private static readonly string[] Allowed = { "ModifySkillCooldown", "TriggerDerivedSkill", "OverTimeEffect", "SkillVital",
-            "AttributeChange", "TempAttributeChange", "SetUnitTag", "FormulaImpact", "SkillImpact", "SelectTarget", "CountTargets", "Event" };
+            "AttributeChange", "TempAttributeChange", "SetUnitTag", "FormulaImpact", "SkillImpact", "SelectTarget", "CountTargets", "SampleAreaPoints", "Event" };
         private static readonly string[] Forbidden = { "Animation", "OriginalSkillVisual", "PlaySound", "Flash", "SkillSignal",
             "Projectile", "RedirectProjectile", "BoneHitbox", "Instantiate", "Destroy", "Transform", "Teleport", "SendMessage",
             "CustomData", "HitKnockback", "HitBoneTilt", "HitLag", "InterruptHitReaction", "TriggerHitReaction" };
@@ -244,7 +244,7 @@ namespace SoftKitty.Tests
                 menu, (System.Action<string,int>)((key, _) => offered.Add(key)), false, passive.RootSet });
             foreach (var item in (IEnumerable)typeof(GenericMenu).GetProperty("menuItems", Fields).GetValue(menu))
                 ((GenericMenu.MenuFunction)item.GetType().GetField("func", Fields).GetValue(item))();
-            Check(offered.Count == 13 && offered.Contains("CappedHeal") && Allowed.All(offered.Contains), "工作台被动菜单完整白名单");
+            Check(offered.Count == Allowed.Length + 1 && offered.Contains("CappedHeal") && Allowed.All(offered.Contains), "工作台被动菜单完整白名单");
             foreach (var key in Allowed.Concat(Forbidden)) Check(PassiveSkillGraph.IsAllowedActionClass(key) == Allowed.Contains(key), key + " 动作白名单");
             foreach (var g in new GraphObject[] { active, reaction, passive })
             {
@@ -274,7 +274,7 @@ namespace SoftKitty.Tests
                         var role = passive.RootSet.Entities.Single(e => a.inputPort[field.Index + 1].uid.Contains(e.Uid + "#0")).Type;
                         var expected = key is "FormulaImpact" or "SkillImpact" or "TriggerDerivedSkill" ?
                             (field.Index == 0 ? EntityType.Dealer : EntityType.Target) :
-                            (rescue || key == "Event" && field.Uid == "entityArg" ? EntityType.Target : EntityType.Dealer);
+                            (rescue || key == "Event" && field.Uid == "entityArg" || key == "SampleAreaPoints" && field.Uid == "aimEntity" ? EntityType.Target : EntityType.Dealer);
                         Check(role == expected, key + " 默认实体 " + field.Uid);
                     }
                     if (key is "SelectTarget" or "CountTargets") Check(a.selectionRules.sceneEnemies && a.selectionRules.filters.Single() is TargetAlive &&

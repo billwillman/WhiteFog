@@ -298,11 +298,12 @@ namespace SoftKitty
             "FormulaImpact" or "TriggerDerivedSkill" => true,
             "OverTimeEffect" => node.IntValues.FirstOrDefault() == (int)OverTimeEffectAction.actions.Add_Effect,
             "ModifySkillCooldown" => node.cooldownModify?.mode != SkillCooldownModifySettings.Mode.ResetCooldown && node.cooldownModify?.amountFormula,
+            "SampleAreaPoints" => node.areaPointSample?.pointCountFormula,
             _ => false
         };
 
         internal static bool SupportsPassiveSnapshotSetting(Action node) =>
-            node.ClassName is "FormulaImpact" or "TriggerDerivedSkill" or "OverTimeEffect" or "ModifySkillCooldown";
+            node.ClassName is "FormulaImpact" or "TriggerDerivedSkill" or "OverTimeEffect" or "ModifySkillCooldown" or "SampleAreaPoints";
 
         internal static void DrawPassiveConditionSnapshotField(PassiveSkillGraph passive, PassiveSnapshotMode current,
             System.Action<PassiveSnapshotMode> set)

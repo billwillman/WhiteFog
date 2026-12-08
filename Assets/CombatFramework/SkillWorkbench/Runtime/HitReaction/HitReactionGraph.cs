@@ -78,7 +78,7 @@ namespace SoftKitty
                     float end = start;
                     if (node is Action action)
                     {
-                        end += ActionDuration(action);
+                        end += ActionDuration(action, RootSet);
                         if (!wall || (includeWallBranches && action.includeInReactionDuration && TargetsVictim(action)))
                             latest = Mathf.Max(latest, end);
                     }
@@ -114,7 +114,7 @@ namespace SoftKitty
             return RootSet.Entities.Exists(entity => entity.Uid == uid && entity.Type == role);
         }
 
-        public static float ActionDuration(Action action)
+        public static float ActionDuration(Action action, Root fallbackRoot = null)
         {
             float lifetime = 0f;
             if (SkillMotion.UsesBinding(action) && action.motion?.source == SkillMotion.Source.AnimationClip)
@@ -128,6 +128,7 @@ namespace SoftKitty
             else if (action.ClassName == "Flash") lifetime = action.FloatValues.Count > 0 && action.FloatValues[0] > 0 ? action.FloatValues[0] : .15f;
             else if (action.ClassName == "SkillSignal" && action.FloatValues.Count > 0) lifetime = action.FloatValues[0];
             else if (action.ClassName == "AreaWarning") lifetime = AreaWarningAction.DurationFor(action);
+            else if (action.ClassName == "SampleAreaPoints") lifetime = SampleAreaPointsAction.EstimateEmissionSpan(action, fallbackRoot);
             return Mathf.Max(0f, action.WaitTime) + (FormulaImpactAction.SegmentCount(action) - 1) * Mathf.Max(.01f, action.Interval)
                 + Mathf.Max(0f, lifetime);
         }

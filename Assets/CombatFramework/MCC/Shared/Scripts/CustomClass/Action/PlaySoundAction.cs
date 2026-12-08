@@ -35,6 +35,16 @@ namespace SoftKitty
             float volume = volumeInputs != null && volumeInputs.Count > 0
                 ? GetVariableValue(volumeInputs[0], state, 1f) : 1f;
 
+            if (is3d && sampledPointUsage == SampledPointUsageMode.AtSampledPoint && state.sampledPoint.hasValue)
+            {
+                var soundOwner = FindOwner(state);
+                var ptScene = soundOwner ? soundOwner.gameObject.scene
+                    : (state.RootState.RootInstance ? state.RootState.RootInstance.scene : SceneManager.GetActiveScene());
+                if (ptScene.IsValid())
+                    SkillSoundPlayback.Play3D(ptScene, address, startedAt, duration, default, state.sampledPoint.position, volume);
+                return;
+            }
+
             if (SkillPresentationTargets.UsesRule(this))
             {
                 foreach (var actor in SkillPresentationTargets.Select(this, state))

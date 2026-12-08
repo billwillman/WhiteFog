@@ -318,6 +318,24 @@ namespace SoftKitty
 
             Vector3 worldScale = ComputeWorldScale(shape, range, rectWidth, customScale);
 
+            if (sampledPointUsage == SampledPointUsageMode.AtSampledPoint && runtime.sampledPoint.hasValue)
+            {
+                EntityComponent casterActor = SkillPlayback.FindActor(dealer);
+                BaseResLoaderAsyncMono loader = casterActor ? casterActor.ResourceLoader : null;
+                if (!loader && runtime.ExecutionHost)
+                {
+                    SkillPlayback.EnsureResourceLoader(runtime.ExecutionHost.gameObject);
+                    loader = runtime.ExecutionHost.GetComponent<BaseResLoaderAsyncMono>();
+                }
+                if (loader)
+                {
+                    SpawnAtWorldPose(loader, runtime.sampledPoint.position, runtime.sampledPoint.rotation, address, startedAt,
+                        duration, facing, aimWorldPos, yawOffset, localOffset, shape, worldScale, coneAngle, fillProperty,
+                        cancelOnInterrupt, casterId, casterVersion, 0UL, interruptWatch);
+                }
+                return;
+            }
+
             if (SkillPresentationTargets.UsesRule(this))
             {
                 foreach (var originActor in SkillPresentationTargets.Select(this, runtime))
@@ -385,6 +403,96 @@ namespace SoftKitty
             Vector3 fwd = t.forward;
             fwd.y = 0f;
             return fwd.sqrMagnitude > 1e-6f ? fwd.normalized : Vector3.forward;
+        }
+
+        public static void ComputePoseFromWorld(
+            Vector3 originPos,
+            Quaternion originRotation,
+            FacingMode facing,
+            Vector3? aimWorldPos,
+            float yawOffsetDegrees,
+            Vector3 localOffset,
+            out Vector3 worldPosition,
+            out Quaternion worldRotation)
+        {
+            Vector3 fwd = originRotation * Vector3.forward;
+            fwd.y = 0f;
+            Vector3 planarForward = fwd.sqrMagnitude > 1e-6f ? fwd.normalized : Vector3.forward;
+
+            if (facing == FacingMode.LookAtTarget && aimWorldPos.HasValue)
+            {
+                Vector3 toAim = aimWorldPos.Value - originPos;
+                toAim.y = 0f;
+                if (toAim.sqrMagnitude > 1e-6f)
+                    planarForward = toAim.normalized;
+            }
+
+            worldRotation = Quaternion.LookRotation(planarForward, Vector3.up);
+            if (Mathf.Abs(yawOffsetDegrees) > 1e-4f)
+                worldRotation = worldRotation * Quaternion.Euler(0f, yawOffsetDegrees, 0f);
+
+            worldPosition = originPos + (localOffset != Vector3.zero ? worldRotation * localOffset : Vector3.zero);
+        }
+
+        private void SpawnAtWorldPose(
+            BaseResLoaderAsyncMono loader,
+            Vector3 basePos,
+            Quaternion baseRot,
+            string address,
+            double startedAt,
+            float duration,
+            FacingMode facing,
+            Vector3? aimWorldPos,
+            float yawOffset,
+            Vector3 localOffset,
+            ShapeMode shape,
+            Vector3 worldScale,
+            float coneAngle,
+            string fillProperty,
+            bool cancelOnInterrupt,
+            ulong casterId,
+            uint casterVersion,
+            ulong originRuntimeId,
+            GraphRuntimeState interruptWatch)
+        {
+            ComputePoseFromWorld(basePos, baseRot, facing, aimWorldPos, yawOffset, localOffset, out Vector3 point, out Quaternion yawRot);
+
+            SkillOwnedPrefabSlot createdSlot = null;
+            createdSlot = SkillOwnedPrefabSlot.Create(
+                loader,
+                parent: null,
+                label: "技能范围预警_" + Uid,
+                address: address,
+                startedAt: startedAt,
+                timed: true,
+                configuredDuration: duration,
+                applyCatchUp: true,
+                scale: worldScale,
+                resetRootPose: true,
+                beforeBegin: s =>
+                {
+                    createdSlot = s;
+                    s.transform.SetPositionAndRotation(point, yawRot);
+                },
+                onSpawned: spawned =>
+                {
+                    var ownerSlot = createdSlot ? createdSlot : (spawned ? spawned.GetComponentInParent<SkillOwnedPrefabSlot>() : null);
+                    if (!ownerSlot || ownerSlot.IsDisposed || !spawned) return;
+                    var driver = ownerSlot.gameObject.AddComponent<AreaWarningDriver>();
+                    driver.Initialize(
+                        ownerSlot,
+                        spawned,
+                        startedAt,
+                        duration,
+                        shape,
+                        coneAngle,
+                        fillProperty,
+                        cancelOnInterrupt,
+                        casterId,
+                        casterVersion,
+                        originRuntimeId,
+                        interruptWatch);
+                });
         }
 
         private void SpawnForOrigin(

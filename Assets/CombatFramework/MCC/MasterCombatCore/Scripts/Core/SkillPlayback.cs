@@ -174,6 +174,10 @@ namespace SoftKitty
             {
                 if (a.ClassName == "BoneHitbox" && a.boneHitbox != null)
                     return Mathf.Max(0f, a.boneHitbox.seconds) + (FormulaImpactAction.SegmentCount(a) - 1) * Mathf.Max(.01f, a.Interval);
+                if (a.ClassName == "SampleAreaPoints")
+                    return SampleAreaPointsAction.EstimateEmissionSpan(a) +
+                        (a.Type == ActionType.For_X_Seconds ? Mathf.Max(0f, a.KeepTime) :
+                         a.Type == ActionType.Multiple_Time ? Mathf.Max(0, a.Count - 1) * Mathf.Max(.01f, a.Interval) : 0f);
                 if (a.Type == ActionType.For_X_Seconds) return Mathf.Max(0f, a.KeepTime);
                 if (a.Type == ActionType.Multiple_Time) return Mathf.Max(0, a.Count - 1) * Mathf.Max(.01f, a.Interval);
                 return 0f;

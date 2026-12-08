@@ -61,8 +61,10 @@ namespace SoftKitty
         {
             var origins = ExecutionSources(root)[owner.Uid + (owner is Branch ? "#1" : "#0")]
                 .SelectMany(parent => ExecutionOrigins(root, parent)).OfType<Action>().ToArray();
-            if (origins.Any(a => a.ClassName == "SelectTarget")) return (EntityType.SelectedTarget, false);
-            if (origins.Any(a => a.ClassName != "HitKnockback" && IsHitSource(a, null))) return (EntityType.Target, false);
+            if (origins.Any(a => a.ClassName == "SelectTarget" || a.ClassName == "SampleAreaPoints" && SkillPresentationTargets.UsesRule(a)))
+                return (EntityType.SelectedTarget, false);
+            if (origins.Any(a => a.ClassName != "HitKnockback" && a.ClassName != "SampleAreaPoints" && a.ClassName != "CountTargets" && !a.ProducesStatusRemovalResult && IsHitSource(a, null)))
+                return (EntityType.Target, false);
             return (EntityType.Dealer, origins.Any(a => a.ClassName == "HitKnockback"));
         }
 
@@ -77,7 +79,7 @@ namespace SoftKitty
                 if (!seen.Add(parent)) continue;
                 if (parent is Action a && (SkillProjectile.IsLaunch(a) || SkillProjectile.IsImpactLaunch(a) ||
                     a.ClassName == "RedirectProjectile")) return true;
-                if (parent is Branch || parent is Action { ClassName: "SelectTarget" or "CountTargets" })
+                if (parent is Branch || parent is Action { ClassName: "SelectTarget" or "CountTargets" or "SampleAreaPoints" })
                     foreach (var node in sources[parent.Uid + (parent is Branch ? "#1" : "#0")]) pending.Push(node);
             }
             return false;
@@ -97,6 +99,7 @@ namespace SoftKitty
                     "FormulaImpact" or "SkillImpact" when wall => field.Index == 0 ? EntityType.Target : EntityType.Dealer,
                     "FormulaImpact" or "SkillImpact" or "Teleport" or "Projectile" => field.Index == 0 ? EntityType.Dealer : other,
                     "OriginalSkillVisual" => field.Index == 0 ? EntityType.Dealer : SkillProjectile.IsLaunch(action) ? other : subject,
+                    "SampleAreaPoints" => field.Index == 0 ? subject : other,
                     "Event" when field.Uid == "entityArg" => other,
                     "RedirectProjectile" => subject == EntityType.SelectedTarget ? subject : EntityType.NextCastTarget,
                     _ => subject

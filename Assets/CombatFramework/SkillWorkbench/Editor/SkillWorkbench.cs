@@ -562,9 +562,10 @@ namespace SoftKitty
         {
             if (a.ClassName == "BoneHitbox" && a.boneHitbox != null)
                 return a.boneHitbox.seconds + (FormulaImpactAction.SegmentCount(a) - 1) * Mathf.Max(.01f, a.Interval);
-            if (a.Type == ActionType.For_X_Seconds) return a.KeepTime;
-            if (a.Type == ActionType.Multiple_Time) return Mathf.Max(0, a.Count - 1) * Mathf.Max(.01f, a.Interval);
-            return 0;
+            float sampleSpan = a.ClassName == "SampleAreaPoints" ? SampleAreaPointsAction.EstimateEmissionSpan(a) : 0f;
+            if (a.Type == ActionType.For_X_Seconds) return a.KeepTime + sampleSpan;
+            if (a.Type == ActionType.Multiple_Time) return Mathf.Max(0, a.Count - 1) * Mathf.Max(.01f, a.Interval) + sampleSpan;
+            return sampleSpan;
         }
 
         internal static bool IsSourceTime(Action node) =>
@@ -591,16 +592,17 @@ namespace SoftKitty
         }
 
         internal static bool IsHitSource(NodeBase source, GraphObject skill) => source is Action action &&
-            (action.ClassName == "HitKnockback" && action.knockback?.enableWallCheck == true || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ProducesStatusRemovalResult || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
+            (action.ClassName == "HitKnockback" && action.knockback?.enableWallCheck == true || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" or "SampleAreaPoints" || action.ProducesStatusRemovalResult || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit || SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) || action.ClassName == "OriginalSkillVisual" && action.IntValues.FirstOrDefault() == 6 &&
              OriginalSkillVisualAction.EffectFor(action, skill as OriginalSkillGraph)?.triggerHit == true);
 
         internal static string HitSourceLabel(Action action) =>
-            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "HitKnockback" || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" || action.ProducesStatusRemovalResult || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
+            action.WaitTime.ToString("0.###") + "s " + (action.ClassName == "HitKnockback" || action.ClassName == "BoneHitbox" || action.ClassName is "SelectTarget" or "CountTargets" or "SampleAreaPoints" || action.ProducesStatusRemovalResult || action.ClassName == "RedirectProjectile" || action.EmitsSettledHit ? ActionName(action) :
                 SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action) ? "投射物" : "轨道特效") + " " + action.Uid;
 
         internal static string HitEventName(Action source)
         {
             if (source.ClassName == "HitKnockback") return "撞墙触发";
+            if (source.ClassName == "SampleAreaPoints") return "每个采样位置";
             if (source.ClassName == "CountTargets") return "统计完成后";
             if (source.ProducesStatusRemovalResult) return "状态移除结算后";
             if (source.ClassName == "SelectTarget") return source.EffectiveSelection?.Limit > 1 ? "每个选中目标" : "找到目标时";
@@ -613,8 +615,12 @@ namespace SoftKitty
         internal static bool CountsProjectileHits(Action source) =>
             SkillProjectile.IsLaunch(source) || SkillProjectile.IsImpactLaunch(source) || source.ClassName == "RedirectProjectile";
 
-        internal static string HitTiming(Action source, Action child) => CountsProjectileHits(source)
-            ? (child.projectileHitNumber > 0 ? $" · 仅第 {child.projectileHitNumber} 次命中" : " · 每次命中") : "";
+        internal static string HitTiming(Action source, Action child)
+        {
+            if (source.ClassName == "SampleAreaPoints") return SampleAreaPointsAction.FilterTimingLabel(child);
+            return CountsProjectileHits(source)
+                ? (child.projectileHitNumber > 0 ? $" · 仅第 {child.projectileHitNumber} 次命中" : " · 每次命中") : "";
+        }
 
         internal static string HitEventSource(Action source) => source.Uid + " · " + HitEventName(source);
 
@@ -796,6 +802,8 @@ namespace SoftKitty
             if ((action.ClassName == "OriginalSkillVisual" || action.ClassName == "AreaWarning") && SkillPrefabField.TimelineInfo(action, graph, out var vfxName, out var vfxSeconds))
                 return $"　·　{vfxName} · {vfxSeconds:0.00} 秒";
             if (action.ClassName == "FormulaImpact") return "　·　" + CalculationSource(action);
+            if (action.ClassName == "SampleAreaPoints")
+                return "　·　" + (action.areaPointSample ?? new AreaPointSampleSettings()).SummaryLabel(SampleAreaPointsAction.PreviewConstantCount(action));
             if (action.ClassName is "SelectTarget" or "CountTargets" && action.EffectiveSelection != null)
             {
                 var rules = action.EffectiveSelection;
@@ -865,6 +873,8 @@ namespace SoftKitty
             root.Actions.Add(action);
             Wire(root, action, 0);
             ConfigureInputs(root, action, 1);
+            if (key == "SampleAreaPoints")
+                action.areaPointSample ??= new AreaPointSampleSettings();
             if (key == "FormulaImpact")
             {
                 action.calculation = new SkillCalculation();
@@ -1073,6 +1083,7 @@ namespace SoftKitty
                         var defaultRole = (field.Uid == "entityA" || field.Uid == "caster" || action.ClassName == "TriggerHitReaction" && field.Uid == "dealer")
                             ? EntityType.Dealer : EntityType.Target;
                         if (action.ClassName == "ModifySkillCooldown" && field.Uid == "target") defaultRole = EntityType.Dealer;
+                        if (action.ClassName == "SampleAreaPoints" && field.Uid == "aimEntity") defaultRole = EntityType.Dealer;
                         if (field.Uid == "redirectTarget") defaultRole = EntityType.NextCastTarget;
                         var entity = new EntityClass(root) { Type = defaultRole, Position = inputPosition };
                         root.Entities.Add(entity);
@@ -1082,6 +1093,7 @@ namespace SoftKitty
                         var value = new VariableClass(root) { Position = inputPosition };
                         if ((action.ClassName, field.Uid) is ("HitKnockback", "multiplier") or ("PlaySound", "volumn") or ("Transform", "magnification")) value.Constant = 1f;
                         if (action.ClassName == "ModifySkillCooldown" && field.Uid == "amount") value.Constant = 1f;
+                        if (action.ClassName == "SampleAreaPoints" && field.Uid == "pointCount") value.Constant = 4f;
                         if (action.ClassName == "TriggerDerivedSkill" && field.Uid == "skillLevel")
                         {
                             value.Type = VariableType.DynamicVariable;
@@ -1169,13 +1181,16 @@ namespace SoftKitty
             }
             bool afterSelection = sources.OfType<Action>().Any(p => p.ClassName == "SelectTarget");
             bool afterCount = sources.OfType<Action>().Any(p => p.ClassName == "CountTargets");
+            bool afterSamplePoint = sources.OfType<Action>().Any(p => p.ClassName == "SampleAreaPoints");
             bool afterRemoval = sources.OfType<Action>().Any(p => p.ProducesStatusRemovalResult);
+            DrawChildSampledPointControls(action);
             if (action.ClassName is "SelectTarget" or "CountTargets") DrawTargetSelection(action);
+            if (action.ClassName == "SampleAreaPoints") DrawAreaPointSampling(action);
             if (action.ClassName == "BoneHitbox") DrawBoneHitbox(action);
             if (launch) DrawProjectile(action);
             DrawActionConditions(action);
-            Edit(afterSelection ? "选定后延迟（秒）" : afterCount ? "统计后延迟（秒）" : afterRemoval ? "状态移除结算后延迟（秒）" : afterHit ? "命中后延迟（秒）" : "开始时间（秒）", action.WaitTime, x => action.WaitTime = x,
-                afterHit && !afterRemoval ? "从上游确认命中开始计时。填 0 会在命中后立即执行本动作；填 0.2 会在命中后再等 0.2 秒。" : "从上游触发这个动作起，等待多少秒开始执行。直接连到技能根节点时，从施法开始计时。例如填 1.003，轨道特效在施法约 1.003 秒后出现。");
+            Edit(afterSamplePoint ? "采样触发后延迟（秒）" : afterSelection ? "选定后延迟（秒）" : afterCount ? "统计后延迟（秒）" : afterRemoval ? "状态移除结算后延迟（秒）" : afterHit ? "命中后延迟（秒）" : "开始时间（秒）", action.WaitTime, x => action.WaitTime = x,
+                afterHit && !afterRemoval && !afterSamplePoint ? "从上游确认命中开始计时。填 0 会在命中后立即执行本动作；填 0.2 会在命中后再等 0.2 秒。" : "从上游触发这个动作起，等待多少秒开始执行。直接连到技能根节点时，从施法开始计时。例如填 1.003，轨道特效在施法约 1.003 秒后出现。");
             var mode = (ActionType)SkillFieldHelp.Popup("执行方式", (int)action.Type, Modes, "选择本动作只执行一次、按指定次数重复，或在指定时长内按间隔重复。重复动作每次执行前都会检查自己的前置条件。");
             if (mode != action.Type) Change(() => action.Type = mode);
             if (mode == ActionType.Multiple_Time)
@@ -1233,6 +1248,13 @@ namespace SoftKitty
             foreach (var field in node.CustomInterface.Elements)
             {
                 if (field.Type != NodeInterfaceElementType.Input_Entity || !Visible(node, field.VisibleBind)) continue;
+                if (node is Action sampler)
+                {
+                    if (sampler.ClassName == "SampleAreaPoints" && field.Uid == "centerEntity" &&
+                        sampler.areaPointSample?.centerMode == AreaPointSampleSettings.CenterMode.UpstreamPoint) continue;
+                    if (sampler.ClassName == "SampleAreaPoints" && field.Uid == "aimEntity" &&
+                        sampler.areaPointSample?.facingMode != AreaPointSampleSettings.FacingMode.LookAtReferenceEntity) continue;
+                }
                 int index = field.Index + offset;
                 var projectile = index == 2 && node is Action shot && (SkillProjectile.IsLaunch(shot) || SkillProjectile.IsImpactLaunch(shot)) ? shot : null;
                 if (projectile != null && SkillProjectile.DirectionalFor(projectile)) continue;
@@ -1258,6 +1280,12 @@ namespace SoftKitty
                 if (graph is HitReactionGraph && action.ClassName == "Animation" && field.Uid == "AnimType") continue;
                 if (action is Action knock && knock.ClassName == "HitKnockback" && field.Uid == "multiplier" &&
                     knock.knockback?.distanceMode != HitKnockbackSettings.DistanceMode.FixedDistance) continue;
+                if (action is Action sampleAct && sampleAct.ClassName == "SampleAreaPoints" && field.Uid == "pointCount" &&
+                    sampleAct.areaPointSample?.pointCountFormula != null)
+                {
+                    EditorGUILayout.LabelField("采样位置数量", "由下方数量公式驱动 · " + sampleAct.areaPointSample.pointCountFormula.name);
+                    continue;
+                }
                 if (GraphEditorText.IsLegacyProjectileField(action, field)) continue;
                 if (action is Action status && status.ClassName == "OverTimeEffect" && field.Uid == "id")
                     DrawStatusActionScope(status, Change);

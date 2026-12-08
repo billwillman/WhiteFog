@@ -57,9 +57,14 @@ namespace SoftKitty
                     available |= action.EffectiveSelection != null;
                     descriptions.Add(SelectionDescription(action, skill));
                 }
+                else if (parent is Action sampler && sampler.ClassName == "SampleAreaPoints" && SkillPresentationTargets.UsesRule(sampler) && selected)
+                {
+                    available |= sampler.EffectiveSelection != null;
+                    descriptions.Add(sampler.Uid + " 按规则选出的采样中心目标");
+                }
                 else if (next && parent is Action { ClassName: "RedirectProjectile" })
                     TraceInputs(parent); // The next leg still uses the original projectile's ordered list.
-                else if (parent is Action hit && hit.ClassName != "SelectTarget" && hit.ClassName != "CountTargets" && IsHitSource(hit, skill))
+                else if (parent is Action hit && hit.ClassName != "SelectTarget" && hit.ClassName != "CountTargets" && hit.ClassName != "SampleAreaPoints" && !hit.ProducesStatusRemovalResult && IsHitSource(hit, skill))
                 {
                     if (next)
                     {
@@ -142,7 +147,7 @@ namespace SoftKitty
                         maxLimit = Mathf.Max(maxLimit, action.EffectiveSelection.EffectiveLimit);
                     continue;
                 }
-                if (parent is Action hit && hit.ClassName != "SelectTarget" && hit.ClassName != "CountTargets" && IsHitSource(hit, skill))
+                if (parent is Action hit && hit.ClassName != "SelectTarget" && hit.ClassName != "CountTargets" && hit.ClassName != "SampleAreaPoints" && !hit.ProducesStatusRemovalResult && IsHitSource(hit, skill))
                     continue;
                 TraceInputs(parent);
             }
@@ -915,7 +920,8 @@ namespace SoftKitty
             if (!castEntry)
             {
                 bool trueReactionGraph = contextGraph is HitReactionGraph || (isHitReaction && !passive && !buff && (noRosterReason == null || noRosterReason.StartsWith("受击图", StringComparison.Ordinal)));
-                var centerLabels = new[]
+                bool hasUpstreamSamplePoint = contextGraph && contextNode != null && HasUpstreamAction(contextGraph, contextNode, "SampleAreaPoints");
+                var centerLabelsList = new List<string>
                 {
                     passive ? "默认（以被动持有者为中心）" :
                     buff ? "默认（以状态施加者为中心）" :
@@ -934,9 +940,12 @@ namespace SoftKitty
 
                     "以上游已选目标为中心（分级）"
                 };
-                int currentCenter = (int)rules.centerReference;
+                if (hasUpstreamSamplePoint || rules.centerReference == SkillTargetSelection.CenterReference.SampledPoint)
+                    centerLabelsList.Add("以上游采样位置为中心（空间落点圆心）");
+                var centerLabels = centerLabelsList.ToArray();
+                int currentCenter = Mathf.Clamp((int)rules.centerReference, 0, centerLabels.Length - 1);
                 int pickedCenter = SkillFieldHelp.Popup("选取中心", currentCenter, centerLabels,
-                    "决定计算距离和扇形范围的圆心。切到『以被打中的目标为中心』或『以上游已选目标为中心』后展开二级范围与排序优先级配置。");
+                    "决定计算距离和扇形范围的圆心。切到『以被打中的目标为中心』『以上游已选目标为中心』或『以上游采样位置为中心』后展开范围与排序优先级配置。");
                 if (pickedCenter != currentCenter)
                 {
                     var nextCenter = (SkillTargetSelection.CenterReference)pickedCenter;
@@ -965,18 +974,27 @@ namespace SoftKitty
                         if (!hasSelected)
                             EditorGUILayout.HelpBox($"当前位置上游没有可用的已选目标（{reason}），无法以上游已选目标为中心。", MessageType.Warning);
                     }
+                    else if (rules.centerReference == SkillTargetSelection.CenterReference.SampledPoint && !hasUpstreamSamplePoint)
+                    {
+                        EditorGUILayout.HelpBox("当前位置已不在『区域采样取点』下游，没有上游采样位置可用，请连回区域采样下游或切换选取中心。", MessageType.Warning);
+                    }
                 }
             }
 
-            bool gradedTargetCenter = !castEntry && rules.centerReference is SkillTargetSelection.CenterReference.CurrentTarget or SkillTargetSelection.CenterReference.SelectedTarget;
+            bool isSampledPointCenter = !castEntry && rules.centerReference == SkillTargetSelection.CenterReference.SampledPoint;
+            bool gradedTargetCenter = !castEntry && (isSampledPointCenter ||
+                rules.centerReference is SkillTargetSelection.CenterReference.CurrentTarget or SkillTargetSelection.CenterReference.SelectedTarget);
             if (gradedTargetCenter)
             {
                 using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
-                    EditorGUILayout.LabelField("以目标为中心 · 二级范围与排序优先级", EditorStyles.boldLabel);
-                    bool exclude = SkillFieldHelp.Toggle("排除该中心目标自身", rules.excludeCenterTarget,
-                        "开启时不把被打中的中心角色自己选进来（适合弹射、连锁跳向周围其他人）；关闭时中心角色自己也参与筛选（适合包含中心目标的范围溅射）。");
-                    if (exclude != rules.excludeCenterTarget) change(() => rules.excludeCenterTarget = exclude);
+                    EditorGUILayout.LabelField(isSampledPointCenter ? "以采样空间落点为中心 · 范围与排序优先级" : "以目标为中心 · 二级范围与排序优先级", EditorStyles.boldLabel);
+                    if (!isSampledPointCenter)
+                    {
+                        bool exclude = SkillFieldHelp.Toggle("排除该中心目标自身", rules.excludeCenterTarget,
+                            "开启时不把被打中的中心角色自己选进来（适合弹射、连锁跳向周围其他人）；关闭时中心角色自己也参与筛选（适合包含中心目标的范围溅射）。");
+                        if (exclude != rules.excludeCenterTarget) change(() => rules.excludeCenterTarget = exclude);
+                    }
 
                     int distMode = rules.centerMaxDistance > 0f ? 1 : 0;
                     int pickedDistMode = SkillFieldHelp.Popup("距离范围", distMode,

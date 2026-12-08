@@ -84,6 +84,12 @@ namespace SoftKitty
         [SerializeReference] public OriginalSkillGraph.EffectCue visualEffect;
         [SerializeReference] public SkillAudioBinding audioBinding;
         [SerializeReference] public SkillPrefabBinding prefabBinding;
+        [SerializeReference] public AreaPointSampleSettings areaPointSample;
+        public SamplePointFilterMode samplePointFilterMode;
+        public string samplePointIndicesSpec = "";
+        public SampledPointUsageMode sampledPointUsage;
+        public Vector3 sampledPointSpawnOffset = new Vector3(0f, 10f, 0f);
+        public bool triggerOnPointArrival;
 
        
         public Action()
@@ -171,6 +177,12 @@ namespace SoftKitty
             visualEffect = _source.visualEffect?.Copy();
             audioBinding = _source.audioBinding?.Copy();
             prefabBinding = _source.prefabBinding?.Copy();
+            areaPointSample = _source.areaPointSample?.Copy();
+            samplePointFilterMode = _source.samplePointFilterMode;
+            samplePointIndicesSpec = _source.samplePointIndicesSpec ?? "";
+            sampledPointUsage = _source.sampledPointUsage;
+            sampledPointSpawnOffset = _source.sampledPointSpawnOffset;
+            triggerOnPointArrival = _source.triggerOnPointArrival;
         }
 
         public bool OverridesProjectileField(SkillProjectile.Field field) =>
@@ -233,6 +245,12 @@ namespace SoftKitty
                 selectionRules ??= new SkillTargetSelection();
                 EnsureArrivalPort();
                 outputPort[0].Name = "统计完成后";
+            }
+            if (ClassName == "SampleAreaPoints")
+            {
+                areaPointSample ??= new AreaPointSampleSettings();
+                EnsureArrivalPort();
+                outputPort[0].Name = "每个采样位置";
             }
             if (ClassName == "BoneHitbox")
             {
@@ -314,7 +332,13 @@ namespace SoftKitty
         public static void ExecuteChecked(NodeBase node, GraphRuntimeState state)
         {
             if (state.isPassiveHost && state.CastInterrupted) return;
-            if (node is Action action && !action.ConditionsMet(ref state)) return;
+            if (node is Action action)
+            {
+                if (state.sampledPoint.hasValue && action.samplePointFilterMode != SamplePointFilterMode.EveryPoint &&
+                    !SampleAreaPointsAction.MatchesPointFilter(action, state.sampledPoint.index, state.sampledPoint.count))
+                    return;
+                if (!action.ConditionsMet(ref state)) return;
+            }
             if (state.RootState.isPassiveDerivedCast || PassiveSkillRunner.HasActivePassives)
             {
                 using var scope = CombatPassiveEventBus.Enter(state);

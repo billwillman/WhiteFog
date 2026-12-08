@@ -304,6 +304,7 @@ namespace SoftKitty
             {
                 var role = action.ClassName switch {
                     "FormulaImpact" or "SkillImpact" or "TriggerDerivedSkill" => f.Index == 0 ? EntityType.Dealer : other,
+                    "SampleAreaPoints" => f.Index == 0 ? subject : other,
                     "Event" when f.Uid == "entityArg" => other,
                     _ => subject
                 };
@@ -378,6 +379,7 @@ namespace SoftKitty
                     EditorGUILayout.LabelField(node is Branch ? p == 0 ? "成立时" : "否则" :
                         action.ClassName == "SelectTarget" ? "找到目标时 / 每个选中目标" :
                         action.ClassName == "CountTargets" ? "统计完成后（写入 target.count，执行一次）" :
+                        action.ClassName == "SampleAreaPoints" ? "每个采样位置（写入 sample.index / count / distance）" :
                         HitEventName(action), EditorStyles.miniBoldLabel);
                     DrawPassiveChildren(node, p, visited, path);
                     if (reachable && GUILayout.Button("添加子动作")) PassiveActionMenu(node, p);
@@ -398,6 +400,7 @@ namespace SoftKitty
             string detail = action.ClassName switch {
                 "SelectTarget" => action.EffectiveSelection != null ? (action.EffectiveSelection.unlimitedTargets ? "不限人数" : $"最多 {action.EffectiveSelection.Limit} 人") : null,
                 "CountTargets" => action.EffectiveSelection != null ? (action.EffectiveSelection.unlimitedTargets ? "不限人数 → target.count" : $"上限 {action.EffectiveSelection.Limit} 人 → target.count") : null,
+                "SampleAreaPoints" => (action.areaPointSample ?? new AreaPointSampleSettings()).SummaryLabel(SampleAreaPointsAction.PreviewConstantCount(action)),
                 "OverTimeEffect" => BoundBuffId(action) is VariableClass buffId && buffId.Type == VariableType.Constant
                     ? GameManager.OverTimeEffectData?.overTimeEffects.Find(b => b.uid == GameManager.OverTimeEffectData.GetStringKey((int)buffId.Constant))?.name ?? "待绑定状态" : null,
                 "SetUnitTag" => GameplayTagEditor.Label(action.StringValues.FirstOrDefault()),

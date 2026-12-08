@@ -13,7 +13,7 @@ namespace SoftKitty
         internal static bool CanSteer(NodeBase node, HashSet<NodeBase> seen)
         {
             if (node is RedirectProjectileAction) return true;
-            if (!(node is SelectTargetAction || node is CountTargetsAction || node is Branch { Type: BranchType.Action }) || !seen.Add(node))
+            if (!(node is SelectTargetAction || node is CountTargetsAction || node is SampleAreaPointsAction || node is Branch { Type: BranchType.Action }) || !seen.Add(node))
                 return false;
             foreach (var port in node.outputPort)
                 foreach (var next in port.connectedNodes)

@@ -84,7 +84,7 @@ namespace SoftKitty
 
         public static bool IsAllowedActionClass(string key) => key is "ModifySkillCooldown" or "TriggerDerivedSkill"
             or "OverTimeEffect" or "SkillVital" or "AttributeChange" or "TempAttributeChange" or "SetUnitTag"
-            or "FormulaImpact" or "SkillImpact" or "SelectTarget" or "CountTargets" or "Event";
+            or "FormulaImpact" or "SkillImpact" or "SelectTarget" or "CountTargets" or "SampleAreaPoints" or "Event";
 
         public static bool EventCanCarrySourceSnapshot(PassiveTriggerEvent type) =>
             type is not (PassiveTriggerEvent.OnBattleEnter or PassiveTriggerEvent.OnPeriodicTimer);

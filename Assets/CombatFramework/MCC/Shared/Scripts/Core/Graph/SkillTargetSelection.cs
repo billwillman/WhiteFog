@@ -231,7 +231,8 @@ namespace SoftKitty
             Default = 0,
             Owner = 1,
             CurrentTarget = 2,
-            SelectedTarget = 3
+            SelectedTarget = 3,
+            SampledPoint = 4
         }
 
         public enum SelectionExecutionMode
@@ -413,7 +414,35 @@ namespace SoftKitty
                     }
                     return false;
                 }
+                case CenterReference.SampledPoint:
+                {
+                    if (state.sampledPoint.hasValue)
+                    {
+                        var hostGo = caster ? caster.gameObject : state.RootState.RootInstance;
+                        if (!hostGo && !hasExternalScope) return false;
+                        if (hostGo) scene = hostGo.scene;
+                        origin = state.sampledPoint.position;
+                        Vector3 ptFwd = state.sampledPoint.rotation * Vector3.forward;
+                        ptFwd.y = 0f;
+                        forward = ptFwd.sqrMagnitude > 1e-6f ? ptFwd.normalized : Vector3.forward;
+                        return true;
+                    }
+                    return false;
+                }
                 default:
+                    if (state.sampledPoint.hasValue && !state.projectileContact)
+                    {
+                        var hostGo = caster ? caster.gameObject : state.RootState.RootInstance;
+                        if (hostGo || hasExternalScope)
+                        {
+                            if (hostGo) scene = hostGo.scene;
+                            origin = state.sampledPoint.position;
+                            Vector3 ptFwd = state.sampledPoint.rotation * Vector3.forward;
+                            ptFwd.y = 0f;
+                            forward = ptFwd.sqrMagnitude > 1e-6f ? ptFwd.normalized : Vector3.forward;
+                            return true;
+                        }
+                    }
                     if (state.projectileContact && state.RootState.RootInstance)
                     {
                         var hostTransform = state.RootState.RootInstance.transform;

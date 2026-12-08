@@ -284,7 +284,8 @@ namespace SoftKitty
         private static bool ActionUsesFormula(Action a, SkillFormula formula) =>
             a != null && formula && (a.ClassName == "FormulaImpact" && a.calculation != null &&
                 a.calculation.ActiveStages().Any(s => s != null && (s.formula == formula || s.conditionChance == formula)) ||
-                a.ClassName == "ModifySkillCooldown" && a.cooldownModify?.amountFormula == formula);
+                a.ClassName == "ModifySkillCooldown" && a.cooldownModify?.amountFormula == formula ||
+                a.ClassName == "SampleAreaPoints" && a.areaPointSample?.pointCountFormula == formula);
 
         private static bool GraphUsesFormula(GraphObject owner, SkillFormula formula)
             => owner && formula && owner.RootSet != null && owner.RootSet.Actions.Any(a => ActionUsesFormula(a, formula));
@@ -453,12 +454,23 @@ namespace SoftKitty
                 list.Add((SkillDynamicVariables.RemovedStatusLayersKey, "本次移除状态总层数"));
                 list.Add((SkillDynamicVariables.RemovedStatusCountKey, "本次移除状态种数"));
             }
+            if (HasUpstreamAction(graph, contextNode, "SampleAreaPoints"))
+            {
+                list.Add((SkillDynamicVariables.SamplePointIndexKey, "当前采样位置序号 1..N (" + SkillDynamicVariables.SamplePointIndexKey + ")"));
+                list.Add((SkillDynamicVariables.SamplePointCountKey, "本次采样总位置数 N (" + SkillDynamicVariables.SamplePointCountKey + ")"));
+                list.Add((SkillDynamicVariables.SamplePointDistanceKey, "当前采样位置距区域中心米数 (" + SkillDynamicVariables.SamplePointDistanceKey + ")"));
+            }
             return list;
         }
 
         internal static string TargetCountVariableIssue(GraphObject graph, NodeBase contextNode, string variableUid)
         {
             if (string.IsNullOrEmpty(variableUid)) return null;
+            if ((variableUid == SkillDynamicVariables.SamplePointIndexKey ||
+                 variableUid == SkillDynamicVariables.SamplePointCountKey ||
+                 variableUid == SkillDynamicVariables.SamplePointDistanceKey) &&
+                !HasUpstreamAction(graph, contextNode, "SampleAreaPoints"))
+                return "当前位置上游未经过『区域采样取点』动作，" + variableUid + " 在此上下文未生成（运行时回退使用默认值；连入『区域采样取点』下游后生效）。";
             if ((variableUid == SkillDynamicVariables.RemovedStatusCountKey || variableUid == SkillDynamicVariables.RemovedStatusLayersKey) &&
                 !HasUpstreamStatusRemoval(graph, contextNode))
                 return "当前位置上游没有驱散或移除状态的动作，运行时使用回退值。";

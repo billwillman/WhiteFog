@@ -32,6 +32,7 @@ namespace SoftKitty
             { "RedirectProjectile", "改变当前投射物目标" },
             { "SelectTarget", "选择目标" },
             { "CountTargets", "统计目标人数" },
+            { "SampleAreaPoints", "区域采样取点" },
             { "SetUnitTag", "设置 Unit 标签" },
             { "Flash", "闪亮" },
             { "CheckUnitTag", "判断 Unit 标签" },

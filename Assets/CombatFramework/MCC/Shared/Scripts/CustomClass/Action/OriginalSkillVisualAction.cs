@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -16,6 +17,9 @@ namespace SoftKitty
 
         public override void Run(GraphInstance instance, GraphRuntimeState state)
         {
+            if (state.sampledPoint.hasValue && samplePointFilterMode != SamplePointFilterMode.EveryPoint &&
+                !SampleAreaPointsAction.MatchesPointFilter(this, state.sampledPoint.index, state.sampledPoint.count))
+                return;
             if (IntValues[0] == 3) { ProjectileAction.Schedule(this, instance, state); return; }
             if (IntValues[0] != 6) { base.Run(instance, state); return; }
 
@@ -27,7 +31,8 @@ namespace SoftKitty
             state.NodeStates[NodeIndex].lastBool = true;
             var fallback = host.OriginalProjectileImpact;
             var cue = EffectFor(this, graph);
-            if (cue == null || (cue.onTarget && target == null && !SkillPresentationTargets.UsesRule(this))) return;
+            bool usesSampledPoint = sampledPointUsage == SampledPointUsageMode.AtSampledPoint && state.sampledPoint.hasValue;
+            if (cue == null || (!usesSampledPoint && cue.onTarget && target == null && !SkillPresentationTargets.UsesRule(this))) return;
             var dealer = new SkillEntityHandle(caster);
             var aimed = new SkillEntityHandle(target);
             uint ordinal = 0;
@@ -82,6 +87,11 @@ namespace SoftKitty
         private void PlayCue(SkillPlayback host, OriginalSkillGraph.EffectCue cue, Entity source, Entity recipient,
             System.Action<Entity, Vector3> impact, GraphRuntimeState state)
         {
+            if (sampledPointUsage == SampledPointUsageMode.AtSampledPoint && state.sampledPoint.hasValue)
+            {
+                PlayCueAtSampledPoint(host, cue, source, impact, state);
+                return;
+            }
             var actor = SkillPlayback.FindActor(cue.onTarget ? recipient : source);
             if (SkillPresentationTargets.UsesRule(this))
             {
@@ -210,6 +220,55 @@ namespace SoftKitty
                     s.transform.SetPositionAndRotation(point, facing);
                     s.BindActorFollow(actorHandle, boneName, localOffset);
                 });
+        }
+
+        private void PlayCueAtSampledPoint(SkillPlayback host, OriginalSkillGraph.EffectCue cue, Entity source,
+            System.Action<Entity, Vector3> impact, GraphRuntimeState state)
+        {
+            var pt = state.sampledPoint;
+            var baseFacing = pt.rotation;
+            Quaternion rotOffset = cue.HasRotation ? Quaternion.Euler(cue.rotation) : Quaternion.identity;
+            Vector3 point = pt.position + (cue.HasOffset ? baseFacing * cue.offset : Vector3.zero);
+            Quaternion facing = cue.HasRotation ? baseFacing * rotOffset : baseFacing;
+            Scene scene = host ? host.gameObject.scene : SceneManager.GetActiveScene();
+
+            if (cue.prefabBinding != null && cue.prefabBinding.TryGetAddress(out string address))
+            {
+                SkillWorldEffectPlayback.Spawn(
+                    scene,
+                    address,
+                    point,
+                    facing,
+                    Vector3.one * cue.EffectiveScale,
+                    cue.duration,
+                    CombatClock.Now());
+            }
+
+            if (!cue.triggerHit || impact == null || !host) return;
+            var dealerHandle = new ProjectileSource(source);
+            Vector3 boxSize = cue.EffectiveHitBoxSize;
+            PhysicsScene physics = scene.GetPhysicsScene();
+            var externalScope = state.EffectiveExternalTargets;
+            void TestAreaHit()
+            {
+                var visited = new HashSet<ulong>();
+                var query = new SkillProjectile.HitQuery(null, dealerHandle, default(SkillEntityHandle), physics, visited, enemiesOnly: true, externalTargets: externalScope);
+                EntityComponent struck;
+                while ((struck = SkillProjectile.Sweep(query, point, point, facing, boxSize, ~0, out _, true)))
+                {
+                    visited.Add(struck.mData.RuntimeId);
+                    impact(struck.mData, point);
+                }
+            }
+            if (cue.hitDelay > 0f)
+            {
+                var timer = state.detachedDerived ? host : host.ProjectileHost();
+                if (GameSkillPaths.UseCoroutineFreeScheduler)
+                    SkillScheduler.ScheduleDelayCallback(timer, cue.hitDelay, TestAreaHit, timer);
+                else
+                    timer.Schedule(DelayedHit(cue.hitDelay, TestAreaHit));
+            }
+            else TestAreaHit();
         }
 
         private static IEnumerator DelayedHit(float delay, System.Action test)

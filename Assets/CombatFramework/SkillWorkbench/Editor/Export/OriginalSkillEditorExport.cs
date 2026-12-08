@@ -65,6 +65,13 @@ public static class OriginalSkillEditorExport
             info.fields.Add(new Field(label, string.IsNullOrEmpty(text) ? "—" : text));
         }
         if (node.projectileHitNumber > 0) Add("仅在本发第几次命中时执行", node.projectileHitNumber);
+        if (node.samplePointFilterMode != SamplePointFilterMode.EveryPoint)
+            Add("采样位置筛选", SampleAreaPointsAction.FilterTimingLabel(node).TrimStart(' ', '·'));
+        if (node.ClassName == "SampleAreaPoints" && node.areaPointSample != null)
+        {
+            Add("区域采样概要", node.areaPointSample.SummaryLabel(SampleAreaPointsAction.PreviewConstantCount(node)));
+            if (node.areaPointSample.pointCountFormula) Add("数量公式", node.areaPointSample.pointCountFormula);
+        }
         var original = graph as OriginalSkillGraph;
         if (node.ClassName is "SelectTarget" or "CountTargets" && node.EffectiveSelection is SkillTargetSelection rules)
         {

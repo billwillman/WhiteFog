@@ -54,12 +54,26 @@ public static class LocalBattleSkillExport
     [Serializable] private class CooldownIndex { public CooldownEntry[] skills; public CooldownEvent[] events; }
     [Serializable] private class SharedTags { public List<Taco.Gameplay.GameplayTagInfo> definitions; public TagTemplate[] units; }
     [Serializable] private class Stage { public string id, kind, formula, conditionChance; }
+    [Serializable] private class AreaPointSample
+    {
+        public int centerMode, facingMode, shape, distribution;
+        public bool onlyFirstRuleTarget, projectToGround, cancelRemainingOnInterrupt;
+        public float yawOffsetDegrees, outerRadius, innerRadius, ellipseRadiusX, ellipseRadiusZ, innerRatio, sectorAngle, rectWidth, rectLength;
+        public float minPointSpacing, jitterRatio, pointInterval;
+        public Vector3 localOffset;
+        public string pointCountFormula;
+    }
     [Serializable] private class Node
     {
         public string id, op, key, motion, motionAsset, fx, trail, impact, bone, targetBone;
         public Port[] inputs, outputs;
         public TargetQuery aimRule;
         public AimGate[] aimGates;
+        public AreaPointSample areaSample;
+        public int samplePointFilterMode, sampledPointUsage;
+        public string samplePointIndicesSpec;
+        public Vector3 sampledPointSpawnOffset;
+        public bool triggerOnPointArrival;
         public int type, count, segment, mask, recipients;
         public float at, interval, duration, value, share, speed, acceleration, open, window, trailSeconds, impactScale;
         public float[] shares;
@@ -293,6 +307,11 @@ public static class LocalBattleSkillExport
             var n = Add(graph, x, SkillProjectile.IsLaunch(x) ? "Projectile" : x.ClassName);
             n.at = x.WaitTime; n.type = (int)x.Type; n.count = x.Count; n.interval = x.Interval; n.duration = x.KeepTime;
             n.projectileHitNumber = x.projectileHitNumber;
+            n.samplePointFilterMode = (int)x.samplePointFilterMode;
+            n.samplePointIndicesSpec = x.samplePointIndicesSpec ?? "";
+            n.sampledPointUsage = (int)x.sampledPointUsage;
+            n.sampledPointSpawnOffset = x.sampledPointSpawnOffset;
+            n.triggerOnPointArrival = x.triggerOnPointArrival;
             n.ints = x.IntValues.ToArray(); n.strings = x.StringValues.ToArray();
             if (x.ClassName == "OverTimeEffect" && ((x.buffByTag && n.ints.FirstOrDefault() != 0) ||
                 (x.ProducesStatusRemovalResult && x.outputPort.Any(port => port.uid.Count > 0)) ||
@@ -431,6 +450,33 @@ public static class LocalBattleSkillExport
                     n.value = x.FloatValues.Count > 0 ? x.FloatValues[0] : 0f;
                     break;
                 case "Event": n.flags = x.BoolValues.ToArray(); break;
+                case "SampleAreaPoints":
+                    var aps = x.areaPointSample ?? new AreaPointSampleSettings();
+                    n.areaSample = new AreaPointSample
+                    {
+                        centerMode = (int)aps.centerMode,
+                        onlyFirstRuleTarget = aps.onlyFirstRuleTarget,
+                        facingMode = (int)aps.facingMode,
+                        yawOffsetDegrees = aps.yawOffsetDegrees,
+                        localOffset = aps.localOffset,
+                        shape = (int)aps.shape,
+                        outerRadius = aps.outerRadius,
+                        innerRadius = aps.innerRadius,
+                        ellipseRadiusX = aps.ellipseRadiusX,
+                        ellipseRadiusZ = aps.ellipseRadiusZ,
+                        innerRatio = aps.innerRatio,
+                        sectorAngle = aps.sectorAngle,
+                        rectWidth = aps.rectWidth,
+                        rectLength = aps.rectLength,
+                        distribution = (int)aps.distribution,
+                        pointCountFormula = aps.pointCountFormula ? Compile(pkg, aps.pointCountFormula) : "",
+                        minPointSpacing = aps.minPointSpacing,
+                        jitterRatio = aps.jitterRatio,
+                        projectToGround = aps.projectToGround,
+                        pointInterval = aps.pointInterval,
+                        cancelRemainingOnInterrupt = aps.cancelRemainingOnInterrupt
+                    };
+                    break;
                 case "SelectTarget": case "CountTargets": case "SetUnitTag": case "RedirectProjectile": case "AttributeChange": break;
                 default: throw new InvalidDataException(asset.name + " 包含未实现的节点 " + n.op + " " + x.Uid);
             }

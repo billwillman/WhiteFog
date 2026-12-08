@@ -142,6 +142,7 @@ namespace SoftKitty
                 Wire(after, node, 0, output);
             }
             if (isHitReaction) ConfigureReactionAction(root, node, key, stage);
+            if (after != null) ApplyDefaultSampledPointBinding(root, node, after);
             if (placeGroup)
             {
                 var added = LayoutNodes(root).Where(n => !existing.Contains(n)).ToList();
@@ -972,6 +973,10 @@ namespace SoftKitty
                 return "请先绑定投射物配置。";
             if (node.ClassName is "SelectTarget" or "CountTargets" && node.EffectiveSelection == null)
                 return "请先配置选目标规则。";
+            if (node.ClassName == "SampleAreaPoints" &&
+                (node.areaPointSample == null || node.areaPointSample.centerMode == AreaPointSampleSettings.CenterMode.EntityOrRule) &&
+                SkillPresentationTargets.UsesRule(node) && node.EffectiveSelection == null)
+                return "请先配置基准选目标规则。";
             if (node.ClassName == "BoneHitbox")
             {
                 var box = node.boneHitbox;
@@ -1021,6 +1026,8 @@ namespace SoftKitty
                     }
                     using (new EditorGUILayout.HorizontalScope())
                     {
+                        if (node.ClassName == "SampleAreaPoints")
+                            DrawSampledPointFilterInline(child, requirement != null);
                         if (projectile)
                         {
                             using (new EditorGUI.DisabledScope(requirement != null))
@@ -1061,7 +1068,7 @@ namespace SoftKitty
                 if (node is Action action && (SkillProjectile.IsLaunch(action) || SkillProjectile.IsImpactLaunch(action)) &&
                     action.projectileSnap && action.projectileSnap.settings != null &&
                     !SkillProjectile.DirectionalFor(action) && !SkillProjectile.PiercesFor(action)) return true;
-                if (!(node is Action { ClassName: "RedirectProjectile" } || node is Action { ClassName: "SelectTarget" or "CountTargets" } selector && selector.EffectiveSelection != null ||
+                if (!(node is Action { ClassName: "RedirectProjectile" or "SampleAreaPoints" } || node is Action { ClassName: "SelectTarget" or "CountTargets" } selector && selector.EffectiveSelection != null ||
                     node is Branch { Type: BranchType.Action })) continue;
                 for (int port = 0; port < node.inputPort.Count; port++)
                     foreach (var owner in sources[node.Uid + "#" + port]) pending.Push(owner);
