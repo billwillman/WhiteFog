@@ -125,8 +125,11 @@ namespace SoftKitty
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox, GUILayout.Width(Mathf.Max(250, position.width * .42f))))
             {
                 EditorGUILayout.LabelField("被动执行逻辑", EditorStyles.boldLabel);
-                if (GUILayout.Toggle(selection == root.Uid, "被动技能入口", EditorStyles.miniButton)) selection = root.Uid;
-                if (GUILayout.Button("添加逻辑动作")) PassiveActionMenu(root, 0);
+                if (GUILayout.Toggle(selection == root.Uid, "被动技能入口", EditorStyles.miniButton))
+                {
+                    if (selection != root.Uid) SelectTimelineNode(root.Uid);
+                }
+                if (!guiPlayModeLocked && GUILayout.Button("添加逻辑动作")) PassiveActionMenu(root, 0);
                 if (GUILayout.Button("前往 Preview 挂载试放")) page = PreviewPage;
                 var visited = new HashSet<NodeBase>();
                 DrawPassiveChildren(root, 0, visited, new HashSet<NodeBase>());
@@ -139,15 +142,20 @@ namespace SoftKitty
             }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
+                string activeUid = ActiveLayoutSelection;
+                if (guiPlayModeLocked) EditorGUILayout.HelpBox("Play 中可检查时间轴和节点配置。退出 Play 后可修改技能。", MessageType.Info);
                 EditorGUILayout.LabelField("检查器", EditorStyles.boldLabel);
-                if (root.Actions.Find(a => a.Uid == selection) is Action action) DrawAction(action, ExecutionSources(root));
-                else if (root.Branchs.Find(b => b.Uid == selection) is Branch branch)
+                using (new EditorGUI.DisabledScope(guiPlayModeLocked))
                 {
-                    if (branch.Type == BranchType.Action) DrawActionBranch(root, branch, ExecutionSources(root));
-                    else if (GUILayout.Button("在节点图编辑" + GraphEditorText.Localize(branch.Type.ToString()) + "分支"))
-                        OpenNodeGraphFromWorkbench(passiveGraph, branch.Uid);
+                    if (root.Actions.Find(a => a.Uid == activeUid) is Action action) DrawAction(action, ExecutionSources(root));
+                    else if (root.Branchs.Find(b => b.Uid == activeUid) is Branch branch)
+                    {
+                        if (branch.Type == BranchType.Action) DrawActionBranch(root, branch, ExecutionSources(root));
+                        else if (GUILayout.Button("在节点图编辑" + GraphEditorText.Localize(branch.Type.ToString()) + "分支"))
+                            OpenNodeGraphFromWorkbench(passiveGraph, branch.Uid);
+                    }
+                    else DrawPassiveEntry(passiveGraph);
                 }
-                else DrawPassiveEntry(passiveGraph);
             }
         }
 
@@ -358,13 +366,16 @@ namespace SoftKitty
             bool firstVisit = visited.Add(node);
             var action = node as Action;
             string label = (firstVisit ? "" : "[共用] ") + (action == null ? "条件分支" : PassiveSummary(action));
+            bool isSelected = selection == node.Uid;
+            bool layoutSelected = ActiveLayoutSelection == node.Uid;
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Toggle(selection == node.Uid, label + " · " + node.Uid, EditorStyles.miniButton)) selection = node.Uid;
-                if (selection == node.Uid && parent != null)
+                if (GUILayout.Toggle(isSelected, label + " · " + node.Uid, EditorStyles.miniButton) != isSelected)
+                    SelectTimelineNode(node.Uid);
+                if (CanShowNodeMoveButtons && layoutSelected && parent != null)
                 {
                     var links = parent.outputPort[port].uid;
-                    void Swap(int j) => Change(() => (links[index], links[j]) = (links[j], links[index]));
+                    void Swap(int j) { if (CanShowNodeMoveButtons) Change(() => (links[index], links[j]) = (links[j], links[index])); }
                     if (index > 0 && GUILayout.Button("↑", GUILayout.Width(25))) Swap(index - 1);
                     if (index + 1 < links.Count && GUILayout.Button("↓", GUILayout.Width(25))) Swap(index + 1);
                 }
@@ -382,7 +393,7 @@ namespace SoftKitty
                         action.ClassName == "SampleAreaPoints" ? "每个采样位置（写入 sample.index / count / distance）" :
                         HitEventName(action), EditorStyles.miniBoldLabel);
                     DrawPassiveChildren(node, p, visited, path);
-                    if (reachable && GUILayout.Button("添加子动作")) PassiveActionMenu(node, p);
+                    if (!guiPlayModeLocked && reachable && GUILayout.Button("添加子动作")) PassiveActionMenu(node, p);
                 }
             }
             path.Remove(node);

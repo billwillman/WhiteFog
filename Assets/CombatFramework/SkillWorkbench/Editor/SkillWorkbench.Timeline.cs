@@ -96,6 +96,7 @@ namespace SoftKitty
 
         private void MoveTimelineRow(TimelineDisplayRow row, List<TimelineDisplayRow> movable, int from, int to)
         {
+            if (!CanShowNodeMoveButtons) return;
             movable.RemoveAt(from);
             movable.Insert(to, row);
             string group = TimelineGroup(row);
@@ -107,6 +108,7 @@ namespace SoftKitty
 
         private void DrawTimelineMoveButtons(TimelineDisplayRow row, ref Rect label)
         {
+            if (!CanShowNodeMoveButtons) return;
             var movable = row.siblings.Where(r => !IsSourceTime(r.data.action)).ToList();
             if (movable.Count < 2) return;
             int index = movable.IndexOf(row);

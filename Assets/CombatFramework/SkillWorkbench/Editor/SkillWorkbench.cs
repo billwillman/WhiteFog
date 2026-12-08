@@ -145,13 +145,60 @@ namespace SoftKitty
             Repaint();
         }
 
+        private bool guiPlayModeLocked;
+        private bool pendingPlayModeFocusClear;
+        private bool guiLayoutSelectionInitialized;
+        private string guiLayoutSelection;
+
+        internal static bool IsPlayModeLocked => EditorApplication.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode;
+        internal bool CanShowNodeMoveButtons => !guiPlayModeLocked && !IsPlayModeLocked;
+
+        private string ActiveLayoutSelection
+        {
+            get
+            {
+                if (Event.current == null || Event.current.type == EventType.Layout || !guiLayoutSelectionInitialized)
+                {
+                    guiLayoutSelection = selection;
+                    guiLayoutSelectionInitialized = true;
+                }
+                return guiLayoutSelection;
+            }
+        }
+
+        private void SelectTimelineNode(string uid)
+        {
+            selection = uid;
+            GUI.FocusControl(null);
+            Repaint();
+        }
+
+        private void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            guiPlayModeLocked = IsPlayModeLocked;
+            pendingPlayModeFocusClear = true;
+            guiLayoutSelectionInitialized = false;
+            Repaint();
+            EditorApplication.delayCall += () =>
+            {
+                if (this)
+                {
+                    guiPlayModeLocked = IsPlayModeLocked;
+                    Repaint();
+                }
+            };
+        }
+
         private void OnProjectChange() { nativeDamageGraphs = null; passivePreviewChoices = null; passiveLibrary = null; reactionLibrary = null; projectSkills = null; library = null; libraryCharacters = null; RefreshMotionTimings(); }
         private void OnEnable()
         {
+            guiPlayModeLocked = IsPlayModeLocked;
+            guiLayoutSelectionInitialized = false;
             GameSkillContentEditor.ConfigurationChanged += OnConfigurationChanged;
             Undo.undoRedoPerformed += RefreshMotionTimings;
             Undo.postprocessModifications += OnMotionAssetEdited;
             EditorApplication.update += UpdateDemoPreview;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnPreviewSceneLoaded;
         }
         private void OnDisable()
@@ -163,12 +210,25 @@ namespace SoftKitty
             Undo.undoRedoPerformed -= RefreshMotionTimings;
             Undo.postprocessModifications -= OnMotionAssetEdited;
             EditorApplication.update -= UpdateDemoPreview;
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
             UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnPreviewSceneLoaded;
             if (componentEditor) DestroyImmediate(componentEditor);
         }
 
         private void OnGUI()
         {
+            if (pendingPlayModeFocusClear)
+            {
+                pendingPlayModeFocusClear = false;
+                GUIUtility.hotControl = 0;
+                GUIUtility.keyboardControl = 0;
+            }
+            if (Event.current.type == EventType.Layout)
+            {
+                guiPlayModeLocked = IsPlayModeLocked;
+                guiLayoutSelection = selection;
+                guiLayoutSelectionInitialized = true;
+            }
             DrawContentPicker();
             if (!GameSkillPaths.Current)
             {
@@ -377,32 +437,33 @@ namespace SoftKitty
 
         private void DrawWorkspaceInspector(Root root, ILookup<string, NodeBase> sources)
         {
-            if (EditorApplication.isPlaying) EditorGUILayout.HelpBox("Play 中可检查时间轴和节点配置。退出 Play 后可修改技能。", MessageType.Info);
-            var branch = root.Branchs.Find(b => b.Uid == selection && b.Type == BranchType.Action);
+            string activeUid = ActiveLayoutSelection;
+            if (guiPlayModeLocked) EditorGUILayout.HelpBox("Play 中可检查时间轴和节点配置。退出 Play 后可修改技能。", MessageType.Info);
+            var branch = root.Branchs.Find(b => b.Uid == activeUid && b.Type == BranchType.Action);
             if (branch != null)
             {
-                using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawActionBranch(root, branch, sources);
+                using (new EditorGUI.DisabledScope(guiPlayModeLocked)) DrawActionBranch(root, branch, sources);
                 return;
             }
-            var selected = root.Actions.Find(x => x.Uid == selection);
+            var selected = root.Actions.Find(x => x.Uid == activeUid);
             if (selected == null || IsSourceTime(selected))
             {
                 if (graph is HitReactionGraph reaction)
                 {
-                    using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawReactionEntry(reaction);
+                    using (new EditorGUI.DisabledScope(guiPlayModeLocked)) DrawReactionEntry(reaction);
                     return;
                 }
                 if (page == BuffPage)
                 {
-                    using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawBuffEntryInspector(root);
+                    using (new EditorGUI.DisabledScope(guiPlayModeLocked)) DrawBuffEntryInspector(root);
                     return;
                 }
                 EditorGUILayout.LabelField("技能属性与入口条件", EditorStyles.boldLabel);
-                using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawSkillSettings(root);
+                using (new EditorGUI.DisabledScope(guiPlayModeLocked)) DrawSkillSettings(root);
                 return;
             }
             EditorGUILayout.LabelField("节点检查器", EditorStyles.boldLabel);
-            using (new EditorGUI.DisabledScope(EditorApplication.isPlaying)) DrawAction(selected, sources);
+            using (new EditorGUI.DisabledScope(guiPlayModeLocked)) DrawAction(selected, sources);
         }
 
         private void DrawSkillLibraryButton()
@@ -648,8 +709,10 @@ namespace SoftKitty
             bool buffMode = page == BuffPage;
             GUILayout.Label(reaction ? "受击时间轴" : buffMode ? "周期执行时间轴" : "施法时间轴", EditorStyles.boldLabel);
             if (GUILayout.Toggle(selection == root.Uid, reaction ? "受击入口" : buffMode ? "周期触发入口条件" : "技能属性与入口条件", EditorStyles.miniButton, GUILayout.ExpandWidth(false)))
-                selection = root.Uid;
-            if (!EditorApplication.isPlaying && GUILayout.Button("添加动作", GUILayout.Width(95)))
+            {
+                if (selection != root.Uid) SelectTimelineNode(root.Uid);
+            }
+            if (!guiPlayModeLocked && GUILayout.Button("添加动作", GUILayout.Width(95)))
             {
                 var menu = new GenericMenu();
                 AddBranchChoice(menu, root, 0);
@@ -682,7 +745,7 @@ namespace SoftKitty
                     }
                 menu.ShowAsContext();
             }
-            if (!EditorApplication.isPlaying && !(graph is SkillFormula) && GUILayout.Button(new GUIContent("归并重复节点",
+            if (!guiPlayModeLocked && !(graph is SkillFormula) && GUILayout.Button(new GUIContent("归并重复节点",
                 "无损归并当前技能图中重复的实体/变量输入节点，以及同构的命中结算下游子图。可用撤销恢复。"), GUILayout.ExpandWidth(false)))
             {
                 GraphOptimizeStats optStats = default;
@@ -691,14 +754,21 @@ namespace SoftKitty
                     ? $"已归并：实体 {optStats.mergedEntities}、变量 {optStats.mergedVariables}、子动作 {optStats.mergedActions}"
                     : "当前已是最简结构"));
             }
-            if (!EditorApplication.isPlaying && GUILayout.Button(new GUIContent("清理游离节点",
+            if (!guiPlayModeLocked && GUILayout.Button(new GUIContent("清理游离节点",
                 "清理当前技能中从施法入口无法到达的动作、条件和输入节点。可用撤销恢复。"), GUILayout.ExpandWidth(false)))
                 CleanCurrentSkill(root);
             EditorGUILayout.EndHorizontal();
             var rows = BuildTimelineDisplay(root);
             var branches = root.Branchs.Where(b => b.Type == BranchType.Action).ToList();
             if (selection != root.Uid && !branches.Any(b => b.Uid == selection) && !rows.Any(row => row.data.action.Uid == selection))
+            {
                 selection = rows.FirstOrDefault(row => !IsSourceTime(row.data.action))?.data.action.Uid ?? root.Uid;
+                if (Event.current == null || Event.current.type == EventType.Layout)
+                {
+                    guiLayoutSelection = selection;
+                    guiLayoutSelectionInitialized = true;
+                }
+            }
             var timed = rows.Where(row => row.data.start == root).Select(row => row.data.action).Distinct().ToArray();
             var motions = timed.ToDictionary(a => a, MotionTimeline);
             float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds
@@ -718,7 +788,9 @@ namespace SoftKitty
             if (reaction) EditorGUILayout.LabelField($"黄色参考线 · 受击结束 {reactionEnd:0.###} 秒", EditorStyles.miniLabel);
             foreach (var branch in branches)
                 if (GUILayout.Toggle(selection == branch.Uid, BranchTimelineLabel(branch, sources), EditorStyles.miniButton))
-                    selection = branch.Uid;
+                {
+                    if (selection != branch.Uid) SelectTimelineNode(branch.Uid);
+                }
 
             foreach (var displayRow in rows)
             {
@@ -760,11 +832,11 @@ namespace SoftKitty
                 {
                     if (!absolute) detail += TimelineEventDetail(root, action);
                     var selected = selection == action.Uid;
-                    if (selected) DrawTimelineMoveButtons(displayRow, ref name);
+                    if (selected && CanShowNodeMoveButtons) DrawTimelineMoveButtons(displayRow, ref name);
                     if (GUI.Toggle(name, selected, new GUIContent(label, detail), EditorStyles.miniButton) != selected)
                     {
-                        selection = action.Uid;
                         if (absolute) cursor = action.WaitTime;
+                        SelectTimelineNode(action.Uid);
                     }
                 }
                 DrawTimelineGrid(lane, horizon, step);
@@ -784,10 +856,10 @@ namespace SoftKitty
                 DrawReactionEnd(lane);
                 if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && lane.Contains(Event.current.mousePosition))
                 {
-                    if (!reference) selection = action.Uid;
                     cursor = Mathf.Clamp01((Event.current.mousePosition.x - lane.x) / lane.width) * horizon;
+                    if (!reference && selection != action.Uid) SelectTimelineNode(action.Uid);
+                    else Repaint();
                     Event.current.Use();
-                    Repaint();
                 }
             }
             if (rows.Count == 0 && branches.Count == 0) EditorGUILayout.HelpBox("将游标移到起始时间，点击「添加动作」。", MessageType.Info);

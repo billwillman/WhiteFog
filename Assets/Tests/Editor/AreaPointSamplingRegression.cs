@@ -83,7 +83,10 @@ namespace SoftKitty.Tests
             }
             else if (mode == PlayModeStateChange.EnteredEditMode)
             {
-                Finish(SessionState.GetString(Key + "result", ""));
+                string err = SessionState.GetString(Key + "result", "");
+                if (string.IsNullOrEmpty(err) && SkillWorkbench.IsPlayModeLocked)
+                    err = "退出 Play 回到编辑态后 IsPlayModeLocked 应立即恢复为 false";
+                Finish(err);
             }
         }
 
@@ -289,6 +292,8 @@ namespace SoftKitty.Tests
             var graphField = typeof(SkillWorkbench).GetField("graph", AllFlags);
             var addChoicesMethod = typeof(SkillWorkbench).GetMethod("AddActionChoices", AllFlags);
             Check(wbWindow != null && graphField != null && addChoicesMethod != null, "定位 SkillWorkbench.AddActionChoices");
+            Check(!SkillWorkbench.IsPlayModeLocked && wbWindow.CanShowNodeMoveButtons,
+                "编辑态下应允许显示时间轴节点上下移动按钮");
             try
             {
                 List<(string key, int stage)> CollectMenuChoices(GraphObject g, NodeBase parent)
@@ -963,6 +968,33 @@ namespace SoftKitty.Tests
 
         private static IEnumerator RunPlayModeChecks()
         {
+            var playWb = ScriptableObject.CreateInstance<SkillWorkbench>();
+            try
+            {
+                Check(SkillWorkbench.IsPlayModeLocked && !playWb.CanShowNodeMoveButtons,
+                    "进入 Play 运行态后必须隐藏节点上下移动按钮");
+                var activeGraph = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>(Folder + "/RuntimeAllConsumersSkill.asset");
+                typeof(SkillWorkbench).GetField("graph", AllFlags)?.SetValue(playWb, activeGraph);
+                var buildRows = typeof(SkillWorkbench).GetMethod("BuildTimelineDisplay", AllFlags);
+                var drawMove = typeof(SkillWorkbench).GetMethod("DrawTimelineMoveButtons", AllFlags);
+                var selField = typeof(SkillWorkbench).GetField("selection", AllFlags);
+                var rows = (IList)buildRows.Invoke(playWb, new object[] { activeGraph.RootSet });
+                Check(rows.Count >= 3, "运行态测试时间轴应有多个节点行");
+                foreach (var rowObj in rows)
+                {
+                    var actUid = (( (Action action, NodeBase start, string branch, int depth) )rowObj.GetType().GetField("data", AllFlags).GetValue(rowObj)).action.Uid;
+                    selField.SetValue(playWb, actUid);
+                    Check(!playWb.CanShowNodeMoveButtons, "Play 运行态中切换选中任意节点时仍不得出现上下移动按钮");
+                    Rect labelRect = new Rect(10f, 10f, 220f, 24f);
+                    object[] args = { rowObj, labelRect };
+                    drawMove.Invoke(playWb, args);
+                    Check(((Rect)args[1]).xMax == labelRect.xMax, "Play 运行态下 DrawTimelineMoveButtons 不得绘制按钮或缩减标签宽度");
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(playWb);
+            }
             battle = SceneManager.GetActiveScene();
             GameSkillPaths.SetScheduleModeOverride(SkillScheduleMode.CoroutineFreeScheduler);
             SkillPlayback.ResetDiagnosticCounters();
