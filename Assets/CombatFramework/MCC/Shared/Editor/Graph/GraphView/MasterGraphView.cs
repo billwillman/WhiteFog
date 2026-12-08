@@ -377,6 +377,7 @@ namespace SoftKitty
         {
             saving = 100F;
             graph.pendingSave = false;
+            graph.InvalidateCompiledGraph();
             EditorUtility.SetDirty(graph);
             AssetDatabase.SaveAssets();
         }
@@ -477,7 +478,45 @@ namespace SoftKitty
                     });
                 }
 
-                if (!(graph is SkillFormula))
+                if (graph is SkillFormula)
+                {
+                    evt.menu.AppendAction("创建节点/分支/" + GraphEditorText.Localize(BranchType.Variable.ToString()), (e) =>
+                    {
+                        CreateBranch(e, BranchType.Variable);
+                    });
+                    evt.menu.AppendAction("创建节点/条件/区间判断", (e) =>
+                    {
+                        Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
+                        Handler _data = new Handler(graph.RootSet)
+                        {
+                            ClassName = "VariableRange",
+                            StateType = HandlerStateType.Default,
+                            Position = _pos
+                        };
+                        _data.ResetInputPortSetting();
+                        CreateHandler(_data);
+                    });
+                    evt.menu.AppendAction("创建节点/条件/比较变量", (e) =>
+                    {
+                        Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
+                        Handler _data = new Handler(graph.RootSet)
+                        {
+                            ClassName = "VariableCompare",
+                            StateType = HandlerStateType.Default,
+                            Position = _pos
+                        };
+                        _data.ResetInputPortSetting();
+                        CreateHandler(_data);
+                    });
+                    evt.menu.AppendAction("创建节点/条件组", (e) =>
+                    {
+                        Vector2 _pos = MouseToContent(e.eventInfo.mousePosition);
+                        ConditionGroup _data = new ConditionGroup(graph.RootSet);
+                        _data.Position = _pos;
+                        CreateConditionGroup(_data);
+                    });
+                }
+                else
                 {
                     foreach (BranchType _type in Enum.GetValues(typeof(BranchType)))
                     {
@@ -570,6 +609,20 @@ namespace SoftKitty
                 if (evt.target is Node || evt.target is CustomStickyNote)
                 {
                     evt.menu.AppendSeparator();
+                    if (graph is SkillFormula formulaTarget &&
+                        (evt.target is VariableNode || evt.target is MathNode || (evt.target is BranchNode bn && bn.data.Type == BranchType.Variable)) &&
+                        evt.target is NodeBaseEditor numericTarget)
+                    {
+                        string targetUid = numericTarget.baseData.Uid;
+                        evt.menu.AppendAction("设为公式运行时输出", _ =>
+                        {
+                            Undo.RecordObject(formulaTarget, "选择公式输出");
+                            formulaTarget.outputUid = targetUid;
+                            formulaTarget.InvalidateCompiledGraph();
+                            EditorUtility.SetDirty(formulaTarget);
+                            if (formulaTarget.autoSave) formulaTarget.pendingSave = true;
+                        }, _ => formulaTarget.outputUid == targetUid ? DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
+                    }
                     if (evt.target is Node)
                     {
                         evt.menu.AppendAction("复制节点", (e) =>

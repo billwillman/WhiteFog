@@ -295,12 +295,22 @@ namespace SoftKitty
                 var shown = new HashSet<DamageFormulaTree.Term>();
                 void DrawTerm(DamageFormulaTree.Term term)
                 {
-                    var v = term.node as VariableClass;
-                    string label = v == null ? GraphEditorText.Localize(((MathClass)term.node).Type.ToString())
-                        : v.Type == VariableType.Attribute ? GraphEditorText.Localize(term.owner.Type.ToString()) + "." + v.AttributeKey
-                        : v.Type == VariableType.BuffState ? v.BuffStateLabel
-                        : v.Type == VariableType.DynamicVariable ? v.VariableUid
-                        : v.Type == VariableType.Random ? $"随机({v.Constant:G7}, {v.Max:G7})" : v.Constant.ToString("G7");
+                    string label;
+                    if (term.node is VariableClass v)
+                        label = v.Type == VariableType.Attribute ? GraphEditorText.Localize(term.owner.Type.ToString()) + "." + v.AttributeKey
+                            : v.Type == VariableType.BuffState ? v.BuffStateLabel
+                            : v.Type == VariableType.DynamicVariable ? v.VariableUid
+                            : v.Type == VariableType.Random ? $"随机({v.Constant:G7}, {v.Max:G7})" : v.Constant.ToString("G7");
+                    else if (term.node is MathClass math)
+                        label = GraphEditorText.Localize(math.Type.ToString());
+                    else if (term.node is Branch)
+                        label = "数值分支（条件 ? True : False）";
+                    else if (term.node is ConditionGroup cg)
+                        label = "条件组 · " + GraphEditorText.Localize(cg.Type.ToString());
+                    else if (term.node is Handler h)
+                        label = GraphEditorText.Localize(h.ClassName);
+                    else
+                        label = term.node.Name;
                     bool first = shown.Add(term);
                     EditorGUILayout.LabelField(term.node.Uid + " · " + label + (first ? "" : "（共用）"));
                     if (first && term.inputs.Length > 0)

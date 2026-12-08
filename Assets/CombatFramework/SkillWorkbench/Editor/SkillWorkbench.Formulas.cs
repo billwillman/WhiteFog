@@ -144,10 +144,13 @@ namespace SoftKitty
             if (EditorApplication.isPlaying) EditorGUILayout.HelpBox("Play 中可以更改试算输入。退出 Play 后可修改公式资产和连线。", MessageType.Info);
             if (source is OriginalSkillGraph original) DrawOriginalDamageReference(original);
             bool showsDamage = DrawDamageSources(source);
-            var nodes = root.Maths.Cast<NodeBase>().Concat(root.Variables).ToList();
+            var nodes = root.Maths.Cast<NodeBase>()
+                .Concat(root.Variables)
+                .Concat(root.Branchs.Where(b => b != null && b.Type == BranchType.Variable))
+                .ToList();
             if (nodes.Count == 0)
             {
-                if (!showsDamage) EditorGUILayout.HelpBox("图中没有变量或数学节点。", MessageType.Info);
+                if (!showsDamage) EditorGUILayout.HelpBox("图中没有变量、数学或数值分支节点。", MessageType.Info);
             }
             else
             {
@@ -294,12 +297,58 @@ namespace SoftKitty
         {
             var variable = node as VariableClass;
             string type = variable != null ? GraphEditorText.Localize(variable.Type.ToString())
-                : GraphEditorText.Localize(((MathClass)node).Type.ToString());
+                : node is MathClass math ? GraphEditorText.Localize(math.Type.ToString())
+                : "数值分支（条件 ? True : False）";
             if (variable != null && variable.Type == VariableType.Attribute) type += " · " + InputKey(root, variable);
             if (variable?.Type == VariableType.BuffState) type += " · " + variable.BuffStateLabel;
             if (variable != null && variable.Type == VariableType.DynamicVariable) type += " · " + variable.VariableUid;
-            string name = node.Name != "Math" && node.Name != "Variable" && !string.IsNullOrEmpty(node.Name) ? node.Name + " · " : "";
+            bool isDefaultName = string.IsNullOrEmpty(node.Name) || node.Name == "Math" || node.Name == "Variable" ||
+                node.Name == "Branch" || node.Name == "Branch (Variable)";
+            string name = !isDefaultName ? node.Name + " · " : "";
             return node.Uid + "  " + name + type;
+        }
+
+        private static string CompareOperatorSymbol(VariableCompareHandler.logics logic) => logic switch
+        {
+            VariableCompareHandler.logics.Greater => ">",
+            VariableCompareHandler.logics.Greater_Or_Equal => ">=",
+            VariableCompareHandler.logics.Equal => "=",
+            VariableCompareHandler.logics.Less_Or_Equal => "<=",
+            VariableCompareHandler.logics.Less => "<",
+            VariableCompareHandler.logics.Different => "≠",
+            _ => "?"
+        };
+
+        private static (string left, string right) RangeBrackets(VariableRangeHandler.BoundaryModes mode) => mode switch
+        {
+            VariableRangeHandler.BoundaryModes.Closed => ("[", "]"),
+            VariableRangeHandler.BoundaryModes.Open => ("(", ")"),
+            VariableRangeHandler.BoundaryModes.LeftClosedRightOpen => ("[", ")"),
+            VariableRangeHandler.BoundaryModes.LeftOpenRightClosed => ("(", "]"),
+            _ => ("[", "]")
+        };
+
+        private static string ConditionLabel(NodeBase node)
+        {
+            if (node is ConditionGroup cg)
+                return cg.Uid + "  条件组 · " + GraphEditorText.Localize(cg.Type.ToString());
+            if (node is Handler h)
+            {
+                if (h.ClassName == "VariableRange")
+                {
+                    var mode = (VariableRangeHandler.BoundaryModes)(h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0);
+                    var scope = (VariableRangeHandler.RangeScopes)(h.IntValues != null && h.IntValues.Count > 1 ? h.IntValues[1] : 0);
+                    var (left, right) = RangeBrackets(mode);
+                    return $"{h.Uid}  区间判断 · {left}A, B{right} {(scope == VariableRangeHandler.RangeScopes.Outside ? "区间外" : "区间内")}";
+                }
+                if (h.ClassName == "VariableCompare")
+                {
+                    var logic = (VariableCompareHandler.logics)(h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0);
+                    return $"{h.Uid}  比较变量 · A {CompareOperatorSymbol(logic)} B";
+                }
+                return h.Uid + "  " + GraphEditorText.Localize(h.ClassName);
+            }
+            return node.Uid + "  " + node.Name;
         }
 
         private static string InputKey(Root root, VariableClass variable)
@@ -319,14 +368,49 @@ namespace SoftKitty
             return entity + "/" + variable.AttributeKey;
         }
 
-        private static NodeBase NumericInput(Root root, MathClass math, int port)
+        private static NodeBase NumericInput(Root root, NodeBase ownerNode, int port, string slotLabel = null)
         {
-            string link = math.inputPort.ElementAtOrDefault(port)?.uid.FirstOrDefault();
+            var links = ownerNode.inputPort.ElementAtOrDefault(port)?.uid;
+            string slot = slotLabel ?? ((char)('A' + port)).ToString();
+            if (links == null || links.Count == 0)
+                throw new InvalidOperationException(ownerNode.Uid + " 的输入 " + slot + " 尚未接线。");
+            if (links.Count > 1)
+                throw new InvalidOperationException(ownerNode.Uid + " 的输入 " + slot + " 只能连接一条数值线。");
+            string link = links[0];
             NodeBase input = root.Variables.Find(v => link == v.Uid + "#0");
             if (input == null) input = root.Maths.Find(m => link == m.Uid + "#0");
-            if (input == null) throw new InvalidOperationException(math.Uid + " 的输入 " + (char)('A' + port)
-                + (link == null ? " 尚未接线。" : " 来自分支或其他节点，请在原生节点图中查看。"));
+            if (input == null) input = root.Branchs.Find(b => b != null && b.Type == BranchType.Variable && (link == b.Uid + "#0" || link == b.Uid + "#1"));
+            if (input == null) throw new InvalidOperationException(ownerNode.Uid + " 的输入 " + slot + " 不是受支持的数值节点，请在原生节点图中检查。");
             return input;
+        }
+
+        private static List<NodeBase> ConditionInputs(Root root, NodeBase ownerNode, int port)
+        {
+            var links = ownerNode.inputPort.ElementAtOrDefault(port)?.uid;
+            if (links == null || links.Count == 0)
+                throw new InvalidOperationException(ownerNode.Uid + " 缺少分支条件连线。");
+            var results = new List<NodeBase>(links.Count);
+            for (int i = 0; i < links.Count; i++)
+            {
+                string link = links[i];
+                NodeBase cond = root.ConditionGroups.Find(g => g != null && link == g.Uid + "#0");
+                if (cond == null)
+                {
+                    var handler = root.Handlers.Find(h => h != null && link == h.Uid + "#0");
+                    if (handler != null)
+                    {
+                        if (!SkillFormula.IsAllowedHandlerClass(handler.ClassName))
+                            throw new InvalidOperationException(handler.Uid + " 条件（" + GraphEditorText.Localize(handler.ClassName) + "）不支持公式求值，仅支持区间判断与比较变量。");
+                        if (handler.StateType != HandlerStateType.Default)
+                            throw new InvalidOperationException(handler.Uid + " 在公式求值中必须使用即时判断（Default）状态模式。");
+                        cond = handler;
+                    }
+                }
+                if (cond == null)
+                    throw new InvalidOperationException(ownerNode.Uid + " 的条件连线不是受支持的公式条件节点：" + link);
+                results.Add(cond);
+            }
+            return results;
         }
 
         private static int Arity(MathClass math) => math.ValueC_Visible() ? 3 : math.ValueB_Visible() ? 2 : 1;
@@ -336,11 +420,58 @@ namespace SoftKitty
         {
             if (!formula) return "缺少公式";
             var root = formula.RootSet;
-            NodeBase output = root?.Maths.Find(n => n.Uid == formula.outputUid);
-            if (output == null) output = root?.Variables.Find(n => n.Uid == formula.outputUid);
+            if (root == null) return "缺少公式根节点";
+            try { formula.ValidateWhitelist(); }
+            catch (InvalidOperationException e) { return e.Message; }
+            NodeBase output = root.Maths.Find(n => n.Uid == formula.outputUid);
+            if (output == null) output = root.Variables.Find(n => n.Uid == formula.outputUid);
+            if (output == null) output = root.Branchs.Find(b => b != null && b.Type == BranchType.Variable && b.Uid == formula.outputUid);
             if (output == null) return "缺少运行时输出节点";
             var visiting = new HashSet<NodeBase>();
             int remaining = 96;
+            string ReadCondition(NodeBase cond)
+            {
+                if (--remaining < 0) return "〔见节点 " + cond.Uid + "〕";
+                if (!visiting.Add(cond)) throw new InvalidOperationException(cond.Uid + " 连线成环");
+                try
+                {
+                    if (cond is ConditionGroup cg)
+                    {
+                        var parts = ConditionInputs(root, cg, 0).Select(ReadCondition).ToArray();
+                        return cg.Type switch
+                        {
+                            LogicType.And => parts.Length == 1 ? parts[0] : "(" + string.Join(" 且 ", parts) + ")",
+                            LogicType.Or => parts.Length == 1 ? parts[0] : "(" + string.Join(" 或 ", parts) + ")",
+                            LogicType.Nor => "非(" + string.Join(" 或 ", parts) + ")",
+                            LogicType.Xor => "异或(" + string.Join(", ", parts) + ")",
+                            _ => cg.Type.ToString()
+                        };
+                    }
+                    var h = (Handler)cond;
+                    if (h.ClassName == "VariableCompare")
+                    {
+                        var logic = (VariableCompareHandler.logics)(h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0);
+                        string lhs = Read(NumericInput(root, h, 0, "变量A"));
+                        string rhs = Read(NumericInput(root, h, 1, "变量B"));
+                        return $"({lhs} {CompareOperatorSymbol(logic)} {rhs})";
+                    }
+                    if (h.ClassName == "VariableRange")
+                    {
+                        var mode = (VariableRangeHandler.BoundaryModes)(h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0);
+                        var scope = (VariableRangeHandler.RangeScopes)(h.IntValues != null && h.IntValues.Count > 1 ? h.IntValues[1] : 0);
+                        var (left, right) = RangeBrackets(mode);
+                        string x = Read(NumericInput(root, h, 0, "待判断值"));
+                        string lo = Read(NumericInput(root, h, 1, "下界"));
+                        string hi = Read(NumericInput(root, h, 2, "上界"));
+                        return $"({x} {(scope == VariableRangeHandler.RangeScopes.Outside ? "∉" : "∈")} {left}{lo}, {hi}{right})";
+                    }
+                    throw new InvalidOperationException(h.Uid + " 不支持的公式条件：" + h.ClassName);
+                }
+                finally
+                {
+                    visiting.Remove(cond);
+                }
+            }
             string Read(NodeBase node)
             {
                 if (--remaining < 0) return "〔见节点 " + node.Uid + "〕";
@@ -382,18 +513,31 @@ namespace SoftKitty
                     }
                 }
                 if (!visiting.Add(node)) throw new InvalidOperationException(node.Uid + " 连线成环");
-                var math = (MathClass)node;
-                var args = Enumerable.Range(0, Arity(math)).Select(i => Read(NumericInput(root, math, i))).ToArray();
-                visiting.Remove(node);
-                switch (math.Type)
+                try
                 {
-                    case MathType.Add: return $"({args[0]} + {args[1]})";
-                    case MathType.Substract: return $"({args[0]} − {args[1]})";
-                    case MathType.Multiply: return $"({args[0]} × {args[1]})";
-                    case MathType.Divide: return $"安全除法({args[0]}, {args[1]})";
-                    case MathType.OneMinus: return $"(1 − {args[0]})";
-                    case MathType.DivRem: return $"({args[0]} % {args[1]})";
-                    default: return math.Type.ToString().ToLowerInvariant() + "(" + string.Join(", ", args) + ")";
+                    if (node is Branch branch)
+                    {
+                        string conds = string.Join(" 且 ", ConditionInputs(root, branch, 0).Select(ReadCondition));
+                        string trueExpr = Read(NumericInput(root, branch, 1, "True"));
+                        string falseExpr = Read(NumericInput(root, branch, 2, "False"));
+                        return $"({conds} ? {trueExpr} : {falseExpr})";
+                    }
+                    var math = (MathClass)node;
+                    var args = Enumerable.Range(0, Arity(math)).Select(i => Read(NumericInput(root, math, i))).ToArray();
+                    switch (math.Type)
+                    {
+                        case MathType.Add: return $"({args[0]} + {args[1]})";
+                        case MathType.Substract: return $"({args[0]} − {args[1]})";
+                        case MathType.Multiply: return $"({args[0]} × {args[1]})";
+                        case MathType.Divide: return $"安全除法({args[0]}, {args[1]})";
+                        case MathType.OneMinus: return $"(1 − {args[0]})";
+                        case MathType.DivRem: return $"({args[0]} % {args[1]})";
+                        default: return math.Type.ToString().ToLowerInvariant() + "(" + string.Join(", ", args) + ")";
+                    }
+                }
+                finally
+                {
+                    visiting.Remove(node);
                 }
             }
             try { return Read(output); }
@@ -416,6 +560,44 @@ namespace SoftKitty
             window.Repaint();
         }
 
+        private void DrawConditionExpression(Root root, NodeBase cond, Dictionary<string, float> inputs,
+            HashSet<NodeBase> active, HashSet<NodeBase> drawn, OverTimeEffect effect)
+        {
+            if (active.Contains(cond)) throw new InvalidOperationException(cond.Uid + " 的条件形成循环。");
+            if (!drawn.Add(cond)) { EditorGUILayout.LabelField("共用 " + cond.Uid); return; }
+            EditorGUILayout.LabelField(ConditionLabel(cond));
+            active.Add(cond);
+            try
+            {
+                using (new EditorGUI.IndentLevelScope())
+                {
+                    if (cond is ConditionGroup cg)
+                    {
+                        foreach (var child in ConditionInputs(root, cg, 0))
+                            DrawConditionExpression(root, child, inputs, active, drawn, effect);
+                    }
+                    else if (cond is Handler h)
+                    {
+                        if (h.ClassName == "VariableRange")
+                        {
+                            DrawExpression(root, NumericInput(root, h, 0, "待判断值"), inputs, active, drawn, effect);
+                            DrawExpression(root, NumericInput(root, h, 1, "下界"), inputs, active, drawn, effect);
+                            DrawExpression(root, NumericInput(root, h, 2, "上界"), inputs, active, drawn, effect);
+                        }
+                        else if (h.ClassName == "VariableCompare")
+                        {
+                            DrawExpression(root, NumericInput(root, h, 0, "变量A"), inputs, active, drawn, effect);
+                            DrawExpression(root, NumericInput(root, h, 1, "变量B"), inputs, active, drawn, effect);
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                active.Remove(cond);
+            }
+        }
+
         private void DrawExpression(Root root, NodeBase node, Dictionary<string, float> inputs,
             HashSet<NodeBase> active, HashSet<NodeBase> drawn, OverTimeEffect effect)
         {
@@ -425,10 +607,29 @@ namespace SoftKitty
             if (node is MathClass math)
             {
                 active.Add(node);
-                using (new EditorGUI.IndentLevelScope())
-                    for (int i = 0; i < Arity(math); i++)
-                        DrawExpression(root, NumericInput(root, math, i), inputs, active, drawn, effect);
-                active.Remove(node);
+                try
+                {
+                    using (new EditorGUI.IndentLevelScope())
+                        for (int i = 0; i < Arity(math); i++)
+                            DrawExpression(root, NumericInput(root, math, i), inputs, active, drawn, effect);
+                }
+                finally { active.Remove(node); }
+                return;
+            }
+            if (node is Branch branch)
+            {
+                active.Add(node);
+                try
+                {
+                    using (new EditorGUI.IndentLevelScope())
+                    {
+                        foreach (var cond in ConditionInputs(root, branch, 0))
+                            DrawConditionExpression(root, cond, inputs, active, drawn, effect);
+                        DrawExpression(root, NumericInput(root, branch, 1, "True"), inputs, active, drawn, effect);
+                        DrawExpression(root, NumericInput(root, branch, 2, "False"), inputs, active, drawn, effect);
+                    }
+                }
+                finally { active.Remove(node); }
                 return;
             }
             var variable = (VariableClass)node;
@@ -482,48 +683,207 @@ namespace SoftKitty
         // attributes or advance the game's random stream while rendering the editor.
         internal static float EvaluateFormula(Root root, NodeBase result, IDictionary<string, float> samples)
         {
-            var copies = new Dictionary<NodeBase, NodeBase>();
+            if (root == null || result == null) throw new InvalidOperationException("缺少可试算的公式节点。");
             var active = new HashSet<NodeBase>();
-            NodeBase Build(NodeBase source)
+            var checkedNodes = new HashSet<NodeBase>();
+
+            void ValidateCondition(NodeBase cond)
             {
-                if (copies.TryGetValue(source, out var existing)) return existing;
+                if (!(cond is ConditionGroup || cond is Handler))
+                    throw new InvalidOperationException((cond?.Uid ?? "空节点") + " 不是受支持的公式条件节点。");
+                if (checkedNodes.Contains(cond)) return;
+                if (!active.Add(cond)) throw new InvalidOperationException(cond.Uid + " 的条件形成循环。");
+                if (cond is ConditionGroup cg)
+                {
+                    if (!Enum.IsDefined(typeof(LogicType), cg.Type))
+                        throw new InvalidOperationException(cg.Uid + " 条件组逻辑类型无效。");
+                    foreach (var child in ConditionInputs(root, cg, 0))
+                        ValidateCondition(child);
+                }
+                else if (cond is Handler h)
+                {
+                    if (!SkillFormula.IsAllowedHandlerClass(h.ClassName))
+                        throw new InvalidOperationException(h.Uid + " 条件（" + GraphEditorText.Localize(h.ClassName) + "）不支持公式离线试算。");
+                    if (h.StateType != HandlerStateType.Default)
+                        throw new InvalidOperationException(h.Uid + " 在公式试算中必须使用即时判断（Default）状态模式。");
+                    if (h.ClassName == "VariableCompare")
+                    {
+                        int logicRaw = h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0;
+                        if (!Enum.IsDefined(typeof(VariableCompareHandler.logics), logicRaw))
+                            throw new InvalidOperationException(h.Uid + " 比较逻辑无效。");
+                        ValidateNumeric(NumericInput(root, h, 0, "变量A"));
+                        ValidateNumeric(NumericInput(root, h, 1, "变量B"));
+                    }
+                    else if (h.ClassName == "VariableRange")
+                    {
+                        int modeRaw = h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0;
+                        int scopeRaw = h.IntValues != null && h.IntValues.Count > 1 ? h.IntValues[1] : 0;
+                        if (!Enum.IsDefined(typeof(VariableRangeHandler.BoundaryModes), modeRaw) ||
+                            !Enum.IsDefined(typeof(VariableRangeHandler.RangeScopes), scopeRaw))
+                            throw new InvalidOperationException(h.Uid + " 区间模式无效。");
+                        ValidateNumeric(NumericInput(root, h, 0, "待判断值"));
+                        ValidateNumeric(NumericInput(root, h, 1, "下界"));
+                        ValidateNumeric(NumericInput(root, h, 2, "上界"));
+                    }
+                }
+                active.Remove(cond);
+                checkedNodes.Add(cond);
+            }
+
+            void ValidateNumeric(NodeBase source)
+            {
+                if (!(source is VariableClass || source is MathClass || (source is Branch b && b.Type == BranchType.Variable)))
+                    throw new InvalidOperationException("此节点没有可试算的数值输出。");
+                if (checkedNodes.Contains(source)) return;
                 if (!active.Add(source)) throw new InvalidOperationException(source.Uid + " 的输入形成循环。");
-                NodeBase copy;
                 if (source is VariableClass variable)
                 {
-                    if (variable.Type == VariableType.Attribute) AttributeObject.RequireDefinition(variable.AttributeKey, variable.Uid);
+                    if (variable.Type == VariableType.Attribute)
+                    {
+                        if (variable.inputPort[0].uid.Count != 1 ||
+                            !root.Entities.Exists(entity => variable.inputPort[0].uid[0] == entity.Uid + "#0"))
+                            throw new InvalidOperationException(variable.Uid + " 的属性必须连接一个实体。");
+                        AttributeObject.RequireDefinition(variable.AttributeKey, variable.Uid);
+                    }
+                    if (variable.Type == VariableType.DynamicVariable && string.IsNullOrWhiteSpace(variable.VariableUid))
+                        throw new InvalidOperationException(variable.Uid + " 的参数名为空。");
                     if (variable.Type == VariableType.BuffState &&
                         (variable.inputPort[0].uid.Count != 1 ||
                         !root.Entities.Exists(entity => variable.inputPort[0].uid[0] == entity.Uid + "#0") ||
                         string.IsNullOrWhiteSpace(variable.buffKey) || (variable.buffMetric == BuffValueMetric.RemainingVariableTicks &&
                         string.IsNullOrWhiteSpace(variable.buffVariableUid))))
                         throw new InvalidOperationException(variable.Uid + " 缺少状态、标签、状态变量名或实体连线。");
-                    float value = variable.Constant;
-                    if (variable.Type != VariableType.Constant && !samples.TryGetValue(InputKey(root, variable), out value))
-                        throw new InvalidOperationException("缺少试算输入 " + InputKey(root, variable));
-                    copy = new VariableClass { mType = NodeType.Variable, Type = VariableType.Constant, Constant = value };
                 }
                 else if (source is MathClass math)
                 {
-                    var op = new MathClass { mType = NodeType.Math, Type = math.Type };
                     for (int i = 0; i < Arity(math); i++)
+                        ValidateNumeric(NumericInput(root, math, i));
+                }
+                else if (source is Branch branch)
+                {
+                    foreach (var cond in ConditionInputs(root, branch, 0))
+                        ValidateCondition(cond);
+                    ValidateNumeric(NumericInput(root, branch, 1, "True"));
+                    ValidateNumeric(NumericInput(root, branch, 2, "False"));
+                }
+                active.Remove(source);
+                checkedNodes.Add(source);
+            }
+
+            ValidateNumeric(result);
+
+            var numCache = new Dictionary<NodeBase, float>();
+            var condCache = new Dictionary<NodeBase, bool>();
+            var mathState = new GraphRuntimeState { Hash = 1, NodeStates = new NodeRuntimeState[4] };
+
+            bool EvalCondition(NodeBase cond)
+            {
+                if (condCache.TryGetValue(cond, out bool cached)) return cached;
+                bool matched;
+                if (cond is ConditionGroup cg)
+                {
+                    var children = ConditionInputs(root, cg, 0);
+                    switch (cg.Type)
                     {
+                        case LogicType.And:
+                            matched = true;
+                            for (int i = 0; i < children.Count; i++)
+                                if (!EvalCondition(children[i])) { matched = false; break; }
+                            break;
+                        case LogicType.Or:
+                            matched = false;
+                            for (int i = 0; i < children.Count; i++)
+                                if (EvalCondition(children[i])) { matched = true; break; }
+                            break;
+                        case LogicType.Nor:
+                            matched = true;
+                            for (int i = 0; i < children.Count; i++)
+                                if (EvalCondition(children[i])) { matched = false; break; }
+                            break;
+                        case LogicType.Xor:
+                            int count = 0;
+                            for (int i = 0; i < children.Count; i++)
+                                if (EvalCondition(children[i])) count++;
+                            matched = count > 0 && count < children.Count;
+                            break;
+                        default:
+                            matched = false;
+                            break;
+                    }
+                }
+                else
+                {
+                    var h = (Handler)cond;
+                    if (h.ClassName == "VariableRange")
+                    {
+                        float x = EvalNumeric(NumericInput(root, h, 0, "待判断值"));
+                        float lo = EvalNumeric(NumericInput(root, h, 1, "下界"));
+                        float hi = EvalNumeric(NumericInput(root, h, 2, "上界"));
+                        var mode = (VariableRangeHandler.BoundaryModes)(h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0);
+                        var scope = (VariableRangeHandler.RangeScopes)(h.IntValues != null && h.IntValues.Count > 1 ? h.IntValues[1] : 0);
+                        matched = VariableRangeHandler.Evaluate(x, lo, hi, mode, scope);
+                    }
+                    else
+                    {
+                        float lhs = EvalNumeric(NumericInput(root, h, 0, "变量A"));
+                        float rhs = EvalNumeric(NumericInput(root, h, 1, "变量B"));
+                        var logic = (VariableCompareHandler.logics)(h.IntValues != null && h.IntValues.Count > 0 ? h.IntValues[0] : 0);
+                        matched = logic switch
+                        {
+                            VariableCompareHandler.logics.Greater => lhs > rhs,
+                            VariableCompareHandler.logics.Greater_Or_Equal => lhs >= rhs,
+                            VariableCompareHandler.logics.Equal => lhs == rhs,
+                            VariableCompareHandler.logics.Less_Or_Equal => lhs <= rhs,
+                            VariableCompareHandler.logics.Less => lhs < rhs,
+                            VariableCompareHandler.logics.Different => lhs != rhs,
+                            _ => false
+                        };
+                    }
+                }
+                condCache[cond] = matched;
+                return matched;
+            }
+
+            float EvalNumeric(NodeBase source)
+            {
+                if (numCache.TryGetValue(source, out float cached)) return cached;
+                float val;
+                if (source is VariableClass variable)
+                {
+                    val = variable.Constant;
+                    if (variable.Type != VariableType.Constant && (samples == null || !samples.TryGetValue(InputKey(root, variable), out val)))
+                        throw new InvalidOperationException("缺少试算输入 " + InputKey(root, variable));
+                }
+                else if (source is MathClass math)
+                {
+                    int arity = Arity(math);
+                    var op = new MathClass { mType = NodeType.Math, Type = math.Type, NodeIndex = 0 };
+                    mathState.NodeStates[0] = new NodeRuntimeState();
+                    for (int i = 0; i < arity; i++)
+                    {
+                        float operand = EvalNumeric(NumericInput(root, math, i));
+                        var c = new VariableClass { mType = NodeType.Variable, Type = VariableType.Constant, Constant = operand, NodeIndex = i + 1 };
+                        mathState.NodeStates[i + 1] = new NodeRuntimeState();
                         var port = new PortSetting("输入", "MathIn", new[] { "Variable" }, false);
-                        port.connectedNodes.Add(Build(NumericInput(root, math, i)));
+                        port.connectedNodes.Add(c);
                         op.inputPort.Add(port);
                     }
-                    copy = op;
+                    val = op.EqualTo(mathState);
                 }
-                else throw new InvalidOperationException("此节点没有可试算的数值输出。");
-                active.Remove(source);
-                copy.NodeIndex = copies.Count;
-                copies.Add(source, copy);
-                return copy;
+                else
+                {
+                    var branch = (Branch)source;
+                    var conds = ConditionInputs(root, branch, 0);
+                    bool matched = true;
+                    for (int i = 0; i < conds.Count; i++)
+                        if (!EvalCondition(conds[i])) { matched = false; break; }
+                    val = EvalNumeric(NumericInput(root, branch, matched ? 1 : 2, matched ? "True" : "False"));
+                }
+                numCache[source] = val;
+                return val;
             }
-            var output = Build(result);
-            var state = new GraphRuntimeState { Hash = 1, NodeStates = new NodeRuntimeState[copies.Count] };
-            for (int i = 0; i < copies.Count; i++) state.NodeStates[i] = new NodeRuntimeState();
-            float answer = output.GetVariableValue(state);
+
+            float answer = EvalNumeric(result);
             if (float.IsNaN(answer) || float.IsInfinity(answer)) throw new InvalidOperationException("试算结果不是有限数值。");
             return answer;
         }

@@ -25,21 +25,57 @@ namespace SoftKitty
             baseSettings = InstantiateSettings(uiAsset);
             baseSettings.style.width = 250;
             baseSettings.style.height = 45;
-            baseSettings.Q<DropdownField>("Type").choices.Clear();
-            baseSettings.Q<DropdownField>("Type").choices.AddRange(Enum.GetNames(typeof(BranchType)));
-            baseSettings.Q<DropdownField>("Type").index = (int)m_data.Type;
-            baseSettings.Q<DropdownField>("Type").value = m_data.Type.ToString();
-            baseSettings.Q<DropdownField>("Type").RegisterValueChangedCallback(x =>
+            var typeField = baseSettings.Q<DropdownField>("Type");
+            Label formulaWarn = null;
+            bool isFormula = mainDataObject is SkillFormula;
+            if (isFormula && m_data.Type == BranchType.Variable)
             {
-                if (x.target is not DropdownField) return;
-                m_data.Type = (BranchType)((DropdownField)x.target).index;
+                typeField.choices.Clear();
+                typeField.choices.Add(BranchType.Variable.ToString());
+                typeField.index = 0;
+                typeField.value = BranchType.Variable.ToString();
+                typeField.SetEnabled(false);
+                typeField.tooltip = "数值公式图仅支持数值分支（Variable）。";
+            }
+            else
+            {
+                typeField.choices.Clear();
+                typeField.choices.AddRange(Enum.GetNames(typeof(BranchType)));
+                typeField.index = (int)m_data.Type;
+                typeField.value = m_data.Type.ToString();
+                if (isFormula)
+                {
+                    formulaWarn = new Label("公式图仅支持数值分支（Variable），请切换为 Variable。")
+                    {
+                        style = { color = new Color(1f, 0.72f, 0.25f), whiteSpace = WhiteSpace.Normal, marginLeft = 8, marginRight = 8, marginBottom = 4 }
+                    };
+                }
+            }
+            typeField.RegisterValueChangedCallback(x =>
+            {
+                if (x.target is not DropdownField dropdown) return;
+                if (Enum.TryParse<BranchType>(dropdown.value, out var parsed))
+                    m_data.Type = parsed;
+                else
+                    m_data.Type = (BranchType)Mathf.Clamp(dropdown.index, 0, Enum.GetValues(typeof(BranchType)).Length - 1);
                 m_data.FormatPort();
                 FormatType(true);
+                if (isFormula && m_data.Type == BranchType.Variable)
+                {
+                    dropdown.choices.Clear();
+                    dropdown.choices.Add(BranchType.Variable.ToString());
+                    dropdown.SetValueWithoutNotify(BranchType.Variable.ToString());
+                    dropdown.SetEnabled(false);
+                    dropdown.tooltip = "数值公式图仅支持数值分支（Variable）。";
+                    if (formulaWarn != null) formulaWarn.style.display = DisplayStyle.None;
+                }
+                mainDataObject?.InvalidateCompiledGraph();
                 RefreshExpandedState();
             });
             FormatType(false);
             renameButton.style.display = DisplayStyle.None;
             extensionContainer.Add(baseSettings);
+            if (formulaWarn != null) extensionContainer.Add(formulaWarn);
             RefreshExpandedState();
         }
 

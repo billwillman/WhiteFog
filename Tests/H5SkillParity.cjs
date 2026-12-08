@@ -547,4 +547,107 @@ for (const id of expectedHp.keys()) {
     assert.equal(evalRangeInRuntime(NaN, 2, 5, mode, 1), false, `NaN Outside mode=${mode}`);
   }
 }
+
+// Piecewise SkillFormula parity (Branch(Variable) as g.output + VariableRange + VariableCompare + ConditionGroup And/Or/Nor/Xor)
+{
+  // Mirrors Unity SkillFormulaBranchRegression piecewise formula:
+  // ratio = Target.chp / Target.hp
+  // Segment 1: ratio in [0, 0.3) AND level.tier >= 2 => atk * 3.0
+  // Segment 2: ratio in [0.3, 0.7]                   => atk * 2.0
+  // Segment 3: ratio > 0.7                           => atk * 1.0
+  // Fallback:                                        => atk * 1.25
+  const makePiecewisePkg = (skillLevel) => ({
+    version: 1, id: 999904, name: 'PiecewiseFormulaParity', entry: 'main', targetLimit: 1, castWithoutTarget: false,
+    levels: [
+      { level: 1, fields: [{ key: 'tier', value: 1 }] },
+      { level: 2, fields: [{ key: 'tier', value: 2 }] }
+    ],
+    graphs: [
+      {
+        key: 'main', root: 'R0', output: '',
+        nodes: [
+          { id: 'R0', op: 'Root', inputs: [], outputs: [{ type: 'RootOut', links: ['FI'] }] },
+          { id: 'ED', op: 'Entity', type: 1, inputs: [], outputs: [{ type: 'EntityOut', links: ['FI'] }] },
+          { id: 'ET', op: 'Entity', type: 2, inputs: [], outputs: [{ type: 'EntityOut', links: ['FI'] }] },
+          { id: 'VL', op: 'Variable', type: 0, value: skillLevel, inputs: [], outputs: [{ type: 'Variable', links: ['FI'] }] },
+          {
+            id: 'FI', op: 'FormulaImpact', at: 0, type: 0, count: 1, interval: 0, duration: 0, segment: 1, share: 100,
+            levels: [
+              { level: 1, fields: [{ key: 'tier', value: 1 }] },
+              { level: 2, fields: [{ key: 'tier', value: 2 }] }
+            ],
+            stages: [
+              { id: 'damage', kind: 'BaseDamage', formula: 'piecewise_dmg', conditionChance: '' },
+              { id: 'health', kind: 'ApplyHealth', formula: '', conditionChance: '' }
+            ],
+            inputs: [
+              { type: 'ActionIn', links: ['R0'] },
+              { type: 'EntityIn', links: ['ED'] },
+              { type: 'EntityIn', links: ['ET'] },
+              { type: 'CustomVariable', links: ['VL'] }
+            ],
+            outputs: []
+          }
+        ],
+        selections: []
+      },
+      {
+        key: 'piecewise_dmg', root: 'FR0', output: 'BR_TOP',
+        nodes: [
+          { id: 'FR0', op: 'Root', inputs: [], outputs: [] },
+          { id: 'FD', op: 'Entity', type: 1, inputs: [], outputs: [] },
+          { id: 'FT', op: 'Entity', type: 2, inputs: [], outputs: [] },
+          { id: 'VATK', op: 'Variable', type: 1, key: 'atk', inputs: [{ type: 'EntityIn', links: ['FD'] }], outputs: [] },
+          { id: 'VCHP', op: 'Variable', type: 1, key: 'chp', inputs: [{ type: 'EntityIn', links: ['FT'] }], outputs: [] },
+          { id: 'VHP', op: 'Variable', type: 1, key: 'hp', inputs: [{ type: 'EntityIn', links: ['FT'] }], outputs: [] },
+          { id: 'MRATIO', op: 'Math', key: 'Divide', inputs: [{ type: 'MathIn', links: ['VCHP'] }, { type: 'MathIn', links: ['VHP'] }], outputs: [] },
+          { id: 'VTIER', op: 'Variable', type: 2, key: 'level.tier', value: 1, inputs: [], outputs: [] },
+          { id: 'C0', op: 'Variable', type: 0, value: 0, inputs: [], outputs: [] },
+          { id: 'C03', op: 'Variable', type: 0, value: 0.3, inputs: [], outputs: [] },
+          { id: 'C07', op: 'Variable', type: 0, value: 0.7, inputs: [], outputs: [] },
+          { id: 'C1', op: 'Variable', type: 0, value: 1, inputs: [], outputs: [] },
+          { id: 'C125', op: 'Variable', type: 0, value: 1.25, inputs: [], outputs: [] },
+          { id: 'C2', op: 'Variable', type: 0, value: 2, inputs: [], outputs: [] },
+          { id: 'C3', op: 'Variable', type: 0, value: 3, inputs: [], outputs: [] },
+          { id: 'RNG_LOW', op: 'VariableRange', ints: [2, 0], inputs: [{ type: 'CustomVariable', links: ['MRATIO'] }, { type: 'CustomVariable', links: ['C0'] }, { type: 'CustomVariable', links: ['C03'] }], outputs: [] },
+          { id: 'CMP_TIER', op: 'VariableCompare', ints: [1], inputs: [{ type: 'CustomVariable', links: ['VTIER'] }, { type: 'CustomVariable', links: ['C2'] }], outputs: [] },
+          { id: 'CG_SEG1', op: 'ConditionGroup', key: 'And', inputs: [{ type: 'ConditionIn', links: ['RNG_LOW', 'CMP_TIER'] }], outputs: [] },
+          { id: 'RNG_MID', op: 'VariableRange', ints: [0, 0], inputs: [{ type: 'CustomVariable', links: ['MRATIO'] }, { type: 'CustomVariable', links: ['C03'] }, { type: 'CustomVariable', links: ['C07'] }], outputs: [] },
+          { id: 'CMP_HI', op: 'VariableCompare', ints: [0], inputs: [{ type: 'CustomVariable', links: ['MRATIO'] }, { type: 'CustomVariable', links: ['C07'] }], outputs: [] },
+          { id: 'MD3', op: 'Math', key: 'Multiply', inputs: [{ type: 'MathIn', links: ['VATK'] }, { type: 'MathIn', links: ['C3'] }], outputs: [] },
+          { id: 'MD2', op: 'Math', key: 'Multiply', inputs: [{ type: 'MathIn', links: ['VATK'] }, { type: 'MathIn', links: ['C2'] }], outputs: [] },
+          { id: 'MD1', op: 'Math', key: 'Multiply', inputs: [{ type: 'MathIn', links: ['VATK'] }, { type: 'MathIn', links: ['C1'] }], outputs: [] },
+          { id: 'MD125', op: 'Math', key: 'Multiply', inputs: [{ type: 'MathIn', links: ['VATK'] }, { type: 'MathIn', links: ['C125'] }], outputs: [] },
+          { id: 'BR_HI', op: 'Branch', key: 'Variable', inputs: [{ type: 'BranchIn', links: ['CMP_HI'] }, { type: 'BranchInValue', links: ['MD1'] }, { type: 'BranchInValue', links: ['MD125'] }], outputs: [] },
+          { id: 'BR_MID', op: 'Branch', key: 'Variable', inputs: [{ type: 'BranchIn', links: ['RNG_MID'] }, { type: 'BranchInValue', links: ['MD2'] }, { type: 'BranchInValue', links: ['BR_HI'] }], outputs: [] },
+          { id: 'BR_TOP', op: 'Branch', key: 'Variable', inputs: [{ type: 'BranchIn', links: ['CG_SEG1'] }, { type: 'BranchInValue', links: ['MD3'] }, { type: 'BranchInValue', links: ['BR_MID'] }], outputs: [] }
+        ],
+        selections: []
+      }
+    ],
+    statuses: []
+  });
+
+  for (const [lvl, initChp, expLoss] of [
+    [2, 200, 150],
+    [1, 200, 62.5],
+    [2, 300, 100],
+    [1, 700, 100],
+    [2, 800, 50]
+  ]) {
+    const hero = {
+      id: 'H', stats: { hp: 1000, chp: 1000, atk: 50 }, maxHp: 1000,
+      tags: ['friendly'], layer: 0, position: [0, 0, 0], forward: [0, 0, 1], hurtCenter: [0, 1, 0], hurtSize: [1, 1, 1]
+    };
+    const foe = {
+      id: 'F', stats: { hp: 1000, chp: initChp, atk: 10 }, maxHp: 1000,
+      tags: ['hostile'], layer: 0, position: [0, 0, 3], forward: [0, 0, -1], hurtCenter: [0, 1, 0], hurtSize: [1, 1, 1]
+    };
+    const rt = LocalSkillRuntime.create(makePiecewisePkg(lvl), [hero, foe]);
+    assert.ok(rt.cast(hero, foe, lvl));
+    rt.advance(0.05);
+    assert.ok(Math.abs(foe.stats.chp - (initChp - expLoss)) < 1e-4,
+      `H5 piecewise SkillFormula L${lvl} chp=${initChp} expected=${initChp - expLoss} got=${foe.stats.chp}`);
+  }
+}
 console.log(localBattleSkillIds.length + ' skill packages and icons passed, including five Unity damage baselines, graded target selection, external provider, conditional branches, and level-table OverTimeEffect parity.');

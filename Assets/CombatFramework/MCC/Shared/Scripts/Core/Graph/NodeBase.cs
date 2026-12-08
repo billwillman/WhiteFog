@@ -66,7 +66,8 @@ namespace SoftKitty
             }
             else if (mType == NodeType.Branch && ((Branch)this).Type == BranchType.Variable)
             {
-                if (((Branch)this).Result(_runtime) != null) return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, (float)((Branch)this).Result(_runtime));
+                object branchResult = ((Branch)this).Result(_runtime);
+                if (branchResult != null) return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, (float)branchResult);
             }
             return _runtime.NodeStates[NodeIndex].SetHashCache(_runtime.Hash, _default);
         }

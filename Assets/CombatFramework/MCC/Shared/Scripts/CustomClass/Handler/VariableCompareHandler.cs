@@ -25,7 +25,7 @@ namespace SoftKitty{
  
         public VariableCompareHandler InitHandler(Handler _baseClass){
             VariableCompareHandler  _newObj =new VariableCompareHandler(_baseClass);
-            _newObj.logic = (logics)_baseClass.IntValues[0];
+            _newObj.logic = _baseClass.IntValues != null && _baseClass.IntValues.Count > 0 ? (logics)_baseClass.IntValues[0] : logics.Greater;
             return _newObj;
         }
 

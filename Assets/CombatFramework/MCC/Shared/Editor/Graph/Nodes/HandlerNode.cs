@@ -39,11 +39,20 @@ namespace SoftKitty
             baseSettings.style.width = 250;
             baseSettings.style.height = 50;
             StateHintLabel = baseSettings.Q<Label>("StateHint");
-            baseSettings.Q<DropdownField>("Type").choices.Clear();
-            baseSettings.Q<DropdownField>("Type").choices.AddRange(mainDataObject.HandlerClassNames);
-            baseSettings.Q<DropdownField>("Type").index = mainDataObject.HandlerClassNames.IndexOf(m_data.ClassName);
-            baseSettings.Q<DropdownField>("Type").value = m_data.ClassName;
-            baseSettings.Q<DropdownField>("Type").RegisterValueChangedCallback(x =>
+            var typeField = baseSettings.Q<DropdownField>("Type");
+            typeField.choices.Clear();
+            typeField.choices.AddRange(mainDataObject.HandlerClassNames);
+            int classIndex = mainDataObject.HandlerClassNames.IndexOf(m_data.ClassName);
+            if (classIndex >= 0)
+            {
+                typeField.index = classIndex;
+                typeField.value = m_data.ClassName;
+            }
+            else
+            {
+                typeField.SetValueWithoutNotify(m_data.ClassName);
+            }
+            typeField.RegisterValueChangedCallback(x =>
             {
                 if (x.target is not DropdownField) return;
                 m_data.ClassName = x.newValue;
@@ -57,6 +66,8 @@ namespace SoftKitty
                     return;
                 }
                 if (mainDataObject is HitReactionGraph) SkillWorkbench.SetReactionHandlerDefault(m_data);
+                mainDataObject?.InvalidateCompiledGraph();
+                FormatStateType();
                 LoadClassInterface(m_data, "Handler", 0);
             });
             baseSettings.Q<DropdownField>("StateType").choices.Clear();
@@ -67,6 +78,7 @@ namespace SoftKitty
             {
                 if (x.target is not DropdownField) return;
                 m_data.StateType = (HandlerStateType)((DropdownField)x.target).index;
+                mainDataObject?.InvalidateCompiledGraph();
                 FormatStateType();
                 RefreshExpandedState();
             });
@@ -117,6 +129,32 @@ namespace SoftKitty
 
         private void FormatStateType()
         {
+            if (mainDataObject is SkillFormula)
+            {
+                var stateField = baseSettings.Q<DropdownField>("StateType");
+                var hintBox = StateHintLabel?.parent;
+                bool validClass = SkillFormula.IsAllowedHandlerClass(m_data.ClassName);
+                bool validState = m_data.StateType == HandlerStateType.Default;
+                if (validClass && validState)
+                {
+                    if (stateField != null) stateField.style.display = DisplayStyle.None;
+                    TicksField.style.display = DisplayStyle.None;
+                    if (hintBox != null) hintBox.style.display = DisplayStyle.None;
+                    baseSettings.style.height = 42;
+                    return;
+                }
+                if (stateField != null) stateField.style.display = validState ? DisplayStyle.None : DisplayStyle.Flex;
+                TicksField.style.display = DisplayStyle.None;
+                if (hintBox != null) hintBox.style.display = DisplayStyle.Flex;
+                if (StateHintLabel != null)
+                {
+                    StateHintLabel.text = !validClass
+                        ? "数值公式图仅支持区间判断（VariableRange）与比较变量（VariableCompare），请切换条件类型。"
+                        : "数值公式图仅支持即时判断（Default），请将更新方式切换回 Default。";
+                }
+                baseSettings.style.height = validState ? 115 : 150;
+                return;
+            }
             switch (m_data.StateType)
             {
                 case HandlerStateType.Default:

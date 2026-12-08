@@ -309,6 +309,11 @@ public static class LocalBattleSkillExport
     private static string Compile(Package pkg, GraphObject asset)
     {
         if (asset is PassiveSkillGraph) throw new InvalidDataException(asset.name + " 是被动技能，无法作为 H5 主动技能导出。");
+        if (asset is SkillFormula formulaAsset)
+        {
+            try { formulaAsset.ValidateWhitelist(); }
+            catch (InvalidOperationException ex) { throw new InvalidDataException(asset.name + " · " + ex.Message, ex); }
+        }
         if (asset && !(asset is OriginalSkillGraph) && asset.skillLevelTable)
             throw new InvalidDataException(asset.name + " 绑定了 H5 战斗包尚未支持的技能公共等级表。");
         if (asset && asset.RootSet.Actions.Any(a => a.ClassName == "BoneHitbox" ||

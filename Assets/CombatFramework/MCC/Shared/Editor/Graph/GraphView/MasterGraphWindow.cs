@@ -154,7 +154,12 @@ namespace SoftKitty
 
             graphObject.ActionClassNames.Clear();
             graphObject.HandlerClassNames.Clear();
-            if (!(graphObject is SkillFormula))
+            if (graphObject is SkillFormula)
+            {
+                graphObject.HandlerClassNames.Add("VariableRange");
+                graphObject.HandlerClassNames.Add("VariableCompare");
+            }
+            else
             {
                 _rootPath = "Assets/CombatFramework/MCC/Shared/Scripts/CustomClass/Action/";
                 guids = AssetDatabase.FindAssets("t:Script", new[] { _rootPath });

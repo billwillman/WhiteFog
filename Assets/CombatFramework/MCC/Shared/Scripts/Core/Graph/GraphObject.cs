@@ -44,7 +44,7 @@ namespace SoftKitty
 #endif
         }
 
-        public void InvalidateCompiledGraph() => compiledFrom = null;
+        public virtual void InvalidateCompiledGraph() => compiledFrom = null;
 
         protected virtual void OnEnable() => RootSet?.BindNodeRoots();
 

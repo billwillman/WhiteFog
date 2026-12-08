@@ -579,7 +579,7 @@ function create(pkg, actors, notify=()=>{}, seed=0, externalTargetProvider=null)
     }
     if(n.op==='VariableCompare'){
       const a=value(g,links(n,0)[0],c), b=value(g,links(n,1)[0],c);
-      return [a>b,a>=b,a===b,a<=b,a<b,a!==b][n.ints[0]]===true;
+      return [a>b,a>=b,a===b,a<=b,a<b,a!==b][n.ints?.[0]??0]===true;
     }
     if(n.op==='VariableRange'){
       const x=value(g,links(n,0)[0],c), a=value(g,links(n,1)[0],c), b=value(g,links(n,2)[0],c);
