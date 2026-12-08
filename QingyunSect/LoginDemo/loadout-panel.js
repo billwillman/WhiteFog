@@ -12,10 +12,17 @@ function makeLoadoutPanel(access,onPreview){
   const name=id=>trainingRules.arts[id]||skillRules.books.get(id)?.name;
   let bag,arts,selected,selectedOrb,busy=false,request=0,slotSelection=false;
 
+  function isNativeSkill(id){
+    const book=bag.books[id];
+    const skill=book&&skillRules.resolve(id,book.advance,book.level)?.skill;
+    return Boolean(skill&&window.localBattleSkillIds.includes(skill));
+  }
   function skillId(id){
     const book=bag.books[id];
     const skill=book&&skillRules.resolve(id,book.advance,book.level)?.skill;
-    return window.localBattleSkillIds.includes(skill)?skill:null;
+    if(!skill)return null;
+    if(window.localBattleSkillIds.includes(skill))return skill;
+    return typeof resolvePlayableSkill==='function'?resolvePlayableSkill(id,skill,skillRules,window.localBattleSkillIds).id:null;
   }
   function button(text,run){
     const el=document.createElement('button');
@@ -39,8 +46,8 @@ function makeLoadoutPanel(access,onPreview){
     const frame=ui['quality_skill_new_'+qualityKey]??(!id?ui.worldcombat_skill_state_bg01:null);
     if(frame)el.style.setProperty('--skill-frame','url("'+frame+'")');
     const caption=document.createElement('span');caption.className='skill-caption';caption.textContent=label;el.append(caption);
-    if(inventory&&book&&!skillId(id)){
-      const badge=document.createElement('small');badge.className='material-book';badge.textContent='待实装';el.append(badge);
+    if(inventory&&book&&!isNativeSkill(id)){
+      const badge=document.createElement('small');badge.className='material-book';badge.textContent='通式';el.append(badge);
     }
     el.setAttribute('aria-pressed',String(id!==0&&id===selected));
     const grade=showMartialBookGrade(el,skillRules.books.get(id),bag.books[id]?.rank);

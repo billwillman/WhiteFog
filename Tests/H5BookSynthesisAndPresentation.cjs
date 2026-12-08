@@ -337,7 +337,8 @@ async function main() {
   await skillInventory.feed(29010, 8);
   await skillInventory.arrange(27090, 1, []);
   await skillInventory.arrange(26080, 2, []);
-  await assert.rejects(() => skillInventory.arrange(29010, 3, []), /尚未接入当前战场/);
+  await skillInventory.arrange(29010, 3, []);
+  await assert.rejects(() => skillInventory.arrange(25010, 4, []), /尚未获得这门功法/);
 
   const loadout = makeLoadoutPanel(async () => trainingInitial(), () => {});
   await loadout.open('compose');

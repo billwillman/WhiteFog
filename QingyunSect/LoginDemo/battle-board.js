@@ -50,7 +50,7 @@ function makeBattleBoard(bar,onChange){
     const spare=cell.slot===undefined&&skillInventory.spare(bag,cell.id)>0&&
       skillInventory.orbQualities.includes(info.quality+1);
     const craftHint=spare?'。再点同品阶书合成，固定配方必成，其余 '+skillInventory.config.composeChance+'%。':'';
-    const deployHint=playable?'':' · 战场待实装（可合书升重）';
+    const deployHint=playable?'':' · 通用招式代放（按品阶增伤）';
     notice.textContent=name(cell.id)+' · '+quality(info.quality)+' · '+(info.rank?info.rank+' 重 · 伤害 +'+percent+'%':'未升重')+deployHint+'。'+martialSchoolDetail(cell.id,bag.slots)+craftHint;
     if(info.cost)actions.append(button('用 '+info.cost+' 颗'+quality(info.quality)+'经验珠升重',
       ()=>update(async()=>({state:await skillInventory.feed(cell.id),text:name(cell.id)+'升至 '+(info.rank+1)+' 重，下次出招生效。',loadout:true})),

@@ -149,8 +149,8 @@ const skillInventory=(()=>{
         if(!arts.includes(id))throw Error('尚未学会这门武学');
       }else if(id){
         const item=state.books[id];
-        if(!item?.count||!window.localBattleSkillIds.includes(skillRules.resolve(id,item.advance,item.level)?.skill))
-          throw Error('这门功法尚未接入当前战场，可用于合书与藏书升重');
+        if(!item?.count||!skillRules.resolve(id,item.advance,item.level)?.skill)
+          throw Error('尚未获得这门功法或缺少功法配置');
       }
       if(id&&old>=0)state.slots[old]=state.slots[slot];
       state.slots[slot]=id;

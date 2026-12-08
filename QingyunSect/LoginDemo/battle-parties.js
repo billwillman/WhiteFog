@@ -1,4 +1,19 @@
 const battleParties=window.qingyunBattleParties;
+function resolvePlayableSkill(bookId,skillId,rules,available){
+  const list=available||window.localBattleSkillIds||[];
+  const own=rules.combat.get(skillId);
+  if(own&&list.includes(skillId))return {id:skillId,cooldown:own.cooldown/1000,fallback:false,qualityScale:1};
+  const book=rules.books.get(bookId), name=book?.name||'';
+  const pools=/[棍枪戟刀斧]/.test(name)?[25020,24020,23020,21020]
+    :/[剑]/.test(name)?[25120,25110,25090,25100,24110,21020]
+    :[25100,25110,25020,24120,24010,21020];
+  const fallbackId=pools.find(id=>list.includes(id))??list.find(id=>id>=21000&&id<30000&&rules.combat.has(id))??list[0];
+  const fb=rules.combat.get(fallbackId);
+  if(!fb)throw Error('战斗技能 '+skillId+' 尚未导出本地技能包');
+  const fbQuality=rules.books.get(fallbackId)?.quality??5;
+  const qualityScale=1+Math.max(0,(book?.quality??fbQuality)-fbQuality)*.18;
+  return {id:fallbackId,sourceSkill:skillId,cooldown:(own?.cooldown??fb.cooldown)/1000,fallback:true,qualityScale};
+}
 function resolveBattleParty(name,rules,available,loadout,arts=[],escortLevel=1) {
   const party=battleParties[name];
   if(!Object.hasOwn(battleParties,name))throw Error('未配置这场战斗 '+name);
@@ -22,8 +37,9 @@ function resolveBattleParty(name,rules,available,loadout,arts=[],escortLevel=1) 
     if(!growth)throw Error('功法缺少指定阶级配置 '+slot.book);
     const rank=fixedSkills?0:slot.rank??0;
     const damagePercent=effects[rules.schoolOf(slot.book)?.id]?.damagePercent??0;
-    const power=(1+rank*window.qingyunBookStart.progression.powerPerRank)*(1+damagePercent/100);
-    return {...move(growth.skill),...slot,power};
+    const resolved=resolvePlayableSkill(slot.book,growth.skill,rules,available);
+    const power=(1+rank*window.qingyunBookStart.progression.powerPerRank)*(1+damagePercent/100)*resolved.qualityScale;
+    return {...resolved,...slot,power};
   });
   const resolveEnemy=row=>({
     model:row.enemyModel,name:row.enemyName||row.enemyModel,enemy:row.enemySkills.map(move),flock:row.flock,health:row.health,attack:row.attack,slam:row.slam
