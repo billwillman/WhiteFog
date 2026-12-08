@@ -230,49 +230,78 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice,openP
     const wallet=(prompt?prompt.materials??[]:['cultivation','orbs','sand','marrow','iron','starstone'])
       .filter(key=>balances[key]).map(key=>sheetChip(key,...balances[key]));
     materials.replaceChildren(...wallet);materials.hidden=!wallet.length;
+    let visibleTabs=0;
     for(const el of nav.children){
-      el.hidden=!allowsTab(el.dataset.tab,unlocked);
+      const show=allowsTab(el.dataset.tab,unlocked);
+      el.hidden=!show;
+      if(show)visibleTabs++;
       el.setAttribute('aria-pressed',String(el.dataset.tab===tab));
     }
-    nav.hidden=!!prompt;
+    nav.hidden=!!prompt||visibleTabs<=1;
     title.textContent=prompt?.title??'修行';
     content.replaceChildren();
     content.dataset.trainingView=prompt?'prompt':tab;
     if(tab==='practice'){
+      let dock=content;
       if(!prompt){
-        const snapshot=trainingRules.snapshot(s),stage=document.createElement('section');
-        const plaque=document.createElement('div'),realm=document.createElement('h3'),stats=document.createElement('p'),path=document.createElement('p');
-        stage.className='cultivation-stage';plaque.className='cultivation-realm';
-        realm.textContent=trainingRules.realmInfo(s).name+' · '+trainingRules.title(s);
-        stats.textContent='气血上限 '+snapshot.hp+' · 基础攻击 '+snapshot.attack;
-        path.textContent='主修道途 '+(trainingRules.paths[s.mainPath]?.name??'未定');
-        plaque.append(realm,stats,path);stage.append(plaque);
-        if(has('outerCourt')){
-          const meditation=document.createElement('div'),n=trainingRules.meditation(s,Date.now());
-          meditation.className='cultivation-meditation';
-          const claim=action('领取 '+n+' 修为','meditate',null,!n);
-          claim.title=trainingRules.meditationText(s);
-          const label=document.createElement('strong');label.textContent='洞府静修';
-          meditation.append(label,claim);stage.append(meditation);
+        const snapshot=trainingRules.snapshot(s),stage=element('section','cultivation-stage');
+        const realmInfo=trainingRules.realmInfo(s),nextRealm=trainingRules.breakthrough(s);
+        const topHud=element('div','cultivation-top-hud');
+        const core=element('div','cultivation-core');
+        const ratio=nextRealm?(nextRealm.cost>0?Math.min(1,s.cultivation/nextRealm.cost):1):1;
+        const ring=document.createElementNS('http://www.w3.org/2000/svg','svg');
+        ring.setAttribute('viewBox','0 0 120 120');ring.classList.add('cultivation-ring');
+        for(const [cls,len] of [['ring-track',100],['ring-fill',Math.round(ratio*100)]]){
+          const c=document.createElementNS(ring.namespaceURI,'circle');
+          for(const [a,b] of Object.entries({cx:60,cy:60,r:54,pathLength:100,'stroke-dasharray':len+' 100',transform:'rotate(-90 60 60)'}))c.setAttribute(a,b);
+          c.setAttribute('class',cls);ring.append(c);
         }
+        const seal=element('div','cultivation-seal');
+        seal.append(element('small','','境界'),element('strong','',realmInfo.name),
+          element('span','',nextRealm?(nextRealm.open?s.cultivation+' / '+nextRealm.cost:'待破境'):'圆满'));
+        core.append(ring,seal,element('span','cultivation-rank-seal',trainingRules.title(s)));
+        topHud.append(core);
+        const statsCard=element('div','cultivation-stats-hud');
+        for(const [k,v] of [['气血',snapshot.hp],['攻击',snapshot.attack],['道途',trainingRules.paths[s.mainPath]?.name??'未定']]){
+          const pill=element('span','cultivation-stat-pill');
+          pill.append(element('small','',k),element('b','',String(v)));
+          statsCard.append(pill);
+        }
+        topHud.append(statsCard);
+        stage.append(topHud);
+        if(has('outerCourt')){
+          const meditation=element('div','cultivation-meditation'),n=trainingRules.meditation(s,Date.now());
+          const claim=action('吐纳收功 · '+n+' 修为','meditate',null,!n);
+          claim.title=trainingRules.meditationText(s);
+          meditation.append(claim);
+          stage.append(meditation);
+        }
+        dock=element('div','cultivation-dock');
+        stage.append(dock);
         content.append(stage);updateMeditation();
       }
       if(allowsItem('realm')&&(!prompt||s.realm>1||has('lampsDone'))){
         const current=trainingRules.realmInfo(s),next=trainingRules.breakthrough(s);
-        const details='气血上限 +'+current.hp+'，攻击 +'+current.attack+'。';
-        const condition=next?(next.open?'消耗 '+next.cost+' 修为可晋入'+next.name+'。':'晋入'+next.name+'前，先'+next.requirement+'。'):'';
-        const label=s.realm===1?'突破二层':'突破至'+next?.name;
-        row(prompt?current.name:'破境晋升台 · '+current.name,details+condition,next?.open?[action(label,'breakthrough',null,s.cultivation<next.cost)]:[],prompt?'ui-art/mat-orb.png':null).className='breakthrough-plaque';
+        const details='本境加成 · 气血 +'+current.hp+'　攻击 +'+current.attack;
+        const condition=next?(next.open?'消耗 '+next.cost+' 修为晋入'+next.name:'晋入'+next.name+'前，需先'+next.requirement):'已臻当前境界圆满';
+        const label=s.realm===1?'破境 · 晋入二层':'破境 · '+next?.name;
+        const card=row(prompt?current.name:'破境晋升',prompt?details+condition:details+'\n'+condition,
+          next?.open?[action(label,'breakthrough',null,s.cultivation<next.cost)]:[],prompt?'ui-art/mat-orb.png':null);
+        card.className='breakthrough-plaque';
+        if(!prompt){card.prepend(picture('ui-art/mat-cultivation.png','dock-icon'));dock.append(card);}
       }
       if(prompt&&allowsItem('meditate')&&has('outerCourt')){
         const n=trainingRules.meditation(s,Date.now());
         row('外院静修',trainingRules.meditationText(s),[action('领取 '+n+' 修为','meditate',null,!n)]);
       }
       if(!prompt){
-        const plaques=document.createElement('div');plaques.className='training-plaque-grid';content.append(plaques);
+        const plaques=element('div','training-plaque-grid');dock.append(plaques);
       }
-      if(allowsItem('breath'))row('行气诀'+(s.breath?' · 第一重':''),s.breath?'受冲击后 0.35 秒可再次出招。':'受冲击后需 1 秒稳住剑身。参悟可缩短到 0.35 秒。',
-        !s.breath?[action('用 1 颗一品经验珠参悟','breath',null,!(s.martial?.orbs>0))]:[],prompt?'ui-art/mat-orb.png':null);
+      if(allowsItem('breath')){
+        const card=row('行气诀'+(s.breath?' · 一重':''),s.breath?'受冲击后 0.35 秒即可再出招':'受冲击后需 1 秒稳剑，参悟后缩至 0.35 秒',
+          !s.breath?[action('1 颗一品珠参悟','breath',null,!(s.martial?.orbs>0))]:[],prompt?'ui-art/mat-orb.png':null);
+        if(!prompt)card.prepend(picture('ui-art/mat-orb.png','dock-icon'));
+      }
       if(!allowsItem('yard'))return;
       const trial=(label,baseline)=>button(label,()=>{dismiss(false);onPractice(baseline);});
       const buttons=[trial('试打木人',false)];
@@ -280,8 +309,9 @@ function makeTrainingPanel(access,onPractice,onState,onTrial,onStoryChoice,openP
         const label=s.swordRank?(s.breath?'未温养、未参悟':'未温养'):'未参悟';
         buttons.push(trial('对照'+label,true));
       }
-      const results=[...samples.values()].map(s=>s.label+'（攻击 '+s.attack+'）受冲击后 '+s.secondsToCast.toFixed(2)+' 秒出招，首击扣血 '+Number(s.damage.toFixed(2)));
-      row('剑坪试招',results.length?results.join('；'):'同一具木人、同一股云流，记录实际出招时间和首击扣血。',buttons,prompt?'equipment-art/sword.webp':null);
+      const results=[...samples.values()].map(s=>s.label+'（攻 '+s.attack+'）'+s.secondsToCast.toFixed(2)+'s 出招 · 首击 '+Number(s.damage.toFixed(2)));
+      const yardCard=row('剑坪试招',results.length?results.join('；'):'同一具木人、同一股云流，实测出招与首击',buttons,prompt?'equipment-art/sword.webp':null);
+      if(!prompt)yardCard.prepend(picture('equipment-art/sword.webp','dock-icon'));
     }else if(tab==='paths'){
       const selected=s.mainPath||s.borrowedPath;
       const canTrial=allowsItem('pathTrial')&&trainingRules.canStartPathTrial(s);
