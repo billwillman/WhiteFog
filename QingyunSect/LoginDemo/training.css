@@ -1765,3 +1765,6 @@ span.partner-skill-emblem{background:var(--cards) right bottom/200% 200%}
 #partners-panel .partner-bond-badge small{font-size:11px;color:#c8e4d6}
 #partners-panel .partner-bond-badge em{font-size:11px;color:#f2deb0}
 .partner-bond-track{background:#ffffff33}
+.partner-bond-card>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#partners-panel .partner-modal-card .partner-bond-close{flex:none;margin:0}
+#partners-panel .partner-modal-card .partner-bond-done{display:block;width:60%;min-height:40px;margin:8px auto 2px;font:700 16px/1.2 KaiTi,STKaiti,serif;letter-spacing:.3em}

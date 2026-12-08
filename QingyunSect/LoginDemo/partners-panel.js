@@ -244,7 +244,7 @@ function makePartnersPanel(access,onState,openRoam){
     overlay.replaceChildren(card);overlay.hidden=false;
     return card;
   }
-  function hideModal(){overlay.hidden=true;overlay.classList.remove('partner-modal-full');overlay.replaceChildren();}
+  function hideModal(){overlay.hidden=true;overlay.onclick=null;overlay.classList.remove('partner-modal-full');overlay.replaceChildren();}
   function go(region){
     if(busy)return;
     hideModal();close(false);
@@ -293,6 +293,10 @@ function makePartnersPanel(access,onState,openRoam){
     const info=meta[id],bond=trainingRules.bondInfo(state,id);
     const card=showModal('同门情谊 · '+info.name);
     card.classList.add('partner-bond-card');
+    const closeX=button('×','roam-close-card partner-bond-close',hideModal);
+    closeX.setAttribute('aria-label','关闭情谊');
+    card.querySelector('h3').append(closeX);
+    overlay.onclick=event=>{if(event.target===overlay)hideModal();};
     const head=element('div',null,'partner-bond-head');
     head.append(partnerPortrait(id,'partner-detail-portrait'));
     const copy=element('div');
@@ -329,7 +333,8 @@ function makePartnersPanel(access,onState,openRoam){
     }
     gifts.append(grid);card.append(gifts);
     if(notice)card.append(element('p',notice,'roam-notice'));
-    card.append(button('合上','partner-btn-bronze',hideModal));
+    const done=button('合上','partner-btn-bronze partner-bond-done',hideModal);
+    card.append(done);
   }
   function showSearch(){
     const card=showModal('');
