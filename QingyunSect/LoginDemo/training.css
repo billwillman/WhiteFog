@@ -1769,3 +1769,391 @@ span.partner-skill-emblem{background:var(--cards) right bottom/200% 200%}
 .partner-bond-card>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #partners-panel .partner-modal-card .partner-bond-close{flex:none;margin:0}
 #partners-panel .partner-modal-card .partner-bond-done{display:block;width:60%;min-height:40px;margin:8px auto 2px;font:700 16px/1.2 KaiTi,STKaiti,serif;letter-spacing:.3em}
+
+/* Activities & Duties Xianxia RPG Game UI Polish */
+#activities-panel{
+  background:radial-gradient(circle at 50% 0%,#142c27 0%,#0a1614 48%,#070e0d 100%);
+}
+#activities-panel .activity-tabs{
+  background:linear-gradient(180deg,#12221f,#0b1614);
+  border-bottom:1px solid #d4af6855;
+  box-shadow:0 4px 14px #0008;
+}
+#activities-panel .activity-tabs button[aria-selected=true]{
+  background:linear-gradient(180deg,#9c3a25,#672215 70%,#4f170d);
+  border:1px solid #f0cb7e;
+  color:#fff2cc;
+  box-shadow:inset 0 1px 0 #ffe9ad66,0 2px 10px #7f261499;
+}
+#activities-panel [data-activity-view=duties]{
+  background:linear-gradient(180deg,#091412,#0c1816 55%,#08100f);
+}
+#activities-panel [data-activity-view=duties] .activity-feature{
+  min-height:142px;
+  border-bottom:1px solid #d6b16a66;
+  box-shadow:0 6px 20px #000a;
+}
+#activities-panel [data-activity-view=duties] .activity-feature-art{
+  filter:saturate(1.08) contrast(1.06) brightness(.9);
+}
+#activities-panel [data-activity-view=duties] .activity-feature::after{
+  background:linear-gradient(180deg,#07131144 0%,#091614aa 62%,#091412 100%);
+}
+#activities-panel [data-activity-view=duties] .activity-feature>.activity-heading{
+  inset:auto 14px 12px 14px;
+  padding:8px 14px;
+  border:1px solid #e2bc7299;
+  border-radius:6px 16px;
+  background:linear-gradient(90deg,#0d221ee6,#152e27d6 65%,#0d1d1ae0);
+  box-shadow:inset 0 1px 0 #ffe7a644,0 6px 18px #0009;
+  backdrop-filter:blur(4px);
+}
+#activities-panel [data-activity-view=duties] .activity-feature>.activity-heading h3{
+  font:700 21px/1.15 KaiTi,STKaiti,serif;
+  letter-spacing:.08em;
+  color:#ffebb5;
+  text-shadow:0 2px 6px #040b09;
+}
+#activities-panel [data-activity-view=duties] .activity-feature>.activity-heading span{
+  padding:3px 10px;
+  border:1px solid #e2bc7288;
+  border-radius:999px;
+  background:linear-gradient(180deg,#255444,#143128);
+  color:#ffe8ac;
+  font:700 12px/1.2 system-ui,"Microsoft YaHei",sans-serif;
+  box-shadow:inset 0 1px 0 #a3f2d344;
+}
+
+#activities-panel .duty-board{
+  gap:13px;
+  padding:12px 12px 22px;
+}
+#activities-panel .duty-merit-bar{
+  position:relative;
+  padding:13px 13px 14px;
+  border:1px solid #d9b46c99;
+  border-radius:8px 18px;
+  background:radial-gradient(circle at 50% 0%,#1a3a32ee,#0d1f1cf5 65%,#091513fa);
+  box-shadow:inset 0 0 0 2px #091412,inset 0 0 0 3px #e3be7538,0 8px 22px #0009;
+}
+#activities-panel .duty-merit-bar .activity-heading h3{
+  font:700 18px/1.2 KaiTi,STKaiti,serif;
+  letter-spacing:.06em;
+  color:#ffebb5;
+}
+#activities-panel .duty-merit-bar .activity-heading span{
+  font:700 13px/1.2 system-ui,"Microsoft YaHei",sans-serif;
+  color:#ffda85;
+}
+#activities-panel .duty-merit-progress{
+  height:10px;
+  margin:9px 0 12px;
+  border:1px solid #cfa85f66;
+  border-radius:999px;
+  background:#07110f;
+  box-shadow:inset 0 2px 5px #000b;
+}
+#activities-panel .duty-merit-progress::-webkit-progress-bar{background:#07110f}
+#activities-panel .duty-merit-progress::-webkit-progress-value{
+  background:linear-gradient(90deg,#2c8a6c,#cfa14a 65%,#ffe59c);
+  box-shadow:0 0 10px #f6cf7c88;
+}
+#activities-panel .duty-merit-progress::-moz-progress-bar{
+  background:linear-gradient(90deg,#2c8a6c,#cfa14a 65%,#ffe59c);
+}
+#activities-panel .duty-merit-chests{gap:8px}
+#activities-panel .duty-merit-chest{
+  position:relative;
+  display:grid;
+  justify-items:center;
+  gap:3px;
+  padding:8px 6px 9px;
+  border:1px solid #7ea69044;
+  border-radius:8px 14px;
+  background:linear-gradient(180deg,#132722e8,#0b1715f5);
+  box-shadow:inset 0 1px 0 #a9dec71f,0 4px 10px #0007;
+  transition:transform .15s ease,box-shadow .15s ease;
+}
+#activities-panel .duty-merit-chest .duty-chest-art{
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:46px;
+  height:42px;
+  border-radius:50%;
+  background:radial-gradient(circle,#264d4288,transparent 72%);
+}
+#activities-panel .duty-merit-chest .duty-chest-art img{
+  width:40px;
+  height:40px;
+  object-fit:contain;
+  filter:drop-shadow(0 3px 5px #000a);
+}
+#activities-panel .duty-merit-chest[data-state=locked] .duty-chest-art img{
+  filter:saturate(.45) brightness(.72) drop-shadow(0 2px 4px #000a);
+}
+#activities-panel .duty-merit-chest[data-state=ready]{
+  border-color:#f5d07f;
+  background:linear-gradient(180deg,#4d3616ee,#24190cf5);
+  box-shadow:inset 0 1px 0 #ffebb066,0 0 16px #f2c46555,0 4px 12px #0008;
+}
+#activities-panel .duty-merit-chest[data-state=ready] .duty-chest-art{
+  background:radial-gradient(circle,#ffda7e77 0%,#d28d2c33 55%,transparent 75%);
+}
+#activities-panel .duty-merit-chest[data-state=ready] .duty-chest-art img{
+  animation:duty-chest-pulse 1.8s ease-in-out infinite alternate;
+}
+@keyframes duty-chest-pulse{
+  from{transform:translateY(0) scale(1);filter:drop-shadow(0 2px 6px #ffcf6688)}
+  to{transform:translateY(-2px) scale(1.06);filter:drop-shadow(0 4px 12px #ffe28acc)}
+}
+#activities-panel .duty-merit-chest strong{
+  font:700 13px/1.15 KaiTi,STKaiti,serif;
+  color:#f5e6c3;
+}
+#activities-panel .duty-merit-chest b{
+  padding:1px 8px;
+  border-radius:999px;
+  font-size:10.5px;
+  background:#ffffff14;
+  color:#b6c9be;
+}
+#activities-panel .duty-merit-chest[data-state=ready] b{
+  background:linear-gradient(180deg,#c9542d,#8d2d17);
+  border:1px solid #ffd588aa;
+  color:#fff3cf;
+}
+#activities-panel .duty-merit-chest[data-state=claimed] b{
+  background:#1f4a3b;
+  color:#9de8c4;
+}
+#activities-panel .duty-merit-chest small{
+  font-size:10px;
+  line-height:1.35;
+  color:#a8bfb3;
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+
+/* Illustrated Duty Quest Plaques */
+#activities-panel .duty-board .activity-detail.duty-illustrated{
+  padding:0;
+  overflow:hidden;
+  border:1px solid #d2ad66aa;
+  border-radius:8px 18px;
+  background:linear-gradient(180deg,#112320,#0b1614 68%,#081110);
+  box-shadow:inset 0 0 0 2px #081210,inset 0 0 0 3px #e1bb7333,0 10px 24px #000a;
+}
+#activities-panel .duty-card-hero{
+  position:relative;
+  min-height:74px;
+  display:flex;
+  align-items:flex-end;
+  padding:10px 13px;
+  overflow:hidden;
+  border-bottom:1px solid #d4af6855;
+}
+#activities-panel .duty-card-art{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:50% 42%;
+  filter:brightness(.76) saturate(1.08);
+  pointer-events:none;
+}
+#activities-panel .duty-card-hero::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(90deg,#081513e8 0%,#0b1d19aa 58%,#081412cc 100%),linear-gradient(180deg,transparent 25%,#0b1815ee 100%);
+  pointer-events:none;
+}
+#activities-panel .duty-card-hero .activity-row-top{
+  position:relative;
+  z-index:1;
+  width:100%;
+  align-items:center;
+  gap:8px;
+}
+#activities-panel .duty-card-hero h3{
+  font:700 20px/1.15 KaiTi,STKaiti,serif;
+  letter-spacing:.05em;
+  color:#ffebb5;
+  text-shadow:0 2px 8px #020807,0 0 12px #000c;
+}
+#activities-panel .duty-board .duty-illustrated .activity-stamp{
+  padding:3px 9px;
+  border:1px solid #f0c97e;
+  border-radius:4px 10px;
+  background:linear-gradient(180deg,#9b3923ee,#641f13f2);
+  color:#fff2cc;
+  font:700 11px/1.2 system-ui,"Microsoft YaHei",sans-serif;
+  box-shadow:inset 0 1px 0 #ffdf9a55,0 2px 8px #0008;
+}
+#activities-panel .duty-board .duty-illustrated .activity-copy{
+  padding:11px 13px 13px;
+}
+#activities-panel .duty-board .duty-illustrated .activity-copy>p{
+  margin:4px 0 8px;
+  color:#cfe0d5;
+  font-size:12.5px;
+  line-height:1.48;
+}
+#activities-panel .duty-board .duty-illustrated .duty-bonus{
+  padding:6px 10px;
+  border-left:2px solid #f0c97e;
+  border-radius:0 8px 8px 0;
+  background:linear-gradient(90deg,#2c241499,transparent);
+  color:#ffdf94;
+  font-size:11.5px;
+}
+#activities-panel .duty-board .duty-illustrated .duty-record{
+  color:#9ec2b0;
+  font-size:11.5px;
+  margin:4px 0 6px;
+}
+
+/* Sculpted Jade-Gold Sub-tabs */
+#activities-panel .duty-board .duty-selector{
+  padding:3px;
+  border:1px solid #7ea69044;
+  border-radius:8px 14px;
+  background:#081210;
+  margin:2px 0 8px;
+}
+#activities-panel .duty-board .duty-selector button{
+  min-height:34px;
+  border:1px solid transparent;
+  border-radius:6px 11px;
+  background:transparent;
+  color:#a8bfb3;
+  font:700 13px/1.2 KaiTi,STKaiti,serif;
+  letter-spacing:.04em;
+}
+#activities-panel .duty-board .duty-selector button[aria-pressed=true]{
+  border-color:#e8c276;
+  background:linear-gradient(180deg,#2d6652,#16382d 70%,#102a22);
+  color:#fff1c4;
+  box-shadow:inset 0 1px 0 #9df0d155,0 2px 8px #0008;
+}
+
+/* RPG Square Item Slots */
+#activities-panel .duty-board .tower-loot{
+  margin:8px 0;
+}
+#activities-panel .duty-board .tower-loot h4{
+  margin:0 0 6px;
+  font:700 12px/1.2 system-ui,"Microsoft YaHei",sans-serif;
+  color:#d9c293;
+  letter-spacing:.04em;
+}
+#activities-panel .duty-board .tower-loot-list{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  justify-content:flex-start;
+  padding:0;
+  margin:0;
+}
+#activities-panel .duty-board .tower-loot-list li{
+  flex:0 0 auto;
+  list-style:none;
+}
+#activities-panel .duty-board .tower-loot-item{
+  position:relative;
+  display:grid;
+  grid-template-columns:1fr;
+  justify-items:center;
+  align-content:start;
+  gap:4px;
+  width:68px;
+  min-width:68px;
+  padding:7px 4px 6px;
+  border:1px solid #c9a35c88;
+  border-radius:8px 12px;
+  background:radial-gradient(circle at 50% 34%,#1e3f36,#0d1b18 72%);
+  box-shadow:inset 0 1px 0 #ffe6a833,0 3px 8px #0008;
+}
+#activities-panel .duty-board .tower-loot-item .mat-icon,
+#activities-panel .duty-board .tower-loot-item img{
+  width:34px;
+  height:34px;
+  filter:drop-shadow(0 2px 4px #000a);
+}
+#activities-panel .duty-board .tower-loot-item .tower-loot-count{
+  position:absolute;
+  top:28px;
+  right:4px;
+  padding:1px 5px;
+  border-radius:999px;
+  background:#071210dd;
+  border:1px solid #e0ba7288;
+  color:#ffe59e;
+  font:700 10px/1.15 system-ui,sans-serif;
+}
+#activities-panel .duty-board .tower-loot-item .tower-loot-name{
+  font-size:10.5px;
+  line-height:1.15;
+  color:#e4e9d8;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:60px;
+}
+
+/* Cloud Gate Tier Crest Track */
+#activities-panel .duty-board .gate-tier-track{
+  gap:5px;
+  margin:6px 0;
+}
+#activities-panel .duty-board .gate-tier-track li{
+  padding:5px 4px;
+  border-radius:6px 10px;
+  border:1px solid #6c8f7d38;
+  background:#0a1614;
+  color:#8da69a;
+  font-weight:700;
+}
+#activities-panel .duty-board .gate-tier-track [data-state=claimed]{
+  border-color:#6bc09799;
+  background:linear-gradient(180deg,#1d493a,#123026);
+  color:#a8f0cb;
+}
+#activities-panel .duty-board .gate-tier-track [data-state=next]{
+  border-color:#f4cd7c;
+  background:linear-gradient(180deg,#6e4719,#3d260c);
+  color:#ffebb5;
+  box-shadow:0 0 10px #f0c26444;
+}
+
+/* Ornamental Xianxia Game CTA Button */
+#activities-panel .duty-board .activity-action{
+  display:block;
+  width:min(100%,260px);
+  min-height:42px;
+  margin:10px auto 2px;
+  padding:8px 18px;
+  border:1px solid #ffe49d;
+  border-radius:8px 18px;
+  background:linear-gradient(180deg,#f6da91 0%,#d79e43 52%,#a86c1c 100%);
+  color:#251102;
+  font:700 16px/1.2 KaiTi,STKaiti,serif;
+  letter-spacing:.08em;
+  text-shadow:0 1px 0 #fff1c288;
+  box-shadow:inset 0 1px 0 #fff7d6aa,inset 0 -2px 0 #7b4a0d88,0 5px 16px #000a,0 0 14px #e4ae4e33;
+}
+#activities-panel .duty-board .activity-action:active:not(:disabled){
+  transform:translateY(1px);
+}
+#activities-panel .duty-board .activity-action:disabled{
+  background:linear-gradient(180deg,#30423c,#1b2824);
+  border-color:#6c867c66;
+  color:#9ab0a6;
+  text-shadow:none;
+  box-shadow:none;
+}

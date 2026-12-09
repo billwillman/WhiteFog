@@ -108,7 +108,10 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle,o
       pill.type='button';pill.disabled=busy||!ready;
       pill.dataset.merit=chest.threshold;pill.dataset.state=claimed?'claimed':ready?'ready':'locked';
       pill.title=chest.name;
-      pill.append(element('strong','',chest.threshold+' 功绩匣'),
+      const iconWrap=element('span','duty-chest-art'),icon=element('img');
+      icon.src='ui-art/idle-chest.png';icon.alt='';icon.draggable=false;
+      iconWrap.append(icon);
+      pill.append(iconWrap,element('strong','',chest.threshold+' 功绩匣'),
         element('b','',claimed?'✓ 已领':ready?'可开启':'待达成'),
         element('small','',trainingRules.dutyRewardText(chest.reward,chest.coins)));
       pill.onclick=()=>dutyAction('claimMeritChest',{threshold:chest.threshold},'[data-merit="'+chest.threshold+'"]');
@@ -131,12 +134,24 @@ function makeActivityPanel(access,getEntries,onState,art,leisureGates,openIdle,o
     }
     return row;
   }
+  const dutyArtMap={lampSupply:'scene-art/outer-court.jpg',gatePatrol:'scene-art/roam-swordyard.jpg'};
+  function dutyBanner(key,top){
+    const hero=element('div','duty-card-hero'),bg=element('img','duty-card-art');
+    bg.src=dutyArtMap[key]??'scene-art/ancient-road.jpg';bg.alt='';bg.draggable=false;
+    hero.append(bg,top);
+    return hero;
+  }
   function dutyCard(entry){
-    if(entry.state==='locked'||!['lampSupply','gatePatrol'].includes(entry.key))return card(entry,busy);
-    const row=element('section','activity-detail duty-custom');
+    if(entry.state==='locked'||!['lampSupply','gatePatrol'].includes(entry.key)){
+      const row=card(entry,busy);
+      const top=row.querySelector('.activity-row-top');
+      if(top){row.classList.add('duty-illustrated');row.prepend(dutyBanner(entry.key,top));}
+      return row;
+    }
+    const row=element('section','activity-detail duty-custom duty-illustrated');
     row.dataset.activity=entry.key;row.dataset.state=entry.state;
     const copy=element('div','activity-copy'),top=element('div','activity-row-top');
-    copy.append(top);row.append(copy);
+    row.append(dutyBanner(entry.key,top),copy);
     let label;
     if(entry.key==='lampSupply'){
       const {lampPosts,lampQuota,lampLevel,lampRemaining,lampReward}=trainingRules;
