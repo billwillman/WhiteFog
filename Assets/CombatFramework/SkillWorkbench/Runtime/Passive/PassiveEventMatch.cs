@@ -64,8 +64,7 @@ namespace SoftKitty
                         (entry.buffTiming != PassiveBuffChangeTiming.Removed || ((entry.buffRemoveReasons & PassiveBuffRemoveReasonFlags.All) & c.BuffRemoveReason) != 0);
                 case PassiveTriggerEvent.OnUnitTagChanged:
                     return (subject & entry.tagScope) != 0 && entry.onTagRemoved == c.BoolFlag &&
-                        (string.IsNullOrEmpty(entry.unitTagGuid) || entry.unitTagGuid == c.TagStorageKey ||
-                        GameplayTagData.Shared?.Find(entry.unitTagGuid)?.StorageKey == c.TagStorageKey);
+                        MatchesUnitTagChange(entry.unitTagGuid, c.TagStorageKey, entry.unitTagExactMatchOnly, GameplayTagData.Shared);
                 case PassiveTriggerEvent.OnCustomEvent:
                     target = c.CounterpartRuntimeId;
                     return !string.IsNullOrEmpty(entry.customEventUid) && entry.customEventUid == c.CustomEventUid &&
@@ -81,6 +80,24 @@ namespace SoftKitty
                         PassiveActorScopeFlags.Self : PassiveActorScopeFlags.Ally));
                 default: return false;
             }
+        }
+
+        internal static bool MatchesUnitTagChange(
+            string watchedGuidOrKey,
+            string changedStorageKey,
+            bool exactMatchOnly,
+            GameplayTagData library)
+        {
+            if (string.IsNullOrEmpty(watchedGuidOrKey)) return true;
+            if (string.IsNullOrEmpty(changedStorageKey)) return false;
+            if (watchedGuidOrKey == changedStorageKey) return true;
+
+            var wanted = library ? (library.Find(watchedGuidOrKey) ?? library.FromStorage(watchedGuidOrKey)) : null;
+            if (wanted != null && wanted.StorageKey == changedStorageKey) return true;
+            if (exactMatchOnly || wanted == null || !library) return false;
+
+            var changed = library.FromStorage(changedStorageKey) ?? library.Find(changedStorageKey);
+            return changed != null && GameplayTagData.IsAtOrBelow(changed.Name, wanted.Name);
         }
     }
 }

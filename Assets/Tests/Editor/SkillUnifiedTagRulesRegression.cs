@@ -133,6 +133,12 @@ namespace SoftKitty.Tests
                 Check(!string.IsNullOrWhiteSpace(SkillTagRulesGui.ActiveTagsHelp), "ActiveTags ? 说明非空");
                 Check(!string.IsNullOrWhiteSpace(SkillTagRulesGui.EquippedActiveTagsHelp), "EquippedActiveTags ? 说明非空");
                 Check(!string.IsNullOrWhiteSpace(SkillTagRulesGui.ActiveCastDurationHelp), "ActiveCastDuration ? 说明非空");
+                Check(!string.IsNullOrWhiteSpace(GameplayTagEditor.PickerHelp), "UnitTagPicker 树形选择 ? 说明非空");
+                Check(!string.IsNullOrWhiteSpace(GameplayTagEditor.TagFieldHelp), "通用 Tag 字段 ? 说明非空");
+                Check(!string.IsNullOrWhiteSpace(GameplayTagEditor.NativeFilterHelp), "MCC 原生标签过滤 ? 说明非空");
+                Check(!string.IsNullOrWhiteSpace(GameplayTagEditor.QueryTagHelp) &&
+                      !string.IsNullOrWhiteSpace(GameplayTagEditor.QueryExcludeHelp) &&
+                      !string.IsNullOrWhiteSpace(GameplayTagEditor.QueryIncludeChildrenHelp), "UnitTagQuery 三行 ? 说明全部非空");
 
                 // 2. Baseline Entity.Tags Protection + Hierarchical RequiredTags / BlockedByTags
                 var bossUnit = new Entity
@@ -306,6 +312,67 @@ namespace SoftKitty.Tests
                     Check(sampleReaction != null && sampleReaction.tagRules != null,
                         "既有受击图资产加载并兼容默认 tagRules");
                 }
+
+                // 7. Tree UnitTagPicker Hierarchy (Expand / Fold / Search / Both Parent & Leaf Selectable)
+                var tagStateRoot = tempLibrary.Definitions.FirstOrDefault(t => t.Name == "State");
+                var tagStateControl = tempLibrary.Definitions.FirstOrDefault(t => t.Name == "State.Control");
+                Check(tagStateRoot != null && tagStateControl != null, "AddPath 自动补齐父节点 State 与中间节点 State.Control");
+                tagStateControl.Description = "控制状态";
+                tagStateStun.Description = "眩晕";
+
+                var foldedSet = new HashSet<string>(StringComparer.Ordinal);
+                var expandedRows = UnitTagPicker.BuildVisibleTreeRows(tempLibrary, "", foldedSet);
+                var rowState = expandedRows.FirstOrDefault(r => r.Tag.Guid == tagStateRoot.Guid);
+                var rowControl = expandedRows.FirstOrDefault(r => r.Tag.Guid == tagStateControl.Guid);
+                var rowStun = expandedRows.FirstOrDefault(r => r.Tag.Guid == tagStateStun.Guid);
+                Check(rowState.Tag != null && rowState.Depth == 0 && rowState.HasChildren && rowState.IsExpanded,
+                    "树形选择器根节点 State 深度为 0、有子节点且可直接取 Guid 选中");
+                Check(rowControl.Tag != null && rowControl.Depth == 1 && rowControl.HasChildren && rowControl.IsExpanded,
+                    "树形选择器中间父节点 State.Control 深度为 1、有子节点且可直接取 Guid 选中");
+                Check(rowStun.Tag != null && rowStun.Depth == 2 && !rowStun.HasChildren,
+                    "树形选择器叶子节点 State.Control.Stun 深度为 2 且可直接取 Guid 选中");
+
+                foldedSet.Add("State.Control");
+                var foldedRows = UnitTagPicker.BuildVisibleTreeRows(tempLibrary, "", foldedSet);
+                Check(foldedRows.Any(r => r.Tag.Guid == tagStateControl.Guid && !r.IsExpanded) &&
+                      !foldedRows.Any(r => r.Tag.Guid == tagStateStun.Guid),
+                    "折叠父节点 State.Control 后隐藏子级 Stun，但父节点 State.Control 本身仍可见可选");
+
+                var searchRows = UnitTagPicker.BuildVisibleTreeRows(tempLibrary, "眩晕", foldedSet);
+                Check(searchRows.Any(r => r.Tag.Guid == tagStateRoot.Guid) &&
+                      searchRows.Any(r => r.Tag.Guid == tagStateControl.Guid) &&
+                      searchRows.Any(r => r.Tag.Guid == tagStateStun.Guid) &&
+                      !searchRows.Any(r => r.Tag.Guid == tagWeaponSword.Guid),
+                    "搜索子标签中文说明时自动展开整条父子路径，父节点与命中子节点均可见可选");
+
+                // 8. OnUnitTagChanged Parent-Child vs Exact Match & Legacy Deserialization Compatibility
+                var legacyDeserializedEntry = JsonUtility.FromJson<PassiveTriggerEntrySettings>(
+                    "{\"unitTagGuid\":\"" + tagStateControl.Guid + "\"}");
+                Check(legacyDeserializedEntry != null && !legacyDeserializedEntry.unitTagExactMatchOnly,
+                    "旧被动资产反序列化缺省 unitTagExactMatchOnly 默认开启父子匹配（false）");
+
+                Check(PassiveEventMatch.MatchesUnitTagChange(tagStateControl.Guid, tagStateStun.StorageKey, false, tempLibrary),
+                    "OnUnitTagChanged 默认父子模式：监听父标签 State.Control 可命中子标签 State.Control.Stun");
+                Check(PassiveEventMatch.MatchesUnitTagChange(tagStateControl.Guid, tagStateControl.StorageKey, false, tempLibrary),
+                    "OnUnitTagChanged 默认父子模式：监听父标签 State.Control 可命中父标签自身");
+                Check(!PassiveEventMatch.MatchesUnitTagChange(tagStateControl.Guid, tagWeaponSword.StorageKey, false, tempLibrary),
+                    "OnUnitTagChanged 默认父子模式：无关标签不误触发");
+                Check(!PassiveEventMatch.MatchesUnitTagChange(tagStateControl.Guid, tagStateStun.StorageKey, true, tempLibrary),
+                    "OnUnitTagChanged 仅精确匹配模式：监听父标签 State.Control 不响应子标签 State.Control.Stun");
+                Check(PassiveEventMatch.MatchesUnitTagChange(tagStateControl.Guid, tagStateControl.StorageKey, true, tempLibrary),
+                    "OnUnitTagChanged 仅精确匹配模式：直接增删父标签 State.Control 本身正常命中");
+                Check(PassiveEventMatch.MatchesUnitTagChange("", tagWeaponHeavySword.StorageKey, true, tempLibrary),
+                    "OnUnitTagChanged 任意标签（空）匹配任意标签变化");
+
+                // 9. Newly added CheckUnitTag condition node defaults to includeChildren (IntValues[1] == 1)
+                var checkTreeGraph = ScriptableObject.CreateInstance<OriginalSkillGraph>();
+                createdObjects.Add(checkTreeGraph);
+                checkTreeGraph.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                var checkTreeTrigger = new Trigger(checkTreeGraph.RootSet);
+                checkTreeGraph.RootSet.Triggers.Add(checkTreeTrigger);
+                var checkTagHandler = SkillWorkbench.AddHandler(checkTreeGraph.RootSet, checkTreeTrigger, "CheckUnitTag");
+                Check(checkTagHandler != null && checkTagHandler.IntValues.Count > 1 && checkTagHandler.IntValues[1] == 1,
+                    "新建 CheckUnitTag 条件节点默认开启『包含子标签』父子匹配");
 
                 return assertions;
             }
@@ -529,6 +596,57 @@ namespace SoftKitty.Tests
                 PassiveSkillRunner.Unequip(hero.mData.RuntimeId, pSlot);
                 Check(!hero.mData.hasMatchingTag(tagSword.StorageKey) && !hero.mData.hasMatchingTag(tagAura.StorageKey),
                     "卸载被动后常驻标签全部回收");
+
+                // Verify PassiveSkillRunner OnUnitTagChanged parent-child vs exact-match end-to-end in PlayMode
+                var tagControlParent = tempLibrary.Definitions.First(t => t.Name == "State.Control");
+                var tagTriggeredParentMark = tempLibrary.AddPath("State.Mark.ParentTriggered");
+                var tagTriggeredExactMark = tempLibrary.AddPath("State.Mark.ExactTriggered");
+
+                PassiveSkillGraph BuildTagWatchPassive(string name, string watchGuid, bool exactOnly, GameplayTagInfo grantMark)
+                {
+                    var pg = ScriptableObject.CreateInstance<PassiveSkillGraph>();
+                    transients.Add(pg);
+                    pg.name = name;
+                    pg.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                    pg.entry.eventType = PassiveTriggerEvent.OnUnitTagChanged;
+                    pg.entry.tagScope = PassiveActorScopeFlags.Self;
+                    pg.entry.unitTagGuid = watchGuid;
+                    pg.entry.unitTagExactMatchOnly = exactOnly;
+                    pg.entry.onTagRemoved = false;
+                    var setAct = SkillWorkbench.AddConfiguredAction(pg.RootSet, "SetUnitTag", 0, 0f);
+                    SkillWorkbench.BindEntityRole(pg.RootSet, setAct, 1, EntityType.Dealer);
+                    setAct.StringValues = new List<string> { grantMark.Guid };
+                    setAct.IntValues = new List<int> { 0 };
+                    pg.InvalidateCompiledGraph();
+                    return pg;
+                }
+
+                var watchParentIncl = BuildTagWatchPassive("WatchParentIncl", tagControlParent.Guid, false, tagTriggeredParentMark);
+                var watchParentExact = BuildTagWatchPassive("WatchParentExact", tagControlParent.Guid, true, tagTriggeredExactMark);
+                ulong slotIncl = PassiveSkillRunner.Equip(hero.mData.RuntimeId, watchParentIncl, 1);
+                ulong slotExact = PassiveSkillRunner.Equip(hero.mData.RuntimeId, watchParentExact, 1);
+                Check(slotIncl != 0 && slotExact != 0, "装备父标签监听被动（包含子标签 vs 仅精确匹配）");
+
+                // Gaining child tag State.Control.Stun must trigger parent listener (includeChildren), NOT exact listener
+                UnitGameplayTags.Set(hero.mData, tagStun.Guid, false);
+                Check(hero.mData.hasMatchingTag(tagTriggeredParentMark.StorageKey) &&
+                      !hero.mData.hasMatchingTag(tagTriggeredExactMark.StorageKey),
+                    "角色获得子标签 State.Control.Stun 时，父标签监听（包含子标签）触发、仅精确匹配不触发");
+                UnitGameplayTags.Set(hero.mData, tagStun.Guid, true);
+                UnitGameplayTags.Set(hero.mData, tagTriggeredParentMark.Guid, true);
+
+                // Gaining parent tag State.Control directly must trigger BOTH listeners
+                UnitGameplayTags.Set(hero.mData, tagControlParent.Guid, false);
+                Check(hero.mData.hasMatchingTag(tagTriggeredParentMark.StorageKey) &&
+                      hero.mData.hasMatchingTag(tagTriggeredExactMark.StorageKey),
+                    "角色直接获得父标签 State.Control 本身时，父子匹配与精确匹配均触发");
+                UnitGameplayTags.Set(hero.mData, tagControlParent.Guid, true);
+                UnitGameplayTags.Set(hero.mData, tagTriggeredParentMark.Guid, true);
+                UnitGameplayTags.Set(hero.mData, tagTriggeredExactMark.Guid, true);
+
+                PassiveSkillRunner.Unequip(hero.mData.RuntimeId, slotIncl);
+                PassiveSkillRunner.Unequip(hero.mData.RuntimeId, slotExact);
+
                 if (initialSlot0 != null)
                     Check(hero.mData.Tags.Count > 0 && hero.mData.Tags[0] == initialSlot0, "全链路结束后 0 号阵营槽完好");
 

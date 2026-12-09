@@ -55,6 +55,41 @@ namespace SoftKitty
                 SelectTag(tag);
         }
 
+        private const string RoleInitialTagsHelp =
+            "【初始单位标签（角色出生自带的 Entity.Tags）】\n\n" +
+            "• 这句话干嘛用：给角色配好一进战斗就天生挂在身上的身份/属性标签（例如阵营、种族、精英/Boss 身份等）。\n\n" +
+            "• 父子标签怎么配合生效：\n" +
+            "  • 一般在角色身上挂【具体子标签】（比如 Unit.Boss.WoodenLeader 或 Faction.Hostile）；\n" +
+            "  • 当技能、Buff、受击或选目标条件检查它的【上层父标签】（比如检查是否是 Unit.Boss 或 Faction）且开启「包含子标签」时，这个角色会自动命中！\n" +
+            "  • 当然你也可以直接给角色挂父标签本身。\n\n" +
+            "• 安全保护：\n" +
+            "  槽位 1 固定放阵营（友方/敌方）；战斗中技能或 Buff 临时赋予的 ActiveTags 到期回收时，绝不会误删这里配好的天生标签。";
+
+        private const string TagLibraryTreeHelp =
+            "【共享标签库与父子层级规则】\n\n" +
+            "• 全工程共用这一份标签库（主动技能、被动、Buff、受击、选目标、投射物、角色属性都从这里选）。\n\n" +
+            "• 怎么建父子关系：\n" +
+            "  用英文点号「.」分隔层级即可，例如填 Attack.Melee.Heavy，系统会自动帮你把上层父节点 Attack 和 Attack.Melee 一并建好，树状折叠展示。\n\n" +
+            "• 选择时父节点和叶子节点都能选：\n" +
+            "  在任何选 Tag 的弹窗里，既可以直接选父标签（如 Attack，代表这一整类），也可以展开选具体的子标签（如 Attack.Melee）。";
+
+        private const string TagFullPathHelp =
+            "【完整路径（用英文点号 . 分隔父子层级）】\n\n" +
+            "• 写法规则：每段只能用字母、数字、下划线 _ 或连字符 -，父子之间用英文点号「.」连起来。\n" +
+            "  例子：State.Control.Stun（状态 → 控制 → 眩晕）、Attack.Ranged（攻击 → 远程）。\n\n" +
+            "• 改名搬家不丢引用：\n" +
+            "  每个标签底层都有独立的唯一 ID（GUID）。以后你在这里修改父标签前缀，它和底下所有子标签会自动一起改名搬家，所有技能里已经选好的标签引用都会自动跟着更新，绝不会断掉。";
+
+        private const string TagDescriptionHelp =
+            "【中文说明】\n\n" +
+            "• 给策划自己看的中文备注（例如给 Faction.Hostile 写“敌方阵营”，给 State.Control.Stun 写“眩晕控制”）。\n" +
+            "• 填好后，在工作台所有选 Tag 的下拉框和树形弹窗里都会直接显示「标签名 · 中文说明」，也支持直接用中文关键字搜索。";
+
+        private const string TagMccKeyHelp =
+            "【已有 MCC 标签（仅兼容老数据选填，新建自定义标签请留空）】\n\n" +
+            "• 这句话干嘛用：只有当你需要把 MCC 原生老配置里写死的字符串（如 friendly、hostile、character）映射进父子标签树时才填它。\n" +
+            "• 平时新建业务标签（如 Attack.Melee、State.Burn 等）这里直接【留空】即可，系统会自动用唯一 GUID 存储。";
+
         private static void DrawRoleTags(EntityManagerObject db, Entity entity)
         {
             var library = GameplayTagData.Shared;
@@ -65,7 +100,11 @@ namespace SoftKitty
                 EditorGUILayout.HelpBox("在「标签」页创建共享标签库后可编辑单位标签。", MessageType.Info);
                 return;
             }
-            EditorGUILayout.LabelField("初始单位标签", EditorStyles.boldLabel);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField("初始单位标签", EditorStyles.boldLabel);
+                SkillFieldHelp.Button("初始单位标签", RoleInitialTagsHelp);
+            }
             for (int i = 0; i < entity.Tags.Count; i++)
             {
                 string key = entity.Tags[i];
@@ -85,7 +124,7 @@ namespace SoftKitty
                     }
                 }
             }
-            string add = GameplayTagEditor.Field(EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(), new GUIContent("添加单位标签")), null);
+            string add = GameplayTagEditor.Field("添加单位标签", null, RoleInitialTagsHelp);
             if (library.Find(add) is GameplayTagInfo newTag && !entity.Tags.Contains(newTag.StorageKey))
                 EditRoleData(db, "添加单位标签", () => UnitGameplayTags.Set(entity, add, false));
         }
@@ -128,6 +167,7 @@ namespace SoftKitty
             {
                 EditorGUILayout.LabelField("共享标签库", AssetDatabase.GetAssetPath(library));
                 if (GUILayout.Button("定位 Asset", GUILayout.Width(80))) EditorGUIUtility.PingObject(library);
+                SkillFieldHelp.Button("共享标签库与父子层级规则", TagLibraryTreeHelp);
             }
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -162,10 +202,10 @@ namespace SoftKitty
                 {
                     var current = library.Find(selectedTag);
                     EditorGUILayout.LabelField(current == null ? "新建 Tag" : "标签定义", EditorStyles.boldLabel);
-                    tagPath = EditorGUILayout.TextField(new GUIContent("完整路径", "用点分隔父子层级。修改前缀会连同子树一起移动，原有引用保留。"), tagPath);
-                    tagDescription = EditorGUILayout.TextField("中文说明", tagDescription);
+                    tagPath = SkillFieldHelp.TextField("完整路径", tagPath, TagFullPathHelp);
+                    tagDescription = SkillFieldHelp.TextField("中文说明", tagDescription, TagDescriptionHelp);
                     if (current == null)
-                        tagMccKey = EditorGUILayout.TextField(new GUIContent("已有 MCC 标签（选填）", "要让已有单位的字符串参与这条标签的父子匹配，可填写原标签，例如 elite。新标签留空。"), tagMccKey);
+                        tagMccKey = SkillFieldHelp.TextField("已有 MCC 标签（选填）", tagMccKey, TagMccKeyHelp);
                     if (current != null) EditorGUILayout.SelectableLabel("ID  " + current.Guid, EditorStyles.miniLabel, GUILayout.Height(18));
                     string path = tagPath.Trim();
                     string issue = !GameplayTagData.ValidPath(path) ? "请填写完整路径，每段使用文字、数字、下划线或连字符，以点分隔。"

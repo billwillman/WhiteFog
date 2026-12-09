@@ -58,6 +58,7 @@ namespace SoftKitty
                 m_data.ClassName = x.newValue;
                 DeleteAllCustomPort(m_data, mainDataObject is PassiveSkillGraph ? 0 : 1);
                 m_data.ResetInputPortSetting();
+                SkillWorkbench.ApplyNewHandlerDefaults(m_data);
                 if (mainDataObject is PassiveSkillGraph passive)
                 {
                     SkillWorkbench.InitializePassiveInputs(passive, m_data);

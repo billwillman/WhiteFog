@@ -826,11 +826,31 @@ namespace SoftKitty
             }
         }
 
+        private const string ProjectileHitTagModeHelp =
+            "【碰撞时检查标签（决定投射物飞过去能撞中谁）】\n\n" +
+            "• 这句话干嘛用：发射前的「瞄准目标」只决定飞向谁；而这里决定飞行途中命中盒【实际擦碰到某个角色时】，算不算有效命中。\n\n" +
+            "• 四种模式怎么选：\n" +
+            "  • 沿用可命中对象与原配置：保持旧投射物默认行为（通常只打瞄准目标或指定敌方）；\n" +
+            "  • 匹配任一条件（OR）：碰到的角色只要满足下面任意一条标签条件就算打中；\n" +
+            "  • 匹配全部条件（AND）：碰到的角色必须同时满足下面每一条标签条件才算打中；\n" +
+            "  • 标签不限：只看下方「受击者相对施法者」的阵营关系，不再额外卡标签。";
+
+        private const string ProjectileHitRelationHelp =
+            "【受击者相对施法者】\n\n" +
+            "• 敌方：只撞对面阵营的敌人（最常用，防止飞剑把自家队友挡了）；\n" +
+            "• 友方：只撞同阵营友军（适合发射治疗弹、增益球）；\n" +
+            "• 阵营不限：敌我双方只要满足下方标签都能撞中。";
+
+        private const string ProjectileAimConditionTypeHelp =
+            "【发射选目标筛选条件】\n\n" +
+            "• 每一条都是必须同时满足（AND）的门槛，目标全部通过才会被选为本次发射对象；\n" +
+            "• 选「候选 Unit 标签判断」时，可按树形父子标签筛选目标（例如只瞄准挂了标记子标签或 Boss 标签的敌人）。";
+
         private static void DrawProjectileHitTags(SkillProjectile shot)
         {
             var mode = (SkillProjectile.TagMatch)SkillFieldHelp.Popup("碰撞时检查标签", (int)shot.hitTagMode,
                 new[] { "沿用可命中对象与原配置", "匹配任一条件", "匹配全部条件", "标签不限" },
-                "从共享标签库选择。每次接触检查实际碰到的角色；发射选目标只决定瞄准谁。");
+                ProjectileHitTagModeHelp);
             if (mode != shot.hitTagMode)
             {
                 if (shot.hitTagMode == SkillProjectile.TagMatch.Legacy && shot.hitTagConditions.Count == 0)
@@ -850,8 +870,8 @@ namespace SoftKitty
                 }
                 return;
             }
-            shot.hitRelation = (SkillProjectile.Relation)EditorGUILayout.Popup("受击者相对施法者", (int)shot.hitRelation,
-                new[] { "阵营不限", "敌方", "友方" });
+            shot.hitRelation = (SkillProjectile.Relation)SkillFieldHelp.Popup("受击者相对施法者", (int)shot.hitRelation,
+                new[] { "阵营不限", "敌方", "友方" }, ProjectileHitRelationHelp);
             if (mode == SkillProjectile.TagMatch.Unrestricted) return;
             for (int i = 0; i < shot.hitTagConditions.Count; i++)
             {
@@ -860,18 +880,18 @@ namespace SoftKitty
                 {
                     if (!string.IsNullOrEmpty(row.legacyKey))
                         EditorGUILayout.LabelField("原 MCC 标签（精确匹配）", row.legacyKey);
-                    var next = GameplayTagEditor.Field(row.guid);
+                    var next = GameplayTagEditor.Field("候选 Unit 的 Tag", row.guid, GameplayTagEditor.QueryTagHelp);
                     if (next != row.guid) { row.guid = next; row.legacyKey = null; }
                     if (string.IsNullOrEmpty(row.legacyKey))
                     {
-                        row.exclude = EditorGUILayout.Popup("判断", row.exclude ? 1 : 0, new[] { "包含", "不包含" }) == 1;
-                        row.includeChildren = EditorGUILayout.Toggle("包含子标签", row.includeChildren);
+                        row.exclude = SkillFieldHelp.Popup("判断", row.exclude ? 1 : 0, new[] { "包含", "不包含" }, GameplayTagEditor.QueryExcludeHelp) == 1;
+                        row.includeChildren = SkillFieldHelp.Toggle("包含子标签", row.includeChildren, GameplayTagEditor.QueryIncludeChildrenHelp);
                     }
                     shot.hitTagConditions[i] = row;
                     if (GUILayout.Button("移除此条件")) { shot.hitTagConditions.RemoveAt(i--); GUI.changed = true; }
                 }
             }
-            if (GUILayout.Button("添加可命中标签")) { shot.hitTagConditions.Add(default); GUI.changed = true; }
+            if (GUILayout.Button("添加可命中标签")) { shot.hitTagConditions.Add(new UnitTagQuery { includeChildren = true }); GUI.changed = true; }
             if (shot.hitTagConditions.Count == 0) EditorGUILayout.HelpBox("尚无可命中的标签。添加条件，或选择「标签不限」。", MessageType.Info);
         }
 
@@ -902,13 +922,17 @@ namespace SoftKitty
                 }
                 else
                 {
-                    row.local = (Action.AimCondition.Local)EditorGUILayout.Popup("筛选条件", (int)row.local, new[] {
-                        "目标存活", "在指定半径内", "生命比例不超过", "本枚投射物尚未接触", "本次施法的投射物均未接触", "候选 Unit 标签判断" });
+                    var prevLocal = row.local;
+                    row.local = (Action.AimCondition.Local)SkillFieldHelp.Popup("筛选条件", (int)row.local, new[] {
+                        "目标存活", "在指定半径内", "生命比例不超过", "本枚投射物尚未接触", "本次施法的投射物均未接触", "候选 Unit 标签判断" },
+                        ProjectileAimConditionTypeHelp);
                     if (row.local == Action.AimCondition.Local.UnitTag)
                     {
-                        row.unitTag.guid = GameplayTagEditor.Field(row.unitTag.guid);
-                        row.unitTag.exclude = EditorGUILayout.Popup("判断", row.unitTag.exclude ? 1 : 0, new[] { "包含", "不包含" }) == 1;
-                        row.unitTag.includeChildren = EditorGUILayout.Toggle("包含子标签", row.unitTag.includeChildren);
+                        if (prevLocal != Action.AimCondition.Local.UnitTag && string.IsNullOrEmpty(row.unitTag.guid) && string.IsNullOrEmpty(row.unitTag.legacyKey))
+                            row.unitTag.includeChildren = true;
+                        row.unitTag.guid = GameplayTagEditor.Field("候选 Unit 的 Tag", row.unitTag.guid, GameplayTagEditor.QueryTagHelp);
+                        row.unitTag.exclude = SkillFieldHelp.Popup("判断", row.unitTag.exclude ? 1 : 0, new[] { "包含", "不包含" }, GameplayTagEditor.QueryExcludeHelp) == 1;
+                        row.unitTag.includeChildren = SkillFieldHelp.Toggle("包含子标签", row.unitTag.includeChildren, GameplayTagEditor.QueryIncludeChildrenHelp);
                     }
                     if (row.local == Action.AimCondition.Local.Radius) row.radius = Mathf.Max(0, EditorGUILayout.FloatField("半径（米）", row.radius));
                     if (row.local == Action.AimCondition.Local.HealthPercent) row.healthPercent = EditorGUILayout.Slider("生命比例上限（%）", row.healthPercent, 0, 100);
@@ -917,7 +941,8 @@ namespace SoftKitty
             }
             if (GUILayout.Button("添加 AND 条件"))
             {
-                change(() => (shot.aimConditions ??= new List<Action.AimCondition>()).Add(new Action.AimCondition { radius = 8, healthPercent = 50 }));
+                change(() => (shot.aimConditions ??= new List<Action.AimCondition>()).Add(
+                    new Action.AimCondition { radius = 8, healthPercent = 50, unitTag = new UnitTagQuery { includeChildren = true } }));
                 GUI.changed = true;
             }
         }

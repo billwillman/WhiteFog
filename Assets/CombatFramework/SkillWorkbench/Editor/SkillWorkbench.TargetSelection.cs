@@ -1194,8 +1194,15 @@ namespace SoftKitty
                                  .OrderBy(t => t.Name, StringComparer.Ordinal))
                     {
                         if (!CanAddTargetRule(type, isHitReaction, afterProjectileContact)) continue;
-                        var item = (T)Activator.CreateInstance(type);
-                        menu.AddItem(new GUIContent(item.Label), false, () => change(() => list.Add(item)));
+                        var ruleType = type;
+                        var sample = (T)Activator.CreateInstance(ruleType);
+                        menu.AddItem(new GUIContent(sample.Label), false, () => change(() =>
+                        {
+                            var created = (T)Activator.CreateInstance(ruleType);
+                            if (created is TargetUnitTag unitTagFilter)
+                                unitTagFilter.query.includeChildren = true;
+                            list.Add(created);
+                        }));
                     }
                 }
                 menu.ShowAsContext();

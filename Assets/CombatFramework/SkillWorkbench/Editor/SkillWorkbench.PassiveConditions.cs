@@ -136,10 +136,33 @@ namespace SoftKitty
                                 EditorStyles.wordWrappedMiniLabel);
                         break;
                     case PassiveTriggerEvent.OnUnitTagChanged:
-                        Scope("tagScope");
+                        P("tagScope").intValue = SkillFieldHelp.MaskField("监听对象", P("tagScope").intValue,
+                            new[] { "自己", "队友", "敌方" }, PassiveTagScopeHelp) & 7;
                         var tag = P("unitTagGuid");
-                        tag.stringValue = GameplayTagEditor.Field(EditorGUILayout.GetControlRect(), tag.stringValue, string.IsNullOrEmpty(tag.stringValue) ? "任意标签" : null);
-                        P("onTagRemoved").boolValue = EditorGUILayout.Popup("变化时机", P("onTagRemoved").boolValue ? 1 : 0, new[] { "获得标签", "失去标签" }) == 1;
+                        var exactOnly = P("unitTagExactMatchOnly");
+                        tag.stringValue = GameplayTagEditor.Field(
+                            "监听标签",
+                            tag.stringValue,
+                            PassiveWatchedTagHelp,
+                            string.IsNullOrEmpty(tag.stringValue) ? "任意标签" : null,
+                            "任意标签（不限具体 Tag）");
+                        if (!string.IsNullOrEmpty(tag.stringValue))
+                        {
+                            exactOnly.boolValue = SkillFieldHelp.Popup(
+                                "匹配范围",
+                                exactOnly.boolValue ? 1 : 0,
+                                new[] { "包含子标签（父子匹配）", "仅精确匹配此标签" },
+                                PassiveWatchedTagMatchHelp) == 1;
+                        }
+                        else if (exactOnly.boolValue)
+                        {
+                            EditorGUILayout.LabelField("已存匹配范围", "仅精确匹配此标签（选定具体监听标签后生效）", EditorStyles.wordWrappedMiniLabel);
+                        }
+                        P("onTagRemoved").boolValue = SkillFieldHelp.Popup(
+                            "变化时机",
+                            P("onTagRemoved").boolValue ? 1 : 0,
+                            new[] { "获得标签", "失去标签" },
+                            PassiveTagTimingHelp) == 1;
                         break;
                     case PassiveTriggerEvent.OnDeathOrKill:
                         Popup("deathScope", "阵亡视角", "自己击杀", "队友击杀", "敌方阵亡", "队友阵亡", "自身亡语");
@@ -389,12 +412,64 @@ namespace SoftKitty
             }
         }
 
+        private const string PassiveTagScopeHelp =
+            "【监听对象（谁身上的标签变了才触发）】\n\n" +
+            "• 可多选组合：自己（被动持有者本人）、队友（同阵营其他存活单位）、敌方（对面阵营单位）。\n" +
+            "• 例子：想做“每当任意敌方进入控制标签时自己追击一次”，只勾「敌方」即可。";
+
+        private const string PassiveWatchedTagHelp =
+            "【监听标签（OnUnitTagChanged）】\n\n" +
+            "• 这句话干嘛用：指定当目标角色身上获得或失去了哪类 Unit Tag 时触发这个被动。\n\n" +
+            "• 父节点和叶子节点都能选：\n" +
+            "  • 选【父标签】（如 State.Control）：默认配合下方「包含子标签」，角色身上挂上 State.Control.Stun、State.Control.Freeze 等任意控制子标签时都会触发！\n" +
+            "  • 选【子标签】（如 State.Control.Stun）：只在该细分标签变化时触发。\n" +
+            "  • 选顶部【任意标签】：不限具体 Tag，角色身上任何 Unit Tag 新增或移除都会触发。";
+
+        private const string PassiveWatchedTagMatchHelp =
+            "【监听标签匹配范围（父子匹配 vs 仅精确匹配）】\n\n" +
+            "• 包含子标签（默认推荐）：\n" +
+            "  监听父标签时，该父标签自身或它底下的【任意子孙标签】发生增删都会触发此被动。\n" +
+            "  例子：监听父标签 Faction 或 State.Control，当角色获得/失去子标签 Faction.Hostile 或 State.Control.Stun 时都会正常触发。\n\n" +
+            "• 仅精确匹配此标签：\n" +
+            "  只有角色身上【一字不差正好增删了当前选中的这一个标签本身】才触发，子标签的增删不会触发。";
+
+        private const string PassiveTagTimingHelp =
+            "【变化时机（获得标签 / 失去标签）】\n\n" +
+            "• 获得标签：角色从“原本没有这个标签”变成“拥有这个标签”的那一瞬间触发（如果是由多个 Buff / 施法 ActiveTags 叠加同一个标签，只有引用计数从 0 变成 1 时触发一次，叠第 2 份同标签不会重复刷屏触发）。\n" +
+            "• 失去标签：角色身上最后一个维持该标签的来源结束或被移除（引用计数从 1 归 0）的那一瞬间触发。";
+
+        private const string ConditionIncludeAllChildrenHelp =
+            "【所有条件包含子标签（全局总开关）】\n\n" +
+            "• 勾选后：本条件配置里下面所有的「必须持有 / 禁止持有」标签全部强制按【父子层级】匹配（持有子标签即满足父标签），省去逐行勾选。\n" +
+            "• 不勾选时：每一行标签右侧会单独显示各自的「包含子标签」勾选框，方便某几行用父子匹配、某一行单独用精确匹配。";
+
+        private const string ConditionRequireTagsHelp =
+            "【必须持有标签列表】\n\n" +
+            "• 检查该角色当前的 Entity.Tags（天生固有标签 + 节点图修改标签 + 当前生效的 ActiveTags）。\n" +
+            "• 默认全部满足（AND）才放行；填了 2 项及以上时可勾选下方「满足任意一项即可（OR）」。\n" +
+            "• 父子标签：任意父标签或子标签都能选；开启「包含子标签」时，角色身上挂着子标签就能满足此处填的父标签。";
+
+        private const string ConditionRequireAnyHelp =
+            "【满足任意一项即可（OR）】\n\n" +
+            "• 不勾选（默认 AND）：上面列表里配的每一个「必须持有」标签角色都得满足。\n" +
+            "• 勾选（OR）：上面列表里只要满足其中任意一个标签就算通过。";
+
+        private const string ConditionForbidTagsHelp =
+            "【禁止持有标签列表】\n\n" +
+            "• 只要该角色当前持有列表中的【任意一个】标签，条件立即判为不通过！\n" +
+            "• 父子标签例子：在这里添加父标签 State.Immune 并开启「包含子标签」，角色身上不管挂了哪种细分免疫子标签都会被一键拦下。";
+
+        private const string ConditionCheckCounterpartHelp =
+            "【检查事件目标标签】\n\n" +
+            "• 默认只检查被动持有者自己身上的标签；\n" +
+            "• 勾选后，还会同时检查本次触发事件的对方角色（如被打的目标或攻击者）身上的标签。";
+
         internal static void DrawPassiveConditionAsset(PassiveConditionAsset asset)
         {
             using var data = new SerializedObject(asset);
             SerializedProperty P(string name) => data.FindProperty(name);
             void Field(string name, string label) => EditorGUILayout.PropertyField(P(name), new GUIContent(label));
-            void Queries(string name, string label)
+            void Queries(string name, string label, string sectionHelp)
             {
                 var list = P(name);
                 using (new EditorGUILayout.HorizontalScope())
@@ -406,9 +481,10 @@ namespace SoftKitty
                         var item = list.GetArrayElementAtIndex(index);
                         item.FindPropertyRelative("guid").stringValue = "";
                         item.FindPropertyRelative("legacyKey").stringValue = "";
-                        item.FindPropertyRelative("includeChildren").boolValue = false;
+                        item.FindPropertyRelative("includeChildren").boolValue = true;
                         item.FindPropertyRelative("exclude").boolValue = false;
                     }
+                    SkillFieldHelp.Button(label, sectionHelp);
                 }
                 for (int i = 0; i < list.arraySize; i++)
                 {
@@ -423,7 +499,8 @@ namespace SoftKitty
                         if (!P("includeParentTags").boolValue)
                         {
                             var children = item.FindPropertyRelative("includeChildren");
-                            children.boolValue = GUILayout.Toggle(children.boolValue, "包含子标签");
+                            children.boolValue = GUILayout.Toggle(children.boolValue, "包含子标签", GUILayout.Width(82));
+                            SkillFieldHelp.Button("包含子标签", GameplayTagEditor.QueryIncludeChildrenHelp);
                         }
                         if (GUILayout.Button("移除", GUILayout.Width(48))) { list.DeleteArrayElementAtIndex(i); break; }
                     }
@@ -431,14 +508,15 @@ namespace SoftKitty
             }
             void Participant(string prefix, string label)
             {
-                Queries(prefix + "RequireTags", label + "必须持有");
-                if (P(prefix + "RequireTags").arraySize > 1) Field(prefix + "RequireAny", "满足任意一项即可（OR）");
-                Queries(prefix + "ForbidTags", label + "禁止持有");
+                Queries(prefix + "RequireTags", label + "必须持有", ConditionRequireTagsHelp);
+                if (P(prefix + "RequireTags").arraySize > 1)
+                    P(prefix + "RequireAny").boolValue = SkillFieldHelp.Toggle("满足任意一项即可（OR）", P(prefix + "RequireAny").boolValue, ConditionRequireAnyHelp);
+                Queries(prefix + "ForbidTags", label + "禁止持有", ConditionForbidTagsHelp);
             }
-            Field("includeParentTags", "所有条件包含子标签");
+            P("includeParentTags").boolValue = SkillFieldHelp.Toggle("所有条件包含子标签", P("includeParentTags").boolValue, ConditionIncludeAllChildrenHelp);
 
             Participant("owner", "被动持有者");
-            Field("checkTargetTags", "检查事件目标标签");
+            P("checkTargetTags").boolValue = SkillFieldHelp.Toggle("检查事件目标标签", P("checkTargetTags").boolValue, ConditionCheckCounterpartHelp);
             if (P("checkTargetTags").boolValue) Participant("target", "事件目标");
             Field("enableHpRatioCheck", "限制事件主体生命比例");
             if (P("enableHpRatioCheck").boolValue)

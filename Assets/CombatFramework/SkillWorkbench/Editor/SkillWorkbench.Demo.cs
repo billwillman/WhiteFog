@@ -469,8 +469,13 @@ namespace SoftKitty
             }
             if (entry.eventType == PassiveTriggerEvent.OnUnitTagChanged)
             {
-                string tag = entry.unitTagGuid;
-                if (string.IsNullOrEmpty(tag)) tag = passiveTrialTag = GameplayTagEditor.Field(passiveTrialTag);
+                if (string.IsNullOrEmpty(passiveTrialTag) && !string.IsNullOrEmpty(entry.unitTagGuid))
+                    passiveTrialTag = entry.unitTagGuid;
+                passiveTrialTag = GameplayTagEditor.Field(
+                    "试放增删标签",
+                    passiveTrialTag,
+                    "【试放模拟标签增删】\n可选择父标签或子标签模拟角色获得/失去该标签。\n例如：上方被动配置监听父标签 Faction（包含子标签），此处可以专门选子标签 Faction.Hostile 点「添加试放标签」，验证子标签变化能否正确触发父标签监听！");
+                string tag = passiveTrialTag;
                 using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(tag)))
                 {
                     if (GUILayout.Button("添加试放标签")) UnitGameplayTags.Set(actor.mData, tag, false);

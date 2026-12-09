@@ -973,6 +973,7 @@ namespace SoftKitty
             var occupied = OccupiedNodeRects(root).ToList();
             var handler = new Handler(root) { ClassName = key, Position = owner.Position - Vector2.right * LayoutColumnStep };
             handler.ResetInputPortSetting();
+            ApplyNewHandlerDefaults(handler);
             root.Handlers.Add(handler);
             Wire(handler, owner, port);
             ConfigureInputs(root, handler, 0);
@@ -991,6 +992,16 @@ namespace SoftKitty
             }
             PlaceBelowObstacles(LayoutNodes(root).Where(n => !existing.Contains(n)).ToList(), occupied);
             return handler;
+        }
+
+        internal static void ApplyNewHandlerDefaults(Handler handler)
+        {
+            if (handler == null) return;
+            if (handler.ClassName == "CheckUnitTag")
+            {
+                Fill(handler.IntValues, 1, 0);
+                handler.IntValues[1] = 1; // 默认开启「包含子标签」父子匹配，仍可手动切回「精确」
+            }
         }
 
         internal static void SetReactionHandlerDefault(Handler handler)
@@ -1447,7 +1458,8 @@ namespace SoftKitty
                         }
                         if (field.Uid == "gameplayTagGuid")
                         {
-                            EditValue(action.StringValues, i, "", GameplayTagEditor.Field);
+                            string tagHelp = string.IsNullOrEmpty(help) ? GameplayTagEditor.TagFieldHelp : help;
+                            EditValue(action.StringValues, i, "", v => GameplayTagEditor.Field(label, v, tagHelp));
                             break;
                         }
                         EditValue(action.StringValues, i, "", v => SkillFieldHelp.DelayedTextField(label, v, help));

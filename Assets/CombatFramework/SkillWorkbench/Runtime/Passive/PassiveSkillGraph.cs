@@ -62,6 +62,8 @@ namespace SoftKitty
         public PassiveBuffRemoveReasonFlags buffRemoveReasons = PassiveBuffRemoveReasonFlags.All;
         public PassiveActorScopeFlags tagScope = PassiveActorScopeFlags.Self;
         public string unitTagGuid = "";
+        [Tooltip("false（默认）= 包含子标签（监听父标签时，子标签增删同样触发）；true = 仅精确匹配当前所选标签本身。")]
+        public bool unitTagExactMatchOnly;
         public bool onTagRemoved;
         public PassiveDeathScope deathScope;
         public PassiveTargetBindingMode deathTargetMode;

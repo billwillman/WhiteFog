@@ -5,12 +5,17 @@ namespace SoftKitty
 {
     public partial class SkillWorkbench
     {
+        private const string HitConditionAttackerHelp =
+            "【检查打击者标签】\n\n" +
+            "• 默认只检查挨打的受击者自己身上的标签（如受击者是否有霸体/Boss 标签）；\n" +
+            "• 勾选后，还会同时检查造成这次伤害的攻击者身上的标签（例如只有攻击者带有破霸体标签时才进入重受击）。";
+
         internal static void DrawHitReactionConditionAsset(HitReactionConditionAsset asset)
         {
             using var data = new SerializedObject(asset);
             SerializedProperty P(string name) => data.FindProperty(name);
             void Field(string name, string label) => EditorGUILayout.PropertyField(P(name), new GUIContent(label));
-            void Queries(string name, string label)
+            void Queries(string name, string label, string sectionHelp)
             {
                 var list = P(name);
                 using (new EditorGUILayout.HorizontalScope())
@@ -22,9 +27,10 @@ namespace SoftKitty
                         var item = list.GetArrayElementAtIndex(index);
                         item.FindPropertyRelative("guid").stringValue = "";
                         item.FindPropertyRelative("legacyKey").stringValue = "";
-                        item.FindPropertyRelative("includeChildren").boolValue = false;
+                        item.FindPropertyRelative("includeChildren").boolValue = true;
                         item.FindPropertyRelative("exclude").boolValue = false;
                     }
+                    SkillFieldHelp.Button(label, sectionHelp);
                 }
                 for (int i = 0; i < list.arraySize; i++)
                 {
@@ -39,7 +45,8 @@ namespace SoftKitty
                         if (!P("includeParentTags").boolValue)
                         {
                             var children = item.FindPropertyRelative("includeChildren");
-                            children.boolValue = GUILayout.Toggle(children.boolValue, "包含子标签");
+                            children.boolValue = GUILayout.Toggle(children.boolValue, "包含子标签", GUILayout.Width(82));
+                            SkillFieldHelp.Button("包含子标签", GameplayTagEditor.QueryIncludeChildrenHelp);
                         }
                         if (GUILayout.Button("移除", GUILayout.Width(48))) { list.DeleteArrayElementAtIndex(i); break; }
                     }
@@ -47,13 +54,14 @@ namespace SoftKitty
             }
             void Participant(string prefix, string label)
             {
-                Queries(prefix + "RequireTags", label + "必须持有");
-                if (P(prefix + "RequireTags").arraySize > 1) Field(prefix + "RequireAny", "满足任意一项即可");
-                Queries(prefix + "ForbidTags", label + "禁止持有");
+                Queries(prefix + "RequireTags", label + "必须持有", ConditionRequireTagsHelp);
+                if (P(prefix + "RequireTags").arraySize > 1)
+                    P(prefix + "RequireAny").boolValue = SkillFieldHelp.Toggle("满足任意一项即可", P(prefix + "RequireAny").boolValue, ConditionRequireAnyHelp);
+                Queries(prefix + "ForbidTags", label + "禁止持有", ConditionForbidTagsHelp);
             }
-            Field("includeParentTags", "所有条件包含子标签");
+            P("includeParentTags").boolValue = SkillFieldHelp.Toggle("所有条件包含子标签", P("includeParentTags").boolValue, ConditionIncludeAllChildrenHelp);
             Participant("victim", "受击者");
-            Field("checkAttackerTags", "检查打击者标签");
+            P("checkAttackerTags").boolValue = SkillFieldHelp.Toggle("检查打击者标签", P("checkAttackerTags").boolValue, HitConditionAttackerHelp);
             if (P("checkAttackerTags").boolValue) Participant("attacker", "打击者");
             else if (P("attackerRequireTags").arraySize + P("attackerForbidTags").arraySize > 0)
                 EditorGUILayout.LabelField("已存打击者标签条件，开启检查后生效。");
