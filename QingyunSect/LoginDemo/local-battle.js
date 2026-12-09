@@ -1407,7 +1407,7 @@ try {
   const slamMove={name:'震地',opponent:true};
   function advanceSlam(){
     const slam=enemy.slam;
-    if(!slam||enemy.stats.chp<=0||(onRoad&&enemy.position[2]>enemy.marchTargetZ+1.2))return;
+    if(!slam||enemy.stats.chp<=0||(onRoad&&!idleFlight&&!isRoam&&!enemy.ambushDone))return;
     if(time>=enemy.strikeAt){
       strikeEscort();
       if(ended)return;
@@ -1455,9 +1455,36 @@ try {
     scrollZ=marchStartScrollZ+marchSpeed*distance;
     for(const actor of enemies)if(actor.stats.chp>0){
       actor.roadRunDist=actor.roadSpeed*distance;
-      actor.position[2]=actor.marchTargetZ+(marchSpeed+actor.roadSpeed)*(marchTravel-distance);
+      const start=actor.ambushDelay??0,dur=.62,end=Math.min(marchDuration*.55,start+dur);
+      const landDist=marchDistance(end);
+      const landZ=actor.marchTargetZ+(marchSpeed+actor.roadSpeed)*(marchTravel-landDist);
+      const fromZ=landZ+1.35;
+      if(age<start){
+        actor.position=[actor.ambushFromX,0,fromZ];
+        actor.forward=[-actor.ambushSide,0,-.35];
+        actor.ambushDone=false;
+      }else if(age<end){
+        const u=Math.min(1,(age-start)/Math.max(.2,end-start));
+        const ease=1-(1-u)*(1-u);
+        actor.position=[
+          actor.ambushFromX+(actor.roadX-actor.ambushFromX)*ease,
+          4*u*(1-u)*(actor.ambushArcH??2.25),
+          fromZ+(landZ-fromZ)*ease
+        ];
+        actor.forward=u<.85?[-actor.ambushSide*.7,0,-.72]:[0,0,-1];
+        actor.ambushDone=false;
+      }else{
+        actor.position=[actor.roadX,0,actor.marchTargetZ+(marchSpeed+actor.roadSpeed)*(marchTravel-distance)];
+        actor.forward=[0,0,-1];
+        actor.ambushDone=age>=marchDuration;
+      }
     }
     if(age===marchDuration){
+      for(const actor of enemies)if(actor.stats.chp>0){
+        actor.position=[actor.roadX,0,actor.marchTargetZ];
+        actor.forward=[0,0,-1];
+        actor.ambushDone=true;
+      }
       setRoadPhase('fighting');
       if(openingCast!==null){
         const id=openingCast;
@@ -1575,10 +1602,30 @@ try {
       time+=dt;
       if(convoy&&begun){if(!ended)advanceConvoy();}
       else if(onRoad&&begun&&!idleFlight&&!isRoam){
-        const marching=enemies.every(actor=>actor.stats.chp<=0||actor.position[2]>actor.marchTargetZ+1.2);
-        scrollZ+=dt*(marching?3.2:1.05);
-        for(const actor of enemies)if(actor.stats.chp>0)
-          actor.position[2]=Math.max(actor.marchTargetZ,actor.position[2]-4.2*dt);
+        const advancing=enemies.some(actor=>actor.stats.chp>0&&!actor.ambushDone);
+        scrollZ+=dt*(advancing?3.2:1.05);
+        for(const actor of enemies)if(actor.stats.chp>0&&!actor.ambushDone){
+          if(!actor.ambushLanded){
+            const elapsed=time-(actor.ambushStart??time)-(actor.ambushDelay??0);
+            if(elapsed<=0){
+              actor.position=[actor.ambushFromX,0,actor.ambushFromZ];
+              actor.forward=[-actor.ambushSide,0,-.35];
+            }else{
+              const u=Math.min(1,elapsed/.62),ease=1-(1-u)*(1-u);
+              actor.position=[
+                actor.ambushFromX+(actor.roadX-actor.ambushFromX)*ease,
+                4*u*(1-u)*(actor.ambushArcH??2.25),
+                actor.ambushFromZ+(actor.ambushLandZ-actor.ambushFromZ)*ease
+              ];
+              actor.forward=u<.85?[-actor.ambushSide*.7,0,-.72]:[0,0,-1];
+              if(u>=1){actor.position=[actor.roadX,0,actor.ambushLandZ];actor.forward=[0,0,-1];actor.ambushLanded=true;}
+            }
+          }else{
+            actor.position[2]=Math.max(actor.marchTargetZ,actor.position[2]-4.6*dt);
+            actor.forward=[0,0,-1];
+            if(actor.position[2]<=actor.marchTargetZ+.05){actor.position[2]=actor.marchTargetZ;actor.ambushDone=true;}
+          }
+        }
         const clip=hero.rig.clips.get(hero.motion?.name);
         if(clip&&time>=hero.motion.start+clip.duration)hero.motion=null;
       }
@@ -1605,7 +1652,7 @@ try {
           }
         }
         for(const actor of enemies){
-          if(actor.stats.chp<=0||ended||(convoy&&roadPhase!=='fighting')||(onRoad&&actor.position[2]>actor.marchTargetZ+1.2))continue;
+          if(actor.stats.chp<=0||ended||(convoy&&roadPhase!=='fighting')||(onRoad&&!idleFlight&&!isRoam&&!actor.ambushDone))continue;
           const move=actor.spec.enemy.find(m=>!cooldowns.remaining(actor,m.id,time));
           const motion=actor.motion,clip=actor.rig?.clips.get(motion?.name);
           if(move&&(!clip||time>=motion.start+clip.duration))release(move.id,actor);
@@ -1701,13 +1748,23 @@ try {
       }
       actor.active=true;
       if(onRoad&&!isRoam){
-        if(convoy)actor.forward=[0,0,-1];
         actor.marchTargetZ=(convoy?1.55:3.25)+(memberIndex%2)*.55;
         actor.roadRunDist=0;
         actor.roadSpeed=2.6;
         actor.hopStride=convoy&&actor.rig?.escortHop?actor.roadSpeed*marchTravel/3:undefined;
-        actor.marchFromZ=convoy?actor.marchTargetZ+(marchSpeed+actor.roadSpeed)*marchTravel:13.5+index*1.1;
-        actor.position=[actor.roadX,0,actor.marchFromZ];
+        const side=enemies.length===1?(index%2?1:-1):(memberIndex%2===0?-1:1);
+        actor.ambushSide=side;
+        actor.ambushFromX=side*(5.6+(memberIndex%2)*1.05);
+        actor.ambushLandZ=actor.marchTargetZ+5.4+(memberIndex%2)*.7;
+        actor.ambushFromZ=actor.ambushLandZ+1.35;
+        actor.ambushArcH=2.25+(memberIndex%2)*.5;
+        actor.ambushDelay=memberIndex*.12;
+        actor.ambushStart=time;
+        actor.ambushLanded=false;
+        actor.ambushDone=false;
+        actor.marchFromZ=actor.ambushFromZ;
+        actor.forward=[-side,0,-.35];
+        actor.position=[actor.ambushFromX,0,actor.ambushFromZ];
       }
       if(flock)actor.nextDive=time+actor.firstDive;
       if(actor.slam){actor.strikeAt=time+actor.slam.first+(convoy?marchAt-time+marchDuration:onRoad?(actor.marchFromZ-actor.marchTargetZ)/4.2:0);actor.winding=false;}
