@@ -5,25 +5,108 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using AutoUpdate;
 using UnityEngine;
 using AssetLoader = NsLib.ResMgr.AssetLoader;
 #if UNITY_WEIXINMINIGAME
 using WeChatWASM;
 #endif
-// �ļ���������
+
+// 文件代理管理（小游戏 / WebGL 三段式资源映射、预下载、过期淘汰与资源修复，全程使用 UnityWebRequest / WXAssetBundle，绝不使用 HttpWebRequest）
 public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr> 
 {
     public string CDNRoot = string.Empty;
     public string AppResVersion = string.Empty;
-    [Tooltip("�༭ģʽ��ʹ��CDN��Mapper")]
+    [Tooltip("编辑模式下使用CDN的Mapper")]
     public bool UseCDNMapper = false;
+    [Tooltip("微信小游戏模式下 AB 统一走固定公共目录 <CDNRoot>/ab/<contentMd5>，不套版本号目录")]
+    public bool UseSharedAbDirectoryOnWX = true;
     public string ResVersion {
         get;
         set;
     }
 
+    public FileListDataLoader CurrentMapper {
+        get;
+        private set;
+    }
+
+    public float StageDownloadProcess { get; private set; }
+    public float VerifyProcess { get; private set; }
+    public float CleanProcess { get; private set; }
+
+    const string PrefKeyActivatedGroups = "MiniGame_ResProxy.ActivatedGroups";
+    const string PrefKeyKnownCachedMd5s = "MiniGame_ResProxy.KnownCachedMd5s";
+
+    readonly Stack<IEnumerator> m_BridgeStack = new Stack<IEnumerator>();
+    int m_LastBridgeStepFrame = -1;
+
+    public static MiniGame_ResProxyMgr EnsureHost()
+    {
+        if (Instance != null)
+            return Instance;
+        var go = new GameObject("[MiniGame_ResProxyMgr]");
+        if (Application.isPlaying)
+            DontDestroyOnLoad(go);
+        return go.AddComponent<MiniGame_ResProxyMgr>();
+    }
+
+    void Update()
+    {
+        if (m_BridgeStack.Count > 0 && Application.isPlaying)
+            StepBridgeInternal(true);
+    }
+
+    internal bool IsBridgeRunning
+    {
+        get { return m_BridgeStack.Count > 0; }
+    }
+
+    internal void CancelBridge()
+    {
+        m_BridgeStack.Clear();
+    }
+
+    internal void StepBridgeFromAutoUpdate()
+    {
+        StepBridgeInternal(Application.isPlaying);
+    }
+
+    void StepBridgeInternal(bool guardSamePlayFrame)
+    {
+        if (m_BridgeStack.Count == 0)
+            return;
+        if (guardSamePlayFrame)
+        {
+            int frame = Time.frameCount;
+            if (m_LastBridgeStepFrame == frame)
+                return;
+            m_LastBridgeStepFrame = frame;
+        }
+
+        var top = m_BridgeStack.Peek();
+        if (top.Current is AsyncOperation pendingOp && !pendingOp.isDone)
+            return;
+
+        if (!top.MoveNext())
+        {
+            m_BridgeStack.Pop();
+            return;
+        }
+
+        if (top.Current is IEnumerator nested)
+            m_BridgeStack.Push(nested);
+    }
+
+    static string AppendTimestamp(string url)
+    {
+        string timeStr = DateTime.UtcNow.Ticks.ToString();
+        return url.IndexOf('?') > 0
+            ? StringHelper.Concat(url, StringHelper.Format("&t={0}", timeStr))
+            : StringHelper.Concat(url, StringHelper.Format("?t={0}", timeStr));
+    }
+
     static IEnumerator DoRequestFile(string url, Action<WebGame_HttpRequest, bool> onFinish, Action<WebGame_HttpRequest> onAbort) {
-        // string versionUrl = string.Format("{0}/{1}/version.txt");
         WebGame_HttpRequest req = new WebGame_HttpRequest(url, false);
         req.OnAbort = onAbort;
         req.OnResult = onFinish;
@@ -37,20 +120,22 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
     }
 
     protected string GenerateCDN_AppResVersion_Url(string fileName, bool isAddTimer = false) {
-        string ret = string.Format("{0}/{1}/{2}", CDNRoot, AppResVersion, fileName);
-        if (isAddTimer) {
-            string timeStr = NsHttpClient.HttpHelper.GetTimeStampStr();
-            if (ret.IndexOf('?') > 0)
-                ret = StringHelper.Concat(ret, StringHelper.Format("&t={0}", timeStr));
-            else
-                ret = StringHelper.Concat(ret, StringHelper.Format("?t={0}", timeStr));
-        }
+        string trimmedRoot = string.IsNullOrEmpty(CDNRoot) ? string.Empty : CDNRoot.TrimEnd('/');
+        string verFolder = !string.IsNullOrEmpty(ResVersion) ? ResVersion : AppResVersion;
+        string ret = string.IsNullOrEmpty(verFolder)
+            ? string.Format("{0}/{1}", trimmedRoot, fileName)
+            : string.Format("{0}/{1}/{2}", trimmedRoot, verFolder, fileName);
+        if (isAddTimer)
+            ret = AppendTimestamp(ret);
         return ret;
     }
 
     protected void Dispose() {
+        m_BridgeStack.Clear();
         ResVersion = string.Empty;
-        StopAllCoroutines(); // ��������Coroutines
+        CurrentMapper = null;
+        if (Application.isPlaying)
+            StopAllCoroutines(); // 禁用所有Coroutines
         AssetLoader.UseCDNMapper = false;
         WebAsseetBundleAsyncTask.CDN_RootDir = string.Empty;
         WebAsseetBundleAsyncTask.Mapper = null;
@@ -60,23 +145,64 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
 #endif
     }
 
+    static bool IsWeixinRuntimePlatform()
+    {
+        string p = Application.platform.ToString();
+        return string.Equals(p, "WeixinMiniGame", StringComparison.Ordinal) ||
+               string.Equals(p, "WeixinMiniGamePlayer", StringComparison.Ordinal) ||
+               string.Equals(p, "MiniGamePlayer", StringComparison.Ordinal);
+    }
+
+    public string ResolveBundleRootUrl()
+    {
+        string trimmedRoot = string.IsNullOrEmpty(CDNRoot) ? string.Empty : CDNRoot.TrimEnd('/');
+#if _USE_WX
+        if (UseSharedAbDirectoryOnWX)
+            return string.Format("{0}/ab", trimmedRoot);
+#endif
+        if (UseSharedAbDirectoryOnWX && (IsWeixinRuntimePlatform() || string.IsNullOrEmpty(ResVersion) && string.IsNullOrEmpty(AppResVersion)))
+            return string.Format("{0}/ab", trimmedRoot);
+        if (UseSharedAbDirectoryOnWX && m_ForceSharedAbFolderForBridge)
+            return string.Format("{0}/ab", trimmedRoot);
+        string ver = !string.IsNullOrEmpty(ResVersion) ? ResVersion : AppResVersion;
+        return string.Format("{0}/{1}", trimmedRoot, ver);
+    }
+
+    bool m_ForceSharedAbFolderForBridge = false;
+    public bool ForceSharedAbFolderForBridge
+    {
+        get { return m_ForceSharedAbFolderForBridge; }
+        set { m_ForceSharedAbFolderForBridge = value; }
+    }
+
+    void ApplyCurrentMapperToTasks(FileListDataLoader mapper)
+    {
+        CurrentMapper = mapper;
+        AssetLoader.UseCDNMapper = true;
+        string bundleBaseUrl = ResolveBundleRootUrl();
+#if _USE_WX
+        WXAssetBundleAsyncTask.CDN_RootDir = bundleBaseUrl;
+        WXAssetBundleAsyncTask.Mapper = CurrentMapper;
+#else
+        WebAsseetBundleAsyncTask.CDN_RootDir = bundleBaseUrl;
+        WebAsseetBundleAsyncTask.Mapper = CurrentMapper;
+#endif
+    }
+
     public bool RequestStart(Action<bool> onFinish, Action onAbort)
     {
         Dispose();
-        if (!UseCDNMapper || string.IsNullOrEmpty(CDNRoot) || string.IsNullOrEmpty(AppResVersion))
+        if (!UseCDNMapper || string.IsNullOrEmpty(CDNRoot))
         {
             AssetLoader.UseCDNMapper = UseCDNMapper;
-            onFinish(true); // ��Ϊ�Ǳ��ض�ȡ
+            onFinish(true); // 认为是本地读取
             return true;
         }
         AssetLoader.UseCDNMapper = UseCDNMapper;
-        string baseUrl = string.Format("{0}/{1}", CDNRoot, AppResVersion);
-#if _USE_WX
-        WXAssetBundleAsyncTask.CDN_RootDir = baseUrl;
-#else
-        WebAsseetBundleAsyncTask.CDN_RootDir = baseUrl;
-#endif
-        string versionUrl = GenerateCDN_AppResVersion_Url("version.txt", true);
+        string trimmedRoot = CDNRoot.TrimEnd('/');
+        string versionUrl = string.IsNullOrEmpty(AppResVersion)
+            ? AppendTimestamp(string.Format("{0}/version.txt", trimmedRoot))
+            : GenerateCDN_AppResVersion_Url("version.txt", true);
         Debug.Log("[RequestStart] versionUrl: " + versionUrl);
         RequestFile(versionUrl, (WebGame_HttpRequest req, bool isResult) =>
         {
@@ -94,41 +220,543 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                 return;
             }
             VersionDataLoader versionDataLoader = new VersionDataLoader(versionData);
-            ResVersion = versionDataLoader.Version; // ��Դ�汾��
-            string fileListUrl = GenerateCDN_AppResVersion_Url(versionDataLoader.FileListFileName);
+            ResVersion = versionDataLoader.Version; // 资源版本号
+            string verFolder = !string.IsNullOrEmpty(ResVersion) ? ResVersion : AppResVersion;
+            string fileListUrl = string.Format("{0}/{1}/{2}", trimmedRoot, verFolder, versionDataLoader.FileListFileName);
             Debug.Log("[RequestStart] fileListUrl: " + fileListUrl);
-            RequestFile(fileListUrl, (WebGame_HttpRequest req, bool isResult) =>
+            RequestFile(fileListUrl, (WebGame_HttpRequest listReq, bool listOk) =>
             {
-                if (!isResult)
+                if (!listOk || string.IsNullOrEmpty(listReq.ResponeText))
                 {
                     if (onFinish != null)
                         onFinish(false);
                     return;
                 }
-                if (string.IsNullOrEmpty(req.ResponeText))
-                {
-                    if (onFinish != null)
-                        onFinish(false);
-                    return;
-                }
-                // fileList����
-#if _USE_WX
-                WXAssetBundleAsyncTask.Mapper = new FileListDataLoader(req.ResponeText);
-#else
-                WebAsseetBundleAsyncTask.Mapper = new FileListDataLoader(req.ResponeText);
-#endif
-                //-------------------------
+                ApplyCurrentMapperToTasks(new FileListDataLoader(listReq.ResponeText));
                 onFinish(true);
-            }, (WebGame_HttpRequest req) =>
+            }, (WebGame_HttpRequest _) =>
             {
                 if (onAbort != null)
                     onAbort();
             });
-        }, (WebGame_HttpRequest req) =>
+        }, (WebGame_HttpRequest _) =>
         {
             if (onAbort != null)
                 onAbort();
         });
         return true;
+    }
+
+    public HashSet<string> GetActivatedGroups()
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "base" };
+        string raw = PlayerPrefs.GetString(PrefKeyActivatedGroups, "base");
+        if (!string.IsNullOrEmpty(raw))
+        {
+            string[] parts = raw.Split('|');
+            for (int i = 0; i < parts.Length; ++i)
+            {
+                string g = parts[i].Trim().ToLowerInvariant();
+                if (!string.IsNullOrEmpty(g)) set.Add(g);
+            }
+        }
+        return set;
+    }
+
+    public void ActivateDownloadGroup(string groupName)
+    {
+        if (string.IsNullOrEmpty(groupName)) return;
+        var set = GetActivatedGroups();
+        if (set.Add(groupName.Trim().ToLowerInvariant()))
+        {
+            PlayerPrefs.SetString(PrefKeyActivatedGroups, string.Join("|", new List<string>(set).ToArray()));
+            PlayerPrefs.Save();
+        }
+    }
+
+    public void ClearCacheTrackingForTest()
+    {
+        PlayerPrefs.DeleteKey(PrefKeyActivatedGroups);
+        PlayerPrefs.DeleteKey(PrefKeyKnownCachedMd5s);
+        PlayerPrefs.Save();
+    }
+
+    public HashSet<string> GetKnownCachedMd5s()
+    {
+        var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string raw = PlayerPrefs.GetString(PrefKeyKnownCachedMd5s, string.Empty);
+        if (!string.IsNullOrEmpty(raw))
+        {
+            string[] parts = raw.Split(';');
+            for (int i = 0; i < parts.Length; ++i)
+                if (!string.IsNullOrEmpty(parts[i])) set.Add(parts[i]);
+        }
+        return set;
+    }
+
+    private void SaveKnownCachedMd5s(HashSet<string> md5s)
+    {
+        PlayerPrefs.SetString(PrefKeyKnownCachedMd5s, md5s == null || md5s.Count == 0 ? string.Empty : string.Join(";", new List<string>(md5s).ToArray()));
+        PlayerPrefs.Save();
+    }
+
+    public string BuildBundleUrl(string contentMd5)
+    {
+        string root = ResolveBundleRootUrl();
+        return string.IsNullOrEmpty(root) ? contentMd5 : string.Format("{0}/{1}", root.TrimEnd('/'), contentMd5);
+    }
+
+    // 供 AutoUpdateMgr 在微信小游戏 / WebGL 环境下透明桥接调用（0 HttpWebRequest / 0 FileStream）
+    internal void StartAutoUpdateBridge(
+        string cdnRootUrl,
+        byte maxTier,
+        string specificGroup,
+        IEnumerable<string> syncedActivatedGroups,
+        bool isRepair,
+        bool fullReset,
+        int cleanFilesPerFrame,
+        Action<string, string> onServerVerLoaded,
+        Action<AutoUpdateState> onState,
+        Action<float, int, int, int> onVerifyProgress,
+        Action<float, int, int> onCleanProgress,
+        Action<float, double, double> onDownloadProgress,
+        Action<AutoUpdateErrorType, int> onError)
+    {
+        m_BridgeStack.Clear();
+        if (syncedActivatedGroups != null)
+        {
+            foreach (string g in syncedActivatedGroups)
+                ActivateDownloadGroup(g);
+        }
+        m_BridgeStack.Push(RunAutoUpdateBridgeEnumerator(
+            cdnRootUrl, maxTier, specificGroup, isRepair, fullReset, Math.Max(1, cleanFilesPerFrame),
+            onServerVerLoaded, onState, onVerifyProgress, onCleanProgress, onDownloadProgress, onError));
+    }
+
+    private IEnumerator RunAutoUpdateBridgeEnumerator(
+        string cdnRootUrl,
+        byte maxTier,
+        string specificGroup,
+        bool isRepair,
+        bool fullReset,
+        int cleanFilesPerFrame,
+        Action<string, string> onServerVerLoaded,
+        Action<AutoUpdateState> onState,
+        Action<float, int, int, int> onVerifyProgress,
+        Action<float, int, int> onCleanProgress,
+        Action<float, double, double> onDownloadProgress,
+        Action<AutoUpdateErrorType, int> onError)
+    {
+        if (string.IsNullOrEmpty(cdnRootUrl))
+        {
+            if (onState != null) onState(AutoUpdateState.auEnd);
+            yield break;
+        }
+
+        CDNRoot = cdnRootUrl.TrimEnd('/');
+        UseCDNMapper = true;
+
+        // 1. 拉取远端 version.txt（全程 UnityWebRequest）
+        if (onState != null) onState(AutoUpdateState.auCheckVersionReq);
+        string verUrl = AppendTimestamp(string.Format("{0}/version.txt", CDNRoot));
+        WebGame_HttpRequest verReq = new WebGame_HttpRequest(verUrl, false);
+        bool verOk = false;
+        verReq.OnResult = (_, ok) => verOk = ok;
+        yield return verReq.Get();
+        if (!verOk || string.IsNullOrEmpty(verReq.ResponeText))
+        {
+            if (onError != null) onError(AutoUpdateErrorType.auError_NoGetVersion, -1);
+            yield break;
+        }
+
+        VersionDataLoader verLoader = new VersionDataLoader(verReq.ResponeText);
+        ResVersion = verLoader.Version;
+        if (string.IsNullOrEmpty(ResVersion) || string.IsNullOrEmpty(verLoader.FileListFileName))
+        {
+            if (onState != null) onState(AutoUpdateState.auEnd);
+            yield break;
+        }
+        string fileListMd5 = verLoader.FileListFileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
+            ? verLoader.FileListFileName.Substring(0, verLoader.FileListFileName.Length - 4)
+            : verLoader.FileListFileName;
+        if (onServerVerLoaded != null)
+            onServerVerLoaded(ResVersion, fileListMd5);
+
+        // 2. 拉取单张权威总表 <masterFileListMd5>.txt
+        if (onState != null) onState(AutoUpdateState.auGetResListReq);
+        string listUrl = string.Format("{0}/{1}/{2}", CDNRoot, ResVersion, verLoader.FileListFileName);
+        WebGame_HttpRequest listReq = new WebGame_HttpRequest(listUrl, false);
+        bool listOk = false;
+        listReq.OnResult = (_, ok) => listOk = ok;
+        yield return listReq.Get();
+        if (!listOk || string.IsNullOrEmpty(listReq.ResponeText))
+        {
+            if (onError != null) onError(AutoUpdateErrorType.auError_NoGetFileList, -1);
+            yield break;
+        }
+
+        ApplyCurrentMapperToTasks(new FileListDataLoader(listReq.ResponeText));
+        HashSet<string> known = GetKnownCachedMd5s();
+
+        // 3. 若为资源修复模式：带进度条校验本地微信缓存
+        if (isRepair)
+        {
+            if (onState != null) onState(AutoUpdateState.auVerifyLocal);
+            if (fullReset)
+            {
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+                bool cleanAllDone = false;
+                WX.CleanAllFileCache(_ => cleanAllDone = true);
+                while (!cleanAllDone) yield return null;
+#endif
+                known.Clear();
+                SaveKnownCachedMd5s(known);
+                VerifyProcess = 1f;
+                if (onVerifyProgress != null) onVerifyProgress(1f, 0, 0, 0);
+            }
+            else
+            {
+                var scopeEntries = CurrentMapper.GetEntriesForStage(ResListFile.TierFirstPackage, maxTier, GetActivatedGroups());
+                int totalVerify = scopeEntries.Count;
+                int brokenCount = 0;
+                if (totalVerify == 0)
+                {
+                    VerifyProcess = 1f;
+                    if (onVerifyProgress != null) onVerifyProgress(1f, 0, 0, 0);
+                }
+                else
+                {
+                    for (int i = 0; i < totalVerify; ++i)
+                    {
+                        var e = scopeEntries[i];
+                        bool cachedOk = known.Contains(e.contentMd5);
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+                        string wxCache = WX.GetCachePath(BuildBundleUrl(e.contentMd5));
+                        cachedOk = !string.IsNullOrEmpty(wxCache);
+#endif
+                        if (!cachedOk)
+                        {
+                            known.Remove(e.contentMd5);
+                            brokenCount++;
+                        }
+                        VerifyProcess = (float)(i + 1) / totalVerify;
+                        if (onVerifyProgress != null) onVerifyProgress(VerifyProcess, i + 1, totalVerify, brokenCount);
+                        if ((i + 1) % Math.Max(1, cleanFilesPerFrame * 2) == 0)
+                            yield return null;
+                    }
+                    SaveKnownCachedMd5s(known);
+                }
+            }
+        }
+
+        // 4. 对比权威总表全部三层有效 MD5，带进度条淘汰过期缓存（挪到边玩边下但 MD5 未变的包保留本地 0 流量复用；MD5 已变或删除的包淘汰旧缓存）
+        HashSet<string> validMd5s = CurrentMapper.GetAllValidContentMd5Set();
+        var obsolete = new List<string>();
+        foreach (string md5 in known)
+        {
+            if (!validMd5s.Contains(md5))
+                obsolete.Add(md5);
+        }
+        if (obsolete.Count > 0)
+        {
+            if (onState != null) onState(AutoUpdateState.auCleanObsolete);
+            CleanProcess = 0f;
+            for (int i = 0; i < obsolete.Count; ++i)
+            {
+                string oldMd5 = obsolete[i];
+                known.Remove(oldMd5);
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+                string oldUrl = BuildBundleUrl(oldMd5);
+                string cachePath = WX.GetCachePath(oldUrl);
+                if (!string.IsNullOrEmpty(cachePath))
+                    WX.RemoveFile(cachePath);
+#endif
+                CleanProcess = (float)(i + 1) / obsolete.Count;
+                if (onCleanProgress != null) onCleanProgress(CleanProcess, i + 1, obsolete.Count);
+                if ((i + 1) % cleanFilesPerFrame == 0)
+                    yield return null;
+            }
+            SaveKnownCachedMd5s(known);
+        }
+        else
+        {
+            CleanProcess = 1f;
+        }
+
+        // 5. 计算本次阶段需要下载但尚未命中缓存的条目
+        List<FileListDataLoader.FileEntry> candidateEntries = !string.IsNullOrEmpty(specificGroup)
+            ? CurrentMapper.GetEntriesForChapterGroup(specificGroup)
+            : CurrentMapper.GetEntriesForStage(ResListFile.TierFirstPackage, maxTier, GetActivatedGroups());
+
+        var missingEntries = new List<FileListDataLoader.FileEntry>();
+        var seenContentMd5 = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        long totalBytes = 0;
+        for (int i = 0; i < candidateEntries.Count; ++i)
+        {
+            var entry = candidateEntries[i];
+            if (string.IsNullOrEmpty(entry.contentMd5) || !seenContentMd5.Add(entry.contentMd5))
+                continue;
+            bool hitCache = !fullReset && known.Contains(entry.contentMd5);
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+            string wxPath = WX.GetCachePath(BuildBundleUrl(entry.contentMd5));
+            hitCache = !string.IsNullOrEmpty(wxPath);
+            if (hitCache) known.Add(entry.contentMd5);
+#endif
+            if (!hitCache)
+            {
+                missingEntries.Add(entry);
+                totalBytes += Math.Max(0L, entry.fileSize);
+            }
+        }
+
+        double totalMB = totalBytes / (1024.0 * 1024.0);
+        if (missingEntries.Count > 0)
+        {
+            if (onState != null) onState(AutoUpdateState.auUpdateFileProcess);
+            if (onDownloadProgress != null) onDownloadProgress(0f, 0.0, totalMB);
+            long downloadedBytes = 0;
+            for (int i = 0; i < missingEntries.Count; ++i)
+            {
+                var entry = missingEntries[i];
+                string url = BuildBundleUrl(entry.contentMd5);
+                bool itemOk = false;
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+                var wxReq = WXAssetBundle.GetAssetBundle(url);
+                yield return wxReq.SendWebRequest();
+                if (wxReq.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+                {
+                    var dl = wxReq.downloadHandler as DownloadHandlerWXAssetBundle;
+                    if (dl != null && dl.assetBundle != null)
+                        dl.assetBundle.WXUnload(true);
+                    itemOk = true;
+                }
+                wxReq.Dispose();
+#else
+                WebGame_HttpRequest webReq = new WebGame_HttpRequest(url, true);
+                webReq.OnResult = (_, res) => itemOk = res;
+                yield return webReq.Get();
+#endif
+                if (!itemOk)
+                {
+                    SaveKnownCachedMd5s(known);
+                    if (onError != null) onError(AutoUpdateErrorType.auError_FileDown, -1);
+                    yield break;
+                }
+
+                known.Add(entry.contentMd5);
+                downloadedBytes += Math.Max(0L, entry.fileSize);
+                double curMB = downloadedBytes / (1024.0 * 1024.0);
+                StageDownloadProcess = totalBytes > 0 ? Mathf.Clamp01((float)((double)downloadedBytes / totalBytes)) : (float)(i + 1) / missingEntries.Count;
+                if (onDownloadProgress != null) onDownloadProgress(StageDownloadProcess, curMB, totalMB);
+            }
+            SaveKnownCachedMd5s(known);
+        }
+        else
+        {
+            StageDownloadProcess = 1f;
+            if (onDownloadProgress != null) onDownloadProgress(1f, 0.0, 0.0);
+        }
+
+        if (onState != null) onState(AutoUpdateState.auFinished);
+        if (onState != null) onState(AutoUpdateState.auEnd);
+    }
+
+    // 小游戏第 1 段：启动首包 Loading 预下载（仅拉取 Tier 1 首包输出）
+    public Coroutine PreloadFirstPackageAsync(Action<float> onProgress, Action<bool> onFinish)
+    {
+        var list = CurrentMapper != null
+            ? CurrentMapper.GetEntriesForStage(ResListFile.TierFirstPackage, ResListFile.TierFirstPackage, null)
+            : new List<FileListDataLoader.FileEntry>();
+        return StartCoroutine(DoPreloadEntriesCoroutine(list, onProgress, onFinish));
+    }
+
+    // 小游戏第 2 段：登录完二次下载（拉取 Tier 2 base + 所有已激活章节分组，自动跳过 Tier 3 边玩边下）
+    public Coroutine PreloadSecondaryAsync(Action<float> onProgress, Action<bool> onFinish)
+    {
+        var list = CurrentMapper != null
+            ? CurrentMapper.GetEntriesForStage(ResListFile.TierSecondary, ResListFile.TierSecondary, GetActivatedGroups())
+            : new List<FileListDataLoader.FileEntry>();
+        return StartCoroutine(DoPreloadEntriesCoroutine(list, onProgress, onFinish));
+    }
+
+    // 小游戏外部时机按章节触发二次分包下载（触发即持久化激活，下次版本热更登录时自动并入差异二次下载）
+    public Coroutine PreloadChapterGroupAsync(string groupName, Action<float> onProgress, Action<bool> onFinish)
+    {
+        ActivateDownloadGroup(groupName);
+        var list = CurrentMapper != null
+            ? CurrentMapper.GetEntriesForChapterGroup(groupName)
+            : new List<FileListDataLoader.FileEntry>();
+        return StartCoroutine(DoPreloadEntriesCoroutine(list, onProgress, onFinish));
+    }
+
+    private IEnumerator DoPreloadEntriesCoroutine(List<FileListDataLoader.FileEntry> entries, Action<float> onProgress, Action<bool> onFinish)
+    {
+        StageDownloadProcess = 0f;
+        if (entries == null || entries.Count == 0)
+        {
+            StageDownloadProcess = 1f;
+            if (onProgress != null) onProgress(1f);
+            if (onFinish != null) onFinish(true);
+            yield break;
+        }
+
+        var known = GetKnownCachedMd5s();
+        int total = entries.Count;
+        bool allOk = true;
+
+        for (int i = 0; i < total; ++i)
+        {
+            FileListDataLoader.FileEntry entry = entries[i];
+            if (string.IsNullOrEmpty(entry.contentMd5))
+            {
+                StageDownloadProcess = (float)(i + 1) / total;
+                if (onProgress != null) onProgress(StageDownloadProcess);
+                continue;
+            }
+
+            string url = BuildBundleUrl(entry.contentMd5);
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+            string cachePath = WX.GetCachePath(url);
+            if (!string.IsNullOrEmpty(cachePath))
+            {
+                known.Add(entry.contentMd5);
+                StageDownloadProcess = (float)(i + 1) / total;
+                if (onProgress != null) onProgress(StageDownloadProcess);
+                continue;
+            }
+            var req = WXAssetBundle.GetAssetBundle(url);
+            yield return req.SendWebRequest();
+            if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+            {
+                var dl = req.downloadHandler as DownloadHandlerWXAssetBundle;
+                if (dl != null && dl.assetBundle != null)
+                    dl.assetBundle.WXUnload(true);
+                known.Add(entry.contentMd5);
+            }
+            else
+            {
+                allOk = false;
+            }
+            req.Dispose();
+#else
+            WebGame_HttpRequest req = new WebGame_HttpRequest(url, true);
+            bool ok = false;
+            req.OnResult = (_, res) => ok = res;
+            yield return req.Get();
+            if (ok) known.Add(entry.contentMd5);
+            else allOk = false;
+#endif
+            StageDownloadProcess = (float)(i + 1) / total;
+            if (onProgress != null) onProgress(StageDownloadProcess);
+        }
+
+        SaveKnownCachedMd5s(known);
+        StageDownloadProcess = 1f;
+        if (onFinish != null) onFinish(allOk);
+    }
+
+    // 小游戏带进度条的过期缓存淘汰：对比单张权威总表全部三层有效 MD5，分帧清理已不在最新总表中的旧版缓存文件
+    public Coroutine CleanObsoleteMiniGameCacheAsync(Action<float> onCleanProgress, Action<int> onFinish, int filesPerFrame = 6)
+    {
+        return StartCoroutine(DoCleanObsoleteCacheCoroutine(onCleanProgress, onFinish, filesPerFrame));
+    }
+
+    private IEnumerator DoCleanObsoleteCacheCoroutine(Action<float> onCleanProgress, Action<int> onFinish, int filesPerFrame)
+    {
+        CleanProcess = 0f;
+        if (CurrentMapper == null)
+        {
+            CleanProcess = 1f;
+            if (onCleanProgress != null) onCleanProgress(1f);
+            if (onFinish != null) onFinish(0);
+            yield break;
+        }
+
+        HashSet<string> validMd5s = CurrentMapper.GetAllValidContentMd5Set();
+        HashSet<string> known = GetKnownCachedMd5s();
+        var obsolete = new List<string>();
+        foreach (string md5 in known)
+        {
+            if (!validMd5s.Contains(md5))
+                obsolete.Add(md5);
+        }
+
+        if (obsolete.Count == 0)
+        {
+            CleanProcess = 1f;
+            if (onCleanProgress != null) onCleanProgress(1f);
+            if (onFinish != null) onFinish(0);
+            yield break;
+        }
+
+        int batch = Math.Max(1, filesPerFrame);
+        for (int i = 0; i < obsolete.Count; ++i)
+        {
+            string oldMd5 = obsolete[i];
+            known.Remove(oldMd5);
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+            string oldUrl = BuildBundleUrl(oldMd5);
+            string cachePath = WX.GetCachePath(oldUrl);
+            if (!string.IsNullOrEmpty(cachePath))
+                WX.RemoveFile(cachePath);
+#endif
+            CleanProcess = (float)(i + 1) / obsolete.Count;
+            if (onCleanProgress != null) onCleanProgress(CleanProcess);
+            if ((i + 1) % batch == 0)
+                yield return null;
+        }
+
+        SaveKnownCachedMd5s(known);
+        CleanProcess = 1f;
+        if (onCleanProgress != null) onCleanProgress(1f);
+        if (onFinish != null) onFinish(obsolete.Count);
+    }
+
+    // 小游戏带进度条的资源修复：校验或全清微信本地 __GAME_FILE_CACHE -> 重新拉取最新总表并预热首包 + 已激活二次下载包
+    public Coroutine RepairMiniGameCacheAsync(bool fullCleanAllCache, Action<float> onVerifyAndCleanProgress, Action<float> onDownloadProgress, Action<bool> onFinish)
+    {
+        return StartCoroutine(DoRepairMiniGameCacheCoroutine(fullCleanAllCache, onVerifyAndCleanProgress, onDownloadProgress, onFinish));
+    }
+
+    private IEnumerator DoRepairMiniGameCacheCoroutine(bool fullCleanAllCache, Action<float> onVerifyAndCleanProgress, Action<float> onDownloadProgress, Action<bool> onFinish)
+    {
+        VerifyProcess = 0f;
+        CleanProcess = 0f;
+
+        if (fullCleanAllCache)
+        {
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+            bool cleanDone = false;
+            WX.CleanAllFileCache(_ => cleanDone = true);
+            while (!cleanDone) yield return null;
+#endif
+            SaveKnownCachedMd5s(new HashSet<string>());
+            VerifyProcess = 1f;
+            CleanProcess = 1f;
+            if (onVerifyAndCleanProgress != null) onVerifyAndCleanProgress(1f);
+        }
+        else
+        {
+            yield return DoCleanObsoleteCacheCoroutine(p =>
+            {
+                VerifyProcess = p;
+                if (onVerifyAndCleanProgress != null) onVerifyAndCleanProgress(p);
+            }, null, 6);
+        }
+
+        bool manifestOk = false;
+        bool manifestDone = false;
+        RequestStart(ok => { manifestOk = ok; manifestDone = true; }, () => { manifestOk = false; manifestDone = true; });
+        while (!manifestDone) yield return null;
+        if (!manifestOk || CurrentMapper == null)
+        {
+            if (onFinish != null) onFinish(false);
+            yield break;
+        }
+
+        var required = CurrentMapper.GetEntriesForStage(ResListFile.TierFirstPackage, ResListFile.TierSecondary, GetActivatedGroups());
+        bool dlOk = true;
+        yield return DoPreloadEntriesCoroutine(required, onDownloadProgress, ok => dlOk = ok);
+        if (onFinish != null) onFinish(dlOk);
     }
 }

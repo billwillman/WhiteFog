@@ -80,16 +80,21 @@ namespace ResourceBuildGraph
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button("全选筛选结果")) { foreach (var row in visible) selected.Add(row.id); changed = true; }
-                    if (GUILayout.Button("反选筛选结果")) { foreach (var row in visible) if (!selected.Remove(row.id)) selected.Add(row.id); changed = true; }
+                    if (GUILayout.Button("全选筛选结果")) { foreach (var row in visible.Where(r => !r.locked)) selected.Add(row.id); changed = true; }
+                    if (GUILayout.Button("反选筛选结果")) { foreach (var row in visible.Where(r => !r.locked)) if (!selected.Remove(row.id)) selected.Add(row.id); changed = true; }
                     if (GUILayout.Button("全不选")) { selected.Clear(); changed = true; }
                 }
                 scroll = EditorGUILayout.BeginScrollView(scroll, GUILayout.MinHeight(100), GUILayout.ExpandHeight(true));
                 foreach (var row in visible)
                 {
-                    string label = row.title + "  · " + ABBuildGraph.KindName(row.kind) + " [" + row.id.Substring(0, Math.Min(8, row.id.Length)) + "]";
-                    bool old = selected.Contains(row.id), next = EditorGUILayout.ToggleLeft(new GUIContent(label, paths[row.id]), old);
-                    if (old != next) { if (next) selected.Add(row.id); else selected.Remove(row.id); changed = true; }
+                    string label = (row.locked ? "🔒 [收集锁定·禁止删除] " : "") + row.title + "  · " + ABBuildGraph.KindName(row.kind) + " [" + row.id.Substring(0, Math.Min(8, row.id.Length)) + "]";
+                    using (new EditorGUI.DisabledScope(row.locked))
+                    {
+                        bool old = selected.Contains(row.id), next = EditorGUILayout.ToggleLeft(new GUIContent(label, row.locked ? row.lockReason : paths[row.id]), old);
+                        if (old != next && !row.locked) { if (next) selected.Add(row.id); else selected.Remove(row.id); changed = true; }
+                    }
+                    if (row.locked)
+                        EditorGUILayout.HelpBox("登录运行收集锁定的必需路径，不允许断开或删除。", MessageType.None);
                     string[] lines = paths[row.id].Split('\n');
                     EditorGUILayout.LabelField(lines.Length == 0 || string.IsNullOrEmpty(lines[0]) ? "（无资源输入路径）" : lines[0] + (lines.Length > 1 ? $"  …共 {lines.Length} 项，悬停查看" : ""), EditorStyles.miniLabel);
                 }

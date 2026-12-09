@@ -110,13 +110,13 @@ namespace ResourceBuildGraph
                 graph.edges.Any(e => e.from == sourceId && e.to == packId) && graph.edges.Any(e => e.from == packId && e.to == output.id);
         }
 
-        internal static Result Apply(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix = "", string targetNodeId = "", FilterSettings filter = null, int assetsPerBundle = 10)
-        { return ApplyCore(graph, parent, mode, recursive, selected, nameSuffix, targetNodeId, filter, false, false, assetsPerBundle); }
+        internal static Result Apply(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix = "", string targetNodeId = "", FilterSettings filter = null, int assetsPerBundle = 10, string outputNodeId = "")
+        { return ApplyCore(graph, parent, mode, recursive, selected, nameSuffix, targetNodeId, filter, false, false, assetsPerBundle, outputNodeId); }
 
-        internal static Result ApplyDirectDirectories(ABBuildGraph graph, string parent, bool scanSubdirectories, IEnumerable<string> selected, string nameSuffix = "", FilterSettings filter = null)
-        { return ApplyCore(graph, parent, PackMode.PerDirectory, false, selected, nameSuffix, "", filter, true, scanSubdirectories); }
+        internal static Result ApplyDirectDirectories(ABBuildGraph graph, string parent, bool scanSubdirectories, IEnumerable<string> selected, string nameSuffix = "", FilterSettings filter = null, string outputNodeId = "")
+        { return ApplyCore(graph, parent, PackMode.PerDirectory, false, selected, nameSuffix, "", filter, true, scanSubdirectories, 10, outputNodeId); }
 
-        static Result ApplyCore(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix, string targetNodeId, FilterSettings filter, bool directDirectories, bool scanSubdirectories, int assetsPerBundle = 10)
+        static Result ApplyCore(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix, string targetNodeId, FilterSettings filter, bool directDirectories, bool scanSubdirectories, int assetsPerBundle = 10, string outputNodeId = "")
         {
             // Recheck against current graph/folders, not a stale dialog snapshot.
             var rows = PreviewCore(graph, parent, mode, recursive, nameSuffix, targetNodeId, directDirectories, scanSubdirectories, filter);
@@ -128,8 +128,20 @@ namespace ResourceBuildGraph
             var result = new Result { skipped = requested.Count - chosen.Count };
             if (chosen.Count == 0) return result;
             var outputs = graph.nodes.Where(n => n.kind == BuildNodeKind.Output).ToList();
-            if (outputs.Count > 1) throw new InvalidOperationException("配置中存在多个输出节点，请先保留唯一输出，再批量导入。");
-            bool starter = Starter(graph, out var starterSource, out var starterPack) && (target == null || target == starterPack);
+            if (graph.deliveryMode == ABDeliveryMode.FullLocal && outputs.Count > 1)
+                throw new InvalidOperationException("配置中存在多个输出节点，请先保留唯一输出，再批量导入。");
+            BuildNode explicitOutput = null;
+            if (target == null && graph.deliveryMode != ABDeliveryMode.FullLocal)
+            {
+                explicitOutput = !string.IsNullOrEmpty(outputNodeId)
+                    ? outputs.FirstOrDefault(o => o.id == outputNodeId)
+                    : (graph.FindOutputByTier(graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? ABDeliveryTier.OnDemand : ABDeliveryTier.Secondary) ?? outputs.FirstOrDefault());
+                if (explicitOutput == null)
+                    throw new InvalidOperationException("请先初始化当前交付模式的输出节点后再批量导入。");
+            }
+            BuildNode starterSource = null, starterPack = null;
+            bool starter = graph.deliveryMode == ABDeliveryMode.FullLocal && Starter(graph, out starterSource, out starterPack) && (target == null || target == starterPack);
+            if (!starter) { starterSource = null; starterPack = null; }
             int baseNodes = target == null ? 2 : 1;
             int added = chosen.Count * (baseNodes + (filter == null ? 0 : 1)) - (starter ? baseNodes : 0);
             if (graph.nodes.Count + added + (target == null && outputs.Count == 0 ? 1 : 0) > 512 || graph.edges.Count + added > 4096)
@@ -139,7 +151,7 @@ namespace ResourceBuildGraph
             float packOffset = filter == null ? 330 : 660;
             float x = target != null ? target.position.x - packOffset : graph.nodes.Count == 0 ? 0 : graph.nodes.Min(n => n.position.x);
             float y = graph.nodes.Count == 0 ? 60 : graph.nodes.Max(n => n.position.y) + 140;
-            var output = target != null ? null : outputs.Count == 1 ? outputs[0] : graph.Add(BuildNodeKind.Output, new Vector2(x + packOffset + 330, y + (chosen.Count - 1) * 70));
+            var output = target != null ? null : explicitOutput != null ? explicitOutput : outputs.Count == 1 ? outputs[0] : graph.Add(BuildNodeKind.Output, new Vector2(x + packOffset + 330, y + (chosen.Count - 1) * 70));
             for (int i = 0; i < chosen.Count; i++)
             {
                 var row = chosen[i]; bool reuse = starter && i == 0;

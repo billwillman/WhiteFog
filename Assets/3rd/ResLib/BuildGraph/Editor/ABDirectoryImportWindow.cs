@@ -17,6 +17,7 @@ namespace ResourceBuildGraph
         [SerializeField] bool scanSubdirectories;
         [SerializeField] string nameSuffix = "";
         [SerializeField] string targetNodeId = "";
+        [SerializeField] string outputNodeId = "";
         [SerializeField] bool uniformFilter;
         [SerializeField] string filterExtensions = "";
         [SerializeField] string filterInclude = "*";
@@ -33,7 +34,7 @@ namespace ResourceBuildGraph
         {
             var window = GetWindow<ABDirectoryImportWindow>(true, "批量导入目录规则", true);
             window.minSize = new Vector2(600, 460);
-            if (window.graph != graph) window.targetNodeId = "";
+            if (window.graph != graph) { window.targetNodeId = ""; window.outputNodeId = ""; }
             window.graph = graph; window.completed = completed;
             window.rows = null; window.selected.Clear(); window.message = null;
             string selection = AssetDatabase.GetAssetPath(Selection.activeObject);
@@ -53,6 +54,8 @@ namespace ResourceBuildGraph
                 scanSubdirectories = EditorGUILayout.Toggle(new GUIContent("递归扫描子目录", "关闭：只扫描父目录的一级子目录。开启：扫描所有层级，每个目录只收集直属文件，空目录跳过但继续扫描其下级。"), scanSubdirectories);
             else DrawTarget();
             bool sharedTarget = !directDirectoryBundles && !string.IsNullOrEmpty(targetNodeId);
+            if (!sharedTarget && graph != null && graph.deliveryMode != ABDeliveryMode.FullLocal)
+                DrawOutputStageSelector();
             bool validTarget = !sharedTarget || (graph != null && graph.nodes.Count(n => n != null && n.id == targetNodeId && ABDirectoryRuleImporter.CanTarget(n)) == 1);
             if (!directDirectoryBundles)
             {
@@ -141,16 +144,29 @@ namespace ResourceBuildGraph
             }
             catch (Exception ex) { rows = null; selected.Clear(); message = ex.Message; }
         }
+        void DrawOutputStageSelector()
+        {
+            var outputs = graph.nodes.Where(n => n != null && n.kind == BuildNodeKind.Output).OrderBy(n => (int)n.outputTier).ToList();
+            if (outputs.Count == 0) return;
+            if (string.IsNullOrEmpty(outputNodeId) || !outputs.Any(o => o.id == outputNodeId))
+            {
+                var preferred = graph.FindOutputByTier(graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? ABDeliveryTier.OnDemand : ABDeliveryTier.Secondary) ?? outputs[0];
+                outputNodeId = preferred.id;
+            }
+            int current = outputs.FindIndex(o => o.id == outputNodeId);
+            int next = EditorGUILayout.Popup("接入阶段输出", Mathf.Max(0, current), outputs.Select(o => o.title).ToArray());
+            outputNodeId = outputs[next].id;
+        }
         void Import()
         {
             try
             {
                 var filter = ImportFilter();
                 var result = directDirectoryBundles
-                    ? ABDirectoryRuleImporter.ApplyDirectDirectories(graph, AssetDatabase.GetAssetPath(parent), scanSubdirectories, selected, nameSuffix, filter)
-                    : ABDirectoryRuleImporter.Apply(graph, AssetDatabase.GetAssetPath(parent), mode, recursive, selected, nameSuffix, targetNodeId, filter, assetsPerBundle);
+                    ? ABDirectoryRuleImporter.ApplyDirectDirectories(graph, AssetDatabase.GetAssetPath(parent), scanSubdirectories, selected, nameSuffix, filter, outputNodeId)
+                    : ABDirectoryRuleImporter.Apply(graph, AssetDatabase.GetAssetPath(parent), mode, recursive, selected, nameSuffix, targetNodeId, filter, assetsPerBundle, outputNodeId);
                 completed?.Invoke(result);
-                Preview(); message = "已导入 " + result.count + " 个目录规则，" + (directDirectoryBundles || string.IsNullOrEmpty(targetNodeId) ? "通过独立分包连接到唯一输出" : "资源输入全部连接到所选节点") + "；跳过 " + result.skipped + " 项。配置尚未保存，请回主窗口预览 / 校验后保存。";
+                Preview(); message = "已导入 " + result.count + " 个目录规则，" + (directDirectoryBundles || string.IsNullOrEmpty(targetNodeId) ? "通过独立分包连接到目标输出" : "资源输入全部连接到所选节点") + "；跳过 " + result.skipped + " 项。配置尚未保存，请回主窗口预览 / 校验后保存。";
             }
             catch (Exception ex) { message = ex.Message; }
         }

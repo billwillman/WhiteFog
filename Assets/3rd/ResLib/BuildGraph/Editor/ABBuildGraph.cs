@@ -10,6 +10,18 @@ namespace ResourceBuildGraph
     public enum BuildNodeKind { Source, Filter, Pack, Output }
     public enum PackMode { PerAsset, PerDirectory, Together, ByCount }
     public enum BundleCompression { Uncompressed = 0, Lzma = 1, Lz4 = 2 }
+    public enum ABDeliveryMode
+    {
+        FullLocal = 0,
+        AppSplit = 1,
+        WeixinMiniGameThreeStage = 2
+    }
+    public enum ABDeliveryTier : byte
+    {
+        FirstPackage = 1,
+        Secondary = 2,
+        OnDemand = 3
+    }
 
     [Serializable]
     public sealed class ABRawCopyRule
@@ -39,6 +51,12 @@ namespace ResourceBuildGraph
         public int assetsPerBundle = 10;
         public string bundleName = "";
         public bool customBundleName;
+        public ABDeliveryTier outputTier = ABDeliveryTier.FirstPackage;
+        public string downloadGroup = "";
+        public bool collectedLocked;
+        public ABDeliveryTier collectedTier = ABDeliveryTier.FirstPackage;
+        public List<string> lockedSourceGuids = new List<string>();
+        public string collectedStamp = "";
     }
 
     [Serializable]
@@ -56,6 +74,10 @@ namespace ResourceBuildGraph
         public List<BuildNode> nodes = new List<BuildNode>();
         public List<BuildEdge> edges = new List<BuildEdge>();
         public BuildTarget target = BuildTarget.StandaloneWindows64;
+        public ABDeliveryMode deliveryMode = ABDeliveryMode.FullLocal;
+        public float onDemandWarnMB = 2f;
+        public float onDemandErrorMB = 5f;
+        public bool blockBuildOnOversizeOnDemand;
         public BundleCompression compression = BundleCompression.Lz4;
         public bool incrementalBundles = true;
         [Range(1, 8)] public int fileIoConcurrency = 2;
@@ -144,6 +166,245 @@ namespace ResourceBuildGraph
         {
             return from != BuildNodeKind.Output && to != BuildNodeKind.Source &&
                 (from != BuildNodeKind.Pack || to == BuildNodeKind.Output);
+        }
+
+        public static bool IsWeixinMiniGameTarget(BuildTarget buildTarget)
+        {
+            if (TryResolveWeixinBuildTarget(out var wxTarget) && buildTarget == wxTarget)
+                return true;
+            string name = buildTarget.ToString();
+            return string.Equals(name, "WeixinMiniGame", StringComparison.Ordinal) ||
+                   string.Equals(name, "MiniGame", StringComparison.Ordinal);
+        }
+
+        public static bool TryResolveWeixinBuildTarget(out BuildTarget buildTarget)
+        {
+            return Enum.TryParse("WeixinMiniGame", false, out buildTarget) ||
+                   Enum.TryParse("MiniGame", false, out buildTarget);
+        }
+
+        public static ABDeliveryTier[] ExpectedOutputTiers(ABDeliveryMode mode)
+        {
+            switch (mode)
+            {
+                case ABDeliveryMode.AppSplit:
+                    return new[] { ABDeliveryTier.FirstPackage, ABDeliveryTier.Secondary };
+                case ABDeliveryMode.WeixinMiniGameThreeStage:
+                    return new[] { ABDeliveryTier.FirstPackage, ABDeliveryTier.Secondary, ABDeliveryTier.OnDemand };
+                default:
+                    return new[] { ABDeliveryTier.FirstPackage };
+            }
+        }
+
+        public static string OutputRoleTitle(ABDeliveryMode mode, ABDeliveryTier tier)
+        {
+            if (mode == ABDeliveryMode.FullLocal) return KindName(BuildNodeKind.Output);
+            switch (tier)
+            {
+                case ABDeliveryTier.FirstPackage:
+                    return mode == ABDeliveryMode.WeixinMiniGameThreeStage ? "首包输出 (首次进入)" : "首包输出 (StreamingAssets)";
+                case ABDeliveryTier.Secondary:
+                    return mode == ABDeliveryMode.WeixinMiniGameThreeStage ? "二次下载输出 (登录/章节)" : "二次下载输出 (CDN热更)";
+                default:
+                    return "边玩边下输出 (CDN按需)";
+            }
+        }
+
+        public static string TierShortLabel(ABDeliveryTier tier)
+        {
+            switch (tier)
+            {
+                case ABDeliveryTier.FirstPackage: return "首包";
+                case ABDeliveryTier.Secondary: return "二次下载";
+                default: return "边玩边下";
+            }
+        }
+
+        public static bool IsValidDownloadGroup(string raw, out string normalized, out string error)
+        {
+            string trimmed = (raw ?? "").Trim();
+            if (string.IsNullOrEmpty(trimmed) || string.Equals(trimmed, "default", StringComparison.OrdinalIgnoreCase))
+            {
+                normalized = "base";
+                error = null;
+                return true;
+            }
+            normalized = trimmed.ToLowerInvariant();
+            for (int i = 0; i < normalized.Length; i++)
+            {
+                char c = normalized[i];
+                if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'))
+                {
+                    error = "下载章节分组仅允许字母、数字、下划线和短横线（不能含分号、冒号、竖线或空格）：" + raw;
+                    return false;
+                }
+            }
+            error = null;
+            return true;
+        }
+
+        public static string NormalizeDownloadGroup(string raw)
+        {
+            return IsValidDownloadGroup(raw, out string normalized, out _) ? normalized : "base";
+        }
+
+        public BuildNode FindOutputByTier(ABDeliveryTier tier)
+        {
+            if (deliveryMode == ABDeliveryMode.FullLocal)
+                return nodes.FirstOrDefault(n => n != null && n.kind == BuildNodeKind.Output);
+            return nodes.FirstOrDefault(n => n != null && n.kind == BuildNodeKind.Output && n.outputTier == tier);
+        }
+
+        public ABDeliveryTier RequiredCollectionTier()
+        {
+            return deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage
+                ? ABDeliveryTier.Secondary
+                : ABDeliveryTier.FirstPackage;
+        }
+
+        public static string LockBadgeText(BuildNode node)
+        {
+            if (node == null || !node.collectedLocked) return "";
+            return node.collectedTier == ABDeliveryTier.Secondary
+                ? "🔒 收集锁定 · 二次下载必需"
+                : "🔒 收集锁定 · 首包必需";
+        }
+
+        public string GetLockProtectReason(BuildNode node)
+        {
+            ABDeliveryTier tier = node != null && node.collectedLocked ? node.collectedTier : RequiredCollectionTier();
+            if (tier == ABDeliveryTier.Secondary)
+                return "该节点/资源由【运行登录界面收集 AB】自动生成，属于三段式小游戏进入后【二次下载】的核心必需资源，一旦删除或断开将导致登录进入主流程时缺失必需预下载 AB 报错，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
+            return "该节点/资源由【运行登录界面收集 AB】自动生成，属于二段式【首包 (StreamingAssets)】启动至登录/热更界面的核心必需资源，一旦删除或断开将导致装包首次启动缺包黑屏或报错，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
+        }
+
+        public bool IsProtectedRoleOutput(BuildNode node)
+        {
+            return node != null && node.kind == BuildNodeKind.Output && deliveryMode != ABDeliveryMode.FullLocal &&
+                ExpectedOutputTiers(deliveryMode).Contains(node.outputTier);
+        }
+
+        public bool IsLockedCollectionEdge(BuildEdge edge, out string reason)
+        {
+            reason = null;
+            if (edge == null) return false;
+            var from = nodes.FirstOrDefault(n => n != null && n.id == edge.from);
+            var to = nodes.FirstOrDefault(n => n != null && n.id == edge.to);
+            if (from == null || to == null) return false;
+            if (from.collectedLocked && to.collectedLocked)
+            {
+                reason = GetLockProtectReason(from);
+                return true;
+            }
+            if (from.collectedLocked && from.kind == BuildNodeKind.Pack && to.kind == BuildNodeKind.Output)
+            {
+                if (deliveryMode == ABDeliveryMode.FullLocal || to.outputTier <= from.collectedTier)
+                {
+                    reason = GetLockProtectReason(from);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public void ApplyDeliveryMode(ABDeliveryMode nextMode)
+        {
+            deliveryMode = nextMode;
+            if (nextMode == ABDeliveryMode.WeixinMiniGameThreeStage && TryResolveWeixinBuildTarget(out var wxTarget))
+                target = wxTarget;
+            EnsureModeOutputs();
+        }
+
+        public void EnsureModeOutputs()
+        {
+            var existingOutputs = nodes.Where(n => n != null && n.kind == BuildNodeKind.Output).ToList();
+            if (deliveryMode == ABDeliveryMode.FullLocal)
+            {
+                if (existingOutputs.Count == 0)
+                    Add(BuildNodeKind.Output, new Vector2(560, 60));
+                else if (existingOutputs.Count > 1)
+                {
+                    var primary = existingOutputs[0];
+                    primary.outputTier = ABDeliveryTier.FirstPackage;
+                    if (primary.title.StartsWith("首包输出", StringComparison.Ordinal))
+                        primary.title = KindName(BuildNodeKind.Output);
+                    for (int i = 1; i < existingOutputs.Count; i++)
+                    {
+                        var extra = existingOutputs[i];
+                        foreach (var edge in edges.Where(e => e.to == extra.id).ToList())
+                        {
+                            if (!edges.Any(e => e.from == edge.from && e.to == primary.id))
+                                edges.Add(new BuildEdge(edge.from, primary.id));
+                        }
+                        edges.RemoveAll(e => e.to == extra.id || e.from == extra.id);
+                        nodes.Remove(extra);
+                    }
+                }
+                return;
+            }
+
+            var expected = ExpectedOutputTiers(deliveryMode);
+            Vector2 basePos = existingOutputs.Count > 0
+                ? new Vector2(existingOutputs[0].position.x, existingOutputs.Min(o => o.position.y))
+                : new Vector2(560, 60);
+            var assigned = new Dictionary<ABDeliveryTier, BuildNode>();
+            foreach (var tier in expected)
+            {
+                var match = existingOutputs.FirstOrDefault(o => o.outputTier == tier && !assigned.Values.Contains(o));
+                if (match != null) assigned[tier] = match;
+            }
+            foreach (var tier in expected)
+            {
+                if (assigned.ContainsKey(tier)) continue;
+                var spare = existingOutputs.FirstOrDefault(o => !assigned.Values.Contains(o));
+                if (spare != null)
+                {
+                    spare.outputTier = tier;
+                    assigned[tier] = spare;
+                }
+                else
+                {
+                    int row = Array.IndexOf(expected, tier);
+                    var created = Add(BuildNodeKind.Output, basePos + new Vector2(0, row * 140));
+                    created.outputTier = tier;
+                    assigned[tier] = created;
+                }
+            }
+            for (int i = 0; i < expected.Length; i++)
+            {
+                var tier = expected[i];
+                var outNode = assigned[tier];
+                outNode.outputTier = tier;
+                outNode.title = OutputRoleTitle(deliveryMode, tier);
+            }
+            var fallback = assigned.ContainsKey(ABDeliveryTier.Secondary) ? assigned[ABDeliveryTier.Secondary] : assigned[ABDeliveryTier.FirstPackage];
+            foreach (var extra in existingOutputs.Where(o => !assigned.Values.Contains(o)).ToList())
+            {
+                foreach (var edge in edges.Where(e => e.to == extra.id).ToList())
+                {
+                    if (!edges.Any(e => e.from == edge.from && e.to == fallback.id))
+                        edges.Add(new BuildEdge(edge.from, fallback.id));
+                }
+                edges.RemoveAll(e => e.to == extra.id || e.from == extra.id);
+                nodes.Remove(extra);
+            }
+
+            // Re-anchor any locked collection pack node if mode switched between 2-stage and 3-stage.
+            ABDeliveryTier requiredTier = RequiredCollectionTier();
+            if (assigned.TryGetValue(requiredTier, out var requiredOutput))
+            {
+                foreach (var lockedNode in nodes.Where(n => n != null && n.collectedLocked))
+                {
+                    lockedNode.collectedTier = requiredTier;
+                    if (lockedNode.kind == BuildNodeKind.Pack)
+                    {
+                        var outIds = new HashSet<string>(assigned.Values.Select(o => o.id));
+                        edges.RemoveAll(e => e.from == lockedNode.id && outIds.Contains(e.to) && e.to != requiredOutput.id);
+                        if (!edges.Any(e => e.from == lockedNode.id && e.to == requiredOutput.id))
+                            edges.Add(new BuildEdge(lockedNode.id, requiredOutput.id));
+                    }
+                }
+            }
         }
     }
 }

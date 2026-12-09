@@ -9,7 +9,7 @@ namespace ResourceBuildGraph
     // Does not call the legacy methods which delete existing output or edit Assets.
     public sealed class ABOutputLayout
     {
-        public string root, version, lastVersion, cdn, work, cacheRoot, project;
+        public string root, version, lastVersion, cdn, sharedAbCdn, work, cacheRoot, project;
 
         public static string UpgradeOldDefault(string path)
         {
@@ -41,9 +41,12 @@ namespace ResourceBuildGraph
             ValidateVersion(current);
             string root = ABGraphBuilder.ValidateOutputRoot(graph.outputRoot);
             var result = new ABOutputLayout { root = root, version = current, lastVersion = previous,
-                cdn = Path.Combine(root, current), work = Path.Combine(root, ".manifest_" + current), project = Path.Combine(root, "Proj") };
+                cdn = Path.Combine(root, current),
+                sharedAbCdn = graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && ABBuildGraph.IsWeixinMiniGameTarget(graph.target) ? Path.Combine(root, "ab") : null,
+                work = Path.Combine(root, ".manifest_" + current), project = Path.Combine(root, "Proj") };
             result.cacheRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/ABBuild", ABGraphPlanner.Hash(root.ToLowerInvariant()).Substring(0, 12)));
-            EnsureNoLinks(result.cdn); EnsureNoLinks(result.work); EnsureNoLinks(result.project); EnsureNoLinks(Path.Combine(root, "version.txt"));
+            EnsureNoLinks(result.cdn); if (!string.IsNullOrEmpty(result.sharedAbCdn)) EnsureNoLinks(result.sharedAbCdn);
+            EnsureNoLinks(result.work); EnsureNoLinks(result.project); EnsureNoLinks(Path.Combine(root, "version.txt"));
             EnsureNoLinks(result.cacheRoot);
             return result;
         }
@@ -67,7 +70,7 @@ namespace ResourceBuildGraph
             if (string.IsNullOrEmpty(version) || version.Length > 80 || !Regex.IsMatch(version, @"^[A-Za-z0-9][A-Za-z0-9._-]*$") || version.EndsWith(".", StringComparison.Ordinal))
                 throw new InvalidOperationException("资源版本必须是安全的单层目录名，例如 1.000；不能含斜杠、空格、分号或路径跳转。");
             if (Regex.IsMatch(version, @"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)", RegexOptions.IgnoreCase) ||
-                Regex.IsMatch(version, @"^(Proj|Win_Build|WebGL_Build|Player|Runtime|CDN|Bundles|Index|version\.txt|PLAYER_STARTED\.txt|PLAYER_SUCCESS\.txt|PLAYER_FAILED\.txt|PlayerBuild\.log|PlayerProbe\.txt|PlayerProbe\.log)$", RegexOptions.IgnoreCase))
+                Regex.IsMatch(version, @"^(ab|StreamingAssets|Proj|Win_Build|WebGL_Build|Player|Runtime|CDN|Bundles|Index|version\.txt|PLAYER_STARTED\.txt|PLAYER_SUCCESS\.txt|PLAYER_FAILED\.txt|PlayerBuild\.log|PlayerProbe\.txt|PlayerProbe\.log)$", RegexOptions.IgnoreCase))
                 throw new InvalidOperationException("版本目录名称与保留名称冲突：" + version);
         }
 

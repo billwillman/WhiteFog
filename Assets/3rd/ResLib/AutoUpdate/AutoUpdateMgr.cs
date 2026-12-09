@@ -29,7 +29,11 @@ namespace AutoUpdate
 		auUpdateFileProcess,
 		// 完成
 		auFinished,
-		auEnd
+		auEnd,
+		// 本地文件完整性校验（资源修复）
+		auVerifyLocal,
+		// 带进度条的过期/损坏缓存淘汰
+		auCleanObsolete
 	}
 
 	public enum AutoUpdateErrorType
@@ -65,19 +69,33 @@ namespace AutoUpdate
 
 		internal bool IsVersionNoUpdate ()
 		{
+			if (m_ForceCheckFileList || HasUnsyncedActivatedGroups ())
+				return false;
 			return IsVersionTxtNoUpdate () && IsFileListNoUpdate();
 		}
 
 		public AutoUpdateMgr ()
 		{
 			DownProcess = 0;
+			VerifyProcess = 0;
+			CleanProcess = 0;
 			m_WritePath = FilePathMgr.Instance.WritePath;
 			m_StateMgr = new AutoUpdateStateMgr (this);
 			m_UpdateFile = new AutoUpdateCfgFile ();
 			if (!string.IsNullOrEmpty (m_WritePath)) {
 				m_UpdateFile.SaveFileName = StringHelper.Format ("{0}/{1}", m_WritePath, _cUpdateTxt);
 			}
+			LoadActivatedGroups ();
 			RegisterStates ();
+		}
+
+		public void SetWritePath (string customWritePath)
+		{
+			m_WritePath = string.IsNullOrEmpty (customWritePath) ? FilePathMgr.Instance.WritePath : customWritePath;
+			if (m_UpdateFile != null && !string.IsNullOrEmpty (m_WritePath)) {
+				m_UpdateFile.SaveFileName = StringHelper.Format ("{0}/{1}", m_WritePath, _cUpdateTxt);
+			}
+			LoadActivatedGroups ();
 		}
 
 		internal string WritePath {
@@ -113,6 +131,12 @@ namespace AutoUpdate
 
 			AutoUpdateStateMgr.Register(AutoUpdateState.auUnZipRes,
 				new AutoUpdateUnZipState());
+
+			AutoUpdateStateMgr.Register(AutoUpdateState.auVerifyLocal,
+				new AutoUpdateVerifyState());
+
+			AutoUpdateStateMgr.Register(AutoUpdateState.auCleanObsolete,
+				new AutoUpdateCleanState());
 		}
 
 		internal void HttpRelease ()
@@ -142,6 +166,9 @@ namespace AutoUpdate
 
 		public void Clear ()
 		{
+			m_MiniGameBridgeActive = false;
+			if (MiniGame_ResProxyMgr.Instance != null)
+				MiniGame_ResProxyMgr.Instance.CancelBridge ();
 			lock (m_Lock)
 			{
 				m_StateMsgList.Clear ();
@@ -236,17 +263,38 @@ namespace AutoUpdate
 			if (string.IsNullOrEmpty (m_WritePath))
 				return;
 
+			ResListFile lookupList = (m_ServerResListFile != null && m_ServerResListFile.Count > 0)
+				? m_ServerResListFile
+				: m_LocalResListFile;
+
 			var iter = m_UpdateFile.GetIter ();
 			while (iter.MoveNext ()) {
-				string fileName = StringHelper.Format ("{0}/{1}", m_WritePath, iter.Current.Key);
+				string contentMd5 = iter.Current.Key;
+				string fileName = StringHelper.Format ("{0}/{1}", m_WritePath, contentMd5);
 				if (File.Exists (fileName)) {
-					string fileNameMd5 = m_LocalResListFile.FindFileNameMd5 (iter.Current.Key);
-					if (!string.IsNullOrEmpty (fileNameMd5)) {
+					List<string> targetNames = lookupList.FindAllFileNamesByContentMd5 (contentMd5);
+					if (targetNames.Count == 0) {
+						string fallback = m_LocalResListFile.FindFileNameMd5 (contentMd5);
+						if (!string.IsNullOrEmpty (fallback))
+							targetNames.Add (fallback);
+					}
+					for (int i = 0; i < targetNames.Count; ++i) {
+						string fileNameMd5 = targetNames [i];
 						string newFileName = StringHelper.Format ("{0}/{1}", m_WritePath, fileNameMd5);
 						if (File.Exists (newFileName))
 							File.Delete (newFileName);
-						File.Move (fileName, newFileName);
+						if (i == targetNames.Count - 1)
+							File.Move (fileName, newFileName);
+						else
+							File.Copy (fileName, newFileName, true);
+
+						ResListFile.ResInfo sInfo;
+						if (m_ServerResListFile != null && m_ServerResListFile.TryGetInfo (fileNameMd5, out sInfo)) {
+							m_LocalResListFile.AddFile (fileNameMd5, sInfo.fileContentMd5, sInfo.isFirstDown, sInfo.fileSize, sInfo.deliveryTier, sInfo.downloadGroups);
+						}
 					}
+					if (File.Exists (fileName))
+						File.Delete (fileName);
 				}
 			}
 			iter.Dispose ();
@@ -255,6 +303,90 @@ namespace AutoUpdate
 			string updateFileName = StringHelper.Format ("{0}/{1}", m_WritePath, _cUpdateTxt);
 			if (File.Exists (updateFileName))
 				File.Delete (updateFileName);
+		}
+
+		internal void PreparePostDownloadCleanup ()
+		{
+			ChangeUpdateFileNames ();
+
+			// 同步本地已拥有且未改 MD5 条目的最新阶段/章节元数据（绝不虚报未下载的边玩边下或未激活章节包）
+			if (m_ServerResListFile != null && m_ServerResListFile.Count > 0) {
+				var existingKeys = new List<string> ();
+				var iter = m_LocalResListFile.GetIter ();
+				while (iter.MoveNext ())
+					existingKeys.Add (iter.Current.Key);
+				iter.Dispose ();
+
+				for (int i = 0; i < existingKeys.Count; ++i) {
+					string key = existingKeys [i];
+					ResListFile.ResInfo localInfo;
+					ResListFile.ResInfo serverInfo;
+					if (m_LocalResListFile.TryGetInfo (key, out localInfo) &&
+						m_ServerResListFile.TryGetInfo (key, out serverInfo) &&
+						string.Compare (localInfo.fileContentMd5, serverInfo.fileContentMd5, StringComparison.CurrentCultureIgnoreCase) == 0) {
+						m_LocalResListFile.AddFile (key, serverInfo.fileContentMd5, serverInfo.isFirstDown, serverInfo.fileSize, serverInfo.deliveryTier, serverInfo.downloadGroups);
+					}
+				}
+			}
+
+			PendingCleanFilePaths.Clear ();
+			PendingRemoveManifestKeys.Clear ();
+			if (m_ServerResListFile != null && m_ServerResListFile.Count > 0 && !string.IsNullOrEmpty (m_WritePath)) {
+				List<string> obsoleteKeys = m_LocalResListFile.GetObsoleteLocalKeys (m_ServerResListFile, m_MaxAutoUpdateTier, m_ActivatedGroups);
+				for (int i = 0; i < obsoleteKeys.Count; ++i) {
+					string key = obsoleteKeys [i];
+					PendingRemoveManifestKeys.Add (key);
+					string fullPath = StringHelper.Format ("{0}/{1}", m_WritePath, key);
+					if (File.Exists (fullPath))
+						PendingCleanFilePaths.Add (fullPath);
+				}
+			}
+
+			CleanedFileCount = 0;
+			TotalCleanFileCount = PendingCleanFilePaths.Count;
+			CleanProcess = TotalCleanFileCount == 0 ? 1.0f : 0.0f;
+			NextStateAfterClean = AutoUpdateState.auEnd;
+			CommitAfterClean = true;
+		}
+
+		internal void CommitClientManifestAndVersion ()
+		{
+			for (int i = 0; i < PendingRemoveManifestKeys.Count; ++i)
+				m_LocalResListFile.RemoveKey (PendingRemoveManifestKeys [i]);
+			PendingRemoveManifestKeys.Clear ();
+			PendingCleanFilePaths.Clear ();
+
+			if (!string.IsNullOrEmpty (m_WritePath)) {
+				string listPath = StringHelper.Format ("{0}/{1}", m_WritePath, _cFileListTxt);
+				m_LocalResListFile.SaveToFile (listPath);
+
+				if (!string.IsNullOrEmpty (CurrServeResrVersion) && !string.IsNullOrEmpty (ServerFileListContentMd5)) {
+					LocalResVersion = CurrServeResrVersion;
+					LocalFileListContentMd5 = ServerFileListContentMd5;
+					string verPath = StringHelper.Format ("{0}/{1}", m_WritePath, _cVersionTxt);
+					FileStream stream = new FileStream (verPath, FileMode.Create, FileAccess.Write);
+					try {
+						string s = StringHelper.Format ("res={0}\r\nfileList={1}", LocalResVersion, LocalFileListContentMd5);
+						byte[] bytes = System.Text.Encoding.ASCII.GetBytes (s);
+						stream.Write (bytes, 0, bytes.Length);
+					} finally {
+						stream.Close ();
+						stream.Dispose ();
+					}
+				}
+			}
+
+			m_SyncedGroups.Clear ();
+			foreach (string g in m_ActivatedGroups)
+				m_SyncedGroups.Add (g);
+			SaveActivatedGroups ();
+
+			if (m_ServerResListFile != null)
+				m_ServerResListFile.Clear ();
+			m_ForceCheckFileList = false;
+			m_IsRepairMode = false;
+			m_RepairFullReset = false;
+			CommitAfterClean = false;
 		}
 
 		private void AddChgState (AutoUpdateState state)
@@ -295,26 +427,250 @@ namespace AutoUpdate
 			}
 		}
 
+		// 小游戏第 1 段启动首包 Loading 条入口（仅拉取最新总表 + Tier 1 首包输出；App 原生端首包已在 StreamingAssets 内，调用后直接安全完成 auEnd）
+		public void StartFirstPackageAutoUpdate (string url, float connectTimeOut = 5.0f)
+		{
+			if (UseMiniGameProxyBridge) {
+				StartInternalAutoUpdate (url, 1, connectTimeOut, 1024 * 64, false, false, ResListFile.TierFirstPackage, null);
+				return;
+			}
+			Clear ();
+			m_ResServerAddr = url;
+			DownProcess = 1f;
+			AddChgState (AutoUpdateState.auEnd);
+		}
+
+		// 全平台通用：进入游戏登录完的【二次下载】多线程入口（App 走差量持久化热更，微信小游戏自动桥接 MiniGame_ResProxyMgr 走 UnityWebRequest + WXAssetBundle）
 		public void StartMultAutoUpdate(string url, int threadCnt = 5, float connectTimeOut = 5.0f, int httpFileBufSize = 1024 * 64)
+		{
+			StartInternalAutoUpdate (url, threadCnt, connectTimeOut, httpFileBufSize, false, false, m_MaxAutoUpdateTier, null);
+		}
+
+
+		// 全平台通用：进入游戏登录完的【二次下载】标准入口
+		public void StartAutoUpdate (string url, float connectTimeOut = 5.0f, int httpFileBufSize = 1024 * 64)
+		{
+			StartMultAutoUpdate(url, 1, connectTimeOut, httpFileBufSize);
+		}
+
+		// 外部按章节/阶段触发二次分包下载；激活后会持久化记录，后续版本登录例行 AutoUpdate 将自动纳入该章节差异热更
+		public void StartGroupAutoUpdate (string groupName, string url, int threadCnt = 5, float connectTimeOut = 5.0f, int httpFileBufSize = 1024 * 64)
+		{
+			ActivateDownloadGroup (groupName);
+			m_ForceCheckFileList = true;
+			StartInternalAutoUpdate (url, threadCnt, connectTimeOut, httpFileBufSize, false, false, m_MaxAutoUpdateTier, NormalizeGroup (groupName));
+		}
+
+		// 资源修复入口：带进度条校验本地文件完整性 -> 带进度条清理损坏/过期/孤儿残留 -> 精准重下缺失与损坏文件（fullReset=true 时清空可写缓存全量重下）
+		public void StartRepairAutoUpdate (string url, bool fullReset = false, int threadCnt = 5, float connectTimeOut = 5.0f, int httpFileBufSize = 1024 * 64)
+		{
+			m_ForceCheckFileList = true;
+			StartInternalAutoUpdate (url, threadCnt, connectTimeOut, httpFileBufSize, true, fullReset, m_MaxAutoUpdateTier, null);
+		}
+
+		public bool UseMiniGameProxyBridge {
+			get { return m_UseMiniGameProxyBridge; }
+			set { m_UseMiniGameProxyBridge = value; }
+		}
+
+		private void StartInternalAutoUpdate (string url, int threadCnt, float connectTimeOut, int httpFileBufSize, bool repairMode, bool repairFullReset, byte effectiveMaxTier, string specificGroup)
 		{
 			Clear ();
 			m_ResServerAddr = url;
+			m_IsRepairMode = repairMode;
+			m_RepairFullReset = repairFullReset;
+			if (repairMode)
+				m_ForceCheckFileList = true;
 
 			DownProcess = 0;
+			VerifyProcess = 0;
+			CleanProcess = 0;
+			VerifiedFileCount = 0;
+			TotalVerifyFileCount = 0;
+			CorruptedFileCount = 0;
+			CleanedFileCount = 0;
+			TotalCleanFileCount = 0;
+			PendingCleanFilePaths.Clear ();
+			PendingRemoveManifestKeys.Clear ();
+			CommitAfterClean = false;
+
 			TotalDownM = 0;
 			CurDownM = 0;
 			ThreadCount = threadCnt;
 			m_HttpConnectTimeOut = connectTimeOut;
 			m_HttpFileBufSize = httpFileBufSize;
 
+			if (m_UseMiniGameProxyBridge) {
+				m_MiniGameBridgeActive = true;
+				AddChgState (AutoUpdateState.auPrepare);
+				MiniGame_ResProxyMgr proxy = MiniGame_ResProxyMgr.EnsureHost ();
+				proxy.StartAutoUpdateBridge (
+					url,
+					effectiveMaxTier,
+					specificGroup,
+					m_ActivatedGroups,
+					repairMode,
+					repairFullReset,
+					m_CleanFilesPerFrame,
+					(serverVer, listMd5) => {
+						CurrServeResrVersion = serverVer;
+						ServerFileListContentMd5 = listMd5;
+					},
+					state => {
+						if (state == AutoUpdateState.auEnd) {
+							LocalResVersion = CurrServeResrVersion;
+							LocalFileListContentMd5 = ServerFileListContentMd5;
+							m_SyncedGroups.Clear ();
+							foreach (string g in m_ActivatedGroups)
+								m_SyncedGroups.Add (g);
+							m_ForceCheckFileList = false;
+							m_IsRepairMode = false;
+							m_RepairFullReset = false;
+						}
+						AddChgState (state);
+					},
+					(verifyP, verifiedCnt, totalVerifyCnt, brokenCnt) => {
+						VerifyProcess = verifyP;
+						VerifiedFileCount = verifiedCnt;
+						TotalVerifyFileCount = totalVerifyCnt;
+						CorruptedFileCount = brokenCnt;
+					},
+					(cleanP, cleanedCnt, totalCleanCnt) => {
+						CleanProcess = cleanP;
+						CleanedFileCount = cleanedCnt;
+						TotalCleanFileCount = totalCleanCnt;
+					},
+					(downP, curMB, totalMB) => {
+						DownProcess = downP;
+						CurDownM = curMB;
+						TotalDownM = totalMB;
+					},
+					(errType, errCode) => {
+						AddErrMsg (errType, errCode);
+					});
+				return;
+			}
+
 			AddChgState (AutoUpdateState.auPrepare);
 		}
 
-
-		// 开始
-		public void StartAutoUpdate (string url, float connectTimeOut = 5.0f, int httpFileBufSize = 1024 * 64)
+		public bool ActivateDownloadGroup (string groupName)
 		{
-			StartMultAutoUpdate(url, 1, connectTimeOut, httpFileBufSize);
+			string norm = NormalizeGroup (groupName);
+			bool added = m_ActivatedGroups.Add (norm);
+			if (added || !m_SyncedGroups.Contains (norm)) {
+				m_ForceCheckFileList = true;
+				SaveActivatedGroups ();
+			}
+			return added;
+		}
+
+		public bool IsDownloadGroupActivated (string groupName)
+		{
+			return m_ActivatedGroups.Contains (NormalizeGroup (groupName));
+		}
+
+		public string[] GetActivatedDownloadGroups ()
+		{
+			string[] arr = new string[m_ActivatedGroups.Count];
+			m_ActivatedGroups.CopyTo (arr);
+			return arr;
+		}
+
+		internal HashSet<string> ActivatedGroups {
+			get { return m_ActivatedGroups; }
+		}
+
+		public byte MaxAutoUpdateTier {
+			get { return m_MaxAutoUpdateTier; }
+			set { m_MaxAutoUpdateTier = value < ResListFile.TierFirstPackage ? ResListFile.TierFirstPackage : value; }
+		}
+
+		internal bool IsRepairMode {
+			get { return m_IsRepairMode; }
+		}
+
+		internal bool IsRepairFullReset {
+			get { return m_RepairFullReset; }
+		}
+
+		public float VerifyProcess {
+			get { lock (m_Lock) { return m_VerifyProcess; } }
+			internal set { lock (m_Lock) { m_VerifyProcess = value; } }
+		}
+
+		public float CleanProcess {
+			get { lock (m_Lock) { return m_CleanProcess; } }
+			internal set { lock (m_Lock) { m_CleanProcess = value; } }
+		}
+
+		public int VerifiedFileCount { get; internal set; }
+		public int TotalVerifyFileCount { get; internal set; }
+		public int CorruptedFileCount { get; internal set; }
+		public int CleanedFileCount { get; internal set; }
+		public int TotalCleanFileCount { get; internal set; }
+		public int CleanFilesPerFrame { get { return m_CleanFilesPerFrame; } set { m_CleanFilesPerFrame = value > 0 ? value : 1; } }
+		public long VerifyBytesPerFrame { get { return m_VerifyBytesPerFrame; } set { m_VerifyBytesPerFrame = value > 65536 ? value : 65536; } }
+
+		private static string NormalizeGroup (string raw)
+		{
+			if (string.IsNullOrEmpty (raw))
+				return "base";
+			string trimmed = raw.Trim ().ToLowerInvariant ();
+			return string.IsNullOrEmpty (trimmed) ? "base" : trimmed;
+		}
+
+		private bool HasUnsyncedActivatedGroups ()
+		{
+			foreach (string g in m_ActivatedGroups) {
+				if (!m_SyncedGroups.Contains (g))
+					return true;
+			}
+			return false;
+		}
+
+		private void LoadActivatedGroups ()
+		{
+			m_ActivatedGroups.Clear ();
+			m_SyncedGroups.Clear ();
+			m_ActivatedGroups.Add ("base");
+			m_SyncedGroups.Add ("base");
+			if (string.IsNullOrEmpty (m_WritePath))
+				return;
+			string path = StringHelper.Format ("{0}/{1}", m_WritePath, _cActivatedGroupsTxt);
+			if (!File.Exists (path))
+				return;
+			try {
+				string[] lines = File.ReadAllLines (path, System.Text.Encoding.ASCII);
+				for (int i = 0; i < lines.Length; ++i) {
+					string line = lines [i].Trim ();
+					if (line.StartsWith ("active=", StringComparison.OrdinalIgnoreCase)) {
+						string[] parts = line.Substring (7).Split ('|');
+						for (int j = 0; j < parts.Length; ++j)
+							m_ActivatedGroups.Add (NormalizeGroup (parts [j]));
+					} else if (line.StartsWith ("synced=", StringComparison.OrdinalIgnoreCase)) {
+						m_SyncedGroups.Clear ();
+						string[] parts = line.Substring (7).Split ('|');
+						for (int j = 0; j < parts.Length; ++j)
+							if (!string.IsNullOrEmpty (parts [j].Trim ()))
+								m_SyncedGroups.Add (NormalizeGroup (parts [j]));
+					}
+				}
+			} catch (Exception) { }
+		}
+
+		private void SaveActivatedGroups ()
+		{
+			if (string.IsNullOrEmpty (m_WritePath))
+				return;
+			try {
+				if (!Directory.Exists (m_WritePath))
+					Directory.CreateDirectory (m_WritePath);
+				string path = StringHelper.Format ("{0}/{1}", m_WritePath, _cActivatedGroupsTxt);
+				string activeStr = string.Join ("|", new List<string> (m_ActivatedGroups).ToArray ());
+				string syncedStr = string.Join ("|", new List<string> (m_SyncedGroups).ToArray ());
+				File.WriteAllText (path, "active=" + activeStr + "\r\nsynced=" + syncedStr + "\r\n", System.Text.Encoding.ASCII);
+			} catch (Exception) { }
 		}
 
 		public float HttpConnectTimeOut {
@@ -457,6 +813,12 @@ namespace AutoUpdate
 
 		public void Update ()
 		{
+			if (m_MiniGameBridgeActive) {
+				if (MiniGame_ResProxyMgr.Instance != null)
+					MiniGame_ResProxyMgr.Instance.StepBridgeFromAutoUpdate ();
+				StateMsgUpdate ();
+				return;
+			}
 			TasksUpdate ();
 			StateUpdate ();
 			StateMsgUpdate ();
@@ -514,11 +876,18 @@ namespace AutoUpdate
 				}
 
 				if (node.Value.autoUpdateState >= 0) {
-					Release();
 					AutoUpdateState state = (AutoUpdateState)node.Value.autoUpdateState;
-					if (m_StateMgr.ChangeState (state))
+					if (m_MiniGameBridgeActive) {
+						if (state == AutoUpdateState.auEnd)
+							m_MiniGameBridgeActive = false;
 						CallStateChanged (state);
+					} else {
+						Release();
+						if (m_StateMgr.ChangeState (state))
+							CallStateChanged (state);
+					}
 				} else if (node.Value.errType >= 0) {
+					m_MiniGameBridgeActive = false;
 					AutoUpdateErrorType errType = (AutoUpdateErrorType)node.Value.errType; 
 					if (OnError != null)
 						OnError (errType, node.Value.errStatus);
@@ -745,6 +1114,30 @@ namespace AutoUpdate
 		internal static readonly string _cVersionTxt = "version.txt";
 		internal static readonly string _cFileListTxt = "fileList.txt";
 		internal static readonly string _cUpdateTxt = "update.txt";
+		internal static readonly string _cActivatedGroupsTxt = "activated_groups.txt";
+
+		internal readonly List<string> PendingCleanFilePaths = new List<string> ();
+		internal readonly List<string> PendingRemoveManifestKeys = new List<string> ();
+		internal AutoUpdateState NextStateAfterClean = AutoUpdateState.auEnd;
+		internal bool CommitAfterClean = false;
+
+		private byte m_MaxAutoUpdateTier = ResListFile.TierSecondary;
+		private readonly HashSet<string> m_ActivatedGroups = new HashSet<string> (StringComparer.OrdinalIgnoreCase) { "base" };
+		private readonly HashSet<string> m_SyncedGroups = new HashSet<string> (StringComparer.OrdinalIgnoreCase) { "base" };
+		private bool m_ForceCheckFileList = false;
+		private bool m_IsRepairMode = false;
+		private bool m_RepairFullReset = false;
+		private float m_VerifyProcess = 0f;
+		private float m_CleanProcess = 0f;
+		private int m_CleanFilesPerFrame = 8;
+		private long m_VerifyBytesPerFrame = 4 * 1024 * 1024;
+		private bool m_MiniGameBridgeActive = false;
+		private bool m_UseMiniGameProxyBridge =
+#if (UNITY_WEIXINMINIGAME || UNITY_WEBGL) && !UNITY_EDITOR
+			true;
+#else
+			false;
+#endif
 		
 		private AutoUpdateStateMgr m_StateMgr = null;
 		private HttpClient m_HttpClient = null;

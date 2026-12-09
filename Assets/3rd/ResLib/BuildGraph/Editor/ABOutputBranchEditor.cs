@@ -13,6 +13,8 @@ namespace ResourceBuildGraph
             internal string id, title;
             internal BuildNodeKind kind;
             internal string[] sourceGuids;
+            internal bool locked;
+            internal string lockReason;
         }
 
         internal sealed class Plan
@@ -79,11 +81,19 @@ namespace ResourceBuildGraph
         {
             var topology = new Topology(graph, outputId);
             return topology.incoming[outputId].Distinct().Where(id => topology.nodes[id].kind != BuildNodeKind.Output)
-                .Select(id => new Input
+                .Select(id =>
                 {
-                    id = id, title = topology.nodes[id].title, kind = topology.nodes[id].kind,
-                    sourceGuids = topology.Upstream(new[] { id }).SelectMany(upstream => topology.nodes[upstream].kind == BuildNodeKind.Source
-                        ? topology.nodes[upstream].sourceGuids : Enumerable.Empty<string>()).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray()
+                    var node = topology.nodes[id];
+                    var upNodes = topology.Upstream(new[] { id }).Select(u => topology.nodes[u]).ToList();
+                    var lockedNode = node.collectedLocked ? node : upNodes.FirstOrDefault(u => u.collectedLocked);
+                    return new Input
+                    {
+                        id = id, title = node.title, kind = node.kind,
+                        locked = lockedNode != null,
+                        lockReason = lockedNode != null ? graph.GetLockProtectReason(lockedNode) : "",
+                        sourceGuids = upNodes.SelectMany(upstream => upstream.kind == BuildNodeKind.Source
+                            ? upstream.sourceGuids : Enumerable.Empty<string>()).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray()
+                    };
                 }).OrderBy(row => row.title, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.id, StringComparer.Ordinal).ToList();
         }
 
@@ -93,6 +103,18 @@ namespace ResourceBuildGraph
             var selected = new HashSet<string>(selectedInputs ?? Enumerable.Empty<string>());
             var available = new HashSet<string>(topology.incoming[outputId].Where(id => topology.nodes[id].kind != BuildNodeKind.Output));
             if (!selected.IsSubsetOf(available)) throw new InvalidOperationException("所选路径已改变或断开，请刷新列表后重新选择。");
+            foreach (string selId in selected)
+            {
+                var directNode = topology.nodes[selId];
+                if (directNode.collectedLocked)
+                    throw new InvalidOperationException(graph.GetLockProtectReason(directNode));
+                if (deleteBranches)
+                {
+                    var lockedUp = topology.Upstream(new[] { selId }).Select(u => topology.nodes[u]).FirstOrDefault(u => u.collectedLocked);
+                    if (lockedUp != null)
+                        throw new InvalidOperationException(graph.GetLockProtectReason(lockedUp));
+                }
+            }
             var removed = new HashSet<string>(); int shared = 0;
             if (deleteBranches)
             {

@@ -12,10 +12,13 @@ namespace AutoUpdate
 
 		public override void Enter(AutoUpdateMgr target)
 		{
-			target.RemoveLocalFilesFromDiffServerFileList();
-			target.ServerFileListToClientFileList();
-			target.ChangeUpdateFileNames();
-			target.ServerResVerToClientResVer();
+			target.PreparePostDownloadCleanup();
+			if (target.PendingCleanFilePaths.Count > 0)
+			{
+				AutoUpdateMgr.Instance.ChangeState(AutoUpdateState.auCleanObsolete);
+				return;
+			}
+			target.CommitClientManifestAndVersion();
 			ToNextState();
 		}
 	}

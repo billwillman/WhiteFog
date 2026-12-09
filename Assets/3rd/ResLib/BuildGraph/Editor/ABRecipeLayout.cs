@@ -21,7 +21,7 @@ namespace ResourceBuildGraph
             foreach (var node in graph.nodes)
                 if (node == null || string.IsNullOrEmpty(node.id) || !ids.Add(node.id) || !Enum.IsDefined(typeof(BuildNodeKind), node.kind))
                 { error = "存在无效节点或重复 ID，请先修复配置。"; return false; }
-            var nodes = graph.nodes.OrderBy(n => n.kind).ThenBy(n => n.title, StringComparer.OrdinalIgnoreCase).ThenBy(n => n.id, StringComparer.Ordinal).ToArray();
+            var nodes = graph.nodes.OrderBy(n => n.kind).ThenBy(n => n.kind == BuildNodeKind.Output ? (int)n.outputTier : 0).ThenBy(n => n.collectedLocked ? 0 : 1).ThenBy(n => n.title, StringComparer.OrdinalIgnoreCase).ThenBy(n => n.id, StringComparer.Ordinal).ToArray();
             var byId = nodes.Select((n, i) => new { n.id, i }).ToDictionary(n => n.id, n => n.i);
             var incoming = nodes.Select(_ => new List<int>()).ToArray();
             var outgoing = nodes.Select(_ => new List<int>()).ToArray();

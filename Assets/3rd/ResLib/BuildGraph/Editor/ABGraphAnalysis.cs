@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using UnityEditor;
 
 namespace ResourceBuildGraph
 {
@@ -13,29 +14,55 @@ namespace ResourceBuildGraph
     {
         internal readonly List<BuildNode> nodes;
         internal readonly List<BuildEdge> edges;
+        internal readonly BuildTarget target;
+        internal readonly ABDeliveryMode deliveryMode;
+        internal readonly float onDemandWarnMB;
+        internal readonly float onDemandErrorMB;
+        internal readonly bool blockBuildOnOversizeOnDemand;
+        internal readonly string outputRoot;
+        internal readonly BundleCompression compression;
+        internal readonly bool incrementalBundles;
         internal ABGraphSnapshot(ABBuildGraph graph)
         {
             if (graph == null) throw new InvalidOperationException("请选择配置。");
             if (graph.version != 1) throw new InvalidOperationException("不支持的配置版本。");
             if (graph.nodes.Count > 512 || graph.edges.Count > 4096) throw new InvalidOperationException("节点图超过安全上限（512 节点 / 4096 连线），请按资源域拆分配置。");
+            target = graph.target;
+            deliveryMode = graph.deliveryMode;
+            onDemandWarnMB = graph.onDemandWarnMB;
+            onDemandErrorMB = graph.onDemandErrorMB;
+            blockBuildOnOversizeOnDemand = graph.blockBuildOnOversizeOnDemand;
+            outputRoot = graph.outputRoot;
+            compression = graph.compression;
+            incrementalBundles = graph.incrementalBundles;
             nodes = graph.nodes.Select(n => n == null ? null : new BuildNode
             {
                 id = n.id, title = n.title, kind = n.kind, sourceGuids = new List<string>(n.sourceGuids), recursive = n.recursive,
                 extensions = n.extensions, includePattern = n.includePattern, excludePattern = n.excludePattern,
-                packMode = n.packMode, assetsPerBundle = n.assetsPerBundle, bundleName = n.bundleName, customBundleName = n.customBundleName
+                packMode = n.packMode, assetsPerBundle = n.assetsPerBundle, bundleName = n.bundleName, customBundleName = n.customBundleName,
+                outputTier = n.outputTier, downloadGroup = n.downloadGroup, collectedLocked = n.collectedLocked,
+                collectedTier = n.collectedTier, lockedSourceGuids = new List<string>(n.lockedSourceGuids ?? new List<string>()),
+                collectedStamp = n.collectedStamp
             }).ToList();
             edges = graph.edges.Select(e => new BuildEdge(e.from, e.to)).ToList();
         }
         internal bool Matches(ABBuildGraph graph)
         {
             if (graph == null || graph.version != 1 || graph.nodes.Count != nodes.Count || graph.edges.Count != edges.Count) return false;
+            if (graph.target != target || graph.deliveryMode != deliveryMode ||
+                Math.Abs(graph.onDemandWarnMB - onDemandWarnMB) > 0.0001f || Math.Abs(graph.onDemandErrorMB - onDemandErrorMB) > 0.0001f ||
+                graph.blockBuildOnOversizeOnDemand != blockBuildOnOversizeOnDemand) return false;
             for (int i = 0; i < nodes.Count; i++)
             {
                 var a = nodes[i]; var b = graph.nodes[i];
                 if (a == null || b == null) { if (a != b) return false; continue; }
                 if (a.id != b.id || a.title != b.title || a.kind != b.kind || a.recursive != b.recursive || a.extensions != b.extensions ||
                     a.includePattern != b.includePattern || a.excludePattern != b.excludePattern || a.packMode != b.packMode || a.assetsPerBundle != b.assetsPerBundle ||
-                    a.bundleName != b.bundleName || a.customBundleName != b.customBundleName || !a.sourceGuids.SequenceEqual(b.sourceGuids)) return false;
+                    a.bundleName != b.bundleName || a.customBundleName != b.customBundleName ||
+                    a.outputTier != b.outputTier || (a.downloadGroup ?? "") != (b.downloadGroup ?? "") ||
+                    a.collectedLocked != b.collectedLocked || a.collectedTier != b.collectedTier ||
+                    !a.sourceGuids.SequenceEqual(b.sourceGuids) ||
+                    !(a.lockedSourceGuids ?? new List<string>()).SequenceEqual(b.lockedSourceGuids ?? new List<string>())) return false;
             }
             for (int i = 0; i < edges.Count; i++) if (edges[i].from != graph.edges[i].from || edges[i].to != graph.edges[i].to) return false;
             return true;
@@ -56,9 +83,11 @@ namespace ResourceBuildGraph
         readonly HashSet<string> folders = new HashSet<string>(StringComparer.Ordinal);
         readonly Dictionary<string, PlannedBundle> groups = new Dictionary<string, PlannedBundle>(StringComparer.Ordinal);
         readonly Dictionary<string, string> assignments = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        readonly HashSet<string> lockedClaimedAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int skippedByLockedCount;
         readonly Dictionary<string, string[]> direct = new Dictionary<string, string[]>();
         readonly HashSet<string> dependencyAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string output;
+        readonly BuildNode[] outputs;
         internal string Status { get; private set; } = "检查节点配置";
         internal int Captured { get; private set; }
         internal int Scheduled { get; private set; }
@@ -66,14 +95,27 @@ namespace ResourceBuildGraph
         internal ABGraphAnalysis(ABGraphSnapshot snapshot)
         {
             this.snapshot = snapshot;
+            plan.deliveryMode = snapshot.deliveryMode;
             foreach (var node in snapshot.nodes)
             {
                 if (node == null || string.IsNullOrEmpty(node.id) || nodes.ContainsKey(node.id)) throw new InvalidOperationException("节点 ID 为空或重复。");
                 nodes.Add(node.id, node); inputs.Add(node.id, new List<string>());
             }
-            var outputs = snapshot.nodes.Where(n => n.kind == BuildNodeKind.Output).ToArray();
-            if (outputs.Length != 1) throw new InvalidOperationException("配置必须有且仅有一个输出节点。");
-            output = outputs[0].id;
+            outputs = snapshot.nodes.Where(n => n.kind == BuildNodeKind.Output).ToArray();
+            if (snapshot.deliveryMode == ABDeliveryMode.FullLocal)
+            {
+                if (outputs.Length != 1) throw new InvalidOperationException("配置必须有且仅有一个输出节点。");
+            }
+            else
+            {
+                var expectedTiers = ABBuildGraph.ExpectedOutputTiers(snapshot.deliveryMode);
+                if (outputs.Length != expectedTiers.Length || !expectedTiers.All(t => outputs.Count(o => o.outputTier == t) == 1))
+                    throw new InvalidOperationException(snapshot.deliveryMode == ABDeliveryMode.AppSplit
+                        ? "App 二段式模式必须有且仅有【首包输出】与【二次下载输出】两个输出节点。"
+                        : "小游戏三段式模式必须有且仅有【首包输出】【二次下载输出】【边玩边下输出】三个输出节点。");
+                if (snapshot.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && !ABBuildGraph.IsWeixinMiniGameTarget(snapshot.target))
+                    plan.errors.Add("小游戏三段式模式强绑定微信小游戏平台，请将目标平台设为 WeixinMiniGame。");
+            }
             foreach (var edge in snapshot.edges)
             {
                 if (!nodes.ContainsKey(edge.from) || !nodes.ContainsKey(edge.to)) throw new InvalidOperationException("连线引用了不存在的节点。");
@@ -83,7 +125,7 @@ namespace ResourceBuildGraph
             }
             var marks = new Dictionary<string, int>();
             foreach (var node in snapshot.nodes) Visit(node.id, marks);
-            Collect(output, connected);
+            foreach (var outNode in outputs) Collect(outNode.id, connected);
             foreach (var node in snapshot.nodes.Where(n => !connected.Contains(n.id))) plan.warnings.Add("未接入输出，忽略节点：" + node.title);
         }
         void Visit(string id, Dictionary<string, int> marks)
@@ -177,53 +219,89 @@ namespace ResourceBuildGraph
         internal void EvaluateRules(CancellationToken token)
         {
             var sets = new Dictionary<string, SortedSet<string>>();
-            foreach (var node in order.Where(n => connected.Contains(n.id)))
+            var activeOrder = order.Where(n => connected.Contains(n.id)).ToList();
+            foreach (var node in activeOrder.Where(n => n.kind != BuildNodeKind.Pack && n.kind != BuildNodeKind.Output))
             {
                 token.ThrowIfCancellationRequested();
                 var files = new SortedSet<string>(StringComparer.Ordinal);
                 foreach (var parent in inputs[node.id]) files.UnionWith(sets[parent]);
-                switch (node.kind)
+                if (node.kind == BuildNodeKind.Source)
+                { files.UnionWith(sourceFiles[node.id]); plan.errors.AddRange(sourceErrors[node.id]); }
+                else if (node.kind == BuildNodeKind.Filter)
                 {
-                    case BuildNodeKind.Source:
-                        files.UnionWith(sourceFiles[node.id]); plan.errors.AddRange(sourceErrors[node.id]); break;
-                    case BuildNodeKind.Filter:
-                        var excluded = CreateExclusionFilter(node.extensions, node.includePattern, node.excludePattern);
-                        files.RemoveWhere(p => { token.ThrowIfCancellationRequested(); return excluded(p); });
-                        break;
-                    case BuildNodeKind.Pack:
-                        if (!Enum.IsDefined(typeof(PackMode), node.packMode))
-                        { plan.errors.Add("不支持的分包方式：" + node.title); break; }
-                        if (node.packMode == PackMode.ByCount && node.assetsPerBundle <= 0)
-                        { plan.errors.Add("每包资源数必须大于 0：" + node.title); break; }
-                        string groupName = node.packMode == PackMode.PerAsset ? "" : GroupName(node).Trim();
-                        if (node.packMode != PackMode.PerAsset && string.IsNullOrWhiteSpace(groupName)) plan.errors.Add("请先选择上游输入目录，或填写逻辑分组名：" + node.title);
-                        int assetIndex = 0;
-                        foreach (var path in files)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            string key = node.packMode == PackMode.PerAsset ? "asset:" + path.ToLowerInvariant() :
-                                node.packMode == PackMode.PerDirectory ? "dir:" + groupName + ":" + Path.GetDirectoryName(path).Replace('\\', '/').ToLowerInvariant() : "group:" + groupName;
-                            string namePath = node.packMode == PackMode.PerAsset ? path : node.packMode == PackMode.PerDirectory ? Path.GetDirectoryName(path) :
-                                ABBuildGraph.UsesDirectoryGroupName(node) ? GroupPath(node) : groupName;
-                            if (node.packMode == PackMode.ByCount)
-                            {
-                                // The input is a deduplicated, filtered SortedSet with Ordinal ordering.
-                                // Count across the whole input set, including descendants when enabled.
-                                string batch = (assetIndex++ / node.assetsPerBundle + 1).ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
-                                key = "count:" + groupName + ":" + batch;
-                                namePath += "/__batch_" + batch;
-                            }
-                            Assign(path, key, node.id, node.title, namePath);
-                        }
-                        break;
-                    case BuildNodeKind.Output:
-                        foreach (var parent in inputs[node.id]) if (nodes[parent].kind != BuildNodeKind.Pack)
-                            foreach (var path in sets[parent]) { token.ThrowIfCancellationRequested(); Assign(path, "asset:" + path.ToLowerInvariant(), "default", "默认单文件"); }
-                        break;
+                    var excluded = CreateExclusionFilter(node.extensions, node.includePattern, node.excludePattern);
+                    files.RemoveWhere(p => { token.ThrowIfCancellationRequested(); return excluded(p); });
                 }
                 sets[node.id] = files; plan.nodeCounts[node.id] = files.Count;
             }
-            plan.explicitAssets.UnionWith(sets[output]);
+            // Evaluate collectedLocked Pack nodes first so mandatory Login-collected ABs take clean precedence over broad folder rules.
+            foreach (var node in activeOrder.Where(n => n.kind == BuildNodeKind.Pack).OrderBy(n => n.collectedLocked ? 0 : 1))
+            {
+                token.ThrowIfCancellationRequested();
+                var files = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (var parent in inputs[node.id]) files.UnionWith(sets[parent]);
+                if (!Enum.IsDefined(typeof(PackMode), node.packMode))
+                { plan.errors.Add("不支持的分包方式：" + node.title); sets[node.id] = files; plan.nodeCounts[node.id] = files.Count; continue; }
+                if (node.packMode == PackMode.ByCount && node.assetsPerBundle <= 0)
+                { plan.errors.Add("每包资源数必须大于 0：" + node.title); sets[node.id] = files; plan.nodeCounts[node.id] = files.Count; continue; }
+                var linkedOutputs = outputs.Where(o => inputs[o.id].Contains(node.id)).ToArray();
+                if (linkedOutputs.Length > 1)
+                    plan.errors.Add("分包节点不能同时连接到多个阶段输出节点：" + node.title);
+                ABDeliveryTier packTier = snapshot.deliveryMode == ABDeliveryMode.FullLocal || linkedOutputs.Length == 0
+                    ? ABDeliveryTier.FirstPackage
+                    : linkedOutputs[0].outputTier;
+                if (node.collectedLocked && snapshot.deliveryMode != ABDeliveryMode.FullLocal && packTier > node.collectedTier)
+                    plan.errors.Add("收集锁定分包节点【" + node.title + "】必须连接到【" + ABBuildGraph.TierShortLabel(node.collectedTier) + "】或更早阶段输出。");
+                string packGroup = "base";
+                if (snapshot.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && packTier == ABDeliveryTier.Secondary)
+                {
+                    if (!ABBuildGraph.IsValidDownloadGroup(node.downloadGroup, out packGroup, out string groupError))
+                        plan.errors.Add(groupError + "（节点：" + node.title + "）");
+                }
+                string groupName = node.packMode == PackMode.PerAsset ? "" : GroupName(node).Trim();
+                if (node.packMode != PackMode.PerAsset && string.IsNullOrWhiteSpace(groupName)) plan.errors.Add("请先选择上游输入目录，或填写逻辑分组名：" + node.title);
+                int assetIndex = 0;
+                foreach (var path in files)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (!node.collectedLocked && lockedClaimedAssets.Contains(path))
+                    {
+                        skippedByLockedCount++;
+                        continue;
+                    }
+                    string key = node.packMode == PackMode.PerAsset ? "asset:" + path.ToLowerInvariant() :
+                        node.packMode == PackMode.PerDirectory ? "dir:" + groupName + ":" + Path.GetDirectoryName(path).Replace('\\', '/').ToLowerInvariant() : "group:" + groupName;
+                    string namePath = node.packMode == PackMode.PerAsset ? path : node.packMode == PackMode.PerDirectory ? Path.GetDirectoryName(path) :
+                        ABBuildGraph.UsesDirectoryGroupName(node) ? GroupPath(node) : groupName;
+                    if (node.packMode == PackMode.ByCount)
+                    {
+                        string batch = (assetIndex++ / node.assetsPerBundle + 1).ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
+                        key = "count:" + groupName + ":" + batch;
+                        namePath += "/__batch_" + batch;
+                    }
+                    Assign(path, key, node.id, node.title, namePath, packTier, packGroup, node.id, node.collectedLocked);
+                }
+                sets[node.id] = files; plan.nodeCounts[node.id] = files.Count;
+            }
+            foreach (var node in activeOrder.Where(n => n.kind == BuildNodeKind.Output))
+            {
+                token.ThrowIfCancellationRequested();
+                var files = new SortedSet<string>(StringComparer.Ordinal);
+                foreach (var parent in inputs[node.id]) files.UnionWith(sets[parent]);
+                ABDeliveryTier outTier = snapshot.deliveryMode == ABDeliveryMode.FullLocal ? ABDeliveryTier.FirstPackage : node.outputTier;
+                foreach (var parent in inputs[node.id]) if (nodes[parent].kind != BuildNodeKind.Pack)
+                    foreach (var path in sets[parent])
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (lockedClaimedAssets.Contains(path)) { skippedByLockedCount++; continue; }
+                        Assign(path, "asset:" + path.ToLowerInvariant(), "default", "默认单文件", null, outTier, "base", "", false);
+                    }
+                sets[node.id] = files; plan.nodeCounts[node.id] = files.Count;
+            }
+            if (skippedByLockedCount > 0)
+                plan.warnings.Add("已由【登录收集锁定节点】优先归入必需阶段，自动从其他普通目录分包去重跳过 " + skippedByLockedCount + " 个资源。");
+            foreach (var outNode in outputs)
+                if (sets.TryGetValue(outNode.id, out var outSet)) plan.explicitAssets.UnionWith(outSet);
             if (plan.explicitAssets.Count == 0) plan.errors.Add("输出没有可打包资源。");
             sourceFiles.Clear(); sourceErrors.Clear(); guidPaths.Clear(); folders.Clear();
         }
@@ -255,6 +333,9 @@ namespace ResourceBuildGraph
         {
             var queue = new Queue<string>(plan.assetOwners.Keys.OrderBy(p => p, StringComparer.Ordinal));
             var warnings = new HashSet<string>(StringComparer.Ordinal);
+            ABDeliveryTier defaultDependencyTier = snapshot.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage
+                ? ABDeliveryTier.OnDemand
+                : (snapshot.deliveryMode == ABDeliveryMode.AppSplit ? ABDeliveryTier.Secondary : ABDeliveryTier.FirstPackage);
             while (queue.Count > 0)
             {
                 token.ThrowIfCancellationRequested(); var path = queue.Dequeue();
@@ -264,7 +345,7 @@ namespace ResourceBuildGraph
                     if (dep.StartsWith("Packages/", StringComparison.Ordinal))
                     { if (warnings.Add(dep)) plan.warnings.Add("包依赖由 Unity 内嵌，不生成独立加载键：" + dep); continue; }
                     if (plan.assetOwners.ContainsKey(dep) || !dependencyAssets.Contains(dep)) continue;
-                    Assign(dep, "asset:" + dep.ToLowerInvariant(), "dependency", "自动独立依赖"); queue.Enqueue(dep);
+                    Assign(dep, "asset:" + dep.ToLowerInvariant(), "dependency", "自动独立依赖", null, defaultDependencyTier, "base", ""); queue.Enqueue(dep);
                 }
             }
             plan.bundles.AddRange(groups.Values.OrderBy(b => b.name, StringComparer.Ordinal));
@@ -301,21 +382,44 @@ namespace ResourceBuildGraph
                 {
                     token.ThrowIfCancellationRequested();
                     if (!names.Add(Path.GetFileName(path))) plan.errors.Add("同一 AB 存在同名文件，现有加载器无法区分：" + bundle.label + " / " + Path.GetFileName(path));
-                    bundle.sourceBytes += lengths[path];
+                    long assetLen = lengths[path];
+                    bundle.sourceBytes += assetLen;
+                    bundle.assetSourceBytes[path] = assetLen;
                 }
                 int scenes = bundle.assets.Count(ABGraphPlanner.IsScene); bundle.scene = scenes > 0;
                 if (scenes > 0 && scenes != bundle.assets.Count) plan.errors.Add("场景不能和普通资源合包：" + bundle.label);
             }
             if (plan.explicitAssets.Any(p => p.Contains("/Resources/"))) plan.warnings.Add("Resources 内资源仍会进入 Player 内置资源；本工具不改名/移动目录。AB 构建本身不会消除这部分重复。");
             ABGraphPlanner.ValidateDependencyCycles(plan);
+            ABGraphPlanner.ComputeEffectiveTiers(plan, true);
+            ABGraphPlanner.EvaluateOnDemandThresholds(plan, snapshot.deliveryMode, snapshot.onDemandWarnMB, snapshot.onDemandErrorMB, snapshot.blockBuildOnOversizeOnDemand, false);
         }
-        void Assign(string path, string key, string ruleId, string rule, string namePath = null)
+        void Assign(string path, string key, string ruleId, string rule, string namePath = null, ABDeliveryTier tier = ABDeliveryTier.FirstPackage, string group = "base", string packId = "", bool isLockedCollection = false)
         {
             if (assignments.TryGetValue(path, out var prior))
             { if (prior != ruleId) plan.errors.Add("资源被多条分包规则重复命中：" + path); return; }
+            if (isLockedCollection) lockedClaimedAssets.Add(path);
             if (!groups.TryGetValue(key, out var bundle))
-            { bundle = new PlannedBundle { name = ABGraphPlanner.LegacyBundleName(namePath ?? path), label = key, rule = ruleId + " | " + rule }; groups.Add(key, bundle); }
+            {
+                bundle = new PlannedBundle
+                {
+                    name = ABGraphPlanner.LegacyBundleName(namePath ?? path),
+                    label = key,
+                    rule = ruleId + " | " + rule,
+                    explicitTier = tier,
+                    effectiveTier = tier,
+                    explicitGroup = ABBuildGraph.NormalizeDownloadGroup(group),
+                    packNodeId = packId ?? ""
+                };
+                groups.Add(key, bundle);
+            }
             else if (bundle.rule != ruleId + " | " + rule && !key.StartsWith("asset:", StringComparison.Ordinal)) plan.errors.Add("不同分包节点使用了相同分组名称：" + key);
+            else if (tier < bundle.explicitTier)
+            {
+                bundle.explicitTier = tier;
+                bundle.effectiveTier = tier;
+                bundle.explicitGroup = ABBuildGraph.NormalizeDownloadGroup(group);
+            }
             assignments.Add(path, ruleId); plan.assetOwners.Add(path, bundle.name); bundle.assets.Add(path);
         }
     }

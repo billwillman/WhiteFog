@@ -37,7 +37,7 @@ namespace ResourceBuildGraph
                 case BuildTarget.iOS: return "IOS";
                 case BuildTarget.WebGL: return "WebGL";
                 default:
-                    if (target.ToString() == "WeixinMiniGame") return "MiniGame";
+                    if (ABBuildGraph.IsWeixinMiniGameTarget(target)) return "MiniGame";
                     throw new InvalidOperationException("未定义此平台的 ResourceManager 发布目录：" + target);
             }
         }
@@ -63,8 +63,8 @@ namespace ResourceBuildGraph
             if (graph.target != EditorUserBuildSettings.activeBuildTarget)
                 throw new InvalidOperationException("请先在 Unity Build Settings 切换到配置目标平台；工具不自动改变项目平台。");
             if (!Enum.IsDefined(typeof(BundleCompression), graph.compression)) throw new InvalidOperationException("无效压缩类型。");
-            if (graph.target == BuildTarget.WebGL && graph.compression == BundleCompression.Lzma)
-                throw new InvalidOperationException("WebGL 资源包请选择 LZ4 或不压缩。");
+            if ((graph.target == BuildTarget.WebGL || ABBuildGraph.IsWeixinMiniGameTarget(graph.target)) && graph.compression == BundleCompression.Lzma)
+                throw new InvalidOperationException("WebGL / 微信小游戏资源包请选择 LZ4 或不压缩。");
             var layout = ABOutputLayout.Resolve(graph);
             layout.RequireFreshVersion();
             var planning = System.Diagnostics.Stopwatch.StartNew();
@@ -98,8 +98,15 @@ namespace ResourceBuildGraph
                     var actual = manifest.GetDirectDependencies(b.name);
                     if (!b.dependencies.SetEquals(actual)) plan.warnings.Add("实际依赖与预览不同（已以 Manifest 为准）：" + b.label);
                     b.dependencies.Clear(); b.dependencies.UnionWith(actual);
+                    string builtFile = Path.Combine(work, b.name);
+                    b.builtBytes = File.Exists(builtFile) ? new FileInfo(builtFile).Length : 0;
                 }
                 ABGraphPlanner.ValidateDependencyCycles(plan);
+                ABGraphPlanner.ComputeEffectiveTiers(plan, true);
+                ABGraphPlanner.EvaluateOnDemandThresholds(plan, graph.deliveryMode, graph.onDemandWarnMB, graph.onDemandErrorMB, graph.blockBuildOnOversizeOnDemand, true);
+                foreach (string warning in plan.warnings)
+                    if (warning.StartsWith("【边玩边下包体", StringComparison.Ordinal))
+                        Debug.LogWarning("[AB 节点打包] " + warning);
                 if (!plan.Valid) throw new InvalidOperationException(string.Join("\n", plan.errors));
                 plan.actualDependencies = true;
                 cache?.Complete(plan.bundles.Select(b => b.name));
@@ -120,21 +127,24 @@ namespace ResourceBuildGraph
                 foreach (string directory in new[] { work, indexWork })
                     foreach (string file in Directory.GetFiles(directory, "*.manifest"))
                         File.Copy(file, Path.Combine(layout.work, Path.GetFileName(file)), false);
+                string allRuntime = Path.Combine(run, "AllRuntime", PlatformFolder(graph.target));
+                Directory.CreateDirectory(allRuntime);
                 Directory.CreateDirectory(delivery);
                 using (new ABBuildTiming(run, "AB.CopyDelivery"))
                     ABFileWork.Run(plan.bundles, graph.fileIoConcurrency, "复制 AB 交付文件", (b, token) =>
-                        File.Copy(Path.Combine(work, b.name), Path.Combine(delivery, ABGraphPlanner.RuntimeBundleName(b.name)), false));
-                File.Move(Path.Combine(indexWork, "assetbundles.xml"), Path.Combine(delivery, "AssetBundles.xml"));
+                        File.Copy(Path.Combine(work, b.name), Path.Combine(allRuntime, ABGraphPlanner.RuntimeBundleName(b.name)), false));
+                File.Move(Path.Combine(indexWork, "assetbundles.xml"), Path.Combine(allRuntime, "AssetBundles.xml"));
                 using (new ABBuildTiming(run, "AB.HashAndCdn"))
                 {
-                    string[] files = Directory.GetFiles(delivery);
+                    string[] files = Directory.GetFiles(allRuntime);
                     string[] hashes = new string[files.Length];
                     ABFileWork.Run(Enumerable.Range(0, files.Length).ToArray(), graph.fileIoConcurrency, "校验 AB 交付文件", (i, token) => hashes[i] = ContentMd5(files[i]));
-                    var contentHashes = files.Select((f, i) => new { f, hash = hashes[i] }).ToDictionary(x => x.f, x => x.hash, StringComparer.OrdinalIgnoreCase);
-                    WriteVersion(delivery, layout.version, contentHashes);
-                    WriteCdn(delivery, layout.cdn, run, plan, contentHashes);
+                    var contentHashes = files.Select((f, i) => new { name = Path.GetFileName(f), hash = hashes[i] })
+                        .ToDictionary(x => x.name, x => x.hash, StringComparer.OrdinalIgnoreCase);
+                    StageOutputsByMode(graph, layout, run, allRuntime, delivery, plan, contentHashes);
                 }
                 plan.builtDirectory = delivery;
+                plan.sharedAbDirectory = layout.sharedAbCdn;
                 plan.outputRoot = layout.root; plan.buildDirectory = run; plan.manifestDirectory = layout.work; plan.cdnDirectory = layout.cdn; plan.releaseVersion = layout.version;
                 WriteReports(run, plan);
                 File.WriteAllText(Path.Combine(run, "SUCCESS.txt"), "ResourceManager AB build completed.\nRuntime directory: " + delivery, new UTF8Encoding(false));
@@ -162,7 +172,10 @@ namespace ResourceBuildGraph
             string latest = Path.Combine(plan.outputRoot, "version.txt");
             ABOutputLayout.EnsureNoLinks(latest);
             string stagedLatest = Path.Combine(plan.outputRoot, ".version_" + Guid.NewGuid().ToString("N") + ".tmp");
-            File.Copy(Path.Combine(plan.builtDirectory, "version.txt"), stagedLatest, false);
+            string sourceVersionFile = !string.IsNullOrEmpty(plan.cdnDirectory) && File.Exists(Path.Combine(plan.cdnDirectory, "version.txt"))
+                ? Path.Combine(plan.cdnDirectory, "version.txt")
+                : Path.Combine(plan.builtDirectory, "version.txt");
+            File.Copy(sourceVersionFile, stagedLatest, false);
             if (File.Exists(latest)) File.Replace(stagedLatest, latest, null); else File.Move(stagedLatest, latest);
         }
 
@@ -203,11 +216,95 @@ namespace ResourceBuildGraph
         public static string ContentMd5(string path)
         { using (var md5 = MD5.Create()) using (var stream = File.OpenRead(path)) return BitConverter.ToString(md5.ComputeHash(stream)).Replace("-", "").ToLowerInvariant(); }
 
-        static void WriteVersion(string directory, string version, Dictionary<string, string> hashes)
+        static void StageOutputsByMode(ABBuildGraph graph, ABOutputLayout layout, string reportDirectory, string allRuntime, string delivery, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName)
+        {
+            if (graph.deliveryMode == ABDeliveryMode.FullLocal)
+            {
+                foreach (string src in Directory.GetFiles(allRuntime))
+                    File.Copy(src, Path.Combine(delivery, Path.GetFileName(src)), false);
+                WriteFullLocalVersion(delivery, layout.version, hashesByRuntimeName);
+                WriteBlobCdn(allRuntime, layout.cdn, layout.cdn, reportDirectory, plan, hashesByRuntimeName, true);
+                return;
+            }
+
+            if (graph.deliveryMode == ABDeliveryMode.AppSplit)
+            {
+                // Local StreamingAssets: full AssetBundles.xml + FirstPackage ABs + fixed fileList.txt + version.txt
+                var firstPkgRuntimeNames = new HashSet<string>(
+                    plan.bundles.Where(b => b.effectiveTier == ABDeliveryTier.FirstPackage).Select(b => ABGraphPlanner.RuntimeBundleName(b.name)),
+                    StringComparer.OrdinalIgnoreCase) { "AssetBundles.xml" };
+                foreach (string runtimeName in firstPkgRuntimeNames.OrderBy(n => n, StringComparer.Ordinal))
+                    File.Copy(Path.Combine(allRuntime, runtimeName), Path.Combine(delivery, runtimeName), false);
+
+                string localListText = BuildManifestText(allRuntime, plan, hashesByRuntimeName, onlyFirstPackage: true);
+                string localFileListPath = Path.Combine(delivery, "fileList.txt");
+                File.WriteAllText(localFileListPath, localListText, Encoding.ASCII);
+                string localListHash = ContentMd5(localFileListPath);
+                File.WriteAllText(Path.Combine(delivery, "version.txt"), "res=" + layout.version + "\r\nfileList=" + localListHash, Encoding.ASCII);
+
+                // Remote CDN (<version>/): full AssetBundles.xml + ALL ABs + <masterHash>.txt + version.txt
+                Directory.CreateDirectory(layout.cdn);
+                string masterText = BuildManifestText(allRuntime, plan, hashesByRuntimeName, onlyFirstPackage: false);
+                WriteMasterManifestAndVersion(layout.cdn, layout.version, masterText);
+                WriteBlobCdn(allRuntime, layout.cdn, layout.cdn, reportDirectory, plan, hashesByRuntimeName, false);
+                return;
+            }
+
+            // WeixinMiniGameThreeStage:
+            // 1) Local StreamingAssets (delivery) remains EMPTY (ABs 置空).
+            // 2) Shared CDN AB folder (outPath/ab/<contentMd5>) stores ALL ABs + AssetBundles.xml without version folder.
+            // 3) Version folder (outPath/<version>/) stores authoritative <masterHash>.txt + version.txt.
+            string blobDir = !string.IsNullOrEmpty(layout.sharedAbCdn) ? layout.sharedAbCdn : layout.cdn;
+            Directory.CreateDirectory(layout.cdn);
+            Directory.CreateDirectory(blobDir);
+            string threeStageMaster = BuildManifestText(allRuntime, plan, hashesByRuntimeName, onlyFirstPackage: false);
+            WriteMasterManifestAndVersion(layout.cdn, layout.version, threeStageMaster);
+            WriteBlobCdn(allRuntime, blobDir, layout.cdn, reportDirectory, plan, hashesByRuntimeName, false);
+        }
+
+        static string BuildManifestText(string allRuntime, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName, bool onlyFirstPackage)
+        {
+            var rows = new List<KeyValuePair<string, string>>();
+            foreach (var b in plan.bundles)
+            {
+                if (onlyFirstPackage && b.effectiveTier != ABDeliveryTier.FirstPackage) continue;
+                string runtimeName = ABGraphPlanner.RuntimeBundleName(b.name);
+                long length = new FileInfo(Path.Combine(allRuntime, runtimeName)).Length;
+                bool isFirst = b.effectiveTier == ABDeliveryTier.FirstPackage;
+                string line = runtimeName + "=" + hashesByRuntimeName[runtimeName] + ";" +
+                    length.ToString(CultureInfo.InvariantCulture) + ";" + (isFirst ? "True" : "False") + ";" + b.FormatTierColumn() + "\r\n";
+                rows.Add(new KeyValuePair<string, string>(runtimeName, line));
+            }
+            long indexLen = new FileInfo(Path.Combine(allRuntime, "AssetBundles.xml")).Length;
+            string indexLine = "AssetBundles.xml=" + hashesByRuntimeName["AssetBundles.xml"] + ";" +
+                indexLen.ToString(CultureInfo.InvariantCulture) + ";True;1:base\r\n";
+            rows.Add(new KeyValuePair<string, string>("AssetBundles.xml", indexLine));
+
+            var sb = new StringBuilder();
+            foreach (var row in rows.OrderBy(r => r.Key, StringComparer.Ordinal))
+                sb.Append(row.Value);
+            return sb.ToString();
+        }
+
+        static void WriteMasterManifestAndVersion(string cdnVersionDir, string version, string manifestText)
+        {
+            string tempList = Path.Combine(cdnVersionDir, "fileList.tmp");
+            File.WriteAllText(tempList, manifestText, Encoding.ASCII);
+            string hash = ContentMd5(tempList);
+            string finalList = Path.Combine(cdnVersionDir, hash + ".txt");
+            if (File.Exists(finalList)) File.Delete(tempList);
+            else File.Move(tempList, finalList);
+            File.WriteAllText(Path.Combine(cdnVersionDir, "version.txt"), "res=" + version + "\r\nfileList=" + hash, Encoding.ASCII);
+        }
+
+        static void WriteFullLocalVersion(string directory, string version, Dictionary<string, string> hashesByRuntimeName)
         {
             var lines = new StringBuilder();
-            foreach (var file in Directory.GetFiles(directory).OrderBy(p => p, StringComparer.Ordinal))
-                lines.Append(Path.GetFileName(file)).Append('=').Append(hashes[file]).Append(';').Append(new FileInfo(file).Length.ToString(CultureInfo.InvariantCulture)).Append(";True\r\n");
+            foreach (var file in Directory.GetFiles(directory).OrderBy(p => Path.GetFileName(p), StringComparer.Ordinal))
+            {
+                string name = Path.GetFileName(file);
+                lines.Append(name).Append('=').Append(hashesByRuntimeName[name]).Append(';').Append(new FileInfo(file).Length.ToString(CultureInfo.InvariantCulture)).Append(";True\r\n");
+            }
             string list = Path.Combine(directory, "fileList.txt");
             File.WriteAllText(list, lines.ToString(), Encoding.ASCII);
             string hash = ContentMd5(list);
@@ -215,18 +312,26 @@ namespace ResourceBuildGraph
             File.WriteAllText(Path.Combine(directory, "version.txt"), "res=" + version + "\r\nfileList=" + hash, Encoding.ASCII);
         }
 
-        static void WriteCdn(string delivery, string cdn, string reportDirectory, BuildPlan plan, Dictionary<string, string> hashes)
+        static void WriteBlobCdn(string sourceRuntimeDir, string blobDir, string versionCdnDir, string reportDirectory, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName, bool copyTxtFromDelivery)
         {
-            Directory.CreateDirectory(cdn);
-            var mapping = new StringBuilder("logicalName\tfilenameMD5_or_index\tcontentMD5\tbytes\n");
+            Directory.CreateDirectory(blobDir);
+            Directory.CreateDirectory(versionCdnDir);
+            var mapping = new StringBuilder("logicalName\tfilenameMD5_or_index\tcontentMD5\tbytes\ttier\n");
+            var tierMap = plan.bundles.ToDictionary(b => b.name, b => b.FormatTierColumn(), StringComparer.Ordinal);
             foreach (string name in plan.bundles.Select(b => b.name).Concat(new[] { "AssetBundles.xml" }))
             {
                 string runtimeName = ABGraphPlanner.RuntimeBundleName(name);
-                string source = Path.Combine(delivery, runtimeName), hash = hashes[source], dest = Path.Combine(cdn, hash);
+                string source = Path.Combine(sourceRuntimeDir, runtimeName), hash = hashesByRuntimeName[runtimeName], dest = Path.Combine(blobDir, hash);
                 if (!File.Exists(dest)) File.Copy(source, dest, false);
-                mapping.Append(name).Append('\t').Append(runtimeName).Append('\t').Append(hash).Append('\t').Append(new FileInfo(source).Length).Append('\n');
+                string tierCol = tierMap.TryGetValue(name, out string tc) ? tc : "1:base";
+                mapping.Append(name).Append('\t').Append(runtimeName).Append('\t').Append(hash).Append('\t').Append(new FileInfo(source).Length).Append('\t').Append(tierCol).Append('\n');
             }
-            foreach (var file in Directory.GetFiles(delivery, "*.txt")) File.Copy(file, Path.Combine(cdn, Path.GetFileName(file)), false);
+            if (copyTxtFromDelivery)
+            {
+                string deliveryDir = Path.Combine(reportDirectory, "Runtime", Path.GetFileName(sourceRuntimeDir));
+                foreach (var file in Directory.GetFiles(deliveryDir, "*.txt"))
+                    File.Copy(file, Path.Combine(versionCdnDir, Path.GetFileName(file)), false);
+            }
             File.WriteAllText(Path.Combine(reportDirectory, "CdnMapping.tsv"), mapping.ToString(), new UTF8Encoding(false));
         }
 
@@ -235,13 +340,25 @@ namespace ResourceBuildGraph
         {
             var assets = new StringBuilder("bundle\tlabel\tasset\taddress\torigin\n");
             var dependencies = new StringBuilder("bundle\tdependency\n");
+            var tiers = new StringBuilder("bundle\truntimeName\tlabel\texplicitTier\teffectiveTier\ttierColumn\tpromotedBy\tsourceBytes\tbuiltBytes\toversize\n");
             foreach (var b in plan.bundles)
             {
                 foreach (var asset in b.assets) assets.Append(b.name).Append('\t').Append(Cell(b.label)).Append('\t').Append(Cell(asset)).Append('\t').Append(Cell(ABGraphPlanner.Address(asset))).Append('\t').Append(plan.explicitAssets.Contains(asset) ? "explicit" : "dependency").Append('\n');
                 foreach (var dep in b.dependencies) dependencies.Append(b.name).Append('\t').Append(dep).Append('\n');
+                tiers.Append(b.name).Append('\t')
+                    .Append(ABGraphPlanner.RuntimeBundleName(b.name)).Append('\t')
+                    .Append(Cell(b.label)).Append('\t')
+                    .Append(b.explicitTier).Append('\t')
+                    .Append(b.effectiveTier).Append('\t')
+                    .Append(b.FormatTierColumn()).Append('\t')
+                    .Append(Cell(b.promotedBy)).Append('\t')
+                    .Append(b.sourceBytes).Append('\t')
+                    .Append(b.builtBytes).Append('\t')
+                    .Append(b.oversizeError ? "ERROR" : (b.oversizeWarn ? "WARN" : "OK")).Append('\n');
             }
             File.WriteAllText(Path.Combine(run, "Assets.tsv"), assets.ToString(), new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(run, "Dependencies.tsv"), dependencies.ToString(), new UTF8Encoding(false));
+            File.WriteAllText(Path.Combine(run, "DeliveryTiers.tsv"), tiers.ToString(), new UTF8Encoding(false));
             File.WriteAllLines(Path.Combine(run, "Warnings.txt"), plan.warnings, new UTF8Encoding(false));
         }
     }

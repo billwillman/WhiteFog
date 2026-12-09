@@ -6,6 +6,10 @@ using UnityEngine;
 
 public class ResListFile
 {
+	public const byte TierFirstPackage = 1;
+	public const byte TierSecondary = 2;
+	public const byte TierOnDemand = 3;
+
 	public struct ResDiffInfo
 	{
 		public string fileName;
@@ -19,6 +23,10 @@ public class ResListFile
         // 文件大小
         public long fileSize;
         public bool isFirstDown;
+		// 1=首包, 2=二次下载, 3=边玩边下载（0 表示未带第 4 列的旧清单）
+		public byte deliveryTier;
+		// 二次下载分组，如 "base" 或 "chapter2|chapter3"
+		public string downloadGroups;
 	}
 
 	public void Load(ResListFile other)
@@ -28,9 +36,39 @@ public class ResListFile
 		while (iter.MoveNext())
 		{
 			m_FileMd5Map.Add(iter.Current.Key, iter.Current.Value);
-			m_ContentMd5ToNameMd5Map.Add(iter.Current.Value.fileContentMd5, iter.Current.Key);
+			m_ContentMd5ToNameMd5Map[iter.Current.Value.fileContentMd5] = iter.Current.Key;
 		}
 		iter.Dispose();
+	}
+
+	public bool TryGetInfo(string key, out ResInfo info)
+	{
+		if (string.IsNullOrEmpty(key))
+		{
+			info = default(ResInfo);
+			return false;
+		}
+		return m_FileMd5Map.TryGetValue(key, out info);
+	}
+
+	public int Count
+	{
+		get { return m_FileMd5Map.Count; }
+	}
+
+	public List<string> FindAllFileNamesByContentMd5(string contentMd5)
+	{
+		var list = new List<string>();
+		if (string.IsNullOrEmpty(contentMd5))
+			return list;
+		var iter = m_FileMd5Map.GetEnumerator();
+		while (iter.MoveNext())
+		{
+			if (string.Compare(iter.Current.Value.fileContentMd5, contentMd5, StringComparison.CurrentCultureIgnoreCase) == 0)
+				list.Add(iter.Current.Key);
+		}
+		iter.Dispose();
+		return list;
 	}
 
 	public string FindFileNameMd5(string contentMd5)
@@ -131,15 +169,72 @@ public class ResListFile
 						info.isFirstDown = false;
 				} else
 					info.isFirstDown = false;
+
+				if (values.Length > 3 && !string.IsNullOrEmpty(values[3]))
+				{
+					ParseTierColumn(values[3], info.isFirstDown, out info.deliveryTier, out info.downloadGroups);
+				}
+				else
+				{
+					info.deliveryTier = 0;
+					info.downloadGroups = string.Empty;
+				}
             }
 
 
 			m_FileMd5Map.Add(key, info);
-			m_ContentMd5ToNameMd5Map.Add(info.fileContentMd5, key);
+			m_ContentMd5ToNameMd5Map[info.fileContentMd5] = key;
 		}
 	}
 
-	public bool AddFile(string key, string contentMd5, bool isFirstDown, long fileSize)
+	public static void ParseTierColumn(string raw, bool isFirstDownFallback, out byte tier, out string groups)
+	{
+		tier = isFirstDownFallback ? TierFirstPackage : TierSecondary;
+		groups = "base";
+		if (string.IsNullOrEmpty(raw))
+			return;
+		string trimmed = raw.Trim();
+		int colon = trimmed.IndexOf(':');
+		string tierPart = colon >= 0 ? trimmed.Substring(0, colon).Trim() : trimmed;
+		string groupPart = colon >= 0 ? trimmed.Substring(colon + 1).Trim() : string.Empty;
+		byte parsed;
+		if (byte.TryParse(tierPart, out parsed) && parsed >= TierFirstPackage && parsed <= TierOnDemand)
+			tier = parsed;
+		if (tier == TierFirstPackage)
+			groups = "base";
+		else if (tier == TierOnDemand)
+			groups = string.IsNullOrEmpty(groupPart) ? "ondemand" : groupPart.ToLowerInvariant();
+		else
+			groups = string.IsNullOrEmpty(groupPart) ? "base" : groupPart.ToLowerInvariant();
+	}
+
+	public static bool ShouldDownloadForScope(ResInfo info, byte maxTier, HashSet<string> activatedGroups)
+	{
+		byte effectiveTier = info.deliveryTier == 0
+			? (info.isFirstDown ? TierFirstPackage : TierSecondary)
+			: info.deliveryTier;
+		if (effectiveTier > maxTier)
+			return false;
+		if (effectiveTier == TierSecondary)
+		{
+			string grpStr = string.IsNullOrEmpty(info.downloadGroups) ? "base" : info.downloadGroups;
+			if (string.Equals(grpStr, "base", StringComparison.OrdinalIgnoreCase))
+				return true;
+			if (activatedGroups == null || activatedGroups.Count == 0)
+				return false;
+			string[] parts = grpStr.Split('|');
+			for (int i = 0; i < parts.Length; ++i)
+			{
+				string g = parts[i].Trim();
+				if (string.Equals(g, "base", StringComparison.OrdinalIgnoreCase) || activatedGroups.Contains(g.ToLowerInvariant()))
+					return true;
+			}
+			return false;
+		}
+		return true;
+	}
+
+	public bool AddFile(string key, string contentMd5, bool isFirstDown, long fileSize, byte deliveryTier = 0, string downloadGroups = "")
 	{
 		if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(contentMd5))
 			return false;
@@ -154,8 +249,10 @@ public class ResListFile
 			info.fileContentMd5 = contentMd5;
 			info.isFirstDown = isFirstDown;
 			info.fileSize = fileSize;
+			info.deliveryTier = deliveryTier;
+			info.downloadGroups = downloadGroups ?? string.Empty;
 			m_FileMd5Map[key] = info;
-			m_ContentMd5ToNameMd5Map.Add(info.fileContentMd5, key);
+			m_ContentMd5ToNameMd5Map[info.fileContentMd5] = key;
 
 		} else
 		{
@@ -163,8 +260,10 @@ public class ResListFile
 			info.fileContentMd5 = contentMd5;
 			info.isFirstDown = isFirstDown;
 			info.fileSize = fileSize;
+			info.deliveryTier = deliveryTier;
+			info.downloadGroups = downloadGroups ?? string.Empty;
 			m_FileMd5Map.Add(key, info);
-			m_ContentMd5ToNameMd5Map.Add(info.fileContentMd5, key);
+			m_ContentMd5ToNameMd5Map[info.fileContentMd5] = key;
 		}
 		return true;
 	}
@@ -249,10 +348,27 @@ public class ResListFile
 			int writeBytes = 0;
 			while (iter.MoveNext())
 			{
-				string keyValue = StringHelper.Format("{0}={1};{2};{3}\r\n", iter.Current.Key, 
-				                                iter.Current.Value.fileContentMd5,
-												iter.Current.Value.fileSize.ToString(),
-				                                iter.Current.Value.isFirstDown.ToString());
+				ResInfo val = iter.Current.Value;
+				string keyValue;
+				if (val.deliveryTier > 0)
+				{
+					string grp = string.IsNullOrEmpty(val.downloadGroups)
+						? (val.deliveryTier == TierOnDemand ? "ondemand" : "base")
+						: val.downloadGroups;
+					keyValue = StringHelper.Format("{0}={1};{2};{3};{4}:{5}\r\n", iter.Current.Key,
+						val.fileContentMd5,
+						val.fileSize.ToString(),
+						val.isFirstDown.ToString(),
+						val.deliveryTier.ToString(),
+						grp);
+				}
+				else
+				{
+					keyValue = StringHelper.Format("{0}={1};{2};{3}\r\n", iter.Current.Key, 
+						val.fileContentMd5,
+						val.fileSize.ToString(),
+						val.isFirstDown.ToString());
+				}
 				byte[] dst = System.Text.Encoding.ASCII.GetBytes(keyValue);
 				stream.Write(dst, 0, dst.Length);
 				writeBytes += dst.Length;
@@ -449,6 +565,64 @@ public class ResListFile
 		}
 
 		return ret;
+	}
+
+	public ResDiffInfo[] GetScopedDiffInfos(ResListFile serverFile, byte maxTier, HashSet<string> activatedGroups)
+	{
+		if (serverFile == null)
+			return new ResDiffInfo[0];
+
+		var diffList = new List<ResDiffInfo>();
+		var otherIter = serverFile.GetIter();
+		while (otherIter.MoveNext())
+		{
+			ResInfo dstInfo = otherIter.Current.Value;
+			if (!ShouldDownloadForScope(dstInfo, maxTier, activatedGroups))
+				continue;
+
+			string srcMd5 = GetFileContentMd5(otherIter.Current.Key);
+			if (string.IsNullOrEmpty(srcMd5) ||
+				string.Compare(srcMd5, dstInfo.fileContentMd5, StringComparison.CurrentCultureIgnoreCase) != 0)
+			{
+				ResDiffInfo diffInfo = new ResDiffInfo();
+				diffInfo.fileName = otherIter.Current.Key;
+				diffInfo.fileContentMd5 = dstInfo.fileContentMd5;
+				diffInfo.fileSize = dstInfo.fileSize;
+				diffList.Add(diffInfo);
+			}
+		}
+		otherIter.Dispose();
+		return diffList.ToArray();
+	}
+
+	// 返回本地已失效、需要在淘汰阶段清理的 Key：
+	// 1. 远端权威总表中已删除的 Key；
+	// 2. 本地记录为旧版 V1、远端已变为 V2，但因挪到了边玩边下(Tier 3)或未激活章节组而本次不预下载的过期脏文件（若 V1==V1 未改内容则保留复用！）。
+	public List<string> GetObsoleteLocalKeys(ResListFile serverFile, byte maxTier, HashSet<string> activatedGroups)
+	{
+		var obsolete = new List<string>();
+		if (serverFile == null)
+			return obsolete;
+
+		var localIter = m_FileMd5Map.GetEnumerator();
+		while (localIter.MoveNext())
+		{
+			string key = localIter.Current.Key;
+			ResInfo localInfo = localIter.Current.Value;
+			ResInfo serverInfo;
+			if (!serverFile.TryGetInfo(key, out serverInfo))
+			{
+				obsolete.Add(key);
+				continue;
+			}
+			if (string.Compare(localInfo.fileContentMd5, serverInfo.fileContentMd5, StringComparison.CurrentCultureIgnoreCase) != 0)
+			{
+				if (!ShouldDownloadForScope(serverInfo, maxTier, activatedGroups))
+					obsolete.Add(key);
+			}
+		}
+		localIter.Dispose();
+		return obsolete;
 	}
 
 	private Dictionary<string, ResInfo> m_FileMd5Map = new Dictionary<string, ResInfo>();

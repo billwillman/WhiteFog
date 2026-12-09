@@ -26,8 +26,15 @@ namespace ResourceBuildGraph
         int tab;
         internal Rect PackOutputButtonScreenRect { get; private set; }
         internal Rect RecipeArrangeButtonRect { get; private set; }
+        internal string LastLockWarning { get; private set; } = "";
         internal Action<GenericMenu, Rect> outputMenuPresenter; // Optional Editor test presenter; null uses the native menu.
         const float NodeWidth = 210, NodeHeight = 92;
+        static readonly string[] DeliveryModeLabels =
+        {
+            "单包全量（默认兼容）",
+            "App 二段式（首包 StreamingAssets + 二次下载）",
+            "微信小游戏三段式（首包 + 二次下载 + 边玩边下）"
+        };
         static readonly string[] Tabs = { "节点配置", "AB 依赖节点图", "资源明细 / 校验", "发布工程 / Player 出包" };
         static readonly string[] Directions = { "正向：它依赖谁", "反向：谁引用它" };
         static readonly string[] DependencyViews = { "节点图", "列表" };
@@ -246,13 +253,30 @@ namespace ResourceBuildGraph
             foreach (var node in graph.nodes)
             {
                 var rect = NodeRect(node);
-                EditorGUI.DrawRect(rect, node.id == selectedNode ? new Color(.24f, .36f, .46f) : new Color(.21f, .23f, .27f));
+                Color cardBg = node.id == selectedNode ? new Color(.24f, .36f, .46f) : new Color(.21f, .23f, .27f);
+                EditorGUI.DrawRect(rect, cardBg);
+                DrawNodeStageAndAlertAccents(node, rect);
                 DrawRecipeLocationHighlight(node, rect);
                 GUI.Label(new Rect(rect.x + 10, rect.y + 7, rect.width - 20, 20), node.title, EditorStyles.boldLabel);
-                GUI.Label(new Rect(rect.x + 10, rect.y + 29, rect.width - 20, 20), ABBuildGraph.KindName(node.kind));
-                string hint = node.kind == BuildNodeKind.Pack ? (node.packMode == PackMode.ByCount ? "每 " + node.assetsPerBundle + " 个资源一个 AB" : PackName(node.packMode)) : node.kind == BuildNodeKind.Source ? node.sourceGuids.Count + " 个输入" : node.kind == BuildNodeKind.Output ? "ResourceManager 格式" : "路径 / 类型筛选";
+                string kindSubtitle = ABBuildGraph.KindName(node.kind);
+                if (node.collectedLocked) kindSubtitle = ABBuildGraph.LockBadgeText(node);
+                else if (node.kind == BuildNodeKind.Output && graph.deliveryMode != ABDeliveryMode.FullLocal)
+                    kindSubtitle = "阶段输出 · " + ABBuildGraph.TierShortLabel(node.outputTier);
+                GUI.Label(new Rect(rect.x + 10, rect.y + 29, rect.width - 20, 20), kindSubtitle);
+                string hint = node.kind == BuildNodeKind.Pack ? (node.packMode == PackMode.ByCount ? "每 " + node.assetsPerBundle + " 个资源一个 AB" : PackName(node.packMode)) : node.kind == BuildNodeKind.Source ? node.sourceGuids.Count + " 个输入" : node.kind == BuildNodeKind.Output ? OutputHintText(node) : "路径 / 类型筛选";
+                if (node.kind == BuildNodeKind.Pack && graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && IsPackConnectedToSecondary(node))
+                    hint += " · 组:" + ABBuildGraph.NormalizeDownloadGroup(node.downloadGroup);
                 if (plan != null && plan.nodeCounts.TryGetValue(node.id, out int count)) hint += " · " + count + " 资源";
                 GUI.Label(new Rect(rect.x + 10, rect.y + 52, rect.width - 20, 20), new GUIContent(hint, node.kind == BuildNodeKind.Pack ? ABPackRulePresentation.Labels[(int)node.packMode] : hint), EditorStyles.miniLabel);
+                if (node.kind == BuildNodeKind.Pack && plan != null && plan.packOversizeCounts.TryGetValue(node.id, out int overCount) && overCount > 0)
+                {
+                    bool severe = plan.packHasOversizeError.TryGetValue(node.id, out bool err) && err;
+                    double maxMb = (plan.packMaxOnDemandBytes.TryGetValue(node.id, out long maxB) ? maxB : 0L) / 1048576.0;
+                    var badgeRect = new Rect(rect.x + 6, rect.yMax - 20, rect.width - 12, 17);
+                    EditorGUI.DrawRect(badgeRect, severe ? new Color(0.68f, 0.16f, 0.16f, 0.95f) : new Color(0.65f, 0.43f, 0.08f, 0.95f));
+                    GUI.Label(new Rect(badgeRect.x + 4, badgeRect.y, badgeRect.width - 8, badgeRect.height),
+                        string.Format("⚠ 边玩边下超阈值 {0} 包 (最大 {1:F2}M)", overCount, maxMb), EditorStyles.miniLabel);
+                }
                 if (node.kind != BuildNodeKind.Source) EditorGUI.DrawRect(new Rect(InPort(node) - Vector2.one * 5, Vector2.one * 10), Color.cyan);
                 if (node.kind != BuildNodeKind.Output) EditorGUI.DrawRect(new Rect(OutPort(node) - Vector2.one * 5, Vector2.one * 10), Color.yellow);
             }
@@ -298,7 +322,13 @@ namespace ResourceBuildGraph
                 }
                 var point = (e.mousePosition - graph.pan) / graph.zoom; var menu = new GenericMenu();
                 foreach (BuildNodeKind kind in Enum.GetValues(typeof(BuildNodeKind)))
-                { var capture = kind; menu.AddItem(new GUIContent("添加/" + ABBuildGraph.KindName(kind)), false, () => { Change("添加节点"); selectedNode = graph.Add(capture, point).id; }); }
+                {
+                    var capture = kind;
+                    if (capture == BuildNodeKind.Output && graph.deliveryMode != ABDeliveryMode.FullLocal)
+                        menu.AddDisabledItem(new GUIContent("添加/" + ABBuildGraph.KindName(kind) + "（由交付模式固定维护）"));
+                    else
+                        menu.AddItem(new GUIContent("添加/" + ABBuildGraph.KindName(kind)), false, () => { Change("添加节点"); selectedNode = graph.Add(capture, point).id; });
+                }
                 var expected = graph;
                 menu.AddItem(new GUIContent("重新布局"), false, () => ArrangeRecipe(expected));
                 menu.AddItem(new GUIContent("重置视图"), false, () => { Change("重置视图"); graph.pan = new Vector2(25, 45); graph.zoom = 1; }); menu.ShowAsContext(); e.Use();
@@ -329,17 +359,85 @@ namespace ResourceBuildGraph
             }
             if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Delete && !EditorGUIUtility.editingTextField && selectedNode != null) { DeleteSelected(); e.Use(); }
         }
+        void NotifyLockBlocked(string title, string reason)
+        {
+            LastLockWarning = reason ?? "";
+            ShowNotification(new GUIContent(title));
+            if (!Application.isBatchMode)
+                EditorUtility.DisplayDialog(title, reason, "我知道了");
+        }
+        bool IsPackConnectedToSecondary(BuildNode pack)
+        {
+            if (pack == null || pack.kind != BuildNodeKind.Pack) return false;
+            var sec = graph.FindOutputByTier(ABDeliveryTier.Secondary);
+            return sec != null && graph.edges.Any(e => e.from == pack.id && e.to == sec.id);
+        }
+        string OutputHintText(BuildNode node)
+        {
+            if (graph.deliveryMode == ABDeliveryMode.FullLocal) return "ResourceManager 格式";
+            switch (node.outputTier)
+            {
+                case ABDeliveryTier.FirstPackage:
+                    return graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? "首次进入 Loading 下载" : "随包 StreamingAssets + fileList.txt";
+                case ABDeliveryTier.Secondary:
+                    return graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? "登录 AutoUpdate / 分章节" : "进去二次下载 AutoUpdate";
+                default:
+                    return "CDN 边玩边下载 (阈值监控)";
+            }
+        }
+        void DrawNodeStageAndAlertAccents(BuildNode node, Rect rect)
+        {
+            if (node.collectedLocked)
+            {
+                Color lockColor = new Color(0.92f, 0.72f, 0.18f, 0.95f);
+                EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 3), lockColor);
+                EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 2, rect.width, 2), lockColor);
+                EditorGUI.DrawRect(new Rect(rect.x, rect.y, 4, rect.height), lockColor);
+                EditorGUI.DrawRect(new Rect(rect.xMax - 2, rect.y, 2, rect.height), lockColor);
+                return;
+            }
+            if (node.kind == BuildNodeKind.Output && graph.deliveryMode != ABDeliveryMode.FullLocal)
+            {
+                Color tierColor = node.outputTier == ABDeliveryTier.FirstPackage
+                    ? new Color(0.22f, 0.75f, 0.52f, 0.95f)
+                    : (node.outputTier == ABDeliveryTier.Secondary ? new Color(0.28f, 0.62f, 0.95f, 0.95f) : new Color(0.82f, 0.52f, 0.95f, 0.95f));
+                EditorGUI.DrawRect(new Rect(rect.x, rect.y, 5, rect.height), tierColor);
+            }
+        }
         void Connect(string from, BuildNode to)
         {
             var source = graph.nodes.Find(n => n.id == from);
             if (source == null || source.id == to.id || !ABBuildGraph.CanConnect(source.kind, to.kind) || graph.edges.Any(e => e.from == from && e.to == to.id)) return;
+            if (source.kind == BuildNodeKind.Pack && to.kind == BuildNodeKind.Output && graph.deliveryMode != ABDeliveryMode.FullLocal)
+            {
+                SetPackOutput(graph, source.id, to.id);
+                return;
+            }
             Change("连接节点"); graph.edges.Add(new BuildEdge(from, to.id)); Repaint();
         }
         void DeleteSelected()
-        { Change("删除节点"); graph.nodes.RemoveAll(n => n.id == selectedNode); graph.edges.RemoveAll(e => e.from == selectedNode || e.to == selectedNode); selectedNode = null; connecting = dragging = null; Repaint(); }
+        {
+            var targetNode = graph == null ? null : graph.nodes.Find(n => n.id == selectedNode);
+            if (targetNode != null && targetNode.collectedLocked)
+            {
+                NotifyLockBlocked("禁止删除登录收集锁定节点", graph.GetLockProtectReason(targetNode));
+                return;
+            }
+            if (targetNode != null && graph.IsProtectedRoleOutput(targetNode))
+            {
+                NotifyLockBlocked("禁止删除固定阶段输出节点", "当前分包模式下阶段输出节点由配置固定维护，不允许单独删除。\n如需切回单输出节点，请在右侧将【交付分包模式】切换为【单包全量】。");
+                return;
+            }
+            Change("删除节点"); graph.nodes.RemoveAll(n => n.id == selectedNode); graph.edges.RemoveAll(e => e.from == selectedNode || e.to == selectedNode); selectedNode = null; connecting = dragging = null; Repaint();
+        }
         void Disconnect(BuildEdge edge)
         {
             if (!graph.edges.Contains(edge)) return;
+            if (graph.IsLockedCollectionEdge(edge, out string lockReason))
+            {
+                NotifyLockBlocked("禁止断开收集锁定连线", lockReason);
+                return;
+            }
             Change("断开节点"); graph.edges.Remove(edge); connecting = null; Repaint();
         }
         internal BuildNode PackAtOutputMenu(Vector2 point)
@@ -382,6 +480,14 @@ namespace ResourceBuildGraph
             var pack = graph.nodes.Find(n => n.id == packId);
             var target = outputId == null ? null : graph.nodes.Find(n => n.id == outputId);
             if (pack == null || pack.kind != BuildNodeKind.Pack || (outputId != null && (target == null || target.kind != BuildNodeKind.Output))) return;
+            if (pack.collectedLocked && graph.deliveryMode != ABDeliveryMode.FullLocal)
+            {
+                if (target == null || target.outputTier > pack.collectedTier)
+                {
+                    NotifyLockBlocked("禁止断开或降级收集锁定分包", graph.GetLockProtectReason(pack));
+                    return;
+                }
+            }
             var outputIds = new HashSet<string>(graph.nodes.Where(n => n.kind == BuildNodeKind.Output).Select(n => n.id));
             var old = graph.edges.Where(e => e.from == packId && outputIds.Contains(e.to)).ToList();
             if ((outputId == null && old.Count == 0) || (old.Count == 1 && old[0].to == outputId)) return;
@@ -421,7 +527,38 @@ namespace ResourceBuildGraph
             EditorGUILayout.LabelField("构建设置", EditorStyles.boldLabel);
             // Record before fields mutate serialized data; only dirty when values change.
             Undo.RecordObject(graph, "编辑 AB 配置"); EditorGUI.BeginChangeCheck();
-            graph.target = (BuildTarget)EditorGUILayout.EnumPopup("平台", graph.target);
+            var nextDeliveryMode = (ABDeliveryMode)EditorGUILayout.Popup("交付分包模式", (int)graph.deliveryMode, DeliveryModeLabels);
+            if (nextDeliveryMode != graph.deliveryMode)
+            {
+                graph.ApplyDeliveryMode(nextDeliveryMode);
+                GUI.changed = true;
+            }
+            using (new EditorGUI.DisabledScope(graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage))
+                graph.target = (BuildTarget)EditorGUILayout.EnumPopup("平台", graph.target);
+            if (graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage)
+            {
+                if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && graph.target != wxTarget)
+                {
+                    graph.target = wxTarget;
+                    GUI.changed = true;
+                }
+                EditorGUILayout.HelpBox("三段式配置强关联微信小游戏（WeixinMiniGame）：本地包内 StreamingAssets AB 置空，CDN AB 统一输出至公共 outPath/ab/<内容MD5> 目录。", MessageType.Info);
+                if (GUILayout.Button("⚡ 微信小游戏全套配置一键向导…"))
+                {
+                    ABWeixinMiniGameSetupWindow.Open(graph);
+                    GUIUtility.ExitGUI();
+                }
+                if (!ABBuildGraph.IsWeixinMiniGameTarget(EditorUserBuildSettings.activeBuildTarget) && ABBuildGraph.TryResolveWeixinBuildTarget(out var activeWx))
+                {
+                    if (GUILayout.Button("将当前工程切换到 WeixinMiniGame"))
+                        EditorApplication.delayCall += () => EditorUserBuildSettings.SwitchActiveBuildTargetAsync(BuildPipeline.GetBuildTargetGroup(activeWx), activeWx);
+                }
+                EditorGUILayout.Space(2);
+                EditorGUILayout.LabelField("边玩边下载 · 单包阈值监控", EditorStyles.boldLabel);
+                graph.onDemandWarnMB = Mathf.Max(0.05f, EditorGUILayout.FloatField(new GUIContent("告警阈值 (MiB)", "单个边玩边下载 AB 超过该体积时，在画布节点、校验页签与打包日志中发出黄色告警。"), graph.onDemandWarnMB));
+                graph.onDemandErrorMB = Mathf.Max(graph.onDemandWarnMB, EditorGUILayout.FloatField(new GUIContent("严重超限阈值 (MiB)", "单个边玩边下载 AB 超过该体积时标红严重告警；勾选下方开关后可阻断打包。"), graph.onDemandErrorMB));
+                graph.blockBuildOnOversizeOnDemand = EditorGUILayout.Toggle(new GUIContent("超严重阈值阻断构建", "开启后，若边玩边下存在超过严重超限阈值的单包，正式构建将报错阻断，防止超大包上线卡顿。"), graph.blockBuildOnOversizeOnDemand);
+            }
             if (graph.target == BuildTarget.WebGL && EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
             {
                 if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
@@ -433,24 +570,48 @@ namespace ResourceBuildGraph
             ABPublishPanel.PerformanceFields(graph);
             graph.outputRoot = EditorGUILayout.TextField("输出目录", graph.outputRoot);
             ABPublishPanel.VersionFields(graph);
+            DrawLoginCollectionBox();
             EditorGUILayout.HelpBox("输出到 outPath/ 或 BuildOutput/ 子目录；不覆盖正式资源。@、_ 均为普通名称。默认外部依赖单独分包。", MessageType.None);
             var node = graph.nodes.Find(n => n.id == selectedNode);
             if (node != null)
             {
                 EditorGUILayout.Space(); EditorGUILayout.LabelField(ABBuildGraph.KindName(node.kind), EditorStyles.boldLabel);
-                node.title = EditorGUILayout.TextField("节点名称", node.title);
+                if (node.collectedLocked)
+                {
+                    EditorGUILayout.HelpBox(ABBuildGraph.LockBadgeText(node) +
+                        (string.IsNullOrEmpty(node.collectedStamp) ? "" : "\n最近收集：" + node.collectedStamp) +
+                        "\n" + graph.GetLockProtectReason(node), MessageType.Warning);
+                }
+                using (new EditorGUI.DisabledScope(node.collectedLocked || graph.IsProtectedRoleOutput(node)))
+                    node.title = EditorGUILayout.TextField("节点名称", node.title);
                 if (node.kind == BuildNodeKind.Source)
                 {
-                    node.recursive = EditorGUILayout.Toggle(new GUIContent("递归扫描子目录", "开启：收集所选目录下各级子目录的有效资源；关闭：只收集所选目录直属资源。仅控制收集范围，如何分包由下游分包节点决定。"), node.recursive);
+                    using (new EditorGUI.DisabledScope(node.collectedLocked))
+                        node.recursive = EditorGUILayout.Toggle(new GUIContent("递归扫描子目录", "开启：收集所选目录下各级子目录的有效资源；关闭：只收集所选目录直属资源。仅控制收集范围，如何分包由下游分包节点决定。"), node.recursive);
+                    var lockedSet = new HashSet<string>(node.lockedSourceGuids ?? new List<string>(), StringComparer.Ordinal);
                     for (int i = 0; i < node.sourceGuids.Count; ++i)
                     {
+                        bool itemLocked = node.collectedLocked && lockedSet.Contains(node.sourceGuids[i]);
                         using (new EditorGUILayout.HorizontalScope())
                         {
+                            if (itemLocked) GUILayout.Label(new GUIContent("🔒", "登录运行收集锁定的必需资源，不可删除"), GUILayout.Width(20));
                             string path = AssetDatabase.GUIDToAssetPath(node.sourceGuids[i]);
                             var asset = AssetDatabase.LoadMainAssetAtPath(path);
-                            var next = EditorGUILayout.ObjectField(asset, typeof(UnityEngine.Object), false);
-                            if (next != asset && next != null) node.sourceGuids[i] = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(next));
-                            if (GUILayout.Button("×", GUILayout.Width(24))) { node.sourceGuids.RemoveAt(i--); GUI.changed = true; }
+                            using (new EditorGUI.DisabledScope(itemLocked))
+                            {
+                                var next = EditorGUILayout.ObjectField(asset, typeof(UnityEngine.Object), false);
+                                if (next != asset && next != null && !itemLocked) node.sourceGuids[i] = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(next));
+                            }
+                            if (GUILayout.Button(new GUIContent("×", itemLocked ? "该资源为登录运行收集锁定项，点击查看原因" : "移除此输入"), GUILayout.Width(24)))
+                            {
+                                if (itemLocked)
+                                    NotifyLockBlocked("禁止删除登录收集锁定资源", graph.GetLockProtectReason(node));
+                                else
+                                {
+                                    node.sourceGuids.RemoveAt(i--);
+                                    GUI.changed = true;
+                                }
+                            }
                         }
                     }
                     var added = EditorGUILayout.ObjectField("拖入目录 / 文件", null, typeof(UnityEngine.Object), false);
@@ -470,8 +631,20 @@ namespace ResourceBuildGraph
                 if (node.kind == BuildNodeKind.Pack)
                 {
                     DrawPackOutputSelector(node);
+                    if (graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && IsPackConnectedToSecondary(node))
+                    {
+                        using (new EditorGUI.DisabledScope(node.collectedLocked))
+                        {
+                            string editedGroup = EditorGUILayout.TextField(new GUIContent("二次下载章节组", "留空或填 base 表示登录后立即随 AutoUpdate 下载；填写如 chapter2、chapter3 表示外部按章节时机触发二次分包下载，且一旦玩家激活该章节，后续版本热更自动纳入登录差异更新。"),
+                                string.IsNullOrEmpty(node.downloadGroup) ? "base" : node.downloadGroup);
+                            node.downloadGroup = editedGroup;
+                        }
+                        if (!ABBuildGraph.IsValidDownloadGroup(node.downloadGroup, out _, out string groupErr))
+                            EditorGUILayout.HelpBox(groupErr, MessageType.Error);
+                    }
                     EditorGUILayout.LabelField("分包方式"); // Full-width field keeps the descriptive directory rule readable.
-                    node.packMode = (PackMode)EditorGUILayout.Popup((int)node.packMode, ABPackRulePresentation.Labels);
+                    using (new EditorGUI.DisabledScope(node.collectedLocked))
+                        node.packMode = (PackMode)EditorGUILayout.Popup((int)node.packMode, ABPackRulePresentation.Labels);
                     if (node.packMode == PackMode.PerDirectory) EditorGUILayout.HelpBox(ABPackRulePresentation.DirectoryHint, MessageType.None);
                     if (node.packMode == PackMode.ByCount)
                     {
@@ -494,17 +667,73 @@ namespace ResourceBuildGraph
                 }
                 if (node.kind == BuildNodeKind.Output)
                 {
+                    if (graph.deliveryMode != ABDeliveryMode.FullLocal)
+                        EditorGUILayout.HelpBox("当前节点角色：" + OutputHintText(node), MessageType.Info);
                     EditorGUILayout.HelpBox("可批量管理接入此输出的路径。仅断开保留节点；删除分支保留其他路径仍使用的共享节点，不删除源资源。", MessageType.None);
                     if (GUILayout.Button("批量断开 / 删除接入路径…")) OpenOutputBranches(graph, node.id);
                 }
                 foreach (var edge in graph.edges.Where(e => e.to == node.id || e.from == node.id).ToArray())
                 {
                     var from = graph.nodes.Find(n => n.id == edge.from); var to = graph.nodes.Find(n => n.id == edge.to);
-                    if (GUILayout.Button("断开：" + from?.title + " → " + to?.title)) { Disconnect(edge); GUI.changed = true; }
+                    bool lockedEdge = graph.IsLockedCollectionEdge(edge, out _);
+                    if (GUILayout.Button((lockedEdge ? "🔒 " : "") + "断开：" + from?.title + " → " + to?.title)) { Disconnect(edge); if (!lockedEdge) GUI.changed = true; }
                 }
             }
             if (EditorGUI.EndChangeCheck()) { EditorUtility.SetDirty(graph); stale = true; }
-            if (node != null && GUILayout.Button("删除选中节点")) DeleteSelected();
+            if (node != null && GUILayout.Button((node.collectedLocked || graph.IsProtectedRoleOutput(node) ? "🔒 " : "") + "删除选中节点")) DeleteSelected();
+        }
+
+        void DrawLoginCollectionBox()
+        {
+            if (graph.deliveryMode == ABDeliveryMode.FullLocal) return;
+            EditorGUILayout.Space(4);
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            string targetStageLabel = graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? "二次下载输出" : "首包输出";
+            EditorGUILayout.LabelField("登录界面 AB 自动收集（锁定至" + targetStageLabel + "）", EditorStyles.boldLabel);
+            var lockedSource = graph.nodes.FirstOrDefault(n => n != null && n.kind == BuildNodeKind.Source && n.collectedLocked);
+            int lockedCount = lockedSource?.lockedSourceGuids?.Count ?? 0;
+            if (lockedCount > 0)
+                EditorGUILayout.LabelField("已锁定必需资源：" + lockedCount + " 项" + (string.IsNullOrEmpty(lockedSource.collectedStamp) ? "" : " · " + lockedSource.collectedStamp), EditorStyles.miniLabel);
+            else
+                EditorGUILayout.LabelField("尚未生成登录收集锁定节点；运行登录界面即可自动采集并防误删锁定。", EditorStyles.wordWrappedMiniLabel);
+
+            if (ABLoginCollectionTracker.IsCollecting)
+            {
+                EditorGUILayout.HelpBox("正在采集运行期加载的 AB / 资源（已捕获 " + ABLoginCollectionTracker.PendingCollectedCount + " 项）。在游戏窗口走完登录界面后退出 PlayMode，或点击下方按钮立即写入。", MessageType.Info);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("⏹ 立即写入锁定节点"))
+                    {
+                        int count = ABLoginCollectionTracker.StopAndCommitCollection(graph);
+                        stale = true;
+                        ShowNotification(new GUIContent(count > 0 ? "已锁定 " + count + " 个必需资源" : "本次未捕获到新资源"));
+                        GUIUtility.ExitGUI();
+                    }
+                    if (GUILayout.Button("取消采集", GUILayout.Width(74)))
+                    {
+                        ABLoginCollectionTracker.CancelCollection();
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+            else
+            {
+                string btnText = lockedCount > 0 ? "▶ 重新运行登录收集（刷新锁定列表）" : "▶ 运行登录界面收集必需 AB";
+                if (GUILayout.Button(btnText))
+                {
+                    try
+                    {
+                        AssetDatabase.SaveAssetIfDirty(graph);
+                        ABLoginCollectionTracker.StartCollection(graph, enterPlayModeIfStopped: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        NotifyLockBlocked("启动登录收集", ex.Message);
+                    }
+                    GUIUtility.ExitGUI();
+                }
+            }
+            EditorGUILayout.EndVertical();
         }
 
         void RefreshTree() { tree.SetPlan(plan, reverse, treeRoot); dependencyGraph.SetPlan(plan, reverse, treeRoot); }
@@ -553,7 +782,18 @@ namespace ResourceBuildGraph
             {
                 EditorGUILayout.LabelField(ABBundleDisplay.Title(bundle), EditorStyles.boldLabel);
                 EditorGUILayout.LabelField(ABBundleDisplay.Kind(bundle, plan) + " · " + bundle.assets.Count + " 个资源 · " + bundle.dependencies.Count + " 个依赖 · 被 " + tree.ReferenceCount(bundle.name) + " 个包引用", EditorStyles.wordWrappedLabel);
+                if (plan.deliveryMode != ABDeliveryMode.FullLocal)
+                {
+                    string tierDesc = ABBuildGraph.TierShortLabel(bundle.effectiveTier) + " [" + bundle.FormatTierColumn() + "]";
+                    if (bundle.effectiveTier < bundle.explicitTier)
+                        tierDesc += "（由 " + ABBuildGraph.TierShortLabel(bundle.explicitTier) + " 自动提权）";
+                    EditorGUILayout.LabelField("生效交付阶段", tierDesc);
+                }
                 EditorGUILayout.LabelField("源文件合计（不是 AB 大小）", (bundle.sourceBytes / 1048576.0).ToString("F3") + " M");
+                if (bundle.builtBytes > 0)
+                    EditorGUILayout.LabelField("实际构建 AB 大小", (bundle.builtBytes / 1048576.0).ToString("F3") + " M");
+                if (bundle.oversizeWarn)
+                    EditorGUILayout.HelpBox("边玩边下包体超过阈值（当前 " + (bundle.EffectiveSizeBytes / 1048576.0).ToString("F2") + " MiB，阈值 " + graph.onDemandWarnMB.ToString("F2") + " MiB），建议拆分包粒度。", bundle.oversizeError ? MessageType.Error : MessageType.Warning);
                 EditorGUILayout.LabelField("包内资源（点击定位）", EditorStyles.boldLabel);
                 foreach (var asset in bundle.assets)
                     if (GUILayout.Button(new GUIContent((plan.explicitAssets.Contains(asset) ? "[入口] " : "[依赖] ") + Path.GetFileName(asset), AssetDatabase.GetCachedIcon(asset), asset), EditorStyles.linkLabel)) EditorGUIUtility.PingObject(AssetDatabase.LoadMainAssetAtPath(asset));
@@ -591,6 +831,14 @@ namespace ResourceBuildGraph
             else
             {
                 EditorGUILayout.LabelField(plan.bundles.Count + " 个 AB / " + plan.assetOwners.Count + " 个资源 / " + plan.errors.Count + " 错误 / " + plan.warnings.Count + " 提示", EditorStyles.boldLabel);
+                if (plan.deliveryMode != ABDeliveryMode.FullLocal)
+                {
+                    DrawTierSummaryCard();
+                }
+                if (plan.oversizeOnDemandBundles.Count > 0)
+                {
+                    DrawOversizeOnDemandAlertCard();
+                }
                 foreach (var error in plan.errors) EditorGUILayout.HelpBox(error, MessageType.Error);
                 foreach (var warning in plan.warnings.Take(150)) EditorGUILayout.HelpBox(warning, MessageType.Warning);
                 bundleSearch = EditorGUILayout.TextField("搜索包 / 资源", bundleSearch);
@@ -598,10 +846,69 @@ namespace ResourceBuildGraph
                 foreach (var b in plan.bundles.Where(b => string.IsNullOrEmpty(bundleSearch) || b.label.IndexOf(bundleSearch, StringComparison.OrdinalIgnoreCase) >= 0 || b.assets.Any(p => p.IndexOf(bundleSearch, StringComparison.OrdinalIgnoreCase) >= 0)))
                 {
                     if (++shown > 250) { EditorGUILayout.LabelField("最多显示 250 个结果，请缩小搜索范围。"); break; }
-                    if (GUILayout.Button(new GUIContent(ABBundleDisplay.Title(b) + "  [" + ABBundleDisplay.Kind(b, plan) + " / " + b.assets.Count + " 资源 / " + b.dependencies.Count + " 依赖]", ABBundleDisplay.Tooltip(b)), EditorStyles.miniButton)) { selectedBundle = b.name; treeRoot = b.name; RefreshTree(); tab = 1; }
+                    if (GUILayout.Button(new GUIContent(ABBundleDisplay.Title(b) + "  [" + ABBundleDisplay.Kind(b, plan) +
+                        (plan.deliveryMode != ABDeliveryMode.FullLocal ? " / " + ABBuildGraph.TierShortLabel(b.effectiveTier) : "") +
+                        " / " + b.assets.Count + " 资源 / " + b.dependencies.Count + " 依赖]", ABBundleDisplay.Tooltip(b)), EditorStyles.miniButton)) { selectedBundle = b.name; treeRoot = b.name; RefreshTree(); tab = 1; }
                 }
             }
             EditorGUILayout.EndScrollView(); GUILayout.EndArea();
+        }
+
+        void DrawTierSummaryCard()
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                string sizeKind = plan.bundles.Any(b => b.builtBytes > 0) ? "实际 AB 体积" : "预估源体积";
+                EditorGUILayout.LabelField("分阶段包体统计（" + sizeKind + "）", EditorStyles.boldLabel);
+                foreach (var tier in ABBuildGraph.ExpectedOutputTiers(plan.deliveryMode))
+                {
+                    var list = plan.bundles.Where(b => b.effectiveTier == tier).ToList();
+                    double totalMb = list.Sum(b => b.EffectiveSizeBytes) / 1048576.0;
+                    int promoted = list.Count(b => b.effectiveTier < b.explicitTier);
+                    string line = ABBuildGraph.TierShortLabel(tier) + "：" + list.Count + " 个 AB / " + totalMb.ToString("F2") + " MiB" +
+                        (promoted > 0 ? "（含自动提权依赖 " + promoted + " 个）" : "");
+                    EditorGUILayout.LabelField(line);
+                    if (tier == ABDeliveryTier.Secondary && plan.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && list.Count > 0)
+                    {
+                        var byGroup = list.GroupBy(b => b.FormatTierColumn().Substring(2)).OrderBy(g => g.Key == "base" ? "" : g.Key, StringComparer.Ordinal);
+                        foreach (var grp in byGroup)
+                            EditorGUILayout.LabelField("    • 章节组 [" + grp.Key + "]：" + grp.Count() + " 个 AB / " + (grp.Sum(x => x.EffectiveSizeBytes) / 1048576.0).ToString("F2") + " MiB", EditorStyles.miniLabel);
+                    }
+                }
+            }
+        }
+
+        void DrawOversizeOnDemandAlertCard()
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                bool anySevere = plan.oversizeOnDemandBundles.Any(b => b.oversizeError);
+                EditorGUILayout.HelpBox(string.Format(
+                    "检测到 {0} 个【边玩边下载】AB 超过单包告警阈值（{1:F2} MiB）！小游戏运行期按需 HTTP 下载超大包易引发界面卡顿与 200MB 缓存抖动，请拆分或移入二次下载。",
+                    plan.oversizeOnDemandBundles.Count, graph.onDemandWarnMB), anySevere ? MessageType.Error : MessageType.Warning);
+                foreach (var b in plan.oversizeOnDemandBundles.Take(25))
+                {
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        double mb = b.EffectiveSizeBytes / 1048576.0;
+                        EditorGUILayout.LabelField((b.oversizeError ? "🔴 " : "🟠 ") + ABBundleDisplay.Title(b) + string.Format("  ({0:F2} MiB · {1} 资源)", mb, b.assets.Count));
+                        if (!string.IsNullOrEmpty(b.packNodeId) && GUILayout.Button("定位分包节点", GUILayout.Width(96)))
+                        {
+                            tab = 0;
+                            LocateRecipeNode(graph, b.packNodeId);
+                            GUIUtility.ExitGUI();
+                        }
+                        if (GUILayout.Button("查看包详情", GUILayout.Width(84)))
+                        {
+                            selectedBundle = b.name;
+                            treeRoot = b.name;
+                            RefreshTree();
+                            tab = 1;
+                            GUIUtility.ExitGUI();
+                        }
+                    }
+                }
+            }
         }
     }
 }

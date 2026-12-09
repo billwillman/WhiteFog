@@ -20,31 +20,29 @@ namespace AutoUpdate
 				return;
 			}
 
-			string writePath = AutoUpdateMgr.Instance.WritePath;
-			string srcFileName = StringHelper.Format("{0}/{1}", writePath, AutoUpdateMgr._cFileListTxt);
-			if (!File.Exists(srcFileName))
+			var mgr = AutoUpdateMgr.Instance;
+			ResListFile dstListFile = mgr.ServerResListFile;
+			dstListFile.Load(fileList);
+
+			if (mgr.IsRepairMode)
 			{
-				// 直接生成写到update.txt里
-				ResListFile resListFile = AutoUpdateMgr.Instance.ServerResListFile;
-				resListFile.Load(fileList);
-				ResListFile.ResDiffInfo[] infos = resListFile.AllToDiffInfos();
-
-				AutoUpdateMgr.Instance.UpdateToUpdateTxt(infos);
-				AutoUpdateMgr.Instance.UpdateTotalDownloadBytes(infos);
-
-				ToNextState();
+				mgr.ChangeState(AutoUpdateState.auVerifyLocal);
 				return;
 			}
 
-			ResListFile srcListFile = AutoUpdateMgr.Instance.LocalResListFile;
-			ResListFile dstListFile = AutoUpdateMgr.Instance.ServerResListFile;
+			string writePath = mgr.WritePath;
+			string srcFileName = StringHelper.Format("{0}/{1}", writePath, AutoUpdateMgr._cFileListTxt);
+			ResListFile srcListFile = mgr.LocalResListFile;
+			if (!File.Exists(srcFileName))
+			{
+				srcListFile.Clear();
+			}
 
-			dstListFile.Load(fileList);
+			ResListFile.ResDiffInfo[] diffInfos = srcListFile.GetScopedDiffInfos(
+				dstListFile, mgr.MaxAutoUpdateTier, mgr.ActivatedGroups);
 
-			ResListFile.ResDiffInfo[] diffInfos = srcListFile.GetDiffInfos(dstListFile);
-
-			AutoUpdateMgr.Instance.UpdateToUpdateTxt(diffInfos);
-			AutoUpdateMgr.Instance.UpdateTotalDownloadBytes(diffInfos);
+			mgr.UpdateToUpdateTxt(diffInfos);
+			mgr.UpdateTotalDownloadBytes(diffInfos);
 			ToNextState();
 		}
 
