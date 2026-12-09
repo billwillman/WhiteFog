@@ -598,7 +598,10 @@ try {
     }
     const shield=actor===enemy&&escort?.shieldOpened&&party.escort.shield>0
       ?Math.max(0,Math.min(1,escort.shield/party.escort.shield)):0;
-    element.style.setProperty('--shield-missing',(100-100*shield)+'%');
+    if(actor._lastShield!==shield){
+      actor._lastShield=shield;
+      element.style.setProperty('--shield-missing',(100-100*shield)+'%');
+    }
     const hp=actor.stats.chp;
     if(Number(element.getAttribute('aria-valuenow'))!==hp||!element.hasAttribute('aria-valuenow')){
       element.setAttribute('aria-valuenow',hp);
@@ -837,7 +840,9 @@ try {
       if(isGroundScene&&part.isMount&&!(actor===hero&&heroFlightMount>.12))continue;
       if(part.p.attachment&&!attachments.some(a=>a.actor===actor&&a.key===part.p.attachment&&a.bone===part.p.bone))continue;
       const vertices=rig.gltf.vertices(part);
-      gl.bindBuffer(gl.ARRAY_BUFFER,part.vertex);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER,part.vertex);
+      if(part._bufReady)gl.bufferSubData(gl.ARRAY_BUFFER,0,vertices);
+      else{gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.DYNAMIC_DRAW);part._bufReady=true;}
       gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
       gl.bindBuffer(gl.ARRAY_BUFFER,part.uv);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.SHORT,false,0,0);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,part.index);bindTexture(gl,0,part.tex);gl.uniform1f(uniform.cutoff,Math.max(.01,part.p.cutoff));
@@ -1001,7 +1006,8 @@ try {
     if(strongFoeStart>=0&&time-strongFoeStart<1.56)drawStrongFoeBanner(w,h);
   }
   function draw(){
-    const w=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,1.5))),h=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,1.5)));
+    const dprCap=autoCast?1.15:1.35;
+    const w=Math.max(1,Math.round(canvas.clientWidth*Math.min(devicePixelRatio,dprCap))),h=Math.max(1,Math.round(canvas.clientHeight*Math.min(devicePixelRatio,dprCap)));
     if(canvas.width!==w||canvas.height!==h){canvas.width=overlay.width=w;canvas.height=overlay.height=h;}
     camera.resize(w/h,isRoam?Math.max(4.4,4.5/(w/h)):span*(1+.19*flightZoom));presentation.begin(w,h);
     if(ground){gl.depthMask(true);gl.clearColor(...(inRealm?[.34,.37,.42,1]:[.50,.49,.43,1]));}

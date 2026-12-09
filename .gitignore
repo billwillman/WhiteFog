@@ -11,3 +11,4 @@
 /.codely-cli/
 /.codelyignore
 /Builds/
+/outPath/

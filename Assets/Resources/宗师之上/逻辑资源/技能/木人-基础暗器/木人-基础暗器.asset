@@ -1519,6 +1519,15 @@ MonoBehaviour:
   combatRandomId: 100150
   libraryCharacter: {fileID: 11400000, guid: a1275f1604073584fa27ef95bd71604f, type: 2}
   dynamicVariables: []
+  tagRules:
+    abilityTags: []
+    requiredTags: []
+    blockedByTags: []
+    blockAbilitiesWithTag: []
+    cancelAbilitiesWithTag: []
+    activeTags: []
+  overrideActiveDuration: 0
+  manualActiveDuration: 0.5
   previewAsOpponent: 1
   castTargetLimit: 1
   primaryTargetRule: {fileID: 0}
@@ -1608,7 +1617,7 @@ MonoBehaviour:
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u97F3\u6548/sfx_vfx_jichumuren_attack04_trail.wav"
         guid: df52d9920a22d474a869fef283632646
-        clipLength: 0.900875
+        clipLength: 0.90088433
     - rid: 6846958179786686723
       type: {class: SkillSocketBake, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:

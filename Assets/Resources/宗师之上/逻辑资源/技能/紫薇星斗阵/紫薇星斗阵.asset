@@ -212,6 +212,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node3
@@ -352,6 +359,13 @@ MonoBehaviour:
         rid: 6846958124459622439
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node6
@@ -492,6 +506,13 @@ MonoBehaviour:
         rid: 6846958124459622440
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node9
@@ -642,6 +663,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node57
@@ -791,6 +819,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node60
@@ -931,6 +966,13 @@ MonoBehaviour:
         rid: 6846958124459622442
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node63
@@ -1068,6 +1110,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node66
@@ -1209,6 +1258,13 @@ MonoBehaviour:
         rid: 6846958124459622444
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node69
@@ -1430,6 +1486,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node73
@@ -1579,6 +1642,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node76
@@ -1715,6 +1785,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     - mType: 0
       Name: Action
       Uid: Node82
@@ -1936,6 +2013,13 @@ MonoBehaviour:
         rid: -2
       prefabBinding:
         rid: -2
+      areaPointSample:
+        rid: -2
+      samplePointFilterMode: 0
+      samplePointIndicesSpec: 
+      sampledPointUsage: 0
+      sampledPointSpawnOffset: {x: 0, y: 10, z: 0}
+      triggerOnPointArrival: 0
     Triggers: []
     ConditionGroups: []
     Handlers: []
@@ -2132,6 +2216,15 @@ MonoBehaviour:
   combatRandomId: 25050
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   dynamicVariables: []
+  tagRules:
+    abilityTags: []
+    requiredTags: []
+    blockedByTags: []
+    blockAbilitiesWithTag: []
+    cancelAbilitiesWithTag: []
+    activeTags: []
+  overrideActiveDuration: 0
+  manualActiveDuration: 0.5
   previewAsOpponent: 0
   castTargetLimit: 2
   primaryTargetRule: {fileID: 0}
@@ -2191,7 +2284,7 @@ MonoBehaviour:
     - rid: -2
       type: {class: , ns: , asm: }
     - rid: 6846958124459622438
-      type: {class: SkillMotion, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillMotion, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         source: 1
         layer: Base Layer
@@ -2211,19 +2304,19 @@ MonoBehaviour:
         clipEarlyExitSeconds: 0
         clipBlendVersion: 1
     - rid: 6846958124459622439
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillAudioBinding, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7D2B\u8587\u661F\u6597\u9635/\u97F3\u6548/sfx_chr_male_001@other_ziwei_25050.wav"
         guid: d25007cd73fefb140b0d6979996eb07d
-        clipLength: 2.1808126
+        clipLength: 2.1808164
     - rid: 6846958124459622440
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillAudioBinding, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7D2B\u8587\u661F\u6597\u9635/\u97F3\u6548/sfx_vfx_ziweixingdouzhen_trail_01.wav"
         guid: 69cb0e417a7f1af45ac71f33007d5388
         clipLength: 2.7399547
     - rid: 6846958124459622441
-      type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         prefabBinding:
           path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7D2B\u8587\u661F\u6597\u9635/\u7279\u6548/vfx_ziweixingdouzhen_attack_01.prefab"
@@ -2240,13 +2333,13 @@ MonoBehaviour:
         scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124459622442
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillAudioBinding, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7D2B\u8587\u661F\u6597\u9635/\u97F3\u6548/sfx_vfx_ziweixingdouzhen_shifa_01.wav"
         guid: 5380cf16646283b449697b754559040c
         clipLength: 2.5774603
     - rid: 6846958124459622443
-      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         enabled: 1
         rate: 60
@@ -2271,13 +2364,13 @@ MonoBehaviour:
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
     - rid: 6846958124459622444
-      type: {class: SkillAudioBinding, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillAudioBinding, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7D2B\u8587\u661F\u6597\u9635/\u97F3\u6548/sfx_vfx_ziweixingdouzhen_hit_01.wav"
         guid: 43f6aa86248267f419009b224ee5f4b6
         clipLength: 1.5408163
     - rid: 6846958124459622445
-      type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillCalculation, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         mode: 1
         nativeGraph: {fileID: 0}
@@ -2296,7 +2389,7 @@ MonoBehaviour:
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
     - rid: 6846958124459622446
-      type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         prefabBinding:
           path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u7D2B\u8587\u661F\u6597\u9635/\u7279\u6548/vfx_ziweixingdouzhen_hit_01.prefab"
@@ -2313,7 +2406,7 @@ MonoBehaviour:
         scale: 1
         hitBoxSize: {x: 1.3, y: 1.3, z: 1.3}
     - rid: 6846958124459622447
-      type: {class: SkillSocketBake, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillSocketBake, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         enabled: 1
         rate: 60
@@ -2338,7 +2431,7 @@ MonoBehaviour:
             centerOffset: {x: 0, y: 0, z: 0}
             rotation: {x: -0.7071068, y: 0.00000006181724, z: 1.8996937e-16, w: 0.70710677}
     - rid: 6846958124459622449
-      type: {class: SkillCalculation, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillCalculation, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         mode: 1
         nativeGraph: {fileID: 0}
@@ -2357,7 +2450,7 @@ MonoBehaviour:
         linkedStageAsset: {fileID: 0}
         disabledLinkedStageIds: []
     - rid: 6846958124459622451
-      type: {class: SkillTargetSelection, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: SkillTargetSelection, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         sceneEnemies: 0
         candidatePool: 0
@@ -2372,9 +2465,9 @@ MonoBehaviour:
         priorities:
         - rid: 6846958124459622453
     - rid: 6846958124459622452
-      type: {class: TargetAlive, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: TargetAlive, ns: SoftKitty, asm: CombatFramework.Runtime}
       data: 
     - rid: 6846958124459622453
-      type: {class: TargetNearest, ns: SoftKitty, asm: Assembly-CSharp}
+      type: {class: TargetNearest, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
         descending: 0

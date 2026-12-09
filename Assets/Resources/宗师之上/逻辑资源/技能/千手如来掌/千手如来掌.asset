@@ -3833,6 +3833,15 @@ MonoBehaviour:
   combatRandomId: 26040
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   dynamicVariables: []
+  tagRules:
+    abilityTags: []
+    requiredTags: []
+    blockedByTags: []
+    blockAbilitiesWithTag: []
+    cancelAbilitiesWithTag: []
+    activeTags: []
+  overrideActiveDuration: 0
+  manualActiveDuration: 0.5
   previewAsOpponent: 0
   castTargetLimit: 1
   primaryTargetRule: {fileID: 0}
@@ -9394,7 +9403,7 @@ MonoBehaviour:
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u5343\u624B\u5982\u6765\u638C/\u97F3\u6548/sfx_chr_male_001@zhang_qianshou_26040.wav"
         guid: 17c2b9be672470648bdf785029fdf335
-        clipLength: 3.101646
+        clipLength: 3.1016552
     - rid: 6846958108878831753
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:

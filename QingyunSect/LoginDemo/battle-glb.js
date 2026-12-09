@@ -369,27 +369,50 @@ async function loadBattleGlb(source,gl,groundClip=null){
     const {skin,joints,weights,positions,posed,nodeIndex}=part;
     if(skin&&skin.poseVersion!==poseVersion){
       skin.poseVersion=poseVersion;
-      for(const [index,joint] of skin.joints.entries())multiply(skin.matrices[index],nodes[joint].world,skin.bind,index*16);
+      const sj=skin.joints,sm=skin.matrices,sb=skin.bind;
+      for(let idx=0;idx<sj.length;idx++)multiply(sm[idx],nodes[sj[idx]].world,sb,idx*16);
     }
-    const rigid=nodes[nodeIndex].world;
-    for(let i=0,j=0;i<positions.length;i+=3,j+=4){
-      const x=positions[i],y=positions[i+1],z=positions[i+2];
-      let px=0,py=0,pz=0;
-      if(skin){
-        for(let k=0;k<4;k++){
-          const weight=weights[j+k];
-          if(!weight)continue;
-          const m=skin.matrices[joints[j+k]];
-          px+=weight*(m[0]*x+m[4]*y+m[8]*z+m[12]);
-          py+=weight*(m[1]*x+m[5]*y+m[9]*z+m[13]);
-          pz+=weight*(m[2]*x+m[6]*y+m[10]*z+m[14]);
+    const len=positions.length;
+    if(skin){
+      const sm=skin.matrices;
+      for(let i=0,j=0;i<len;i+=3,j+=4){
+        const x=positions[i],y=positions[i+1],z=positions[i+2];
+        const w0=weights[j],m0=sm[joints[j]];
+        let px=w0*(m0[0]*x+m0[4]*y+m0[8]*z+m0[12]);
+        let py=w0*(m0[1]*x+m0[5]*y+m0[9]*z+m0[13]);
+        let pz=w0*(m0[2]*x+m0[6]*y+m0[10]*z+m0[14]);
+        const w1=weights[j+1];
+        if(w1){
+          const m1=sm[joints[j+1]];
+          px+=w1*(m1[0]*x+m1[4]*y+m1[8]*z+m1[12]);
+          py+=w1*(m1[1]*x+m1[5]*y+m1[9]*z+m1[13]);
+          pz+=w1*(m1[2]*x+m1[6]*y+m1[10]*z+m1[14]);
+          const w2=weights[j+2];
+          if(w2){
+            const m2=sm[joints[j+2]];
+            px+=w2*(m2[0]*x+m2[4]*y+m2[8]*z+m2[12]);
+            py+=w2*(m2[1]*x+m2[5]*y+m2[9]*z+m2[13]);
+            pz+=w2*(m2[2]*x+m2[6]*y+m2[10]*z+m2[14]);
+            const w3=weights[j+3];
+            if(w3){
+              const m3=sm[joints[j+3]];
+              px+=w3*(m3[0]*x+m3[4]*y+m3[8]*z+m3[12]);
+              py+=w3*(m3[1]*x+m3[5]*y+m3[9]*z+m3[13]);
+              pz+=w3*(m3[2]*x+m3[6]*y+m3[10]*z+m3[14]);
+            }
+          }
         }
-      }else{
-        px=rigid[0]*x+rigid[4]*y+rigid[8]*z+rigid[12];
-        py=rigid[1]*x+rigid[5]*y+rigid[9]*z+rigid[13];
-        pz=rigid[2]*x+rigid[6]*y+rigid[10]*z+rigid[14];
+        posed[i]=-px;posed[i+1]=py;posed[i+2]=pz;
       }
-      posed[i]=-px;posed[i+1]=py;posed[i+2]=pz;
+    }else{
+      const r=nodes[nodeIndex].world;
+      const r0=r[0],r1=r[1],r2=r[2],r4=r[4],r5=r[5],r6=r[6],r8=r[8],r9=r[9],r10=r[10],r12=r[12],r13=r[13],r14=r[14];
+      for(let i=0;i<len;i+=3){
+        const x=positions[i],y=positions[i+1],z=positions[i+2];
+        posed[i]=-(r0*x+r4*y+r8*z+r12);
+        posed[i+1]=r1*x+r5*y+r9*z+r13;
+        posed[i+2]=r2*x+r6*y+r10*z+r14;
+      }
     }
     return posed;
   }

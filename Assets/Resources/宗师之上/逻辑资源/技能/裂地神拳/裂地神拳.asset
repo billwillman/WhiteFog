@@ -2553,6 +2553,15 @@ MonoBehaviour:
   combatRandomId: 24030
   libraryCharacter: {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}
   dynamicVariables: []
+  tagRules:
+    abilityTags: []
+    requiredTags: []
+    blockedByTags: []
+    blockAbilitiesWithTag: []
+    cancelAbilitiesWithTag: []
+    activeTags: []
+  overrideActiveDuration: 0
+  manualActiveDuration: 0.5
   previewAsOpponent: 0
   castTargetLimit: 2
   primaryTargetRule: {fileID: 0}
@@ -2636,7 +2645,7 @@ MonoBehaviour:
       data:
         path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u88C2\u5730\u795E\u62F3/\u97F3\u6548/sfx_chr_male_001@quan_liedi_24030.wav"
         guid: e9bea554323366a40b60c434e0b37f74
-        clipLength: 2.1808126
+        clipLength: 2.1808164
     - rid: 6846958102754361347
       type: {class: OriginalSkillGraph/EffectCue, ns: SoftKitty, asm: CombatFramework.Runtime}
       data:
