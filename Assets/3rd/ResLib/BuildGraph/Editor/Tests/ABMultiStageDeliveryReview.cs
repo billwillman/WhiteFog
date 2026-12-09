@@ -247,6 +247,27 @@ namespace ResourceBuildGraph.Tests
                 var builtPlan = ABGraphBuilder.Build(graph, true);
                 Check(builtPlan.Valid && builtPlan.actualDependencies, "AppSplit real AB build succeeds");
 
+                string playerScriptOut = Path.Combine(Path.GetTempPath(), "PlayerScriptCheck_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                try
+                {
+                    var scriptSettings = new UnityEditor.Build.Player.ScriptCompilationSettings
+                    {
+                        target = graph.target,
+                        group = BuildPipeline.GetBuildTargetGroup(graph.target),
+                        options = UnityEditor.Build.Player.ScriptCompilationOptions.None
+                    };
+                    var compResult = UnityEditor.Build.Player.PlayerBuildInterface.CompilePlayerScripts(scriptSettings, playerScriptOut);
+                    Check(compResult.assemblies != null &&
+                          compResult.assemblies.Contains("CombatFramework.Runtime.dll") &&
+                          !compResult.assemblies.Contains("CombatFramework.Tests.Runtime.dll") &&
+                          !File.Exists(Path.Combine(playerScriptOut, "CombatFramework.Tests.Runtime.dll")),
+                        "Formal Player compilation ships CombatFramework.Runtime.dll and completely excludes CombatFramework.Tests.Runtime.dll");
+                }
+                finally
+                {
+                    try { if (Directory.Exists(playerScriptOut)) Directory.Delete(playerScriptOut, true); } catch { }
+                }
+
                 string matBundleName = ABGraphPlanner.LegacyBundleName(assetRoot + "/Shared/SharedMat.mat");
                 string secBundleName = ABGraphPlanner.LegacyBundleName(assetRoot + "/Secondary/chapter_data.txt");
                 var matBundle = builtPlan.bundles.First(b => b.name == matBundleName);

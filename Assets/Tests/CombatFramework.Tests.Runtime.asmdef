@@ -14,8 +14,10 @@
     "allowUnsafeCode": false,
     "overrideReferences": false,
     "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_EDITOR || UNITY_INCLUDE_TESTS || WHITEFOG_SKILL_REGRESSION"
+    ],
     "versionDefines": [],
     "noEngineReferences": false
 }
