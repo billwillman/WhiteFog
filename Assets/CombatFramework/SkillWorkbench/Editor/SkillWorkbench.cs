@@ -411,6 +411,7 @@ namespace SoftKitty
                 if (levels != graph.skillLevelTable) Change(() => graph.skillLevelTable = levels);
                 graph.dynamicVariables ??= new List<SkillDynamicVariableDef>();
                 DrawVariableDeclarations(graph.dynamicVariables, graph, BoundLevelTables(graph), Change);
+                SkillTagRulesGui.DrawActiveSkill(graph, Change);
             }
             var entries = root.Triggers.Where(t => root.inputPort[0].uid.Contains(t.Uid + "#0")).ToList();
             showConditions = EditorGUILayout.Foldout(showConditions, "技能入口条件   " + entries.Sum(t => t.inputPort[0].uid.Count) + " 项", true);

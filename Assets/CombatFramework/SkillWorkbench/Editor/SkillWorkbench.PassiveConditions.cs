@@ -175,6 +175,7 @@ namespace SoftKitty
                 if (data.ApplyModifiedProperties()) asset.InvalidateCompiledGraph();
             }
             EditorGUILayout.LabelField("被动入口条件与条件组", EditorStyles.boldLabel);
+            SkillTagRulesGui.DrawPassiveSkill(asset, Change);
             var condition = ResourcePicker("通用/自定义被动条件配置", asset.entry.conditionAsset);
             if (condition != asset.entry.conditionAsset) Change(() => asset.entry.conditionAsset = condition);
             if (condition && GUILayout.Button("定位条件配置")) LocateMotion(condition);

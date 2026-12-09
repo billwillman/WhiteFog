@@ -367,24 +367,7 @@ namespace SoftKitty
             bool interrupt = SkillFieldHelp.Toggle("进入受击时打断当前施法", e.interruptCastOnEnter, "停止受击者尚未释放的主动技能。已离手的投射物继续执行。");
             if (interrupt != e.interruptCastOnEnter) Change(() => e.interruptCastOnEnter = interrupt);
             if (!interrupt) EditorGUILayout.HelpBox(CastYieldHelp, MessageType.Info);
-            var tags = GameplayTagData.Shared;
-            var saved = tags?.Find(e.scopedReactionTag) ?? tags?.FromStorage(e.scopedReactionTag) ??
-                tags?.Definitions.FirstOrDefault(t => t.Name == e.scopedReactionTag);
-            var definitions = tags?.Definitions.OrderBy(t => t.Name).ToList() ?? new List<GameplayTagInfo>();
-            var labels = new List<string> { "无（清空）" };
-            labels.AddRange(definitions.Select(t => t.Name));
-            int selected = 0;
-            if (saved != null) selected = definitions.IndexOf(saved) + 1;
-            else if (!string.IsNullOrEmpty(e.scopedReactionTag))
-            {
-                selected = labels.Count;
-                labels.Add("缺失：" + e.scopedReactionTag);
-            }
-            int picked = SkillFieldHelp.Popup("受击期间标签", selected, labels.ToArray(),
-                "进入时添加，最后一个持有此标签的受击实例结束时释放。");
-            if (picked != selected) Change(() => e.scopedReactionTag = picked == 0 ? "" : definitions[picked - 1].Guid);
-            if (saved == null && !string.IsNullOrEmpty(e.scopedReactionTag))
-                EditorGUILayout.HelpBox("当前标签库中缺少已保存标签：" + e.scopedReactionTag, MessageType.Warning);
+            SkillTagRulesGui.DrawHitReaction(asset, Change);
             var condition = (HitReactionConditionAsset)SkillFieldHelp.ObjectField("通用受击条件", e.conditionAsset,
                 typeof(HitReactionConditionAsset), false, "所有引用此资产的受击图共用这些前置条件。");
             if (condition != e.conditionAsset)

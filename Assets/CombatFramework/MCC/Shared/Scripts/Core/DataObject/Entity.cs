@@ -399,7 +399,11 @@ namespace SoftKitty
 
         public void OnEntityEvent(string _eventName, float _floatArg, Entity _entityArg, bool _boolArg)
         {
-            if (_eventName == InterruptCastEvent) unchecked { CastInterruptionVersion++; }
+            if (_eventName == InterruptCastEvent)
+            {
+                unchecked { CastInterruptionVersion++; }
+                SkillTagRuntime.OnEntityCastInterrupted(this);
+            }
             if (EntityEventCallback != null) EntityEventCallback(_eventName, _floatArg, _entityArg, _boolArg);
             if (PassiveSkillRunner.HasActivePassives && runtimeId != 0)
                 CombatPassiveEventBus.NotifyCustomEvent(this, _eventName, _floatArg, _entityArg, _boolArg);
@@ -944,6 +948,9 @@ namespace SoftKitty
         {
             var setting = GameManager.GetOverTimeEffect(_id);
             if (setting == null) return null;
+            bool existing = mOverTimeEffect.ContainsKey(_id);
+            if (!SkillTagRuntime.CanActivate(this, setting.tagRules, existing ? _id : (int?)null))
+                return null;
             var vars = SkillDynamicVariables.BuildEffectiveMap(setting.DynamicVariables, setting.DeclaredVariables,
                 overrides, runtimeVariables, isPassive: false, contextVariables: contextVariables);
             float duration = ResolveBuffDuration(setting, vars);
@@ -993,6 +1000,8 @@ namespace SoftKitty
             }
 
             int count = effect.layer;
+            SkillTagRuntime.CancelMatching(this, setting.tagRules, excludeBuffId: _id);
+            if (added) SkillTagRuntime.EnsureBuffLease(this, _id, setting.tagRules);
             if (added && setting.interruptCastOnEnter) InterruptCast(_dealer);
             OnOverTimeChange(setting.uid, effect, added ? OverTimeEffectEventType.Add : OverTimeEffectEventType.Update);
             if (PassiveSkillRunner.HasActivePassives)
@@ -1172,6 +1181,7 @@ namespace SoftKitty
                 int removedLayers = _removedLayersOverride >= 0 ? _removedLayersOverride : Mathf.Max(1, effect.layer);
                 string uid = GameManager.OverTimeEffectData.GetStringKey(_id);
                 mOverTimeEffect.Remove(_id);
+                SkillTagRuntime.EndBuffLease(this, _id);
                 RemoveBuffModifiers(uid + "#");
                 OnOverTimeChange(uid, effect, OverTimeEffectEventType.Remove);
                 if (PassiveSkillRunner.HasActivePassives)

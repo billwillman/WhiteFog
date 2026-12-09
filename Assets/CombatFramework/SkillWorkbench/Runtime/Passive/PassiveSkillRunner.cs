@@ -11,6 +11,7 @@ namespace SoftKitty
         private sealed class Slot
         {
             internal ulong owner, id;
+            internal Entity ownerEntity;
             internal PassiveSkillGraph graph;
             internal SkillPassiveBinding lease;
             internal string address;
@@ -34,6 +35,7 @@ namespace SoftKitty
             internal static Slot[] ordered;
             internal static readonly Dictionary<int, PassiveSkillRunner> scenes = new();
             internal static readonly Dictionary<ulong, ulong> runs = new(); // run -> equipment slot
+            internal static readonly Dictionary<ulong, Entity> runOwners = new(); // run -> owner entity
             internal static readonly HashSet<ulong> exiting = new();
             internal static readonly SkillTargetSelection nearest = SkillTargetSelection.CreateForHitReaction();
         }
@@ -147,13 +149,14 @@ namespace SoftKitty
         {
             try
             {
+                var ownerEntity = GameManager.GetEntityByRuntimeId(owner);
                 if (!graph || graph.entry == null || graph.RootSet == null || Registry.exiting.Contains(owner) ||
-                    GameManager.GetEntityByRuntimeId(owner) == null) return 0;
+                    ownerEntity == null) return 0;
                 foreach (var action in graph.RootSet.Actions)
                     if (!PassiveSkillGraph.IsAllowedActionClass(action.ClassName)) return 0;
                 var actor = GameManager.FindEntityInstance(owner);
                 var runner = For(actor ? actor.gameObject.scene : SceneManager.GetActiveScene());
-                var slot = new Slot { id = NextId(), owner = owner, graph = graph, scene = runner.sceneId,
+                var slot = new Slot { id = NextId(), owner = owner, ownerEntity = ownerEntity, graph = graph, scene = runner.sceneId,
                     level = Mathf.Max(1, level), lease = lease,
                     variables = SkillDynamicVariables.BuildEffectiveMap(null, graph.dynamicVariables, variableOverrides,
                         runtimeVariables, isPassive: true) };
@@ -174,6 +177,9 @@ namespace SoftKitty
             if (slot.entered) return;
             slot.entered = true;
             var entry = slot.graph.entry;
+            var ownerEntity = GameManager.GetEntityByRuntimeId(slot.owner) ?? slot.ownerEntity;
+            slot.ownerEntity = ownerEntity;
+            SkillTagRuntime.BeginPassiveEquipLease(ownerEntity, slot.id, entry.equippedActiveTags);
             if (entry.eventType == PassiveTriggerEvent.OnPeriodicTimer)
                 slot.nextTick = CombatClock.Now() + Mathf.Max(.05f, entry.periodicInterval);
             if (entry.eventType != PassiveTriggerEvent.OnBattleEnter) return;
@@ -219,10 +225,12 @@ namespace SoftKitty
         public static bool Unequip(ulong ownerRuntimeId, ulong slotId)
         {
             if (!Find(ownerRuntimeId, slotId, out var slot)) return false;
+            var ownerEntity = GameManager.GetEntityByRuntimeId(ownerRuntimeId) ?? slot.ownerEntity;
+            CancelRuns(slot);
+            SkillTagRuntime.EndPassiveEquipLease(ownerEntity, slotId);
             Registry.slots.Remove(slotId);
             Registry.ordered = null;
             equippedCount--;
-            CancelRuns(slot);
             slot.lease.ReleaseGraph(slot.address != null);
             return true;
         }
@@ -338,6 +346,7 @@ namespace SoftKitty
                     context.TargetSnapshot = target != null ? SkillAttributeSnapshot.Capture(target)
                         : (context.SourceSnapshot?.DealerId == targetId ? context.SourceSnapshot : null);
                 context.SlotVariables = slot.variables;
+                if (!SkillTagRuntime.CanActivate(owner, slot.graph.tagRules)) return;
                 if (entry.conditionAsset && !entry.conditionAsset.Evaluate(in context, owner, target)) return;
                 if (!Registry.slots.ContainsKey(slot.id)) return;
                 host = Registry.scenes[slot.scene].Rent();
@@ -356,11 +365,17 @@ namespace SoftKitty
                 if (entry.perTargetCooldownSeconds > 0 && GameManager.GetEntityByRuntimeId(targetId) != null) slot.targetCooldowns[targetId] = now + entry.perTargetCooldownSeconds;
                 if (context.SourceCastVersion != 0 && entry.maxTriggersPerCast > 0) slot.castCounts[context.SourceCastVersion] = castCount + 1;
                 Registry.runs.Add(run, slot.id);
+                Registry.runOwners[run] = owner;
                 committed = true;
                 slot.evaluating = false;
-                host.Execute(new PassiveTriggeredNotice(slot.owner, targetId, slot.id, run, slot.graph.name, entry.eventType,
-                    slot.level, slot.triggerCount, nextDepth));
-                if (IsRunning(run)) host.FinishIfIdle();
+                SkillTagRuntime.CancelMatching(owner, slot.graph.tagRules, excludePassiveRunId: run);
+                if (IsRunning(run))
+                {
+                    SkillTagRuntime.BeginPassiveRunLease(owner, run, slot.graph.tagRules);
+                    host.Execute(new PassiveTriggeredNotice(slot.owner, targetId, slot.id, run, slot.graph.name, entry.eventType,
+                        slot.level, slot.triggerCount, nextDepth));
+                    if (IsRunning(run)) host.FinishIfIdle();
+                }
             }
             catch (Exception error)
             {
@@ -385,7 +400,24 @@ namespace SoftKitty
 
         internal static void Notify(PassiveTriggeredNotice notice) => OnPassiveTriggered?.Invoke(notice);
         internal static bool IsRunning(ulong run) => Registry.runs.ContainsKey(run);
-        internal static void EndRun(ulong run) { if (run != 0) Registry.runs.Remove(run); }
+        internal static void EndRun(ulong run)
+        {
+            if (run == 0) return;
+            Registry.runs.Remove(run);
+            if (Registry.runOwners.TryGetValue(run, out var owner))
+            {
+                Registry.runOwners.Remove(run);
+                SkillTagRuntime.EndPassiveRunLease(owner, run);
+            }
+        }
+
+        internal static void CancelRun(ulong run)
+        {
+            if (run == 0) return;
+            var host = FindHost(run);
+            if (host) host.Cancel();
+            else EndRun(run);
+        }
 
         private static void CancelRuns(Slot slot)
         {

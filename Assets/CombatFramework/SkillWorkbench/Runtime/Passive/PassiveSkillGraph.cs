@@ -74,6 +74,8 @@ namespace SoftKitty
         [Min(0)] public int maxTriggersPerCast, maxTriggersPerBattle;
         public PassiveConcurrencyMode concurrencyMode;
         public PassiveConditionAssetBase conditionAsset;
+        [Tooltip("装备期常驻赋予标签（EquippedActiveTags）：被动装备在角色身上期间全程常驻赋予的 Unit Tags，卸载或退场时按引用计数自动回收。")]
+        public List<string> equippedActiveTags = new List<string>();
     }
 
     [CreateAssetMenu(menuName = "Soft Kitty/被动技能")]

@@ -28,7 +28,10 @@ namespace SoftKitty
 
         public static void RemoveAt(Entity unit, int index)
         {
-            string removed = PassiveSkillRunner.HasActivePassives ? unit.Tags[index] : null;
+            string key = unit.Tags[index];
+            if (!IsVacant(key)) SkillTagRuntime.SetBaselineTag(unit, key, false);
+            if (!IsVacant(key) && SkillTagRuntime.GetScopedCount(unit, key) > 0) return;
+            string removed = PassiveSkillRunner.HasActivePassives ? key : null;
             RemoveSlot(unit, index);
             if (removed != null && !IsVacant(removed) && !unit.Tags.Contains(removed))
                 CombatPassiveEventBus.NotifyUnitTagChanged(unit, removed, true);
@@ -41,6 +44,29 @@ namespace SoftKitty
             while (unit.Tags.Count > 0 && IsVacant(unit.Tags[unit.Tags.Count - 1])) unit.Tags.RemoveAt(unit.Tags.Count - 1);
         }
 
+        internal static void AddScopedSlot(Entity unit, string key)
+        {
+            if (unit == null || string.IsNullOrEmpty(key) || unit.Tags.Contains(key)) return;
+            string prefix = VacantSlot(key);
+            int vacant = unit.Tags.FindIndex(tag => tag != null && tag.StartsWith(prefix, StringComparison.Ordinal));
+            if (vacant < 0) unit.Tags.Add(key);
+            else unit.Tags[vacant] = key;
+            if (PassiveSkillRunner.HasActivePassives) CombatPassiveEventBus.NotifyUnitTagChanged(unit, key, false);
+        }
+
+        internal static void RemoveScopedSlot(Entity unit, string key)
+        {
+            if (unit == null || string.IsNullOrEmpty(key)) return;
+            int index = unit.Tags.LastIndexOf(key);
+            if (index < 0) return;
+            do
+            {
+                RemoveSlot(unit, index);
+                index = unit.Tags.LastIndexOf(key);
+            } while (index >= 0);
+            if (PassiveSkillRunner.HasActivePassives) CombatPassiveEventBus.NotifyUnitTagChanged(unit, key, true);
+        }
+
         public static void Set(Entity unit, string guid, bool remove)
         {
             var definition = GameplayTagData.Shared?.Find(guid);
@@ -48,22 +74,14 @@ namespace SoftKitty
             var key = definition.StorageKey;
             if (remove)
             {
-                int index = unit.Tags.LastIndexOf(key);
-                if (index < 0) return;
-                do
-                {
-                    RemoveSlot(unit, index);
-                    index = unit.Tags.LastIndexOf(key);
-                } while (index >= 0);
-                if (PassiveSkillRunner.HasActivePassives) CombatPassiveEventBus.NotifyUnitTagChanged(unit, key, true);
+                SkillTagRuntime.SetBaselineTag(unit, key, false);
+                if (SkillTagRuntime.GetScopedCount(unit, key) > 0) return;
+                RemoveScopedSlot(unit, key);
             }
-            else if (!unit.Tags.Contains(key))
+            else
             {
-                string prefix = VacantSlot(key);
-                int vacant = unit.Tags.FindIndex(tag => tag != null && tag.StartsWith(prefix, StringComparison.Ordinal));
-                if (vacant < 0) unit.Tags.Add(key);
-                else unit.Tags[vacant] = key;
-                if (PassiveSkillRunner.HasActivePassives) CombatPassiveEventBus.NotifyUnitTagChanged(unit, key, false);
+                SkillTagRuntime.SetBaselineTag(unit, key, true);
+                AddScopedSlot(unit, key);
             }
         }
 

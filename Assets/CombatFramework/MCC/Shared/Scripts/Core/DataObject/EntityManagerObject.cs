@@ -611,6 +611,7 @@ namespace SoftKitty
 #if UNITY_EDITOR
         internal void ResetPreviewEntity(EntityComponent actor, Entity template, bool independent)
         {
+            if (actor && actor.mData != null) SkillTagRuntime.ClearEntityLeases(actor.mData, removeScopedTagsFromEntity: true);
             var runtime = CreateRuntimeEntity(template);
             if (independent) runtime.MultipleInstances = true;
             EntityDataDic[GetId(template.uid)] = runtime;

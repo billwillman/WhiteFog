@@ -877,8 +877,11 @@ namespace SoftKitty
         private bool derivedEntry;
         private bool startingDeathrattle;
         private ulong deathrattleCasterId;
+        private bool IsActiveSkillCast =>
+            UsesActiveCastTargetCount && !mRuntime.isBuffTick && !(mGraph is SkillFormula);
         private bool CanStartCast(Entity caster) => caster != null && (caster.AvailableForInteraction ||
-            startingDeathrattle && deathrattleCasterId == caster.RegisteredId);
+            startingDeathrattle && deathrattleCasterId == caster.RegisteredId) &&
+            (!IsActiveSkillCast || SkillTagRuntime.CanActivate(caster, mGraph?.tagRules));
         internal void StartDerived(GraphObject graph, Entity caster, Entity target, int level, GraphRuntimeState parent,
             DerivedSkillSettings settings, PassiveSnapshotMode snapshotMode, string address, bool deathrattle)
         {
@@ -974,6 +977,7 @@ namespace SoftKitty
         public void PerformAction(int _hash)
         {
             if (!inited) return;
+            if (IsActiveSkillCast && !SkillTagRuntime.CanActivate(GetDealerEntity(), mGraph?.tagRules)) return;
             SetCastRandomKey(unchecked((uint)_hash));
             PrepareCastSnapshot(null);
             RunCastActions(_hash);
@@ -998,6 +1002,10 @@ namespace SoftKitty
             // A graph running on an already launched physical projectile owns its on-hit actions.
             bool released = projectileLaunched && ProjectileMode != ProjectileModes.Disable;
             var owner = released ? null : GetDealerEntity();
+            bool isActiveCast = !released && owner != null && !mRuntime.isBuffTick &&
+                !(mGraph is HitReactionGraph or PassiveSkillGraph or SkillFormula);
+            if (isActiveCast && mGraph.tagRules != null)
+                SkillTagRuntime.CancelMatching(owner, mGraph.tagRules);
             var cast = mRuntime.ForCast(owner, mRuntime.CasterSnapshot);
             cast.sourceGraphInstanceId = gameObject.GetInstanceID();
             cast.projectileContact = released;
@@ -1025,6 +1033,8 @@ namespace SoftKitty
                 cast.castProjectileHits = new HashSet<ulong>();
             cast.onDamageSettled = onSettled;
             cast.replay = replay;
+            if (isActiveCast && mGraph.tagRules != null && mGraph.tagRules.RequiresActiveLease)
+                SkillTagRuntime.BeginActiveSkillLease(owner, this, mGraph, owner.CastInterruptionVersion, cast.sourceCastVersion);
             if (PassiveSkillRunner.HasActivePassives && !released && owner != null && !(mGraph is HitReactionGraph) &&
                 !(mGraph is PassiveSkillGraph) && !mRuntime.RootState.isPassiveDerivedCast)
             {
@@ -1062,6 +1072,7 @@ namespace SoftKitty
         public bool isTriggered(int _hash)
         {
             if (!inited) return false;
+            if (IsActiveSkillCast && !SkillTagRuntime.CanActivate(GetDealerEntity(), mGraph?.tagRules)) return false;
             SetCastRandomKey(unchecked((uint)_hash));
             PrepareCastSnapshot(null);
             if (UsesActiveCastTargetCount)
@@ -1120,6 +1131,7 @@ namespace SoftKitty
         private bool IfTriggerThenPerformAction(ulong? eventId, System.Action<int, Entity, float, float> onSettled = null, SkillDamageReport.Cast replay = null, SkillAttributeSnapshot snapshot = null, IReadOnlyList<Entity> targets = null, SkillCastTrace trace = null)
         {
             if (!inited) return false;
+            if (IsActiveSkillCast && !SkillTagRuntime.CanActivate(GetDealerEntity(), mGraph?.tagRules)) return false;
             SetCastRandomKey(eventId);
             PrepareCastSnapshot(snapshot);
             if (UsesActiveCastTargetCount)

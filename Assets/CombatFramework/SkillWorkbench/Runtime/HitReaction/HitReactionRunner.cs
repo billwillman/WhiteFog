@@ -14,7 +14,6 @@ namespace SoftKitty
             public int priority, frame;
             public double endsAt;
             public bool manual, overlay;
-            public string tag;
             public HashSet<ulong> motionActors;
             public uint nextWall;
             public Dictionary<uint, (GraphRuntimeState state, PortSetting output)> walls;
@@ -24,7 +23,6 @@ namespace SoftKitty
         {
             public int scene;
             public readonly Dictionary<ulong, Run> runs = new();
-            public readonly Dictionary<string, (int count, bool added)> tags = new();
             public int? lastPriority;
             public double lastTime;
             public ulong latestRunId;
@@ -149,6 +147,7 @@ namespace SoftKitty
                     context.ReactionDepth > GameSkillPaths.MaxReactionChainDepth) return false;
                 var entry = graph.entry;
                 if (!context.Victim.AllowsHitReaction(context) ||
+                    !SkillTagRuntime.CanActivate(context.Victim, graph.tagRules) ||
                     (entry.conditionAsset && !entry.conditionAsset.Evaluate(context, context.Victim, context.Attacker))) return false;
                 if (!GameManager.FindEntityInstance(owner)) return false;
                 victims.TryGetValue(owner, out var state);
@@ -168,7 +167,7 @@ namespace SoftKitty
 
                 if (!GameManager.FindEntityInstance(owner)) return false;
                 victims.TryGetValue(owner, out state);
-                if (!CanEnter(state, entry, now)) return false;
+                if (!SkillTagRuntime.CanActivate(context.Victim, graph.tagRules) || !CanEnter(state, entry, now)) return false;
                 state ??= new VictimState { scene = runner.sceneId };
                 victims[owner] = state;
                 var replaced = new List<ulong>();
@@ -180,14 +179,16 @@ namespace SoftKitty
                     state.lastTime = now;
                 }
                 double endsAt = now + graph.ResolveDuration();
-                string tag = AcquireTag(state, context.Victim, entry.scopedReactionTag);
                 state.runs.Add(id, new Run {
-                    priority = entry.priority, manual = entry.overrideDuration, tag = tag,
+                    priority = entry.priority, manual = entry.overrideDuration,
                     overlay = entry.reentryPolicy == HitReactionReentryPolicy.AdditiveOverlay,
                     frame = Time.frameCount, endsAt = endsAt
                 });
                 state.latestRunId = runId = id;
                 foreach (var old in replaced) Cancel(owner, old, HitReactionEndReason.InterruptedByHigherReaction);
+                SkillTagRuntime.CancelMatching(context.Victim, graph.tagRules, excludeHitReactionRunId: id);
+                if (!IsReactionInterrupted(owner, id))
+                    SkillTagRuntime.BeginHitReactionLease(context.Victim, id, graph.tagRules, entry.scopedReactionTag);
                 if (entry.interruptCastOnEnter && !IsReactionInterrupted(owner, id))
                     HitReactionClipPlayer.InterruptActiveCast(actor);
                 if (!IsReactionInterrupted(owner, id)) host.Execute();
@@ -214,28 +215,6 @@ namespace SoftKitty
                 if (!run.overlay && (!highest.HasValue || run.priority > highest.Value)) highest = run.priority;
             if (highest.HasValue && entry.priority != highest.Value) return entry.priority > highest.Value;
             return state.lastPriority != entry.priority || now - state.lastTime >= entry.minTriggerInterval;
-        }
-
-        private static string AcquireTag(VictimState state, Entity victim, string tag)
-        {
-            if (string.IsNullOrEmpty(tag)) return null;
-            var library = GameplayTagData.Shared;
-            var definition = library?.Find(tag) ?? library?.FromStorage(tag);
-            if (definition == null && library)
-                foreach (var item in library.Definitions)
-                    if (item.Name == tag) { definition = item; break; }
-            string key = definition?.StorageKey ?? tag;
-            if (!state.tags.TryGetValue(key, out var hold))
-            {
-                hold.added = !victim.Tags.Contains(key);
-                if (hold.added)
-                {
-                    if (definition != null) UnitGameplayTags.Set(victim, definition.Guid, false);
-                    else victim.Tags.Add(key);
-                }
-            }
-            state.tags[key] = (++hold.count, hold.added);
-            return key;
         }
 
         public static bool IsReactionInterrupted(ulong victimRuntimeId, ulong runId) =>
@@ -290,17 +269,7 @@ namespace SoftKitty
                     var actor = GameManager.FindEntityInstance(actorId);
                     if (actor && actor.TryGetComponent<HitReactionClipPlayer>(out var player)) player.EndRun(owner, id, reason);
                 }
-            if (run.tag != null && state.tags.TryGetValue(run.tag, out var hold))
-            {
-                if (--hold.count > 0) state.tags[run.tag] = hold;
-                else
-                {
-                    state.tags.Remove(run.tag);
-                    var unit = GameManager.GetEntityByRuntimeId(owner);
-                    int index = hold.added && unit != null ? unit.Tags.IndexOf(run.tag) : -1;
-                    if (index >= 0) UnitGameplayTags.RemoveAt(unit, index);
-                }
-            }
+            SkillTagRuntime.EndHitReactionLease(owner, id);
             bool last = state.runs.Count == 0;
             ulong lastEntry = state.latestRunId;
             if (OnReactionEnded != null)

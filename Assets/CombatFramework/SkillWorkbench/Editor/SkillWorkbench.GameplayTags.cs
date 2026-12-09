@@ -217,14 +217,14 @@ namespace SoftKitty
         {
             var ids = new HashSet<string>(library.Definitions.Where(t => GameplayTagData.IsAtOrBelow(t.Name, path)).Select(t => t.Guid));
             var paths = new SortedSet<string>(StringComparer.Ordinal);
-            foreach (string type in new[] { "t:GraphObject", "t:SkillTargetRule", "t:SkillProjectileSnap", "t:EntityManagerObject" })
+            foreach (string type in new[] { "t:GraphObject", "t:SkillTargetRule", "t:SkillProjectileSnap", "t:EntityManagerObject", "t:OverTimeEffectObject", "t:PassiveConditionAsset", "t:HitReactionConditionAsset" })
                 foreach (string guid in GameSkillPaths.FindContent(type))
                 {
                     string assetPath = AssetDatabase.GUIDToAssetPath(guid);
                     if (paths.Contains(assetPath)) continue;
                     foreach (var obj in AssetDatabase.LoadAllAssetsAtPath(assetPath))
                     {
-                        if (!(obj is GraphObject || obj is SkillTargetRule || obj is SkillProjectileSnap || obj is EntityManagerObject)) continue;
+                        if (!(obj is GraphObject || obj is SkillTargetRule || obj is SkillProjectileSnap || obj is EntityManagerObject || obj is OverTimeEffectObject || obj is PassiveConditionAssetBase || obj is HitReactionConditionAsset)) continue;
                         using (var serialized = new SerializedObject(obj))
                         {
                             var iterator = serialized.GetIterator();

@@ -70,6 +70,18 @@ namespace SoftKitty
         public bool IsModelLoading => modelSlot && modelSlot.IsLoading;
         internal bool HasPendingMotion => hasPendingMotion;
 
+        internal bool HasActiveCastAnimation(uint sourceCastVersion)
+        {
+            if (hasPendingMotion && pendingMotion.cast.sourceCastVersion == sourceCastVersion)
+                return true;
+            if (HasActiveSkillState)
+                return true;
+            var animator = SkillAnimator;
+            if (animator && animator.TryGetComponent<SkillClipPlayer>(out var player) && player.IsPlayingForCast(sourceCastVersion))
+                return true;
+            return false;
+        }
+
         public void ClearPendingMotion()
         {
             hasPendingMotion = false;

@@ -95,6 +95,7 @@ namespace SoftKitty
         public List<DynamicFloat> DynamicVariables = new List<DynamicFloat>();
         public List<SkillDynamicVariableDef> DeclaredVariables = new List<SkillDynamicVariableDef>();
         public List<BuffAttributeModifier> attributeModifiers = new List<BuffAttributeModifier>();
+        public SkillTagRuleSet tagRules = new SkillTagRuleSet();
 
         public List<CustomField> mCustomField = new List<CustomField>();
         public bool fold = false;
@@ -142,6 +143,7 @@ namespace SoftKitty
                 for (int i = 0; i < attributeModifiers.Count; i++)
                     if (attributeModifiers[i] != null) _copy.attributeModifiers.Add(attributeModifiers[i].Copy());
 #endif
+            _copy.tagRules = tagRules != null ? tagRules.Copy() : new SkillTagRuleSet();
             _copy.mCustomField = new List<CustomField>();
             for (int i = 0; i < mCustomField.Count; i++)
             {

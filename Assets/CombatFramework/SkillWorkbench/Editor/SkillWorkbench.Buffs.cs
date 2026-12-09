@@ -295,6 +295,12 @@ namespace SoftKitty
             using (new SkillFieldHelp.Row("状态 UID", BuffUidHelp))
                 EditorGUILayout.LabelField("状态 UID", effect.uid);
             DrawStatusTags(db, effect);
+            SkillTagRulesGui.DrawBuff(db, effect, edit =>
+            {
+                Undo.RegisterCompleteObjectUndo(db, "编辑 Buff 标签规则");
+                edit();
+                MarkBuffDirty(db);
+            });
             var previousGraph = effect.DesignGraph as GraphObject;
             EditorGUI.BeginChangeCheck();
             string label = SkillFieldHelp.DelayedTextField("显示名", effect.name, "在状态库中显示给制作者看的名字。技能引用通过状态 UID 识别。");

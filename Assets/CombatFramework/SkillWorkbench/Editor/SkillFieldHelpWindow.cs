@@ -21,10 +21,18 @@ namespace SoftKitty
             if (create)
             {
                 window.titleContent = new GUIContent("技能设置说明");
-                window.minSize = new Vector2(320, 140);
+                window.minSize = new Vector2(360, 160);
+                float width = text != null && text.Length > 160 ? 520f : 420f;
+                float height = text != null && text.Length > 160 ? 340f : 190f;
                 var center = focusedWindow ? focusedWindow.position.center : new Vector2(400, 300);
-                window.position = new Rect(center.x - 210, center.y - 90, 420, 180);
+                window.position = new Rect(center.x - width * .5f, center.y - height * .5f, width, height);
                 window.ShowUtility();
+            }
+            else if (text != null && text.Length > 160 && (window.position.width < 480f || window.position.height < 300f))
+            {
+                var pos = window.position;
+                window.position = new Rect(pos.x, pos.y, Mathf.Max(pos.width, 520f), Mathf.Max(pos.height, 340f));
+                window.Focus();
             }
             else window.Focus();
             window.Repaint();

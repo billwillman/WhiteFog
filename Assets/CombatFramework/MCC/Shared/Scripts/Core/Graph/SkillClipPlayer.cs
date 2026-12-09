@@ -69,6 +69,10 @@ namespace SoftKitty
         public bool IsPlayingOrLoading => hasPendingLoad || (hasActiveClip && !isFadingOut);
         public bool IsFadingOut => hasActiveClip && isFadingOut;
         public bool IsLoadingClip => hasPendingLoad;
+        internal bool IsPlayingForCast(uint sourceCastVersion) =>
+            sourceCastVersion != 0 &&
+            ((hasPendingLoad && pendingCast.sourceCastVersion == sourceCastVersion) ||
+             (hasActiveClip && !isFadingOut && !activeClipLooping && cast.sourceCastVersion == sourceCastVersion));
         public float OutputWeight => playback.IsValid() && output.IsOutputValid() ? output.GetWeight() : 0f;
         public int OutgoingClipCount => outgoingClips.Count;
 
