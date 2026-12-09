@@ -457,7 +457,7 @@ MonoBehaviour:
     opponent: 1
     file: enemy-ScorpionMinion.js
     binding: battleScorpionMinion
-  - model: {fileID: 423158573144728750, guid: CS4Wty//US7Po0K3u1WjdNlBiWguY8irMDD6vtkYM6sBV/Sf0tXSygw=, type: 3}
+  - model: {fileID: 1820710662340905682, guid: 6d925b2eb0888574a9d761d7db8ea638, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -469,14 +469,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BntJsCypAntTwiXPdABWyqf4hnsTnitXJUmoM8WYj0S9T5Yc2LILkC0=, type: 2}
-    - {fileID: 7400000, guid: DXgYtS/4U3lfbUjI50jH2eJkoAyigW+mQq0wq53eXJIvFvKm+lCIV3k=, type: 2}
-    - {fileID: 7400000, guid: Wykasyn7VnLkAtgCvivipjiO/hhJYctfbC4ZvcWRgS0U4r2kDALlet4=, type: 2}
-    - {fileID: 7400000, guid: DnIXsXuvBnl475ZWD5PxC1L3P2Vdvk1XwDs2n0AWrWl0Kwf6AB74UxE=, type: 2}
+    - {fileID: 7400000, guid: 91f564a02d643a14494917cbb4975627, type: 2}
+    - {fileID: 7400000, guid: 22705e02b0b4f7e4ea61023f4f1f74e4, type: 2}
+    - {fileID: 7400000, guid: dc563f5972560ec4ebd9511324c3feaf, type: 2}
+    - {fileID: 7400000, guid: 1884a2e2ef6fcb3419393186f35c1e7f, type: 2}
     opponent: 1
     file: enemy-BrokenStake.js
     binding: battleBrokenStake
-  - model: {fileID: 67033217708840451, guid: CCwWtC+oAXvjkob+qEvCMmSMZkRRgnq8egX5k9H8/uLxqinWJzQqKls=, type: 3}
+  - model: {fileID: 3519387760064228630, guid: 7f9155b0a8354034989c3dbcc2d07293, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -488,14 +488,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BntJsCypAntTwiXPdABWyqf4hnsTnitXJUmoM8WYj0S9T5Yc2LILkC0=, type: 2}
-    - {fileID: 7400000, guid: DXgYtS/4U3lfbUjI50jH2eJkoAyigW+mQq0wq53eXJIvFvKm+lCIV3k=, type: 2}
-    - {fileID: 7400000, guid: Wykasyn7VnLkAtgCvivipjiO/hhJYctfbC4ZvcWRgS0U4r2kDALlet4=, type: 2}
-    - {fileID: 7400000, guid: DnIXsXuvBnl475ZWD5PxC1L3P2Vdvk1XwDs2n0AWrWl0Kwf6AB74UxE=, type: 2}
+    - {fileID: 7400000, guid: 91f564a02d643a14494917cbb4975627, type: 2}
+    - {fileID: 7400000, guid: 22705e02b0b4f7e4ea61023f4f1f74e4, type: 2}
+    - {fileID: 7400000, guid: dc563f5972560ec4ebd9511324c3feaf, type: 2}
+    - {fileID: 7400000, guid: 1884a2e2ef6fcb3419393186f35c1e7f, type: 2}
     opponent: 1
     file: enemy-WoodenStake.js
     binding: battleWoodenStake
-  - model: {fileID: 615216403006891878, guid: DXoZ4C74UXspcJmUGJHLlx5yCeV1ral7wKTBSijmfosa9O783VXsqvk=, type: 3}
+  - model: {fileID: 6422419450408444309, guid: 206e4e2048f00184a84db8dc09d245cd, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -507,14 +507,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BntJsCypAntTwiXPdABWyqf4hnsTnitXJUmoM8WYj0S9T5Yc2LILkC0=, type: 2}
-    - {fileID: 7400000, guid: DXgYtS/4U3lfbUjI50jH2eJkoAyigW+mQq0wq53eXJIvFvKm+lCIV3k=, type: 2}
-    - {fileID: 7400000, guid: Wykasyn7VnLkAtgCvivipjiO/hhJYctfbC4ZvcWRgS0U4r2kDALlet4=, type: 2}
-    - {fileID: 7400000, guid: DnIXsXuvBnl475ZWD5PxC1L3P2Vdvk1XwDs2n0AWrWl0Kwf6AB74UxE=, type: 2}
+    - {fileID: 7400000, guid: 91f564a02d643a14494917cbb4975627, type: 2}
+    - {fileID: 7400000, guid: 22705e02b0b4f7e4ea61023f4f1f74e4, type: 2}
+    - {fileID: 7400000, guid: dc563f5972560ec4ebd9511324c3feaf, type: 2}
+    - {fileID: 7400000, guid: 1884a2e2ef6fcb3419393186f35c1e7f, type: 2}
     opponent: 1
     file: enemy-NoviceStake.js
     binding: battleNoviceStake
-  - model: {fileID: 21785591298373311, guid: B3hJvS6tUSmEtVHt/GtzIgJwkftOQVCx2a4uTZWlx/3su+Igaoigm2E=, type: 3}
+  - model: {fileID: 2677094746215710892, guid: 82f8402b762a7914695dca33c8bf42f1, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -526,14 +526,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BntJsCypAntTwiXPdABWyqf4hnsTnitXJUmoM8WYj0S9T5Yc2LILkC0=, type: 2}
-    - {fileID: 7400000, guid: DXgYtS/4U3lfbUjI50jH2eJkoAyigW+mQq0wq53eXJIvFvKm+lCIV3k=, type: 2}
-    - {fileID: 7400000, guid: Wykasyn7VnLkAtgCvivipjiO/hhJYctfbC4ZvcWRgS0U4r2kDALlet4=, type: 2}
-    - {fileID: 7400000, guid: DnIXsXuvBnl475ZWD5PxC1L3P2Vdvk1XwDs2n0AWrWl0Kwf6AB74UxE=, type: 2}
+    - {fileID: 7400000, guid: 91f564a02d643a14494917cbb4975627, type: 2}
+    - {fileID: 7400000, guid: 22705e02b0b4f7e4ea61023f4f1f74e4, type: 2}
+    - {fileID: 7400000, guid: dc563f5972560ec4ebd9511324c3feaf, type: 2}
+    - {fileID: 7400000, guid: 1884a2e2ef6fcb3419393186f35c1e7f, type: 2}
     opponent: 1
     file: enemy-EliteStake.js
     binding: battleEliteStake
-  - model: {fileID: 68136778316845736, guid: XihK5HurAXk9RxRBjtlBnRTx8G6yiq+6y7OLIvbDeR5GbMei47RBkFo=, type: 3}
+  - model: {fileID: 3491264979667423583, guid: abeaa6b277fe5ce43b4ea1a79a2ac135, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -545,12 +545,12 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: D3pKtiv7Wnq8SiyC2ObKlGG5AhhpVZJwvGfkvp8aUR38PmwygGdwKxg=, type: 2}
-    - {fileID: 7400000, guid: CXJLsSKvAi2eJDTDrqVYcuq4KEf7/++VirwZKSxC4W6JCj2cQB3N9aM=, type: 2}
+    - {fileID: 7400000, guid: 00e31f91e04df5d47b17f3ff936b2d5e, type: 2}
+    - {fileID: 7400000, guid: 68d482af1d16dca4d974f4fe77afe9de, type: 2}
     opponent: 1
     file: enemy-SmallWoodenEagle.js
     binding: battleSmallWoodenEagle
-  - model: {fileID: 18893819285930435, guid: WS9M4Hv8Ai6bmEhID4a9incbqKL16VI5F+xrOw/OpIsTv6xoYFnjPYI=, type: 3}
+  - model: {fileID: 3282311838365455671, guid: feceaaaede01a2148b43888a8452533c, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -562,14 +562,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-PuppetFist.js
     binding: battlePuppetFist
-  - model: {fileID: 496869813350779454, guid: Dn1OvSz5AX19Gw7GX5TTJrVXt3C+Zh++5ys6L4bjqHZ1XtnYXMm4HTM=, type: 3}
+  - model: {fileID: 889897612697803937, guid: 17a86db69b6a8cb4da72fd0d7630519b, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -581,14 +581,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-PuppetStaff.js
     binding: battlePuppetStaff
-  - model: {fileID: 204221769203855445, guid: C3sYsCKrBSijfDU2tiz9BT64ajHTlBbAXGaXv4v3FkI//2ywMWhAwhc=, type: 3}
+  - model: {fileID: 3045774105202209499, guid: 417586fcd2b99d749affd11d95c1e1dd, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -600,14 +600,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-PuppetBlade.js
     binding: battlePuppetBlade
-  - model: {fileID: 151493533501352813, guid: DStOvCmqUy8+KpxgQjhLlMAO0mVxka5gu+rUKIISGy7QSpGVclhLewc=, type: 3}
+  - model: {fileID: 2776687365859857458, guid: 2aa9370d67e38444083c39e27aadd5ca, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -619,14 +619,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-PuppetSword.js
     binding: battlePuppetSword
-  - model: {fileID: 58802552229808005, guid: WS4d5yv7BXPNb2sY65rsOV4hRd5Ee1Oig2rVE0foTLUVu2msBb8wy0s=, type: 3}
+  - model: {fileID: 6689255105072986551, guid: fd2b1ff8f4018434387e2a6ce1c89062, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -638,14 +638,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-PuppetDart.js
     binding: battlePuppetDart
-  - model: {fileID: 238651390584282957, guid: Wn1L5iulVnIsa/fIxN2kKWGucVVGozrBjfJ95g6+LW0yAHy9y4JkENg=, type: 3}
+  - model: {fileID: 4470713657326011440, guid: e7dc185977f491f479631ae241be9bee, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -657,14 +657,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-PuppetBow.js
     binding: battlePuppetBow
-  - model: {fileID: 100665566953704418, guid: C34a53z7AC9uERk6sGdMJ4MLLaWyf8spD9UPi+AL7hkv1lWak5lpXnI=, type: 3}
+  - model: {fileID: 6753018758019305278, guid: 445bffcdc7812df49a1cd4eece1c0894, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -676,14 +676,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-AdvPuppetFist.js
     binding: battleAdvPuppetFist
-  - model: {fileID: 155281994804072063, guid: XikZvXz+Bn7ASObcVcpB5cyt237SFD9aZ7J+tmRuAxj6dvYMfafFXx4=, type: 3}
+  - model: {fileID: 3414916214941429413, guid: ac68fce5062c805449c3e01a7978da4e, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -695,14 +695,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-AdvPuppetStaff.js
     binding: battleAdvPuppetStaff
-  - model: {fileID: 62428977627202141, guid: XHwfsHz7V3IqbGzEUH9zfCiPG4TJb8fdrZGLiVa3r95OE9AFX4XFsnY=, type: 3}
+  - model: {fileID: 788068435869286289, guid: c605ff49c257c0a4d918e54b4bd12703, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -714,14 +714,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-AdvPuppetBlade.js
     binding: battleAdvPuppetBlade
-  - model: {fileID: 279321198272650608, guid: XXoa436rVHiW0Lc4fohTXDhdwcxe8oVgLcV+thLNZ7B+D8PVWe/vuGc=, type: 3}
+  - model: {fileID: 8799964903926102260, guid: b05fd6738a460144a99327215024554a, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -733,14 +733,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-AdvPuppetSword.js
     binding: battleAdvPuppetSword
-  - model: {fileID: 74087921525289141, guid: XSxL4Cz4An5xxFoklqGhU6s5HAcwAG+yy7o3J713V9UyPm4hESSZt7k=, type: 3}
+  - model: {fileID: 3800352058646182455, guid: bfde6ea5b72cfc44c86842f5e92a4fa6, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -752,14 +752,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-AdvPuppetDart.js
     binding: battleAdvPuppetDart
-  - model: {fileID: 90792636834933098, guid: XSkXt3usUi7IdQDd1RrHk0m8vqI5prS0FHwTg3xpRCkCQYDGyHeHaJ0=, type: 3}
+  - model: {fileID: 3521520228415734039, guid: bc82a11e7d1ec6e4db42b93ebf6677d3, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -771,14 +771,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-AdvPuppetBow.js
     binding: battleAdvPuppetBow
-  - model: {fileID: 98630302512833534, guid: C3lLvCuvVXL7setbZbAaZwnkrgQFr58xlMwe/9nI36fx2DPRLlKXiGw=, type: 3}
+  - model: {fileID: 7033104034823112577, guid: 43d912692d2580947b66bb728e173104, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -790,14 +790,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-ElitePuppetFist.js
     binding: battleElitePuppetFist
-  - model: {fileID: 44231860852322136, guid: DShJti+pAC9nCqfLVT+rKVWRVR47PqOAwoysF139zDRPWquNi849bmg=, type: 3}
+  - model: {fileID: 2754076420492410243, guid: 2bf354cd720da124a95f4d3f207ea862, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -809,14 +809,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-ElitePuppetFistMind.js
     binding: battleElitePuppetFistMind
-  - model: {fileID: 126588665669851072, guid: DykZvHv+AC+qNsfLF9xkLn8u+GGw6+vJHhO4BKeZG/iVCiU3PVtf+Tc=, type: 3}
+  - model: {fileID: 8023410728683072127, guid: 0c69accd14b6a4341926f1e5e3a82712, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -828,14 +828,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-ElitePuppetStaff.js
     binding: battleElitePuppetStaff
-  - model: {fileID: 1809970776703028, guid: DXsat3n+BnIle4wn5TUvvtx0BJMNXpg88xTsd788H/ekblHzE7vFhdU=, type: 3}
+  - model: {fileID: 8939265580693451080, guid: 2152cce91f6107a4b94b2be080010b12, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -847,14 +847,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-ElitePuppetBlade.js
     binding: battleElitePuppetBlade
-  - model: {fileID: 470925424960054045, guid: CS4Wsin8WnoCugZpLeM/V9tBIpwamrKjtc9VxmsR+dB26aIbpy3BTyE=, type: 3}
+  - model: {fileID: 7706747401509342334, guid: 6d973a91c30a24d4cb7e9f172028ee8d, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -866,14 +866,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-ElitePuppetSword.js
     binding: battleElitePuppetSword
-  - model: {fileID: 177371910524676071, guid: DS4b4y+tUSp88tUYM5pdYCTqK3HwJM+1n5Gcr0BabvWaey1zPUfgYTQ=, type: 3}
+  - model: {fileID: 7375705839205313788, guid: 2d4f502adf10f214d9475539277c7f72, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -885,14 +885,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-ElitePuppetDart.js
     binding: battleElitePuppetDart
-  - model: {fileID: 221922543370463603, guid: XHIW5y+sU3sA0t0SGAYzSSyZ966HaXuZc7LeHnLpKQe+1byr5zFZR9Y=, type: 3}
+  - model: {fileID: 1068176584355498668, guid: c89b5100da5e2ae418408ba08e7d394a, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -904,14 +904,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: BylM5CytUi5Bt7jgODBWYYZWoMjVVHdCwX6ciYo0q//XjzhYa5yJwBI=, type: 2}
-    - {fileID: 7400000, guid: DikbsHv4VXllBJrbU0z77T88zNlW9FjZ+367wqy3wmHvxbXJCBtz7tM=, type: 2}
-    - {fileID: 7400000, guid: Dysa5ymlVSh7ietV87/4M2H6u8PrK+y4QywUdPuorosfSjOVI4WJELA=, type: 2}
-    - {fileID: 7400000, guid: C3Ib4y6vV3yn05hN5jfTWWSKokm3NJlHMqa59ehaFEs5eH16ryxODQY=, type: 2}
+    - {fileID: 7400000, guid: 8cca601eb62990541acb27b31ebc53ec, type: 2}
+    - {fileID: 7400000, guid: 1c45ae62e27a2f0488e7d1e8752afc66, type: 2}
+    - {fileID: 7400000, guid: 0a5b386c4c4b24741b9b7b136229e4ac, type: 2}
+    - {fileID: 7400000, guid: 484f42476896f754eaaecf58abf6d347, type: 2}
     opponent: 1
     file: enemy-ElitePuppetBow.js
     binding: battleElitePuppetBow
-  - model: {fileID: 94408521081566864, guid: DykW4yOvBXqu8vfubrEUP8gOW/GIP6x08DvemGXO30L24KZRfx7Prkg=, type: 3}
+  - model: {fileID: 4702010767827358348, guid: 0c9f92f1184220445b485de55fb799d5, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -923,14 +923,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-MechPuppetFist.js
     binding: battleMechPuppetFist
-  - model: {fileID: 41241291798788609, guid: XSxNsCn5Ui7S8ev4drQnLaFzRWi2ZIrapRqdNA5CEOUGC1HTXrkzVwM=, type: 3}
+  - model: {fileID: 1377946038324480840, guid: bfb53d1e9dbf0af42bef2901c598c0fe, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -942,14 +942,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-MechPuppetStaff.js
     binding: battleMechPuppetStaff
-  - model: {fileID: 53003138353919055, guid: DXwfvSytUXNgoyAqnLXWDyBmZvxy8Y4FrskHpiJ7Fu+csPRDzX2Ev28=, type: 3}
+  - model: {fileID: 8132488884052940662, guid: 260860280a8dd6e4cbe085384f31d6fc, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -961,14 +961,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-MechPuppetBlade.js
     binding: battleMechPuppetBlade
-  - model: {fileID: 38794995149331261, guid: By8XvSL4UHNLFUr890vOFUG9rZwqBPgUsyXw0Ff+HZWsUm8ZIZ2PLMg=, type: 3}
+  - model: {fileID: 1271765217965615129, guid: 8e888e384a8cb5642b3b5fd08694b607, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -980,14 +980,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-MechPuppetSword.js
     binding: battleMechPuppetSword
-  - model: {fileID: 23723337761575080, guid: XHlL5Hn7B3p/MJ/22Is6+BWtAAIQcFzZDMjsoNOpcRFiIVxI3/KC5nE=, type: 3}
+  - model: {fileID: 3769662792325269125, guid: c3dacfd1357c4c8438689769904766c0, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -999,14 +999,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-MechPuppetDart.js
     binding: battleMechPuppetDart
-  - model: {fileID: 40017632682347001, guid: WnpM4yn5AnnlGSQCIV133ym56GHytGYf4v2aAbE+bzndYXgKWudbap0=, type: 3}
+  - model: {fileID: 2972295846028435005, guid: e0cf3da2c3de63347977684bb18f715a, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -1018,14 +1018,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DSlKvHitBXit4V1GxMKp011JiQrTjjFlbmifdALx3gIifTOqG6Uhffc=, type: 2}
-    - {fileID: 7400000, guid: XXpJsnv+Ai9oWVcTHY44g+KCLGAtTUoxZVXvl+waEP6keWxBvL6bfoQ=, type: 2}
-    - {fileID: 7400000, guid: Ci5JtiilUC2b9qHrX60DpMsN55Tg2fB4hVV3g0fcwpc7fd3Ol2p5Yug=, type: 2}
-    - {fileID: 7400000, guid: DCwZ4ymoAX7iuMVZDOfe4OXigOl0xLBBBFL2v4x3wLRiUUgwna+261s=, type: 2}
+    - {fileID: 7400000, guid: 2ce9b0f3cf7877441af5f33e7ecbd54a, type: 2}
+    - {fileID: 7400000, guid: b0f7acad0b8585e48965b24be6e4ecf9, type: 2}
+    - {fileID: 7400000, guid: 5df3283f7839fd14aa704bed3fa87372, type: 2}
+    - {fileID: 7400000, guid: 3f6f35b55466d344ba6e48452b6d94a7, type: 2}
     opponent: 1
     file: enemy-MechPuppetBow.js
     binding: battleMechPuppetBow
-  - model: {fileID: 279362449934824968, guid: DStKsSylACrjBUnwlNFwLe5PcgENghvME2T1pUDIR/VyMhB6qPBaA1w=, type: 3}
+  - model: {fileID: 5142702267284000328, guid: 2ae468ca76aaf6e4fb27f62eaeb72e1c, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -1037,14 +1037,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DHgX4SqoV37VvcGZGq+HzpQAjn+83aA7G82pZzVwmKGoZ95bsJbLREA=, type: 2}
-    - {fileID: 7400000, guid: D3oYvHn7VH2Ho1kyWf+HzG/r0TjQcah70PAYAhVJlooH5GW9jkDgdso=, type: 2}
-    - {fileID: 7400000, guid: BnlK5nilAirNnI7ybuXHgM3a4Q/dKdNZK194j0nmZ98jueyD6OMlJU0=, type: 2}
-    - {fileID: 7400000, guid: DS8W5Cn4W3nrQBDZley8M5T4kXMHjxH1emMdR+K3BN+udljJnTjwZ1A=, type: 2}
+    - {fileID: 7400000, guid: 328d0545d55063e429fd7f2e39610cc9, type: 2}
+    - {fileID: 7400000, guid: 0079cf76239f18149bd3750c8abe8f38, type: 2}
+    - {fileID: 7400000, guid: 93ecb8aa9e2d11943ae62fc93b5727cb, type: 2}
+    - {fileID: 7400000, guid: 2e9a3e82a06768b4b8f40099c57a1bad, type: 2}
     opponent: 1
     file: enemy-PuppetBossA.js
     binding: battlePuppetBossA
-  - model: {fileID: 61856221794005199, guid: DilM5yiqW33og4RTJ/AvLG0kuyJKAyeDKG5gvbeDDph3hwpftvN+5Cw=, type: 3}
+  - model: {fileID: 7551213794271139034, guid: 1ccb27860ac189149b9a6145c95c9292, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -1056,14 +1056,14 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DHgX4SqoV37VvcGZGq+HzpQAjn+83aA7G82pZzVwmKGoZ95bsJbLREA=, type: 2}
-    - {fileID: 7400000, guid: D3oYvHn7VH2Ho1kyWf+HzG/r0TjQcah70PAYAhVJlooH5GW9jkDgdso=, type: 2}
-    - {fileID: 7400000, guid: BnlK5nilAirNnI7ybuXHgM3a4Q/dKdNZK194j0nmZ98jueyD6OMlJU0=, type: 2}
-    - {fileID: 7400000, guid: DS8W5Cn4W3nrQBDZley8M5T4kXMHjxH1emMdR+K3BN+udljJnTjwZ1A=, type: 2}
+    - {fileID: 7400000, guid: 328d0545d55063e429fd7f2e39610cc9, type: 2}
+    - {fileID: 7400000, guid: 0079cf76239f18149bd3750c8abe8f38, type: 2}
+    - {fileID: 7400000, guid: 93ecb8aa9e2d11943ae62fc93b5727cb, type: 2}
+    - {fileID: 7400000, guid: 2e9a3e82a06768b4b8f40099c57a1bad, type: 2}
     opponent: 1
     file: enemy-PuppetBossAMind.js
     binding: battlePuppetBossAMind
-  - model: {fileID: 38161524102046277, guid: DX9KtCn7Anqo86g9GIaEj5WYFxMF2TInWRwFvPSInUiOPBp5JiRcfLc=, type: 3}
+  - model: {fileID: 2160766293712465101, guid: 25e13fa153d704845be176c098bf41e1, type: 3}
     mount: {fileID: 0}
     weapon: {fileID: 0}
     weaponBones: []
@@ -1075,10 +1075,10 @@ MonoBehaviour:
     - Bip001 Pelvis
     - vfx_p_top
     animations:
-    - {fileID: 7400000, guid: DHgX4SqoV37VvcGZGq+HzpQAjn+83aA7G82pZzVwmKGoZ95bsJbLREA=, type: 2}
-    - {fileID: 7400000, guid: D3oYvHn7VH2Ho1kyWf+HzG/r0TjQcah70PAYAhVJlooH5GW9jkDgdso=, type: 2}
-    - {fileID: 7400000, guid: BnlK5nilAirNnI7ybuXHgM3a4Q/dKdNZK194j0nmZ98jueyD6OMlJU0=, type: 2}
-    - {fileID: 7400000, guid: DS8W5Cn4W3nrQBDZley8M5T4kXMHjxH1emMdR+K3BN+udljJnTjwZ1A=, type: 2}
+    - {fileID: 7400000, guid: 328d0545d55063e429fd7f2e39610cc9, type: 2}
+    - {fileID: 7400000, guid: 0079cf76239f18149bd3750c8abe8f38, type: 2}
+    - {fileID: 7400000, guid: 93ecb8aa9e2d11943ae62fc93b5727cb, type: 2}
+    - {fileID: 7400000, guid: 2e9a3e82a06768b4b8f40099c57a1bad, type: 2}
     opponent: 1
     file: enemy-PuppetBossB.js
     binding: battlePuppetBossB

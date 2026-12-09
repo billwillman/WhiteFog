@@ -40,6 +40,58 @@ public static class LocalBattleActorExport
         return AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(clip));
     }
 
+    [Serializable] private class ActorBakeSpec
+    {
+        public string modelPath, binding, file;
+        public bool opponent = true;
+        public string[] anchors, animationPaths;
+    }
+    [Serializable] private class ActorBakeSpecList { public ActorBakeSpec[] items; }
+
+    public static void RegisterActorBakesAndExport()
+    {
+        string jsonPath = null;
+        foreach (var arg in Environment.GetCommandLineArgs())
+            if (arg.StartsWith("-bakesJson=", StringComparison.OrdinalIgnoreCase))
+                jsonPath = arg.Substring("-bakesJson=".Length).Trim('"');
+        var config = GameSkillPaths.Current;
+        if (!config) throw new InvalidDataException("Missing game skill paths.");
+        if (!string.IsNullOrWhiteSpace(jsonPath) && File.Exists(jsonPath))
+        {
+            var specList = JsonUtility.FromJson<ActorBakeSpecList>(File.ReadAllText(jsonPath, Encoding.UTF8));
+            var list = new List<GameSkillPaths.ActorBake>(config.actorBakes ?? Array.Empty<GameSkillPaths.ActorBake>());
+            var existing = new HashSet<string>(list.Where(x => x != null && !string.IsNullOrWhiteSpace(x.binding)).Select(x => x.binding));
+            int added = 0;
+            foreach (var spec in specList?.items ?? Array.Empty<ActorBakeSpec>())
+            {
+                if (string.IsNullOrWhiteSpace(spec.binding) || existing.Contains(spec.binding)) continue;
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(spec.modelPath);
+                if (!model) throw new InvalidDataException("Cannot load model at " + spec.modelPath);
+                var clips = (spec.animationPaths ?? Array.Empty<string>())
+                    .Select(p => AssetDatabase.LoadAssetAtPath<AnimationClip>(p)).Where(c => c).ToArray();
+                list.Add(new GameSkillPaths.ActorBake
+                {
+                    model = model,
+                    opponent = spec.opponent,
+                    binding = spec.binding,
+                    file = spec.file,
+                    anchors = spec.anchors ?? Array.Empty<string>(),
+                    animations = clips
+                });
+                existing.Add(spec.binding);
+                added++;
+            }
+            if (added > 0)
+            {
+                config.actorBakes = list.ToArray();
+                EditorUtility.SetDirty(config);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"[LocalBattleActorExport] Registered {added} new actor bakes.");
+            }
+        }
+        Export();
+    }
+
     [MenuItem("Tools/\u6280\u80fd\u5de5\u4f5c\u53f0/\u5bfc\u51fa\u5f53\u524d\u6e38\u620f H5 \u89d2\u8272 GLB")]
     public static void Export()
     {

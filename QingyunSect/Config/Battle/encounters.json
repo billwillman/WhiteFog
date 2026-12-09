@@ -33,7 +33,7 @@
   },
   "duel": {
     "heading": "古道 · 云端历练",
-    "title": "独臂木侠",
+    "title": "木人头领·甲",
     "world": 1,
     "player": [
       {
@@ -42,9 +42,10 @@
         "level": 0
       }
     ],
-    "enemyModel": "独臂木侠",
+    "enemyModel": "木人头领·甲",
     "enemySkills": [
-      102412
+      101320,
+      101321
     ]
   },
   "firstLamp": {
@@ -259,7 +260,9 @@
       },
       "boarHeal": {
         "enemyModel": "雷灵猪",
-        "enemySkills": [203201],
+        "enemySkills": [
+          203201
+        ],
         "health": 36,
         "attack": 9,
         "enemyName": "雷灵猪祭司"
@@ -274,7 +277,9 @@
       },
       "coyoteElite": {
         "enemyModel": "郊狼精英",
-        "enemySkills": [200131],
+        "enemySkills": [
+          200131
+        ],
         "health": 42,
         "attack": 10,
         "enemyName": "郊狼头领"
@@ -372,51 +377,188 @@
           "windup": 1.1,
           "interval": 7.8
         }
+      },
+      "stake": {
+        "enemyModel": "木桩",
+        "enemySkills": [],
+        "health": 24,
+        "attack": 6,
+        "enemyName": "拦路木桩"
+      },
+      "puppetFist": {
+        "enemyModel": "木人-空手",
+        "enemySkills": [
+          100110
+        ],
+        "health": 26,
+        "attack": 7
+      },
+      "puppetStaff": {
+        "enemyModel": "木人-棍",
+        "enemySkills": [
+          100120
+        ],
+        "health": 28,
+        "attack": 8
+      },
+      "puppetBlade": {
+        "enemyModel": "木人-刀",
+        "enemySkills": [
+          100130
+        ],
+        "health": 28,
+        "attack": 8
+      },
+      "puppetSword": {
+        "enemyModel": "木人-剑",
+        "enemySkills": [
+          100140
+        ],
+        "health": 28,
+        "attack": 8
+      },
+      "puppetDart": {
+        "enemyModel": "木人-暗器",
+        "enemySkills": [
+          100150
+        ],
+        "health": 26,
+        "attack": 8
+      },
+      "puppetBow": {
+        "enemyModel": "木人-弓",
+        "enemySkills": [
+          100160
+        ],
+        "health": 26,
+        "attack": 8
+      },
+      "advPuppetSword": {
+        "enemyModel": "进阶木人-剑",
+        "enemySkills": [
+          100240
+        ],
+        "health": 34,
+        "attack": 9
+      },
+      "advPuppetBow": {
+        "enemyModel": "进阶木人-弓",
+        "enemySkills": [
+          100260
+        ],
+        "health": 32,
+        "attack": 9
+      },
+      "elitePuppetBlade": {
+        "enemyModel": "精英木人-刀",
+        "enemySkills": [
+          101130,
+          101131
+        ],
+        "health": 44,
+        "attack": 11
+      },
+      "elitePuppetDart": {
+        "enemyModel": "精英木人-暗器",
+        "enemySkills": [
+          101150,
+          101151
+        ],
+        "health": 42,
+        "attack": 11
+      },
+      "mechPuppetStaff": {
+        "enemyModel": "精密木人-棍",
+        "enemySkills": [
+          101220,
+          101221
+        ],
+        "health": 52,
+        "attack": 12
+      },
+      "mechPuppetBow": {
+        "enemyModel": "精密木人-弓",
+        "enemySkills": [
+          101260,
+          101261
+        ],
+        "health": 48,
+        "attack": 12
+      },
+      "puppetBossA": {
+        "enemyModel": "木人头领·甲",
+        "enemySkills": [
+          101320,
+          101321
+        ],
+        "health": 68,
+        "attack": 13,
+        "enemyName": "劫镖木人头领·甲",
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
+        }
+      },
+      "puppetBossB": {
+        "enemyModel": "木人头领·乙",
+        "enemySkills": [
+          101330,
+          101331
+        ],
+        "health": 74,
+        "attack": 14,
+        "enemyName": "劫镖木人头领·乙",
+        "slam": {
+          "first": 4.5,
+          "windup": 1.1,
+          "interval": 7.8
+        }
       }
     },
     "escortFormations": [
       [
         [
-          "boarNew",
+          "puppetFist",
           "frog"
         ],
         [
-          "snake",
-          "monkey"
+          "puppetStaff",
+          "snake"
         ]
       ],
       [
         [
-          "coyote",
-          "bat"
+          "puppetBlade",
+          "puppetBow"
         ],
         [
-          "toad",
+          "advPuppetSword",
           "turtle"
         ],
         [
           "coyoteElite",
-          "coyote"
+          "puppetDart"
         ]
       ],
       [
         [
-          "scorpion",
+          "advPuppetBow",
           "monkey",
-          "frog"
+          "scorpion"
         ],
         [
           "boarHeal",
-          "boarNew"
+          "elitePuppetBlade"
         ],
         [
-          "boss"
+          "puppetBossA"
         ]
       ],
       [
         [
+          "elitePuppetDart",
           "coyoteElite",
-          "coyote",
           "bat"
         ],
         [
@@ -424,18 +566,18 @@
           "spiritTurtle"
         ],
         [
-          "boarHeal",
+          "mechPuppetStaff",
           "scorpion",
           "pig"
         ],
         [
-          "swordsman"
+          "puppetBossB"
         ]
       ],
       [
         [
-          "highRabbit",
-          "scorpion",
+          "mechPuppetBow",
+          "elitePuppetBlade",
           "bat"
         ],
         [
@@ -444,7 +586,7 @@
         ],
         [
           "spiritTurtle",
-          "pig"
+          "mechPuppetStaff"
         ],
         [
           "xianDubi"
@@ -464,8 +606,8 @@
         "level": 0
       }
     ],
-    "enemyModel": "独臂木侠",
-    "enemyName": "剑坪木侠",
+    "enemyModel": "木桩",
+    "enemyName": "剑坪练功木桩",
     "enemySkills": []
   },
   "pathTrial": {
@@ -487,9 +629,11 @@
     },
     "waves": [
       {
-        "enemyModel": "独臂木侠",
-        "enemyName": "试剑机关人",
-        "enemySkills": [],
+        "enemyModel": "木人-剑",
+        "enemyName": "试剑机关木人",
+        "enemySkills": [
+          100140
+        ],
         "health": 34,
         "attack": 12,
         "slam": {
@@ -603,9 +747,11 @@
     },
     "waves": [
       {
-        "enemyModel": "独臂木侠",
-        "enemyName": "守阵木侠",
-        "enemySkills": [],
+        "enemyModel": "进阶木人-暗器",
+        "enemyName": "守阵暗器木人",
+        "enemySkills": [
+          100250
+        ],
         "health": 65,
         "attack": 15,
         "slam": {
@@ -631,22 +777,20 @@
       {
         "members": [
           {
-            "enemyModel": "青蛙",
-            "enemySkills": [
-              203140
-            ],
-            "health": 26,
-            "attack": 8,
-            "enemyName": "青玉灵蛙"
+            "enemyModel": "破碎的木桩",
+            "enemySkills": [],
+            "health": 24,
+            "attack": 6,
+            "enemyName": "演武木桩"
           },
           {
-            "enemyModel": "蛤蟆",
+            "enemyModel": "木人-空手",
             "enemySkills": [
-              203150
+              100110
             ],
             "health": 28,
             "attack": 8,
-            "enemyName": "沼泽妖蛤"
+            "enemyName": "初阶拳木人"
           }
         ]
       }
@@ -693,16 +837,26 @@
     ],
     "waves": [
       {
-        "enemyModel": "独臂木侠",
-        "enemyName": "镇塔木侠",
-        "enemySkills": [],
-        "health": 78,
-        "attack": 16,
-        "slam": {
-          "first": 2.7,
-          "windup": 1.1,
-          "interval": 4.8
-        }
+        "members": [
+          {
+            "enemyModel": "木人-剑",
+            "enemySkills": [
+              100140
+            ],
+            "health": 44,
+            "attack": 12,
+            "enemyName": "镇塔剑木人"
+          },
+          {
+            "enemyModel": "木人-棍",
+            "enemySkills": [
+              100120
+            ],
+            "health": 42,
+            "attack": 12,
+            "enemyName": "镇塔棍木人"
+          }
+        ]
       }
     ],
     "escort": {
@@ -750,17 +904,17 @@
       {
         "members": [
           {
-            "enemyModel": "蝙蝠",
+            "enemyModel": "进阶木人-弓",
             "enemySkills": [
-              204050
+              100260
             ],
             "health": 30,
             "attack": 11
           },
           {
-            "enemyModel": "猴子",
+            "enemyModel": "进阶木人-暗器",
             "enemySkills": [
-              204060
+              100250
             ],
             "health": 32,
             "attack": 12
@@ -778,15 +932,19 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemyModel": "精英木人-剑",
+            "enemySkills": [
+              101140,
+              101141
+            ],
             "health": 48,
-            "attack": 13,
-            "enemyName": "雷云狼王"
+            "attack": 13
           },
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 46,
             "attack": 12,
             "enemyName": "雷灵猪"
@@ -804,21 +962,23 @@
       {
         "members": [
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "精密木人-刀",
             "enemySkills": [
-              208080
+              101230,
+              101231
             ],
-            "health": 56,
+            "health": 58,
             "attack": 14
           },
           {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "木人头领·甲",
             "enemySkills": [
-              102412
+              101320,
+              101321
             ],
-            "health": 64,
+            "health": 66,
             "attack": 15,
-            "enemyName": "守窟木侠"
+            "enemyName": "守窟木人头领"
           }
         ]
       },
@@ -859,27 +1019,25 @@
       {
         "members": [
           {
-            "enemyModel": "青蛙",
-            "enemySkills": [
-              203140
-            ],
+            "enemyModel": "破碎的木桩",
+            "enemySkills": [],
             "health": 7,
-            "attack": 4
+            "attack": 3,
+            "enemyName": "练功破木桩"
           },
           {
-            "enemyModel": "青蛙",
-            "enemySkills": [
-              203140
-            ],
-            "health": 7,
-            "attack": 4
-          },
-          {
-            "enemyModel": "蛤蟆",
-            "enemySkills": [
-              203150
-            ],
+            "enemyModel": "木桩",
+            "enemySkills": [],
             "health": 8,
+            "attack": 4,
+            "enemyName": "渡口木桩"
+          },
+          {
+            "enemyModel": "青蛙",
+            "enemySkills": [
+              203140
+            ],
+            "health": 7,
             "attack": 4
           },
           {
@@ -999,27 +1157,27 @@
       {
         "members": [
           {
-            "enemyModel": "蝙蝠",
+            "enemyModel": "木人-空手",
             "enemySkills": [
-              204050
-            ],
-            "health": 7,
-            "attack": 4
-          },
-          {
-            "enemyModel": "蝙蝠",
-            "enemySkills": [
-              204050
-            ],
-            "health": 7,
-            "attack": 4
-          },
-          {
-            "enemyModel": "蛇",
-            "enemySkills": [
-              203010
+              100110
             ],
             "health": 8,
+            "attack": 4
+          },
+          {
+            "enemyModel": "木人-棍",
+            "enemySkills": [
+              100120
+            ],
+            "health": 8,
+            "attack": 4
+          },
+          {
+            "enemyModel": "蝙蝠",
+            "enemySkills": [
+              204050
+            ],
+            "health": 7,
             "attack": 4
           },
           {
@@ -1159,9 +1317,25 @@
       {
         "members": [
           {
-            "enemyModel": "野猪",
+            "enemyModel": "木人-刀",
             "enemySkills": [
-              203100
+              100130
+            ],
+            "health": 9,
+            "attack": 5
+          },
+          {
+            "enemyModel": "木人-剑",
+            "enemySkills": [
+              100140
+            ],
+            "health": 9,
+            "attack": 5
+          },
+          {
+            "enemyModel": "木人-弓",
+            "enemySkills": [
+              100160
             ],
             "health": 9,
             "attack": 5
@@ -1172,30 +1346,6 @@
               203100
             ],
             "health": 9,
-            "attack": 5
-          },
-          {
-            "enemyModel": "猴子",
-            "enemySkills": [
-              204060
-            ],
-            "health": 9,
-            "attack": 5
-          },
-          {
-            "enemyModel": "猴子",
-            "enemySkills": [
-              204060
-            ],
-            "health": 9,
-            "attack": 5
-          },
-          {
-            "enemyModel": "金莲玉兔",
-            "enemySkills": [
-              206260
-            ],
-            "health": 10,
             "attack": 5
           },
           {
@@ -1212,7 +1362,9 @@
         "members": [
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 12,
             "attack": 5,
             "enemyName": "雷灵猪"
@@ -1279,7 +1431,9 @@
           },
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 10,
             "attack": 4,
             "enemyName": "雷灵猪"
@@ -1339,7 +1493,9 @@
           },
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 14,
             "attack": 6,
             "enemyName": "公渡狼首"
@@ -1365,27 +1521,27 @@
       {
         "members": [
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "进阶木人-空手",
             "enemySkills": [
-              208080
+              100210
             ],
             "health": 11,
             "attack": 5
           },
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "进阶木人-剑",
             "enemySkills": [
-              208080
+              100240
             ],
             "health": 11,
             "attack": 5
           },
           {
-            "enemyModel": "郊狼",
+            "enemyModel": "进阶木人-暗器",
             "enemySkills": [
-              200130
+              100250
             ],
-            "health": 10,
+            "health": 11,
             "attack": 5
           },
           {
@@ -1425,7 +1581,9 @@
           },
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 13,
             "attack": 6
           },
@@ -1529,17 +1687,19 @@
       {
         "members": [
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "精英木人-刀",
             "enemySkills": [
-              208080
+              101130,
+              101131
             ],
-            "health": 12,
+            "health": 13,
             "attack": 6
           },
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "精英木人-弓",
             "enemySkills": [
-              208080
+              101160,
+              101161
             ],
             "health": 12,
             "attack": 6
@@ -1553,22 +1713,22 @@
             "attack": 6
           },
           {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "高阶金莲玉兔",
             "enemySkills": [
-              102412
+              208080
             ],
             "health": 12,
-            "attack": 6,
-            "enemyName": "执剑木傀"
+            "attack": 6
           },
           {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "木人头领·甲",
             "enemySkills": [
-              102412
+              101320,
+              101321
             ],
-            "health": 12,
-            "attack": 6,
-            "enemyName": "执剑木傀"
+            "health": 15,
+            "attack": 7,
+            "enemyName": "巡阵木人头领"
           }
         ]
       },
@@ -1678,6 +1838,22 @@
       {
         "members": [
           {
+            "enemyModel": "木人-棍",
+            "enemySkills": [
+              100120
+            ],
+            "health": 9,
+            "attack": 5
+          },
+          {
+            "enemyModel": "木人-弓",
+            "enemySkills": [
+              100160
+            ],
+            "health": 9,
+            "attack": 5
+          },
+          {
             "enemyModel": "蛇",
             "enemySkills": [
               203010
@@ -1694,22 +1870,6 @@
             "attack": 5
           },
           {
-            "enemyModel": "蝙蝠",
-            "enemySkills": [
-              204050
-            ],
-            "health": 8,
-            "attack": 5
-          },
-          {
-            "enemyModel": "海龟",
-            "enemySkills": [
-              203020
-            ],
-            "health": 10,
-            "attack": 4
-          },
-          {
             "enemyModel": "青蛙",
             "enemySkills": [
               203140
@@ -1722,22 +1882,27 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemyModel": "进阶木人-剑",
+            "enemySkills": [
+              100240
+            ],
+            "health": 12,
+            "attack": 6
+          },
+          {
+            "enemyModel": "精英木人-暗器",
+            "enemySkills": [
+              101150,
+              101151
+            ],
             "health": 13,
             "attack": 6
           },
           {
-            "enemyModel": "郊狼",
-            "enemySkills": [
-              200130
-            ],
-            "health": 10,
-            "attack": 5
-          },
-          {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 13,
             "attack": 5,
             "enemyName": "雷灵猪"
@@ -1755,13 +1920,14 @@
       {
         "members": [
           {
-            "enemyModel": "野猪王首领",
+            "enemyModel": "木人头领·甲",
             "enemySkills": [
-              202041,
-              202040
+              101320,
+              101321
             ],
             "health": 52,
             "attack": 11,
+            "enemyName": "山野木人头领",
             "slam": {
               "first": 3.4,
               "windup": 1.1,
@@ -1769,11 +1935,12 @@
             }
           },
           {
-            "enemyModel": "蝎子小怪",
+            "enemyModel": "精密木人-刀",
             "enemySkills": [
-              205050
+              101230,
+              101231
             ],
-            "health": 10,
+            "health": 12,
             "attack": 5
           },
           {
@@ -1814,7 +1981,9 @@
         "members": [
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 44,
             "attack": 11,
             "enemyName": "北麓狼首"
@@ -1841,7 +2010,9 @@
         "members": [
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 62,
             "attack": 13,
             "enemyName": "北麓雷灵猪"
@@ -1901,9 +2072,12 @@
         }
       },
       {
-        "enemyModel": "独臂木侠",
-        "enemyName": "守阵木侠",
-        "enemySkills": [],
+        "enemyModel": "精英木人-剑",
+        "enemyName": "暗渠剑傀",
+        "enemySkills": [
+          101140,
+          101141
+        ],
         "health": 102,
         "attack": 17,
         "slam": {
@@ -1930,17 +2104,19 @@
       {
         "members": [
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "精密木人-弓",
             "enemySkills": [
-              208080
+              101260,
+              101261
             ],
             "health": 68,
             "attack": 15
           },
           {
-            "enemyModel": "蝎子小怪",
+            "enemyModel": "精密木人-刀",
             "enemySkills": [
-              205050
+              101230,
+              101231
             ],
             "health": 66,
             "attack": 15
@@ -2010,7 +2186,9 @@
           },
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 14,
             "attack": 6
           },
@@ -2043,19 +2221,40 @@
       {
         "members": [
           {
+            "enemyModel": "精英木人-棍",
+            "enemySkills": [
+              101120,
+              101121
+            ],
+            "health": 14,
+            "attack": 7
+          },
+          {
+            "enemyModel": "精英木人-暗器",
+            "enemySkills": [
+              101150,
+              101151
+            ],
+            "health": 14,
+            "attack": 7
+          },
+          {
+            "enemyModel": "精密木人-空手",
+            "enemySkills": [
+              101210,
+              101211
+            ],
+            "health": 15,
+            "attack": 7
+          },
+          {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 15,
             "attack": 7,
             "enemyName": "雷灵猪"
-          },
-          {
-            "enemyModel": "野猪",
-            "enemySkills": [
-              203100
-            ],
-            "health": 13,
-            "attack": 7
           },
           {
             "enemyModel": "灵龟",
@@ -2064,24 +2263,6 @@
             ],
             "health": 14,
             "attack": 7
-          },
-          {
-            "enemyModel": "野猪王",
-            "enemySkills": [
-              201011,
-              201010
-            ],
-            "health": 14,
-            "attack": 7
-          },
-          {
-            "enemyModel": "独臂木侠",
-            "enemySkills": [
-              102412
-            ],
-            "health": 14,
-            "attack": 7,
-            "enemyName": "北麓木卫"
           }
         ]
       },
@@ -2104,13 +2285,17 @@
           },
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 13,
             "attack": 6
           },
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 13,
             "attack": 6,
             "enemyName": "雷灵猪"
@@ -2187,7 +2372,9 @@
           },
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 15,
             "attack": 7
           }
@@ -2196,37 +2383,41 @@
       {
         "members": [
           {
-            "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
-            "health": 16,
-            "attack": 7,
-            "enemyName": "雷灵猪"
-          },
-          {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "精密木人-剑",
             "enemySkills": [
-              102412
+              101240,
+              101241
             ],
             "health": 16,
-            "attack": 8,
-            "enemyName": "守渊木傀"
+            "attack": 8
           },
           {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "精密木人-刀",
             "enemySkills": [
-              102412
+              101230,
+              101231
             ],
             "health": 16,
-            "attack": 8,
-            "enemyName": "守渊木傀"
+            "attack": 8
           },
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "精密木人-弓",
             "enemySkills": [
-              208080
+              101260,
+              101261
             ],
             "health": 15,
-            "attack": 7
+            "attack": 8
+          },
+          {
+            "enemyModel": "木人头领·乙",
+            "enemySkills": [
+              101330,
+              101331
+            ],
+            "health": 18,
+            "attack": 8,
+            "enemyName": "守渊木人头领"
           },
           {
             "enemyModel": "灵龟",
@@ -2284,7 +2475,9 @@
           },
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 15,
             "attack": 7,
             "enemyName": "雷灵猪"
@@ -2310,6 +2503,22 @@
       {
         "members": [
           {
+            "enemyModel": "木人-刀",
+            "enemySkills": [
+              100130
+            ],
+            "health": 26,
+            "attack": 8
+          },
+          {
+            "enemyModel": "木人-弓",
+            "enemySkills": [
+              100160
+            ],
+            "health": 25,
+            "attack": 8
+          },
+          {
             "enemyModel": "野猪",
             "enemySkills": [
               203100
@@ -2317,24 +2526,6 @@
             "health": 26,
             "attack": 8,
             "enemyName": "荒山野猪"
-          },
-          {
-            "enemyModel": "蛇",
-            "enemySkills": [
-              203010
-            ],
-            "health": 26,
-            "attack": 8,
-            "enemyName": "翠鳞毒蛇"
-          },
-          {
-            "enemyModel": "青蛙",
-            "enemySkills": [
-              203140
-            ],
-            "health": 25,
-            "attack": 8,
-            "enemyName": "青玉灵蛙"
           }
         ]
       }
@@ -2442,6 +2633,14 @@
       {
         "members": [
           {
+            "enemyModel": "木人-暗器",
+            "enemySkills": [
+              100150
+            ],
+            "health": 35,
+            "attack": 10
+          },
+          {
             "enemyModel": "蝙蝠",
             "enemySkills": [
               204050
@@ -2479,25 +2678,25 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼",
+            "enemyModel": "进阶木人-空手",
             "enemySkills": [
-              200130
+              100210
             ],
-            "health": 31,
+            "health": 32,
+            "attack": 9
+          },
+          {
+            "enemyModel": "进阶木人-棍",
+            "enemySkills": [
+              100220
+            ],
+            "health": 32,
             "attack": 9
           },
           {
             "enemyModel": "郊狼",
             "enemySkills": [
               200130
-            ],
-            "health": 31,
-            "attack": 9
-          },
-          {
-            "enemyModel": "蛇",
-            "enemySkills": [
-              203010
             ],
             "health": 31,
             "attack": 9
@@ -2551,7 +2750,9 @@
         "members": [
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 42,
             "attack": 11,
             "enemyName": "啸风狼首"
@@ -2584,19 +2785,19 @@
       {
         "members": [
           {
-            "enemyModel": "猴子",
+            "enemyModel": "进阶木人-刀",
             "enemySkills": [
-              204060
+              100230
             ],
-            "health": 34,
+            "health": 35,
             "attack": 10
           },
           {
-            "enemyModel": "蝎子小怪",
+            "enemyModel": "进阶木人-暗器",
             "enemySkills": [
-              205050
+              100250
             ],
-            "health": 36,
+            "health": 35,
             "attack": 10
           }
         ]
@@ -2605,15 +2806,17 @@
         "members": [
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 44,
             "attack": 10,
             "enemyName": "雷灵猪"
           },
           {
-            "enemyModel": "野猪",
+            "enemyModel": "进阶木人-弓",
             "enemySkills": [
-              203100
+              100260
             ],
             "health": 40,
             "attack": 11
@@ -2624,7 +2827,7 @@
   },
   "tower10": {
     "heading": "历练塔",
-    "title": "第 10 层 · 守塔剑傀",
+    "title": "第 10 层 · 守塔木人头领·甲",
     "world": 1,
     "player": [
       {
@@ -2638,18 +2841,19 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
-            "health": 46,
-            "attack": 11,
-            "enemyName": "啸风狼首"
+            "enemyModel": "进阶木人-剑",
+            "enemySkills": [
+              100240
+            ],
+            "health": 44,
+            "attack": 11
           },
           {
-            "enemyModel": "郊狼",
+            "enemyModel": "进阶木人-弓",
             "enemySkills": [
-              200130
+              100260
             ],
-            "health": 36,
+            "health": 38,
             "attack": 10
           }
         ]
@@ -2657,8 +2861,19 @@
       {
         "members": [
           {
+            "enemyModel": "精英木人-空手",
+            "enemySkills": [
+              101110,
+              101111
+            ],
+            "health": 46,
+            "attack": 11
+          },
+          {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 44,
             "attack": 10,
             "enemyName": "雷灵猪"
@@ -2670,25 +2885,18 @@
             ],
             "health": 44,
             "attack": 10
-          },
-          {
-            "enemyModel": "蝙蝠",
-            "enemySkills": [
-              204050
-            ],
-            "health": 36,
-            "attack": 10
           }
         ]
       },
       {
-        "enemyModel": "独臂木侠",
+        "enemyModel": "木人头领·甲",
         "enemySkills": [
-          102412
+          101320,
+          101321
         ],
         "health": 116,
         "attack": 17,
-        "enemyName": "守塔剑傀",
+        "enemyName": "守塔木人头领·甲",
         "slam": {
           "first": 4.5,
           "windup": 1.1,
@@ -2783,25 +2991,29 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemyModel": "精英木人-刀",
+            "enemySkills": [
+              101130,
+              101131
+            ],
             "health": 44,
-            "attack": 10
+            "attack": 11
           },
           {
-            "enemyModel": "郊狼",
+            "enemyModel": "精英木人-弓",
             "enemySkills": [
-              200130
+              101160,
+              101161
             ],
             "health": 38,
             "attack": 10
           },
           {
-            "enemyModel": "猴子",
+            "enemyModel": "郊狼精英",
             "enemySkills": [
-              204060
+              200131
             ],
-            "health": 38,
+            "health": 42,
             "attack": 10
           }
         ]
@@ -2817,9 +3029,10 @@
             "attack": 10
           },
           {
-            "enemyModel": "蝎子小怪",
+            "enemyModel": "精英木人-棍",
             "enemySkills": [
-              205050
+              101120,
+              101121
             ],
             "health": 46,
             "attack": 12
@@ -2845,7 +3058,9 @@
         "members": [
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 46,
             "attack": 11,
             "enemyName": "雷灵猪"
@@ -2900,19 +3115,22 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
-            "health": 52,
-            "attack": 12
+            "enemyModel": "精英木人-剑",
+            "enemySkills": [
+              101140,
+              101141
+            ],
+            "health": 54,
+            "attack": 13
           },
           {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "精英木人-暗器",
             "enemySkills": [
-              102412
+              101150,
+              101151
             ],
-            "health": 56,
-            "attack": 13,
-            "enemyName": "执剑木傀"
+            "health": 52,
+            "attack": 12
           }
         ]
       },
@@ -2948,7 +3166,7 @@
   },
   "tower15": {
     "heading": "历练塔",
-    "title": "第 15 层 · 紫府雷猪王",
+    "title": "第 15 层 · 镇塔木人头领·乙",
     "world": 1,
     "player": [
       {
@@ -2962,23 +3180,27 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemyModel": "精英木人-棍",
+            "enemySkills": [
+              101120,
+              101121
+            ],
             "health": 48,
+            "attack": 11
+          },
+          {
+            "enemyModel": "精英木人-空手",
+            "enemySkills": [
+              101110,
+              101111
+            ],
+            "health": 46,
             "attack": 11
           },
           {
             "enemyModel": "蝎子小怪",
             "enemySkills": [
               205050
-            ],
-            "health": 44,
-            "attack": 11
-          },
-          {
-            "enemyModel": "猴子",
-            "enemySkills": [
-              204060
             ],
             "health": 44,
             "attack": 11
@@ -2989,7 +3211,9 @@
         "members": [
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 48,
             "attack": 11,
             "enemyName": "雷灵猪"
@@ -3003,24 +3227,25 @@
             "attack": 11
           },
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "精英木人-弓",
             "enemySkills": [
-              208080
+              101160,
+              101161
             ],
-            "health": 44,
+            "health": 46,
             "attack": 11
           }
         ]
       },
       {
-        "enemyModel": "野猪王首领",
+        "enemyModel": "木人头领·乙",
         "enemySkills": [
-          202041,
-          202040
+          101330,
+          101331
         ],
         "health": 117,
         "attack": 18,
-        "enemyName": "紫府雷猪王",
+        "enemyName": "镇塔木人头领·乙",
         "slam": {
           "first": 4.5,
           "windup": 1.1,
@@ -3052,21 +3277,22 @@
       {
         "members": [
           {
-            "enemyModel": "蝎子小怪",
+            "enemyModel": "精密木人-空手",
             "enemySkills": [
-              205050
+              101210,
+              101211
             ],
-            "health": 46,
+            "health": 48,
             "attack": 12
           },
           {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "精密木人-棍",
             "enemySkills": [
-              102412
+              101220,
+              101221
             ],
-            "health": 46,
-            "attack": 12,
-            "enemyName": "执剑木傀"
+            "health": 48,
+            "attack": 12
           },
           {
             "enemyModel": "高阶金莲玉兔",
@@ -3090,7 +3316,9 @@
           },
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 54,
             "attack": 13,
             "enemyName": "雷灵猪"
@@ -3115,26 +3343,30 @@
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemyModel": "精密木人-刀",
+            "enemySkills": [
+              101230,
+              101231
+            ],
             "health": 52,
             "attack": 13
           },
           {
-            "enemyModel": "郊狼",
+            "enemyModel": "精密木人-暗器",
             "enemySkills": [
-              200130
+              101250,
+              101251
             ],
-            "health": 47,
+            "health": 48,
             "attack": 12
           },
           {
-            "enemyModel": "高阶金莲玉兔",
+            "enemyModel": "郊狼精英",
             "enemySkills": [
-              208080
+              200131
             ],
-            "health": 47,
-            "attack": 12
+            "health": 50,
+            "attack": 13
           }
         ]
       },
@@ -3176,30 +3408,35 @@
       {
         "members": [
           {
-            "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
-            "health": 58,
-            "attack": 14,
-            "enemyName": "雷灵猪"
+            "enemyModel": "精密木人-剑",
+            "enemySkills": [
+              101240,
+              101241
+            ],
+            "health": 62,
+            "attack": 14
           },
           {
-            "enemyModel": "独臂木侠",
+            "enemyModel": "精密木人-弓",
             "enemySkills": [
-              102412
+              101260,
+              101261
             ],
-            "health": 64,
-            "attack": 14,
-            "enemyName": "守阁木侠"
+            "health": 58,
+            "attack": 14
           }
         ]
       },
       {
         "members": [
           {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
-            "health": 54,
-            "attack": 13
+            "enemyModel": "雷灵猪",
+            "enemySkills": [
+              203201
+            ],
+            "health": 56,
+            "attack": 13,
+            "enemyName": "雷灵猪"
           },
           {
             "enemyModel": "蝎子小怪",
@@ -3237,6 +3474,46 @@
       {
         "members": [
           {
+            "enemyModel": "精密木人-剑",
+            "enemySkills": [
+              101240,
+              101241
+            ],
+            "health": 54,
+            "attack": 13
+          },
+          {
+            "enemyModel": "精密木人-刀",
+            "enemySkills": [
+              101230,
+              101231
+            ],
+            "health": 54,
+            "attack": 13
+          },
+          {
+            "enemyModel": "精密木人-弓",
+            "enemySkills": [
+              101260,
+              101261
+            ],
+            "health": 52,
+            "attack": 13
+          }
+        ]
+      },
+      {
+        "members": [
+          {
+            "enemyModel": "木人头领·甲",
+            "enemySkills": [
+              101320,
+              101321
+            ],
+            "health": 62,
+            "attack": 14
+          },
+          {
             "enemyModel": "灵龟",
             "enemySkills": [
               208110
@@ -3245,46 +3522,13 @@
             "attack": 13
           },
           {
-            "enemyModel": "独臂木侠",
-            "enemySkills": [
-              102412
-            ],
-            "health": 52,
-            "attack": 13,
-            "enemyName": "守阁木侠"
-          },
-          {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 54,
             "attack": 13,
             "enemyName": "雷灵猪"
-          }
-        ]
-      },
-      {
-        "members": [
-          {
-            "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
-            "health": 54,
-            "attack": 13
-          },
-          {
-            "enemyModel": "蝎子小怪",
-            "enemySkills": [
-              205050
-            ],
-            "health": 52,
-            "attack": 13
-          },
-          {
-            "enemyModel": "高阶金莲玉兔",
-            "enemySkills": [
-              208080
-            ],
-            "health": 52,
-            "attack": 13
           }
         ]
       }
@@ -3307,13 +3551,17 @@
         "members": [
           {
             "enemyModel": "郊狼精英",
-            "enemySkills": [200131],
+            "enemySkills": [
+              200131
+            ],
             "health": 56,
             "attack": 13
           },
           {
             "enemyModel": "雷灵猪",
-            "enemySkills": [203201],
+            "enemySkills": [
+              203201
+            ],
             "health": 56,
             "attack": 13,
             "enemyName": "雷灵猪"

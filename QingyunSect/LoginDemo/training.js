@@ -183,17 +183,49 @@ const trainingRules=(()=>{
     spiritTurtle:{enemyModel:'灵龟',enemySkills:[208110]},
     scorpion:{enemyModel:'蝎子小怪',enemySkills:[205050]},
     highRabbit:{enemyModel:'高阶金莲玉兔',enemySkills:[208080]},
-    xianDubi:{enemyModel:'仙·独臂木侠',enemySkills:[206164,206163,206162,206161,206160]}
+    xianDubi:{enemyModel:'仙·独臂木侠',enemySkills:[206164,206163,206162,206161,206160]},
+    stake:{enemyModel:'木桩',enemySkills:[]},
+    stakeElite:{enemyModel:'木桩精英',enemySkills:[]},
+    puppetFist:{enemyModel:'木人-空手',enemySkills:[100110]},
+    puppetStaff:{enemyModel:'木人-棍',enemySkills:[100120]},
+    puppetBlade:{enemyModel:'木人-刀',enemySkills:[100130]},
+    puppetSword:{enemyModel:'木人-剑',enemySkills:[100140]},
+    puppetDart:{enemyModel:'木人-暗器',enemySkills:[100150]},
+    puppetBow:{enemyModel:'木人-弓',enemySkills:[100160]},
+    advPuppetFist:{enemyModel:'进阶木人-空手',enemySkills:[100210]},
+    advPuppetStaff:{enemyModel:'进阶木人-棍',enemySkills:[100220]},
+    advPuppetBlade:{enemyModel:'进阶木人-刀',enemySkills:[100230]},
+    advPuppetSword:{enemyModel:'进阶木人-剑',enemySkills:[100240]},
+    advPuppetDart:{enemyModel:'进阶木人-暗器',enemySkills:[100250]},
+    advPuppetBow:{enemyModel:'进阶木人-弓',enemySkills:[100260]},
+    elitePuppetFist:{enemyModel:'精英木人-空手',enemySkills:[101110,101111]},
+    elitePuppetStaff:{enemyModel:'精英木人-棍',enemySkills:[101120,101121]},
+    elitePuppetBlade:{enemyModel:'精英木人-刀',enemySkills:[101130,101131]},
+    elitePuppetSword:{enemyModel:'精英木人-剑',enemySkills:[101140,101141]},
+    elitePuppetDart:{enemyModel:'精英木人-暗器',enemySkills:[101150,101151]},
+    elitePuppetBow:{enemyModel:'精英木人-弓',enemySkills:[101160,101161]},
+    mechPuppetFist:{enemyModel:'精密木人-空手',enemySkills:[101210,101211]},
+    mechPuppetStaff:{enemyModel:'精密木人-棍',enemySkills:[101220,101221]},
+    mechPuppetBlade:{enemyModel:'精密木人-刀',enemySkills:[101230,101231]},
+    mechPuppetSword:{enemyModel:'精密木人-剑',enemySkills:[101240,101241]},
+    mechPuppetDart:{enemyModel:'精密木人-暗器',enemySkills:[101250,101251]},
+    mechPuppetBow:{enemyModel:'精密木人-弓',enemySkills:[101260,101261]},
+    puppetBossA:{enemyModel:'木人头领·甲',enemySkills:[101320,101321]},
+    puppetBossB:{enemyModel:'木人头领·乙',enemySkills:[101330,101331]}
   };
   const towerFormations=[
     {detail:'击退沼泽妖蛙与毒蛇的合围。',waves:[['frog','toad'],['snake','toad','frog']]},
+    {detail:'闯过六艺机关木人的拳棍刀剑合击阵。',waves:[['puppetFist','puppetStaff'],['puppetBlade','puppetSword','puppetBow']]},
     {detail:'警惕郊狼精英战嚎加攻，优先击破狼群。',waves:[['coyote','coyote'],['coyoteElite','coyote','coyote']]},
+    {detail:'进阶机关木人远程暗器与弓箭齐发，注意压制后排。',waves:[['advPuppetFist','advPuppetSword'],['advPuppetDart','advPuppetBow','advPuppetBlade']]},
     {detail:'雷灵猪会为残血同伴回血，先集火断疗。',waves:[['boarNew','boarNew'],['boarHeal','boarNew','boar']]},
+    {detail:'精英六艺木人结成玄傀战阵，攻势连绵。',waves:[['elitePuppetBlade','elitePuppetStaff'],['elitePuppetSword','elitePuppetDart','elitePuppetBow']]},
     {detail:'迎战幽谷飞蝠、毒蝎与掷石灵猴。',waves:[['bat','monkey'],['bat','scorpion','monkey']]},
     {detail:'击破玄龟与高阶玉兔的水陆灵阵。',waves:[['turtle','frog'],['spiritTurtle','highRabbit','turtle']]},
+    {detail:'精密战车木人重装列阵，先破远程弓镖。',waves:[['mechPuppetFist','mechPuppetStaff'],['mechPuppetSword','mechPuppetBlade','mechPuppetBow']]},
     {detail:'抵御荒漠毒蝎与郊狼精英的猛攻。',waves:[['scorpion','snake'],['scorpion','coyoteElite','snake']]},
     {detail:'击退高阶玉兔与雷灵猪的持久战阵。',waves:[['highRabbit','rabbit'],['highRabbit','boarHeal','spiritTurtle']]},
-    {detail:'闯过守阁木侠与金莲妖灵的剑阵。',waves:[['swordsman','highRabbit'],['highRabbit','swordsman','scorpion']]}
+    {detail:'闯过守阁木侠与精密木人的双层剑阵。',waves:[['swordsman','mechPuppetDart'],['highRabbit','mechPuppetSword','scorpion']]}
   ];
   const generatedTowerFloors=[];
   let majorIndex=0,eliteIndex=0,formationIndex=0;
@@ -208,13 +240,15 @@ const trainingRules=(()=>{
       reward={cultivation:420+k*14,tickets:2+Math.floor(f/100),sand:4+Math.floor(f/50),
         marrow:14+Math.floor(k/2),iron:28+k,starstone:12+Math.floor(k/4),seed_moon:4,seed_lotus:2+Math.floor(f/50)};
     }else if(bossKind==='major'){
-      bossName=towerMajor[majorIndex%towerMajor.length];bossModel=majorIndex++%2?'xianDubi':'swordsman';
+      const majorBossModels=['puppetBossA','xianDubi','puppetBossB','swordsman'];
+      bossName=towerMajor[majorIndex%towerMajor.length];bossModel=majorBossModels[majorIndex++%majorBossModels.length];
       detail='击破云盾并抵御震地，击败十层镇关首领「'+bossName+'」。';
       reward={cultivation:240+k*10,tickets:1+Math.floor(f/100),sand:2+Math.floor(f/60),
         marrow:8+Math.floor(k/3),iron:18+Math.floor(k/2),starstone:6+Math.floor(k/6),seed_moon:3,
         ...(f>=30?{seed_lotus:1+Math.floor((f-30)/60)}:{})};
     }else if(bossKind==='elite'){
-      bossName=towerElite[eliteIndex%towerElite.length];bossModel=eliteIndex++%2?'swordsman':'boarBoss';
+      const eliteBossModels=['puppetBossA','boarBoss','puppetBossB','swordsman'];
+      bossName=towerElite[eliteIndex%towerElite.length];bossModel=eliteBossModels[eliteIndex++%eliteBossModels.length];
       detail='击破云盾，抵御震地，击败本层镇守首领「'+bossName+'」。';
       reward={cultivation:180+k*8,marrow:6+Math.floor(k/4),iron:15+Math.floor(k/2),
         starstone:4+Math.floor(k/8),seed_crimson:2,seed_moon:2+Math.floor(k/50)};
@@ -253,10 +287,10 @@ const trainingRules=(()=>{
       [{enemyModel:'',enemySkills:[],flock:{name:'雾鸢',health:30,attack:10,diveInterval:4.8,
         formation:[{x:-1.2,z:.1,firstDive:2.2},{x:1.2,z:.55,firstDive:4.6}]}},
       wave(['frog','toad'],34,9,'窃油灵蛙'),wave(['snake','bat','frog'],38,10,'袭灯妖群')],
-      [wave(['coyote','monkey','boarNew'],42,11,'窃油山兽'),wave(['coyoteElite','coyote','boarNew'],54,13,'狼嚎山彘'),
-      {...member('boar',86,15,'劫油凶彘'),slam:{first:3.2,windup:1.1,interval:5.5}}],
-      [wave(['scorpion','bat','highRabbit'],48,12),wave(['boarHeal','turtle','spiritTurtle'],62,14),
-      {...member('boarBoss',135,18,'劫灯赤鬃王'),slam:{first:3.5,windup:1.1,interval:5.8}}]
+      [wave(['puppetSword','coyote','boarNew'],42,11,'窃油山兽'),wave(['advPuppetDart','coyoteElite','boarNew'],54,13,'狼嚎机关阵'),
+      {...member('puppetBossA',86,15,'劫油木人头领'),slam:{first:3.2,windup:1.1,interval:5.5}}],
+      [wave(['elitePuppetBow','scorpion','highRabbit'],48,12),wave(['mechPuppetBlade','boarHeal','spiritTurtle'],62,14),
+      {...member('puppetBossB',135,18,'劫灯玄甲头领'),slam:{first:3.5,windup:1.1,interval:5.8}}]
     ];
     for(const [index,post] of lampPosts.entries()){
       parties[post.encounter]??={heading:'巡灯补给 · 三渡燃灯悬赏',title:post.name,world:1,player,scene:'escortRoad',
