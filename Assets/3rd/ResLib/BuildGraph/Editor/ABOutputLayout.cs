@@ -81,10 +81,28 @@ namespace ResourceBuildGraph
                 if (dir.Exists && (dir.Attributes & FileAttributes.ReparsePoint) != 0) throw new InvalidOperationException("输出不允许经过目录链接：" + dir.FullName);
         }
 
+        public bool HasExistingVersion()
+        {
+            if (Directory.Exists(cdn) || File.Exists(cdn) || Directory.Exists(work) || File.Exists(work))
+                return true;
+            string latest = Path.Combine(root, "version.txt");
+            if (File.Exists(latest))
+            {
+                try
+                {
+                    foreach (string line in File.ReadLines(latest))
+                        if (line.Trim().Equals("res=" + version, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                }
+                catch (IOException) { }
+            }
+            return false;
+        }
+
         public void RequireFreshVersion()
         {
             if (Directory.Exists(cdn) || File.Exists(cdn) || Directory.Exists(work) || File.Exists(work))
-                throw new InvalidOperationException("该版本输出已存在：" + cdn + "。请修改版本号，或在发布面板确认“归档旧输出并重新发布”；不会删除旧文件或给版本号追加时间戳。");
+                throw new InvalidOperationException("该版本输出已存在：" + cdn + "。请开启“复用 AB 增量缓存”执行增量构建，修改版本号，或在发布面板确认“归档旧输出并重新发布”；不会静默删除旧文件。");
         }
     }
 }

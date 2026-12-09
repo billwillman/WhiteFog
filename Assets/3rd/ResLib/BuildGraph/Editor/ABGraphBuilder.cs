@@ -66,7 +66,8 @@ namespace ResourceBuildGraph
             if ((graph.target == BuildTarget.WebGL || ABBuildGraph.IsWeixinMiniGameTarget(graph.target)) && graph.compression == BundleCompression.Lzma)
                 throw new InvalidOperationException("WebGL / 微信小游戏资源包请选择 LZ4 或不压缩。");
             var layout = ABOutputLayout.Resolve(graph);
-            layout.RequireFreshVersion();
+            if (!graph.incrementalBundles)
+                layout.RequireFreshVersion();
             var planning = System.Diagnostics.Stopwatch.StartNew();
             var plan = ABGraphPlanner.Evaluate(graph, ReportProgress); // Never build a stale preview.
             if (!plan.Valid) throw new InvalidOperationException(string.Join("\n", plan.errors));
@@ -78,10 +79,17 @@ namespace ResourceBuildGraph
             string tempAssetDir = "Assets/ABGraphBuildTemp_" + Guid.NewGuid().ToString("N");
             try
             {
-                if (graph.incrementalBundles) { cache = new ABIncrementalCache(layout, graph); work = cache.bundles; }
+                int seededFromManifest = 0;
+                if (graph.incrementalBundles)
+                {
+                    cache = new ABIncrementalCache(layout, graph);
+                    work = cache.bundles;
+                    if (!cache.interrupted)
+                        seededFromManifest = TrySeedIncrementalFromOutputManifests(layout, plan, work);
+                }
                 Directory.CreateDirectory(work);
                 File.WriteAllText(Path.Combine(run, "IncrementalCache.txt"), cache == null ? "disabled" :
-                    "directory=" + cache.directory + "\ninterruptedRebuild=" + cache.interrupted);
+                    "directory=" + cache.directory + "\ninterruptedRebuild=" + cache.interrupted + "\nseededFromOutputManifest=" + seededFromManifest);
                 var definitions = plan.bundles.Select(b => new UnityEditor.AssetBundleBuild { assetBundleName = b.name, assetNames = b.assets.ToArray() }).ToArray();
                 var options = BuildAssetBundleOptions.StrictMode;
                 if (graph.compression == BundleCompression.Uncompressed) options |= BuildAssetBundleOptions.UncompressedAssetBundle;
@@ -124,9 +132,24 @@ namespace ResourceBuildGraph
                 // Legacy .manifest_<version> is ONLY textual manifests. No AB,
                 // Runtime copy, status or report belongs in this output directory.
                 Directory.CreateDirectory(layout.work);
+                var activeManifestNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (string directory in new[] { work, indexWork })
                     foreach (string file in Directory.GetFiles(directory, "*.manifest"))
-                        File.Copy(file, Path.Combine(layout.work, Path.GetFileName(file)), false);
+                    {
+                        string manifestName = Path.GetFileName(file);
+                        activeManifestNames.Add(manifestName);
+                        string destManifest = Path.Combine(layout.work, manifestName);
+                        ABOutputLayout.EnsureNoLinks(destManifest);
+                        File.Copy(file, destManifest, true);
+                    }
+                foreach (string existingManifest in Directory.GetFiles(layout.work, "*.manifest"))
+                {
+                    if (!activeManifestNames.Contains(Path.GetFileName(existingManifest)))
+                    {
+                        ABOutputLayout.EnsureNoLinks(existingManifest);
+                        File.Delete(existingManifest);
+                    }
+                }
                 string allRuntime = Path.Combine(run, "AllRuntime", PlatformFolder(graph.target));
                 Directory.CreateDirectory(allRuntime);
                 Directory.CreateDirectory(delivery);
@@ -340,9 +363,99 @@ namespace ResourceBuildGraph
             {
                 string deliveryDir = Path.Combine(reportDirectory, "Runtime", Path.GetFileName(sourceRuntimeDir));
                 foreach (var file in Directory.GetFiles(deliveryDir, "*.txt"))
-                    File.Copy(file, Path.Combine(versionCdnDir, Path.GetFileName(file)), false);
+                    File.Copy(file, Path.Combine(versionCdnDir, Path.GetFileName(file)), true);
             }
             File.WriteAllText(Path.Combine(reportDirectory, "CdnMapping.tsv"), mapping.ToString(), new UTF8Encoding(false));
+        }
+
+        // When Library/ABBuild incremental cache is cold/empty (e.g. fresh Library or machine switch),
+        // reconstruct missing <bundleName> + <bundleName>.manifest pairs from outPath/.manifest_<ver> and outPath/ab/ (or outPath/<ver>/).
+        static int TrySeedIncrementalFromOutputManifests(ABOutputLayout layout, BuildPlan plan, string workBundlesDir)
+        {
+            if (layout == null || plan == null || string.IsNullOrEmpty(workBundlesDir)) return 0;
+            string manifestDir = Directory.Exists(layout.work)
+                ? layout.work
+                : (!string.IsNullOrEmpty(layout.lastVersion) ? Path.Combine(layout.root, ".manifest_" + layout.lastVersion) : null);
+            if (string.IsNullOrEmpty(manifestDir) || !Directory.Exists(manifestDir)) return 0;
+
+            string verToLoad = Directory.Exists(layout.work) ? layout.version : layout.lastVersion;
+            if (!TryLoadExistingOutputManifestList(layout, verToLoad, out var prevResList, out string blobDir))
+                return 0;
+
+            Directory.CreateDirectory(workBundlesDir);
+            int seeded = 0;
+            foreach (var b in plan.bundles)
+            {
+                string dstBundle = Path.Combine(workBundlesDir, b.name);
+                string dstManifest = dstBundle + ".manifest";
+                if (File.Exists(dstBundle) && File.Exists(dstManifest)) continue;
+
+                string srcManifest = Path.Combine(manifestDir, b.name + ".manifest");
+                if (!File.Exists(srcManifest)) continue;
+
+                string runtimeName = ABGraphPlanner.RuntimeBundleName(b.name);
+                string contentMd5 = prevResList.GetFileContentMd5(runtimeName);
+                if (string.IsNullOrEmpty(contentMd5)) continue;
+
+                string srcBlob = Path.Combine(blobDir, contentMd5);
+                if (!File.Exists(srcBlob)) continue;
+
+                ABOutputLayout.EnsureNoLinks(srcManifest);
+                ABOutputLayout.EnsureNoLinks(srcBlob);
+                ABOutputLayout.EnsureNoLinks(dstBundle);
+                ABOutputLayout.EnsureNoLinks(dstManifest);
+                File.Copy(srcBlob, dstBundle, true);
+                File.Copy(srcManifest, dstManifest, true);
+                seeded++;
+            }
+
+            string rootManifestSrc = Path.Combine(manifestDir, "Bundles.manifest");
+            string rootManifestDst = Path.Combine(workBundlesDir, "Bundles.manifest");
+            if (seeded > 0 && !File.Exists(rootManifestDst) && File.Exists(rootManifestSrc))
+            {
+                ABOutputLayout.EnsureNoLinks(rootManifestSrc);
+                ABOutputLayout.EnsureNoLinks(rootManifestDst);
+                File.Copy(rootManifestSrc, rootManifestDst, true);
+            }
+            return seeded;
+        }
+
+        static bool TryLoadExistingOutputManifestList(ABOutputLayout layout, string targetVer, out ResListFile list, out string blobDir)
+        {
+            list = null;
+            blobDir = null;
+            if (!string.IsNullOrEmpty(layout.sharedAbCdn) && Directory.Exists(layout.sharedAbCdn))
+            {
+                string verFile = Path.Combine(layout.root, "version.txt");
+                if (!File.Exists(verFile) && !string.IsNullOrEmpty(targetVer))
+                    verFile = Path.Combine(layout.root, targetVer, "version.txt");
+                if (!File.Exists(verFile)) return false;
+                if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(verFile, out string parsedVer, out string listMd5, out _) || string.IsNullOrEmpty(listMd5))
+                    return false;
+                string listPath = Path.Combine(layout.sharedAbCdn, listMd5 + ".txt");
+                if (!File.Exists(listPath) && !string.IsNullOrEmpty(parsedVer))
+                    listPath = Path.Combine(layout.root, parsedVer, listMd5 + ".txt");
+                if (!File.Exists(listPath)) return false;
+                var loaded = new ResListFile();
+                if (!loaded.LoadFromFile(listPath)) return false;
+                list = loaded;
+                blobDir = layout.sharedAbCdn;
+                return true;
+            }
+
+            if (string.IsNullOrEmpty(targetVer)) return false;
+            string verDir = Path.Combine(layout.root, targetVer);
+            string stdVerFile = Path.Combine(verDir, "version.txt");
+            if (!File.Exists(stdVerFile)) return false;
+            if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(stdVerFile, out _, out string stdListMd5, out _) || string.IsNullOrEmpty(stdListMd5))
+                return false;
+            string stdListPath = Path.Combine(verDir, stdListMd5 + ".txt");
+            if (!File.Exists(stdListPath)) return false;
+            var stdLoaded = new ResListFile();
+            if (!stdLoaded.LoadFromFile(stdListPath)) return false;
+            list = stdLoaded;
+            blobDir = verDir;
+            return true;
         }
 
         static string Cell(string text) { return (text ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' '); }

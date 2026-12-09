@@ -233,9 +233,9 @@ namespace ResourceBuildGraph
             "• Uncompressed：不压缩，包体最大，仅特殊调试场景使用。";
 
         internal const string IncrementalBundles =
-            "复用 Library/ABBuild 下的 Unity 增量 AB 缓存与历史 Manifest：\n\n" +
-            "• 开启（推荐）：仅重新打包内容或依赖发生变化的 AB，大幅缩短日常迭代构建耗时；若上次构建异常中断，工具会自动检测并安全退回全量重编。\n" +
-            "• 关闭：每次在全新临时目录从零全量构建全部 AB。";
+            "复用 Library/ABBuild 下的 Unity 增量 AB 缓存与 outPath/.manifest_<版本> 历史 Manifest：\n\n" +
+            "• 开启（推荐）：仅重新打包内容或依赖发生变化的 AB，大幅缩短日常迭代构建耗时；当 outPath 已存在同版本产物时，会弹窗提醒并支持直接在该版本上继续做增量 AB 打包（同时自动更新 .manifest_<版本>）；即使清理过 Library，也会自动从 outPath/.manifest_<版本> 与已有 AB 目录回填增量基线。\n" +
+            "• 关闭：每次在全新临时目录从零全量构建全部 AB（若目标版本目录已存在则会拦截防误覆盖）。";
 
         internal const string FileIoConcurrency =
             "文件复制与 MD5 哈希计算阶段的最大并行线程数（1 ~ 8）：\n\n" +
@@ -256,7 +256,7 @@ namespace ResourceBuildGraph
         internal const string ReleaseVersion =
             "本次发布输出的资源版本号（例如 1.000、1.100、2026.12.09）：\n\n" +
             "• 仅允许字母、数字、点号、下划线与短横线，且不能以点号结尾，也不能使用 ab、StreamingAssets、Proj 等保留目录名。\n" +
-            "• 若目标版本目录已存在，为防止误覆盖线上历史版本包，工具会提示修改版本号或在发布面板执行归档重发。";
+            "• 若目标版本已存在：开启【复用 AB 增量缓存】时会弹窗提醒并允许直接在该版本上增量更新 AB 与 .manifest_<版本号>；未开启增量缓存或生成独立 Proj 工程时，则需修改版本号或在发布面板执行归档重发。";
 
         internal const string LoginCollection =
             "PlayMode 登录界面必需 AB 自动收集与防误删锁定机制：\n\n" +

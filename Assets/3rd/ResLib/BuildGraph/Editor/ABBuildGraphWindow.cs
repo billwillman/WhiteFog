@@ -141,13 +141,45 @@ namespace ResourceBuildGraph
                 if (GUI.Button(new Rect(x + 49, y, 92, 20), "预览 / 校验", EditorStyles.toolbarButton)) { Preview(false); GUIUtility.ExitGUI(); }
                 if (GUI.Button(new Rect(x + 145, y, 76, 20), "构建 AB", EditorStyles.toolbarButton))
                 {
-                    if (graph.target == BuildTarget.WebGL || EditorUtility.DisplayDialog("构建 AB", "目标平台：" + graph.target + "\n输出目录：" + graph.outputRoot + "\n已有同版本产物会保留。", "构建", "取消"))
+                    if (ConfirmBuild(graph))
                         Preview(true);
                     GUIUtility.ExitGUI();
                 }
                 if (GUI.Button(new Rect(x + 225, y, 88, 20), "导入目录规则", EditorStyles.toolbarButton)) { OpenDirectoryImport(); GUIUtility.ExitGUI(); }
             }
             if (plan != null && !string.IsNullOrEmpty(plan.outputRoot) && GUI.Button(new Rect(Mathf.Max(x + 317, position.width - 116), y, 110, 20), "打开输出目录", EditorStyles.toolbarButton)) EditorUtility.RevealInFinder(plan.outputRoot);
+        }
+
+        internal static bool ConfirmBuild(ABBuildGraph graph)
+        {
+            if (graph == null || Application.isBatchMode) return true;
+            ABOutputLayout layout = null;
+            try { layout = ABOutputLayout.Resolve(graph); } catch { }
+            if (layout != null && layout.HasExistingVersion())
+            {
+                if (graph.incrementalBundles)
+                {
+                    return EditorUtility.DisplayDialog(
+                        "检测到已有此版本 · 增量构建 AB",
+                        "输出目录中已存在版本 " + layout.version + "（含 .manifest_" + layout.version + "）：\n" + layout.root +
+                        "\n\n当前已开启【复用 AB 增量缓存】，继续构建将基于已有缓存与 .manifest 执行增量打包并更新该版本产物。是否继续？",
+                        "继续增量构建",
+                        "取消");
+                }
+                EditorUtility.DisplayDialog(
+                    "该版本输出已存在",
+                    "输出目录中已存在版本 " + layout.version + "：\n" + layout.root +
+                    "\n\n当前未勾选【复用 AB 增量缓存】。请先勾选【复用 AB 增量缓存】执行增量构建，或修改版本号 / 在发布面板归档旧输出。",
+                    "确定");
+                return false;
+            }
+            if (graph.target == BuildTarget.WebGL || ABBuildGraph.IsWeixinMiniGameTarget(graph.target))
+                return true;
+            return EditorUtility.DisplayDialog(
+                "构建 AB",
+                "目标平台：" + graph.target + "\n输出目录：" + graph.outputRoot + "\n资源版本：" + (layout != null ? layout.version : graph.releaseVersion),
+                "构建",
+                "取消");
         }
 
         void OpenDirectoryImport()

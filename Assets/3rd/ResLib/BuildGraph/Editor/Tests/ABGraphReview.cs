@@ -341,8 +341,12 @@ namespace ResourceBuildGraph.Tests
                 Check(plan.bundles.All(b0 => File.Exists(Path.Combine(plan.manifestDirectory, b0.name + ".manifest"))) && File.Exists(Path.Combine(plan.manifestDirectory, "Bundles.manifest")), "legacy logical bundle manifests and stripping root manifest retained");
                 string publishedVersion = File.ReadAllText(Path.Combine(plan.outputRoot, "version.txt"));
                 Check(publishedVersion == File.ReadAllText(Path.Combine(plan.cdnDirectory, "version.txt")), "root version pointer matches fully published version directory");
+                graph.incrementalBundles = false;
                 refused = false; try { ABGraphBuilder.Build(graph); } catch (InvalidOperationException) { refused = true; }
-                Check(refused && File.ReadAllText(Path.Combine(plan.outputRoot, "version.txt")) == publishedVersion, "same-version rebuild refused without modifying output");
+                Check(refused && File.ReadAllText(Path.Combine(plan.outputRoot, "version.txt")) == publishedVersion, "non-incremental same-version rebuild refused without modifying output");
+                graph.incrementalBundles = true;
+                plan = ABGraphBuilder.Build(graph);
+                Check(File.ReadAllText(Path.Combine(plan.outputRoot, "version.txt")) == publishedVersion, "incremental same-version rebuild succeeds and updates manifest cleanly");
                 Check(tags.All(t => AssetImporter.GetAtPath(t.Key).assetBundleName == t.Value), "Importer bundle tags unchanged");
                 Check(Directory.GetDirectories("Assets", "ABGraphBuildTemp_*").Length == 0, "temporary index assets cleaned up");
                 Check(File.Exists(Path.Combine(plan.builtDirectory, "AssetBundles.xml")), "legacy index AB emitted");

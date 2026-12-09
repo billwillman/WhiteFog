@@ -863,6 +863,11 @@ namespace ResourceBuildGraph
                 RunOneClickConfig();
                 if (targetGraph == null)
                     throw new InvalidOperationException("未绑定有效的三段式 AB 节点配置。");
+                if (!ABBuildGraphWindow.ConfirmBuild(targetGraph))
+                {
+                    workflowStatus = "已取消同版本构建。";
+                    return;
+                }
                 var built = ABGraphBuilder.Build(targetGraph, true);
                 // 二次同步首包输出 MD5 到微信 preloadFiles，再调用 WXConvertCore.DoExport() 让导出的 game.js 直接带上最新首包预载列表！
                 RunOneClickConfig();

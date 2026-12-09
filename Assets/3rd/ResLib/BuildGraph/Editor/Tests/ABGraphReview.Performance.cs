@@ -106,6 +106,13 @@ namespace ResourceBuildGraph.Tests
                 Check(first.bundles.All(b => File.Exists(Path.Combine(cache, b.name)) && File.Exists(Path.Combine(cache, b.name + ".manifest"))), "AB binaries and manifests stay in stable cache after delivery");
                 Check(!File.Exists(Path.Combine(cacheRoot, "pending.txt")), "successful cache is marked complete");
                 var before = first.bundles.ToDictionary(b => b.name, b => File.GetLastWriteTimeUtc(Path.Combine(cache, b.name)));
+                var sameVerWarm = ABGraphBuilder.Build(graph);
+                Check(sameVerWarm.bundles.All(b => File.GetLastWriteTimeUtc(Path.Combine(cache, b.name)) == before[b.name]), "same-version incremental build succeeds when outPath already has version and reuses unchanged AB bytes");
+                Directory.Delete(cacheRoot, true);
+                var seededSameVer = ABGraphBuilder.Build(graph);
+                Check(File.ReadAllText(Path.Combine(seededSameVer.buildDirectory, "IncrementalCache.txt")).Contains("seededFromOutputManifest=" + seededSameVer.bundles.Count), "cold Library incremental cache seeds bundles and .manifest baseline from outPath/.manifest_<version>");
+
+                before = seededSameVer.bundles.ToDictionary(b => b.name, b => File.GetLastWriteTimeUtc(Path.Combine(cache, b.name)));
                 graph.releaseVersion = "v2"; var second = ABGraphBuilder.Build(graph);
                 Check(key == ABIncrementalCache.Key(graph), "release version does not invalidate compatible cache");
                 Check(second.bundles.All(b => File.GetLastWriteTimeUtc(Path.Combine(cache, b.name)) == before[b.name]), "unchanged warm build reuses existing AB bytes without rewriting them");
@@ -121,8 +128,10 @@ namespace ResourceBuildGraph.Tests
                 finally { if (bundle != null) bundle.Unload(true); }
                 Check(File.ReadAllText(root + "/B.txt") == "BBBB", "incremental build leaves original unrelated source intact");
                 graph.nodes[0].sourceGuids.Remove(AssetDatabase.AssetPathToGUID(root + "/B.txt"));
-                graph.releaseVersion = "v4"; var removed = ABGraphBuilder.Build(graph);
-                Check(removed.bundles.Count == 1 && Directory.GetFiles(cache).Length == 4, "removed bundle is neither published nor retained as redundant cache file");
+                var removed = ABGraphBuilder.Build(graph); // Same version v3 incremental removal!
+                Check(removed.bundles.Count == 1 && Directory.GetFiles(cache).Length == 4 &&
+                      Directory.GetFiles(removed.manifestDirectory, "*.manifest").Length == 4,
+                    "same-version incremental build removes deleted bundle from both cache and outPath/.manifest_<version>");
                 using (var held = new ABIncrementalCache(ABOutputLayout.Resolve(graph), graph))
                     RawRejected(() => { using (new ABIncrementalCache(ABOutputLayout.Resolve(graph), graph)) { } }, "cache lease excludes simultaneous writers");
                 graph.releaseVersion = "v5"; var recovered = ABGraphBuilder.Build(graph);
