@@ -37,16 +37,19 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         float edge=sin(uv.x*3.14159)*sin(uv.y*3.14159);
         gl_FragColor=vec4(tint,clamp(edge*(.65+.21*cloud)*glow,0.,.85));return;
       }
-      vec3 haze=mix(vec3(.85,.78,.66),vec3(.62,.69,.66),smoothstep(0.,12.,world.y));
+      vec3 haze=mix(vec3(.88,.84,.74),vec3(.56,.69,.68),smoothstep(-1.,14.,world.y));
       if(kind==4.){gl_FragColor=vec4(haze,1.);return;}
       vec4 c=texture2D(tex,(kind==1.||kind==6.||kind==7.)?uv:repeatUv==1.?p:fract(p));
       if(kind==7.){gl_FragColor=vec4(c.rgb*(1.+glow),c.a*.82);return;}
       if((kind==1.||kind==6.)&&c.a<.35)discard;
-      float light=.51+.41*max(0.,dot(normalize(n),normalize(vec3(-.37,.81,-.45))))
-        +.09*max(0.,dot(normalize(n),vec3(.6,.45,.65)));
-      vec3 lit=tint*mix(vec3(1.),c.rgb,textureStrength)*(light+glow);
-      float fog=mist*smoothstep(11.,36.,world.z);
-      if(kind==6.)fog*=.32;
+      vec3 norm=normalize(n);
+      float sun=max(0.,dot(norm,normalize(vec3(-.42,.84,-.34))));
+      float rim=max(0.,dot(norm,normalize(vec3(.58,.42,.68))));
+      float ao=mix(.84,1.,smoothstep(-.05,1.15,world.y));
+      vec3 lightCol=(vec3(.44,.48,.50)+vec3(.62,.57,.47)*sun+vec3(.13,.16,.17)*rim)*ao;
+      vec3 lit=tint*mix(vec3(1.),c.rgb,textureStrength)*(lightCol+vec3(glow));
+      float fog=mist*smoothstep(13.,42.,world.z);
+      if(kind==6.)fog*=.36;
       gl_FragColor=vec4(mix(lit,haze,fog)*cavernTint,1.);
     }`,['point','normal','color','coords']);
   const loc=Object.fromEntries(['clipFromWorld','origin','turn','yaw','meshScale','shift','kind','glow','mist','textureStrength','repeatUv','tex','cavernTint']
@@ -179,7 +182,9 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
   const residentRing=roaming?ellipse(1,1,[.47,.96,.72],9):null;
   const footstep=roaming?ellipse(.58,1,[1,.75,.28],3):null;
   const cartX=1.70,cartZ=-1.48,cartScale=.74;
+  const horseZ=cartZ+2.38*cartScale;
   const cartShadow=road&&hasWagon?ellipse(1.5,2.3,[.13,.09,.06],2):null;
+  const horseShadow=road&&hasWagon?ellipse(.74,1.36,[.11,.08,.055],2):null;
   const decode=value=>Uint8Array.from(atob(value),char=>char.charCodeAt(0));
   const render=road?buildRoad():cavern?buildCavern():roaming?buildRoamScene(region.id):buildTower();
   function uploadRoadMesh(name,asset,kind=0,art=window.escortRoadArt){
@@ -346,11 +351,128 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     const terrain=texture('shulin_terrain.jpg');
     const land={shulin_flat:upload('shulin_flat',terrain),shulin_hill:upload('shulin_hill',terrain)};
     const meadow=new Mesh();
-    meadow.ground(-95,-24,95,72,-.08,[.68,.76,.58],14);
+    meadow.ground(-95,-24,95,72,-.08,[.54,.64,.46],14);
     const meadowSurface=meadow.upload(terrain);
     const lane=new Mesh();
-    lane.ground(-3.25,0,3.25,stride,0,[.96,.91,.81],2.625);
+    lane.ground(-3.25,0,3.25,stride,0,[.98,.93,.84],2.625);
     const surface=lane.upload(texture('road_001.jpg'));
+
+    // Raised carved stone curbs + mossy earth shoulders along both sides of the road
+    const edging=new Mesh();
+    const curbCol=[.62,.60,.54],curbDark=[.45,.44,.39],shoulderCol=[.46,.48,.34];
+    for(const side of [-1,1]){
+      const cx=side*3.38;
+      // Soft mossy dirt shoulder tapering outside the curb
+      edging.quad([side*3.22,-.01,0],[side*3.22,-.01,stride],[side*4.85,-.065,stride],[side*4.85,-.065,0],shoulderCol);
+      // Segmented carved stone curb blocks
+      const segs=12,segLen=stride/segs;
+      for(let s=0;s<segs;s++){
+        const z0=s*segLen,zc=z0+segLen*.5;
+        const shade=s%2?curbCol:curbDark;
+        edging.box([cx,.075,zc],[.34,.16,segLen-.07],shade);
+      }
+    }
+    const roadEdging=edging.upload(plain);
+
+    // Carved wooden lantern post + warm glowing amber paper lantern + ground light pool
+    const postMesh=new Mesh();
+    postMesh.box([0,.16,0],[.34,.32,.34],[.54,.53,.48]); // stone plinth
+    postMesh.tube([0,.30,0],[0,2.55,0],.085,.068,colors.timber,7); // main post
+    postMesh.box([0,2.58,0],[.26,.12,.26],[.30,.20,.14]); // post cap
+    postMesh.tube([0,2.32,0],[.58,2.40,0],.052,.042,colors.timber,6); // overhang arm
+    postMesh.tube([0,1.96,0],[.34,2.35,0],.036,.032,colors.timber,5); // diagonal brace
+    postMesh.tube([.52,2.38,0],[.52,2.14,0],.018,.018,colors.bronze,5); // lantern hanger
+    postMesh.box([.52,2.10,0],[.28,.07,.28],[.28,.17,.12]); // lantern roof
+    postMesh.box([.52,1.66,0],[.22,.06,.22],[.28,.17,.12]); // lantern base
+    const lanternPost=postMesh.upload(plain);
+
+    const lampMesh=new Mesh();
+    lampMesh.oval([.52,1.88,0],[.15,.22,.15],[1.0,.78,.36],8,5);
+    const lanternLamp=lampMesh.upload(plain);
+    const lanternGlow=ellipse(1.25,1.25,[1.0,.78,.36],3);
+
+    // Roadside wooden guardrail & stone milepost + foliage tuft
+    const fenceMesh=new Mesh();
+    fenceMesh.tube([0,0,-1.6],[0,.78,-1.6],.065,.055,colors.timber,6);
+    fenceMesh.tube([0,0,1.6],[0,.78,1.6],.065,.055,colors.timber,6);
+    fenceMesh.tube([0,.62,-1.75],[0,.62,1.75],.045,.045,colors.rosewood,6);
+    fenceMesh.tube([0,.34,-1.75],[0,.34,1.75],.038,.038,colors.timber,6);
+    const guardrail=fenceMesh.upload(plain);
+
+    const bushMesh=new Mesh();
+    const leafA=[.30,.46,.24],leafB=[.40,.54,.28],blossom=[.92,.72,.38];
+    bushMesh.oval([0,.22,0],[.48,.28,.44],leafA,7,4);
+    bushMesh.oval([.28,.18,.18],[.32,.22,.30],leafB,6,4);
+    bushMesh.oval([-.24,.16,-.14],[.30,.20,.28],leafB,6,4);
+    bushMesh.oval([.10,.42,.08],[.10,.08,.10],blossom,5,3);
+    bushMesh.oval([-.18,.34,.14],[.09,.07,.09],[.90,.46,.34],5,3);
+    const roadBush=bushMesh.upload(plain);
+    const propShadow=ellipse(1.05,1.05,[.10,.08,.06],2);
+
+    // Floating sunlit dust motes / falling petals
+    const moteMesh=new Mesh();
+    moteMesh.oval([0,0,0],[.055,.035,.055],[1.0,.90,.62],5,3);
+    const sunMote=moteMesh.upload(plain);
+
+    // Articulated 3D Escort Warhorse (枣红骏马) + twin shafts & harness
+    const coat=[.54,.26,.14],coatLight=[.66,.36,.20],coatDark=[.38,.17,.09],
+      maneCol=[.16,.10,.08],hoofCol=[.14,.11,.10],saddleRed=[.72,.17,.14],
+      saddleGold=[.94,.72,.28],leather=[.28,.17,.10],whiteBlaze=[.92,.88,.80];
+    const horseBodyMesh=new Mesh();
+    // Torso: chest, barrel, hindquarters
+    horseBodyMesh.oval([0,1.04,.44],[.34,.34,.36],coat,10,6);
+    horseBodyMesh.oval([0,1.02,.02],[.31,.32,.52],coatLight,10,6);
+    horseBodyMesh.oval([0,1.05,-.44],[.33,.33,.36],coat,10,6);
+    // Neck & head facing +Z
+    horseBodyMesh.tube([0,1.16,.52],[0,1.62,.86],.23,.14,coat,9);
+    horseBodyMesh.oval([0,1.64,.96],[.13,.15,.22],coat,8,5);
+    horseBodyMesh.tube([0,1.61,1.04],[0,1.49,1.30],.12,.085,coatLight,8); // snout
+    horseBodyMesh.oval([0,1.48,1.31],[.08,.075,.07],coatDark,7,4); // muzzle
+    horseBodyMesh.box([0,1.61,1.15],[.045,.045,.20],whiteBlaze); // forehead blaze
+    // Ears
+    horseBodyMesh.tube([-.08,1.74,.92],[-.11,1.91,.96],.036,.010,coatDark,5);
+    horseBodyMesh.tube([.08,1.74,.92],[.11,1.91,.96],.036,.010,coatDark,5);
+    // Flowing dark mane along neck crest
+    for(let k=0;k<5;k++){
+      const f=k/4;
+      horseBodyMesh.oval([0,1.30+f*.42,.46+f*.42],[.055,.11,.11],maneCol,6,4);
+    }
+    // Crimson & gold Xianxia saddle blanket + gilded collar + bridle
+    horseBodyMesh.box([0,1.26,.02],[.68,.18,.62],saddleRed);
+    horseBodyMesh.box([0,1.20,.02],[.70,.055,.66],saddleGold);
+    horseBodyMesh.box([0,1.36,.02],[.46,.07,.44],leather);
+    // Harness chest collar (挽具胸带) + brass rings
+    horseBodyMesh.tube([-.32,1.04,.58],[0,.92,.78],.055,.055,leather,6);
+    horseBodyMesh.tube([.32,1.04,.58],[0,.92,.78],.055,.055,leather,6);
+    horseBodyMesh.oval([0,.92,.79],[.07,.07,.05],saddleGold,6,4);
+    horseBodyMesh.tube([-.12,1.56,1.14],[.12,1.56,1.14],.024,.024,saddleGold,5); // bridle
+    // Twin wooden shafts (双辕木) reaching back to the wagon + reins
+    for(const side of [-1,1]){
+      horseBodyMesh.tube([side*.38,.96,.56],[side*.56,.78,-1.55],.042,.050,colors.timber,6);
+      horseBodyMesh.tube([side*.38,.96,.56],[side*.34,1.24,.12],.026,.026,leather,5); // collar strap
+      horseBodyMesh.tube([side*.11,1.54,1.14],[side*.30,1.26,-.95],.014,.014,leather,4); // rein
+    }
+    horseBodyMesh.tube([-.52,.78,-1.28],[.52,.78,-1.28],.040,.040,colors.rosewood,6); // hitch crossbar
+    const horseBody=horseBodyMesh.upload(plain);
+
+    // Articulated horse leg (pivoted at hip/shoulder [0,0,0] extending down to y=-0.92)
+    function buildHorseLeg(isBack){
+      const leg=new Mesh();
+      const topR=isBack?.125:.105,kneeZ=isBack?-.05:.03;
+      leg.tube([0,0,0],[0,-.44,kneeZ],topR,.068,coat,7);
+      leg.tube([0,-.44,kneeZ],[0,-.82,0],.062,.048,coatDark,7);
+      leg.tube([0,-.74,0],[0,-.84,0],.052,.052,whiteBlaze,6); // white fetlock sock
+      leg.tube([0,-.83,0],[0,-.92,.02],.055,.062,hoofCol,6); // hoof
+      return leg.upload(plain);
+    }
+    const legFront=buildHorseLeg(false),legBack=buildHorseLeg(true);
+
+    // Articulated swishing horse tail (pivoted at rump [0,0,0])
+    const tailMesh=new Mesh();
+    tailMesh.tube([0,0,0],[0,-.28,-.22],.065,.09,maneCol,6);
+    tailMesh.tube([0,-.28,-.22],[0,-.66,-.34],.085,.035,maneCol,6);
+    const horseTail=tailMesh.upload(plain);
+
     const boulder=upload('stone_003',texture('stone_003.jpg'));
     const trunk=upload('tree_001',texture('tree_001.png'),1);
     const mountain=upload('beijing_001',texture('beijing_001.png'),6);
@@ -373,34 +495,75 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     return (time,scroll)=>{
       draw(sky);
       if(mountain.asset.ready){
-        draw(mountain,[-22,3,34],0,0,.25,6);
-        draw(mountain,[10,3.4,35],0,0,.16,5.8);
+        draw(mountain,[-22,3,34],0,0,.22,6);
+        draw(mountain,[10,3.4,35],0,0,.15,5.8);
+        draw(mountain,[-6,4.2,40],0,0,.12,6.4);
       }
       draw(meadowSurface);
+      const lampPools=[];
       for(const block of blocks){
         const z=((block.offset-scroll+stride+14)%cycle+cycle)%cycle-stride-14;
         if(z>45)continue;
         draw(land[block.mesh],[-40.5,-15.03,z]);
         draw(surface,[0,0,z]);
-        for(const side of [-1,1])for(let i=0;i<7;i++){
-          const depth=z+1.4+i*4.35+(side>0?1.55:0);
-          const treeEdge=hasWagon?(side>0?8.7:5.7):(side>0?6.0:5.7);
-          const boulderEdge=hasWagon?(side>0?8.2:5.9):(side>0?6.0:5.9);
-          const x=side*(treeEdge+((i+block.offset/stride)%3)*1.35);
-          if(i%2===0)draw(boulder,[side*(boulderEdge+i*.66),.1,depth+1.3],0,0,0,.22);
-          if(trunk.asset.ready)draw(trunk,[x,-.05,depth],0,0,0,.37+i%3*.045);
-          if(leaves.asset.ready)draw(leaves,[x,2.15,depth],0,0,.12,.83+i%3*.13);
+        draw(roadEdging,[0,0,z]);
+        for(const side of [-1,1]){
+          // Roadside lanterns (2 per block per side)
+          for(let l=0;l<2;l++){
+            const lz=z+4.2+l*15.75+(side>0?7.8:0);
+            if(lz<-10||lz>42)continue;
+            const lx=side*3.86,yaw=side>0?Math.PI:0;
+            draw(lanternPost,[lx,0,lz],0,0,0,1,yaw);
+            const flicker=.88+.16*Math.sin(time*3.2+lz*.7);
+            draw(lanternLamp,[lx,0,lz],0,0,flicker,1,yaw);
+            lampPools.push([lx-side*.52,lz,flicker]);
+          }
+          // Wooden guardrails & bushes along shoulders
+          for(let f=0;f<3;f++){
+            const fz=z+1.8+f*10.5+(side>0?4.5:0);
+            if(fz<-10||fz>42)continue;
+            draw(guardrail,[side*3.72,0,fz],0,0,0,1);
+            draw(roadBush,[side*(4.25+(f%2)*.45),-.02,fz+2.1],0,0,0,.85+(f%2)*.22,f*1.1);
+          }
+          for(let i=0;i<7;i++){
+            const depth=z+1.4+i*4.35+(side>0?1.55:0);
+            const treeEdge=hasWagon?(side>0?8.7:5.7):(side>0?6.0:5.7);
+            const boulderEdge=hasWagon?(side>0?8.2:5.9):(side>0?6.0:5.9);
+            const x=side*(treeEdge+((i+block.offset/stride)%3)*1.35);
+            if(i%2===0)draw(boulder,[side*(boulderEdge+i*.66),.1,depth+1.3],0,0,0,.22);
+            if(trunk.asset.ready)draw(trunk,[x,-.05,depth],0,0,0,.37+i%3*.045);
+            if(leaves.asset.ready)draw(leaves,[x,2.15,depth],0,0,.12,.83+i%3*.13);
+          }
         }
       }
+      // Warm lantern pools & sunlit floating motes
+      translucent(()=>{
+        for(const [px,pz,fl] of lampPools)draw(lanternGlow,[px,.018,pz],0,0,fl*.35,1.05);
+        for(let m=0;m<10;m++){
+          const mz=((m*4.7-scroll*.55+time*1.4)%34+34)%34-4;
+          const mx=Math.sin(time*.9+m*2.1)*3.6;
+          const my=.9+((m*1.3+Math.sin(time*1.3+m)*.45)%2.4);
+          draw(sunMote,[mx,my,mz],time*1.2+m,0,.65,.85,time+m);
+        }
+      });
       if(!hasWagon)return;
       const phase=scroll/(wheelRadii[0]*cartScale),bounce=.028*Math.sin(phase*2)**2;
       gl.enable(gl.CULL_FACE);
-      draw(wagon,[cartX,bounce,cartZ],0,0,.43,cartScale);
+      draw(wagon,[cartX,bounce,cartZ],0,0,.32,cartScale);
       for(const [i,[x,,z]] of art.wheelCenters.entries()){
         const radius=wheelRadii[i]*cartScale;
-        draw(wheels[i],[cartX+x*cartScale,radius,cartZ+z*cartScale],scroll/radius,0,.43,cartScale);
+        draw(wheels[i],[cartX+x*cartScale,radius,cartZ+z*cartScale],scroll/radius,0,.32,cartScale);
       }
       gl.disable(gl.CULL_FACE);
+      // Articulated Escort Horse pulling the wagon in front!
+      const trot=scroll*2.35,horseBob=.048*Math.abs(Math.sin(trot)),headPitch=.045*Math.sin(trot*2);
+      const strideA=.38*Math.sin(trot),strideB=-strideA;
+      draw(horseBody,[cartX,horseBob,horseZ],headPitch,0,.06,1);
+      draw(legFront,[cartX-.22,.92+horseBob,horseZ+.44],strideA,0,.06,1);
+      draw(legFront,[cartX+.22,.92+horseBob,horseZ+.44],strideB,0,.06,1);
+      draw(legBack,[cartX-.22,.94+horseBob,horseZ-.44],strideB,0,.06,1);
+      draw(legBack,[cartX+.22,.94+horseBob,horseZ-.44],strideA,0,.06,1);
+      draw(horseTail,[cartX,1.12+horseBob,horseZ-.74],.12+.14*Math.sin(trot*1.5),0,.06,1,.18*Math.sin(time*4.2));
     };
   }
   function buildRoamScene(regionId){
@@ -628,6 +791,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         draw(shadow,[actor.position[0],y,actor.position[2]],0,0,0,Math.max(.48,1-lift*.15));
       }
       if(cartShadow)draw(cartShadow,[cartX,0,cartZ+.42]);
+      if(horseShadow)draw(horseShadow,[cartX,0,horseZ+.06]);
       if(roaming)for(const marker of realm.markers){
         const [x,y,z]=marker.position;
         const mesh=marker.footstep?footstep:marker.celadon?residentRing:roamRing;
