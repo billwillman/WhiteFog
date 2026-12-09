@@ -64,11 +64,22 @@ public static class LocalBattleActorExport
             int added = 0;
             foreach (var spec in specList?.items ?? Array.Empty<ActorBakeSpec>())
             {
-                if (string.IsNullOrWhiteSpace(spec.binding) || existing.Contains(spec.binding)) continue;
-                var model = AssetDatabase.LoadAssetAtPath<GameObject>(spec.modelPath);
-                if (!model) throw new InvalidDataException("Cannot load model at " + spec.modelPath);
+                if (string.IsNullOrWhiteSpace(spec.binding)) continue;
                 var clips = (spec.animationPaths ?? Array.Empty<string>())
                     .Select(p => AssetDatabase.LoadAssetAtPath<AnimationClip>(p)).Where(c => c).ToArray();
+                var match = list.FirstOrDefault(x => x != null && x.binding == spec.binding);
+                if (match != null)
+                {
+                    var merged = (match.animations ?? Array.Empty<AnimationClip>()).Concat(clips).Where(c => c).Distinct().ToArray();
+                    if (merged.Length != (match.animations?.Length ?? 0))
+                    {
+                        match.animations = merged;
+                        added++;
+                    }
+                    continue;
+                }
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(spec.modelPath);
+                if (!model) throw new InvalidDataException("Cannot load model at " + spec.modelPath);
                 list.Add(new GameSkillPaths.ActorBake
                 {
                     model = model,

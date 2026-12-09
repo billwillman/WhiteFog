@@ -297,6 +297,7 @@ MonoBehaviour:
     - {fileID: 7400000, guid: 5985918eee40fd243907ec814f83e0b3, type: 2}
     - {fileID: 7400000, guid: 063099ebb62e4184f832ddd0d6cb41e4, type: 2}
     - {fileID: 7400000, guid: eae8b1f8c98ecad4ab021e6b01c5f560, type: 2}
+    - {fileID: 7400000, guid: 1d2fba19449a8bd4aabb39d3e2a22312, type: 2}
     opponent: 1
     file: enemy-WildBoar.js
     binding: battleWildBoar

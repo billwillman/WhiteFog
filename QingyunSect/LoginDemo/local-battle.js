@@ -277,7 +277,7 @@ try {
   }
   const rigFiles=new Map(window.localBattleActors.opponents.map(entry=>[entry.model,entry]));
   const rigs=new Map([['player',await loadActor('localSwordsman')]]);
-  for(const model of new Set([...packages.map(p=>p.enemyModel),...guardians.map(spot=>spot.enemyModel),...(party?.waves??[]).flatMap(w=>(w.members??[w]).map(member=>member.model))].filter(Boolean))){
+  for(const model of new Set([...packages.map(p=>p.enemyModel),...guardians.map(spot=>spot.enemyModel),...(hasWagon?['野猪']:[]),...(party?.waves??[]).flatMap(w=>(w.members??[w]).map(member=>member.model))].filter(Boolean))){
     const entry=rigFiles.get(model);if(!entry)throw Error('未配置角色模型 '+model);
     rigs.set(model,await loadActor(entry.binding));
   }
@@ -1024,6 +1024,15 @@ try {
       }
     }
     attachments=attachments.filter(a=>a.end>time);drawRig(hero);
+    if(hasWagon){
+      const boarRig=rigs.get('野猪');
+      if(boarRig){
+        const runClip=boarRig.clips.get('jy_yezhuwang001@move01')||boarRig.clips.get(boarRig.idle);
+        const boarActor={id:'wagonBoar',position:[1.70,0,.52],forward:[0,0,1],size:1.05,rig:boarRig};
+        const boarAge=(scrollZ*.52+time*.18)%runClip.duration;
+        drawRig(boarActor,boarRig,samplePose(runClip,boarAge),[0,0,1]);
+      }
+    }
     if(ally&&ally.stats.chp>0)drawRig(ally);
     for(const resident of residents)if(resident.rig)drawRig(resident);
     for(const guardian of peacefulGuardians)drawRig(guardian);
