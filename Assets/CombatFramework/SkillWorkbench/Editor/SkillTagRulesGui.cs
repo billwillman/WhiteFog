@@ -340,9 +340,12 @@ namespace SoftKitty
                     var info = library.Find(currentGuid);
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        string nextGuid = GameplayTagEditor.Field(EditorGUILayout.GetControlRect(), currentGuid);
-                        if (nextGuid != currentGuid && !string.IsNullOrEmpty(nextGuid) && !list.Contains(nextGuid))
-                            change(() => list[index] = nextGuid);
+                        GameplayTagEditor.FieldAsync(EditorGUILayout.GetControlRect(), currentGuid, null, nextGuid =>
+                        {
+                            if (!string.IsNullOrEmpty(nextGuid) && nextGuid != currentGuid && !list.Contains(nextGuid) &&
+                                index >= 0 && index < list.Count)
+                                change(() => list[index] = nextGuid);
+                        });
                         if (GUILayout.Button("移除", GUILayout.Width(46)))
                         {
                             change(() => list.RemoveAt(index));
@@ -356,9 +359,11 @@ namespace SoftKitty
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     Rect addRect = EditorGUILayout.GetControlRect(GUILayout.Width(132));
-                    string added = GameplayTagEditor.Field(addRect, null, "+ 添加标签…");
-                    if (!string.IsNullOrEmpty(added) && !list.Contains(added))
-                        change(() => list.Add(added));
+                    GameplayTagEditor.FieldAsync(addRect, null, "+ 添加标签…", added =>
+                    {
+                        if (!string.IsNullOrEmpty(added) && !list.Contains(added))
+                            change(() => list.Add(added));
+                    });
                     GUILayout.FlexibleSpace();
                     if (list.Count > 1 && GUILayout.Button("清空本栏", EditorStyles.miniButton, GUILayout.Width(64)))
                         change(() => list.Clear());

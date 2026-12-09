@@ -40,17 +40,70 @@ namespace SoftKitty
                 : string.IsNullOrEmpty(item.Description) ? item.Name : item.Name + " · " + item.Description;
         }
 
+        private const string PickedCommandName = "SoftKitty_UnitTagPicked";
+        private static readonly int PickerControlHint = "SoftKitty_UnitTagField".GetHashCode();
+        private static int pendingControlId;
+        private static string pendingPickedGuid;
+        private static bool hasPendingPick;
+
+        internal static void FieldAsync(Rect rect, string id, string unregistered, System.Action<string> onPicked)
+        {
+            if (!EditorGUI.DropdownButton(rect, new GUIContent(unregistered ?? Label(id), "从当前游戏的共享标签库选择，可在选择器中新建标签。"), FocusType.Keyboard))
+                return;
+            var hostWindow = EditorWindow.focusedWindow ?? EditorWindow.mouseOverWindow;
+            string currentId = id;
+            EditorApplication.delayCall += () =>
+            {
+                string next = ShowModalPicker(currentId);
+                if (next != currentId)
+                {
+                    onPicked?.Invoke(next);
+                }
+                if (hostWindow) hostWindow.Repaint();
+            };
+        }
+
         internal static string Field(Rect rect, string id, string unregistered = null)
         {
-            if (!EditorGUI.DropdownButton(rect, new GUIContent(unregistered ?? Label(id), "从当前游戏的共享标签库选择，可在选择器中新建标签。"), FocusType.Keyboard)) return id;
+            int controlId = GUIUtility.GetControlID(PickerControlHint, FocusType.Keyboard, rect);
+            var evt = Event.current;
+            if (hasPendingPick && pendingControlId == controlId && evt.type == EventType.ExecuteCommand && evt.commandName == PickedCommandName)
+            {
+                hasPendingPick = false;
+                pendingControlId = 0;
+                string picked = pendingPickedGuid;
+                pendingPickedGuid = null;
+                evt.Use();
+                if (picked != id) GUI.changed = true;
+                return picked;
+            }
+            if (!EditorGUI.DropdownButton(rect, new GUIContent(unregistered ?? Label(id), "从当前游戏的共享标签库选择，可在选择器中新建标签。"), FocusType.Keyboard))
+                return id;
+            var hostWindow = EditorWindow.focusedWindow ?? EditorWindow.mouseOverWindow;
+            string currentId = id;
+            EditorApplication.delayCall += () =>
+            {
+                string next = ShowModalPicker(currentId);
+                if (next != currentId && hostWindow)
+                {
+                    pendingControlId = controlId;
+                    pendingPickedGuid = next;
+                    hasPendingPick = true;
+                    hostWindow.SendEvent(EditorGUIUtility.CommandEvent(PickedCommandName));
+                }
+                if (hostWindow) hostWindow.Repaint();
+            };
+            return id;
+        }
+
+        private static string ShowModalPicker(string initialId)
+        {
             var picker = ScriptableObject.CreateInstance<UnitTagPicker>();
             picker.titleContent = new GUIContent("选择 Unit Tag");
             picker.minSize = new Vector2(350, 320);
-            picker.result = id;
+            picker.result = initialId;
             picker.ShowModalUtility();
-            string next = picker.result;
-            if (next != id) GUI.changed = true;
-            return next;
+            return picker.result;
         }
 
         internal static string Field(string id)
@@ -108,12 +161,13 @@ namespace SoftKitty
                 return;
             }
             search = EditorGUILayout.TextField("搜索 / 新标签完整路径", search);
+            bool shouldClose = false;
             scroll = EditorGUILayout.BeginScrollView(scroll);
             foreach (var tag in library.Definitions.OrderBy(t => t.Name, StringComparer.Ordinal))
             {
                 string label = GameplayTagEditor.Label(tag.Guid);
                 if (label.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                if (GUILayout.Button(label, EditorStyles.miniButton)) { result = tag.Guid; Close(); break; }
+                if (GUILayout.Button(label, EditorStyles.miniButton)) { result = tag.Guid; shouldClose = true; break; }
             }
             EditorGUILayout.EndScrollView();
             string path = search.Trim();
@@ -121,8 +175,9 @@ namespace SoftKitty
                 if (GUILayout.Button("新建并选中 Tag"))
                 {
                     GameplayTagEditor.Edit(library, "创建 Tag", () => result = library.AddPath(path).Guid);
-                    Close();
+                    shouldClose = true;
                 }
+            if (shouldClose) Close();
         }
     }
 
