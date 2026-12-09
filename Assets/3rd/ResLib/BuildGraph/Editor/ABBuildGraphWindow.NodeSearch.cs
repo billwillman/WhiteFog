@@ -43,8 +43,11 @@ namespace ResourceBuildGraph
                 e.Use(); OpenNodeSearch(anchor); return;
             }
             // Do not steal an 'f' being typed in a title/path/inspector field or a drag.
-            if (!e.shift && !EditorGUIUtility.editingTextField && GUIUtility.hotControl == 0 && !string.IsNullOrEmpty(selectedNode))
-            { if (LocateRecipeNode(graph, selectedNode)) e.Use(); }
+            if (!e.shift && !EditorGUIUtility.editingTextField && GUIUtility.hotControl == 0)
+            {
+                if (!string.IsNullOrEmpty(selectedNode) && LocateRecipeNode(graph, selectedNode)) e.Use();
+                else if (!string.IsNullOrEmpty(selectedComment) && LocateComment(graph, selectedComment)) e.Use();
+            }
         }
         internal bool LocateRecipeNode(ABBuildGraph expected, string id)
         {
@@ -60,7 +63,8 @@ namespace ResourceBuildGraph
             if (size.x <= 0 || size.y <= 0) return false;
             Undo.RecordObject(graph, "定位 AB 节点");
             graph.pan = size * .5f - (node.position + new Vector2(NodeWidth, NodeHeight) * .5f) * graph.zoom;
-            selectedNode = id; connecting = dragging = null; recipeMinimap.Cancel(); inspectorScroll = Vector2.zero;
+            selectedComment = null; selectedNodes.Clear(); selectedNodes.Add(id);
+            selectedNode = id; connecting = dragging = null; ResetCommentAndMarqueeTransient(); recipeMinimap.Cancel(); inspectorScroll = Vector2.zero;
             LocatedRecipeNode = id; recipeHighlightUntil = EditorApplication.timeSinceStartup + 2;
             EditorUtility.SetDirty(graph); Repaint(); return true;
         }

@@ -92,8 +92,12 @@ try {
     $line3 = Invoke-BatchMethod 'ResourceBuildGraph.Tests.ABOutputBranchesReview.Run' 'ABOutputBranchesReview.log' 'ABOutputBranchesReview'
     Write-Output $line3
 
+    $line4 = Invoke-BatchMethod 'ResourceBuildGraph.Tests.ABPreviewReview.Run' 'ABPreviewReview.log' '^ABPreviewReview PASS: \d+$'
+    Write-Output $line4
+
     foreach ($metaRel in @(
         'Assets\3rd\ResLib\AutoUpdate\AutoUpdateMaintenanceStates.cs.meta',
+        'Assets\3rd\ResLib\BuildGraph\Editor\ABBuildGraphWindow.Comments.cs.meta',
         'Assets\3rd\ResLib\BuildGraph\Editor\ABFieldHelpWindow.cs.meta',
         'Assets\3rd\ResLib\BuildGraph\Editor\ABLoginCollectionTracker.cs.meta',
         'Assets\3rd\ResLib\BuildGraph\Editor\ABWeixinMiniGameSetup.cs.meta',

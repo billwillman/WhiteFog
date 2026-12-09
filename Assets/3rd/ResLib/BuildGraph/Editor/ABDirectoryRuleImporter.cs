@@ -15,7 +15,13 @@ namespace ResourceBuildGraph
             public bool available;
             public int directAssetCount;
         }
-        internal sealed class Result { public int count, skipped; public BuildNode first; }
+        internal sealed class Result
+        {
+            public int count, skipped;
+            public BuildNode first;
+            public BuildCommentBox comment;
+            public readonly List<BuildNode> createdNodes = new List<BuildNode>();
+        }
         internal sealed class FilterSettings
         {
             public string extensions = "", includePattern = "*", excludePattern = "";
@@ -110,13 +116,13 @@ namespace ResourceBuildGraph
                 graph.edges.Any(e => e.from == sourceId && e.to == packId) && graph.edges.Any(e => e.from == packId && e.to == output.id);
         }
 
-        internal static Result Apply(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix = "", string targetNodeId = "", FilterSettings filter = null, int assetsPerBundle = 10, string outputNodeId = "")
-        { return ApplyCore(graph, parent, mode, recursive, selected, nameSuffix, targetNodeId, filter, false, false, assetsPerBundle, outputNodeId); }
+        internal static Result Apply(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix = "", string targetNodeId = "", FilterSettings filter = null, int assetsPerBundle = 10, string outputNodeId = "", bool wrapInComment = false)
+        { return ApplyCore(graph, parent, mode, recursive, selected, nameSuffix, targetNodeId, filter, false, false, assetsPerBundle, outputNodeId, wrapInComment); }
 
-        internal static Result ApplyDirectDirectories(ABBuildGraph graph, string parent, bool scanSubdirectories, IEnumerable<string> selected, string nameSuffix = "", FilterSettings filter = null, string outputNodeId = "")
-        { return ApplyCore(graph, parent, PackMode.PerDirectory, false, selected, nameSuffix, "", filter, true, scanSubdirectories, 10, outputNodeId); }
+        internal static Result ApplyDirectDirectories(ABBuildGraph graph, string parent, bool scanSubdirectories, IEnumerable<string> selected, string nameSuffix = "", FilterSettings filter = null, string outputNodeId = "", bool wrapInComment = false)
+        { return ApplyCore(graph, parent, PackMode.PerDirectory, false, selected, nameSuffix, "", filter, true, scanSubdirectories, 10, outputNodeId, wrapInComment); }
 
-        static Result ApplyCore(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix, string targetNodeId, FilterSettings filter, bool directDirectories, bool scanSubdirectories, int assetsPerBundle = 10, string outputNodeId = "")
+        static Result ApplyCore(ABBuildGraph graph, string parent, PackMode mode, bool recursive, IEnumerable<string> selected, string nameSuffix, string targetNodeId, FilterSettings filter, bool directDirectories, bool scanSubdirectories, int assetsPerBundle = 10, string outputNodeId = "", bool wrapInComment = false)
         {
             // Recheck against current graph/folders, not a stale dialog snapshot.
             var rows = PreviewCore(graph, parent, mode, recursive, nameSuffix, targetNodeId, directDirectories, scanSubdirectories, filter);
@@ -156,6 +162,7 @@ namespace ResourceBuildGraph
             {
                 var row = chosen[i]; bool reuse = starter && i == 0;
                 var source = reuse ? starterSource : graph.Add(BuildNodeKind.Source, new Vector2(x, y));
+                result.createdNodes.Add(source);
                 source.title = row.name; source.sourceGuids.Add(row.guid); source.recursive = recursive;
                 var tail = source;
                 if (filter != null)
@@ -166,6 +173,7 @@ namespace ResourceBuildGraph
                         source.position = new Vector2(starterPack.position.x - 660, source.position.y);
                     }
                     tail = graph.Add(BuildNodeKind.Filter, source.position + new Vector2(330, 0));
+                    result.createdNodes.Add(tail);
                     tail.title = row.name + " · 过滤";
                     tail.extensions = filter.extensions ?? "";
                     tail.includePattern = filter.includePattern ?? "";
@@ -183,6 +191,7 @@ namespace ResourceBuildGraph
                     continue;
                 }
                 var pack = reuse ? starterPack : graph.Add(BuildNodeKind.Pack, new Vector2(x + packOffset, y));
+                result.createdNodes.Add(pack);
                 pack.title = row.name + " · 分包"; pack.packMode = mode;
                 pack.assetsPerBundle = assetsPerBundle;
                 // Explicit suffixed names must reach the planner, not only the node title.
@@ -192,6 +201,15 @@ namespace ResourceBuildGraph
                 if (!reuse) { graph.edges.Add(new BuildEdge(pack.id, output.id)); y += 140; }
                 if (result.first == null) result.first = source;
                 result.count++;
+            }
+            if (wrapInComment && result.createdNodes.Count > 0)
+            {
+                string folderLabel = Path.GetFileName((parent ?? "").Replace('\\', '/').TrimEnd('/'));
+                string suffixTrim = (nameSuffix ?? "").Trim();
+                string boxTitle = string.IsNullOrEmpty(suffixTrim)
+                    ? folderLabel + " (" + result.count + " 目录)"
+                    : folderLabel + " · " + suffixTrim.TrimStart('_', '-') + " (" + result.count + " 目录)";
+                result.comment = graph.WrapNodesInComment(result.createdNodes, boxTitle);
             }
             EditorUtility.SetDirty(graph); Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(undoGroup);
             return result;

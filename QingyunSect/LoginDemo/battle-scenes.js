@@ -1,5 +1,6 @@
-function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=true,roadTint=[1,1,1],region=null){
+function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=true,roadTint=[1,1,1],region=null,roadTheme='herb'){
   const road=mode==='escortRoad',cavern=mode==='secretCavern',roaming=mode==='roamWorld',tau=2*Math.PI;
+  const isQiRoad=road&&roadTheme==='qi',isMineRoad=road&&roadTheme==='mine';
   const program=makeProgram(gl,`
     attribute vec3 point, normal, color;
     attribute vec2 coords;
@@ -38,7 +39,7 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         gl_FragColor=vec4(tint,clamp(edge*(.65+.21*cloud)*glow,0.,.85));return;
       }
       vec3 haze=mix(vec3(.88,.84,.74),vec3(.56,.69,.68),smoothstep(-1.,14.,world.y));
-      if(kind==4.){gl_FragColor=vec4(haze,1.);return;}
+      if(kind==4.){gl_FragColor=vec4(haze*cavernTint,1.);return;}
       vec4 c=texture2D(tex,(kind==1.||kind==6.||kind==7.)?uv:repeatUv==1.?p:fract(p));
       if(kind==7.){gl_FragColor=vec4(c.rgb*(1.+glow),c.a*.82);return;}
       if((kind==1.||kind==6.)&&c.a<.35)discard;
@@ -411,6 +412,129 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
     const backdrop=new Mesh();
     backdrop.quad([-95,-28,46],[-95,60,46],[95,60,46],[95,-28,46],white);
     const sky=backdrop.upload(plain,4);
+
+    // Biome-specific assets for 悟道参玄 (qi: Cloud-Pine Sword Terrace) & 寻脉采矿 (mine: Star-Iron Crystal Ravine)
+    if(isQiRoad){
+      const jadeFloorTex=texture('tower-floor.jpg');
+      const jadeWallTex=texture('tower-wall.jpg');
+      const deck=new Mesh();
+      deck.ground(-3.45,0,3.45,stride,0,[1.02,1.01,.95],3.15);
+      const jadeDeck=deck.upload(jadeFloorTex);
+      const railMesh=new Mesh();
+      const postCount=6,step=stride/postCount;
+      for(const side of [-1,1]){
+        railMesh.box([side*3.52,.18,stride*.5],[.38,.36,stride],[.90,.88,.82]);
+        for(let p=0;p<postCount;p++){
+          const pz=(p+.5)*step;
+          railMesh.box([side*3.55,.76,pz],[.44,1.18,.44],[.94,.91,.84]);
+          railMesh.box([side*3.55,1.42,pz],[.54,.14,.54],[.96,.82,.48]);
+          // Floating spirit sword stele crystal atop alternating pillars
+          if(p%2===0){
+            railMesh.tube([side*3.55,1.52,pz],[side*3.55,2.45,pz],.07,.015,[.58,.92,.98],5);
+          }
+        }
+      }
+      const balustrade=railMesh.upload(jadeWallTex);
+      const seaMesh=new Mesh();
+      seaMesh.ground(-85,-22,85,68,-1.8,[.84,.89,.94],16);
+      const cloudSea=seaMesh.upload(plain,8);
+      const auraPool=ellipse(1.05,1.05,[.66,.86,1.0],3);
+      return (time,scroll)=>{
+        draw(sky);
+        if(mountain.asset.ready){
+          draw(mountain,[-20,2.2,34],0,0,.28,6.2);
+          draw(mountain,[14,2.8,35],0,0,.22,6.0);
+          draw(mountain,[-2,4.4,41],0,0,.18,6.8);
+        }
+        translucent(()=>{
+          draw(cloudSea,[0,0,0],0,time*.28+scroll*.08,.72,1);
+          draw(cloudSea,[6,.7,2],0,-time*.20+scroll*.06,.55,1);
+        });
+        const pools=[];
+        for(const block of blocks){
+          const z=((block.offset-scroll+stride+14)%cycle+cycle)%cycle-stride-14;
+          if(z>45)continue;
+          draw(jadeDeck,[0,0,z]);
+          draw(balustrade,[0,0,z]);
+          for(const side of [-1,1]){
+            for(let i=0;i<4;i++){
+              const depth=z+3.2+i*(stride/4)+(side>0?2.6:0);
+              if(depth<-10||depth>43)continue;
+              const rx=side*(6.4+(i%2)*1.9),ry=-.75+(i%2)*.45;
+              // Floating cloud-rock islands with immortal pines
+              draw(boulder,[rx,ry,depth],0,0,.06,.34+(i%2)*.08,i*1.4);
+              if(trunk.asset.ready)draw(trunk,[rx,ry+.45,depth],0,0,.04,.38+(i%2)*.05,i*1.1);
+              if(leaves.asset.ready)draw(leaves,[rx,ry+2.55,depth],0,0,.16,.84+(i%2)*.14,i*.7);
+              pools.push([side*3.25,depth]);
+            }
+          }
+        }
+        translucent(()=>{
+          for(const [px,pz] of pools)draw(auraPool,[px,.02,pz],0,0,.35+.12*Math.sin(time*2.6+pz),1);
+          draw(valleyMist,[-8.8,.35,0],0,time*.42,.48,1);
+          draw(valleyMist,[9.2,.55,4],0,-time*.34,.44,1);
+        });
+      };
+    }
+
+    if(isMineRoad){
+      const mineFloor=new Mesh();
+      mineFloor.ground(-95,-24,95,72,-.18,[.24,.28,.38],12);
+      const basaltAbyss=mineFloor.upload(rockTex);
+      const mineRoad=new Mesh();
+      mineRoad.ground(-3.35,0,3.35,stride,0,[.56,.62,.74],2.625);
+      const mineSurface=mineRoad.upload(texture('road_001.jpg'));
+      // Glowing Star-Iron Crystal Clusters (星铁灵晶簇)
+      const crystalA=new Mesh(),crystalB=new Mesh();
+      const buildCluster=(m,col1,col2)=>{
+        const spires=[[0,0,0,1.45,.20,.08,.05],[-.34,0,.22,1.02,.15,-.18,.12],[.36,0,-.18,1.12,.16,.18,-.10],[.12,0,.38,.78,.13,.08,.22],[-.28,0,-.30,.86,.13,-.14,-.18]];
+        for(const [x,y,z,h,r,dx,dz] of spires){
+          const mid=[x+dx*.5,y+h*.65,z+dz*.5],tip=[x+dx,y+h,z+dz];
+          m.tube([x,y,z],mid,r,r*.72,col1,5);
+          m.tube(mid,tip,r*.72,0,col2,5);
+        }
+      };
+      buildCluster(crystalA,[.28,.64,.96],[.62,.96,1.0]);
+      buildCluster(crystalB,[.52,.36,.92],[.82,.66,1.0]);
+      const blueCrystal=crystalA.upload(plain);
+      const violetCrystal=crystalB.upload(plain);
+      const crystalPoolA=ellipse(1.55,1.55,[.35,.82,1.0],3);
+      const crystalPoolB=ellipse(1.45,1.45,[.68,.48,1.0],3);
+      return (time,scroll)=>{
+        draw(sky);
+        draw(basaltAbyss);
+        const glows=[];
+        for(const block of blocks){
+          const z=((block.offset-scroll+stride+14)%cycle+cycle)%cycle-stride-14;
+          if(z>45)continue;
+          draw(mineSurface,[0,0,z]);
+          draw(roadCurbs,[0,0,z]);
+          for(const side of [-1,1]){
+            for(let i=0;i<7;i++){
+              const depth=z+1.4+i*(stride/7)+(side>0?1.6:0);
+              if(depth<-12||depth>44)continue;
+              // Towering dark basalt canyon walls
+              const cx=side*(5.4+(i%3)*1.15);
+              draw(boulder,[cx,-.15,depth],0,0,-.08,.48+(i%3)*.12,i*1.3);
+              if(i%2===0)draw(boulder,[side*(7.8+(i%2)*1.3),1.1,depth+1.2],0,0,-.12,.62,i*.8);
+              // Glowing Star-Iron ore crystal clusters along the ravine edge
+              if(i%2===0){
+                const gx=side*(4.05+(i%3)*.32),pulse=.52+.24*Math.sin(time*2.8+depth*.5);
+                const useViolet=(i+side)%3===0;
+                draw(useViolet?violetCrystal:blueCrystal,[gx,-.02,depth],0,0,pulse,.78+(i%3)*.16,i*1.2);
+                glows.push([gx-side*.45,depth,pulse,useViolet]);
+              }
+            }
+          }
+        }
+        translucent(()=>{
+          for(const [px,pz,pulse,useViolet] of glows)
+            draw(useViolet?crystalPoolB:crystalPoolA,[px,.02,pz],0,0,pulse*.55,1.05);
+          draw(valleyMist,[-9.2,.3,0],0,time*.24,.22,1);
+          draw(valleyMist,[9.6,.4,4],0,-time*.20,.20,1);
+        });
+      };
+    }
 
     return (time,scroll)=>{
       draw(sky);

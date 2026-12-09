@@ -8,7 +8,7 @@ using UnityEngine;
 namespace ResourceBuildGraph
 {
     public enum BuildNodeKind { Source, Filter, Pack, Output }
-    public enum PackMode { PerAsset, PerDirectory, Together, ByCount }
+    public enum PackMode { PerAsset = 0, PerDirectory = 1, Together = 2, ByCount = 3, PerSubdirectory = 4 }
     public enum BundleCompression { Uncompressed = 0, Lzma = 1, Lz4 = 2 }
     public enum ABDeliveryMode
     {
@@ -48,6 +48,7 @@ namespace ResourceBuildGraph
         public string includePattern = "*";
         public string excludePattern = "";
         public PackMode packMode;
+        public bool subdirectoryRecursive = true;
         public int assetsPerBundle = 10;
         public string bundleName = "";
         public bool customBundleName;
@@ -66,13 +67,34 @@ namespace ResourceBuildGraph
         public BuildEdge(string from, string to) { this.from = from; this.to = to; }
     }
 
+    // UE Blueprint-style visual comment & group-drag container (view-only metadata; never alters AB build hashes).
+    [Serializable]
+    public sealed class BuildCommentBox
+    {
+        public string id = Guid.NewGuid().ToString("N");
+        public string title = "备注分组";
+        public string note = "";
+        public Vector2 position;
+        public Vector2 size = new Vector2(460f, 220f);
+        public Color color = new Color(0.24f, 0.48f, 0.68f, 1f);
+        public bool moveContainedNodes = true;
+
+        public Rect WorldRect => new Rect(position, size);
+    }
+
     // Editor-only configuration; never referenced by a runtime scene or Resources.
     [CreateAssetMenu(menuName = "ResourceManager/AB 节点打包配置", fileName = "ABBuildGraph")]
     public sealed class ABBuildGraph : ScriptableObject
     {
+        public const float CommentHeaderHeight = 32f;
+        public static readonly Vector2 DefaultNodeSize = new Vector2(210f, 92f);
+        public static readonly Vector2 MinCommentSize = new Vector2(240f, 140f);
+        public static readonly Vector4 CommentWrapPadding = new Vector4(24f, 46f, 24f, 24f); // left, top (includes header), right, bottom
+
         public int version = 1;
         public List<BuildNode> nodes = new List<BuildNode>();
         public List<BuildEdge> edges = new List<BuildEdge>();
+        public List<BuildCommentBox> comments = new List<BuildCommentBox>();
         public BuildTarget target = BuildTarget.StandaloneWindows64;
         public ABDeliveryMode deliveryMode = ABDeliveryMode.FullLocal;
         public float onDemandWarnMB = 2f;
@@ -117,6 +139,97 @@ namespace ResourceBuildGraph
             var node = new BuildNode { kind = kind, title = KindName(kind), position = position };
             nodes.Add(node);
             return node;
+        }
+
+        public static Rect CalculateCommentBoundsForPositions(IEnumerable<Vector2> nodePositions)
+        {
+            float minX = float.PositiveInfinity, minY = float.PositiveInfinity;
+            float maxX = float.NegativeInfinity, maxY = float.NegativeInfinity;
+            int count = 0;
+            if (nodePositions != null)
+            {
+                foreach (var pos in nodePositions)
+                {
+                    minX = Mathf.Min(minX, pos.x);
+                    minY = Mathf.Min(minY, pos.y);
+                    maxX = Mathf.Max(maxX, pos.x + DefaultNodeSize.x);
+                    maxY = Mathf.Max(maxY, pos.y + DefaultNodeSize.y);
+                    count++;
+                }
+            }
+            if (count == 0)
+                return new Rect(Vector2.zero, new Vector2(460f, 220f));
+            float x = minX - CommentWrapPadding.x;
+            float y = minY - CommentWrapPadding.y;
+            float w = Mathf.Max(MinCommentSize.x, (maxX - minX) + CommentWrapPadding.x + CommentWrapPadding.z);
+            float h = Mathf.Max(MinCommentSize.y, (maxY - minY) + CommentWrapPadding.y + CommentWrapPadding.w);
+            return new Rect(x, y, w, h);
+        }
+
+        public BuildCommentBox AddComment(Rect worldRect, string title = "备注分组", Color? color = null)
+        {
+            if (comments == null) comments = new List<BuildCommentBox>();
+            var box = new BuildCommentBox
+            {
+                title = string.IsNullOrWhiteSpace(title) ? "备注分组" : title.Trim(),
+                position = worldRect.position,
+                size = new Vector2(Mathf.Max(MinCommentSize.x, worldRect.width), Mathf.Max(MinCommentSize.y, worldRect.height)),
+                color = color ?? new Color(0.24f, 0.48f, 0.68f, 1f),
+                moveContainedNodes = true
+            };
+            comments.Add(box);
+            return box;
+        }
+
+        public BuildCommentBox WrapNodesInComment(IEnumerable<BuildNode> targetNodes, string title = "备注分组", Color? color = null)
+        {
+            var valid = (targetNodes ?? Enumerable.Empty<BuildNode>()).Where(n => n != null).ToList();
+            string resolvedTitle = title;
+            if (string.IsNullOrWhiteSpace(resolvedTitle))
+            {
+                resolvedTitle = valid.Count == 1 && !string.IsNullOrWhiteSpace(valid[0].title)
+                    ? valid[0].title + " · 备注"
+                    : "备注分组";
+            }
+            var rect = CalculateCommentBoundsForPositions(valid.Select(n => n.position));
+            return AddComment(rect, resolvedTitle, color);
+        }
+
+        public static bool IsNodeInsideComment(BuildNode node, BuildCommentBox box)
+        {
+            if (node == null || box == null) return false;
+            Vector2 center = node.position + DefaultNodeSize * 0.5f;
+            return box.WorldRect.Contains(center);
+        }
+
+        public List<BuildNode> GetNodesInsideComment(BuildCommentBox box)
+        {
+            var result = new List<BuildNode>();
+            if (box == null || nodes == null) return result;
+            var world = box.WorldRect;
+            for (int i = 0; i < nodes.Count; i++)
+            {
+                var n = nodes[i];
+                if (n != null && world.Contains(n.position + DefaultNodeSize * 0.5f))
+                    result.Add(n);
+            }
+            return result;
+        }
+
+        public List<BuildCommentBox> GetNestedCommentsInside(BuildCommentBox outer)
+        {
+            var result = new List<BuildCommentBox>();
+            if (outer == null || comments == null) return result;
+            var outerRect = outer.WorldRect;
+            for (int i = 0; i < comments.Count; i++)
+            {
+                var inner = comments[i];
+                if (inner == null || inner.id == outer.id) continue;
+                var r = inner.WorldRect;
+                if (outerRect.Contains(r.min) && outerRect.Contains(r.max))
+                    result.Add(inner);
+            }
+            return result;
         }
 
         public void CreateDefault()

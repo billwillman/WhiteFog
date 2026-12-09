@@ -109,7 +109,7 @@ try {
   const hasWagon=onRoad&&Boolean(party?.escort)&&!party.escort.beacon&&!autoCast;
   const convoy=hasWagon&&Boolean(party?.escort?.invincible);
   const idleFlight=onRoad&&!hasWagon&&(Boolean(party?.endless)||encounter==='mountainHunt'||autoCast);
-  const roadTint=autoCast?({qi:[1.02,1,.95],mine:[.83,.90,1.08],herb:[.94,1.04,.92]}[biome]):
+  const roadTint=autoCast?({qi:[1.02,1.01,.97],mine:[.64,.72,.92],herb:[.95,1.03,.92]}[biome]):
     encounter==='idleAbyss'?[.85,.88,1.08]:[1,1,1];
   const timeLimit=trial?.seconds??party?.escort?.timeLimit??(convoy&&!autoCast?90:null);
   const marchDuration=1.5,marchSpeed=4.1,marchAccel=.24,marchBrake=.30,poseBlend=.15;
@@ -331,7 +331,8 @@ try {
   const amber=['yard','duel','pathTrial','rearCart','stonePass','tower1','tower2','tower3','mountainHunt','idleCart'];
   const thunder=['thunderGlen','hiddenFerry','idleHidden'];
   const clouds=isGroundScene?null:await makeBattleClouds(gl,art,autoCast?'celadon':party?.clouds??(thunder.includes(encounter)?'thunder':amber.includes(encounter)?'amber':'celadon'));
-  const ground=isGroundScene?makeBattleScene(gl,sceneMode,region?.floor??(Number(encounter?.slice(5))||1),party?.escortLevel??1,()=>{if(sceneReady&&!begun)draw();},hasWagon,roadTint,region):null;
+  const roadTheme=autoCast?biome:'herb';
+  const ground=isGroundScene?makeBattleScene(gl,sceneMode,region?.floor??(Number(encounter?.slice(5))||1),party?.escortLevel??1,()=>{if(sceneReady&&!begun)draw();},hasWagon,roadTint,region,roadTheme):null;
   const cavernFog=inRealm?await makeCavernFog(gl,art):null;
   const needsFlyingTarget=formal
     ?party.waves.some(w=>!w.members&&!w.model)

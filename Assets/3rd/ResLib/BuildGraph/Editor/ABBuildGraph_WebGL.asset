@@ -14,51 +14,222 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   version: 1
   nodes:
-  - id: 76a88e1fa93a484d93b21a491590d660
-    title: "\u8D44\u6E90\u8F93\u5165"
-    kind: 0
-    position: {x: 0, y: 60}
-    sourceGuids: []
-    recursive: 1
-    extensions: 
-    includePattern: '*'
-    excludePattern: 
-    packMode: 0
-    assetsPerBundle: 10
-    bundleName: 
-    customBundleName: 0
-  - id: 9e6cd0d5e017407588d5b9ae517749a2
-    title: "\u5206\u5305\u89C4\u5219"
-    kind: 2
-    position: {x: 278.66666, y: 60.666656}
-    sourceGuids: []
-    recursive: 1
-    extensions: 
-    includePattern: '*'
-    excludePattern: 
-    packMode: 3
-    assetsPerBundle: 10
-    bundleName: 
-    customBundleName: 0
   - id: 8c468607f2214a15a89a10fc95b07cfa
-    title: "\u6821\u9A8C / \u6784\u5EFA\u8F93\u51FA"
+    title: "\u9996\u5305\u8F93\u51FA (\u9996\u6B21\u8FDB\u5165)"
     kind: 3
-    position: {x: 560, y: 60}
+    position: {x: 2043.0706, y: 557.6602}
     sourceGuids: []
     recursive: 1
     extensions: 
     includePattern: '*'
     excludePattern: 
     packMode: 0
+    subdirectoryRecursive: 1
     assetsPerBundle: 10
     bundleName: 
     customBundleName: 0
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: 92452637018c4bc591486f8a1f9d9ea3
+    title: "\u4E8C\u6B21\u4E0B\u8F7D\u8F93\u51FA (\u767B\u5F55/\u7AE0\u8282)"
+    kind: 3
+    position: {x: 1927.1901, y: 1001.7189}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 0
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+    outputTier: 2
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: 81d6f088efdb4dc8b262bd26eb4e5bfa
+    title: "\u8FB9\u73A9\u8FB9\u4E0B\u8F93\u51FA (CDN\u6309\u9700)"
+    kind: 3
+    position: {x: 2082.615, y: 1311.4904}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 0
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+    outputTier: 3
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: 434ef36fbb0f40479073f9b3bf138cd2
+    title: "MCC \u903B\u8F91\u8D44\u6E90"
+    kind: 0
+    position: {x: 639.6082, y: 794.95215}
+    sourceGuids:
+    - 4a5e54e8b7c845a5b5de335d2965a558
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 0
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: 8da2e701d197425db01f52eec7da9cfd
+    title: "MCC \u903B\u8F91\u8D44\u6E90"
+    kind: 2
+    position: {x: 972.94116, y: 813.1339}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 4
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: "MCC \u903B\u8F91\u8D44\u6E90"
+    customBundleName: 1
+    outputTier: 1
+    downloadGroup: base
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: 8559a1b3d1ea49ed8e61e818f4c17cdc
+    title: "\u5B97\u5E08\u4E4B\u4E0A \u903B\u8F91\u8D44\u6E90"
+    kind: 0
+    position: {x: 617.78973, y: 1468.8915}
+    sourceGuids:
+    - 2eb0eef4515148fbabef1cea8a53369c
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 0
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: 76c736d95a7e44d79cf100064cf88837
+    title: "\u5B97\u5E08\u4E4B\u4E0A \u903B\u8F91\u8D44\u6E90"
+    kind: 2
+    position: {x: 979.0017, y: 1474.9521}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 4
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: "\u5B97\u5E08\u4E4B\u4E0A \u903B\u8F91\u8D44\u6E90"
+    customBundleName: 1
+    outputTier: 1
+    downloadGroup: base
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: ed99748340c54c519c205f6758af24dd
+    title: "\u5B97\u5E08\u4E4B\u4E0A \u8868\u73B0\u8D44\u6E90"
+    kind: 0
+    position: {x: 643.24414, y: 1699.1946}
+    sourceGuids:
+    - 3cb9539c1611440682cc53a25c37c07a
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 0
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: 
+    customBundleName: 0
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
+  - id: 40dd0f7990fa4abc958159a529daff4f
+    title: "\u5B97\u5E08\u4E4B\u4E0A \u8868\u73B0\u8D44\u6E90"
+    kind: 2
+    position: {x: 981.42596, y: 1685.8602}
+    sourceGuids: []
+    recursive: 1
+    extensions: 
+    includePattern: '*'
+    excludePattern: 
+    packMode: 4
+    subdirectoryRecursive: 1
+    assetsPerBundle: 10
+    bundleName: "\u5B97\u5E08\u4E4B\u4E0A \u8868\u73B0\u8D44\u6E90"
+    customBundleName: 1
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
   edges:
-  - from: 76a88e1fa93a484d93b21a491590d660
-    to: 9e6cd0d5e017407588d5b9ae517749a2
-  - from: 9e6cd0d5e017407588d5b9ae517749a2
-    to: 8c468607f2214a15a89a10fc95b07cfa
-  target: 20
+  - from: 434ef36fbb0f40479073f9b3bf138cd2
+    to: 8da2e701d197425db01f52eec7da9cfd
+  - from: 8da2e701d197425db01f52eec7da9cfd
+    to: 92452637018c4bc591486f8a1f9d9ea3
+  - from: 8559a1b3d1ea49ed8e61e818f4c17cdc
+    to: 76c736d95a7e44d79cf100064cf88837
+  - from: 76c736d95a7e44d79cf100064cf88837
+    to: 92452637018c4bc591486f8a1f9d9ea3
+  - from: ed99748340c54c519c205f6758af24dd
+    to: 40dd0f7990fa4abc958159a529daff4f
+  - from: 40dd0f7990fa4abc958159a529daff4f
+    to: 81d6f088efdb4dc8b262bd26eb4e5bfa
+  comments:
+  - id: 5fd8f21ca19745eebad87cfd6280d03c
+    title: MCC
+    note: 
+    position: {x: 536.57776, y: 627.6794}
+    size: {x: 986.06055, y: 600.606}
+    color: {r: 0.24, g: 0.48, b: 0.68, a: 1}
+    moveContainedNodes: 1
+  - id: b9bb8887ba724a06abf28551b0b25131
+    title: "\u5B97\u5E08\u4E4B\u4E0A"
+    note: 
+    position: {x: 547.48676, y: 1331.9214}
+    size: {x: 1003.0303, y: 570.30304}
+    color: {r: 0.24, g: 0.48, b: 0.68, a: 1}
+    moveContainedNodes: 1
+  target: 47
+  deliveryMode: 2
+  onDemandWarnMB: 2
+  onDemandErrorMB: 5
+  blockBuildOnOversizeOnDemand: 1
   compression: 2
   incrementalBundles: 1
   fileIoConcurrency: 2
@@ -75,5 +246,5 @@ MonoBehaviour:
   playerName: Game
   developmentPlayer: 0
   excludedPackageNames: []
-  pan: {x: 25, y: 45}
-  zoom: 1
+  pan: {x: 64.882416, y: -497.22363}
+  zoom: 0.55

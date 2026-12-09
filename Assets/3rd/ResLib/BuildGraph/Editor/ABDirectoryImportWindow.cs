@@ -19,6 +19,7 @@ namespace ResourceBuildGraph
         [SerializeField] string targetNodeId = "";
         [SerializeField] string outputNodeId = "";
         [SerializeField] bool uniformFilter;
+        [SerializeField] bool wrapInComment = true;
         [SerializeField] string filterExtensions = "";
         [SerializeField] string filterInclude = "*";
         [SerializeField] string filterExclude = "";
@@ -27,7 +28,7 @@ namespace ResourceBuildGraph
         Vector2 scroll, listScroll;
         string message;
         Action<ABDirectoryRuleImporter.Result> completed;
-        static readonly string[] Modes = { "单文件一个 AB", ABPackRulePresentation.DirectoryLabel, "每个一级子目录合为一个 AB", ABPackRulePresentation.CountLabel };
+        static readonly string[] Modes = { "单文件一个 AB", ABPackRulePresentation.DirectoryLabel, "每个一级子目录合为一个 AB", ABPackRulePresentation.CountLabel, ABPackRulePresentation.SubdirectoryLabel };
         static readonly string[] ImportRules = { "每目录一个 AB（仅直属资源）", "一级子目录分支（自定义规则）" };
 
         internal static void Open(ABBuildGraph graph, Action<ABDirectoryRuleImporter.Result> completed)
@@ -73,6 +74,7 @@ namespace ResourceBuildGraph
                 recursive = ABFieldHelp.Toggle("收集子目录内全部层级资源", recursive, ABHelpTexts.SourceRecursive);
             }
             nameSuffix = ABFieldHelp.TextField("名称后缀", nameSuffix, "为批量导入生成的新节点标题与逻辑分组名追加统一后缀（例如填写 _VFX，则子目录 Fire 生成 Fire_VFX）。留空保持原目录名。");
+            wrapInComment = ABFieldHelp.Toggle("自动生成备注分组框包裹", wrapInComment, "开启（默认）：批量导入后自动创建一个类似 UE 蓝图的 Comment 备注分组框，把本批生成的所有输入、过滤与分包节点框起来；之后只需拖动备注框标题栏即可整组平移。");
             uniformFilter = ABFieldHelp.Toggle("统一过滤（每个目录）", uniformFilter, "开启后，在每个导入的目录输入与分包之间自动插入一个相同筛选条件的【筛选 / 排除】节点（不会因为过滤把多个目录合并成同一个包）。");
             if (uniformFilter)
             {
@@ -163,8 +165,8 @@ namespace ResourceBuildGraph
             {
                 var filter = ImportFilter();
                 var result = directDirectoryBundles
-                    ? ABDirectoryRuleImporter.ApplyDirectDirectories(graph, AssetDatabase.GetAssetPath(parent), scanSubdirectories, selected, nameSuffix, filter, outputNodeId)
-                    : ABDirectoryRuleImporter.Apply(graph, AssetDatabase.GetAssetPath(parent), mode, recursive, selected, nameSuffix, targetNodeId, filter, assetsPerBundle, outputNodeId);
+                    ? ABDirectoryRuleImporter.ApplyDirectDirectories(graph, AssetDatabase.GetAssetPath(parent), scanSubdirectories, selected, nameSuffix, filter, outputNodeId, wrapInComment)
+                    : ABDirectoryRuleImporter.Apply(graph, AssetDatabase.GetAssetPath(parent), mode, recursive, selected, nameSuffix, targetNodeId, filter, assetsPerBundle, outputNodeId, wrapInComment);
                 completed?.Invoke(result);
                 Preview(); message = "已导入 " + result.count + " 个目录规则，" + (directDirectoryBundles || string.IsNullOrEmpty(targetNodeId) ? "通过独立分包连接到目标输出" : "资源输入全部连接到所选节点") + "；跳过 " + result.skipped + " 项。配置尚未保存，请回主窗口预览 / 校验后保存。";
             }

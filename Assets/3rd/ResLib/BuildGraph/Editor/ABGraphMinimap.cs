@@ -10,8 +10,10 @@ namespace ResourceBuildGraph
     internal sealed class ABGraphMinimap
     {
         struct Mark { internal Rect rect; internal bool selected; }
+        struct CommentMark { internal Rect rect; internal Color color; internal bool selected; }
         struct Link { internal Vector2 from, to; }
         readonly List<Mark> nodes = new List<Mark>();
+        readonly List<CommentMark> comments = new List<CommentMark>();
         readonly List<Link> edges = new List<Link>();
         readonly string preference;
         Rect bounds, canvas, worldBounds;
@@ -42,7 +44,12 @@ namespace ResourceBuildGraph
             dragging = false;
         }
 
-        internal void Clear() { nodes.Clear(); edges.Clear(); hasBounds = false; }
+        internal void Clear() { nodes.Clear(); comments.Clear(); edges.Clear(); hasBounds = false; }
+        internal void AddComment(Rect rect, Color color, bool selected)
+        {
+            comments.Add(new CommentMark { rect = rect, color = color, selected = selected });
+            bounds = hasBounds ? Union(bounds, rect) : rect; hasBounds = true;
+        }
         internal void AddNode(Rect rect, bool selected)
         {
             nodes.Add(new Mark { rect = rect, selected = selected });
@@ -136,6 +143,12 @@ namespace ResourceBuildGraph
             if (GUI.Button(Close, new GUIContent("×", "关闭小地图；右上角按钮可重新打开"), EditorStyles.miniButton)) { SetVisible(false); repaint(); return; }
             if (Event.current.type != EventType.Repaint) return;
             EditorGUI.DrawRect(Content, new Color(.075f, .095f, .12f));
+            foreach (var c in comments)
+            {
+                var pr = Project(c.rect);
+                Fill(pr, new Color(c.color.r, c.color.g, c.color.b, 0.16f), Content);
+                Border(pr, c.selected ? new Color(1f, 0.82f, 0.25f, 0.9f) : new Color(c.color.r, c.color.g, c.color.b, 0.55f), Content);
+            }
             foreach (var edge in edges) ABGraphLineDrawing.Draw(Project(edge.from), Project(edge.to), new Color(.3f, .56f, .65f), 1, Content);
             foreach (var node in nodes) Fill(Project(node.rect), node.selected ? new Color(.9f, .7f, .24f) : new Color(.32f, .46f, .56f), Content);
             Fill(Viewport, new Color(1, .8f, .2f, .12f), Content);

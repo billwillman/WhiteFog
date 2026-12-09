@@ -61,9 +61,9 @@ namespace ResourceBuildGraph
         }
         void OnDisable() { upstreamScan = null; publish?.Dispose(); CloseNodeSearch(); DisablePreview(); recipeMinimap?.Cancel(); dependencyGraph?.minimap.Cancel(); Undo.undoRedoPerformed -= OnUndo; EditorApplication.projectChanged -= OnProjectChanged; }
         void OnInspectorUpdate() { if (tab == 3 || EditorApplication.timeSinceStartup < recipeHighlightUntil) Repaint(); }
-        void OnUndo() { previewJob?.Cancel(); publish?.Invalidate(); stale = true; connecting = dragging = null; Repaint(); }
+        void OnUndo() { previewJob?.Cancel(); publish?.Invalidate(); stale = true; connecting = dragging = null; ResetCommentAndMarqueeTransient(); Repaint(); }
         void OnProjectChanged() { previewJob?.Cancel(); previewCache?.Clear(); stale = true; publish?.Invalidate(); Repaint(); } // No scanning during repaint/import.
-        public void SetGraph(ABBuildGraph value) { upstreamScan = null; publish?.Invalidate(); CloseNodeSearch(); previewJob?.Cancel(); previewMessage = ""; recipeMinimap?.Cancel(); dependencyGraph?.minimap.Cancel(); graph = value; plan = null; tree?.SetPlan(null, false, null); dependencyGraph?.SetPlan(null, false, null); selectedNode = null; selectedBundle = null; connecting = dragging = null; stale = true; Repaint(); }
+        public void SetGraph(ABBuildGraph value) { upstreamScan = null; publish?.Invalidate(); CloseNodeSearch(); previewJob?.Cancel(); previewMessage = ""; recipeMinimap?.Cancel(); dependencyGraph?.minimap.Cancel(); graph = value; plan = null; tree?.SetPlan(null, false, null); dependencyGraph?.SetPlan(null, false, null); ClearAllSelections(); selectedBundle = null; connecting = dragging = null; ResetCommentAndMarqueeTransient(); stale = true; Repaint(); }
         void Change(string description)
         { previewJob?.Cancel(); publish?.Invalidate(); Undo.RecordObject(graph, description); EditorUtility.SetDirty(graph); stale = true; }
 
@@ -73,13 +73,31 @@ namespace ResourceBuildGraph
             if (!ABRecipeLayout.TryCalculate(graph, out var positions, out string error))
             { ShowNotification(new GUIContent(error)); return false; }
             if (positions.Count == 0) return false;
+            // Capture comment memberships BEFORE moving nodes so each Comment Box refits around its member nodes cleanly.
+            var commentMembers = new List<(BuildCommentBox box, List<BuildNode> members)>();
+            if (graph.comments != null)
+            {
+                foreach (var box in graph.comments)
+                {
+                    if (box == null) continue;
+                    var members = graph.GetNodesInsideComment(box).Where(n => n.kind != BuildNodeKind.Output).ToList();
+                    if (members.Count == 0) members = graph.GetNodesInsideComment(box);
+                    if (members.Count > 0) commentMembers.Add((box, members));
+                }
+            }
             // View-only edit: leave the current preview/job, selection, settings and
             // connections alone. Keep zoom readable and reveal the first branches.
             Undo.IncrementCurrentGroup(); int group = Undo.GetCurrentGroup();
             Undo.SetCurrentGroupName("重新布局 AB 节点"); Undo.RecordObject(graph, "重新布局 AB 节点");
             foreach (var pair in positions) pair.Key.position = pair.Value;
+            foreach (var item in commentMembers)
+            {
+                var fitted = ABBuildGraph.CalculateCommentBoundsForPositions(item.members.Select(n => n.position));
+                item.box.position = fitted.position;
+                item.box.size = fitted.size;
+            }
             graph.pan = new Vector2(25, 45);
-            connecting = dragging = null; recipeMinimap.Cancel();
+            connecting = dragging = null; ResetCommentAndMarqueeTransient(); recipeMinimap.Cancel();
             EditorUtility.SetDirty(graph); Undo.FlushUndoRecordObjects(); Undo.CollapseUndoOperations(group);
             Repaint(); return true;
         }
@@ -240,21 +258,32 @@ namespace ResourceBuildGraph
             Handles.EndGUI();
             var lookup = graph.nodes.Where(n => n != null).GroupBy(n => n.id).ToDictionary(g => g.Key, g => g.First());
             recipeMinimap.Clear();
-            foreach (var node in lookup.Values) recipeMinimap.AddNode(new Rect(node.position, new Vector2(NodeWidth, NodeHeight)), node.id == selectedNode);
+            RegisterCommentsInMinimap();
+            foreach (var node in lookup.Values) recipeMinimap.AddNode(new Rect(node.position, new Vector2(NodeWidth, NodeHeight)), IsNodeSelected(node.id));
             foreach (var edge in graph.edges)
                 if (lookup.TryGetValue(edge.from, out var a) && lookup.TryGetValue(edge.to, out var b))
                     recipeMinimap.AddEdge(a.position + new Vector2(NodeWidth, NodeHeight * .5f), b.position + new Vector2(0, NodeHeight * .5f));
             recipeMinimap.Prepare(viewport, graph.pan, graph.zoom);
             bool minimapInput = recipeMinimap.HandleInput(ref graph.pan, graph.zoom, () => Undo.RecordObject(graph, "小地图平移视野"));
             if (recipeMinimap.PanChanged) { EditorUtility.SetDirty(graph); Repaint(); }
+            DrawCommentsLayer();
             foreach (var edge in graph.edges)
                 if (lookup.TryGetValue(edge.from, out var from) && lookup.TryGetValue(edge.to, out var to)) Curve(OutPort(from), InPort(to), new Color(.4f, .75f, .95f), viewport);
             if (connecting != null && lookup.TryGetValue(connecting, out var source)) Curve(OutPort(source), Event.current.mousePosition, Color.yellow, viewport);
             foreach (var node in graph.nodes)
             {
                 var rect = NodeRect(node);
-                Color cardBg = node.id == selectedNode ? new Color(.24f, .36f, .46f) : new Color(.21f, .23f, .27f);
+                bool nodeSelected = IsNodeSelected(node.id);
+                Color cardBg = nodeSelected ? new Color(.24f, .36f, .46f) : new Color(.21f, .23f, .27f);
                 EditorGUI.DrawRect(rect, cardBg);
+                if (selectedNodes.Count > 1 && nodeSelected)
+                {
+                    Color multiCol = new Color(0.38f, 0.78f, 1f, 0.92f);
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 2f), multiCol);
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 2f, rect.width, 2f), multiCol);
+                    EditorGUI.DrawRect(new Rect(rect.x, rect.y, 2f, rect.height), multiCol);
+                    EditorGUI.DrawRect(new Rect(rect.xMax - 2f, rect.y, 2f, rect.height), multiCol);
+                }
                 DrawNodeStageAndAlertAccents(node, rect);
                 DrawRecipeLocationHighlight(node, rect);
                 GUI.Label(new Rect(rect.x + 10, rect.y + 7, rect.width - 20, 20), node.title, EditorStyles.boldLabel);
@@ -263,7 +292,13 @@ namespace ResourceBuildGraph
                 else if (node.kind == BuildNodeKind.Output && graph.deliveryMode != ABDeliveryMode.FullLocal)
                     kindSubtitle = "阶段输出 · " + ABBuildGraph.TierShortLabel(node.outputTier);
                 GUI.Label(new Rect(rect.x + 10, rect.y + 29, rect.width - 20, 20), kindSubtitle);
-                string hint = node.kind == BuildNodeKind.Pack ? (node.packMode == PackMode.ByCount ? "每 " + node.assetsPerBundle + " 个资源一个 AB" : PackName(node.packMode)) : node.kind == BuildNodeKind.Source ? node.sourceGuids.Count + " 个输入" : node.kind == BuildNodeKind.Output ? OutputHintText(node) : "路径 / 类型筛选";
+                string hint = node.kind == BuildNodeKind.Pack
+                    ? (node.packMode == PackMode.ByCount
+                        ? "每 " + node.assetsPerBundle + " 个资源一个 AB"
+                        : (node.packMode == PackMode.PerSubdirectory
+                            ? (node.subdirectoryRecursive ? "每子目录一包(含下级)" : "每子目录一包(仅直属)")
+                            : PackName(node.packMode)))
+                    : node.kind == BuildNodeKind.Source ? node.sourceGuids.Count + " 个输入" : node.kind == BuildNodeKind.Output ? OutputHintText(node) : "路径 / 类型筛选";
                 if (node.kind == BuildNodeKind.Pack && graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && IsPackConnectedToSecondary(node))
                     hint += " · 组:" + ABBuildGraph.NormalizeDownloadGroup(node.downloadGroup);
                 if (plan != null && plan.nodeCounts.TryGetValue(node.id, out int count)) hint += " · " + count + " 资源";
@@ -280,13 +315,18 @@ namespace ResourceBuildGraph
                 if (node.kind != BuildNodeKind.Source) EditorGUI.DrawRect(new Rect(InPort(node) - Vector2.one * 5, Vector2.one * 10), Color.cyan);
                 if (node.kind != BuildNodeKind.Output) EditorGUI.DrawRect(new Rect(OutPort(node) - Vector2.one * 5, Vector2.one * 10), Color.yellow);
             }
-            GUI.Label(new Rect(12, canvas.height - 28, canvas.width - 24, 22), "空白右键添加 · 分包/黄端口右键选输出 · 拖端口连线 · 中键平移 · 滚轮缩放", EditorStyles.miniLabel);
+            DrawMarqueeOverlay();
+            GUI.Label(new Rect(12, canvas.height - 28, canvas.width - 24, 22), "左键空白拉框多选 · 按 C 新建备注框(拖标题整组移动) · 空白右键添加 · 分包右键选输出 · 中键平移 · 滚轮缩放", EditorStyles.miniLabel);
             bool overArrange = arrange.Contains(Event.current.mousePosition);
             using (new EditorGUI.DisabledScope(graph.nodes.Count == 0))
-                if (arrange.width > 0 && GUI.Button(arrange, new GUIContent("重新布局", "按输入 → 筛选 → 分包 → 输出整理全部节点；保留缩放，视野回到左上角。支持一次撤销，不改规则或连接，不触发预览 / 构建。"), EditorStyles.miniButton)) ArrangeRecipe(graph);
+                if (arrange.width > 0 && GUI.Button(arrange, new GUIContent("重新布局", "按输入 → 筛选 → 分包 → 输出整理全部节点并同步贴合备注分组框；保留缩放，支持一次撤销。"), EditorStyles.miniButton)) ArrangeRecipe(graph);
             bool overSearch = search.Contains(Event.current.mousePosition);
-            if (search.width > 0 && GUI.Button(search, new GUIContent("搜索节点", "Ctrl+F 搜索名称 / 路径 / 逻辑分组；点击结果定位。F 定位当前选中节点，保持缩放。"), EditorStyles.miniButton)) OpenNodeSearch(search);
-            if (!minimapInput && ((!overArrange && !overSearch) || Event.current.type == EventType.MouseUp || Event.current.type == EventType.ScrollWheel || Event.current.isKey)) HandleCanvas(viewport);
+            if (search.width > 0 && GUI.Button(search, new GUIContent("搜索节点", "Ctrl+F 搜索名称 / 路径 / 逻辑分组；点击结果定位。F 定位当前选中节点或备注框，保持缩放。"), EditorStyles.miniButton)) OpenNodeSearch(search);
+            var addCommentRect = CommentAddButton(canvas);
+            bool overCommentBtn = addCommentRect.width > 0 && addCommentRect.Contains(Event.current.mousePosition);
+            if (addCommentRect.width > 0 && GUI.Button(addCommentRect, new GUIContent("+ 备注框 (C)", "像 UE 蓝图一样创建 Comment 备注分组框：若已框选/选中节点则自动包裹它们，否则在当前视野中心创建。拖动备注框标题栏可带动框内所有子节点一起移动。"), EditorStyles.miniButton))
+                CreateCommentForSelectionOrPoint();
+            if (!minimapInput && ((!overArrange && !overSearch && !overCommentBtn) || Event.current.type == EventType.MouseUp || Event.current.type == EventType.ScrollWheel || Event.current.isKey)) HandleCanvas(viewport);
             recipeMinimap.Draw(Repaint);
             GUI.EndGroup();
             GUILayout.BeginArea(new Rect(canvas.xMax + 8, area.y, sidebar - 16, area.height));
@@ -298,56 +338,214 @@ namespace ResourceBuildGraph
         void HandleCanvas(Rect canvas)
         {
             var e = Event.current;
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { connecting = dragging = null; e.Use(); Repaint(); return; }
-            if (e.type == EventType.MouseMove && connecting != null) Repaint();
-            if (!canvas.Contains(e.mousePosition) && e.type != EventType.MouseUp) return;
-            if (e.type == EventType.ScrollWheel)
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { connecting = dragging = null; ResetCommentAndMarqueeTransient(); e.Use(); Repaint(); return; }
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.C && !e.control && !e.command && !e.alt && !EditorGUIUtility.editingTextField && GUIUtility.hotControl == 0)
             {
-                Change("缩放节点视图"); float next = Mathf.Clamp(graph.zoom * (e.delta.y > 0 ? .9f : 1.1f), .55f, 1.5f);
+                Vector2? mousePt = canvas.Contains(e.mousePosition) ? (Vector2?)e.mousePosition : null;
+                CreateCommentForSelectionOrPoint(mousePt);
+                e.Use();
+                return;
+            }
+            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Delete && !EditorGUIUtility.editingTextField)
+            {
+                if (!string.IsNullOrEmpty(selectedComment) && string.IsNullOrEmpty(selectedNode) && selectedNodes.Count == 0)
+                { DeleteCommentById(selectedComment); e.Use(); return; }
+                if (selectedNodes.Count > 1)
+                { DeleteMultiSelectedNodes(); e.Use(); return; }
+                if (selectedNode != null)
+                { DeleteSelected(); e.Use(); return; }
+            }
+            if (e.type == EventType.MouseMove && connecting != null) Repaint();
+            if (!canvas.Contains(e.mousePosition) && e.type != EventType.MouseUp && e.type != EventType.MouseDrag) return;
+            if (e.type == EventType.ScrollWheel && canvas.Contains(e.mousePosition))
+            {
+                ViewChange("缩放节点视图"); float next = Mathf.Clamp(graph.zoom * (e.delta.y > 0 ? .9f : 1.1f), .55f, 1.5f);
                 graph.pan = e.mousePosition - (e.mousePosition - graph.pan) * (next / graph.zoom); graph.zoom = next; e.Use();
             }
-            if (e.type == EventType.ContextClick)
+            if (e.type == EventType.ContextClick && canvas.Contains(e.mousePosition))
             {
                 var output = OutputAtBranchMenu(e.mousePosition);
                 if (output != null)
                 {
-                    selectedNode = output.id; connecting = dragging = null;
+                    selectedNode = output.id; selectedComment = null; selectedNodes.Clear(); selectedNodes.Add(output.id);
+                    connecting = dragging = null; ResetCommentAndMarqueeTransient();
                     OutputBranchesMenu(output).ShowAsContext(); e.Use(); Repaint(); return;
                 }
                 var pack = PackAtOutputMenu(e.mousePosition);
                 if (pack != null)
                 {
-                    selectedNode = pack.id; connecting = dragging = null;
+                    selectedNode = pack.id; selectedComment = null; selectedNodes.Clear(); selectedNodes.Add(pack.id);
+                    connecting = dragging = null; ResetCommentAndMarqueeTransient();
                     PackOutputMenu(pack).ShowAsContext(); e.Use(); Repaint(); return;
                 }
+                var hitComment = CommentAtMenuOrDrag(e.mousePosition, out _);
+                if (hitComment != null)
+                {
+                    selectedComment = hitComment.id; selectedNode = null; selectedNodes.Clear();
+                    connecting = dragging = null; ResetCommentAndMarqueeTransient();
+                    BuildCommentContextMenu(hitComment).ShowAsContext(); e.Use(); Repaint(); return;
+                }
                 var point = (e.mousePosition - graph.pan) / graph.zoom; var menu = new GenericMenu();
+                int selCount = SelectedNodeIds.Count;
+                if (selCount > 0)
+                    menu.AddItem(new GUIContent("用备注分组框包裹所选 " + selCount + " 个节点 (C)"), false, () => CreateCommentForSelectionOrPoint(e.mousePosition));
+                menu.AddItem(new GUIContent("添加/备注分组框 (Comment) [C]"), false, () =>
+                {
+                    ViewChange("新建备注分组框");
+                    var box = graph.AddComment(new Rect(point, new Vector2(460f, 220f)), "备注分组");
+                    selectedComment = box.id; selectedNode = null; selectedNodes.Clear();
+                    Repaint();
+                });
+                menu.AddSeparator("添加/");
                 foreach (BuildNodeKind kind in Enum.GetValues(typeof(BuildNodeKind)))
                 {
                     var capture = kind;
                     if (capture == BuildNodeKind.Output && graph.deliveryMode != ABDeliveryMode.FullLocal)
                         menu.AddDisabledItem(new GUIContent("添加/" + ABBuildGraph.KindName(kind) + "（由交付模式固定维护）"));
                     else
-                        menu.AddItem(new GUIContent("添加/" + ABBuildGraph.KindName(kind)), false, () => { Change("添加节点"); selectedNode = graph.Add(capture, point).id; });
+                        menu.AddItem(new GUIContent("添加/" + ABBuildGraph.KindName(kind)), false, () => { Change("添加节点"); selectedComment = null; selectedNodes.Clear(); selectedNode = graph.Add(capture, point).id; selectedNodes.Add(selectedNode); });
                 }
                 var expected = graph;
+                menu.AddSeparator("");
                 menu.AddItem(new GUIContent("重新布局"), false, () => ArrangeRecipe(expected));
-                menu.AddItem(new GUIContent("重置视图"), false, () => { Change("重置视图"); graph.pan = new Vector2(25, 45); graph.zoom = 1; }); menu.ShowAsContext(); e.Use();
+                menu.AddItem(new GUIContent("重置视图"), false, () => { ViewChange("重置视图"); graph.pan = new Vector2(25, 45); graph.zoom = 1; }); menu.ShowAsContext(); e.Use();
             }
-            if (e.type == EventType.MouseDown && e.button == 0)
+            if (e.type == EventType.MouseDown && e.button == 0 && canvas.Contains(e.mousePosition))
             {
+                bool additive = e.shift || e.control || e.command;
                 foreach (var node in graph.nodes.AsEnumerable().Reverse())
                 {
-                    if (node.kind != BuildNodeKind.Output && Vector2.Distance(e.mousePosition, OutPort(node)) < 12) { connecting = node.id; e.Use(); Repaint(); return; }
+                    if (node.kind != BuildNodeKind.Output && Vector2.Distance(e.mousePosition, OutPort(node)) < 12) { connecting = node.id; ResetCommentAndMarqueeTransient(); e.Use(); Repaint(); return; }
                     if (node.kind != BuildNodeKind.Source && Vector2.Distance(e.mousePosition, InPort(node)) < 12 && connecting != null)
                     { Connect(connecting, node); connecting = null; e.Use(); return; }
-                    if (NodeRect(node).Contains(e.mousePosition)) { selectedNode = node.id; dragging = node.id; Change("移动节点"); GUI.FocusControl(null); e.Use(); return; }
+                    if (NodeRect(node).Contains(e.mousePosition))
+                    {
+                        selectedComment = null;
+                        ResetCommentAndMarqueeTransient();
+                        if (additive)
+                        {
+                            if (selectedNodes.Count == 0 && !string.IsNullOrEmpty(selectedNode)) selectedNodes.Add(selectedNode);
+                            if (!selectedNodes.Remove(node.id)) selectedNodes.Add(node.id);
+                            selectedNode = selectedNodes.Contains(node.id) ? node.id : selectedNodes.FirstOrDefault();
+                        }
+                        else if (!selectedNodes.Contains(node.id))
+                        {
+                            selectedNodes.Clear();
+                            selectedNodes.Add(node.id);
+                            selectedNode = node.id;
+                        }
+                        else
+                        {
+                            selectedNode = node.id;
+                        }
+                        dragging = node.id;
+                        ViewChange("移动节点");
+                        GUI.FocusControl(null);
+                        e.Use();
+                        Repaint();
+                        return;
+                    }
                 }
-                selectedNode = null; connecting = null; Repaint();
+                var commentHit = CommentAtMenuOrDrag(e.mousePosition, out bool hitResize);
+                if (commentHit != null)
+                {
+                    if (hitResize) BeginCommentResize(commentHit);
+                    else BeginCommentDrag(commentHit);
+                    e.Use();
+                    Repaint();
+                    return;
+                }
+
+                // Empty canvas space -> start UE-style rubber-band marquee selection!
+                connecting = dragging = null;
+                ResetCommentAndMarqueeTransient();
+                isMarqueeSelecting = true;
+                marqueeAdditive = additive;
+                marqueeStart = marqueeEnd = e.mousePosition;
+                marqueeInitialSelection.Clear();
+                if (additive)
+                {
+                    foreach (string id in SelectedNodeIds) marqueeInitialSelection.Add(id);
+                }
+                else
+                {
+                    ClearAllSelections();
+                }
+                GUI.FocusControl(null);
+                e.Use();
+                Repaint();
             }
             if (e.type == EventType.MouseDrag)
             {
-                if (e.button == 2) { Change("平移节点视图"); graph.pan += e.delta; e.Use(); }
-                else if (dragging != null && e.button == 0) { var n = graph.nodes.Find(n0 => n0.id == dragging); if (n != null) { n.position += e.delta / graph.zoom; EditorUtility.SetDirty(graph); } e.Use(); }
+                if (e.button == 2 && canvas.Contains(e.mousePosition)) { ViewChange("平移节点视图"); graph.pan += e.delta; e.Use(); }
+                else if (e.button == 0)
+                {
+                    if (dragging != null)
+                    {
+                        Vector2 worldDelta = e.delta / graph.zoom;
+                        if (selectedNodes.Count > 1 && selectedNodes.Contains(dragging))
+                        {
+                            for (int i = 0; i < graph.nodes.Count; i++)
+                                if (graph.nodes[i] != null && selectedNodes.Contains(graph.nodes[i].id))
+                                    graph.nodes[i].position += worldDelta;
+                        }
+                        else
+                        {
+                            var n = graph.nodes.Find(n0 => n0.id == dragging);
+                            if (n != null) n.position += worldDelta;
+                        }
+                        EditorUtility.SetDirty(graph);
+                        e.Use();
+                    }
+                    else if (!string.IsNullOrEmpty(draggingComment))
+                    {
+                        var box = graph.comments?.Find(c => c != null && c.id == draggingComment);
+                        if (box != null)
+                        {
+                            Vector2 worldDelta = e.delta / graph.zoom;
+                            box.position += worldDelta;
+                            if (box.moveContainedNodes)
+                            {
+                                for (int i = 0; i < commentDragNodes.Count; i++)
+                                    if (commentDragNodes[i] != null) commentDragNodes[i].position += worldDelta;
+                                for (int i = 0; i < commentDragNestedBoxes.Count; i++)
+                                    if (commentDragNestedBoxes[i] != null) commentDragNestedBoxes[i].position += worldDelta;
+                            }
+                            EditorUtility.SetDirty(graph);
+                        }
+                        e.Use();
+                    }
+                    else if (!string.IsNullOrEmpty(resizingComment))
+                    {
+                        var box = graph.comments?.Find(c => c != null && c.id == resizingComment);
+                        if (box != null)
+                        {
+                            Vector2 nextSize = box.size + e.delta / graph.zoom;
+                            box.size = new Vector2(Mathf.Max(ABBuildGraph.MinCommentSize.x, nextSize.x), Mathf.Max(ABBuildGraph.MinCommentSize.y, nextSize.y));
+                            EditorUtility.SetDirty(graph);
+                        }
+                        e.Use();
+                    }
+                    else if (isMarqueeSelecting)
+                    {
+                        marqueeEnd = e.mousePosition;
+                        var mRect = GetMarqueeScreenRect();
+                        selectedNodes.Clear();
+                        if (marqueeAdditive) foreach (string id in marqueeInitialSelection) selectedNodes.Add(id);
+                        if (mRect.width >= 3f || mRect.height >= 3f)
+                        {
+                            for (int i = 0; i < graph.nodes.Count; i++)
+                            {
+                                var n = graph.nodes[i];
+                                if (n != null && mRect.Overlaps(NodeRect(n), true))
+                                    selectedNodes.Add(n.id);
+                            }
+                        }
+                        selectedNode = selectedNodes.Count == 1 ? selectedNodes.First() : (selectedNodes.Contains(selectedNode) ? selectedNode : selectedNodes.FirstOrDefault());
+                        if (selectedNodes.Count > 0) selectedComment = null;
+                        e.Use();
+                    }
+                }
                 Repaint();
             }
             if (e.type == EventType.MouseUp)
@@ -355,9 +553,10 @@ namespace ResourceBuildGraph
                 if (connecting != null)
                     foreach (var node in graph.nodes)
                         if (node.kind != BuildNodeKind.Source && Vector2.Distance(e.mousePosition, InPort(node)) < 14) { Connect(connecting, node); connecting = null; break; }
-                dragging = null; Repaint();
+                dragging = null;
+                ResetCommentAndMarqueeTransient();
+                Repaint();
             }
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Delete && !EditorGUIUtility.editingTextField && selectedNode != null) { DeleteSelected(); e.Use(); }
         }
         void NotifyLockBlocked(string title, string reason)
         {
@@ -417,6 +616,11 @@ namespace ResourceBuildGraph
         }
         void DeleteSelected()
         {
+            if (string.IsNullOrEmpty(selectedNode) && !string.IsNullOrEmpty(selectedComment))
+            {
+                DeleteCommentById(selectedComment);
+                return;
+            }
             var targetNode = graph == null ? null : graph.nodes.Find(n => n.id == selectedNode);
             if (targetNode != null && targetNode.collectedLocked)
             {
@@ -428,7 +632,7 @@ namespace ResourceBuildGraph
                 NotifyLockBlocked("禁止删除固定阶段输出节点", "当前分包模式下阶段输出节点由配置固定维护，不允许单独删除。\n如需切回单输出节点，请在右侧将【交付分包模式】切换为【单包全量】。");
                 return;
             }
-            Change("删除节点"); graph.nodes.RemoveAll(n => n.id == selectedNode); graph.edges.RemoveAll(e => e.from == selectedNode || e.to == selectedNode); selectedNode = null; connecting = dragging = null; Repaint();
+            Change("删除节点"); graph.nodes.RemoveAll(n => n.id == selectedNode); graph.edges.RemoveAll(e => e.from == selectedNode || e.to == selectedNode); selectedNodes.Remove(selectedNode); selectedNode = null; connecting = dragging = null; Repaint();
         }
         void Disconnect(BuildEdge edge)
         {
@@ -524,6 +728,26 @@ namespace ResourceBuildGraph
             ABFieldHelp.LabelWithHelp("上游输入扫描范围", "上游输入扫描范围（递归状态核对）", ABHelpTexts.PackUpstreamScan);
             EditorGUILayout.HelpBox(upstreamScan.Text, MessageType.None);
             EditorGUILayout.HelpBox(ABPackRulePresentation.ScanHint, MessageType.None);
+        }
+
+        void EnableUpstreamSourceRecursion(string packId)
+        {
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            var pending = new Stack<string>();
+            pending.Push(packId);
+            while (pending.Count > 0)
+            {
+                string id = pending.Pop();
+                if (!visited.Add(id)) continue;
+                foreach (var e in graph.edges)
+                    if (e != null && e.to == id && !string.IsNullOrEmpty(e.from))
+                        pending.Push(e.from);
+            }
+            foreach (var src in graph.nodes)
+            {
+                if (src != null && src.kind == BuildNodeKind.Source && visited.Contains(src.id) && !src.collectedLocked)
+                    src.recursive = true;
+            }
         }
 
         void Inspector()
@@ -647,10 +871,26 @@ namespace ResourceBuildGraph
                         if (!ABBuildGraph.IsValidDownloadGroup(node.downloadGroup, out _, out string groupErr))
                             EditorGUILayout.HelpBox(groupErr, MessageType.Error);
                     }
-                    ABFieldHelp.LabelWithHelp("分包方式", "分包方式（4 种打包规则详解与目录示例）", ABHelpTexts.PackModeAll);
+                    ABFieldHelp.LabelWithHelp("分包方式", "分包方式（5 种打包规则详解与目录示例）", ABHelpTexts.PackModeAll);
                     using (new EditorGUI.DisabledScope(node.collectedLocked))
-                        node.packMode = (PackMode)ABFieldHelp.PopupNoLabel((int)node.packMode, ABPackRulePresentation.Labels, "分包方式（4 种打包规则详解与目录示例）", ABHelpTexts.PackModeAll);
+                        node.packMode = (PackMode)ABFieldHelp.PopupNoLabel((int)node.packMode, ABPackRulePresentation.Labels, "分包方式（5 种打包规则详解与目录示例）", ABHelpTexts.PackModeAll);
                     if (node.packMode == PackMode.PerDirectory) EditorGUILayout.HelpBox(ABPackRulePresentation.DirectoryHint, MessageType.None);
+                    if (node.packMode == PackMode.PerSubdirectory)
+                    {
+                        node.subdirectoryRecursive = ABFieldHelp.Toggle("递归包含子目录内资产", node.subdirectoryRecursive, ABHelpTexts.PackSubdirectoryRecursive);
+                        EditorGUILayout.HelpBox(node.subdirectoryRecursive ? ABPackRulePresentation.SubdirectoryHintRecursive : ABPackRulePresentation.SubdirectoryHintDirectOnly, MessageType.None);
+                        if (upstreamScan == null) upstreamScan = new ABUpstreamScanSummary();
+                        upstreamScan.Refresh(graph, node.id);
+                        if (upstreamScan.SourceCount > 0 && upstreamScan.EnabledCount < upstreamScan.SourceCount)
+                        {
+                            EditorGUILayout.HelpBox("注意：上游存在关闭了【递归扫描子目录】的资源输入节点，将导致无法采集到一级子文件夹内的资产。", MessageType.Warning);
+                            if (GUILayout.Button("一键开启上游输入节点的递归扫描"))
+                            {
+                                EnableUpstreamSourceRecursion(node.id);
+                                GUI.changed = true;
+                            }
+                        }
+                    }
                     if (node.packMode == PackMode.ByCount)
                     {
                         ABFieldHelp.LabelWithHelp("每包资源数", "每包资源数（按数量切片合包）", ABHelpTexts.PackAssetsPerBundle);
@@ -686,7 +926,9 @@ namespace ResourceBuildGraph
                 }
             }
             if (EditorGUI.EndChangeCheck()) { EditorUtility.SetDirty(graph); stale = true; }
-            if (node != null && GUILayout.Button((node.collectedLocked || graph.IsProtectedRoleOutput(node) ? "🔒 " : "") + "删除选中节点")) DeleteSelected();
+            if (node != null && selectedNodes.Count <= 1 && GUILayout.Button((node.collectedLocked || graph.IsProtectedRoleOutput(node) ? "🔒 " : "") + "删除选中节点")) DeleteSelected();
+            DrawMultiNodeSelectionInspector();
+            DrawCommentInspector();
         }
 
         void DrawLoginCollectionBox()

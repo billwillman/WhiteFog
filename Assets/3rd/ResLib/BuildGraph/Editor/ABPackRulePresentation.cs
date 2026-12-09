@@ -9,11 +9,14 @@ namespace ResourceBuildGraph
     {
         internal const string DirectoryLabel = "每目录一个 AB（仅直属资源，子目录独立）";
         internal const string CountLabel = "每 N 个资源一个 AB";
-        internal static readonly string[] Labels = { "单文件一个 AB", DirectoryLabel, "集合合为一个 AB", CountLabel };
+        internal const string SubdirectoryLabel = "每个一级子目录一个 AB（省节点）";
+        internal static readonly string[] Labels = { "单文件一个 AB", DirectoryLabel, "集合合为一个 AB", CountLabel, SubdirectoryLabel };
         internal const string CountHint = "将上游收集并筛选后的资源按完整路径升序排列，每 N 个打为一个 AB，尾包可少于 N 个。只打根目录或包含所有子目录，由资源输入的递归开关决定；开启后各级资源统一计数。自动补齐的依赖另行分包，不占 N 的名额。";
         internal const string DirectoryHint = "每个目录只打包直属资源，子目录独立成包。是否收集子目录，由上游资源输入的递归开关决定；逻辑分组名不会把这些目录合成一个包。";
+        internal const string SubdirectoryHintRecursive = "只需 1 个父目录输入节点：父目录下的每个一级子文件夹各自打为 1 个 AB，且该一级子文件夹底下的所有多级子孙资产全部合并进这同一个 AB（不再拆碎）；父目录根下的直属散落文件单独成包。后续新增一级子文件夹会自动独立出包。";
+        internal const string SubdirectoryHintDirectOnly = "只需 1 个父目录输入节点：父目录下的每个一级子文件夹各自打为 1 个 AB，但仅打包该一级子文件夹第一层的直属资产（跳过二、三级孙子文件夹内的资产）；父目录根下的直属散落文件单独成包。";
         internal const string ScanHint = "仅读取上游输入的开关，不代表已完成扫描。开关仅对目录生效；单独选入的文件不受影响，收集结果仍经过筛选节点。请到对应资源输入节点修改。";
-        internal static string ShortName(PackMode mode) => mode == PackMode.PerDirectory ? "每目录一个 AB" : Labels[(int)mode];
+        internal static string ShortName(PackMode mode) => mode == PackMode.PerDirectory ? "每目录一个 AB" : mode == PackMode.PerSubdirectory ? "每子目录一个 AB" : Labels[(int)mode];
     }
 
     // One bounded, window-local snapshot. Repaint/pan/zoom reuse the same text.

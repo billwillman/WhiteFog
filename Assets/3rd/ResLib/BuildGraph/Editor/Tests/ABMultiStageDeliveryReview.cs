@@ -184,6 +184,7 @@ namespace ResourceBuildGraph.Tests
             yield return ReviewMiniGameProxyBridgeViaAutoUpdateMgr(Path.Combine(activeTempWorkRoot, "MiniGameBridgeCdn"));
             ReviewLoginCollectionLocksAndDeduplication(activeFixtureRoot + "/Collection");
             ReviewWeixinOneClickSetupTool();
+            ReviewCommentBoxesAndPerSubdirectoryPacking(activeFixtureRoot + "/SubdirAndComments");
 
             Directory.CreateDirectory("Logs");
             File.WriteAllLines("Logs/ABMultiStageDeliveryReview.tsv", checks, new UTF8Encoding(false));
@@ -971,6 +972,162 @@ namespace ResourceBuildGraph.Tests
             }
             finally
             {
+                UnityEngine.Object.DestroyImmediate(graph);
+            }
+        }
+
+        static void ReviewCommentBoxesAndPerSubdirectoryPacking(string assetRoot)
+        {
+            string parentRoot = assetRoot + "/ParentRoot";
+            Directory.CreateDirectory(parentRoot + "/SubA/Deep");
+            Directory.CreateDirectory(parentRoot + "/SubB");
+            Directory.CreateDirectory(assetRoot + "/ImportRoot/Alpha");
+            Directory.CreateDirectory(assetRoot + "/ImportRoot/Beta");
+
+            File.WriteAllText(parentRoot + "/root_direct.txt", "ROOT_DIRECT");
+            File.WriteAllText(parentRoot + "/SubA/a1.txt", "SUB_A_DIRECT");
+            File.WriteAllText(parentRoot + "/SubA/Deep/a2.txt", "SUB_A_DEEP");
+            File.WriteAllText(parentRoot + "/SubB/b1.txt", "SUB_B_DIRECT");
+            File.WriteAllText(assetRoot + "/ImportRoot/Alpha/alpha.txt", "ALPHA");
+            File.WriteAllText(assetRoot + "/ImportRoot/Beta/beta.txt", "BETA");
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+            var graph = ScriptableObject.CreateInstance<ABBuildGraph>();
+            ABBuildGraphWindow window = null;
+            try
+            {
+                // 1) Test PackMode.PerSubdirectory with subdirectoryRecursive = true vs false on a SINGLE Source -> Pack branch
+                graph.CreateDefault();
+                var src = graph.nodes.First(n => n.kind == BuildNodeKind.Source);
+                var pack = graph.nodes.First(n => n.kind == BuildNodeKind.Pack);
+                src.sourceGuids.Add(AssetDatabase.AssetPathToGUID(parentRoot));
+                src.recursive = true;
+                pack.packMode = PackMode.PerSubdirectory;
+                pack.subdirectoryRecursive = true;
+
+                var planRec = ABGraphPlanner.Evaluate(graph);
+                Check(planRec.Valid && planRec.bundles.Count == 3,
+                    "PackMode.PerSubdirectory (recursive=true) produces 3 bundles (root direct + SubA + SubB) from 1 Source->Pack branch");
+                var rootBundle = planRec.bundles.First(b => b.assets.Contains(parentRoot + "/root_direct.txt"));
+                var subABundle = planRec.bundles.First(b => b.assets.Contains(parentRoot + "/SubA/a1.txt"));
+                var subBBundle = planRec.bundles.First(b => b.assets.Contains(parentRoot + "/SubB/b1.txt"));
+                Check(rootBundle.assets.Count == 1 &&
+                      subABundle.assets.Count == 2 && subABundle.assets.Contains(parentRoot + "/SubA/Deep/a2.txt") &&
+                      subBBundle.assets.Count == 1,
+                    "PackMode.PerSubdirectory (recursive=true) merges 2nd/3rd-level descendants into 1st-level subfolder AB while keeping root direct files separate");
+                Check(ABBundleDisplay.Kind(subABundle, planRec) == "子目录包" && ABBundleDisplay.Title(subABundle).Contains("SubA"),
+                    "ABBundleDisplay labels PerSubdirectory bundle as 子目录包 with subfolder title");
+
+                using (var job = new ABPreviewJob(graph, null, 2))
+                {
+                    // Comment Box edits are view-only and must NOT invalidate ABPreviewJob snapshot!
+                    var wrapped = graph.WrapNodesInComment(new[] { src, pack }, "子目录省节点组");
+                    Check(wrapped != null && wrapped.moveContainedNodes && graph.GetNodesInsideComment(wrapped).Count == 2,
+                        "WrapNodesInComment wraps selected nodes with moveContainedNodes=true by default");
+                    wrapped.position += new Vector2(8f, 4f);
+                    Check(job.Matches(graph),
+                        "Comment Box creation and movement preserve preview snapshot without triggering redundant scan");
+
+                    // Toggling subdirectoryRecursive IS semantic and MUST invalidate ABPreviewJob snapshot!
+                    pack.subdirectoryRecursive = false;
+                    Check(!job.Matches(graph),
+                        "Toggling subdirectoryRecursive invalidates preview snapshot");
+                    job.Cancel();
+                }
+
+                var planDirectOnly = ABGraphPlanner.Evaluate(graph);
+                Check(planDirectOnly.Valid && planDirectOnly.bundles.Count == 3 &&
+                      !planDirectOnly.explicitAssets.Contains(parentRoot + "/SubA/Deep/a2.txt") &&
+                      planDirectOnly.bundles.First(b => b.assets.Contains(parentRoot + "/SubA/a1.txt")).assets.Count == 1,
+                    "PackMode.PerSubdirectory (recursive=false) packs only 1st-level subfolder direct assets and skips deeper nested folders");
+
+                // 2) Test Directory Importer wrapInComment + ArrangeRecipe refit + Safe Comment Delete (preserving child nodes)
+                string importParent = assetRoot + "/ImportRoot";
+                var previewEntries = ABDirectoryRuleImporter.Preview(graph, importParent, PackMode.Together, true);
+                var importRes = ABDirectoryRuleImporter.Apply(
+                    graph,
+                    importParent,
+                    PackMode.Together,
+                    true,
+                    previewEntries.Where(e => e.available).Select(e => e.guid),
+                    wrapInComment: true);
+                Check(importRes.count == 2 && importRes.comment != null &&
+                      graph.GetNodesInsideComment(importRes.comment).Count == importRes.createdNodes.Count,
+                    "ABDirectoryRuleImporter(wrapInComment=true) wraps newly imported branches in a Comment Box");
+
+                window = ABBuildGraphWindow.Open();
+                window.SetGraph(graph);
+                var winType = typeof(ABBuildGraphWindow);
+                var flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+
+                // ArrangeRecipe keeps comment members grouped and auto-refits comment bounds
+                Check(window.ArrangeRecipe(graph), "ArrangeRecipe succeeds on graph with Comment Boxes");
+                Check(importRes.createdNodes.All(n => ABBuildGraph.IsNodeInsideComment(n, importRes.comment)),
+                    "ArrangeRecipe preserves Comment Box grouping and auto-refits bounds around rearranged child nodes");
+
+                // Deleting selected Comment Box removes ONLY the Comment Box and preserves all enclosed BuildNodes!
+                int nodeCountBeforeDelete = graph.nodes.Count;
+                int commentCountBeforeDelete = graph.comments.Count;
+                winType.GetField("selectedNode", flags).SetValue(window, null);
+                winType.GetField("selectedComment", flags).SetValue(window, importRes.comment.id);
+                winType.GetMethod("DeleteSelected", flags).Invoke(window, null);
+                Check(graph.comments.Count == commentCountBeforeDelete - 1 &&
+                      !graph.comments.Any(c => c.id == importRes.comment.id) &&
+                      graph.nodes.Count == nodeCountBeforeDelete,
+                    "Deleting a Comment Box deletes only the Comment Box and keeps all enclosed nodes intact");
+
+                // 3) Real Chinese directory names + custom group name with spaces (e.g. 宗师之上 逻辑资源 / 公式,动作,受击,技能,角色)
+                // Verifies UTF-8 RuntimeBundleName avoids equal-length Chinese '?' MD5 collision AND builds real ABs cleanly!
+                string cnParent = assetRoot + "/宗师之上/逻辑资源";
+                string[] cnSubDirs = { "公式", "动作", "受击", "技能", "角色" };
+                foreach (string sub in cnSubDirs)
+                {
+                    Directory.CreateDirectory(cnParent + "/" + sub);
+                    File.WriteAllText(cnParent + "/" + sub + "/sample_" + sub + ".txt", "CN_PAYLOAD_" + sub, Encoding.UTF8);
+                }
+                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
+
+                var cnGraph = ScriptableObject.CreateInstance<ABBuildGraph>();
+                try
+                {
+                    cnGraph.CreateDefault();
+                    cnGraph.target = EditorUserBuildSettings.activeBuildTarget;
+                    cnGraph.useProjectVersion = false;
+                    cnGraph.releaseVersion = "1.000";
+                    cnGraph.outputRoot = "outPath/CnSubdirReview_" + Guid.NewGuid().ToString("N").Substring(0, 6);
+                    var cnSrc = cnGraph.nodes.First(n => n.kind == BuildNodeKind.Source);
+                    var cnPack = cnGraph.nodes.First(n => n.kind == BuildNodeKind.Pack);
+                    cnSrc.sourceGuids.Add(AssetDatabase.AssetPathToGUID(cnParent));
+                    cnPack.packMode = PackMode.PerSubdirectory;
+                    cnPack.subdirectoryRecursive = true;
+                    cnPack.customBundleName = true;
+                    cnPack.bundleName = "宗师之上 逻辑资源";
+
+                    var cnBuilt = ABGraphBuilder.Build(cnGraph, false);
+                    Check(cnBuilt.Valid && cnBuilt.bundles.Count == cnSubDirs.Length,
+                        "Chinese equal-length subdirectories (公式/动作/受击/技能/角色) under PerSubdirectory build 5 distinct ABs without MD5 collision");
+                    Check(cnBuilt.bundles.Select(b => ABGraphPlanner.RuntimeBundleName(b.name)).Distinct(StringComparer.Ordinal).Count() == cnSubDirs.Length,
+                        "All 5 Chinese subdirectory bundles produce unique UTF-8 filename MD5s");
+                    var skillBundle = cnBuilt.bundles.First(b => b.assets.Any(a => a.Contains("/技能/")));
+                    var loadedCnAb = AssetBundle.LoadFromFile(Path.Combine(cnBuilt.builtDirectory, ABGraphPlanner.RuntimeBundleName(skillBundle.name)));
+                    try
+                    {
+                        Check(loadedCnAb != null && loadedCnAb.GetAllAssetNames().Length == 1,
+                            "Built Chinese subdirectory AssetBundle loads cleanly from runtime MD5 filename");
+                    }
+                    finally
+                    {
+                        if (loadedCnAb != null) loadedCnAb.Unload(true);
+                    }
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(cnGraph);
+                }
+            }
+            finally
+            {
+                if (window != null) window.Close();
                 UnityEngine.Object.DestroyImmediate(graph);
             }
         }

@@ -39,7 +39,7 @@ namespace ResourceBuildGraph
             {
                 id = n.id, title = n.title, kind = n.kind, sourceGuids = new List<string>(n.sourceGuids), recursive = n.recursive,
                 extensions = n.extensions, includePattern = n.includePattern, excludePattern = n.excludePattern,
-                packMode = n.packMode, assetsPerBundle = n.assetsPerBundle, bundleName = n.bundleName, customBundleName = n.customBundleName,
+                packMode = n.packMode, subdirectoryRecursive = n.subdirectoryRecursive, assetsPerBundle = n.assetsPerBundle, bundleName = n.bundleName, customBundleName = n.customBundleName,
                 outputTier = n.outputTier, downloadGroup = n.downloadGroup, collectedLocked = n.collectedLocked,
                 collectedTier = n.collectedTier, lockedSourceGuids = new List<string>(n.lockedSourceGuids ?? new List<string>()),
                 collectedStamp = n.collectedStamp
@@ -57,7 +57,8 @@ namespace ResourceBuildGraph
                 var a = nodes[i]; var b = graph.nodes[i];
                 if (a == null || b == null) { if (a != b) return false; continue; }
                 if (a.id != b.id || a.title != b.title || a.kind != b.kind || a.recursive != b.recursive || a.extensions != b.extensions ||
-                    a.includePattern != b.includePattern || a.excludePattern != b.excludePattern || a.packMode != b.packMode || a.assetsPerBundle != b.assetsPerBundle ||
+                    a.includePattern != b.includePattern || a.excludePattern != b.excludePattern || a.packMode != b.packMode ||
+                    a.subdirectoryRecursive != b.subdirectoryRecursive || a.assetsPerBundle != b.assetsPerBundle ||
                     a.bundleName != b.bundleName || a.customBundleName != b.customBundleName ||
                     a.outputTier != b.outputTier || (a.downloadGroup ?? "") != (b.downloadGroup ?? "") ||
                     a.collectedLocked != b.collectedLocked || a.collectedTier != b.collectedTier ||
@@ -200,6 +201,24 @@ namespace ResourceBuildGraph
                 }
             return "";
         }
+        List<string> UpstreamRootFolders(BuildNode pack)
+        {
+            var upstream = new HashSet<string>(); Collect(pack.id, upstream);
+            var list = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var source in snapshot.nodes.Where(n => n.kind == BuildNodeKind.Source && upstream.Contains(n.id)).OrderBy(n => n.id, StringComparer.Ordinal))
+                foreach (string guid in source.sourceGuids)
+                {
+                    if (!guidPaths.TryGetValue(guid, out string path) || string.IsNullOrEmpty(path)) continue;
+                    if (path != "Assets" && !path.StartsWith("Assets/", StringComparison.Ordinal)) continue;
+                    if (!folders.Contains(path)) continue;
+                    string norm = path.Replace('\\', '/').TrimEnd('/');
+                    if (!string.IsNullOrEmpty(norm) && seen.Add(norm)) list.Add(norm);
+                }
+            // Match deepest selected root folder first if multiple nested folders were added.
+            list.Sort((a, b) => b.Length.CompareTo(a.Length));
+            return list;
+        }
         static Regex[] Patterns(string patterns)
         {
             if (string.IsNullOrWhiteSpace(patterns)) return Array.Empty<Regex>();
@@ -260,6 +279,8 @@ namespace ResourceBuildGraph
                 }
                 string groupName = node.packMode == PackMode.PerAsset ? "" : GroupName(node).Trim();
                 if (node.packMode != PackMode.PerAsset && string.IsNullOrWhiteSpace(groupName)) plan.errors.Add("请先选择上游输入目录，或填写逻辑分组名：" + node.title);
+                List<string> rootFolders = node.packMode == PackMode.PerSubdirectory ? UpstreamRootFolders(node) : null;
+                var packedFiles = new SortedSet<string>(StringComparer.Ordinal);
                 int assetIndex = 0;
                 foreach (var path in files)
                 {
@@ -269,19 +290,67 @@ namespace ResourceBuildGraph
                         skippedByLockedCount++;
                         continue;
                     }
-                    string key = node.packMode == PackMode.PerAsset ? "asset:" + path.ToLowerInvariant() :
-                        node.packMode == PackMode.PerDirectory ? "dir:" + groupName + ":" + Path.GetDirectoryName(path).Replace('\\', '/').ToLowerInvariant() : "group:" + groupName;
-                    string namePath = node.packMode == PackMode.PerAsset ? path : node.packMode == PackMode.PerDirectory ? Path.GetDirectoryName(path) :
-                        ABBuildGraph.UsesDirectoryGroupName(node) ? GroupPath(node) : groupName;
-                    if (node.packMode == PackMode.ByCount)
+                    string key;
+                    string namePath;
+                    if (node.packMode == PackMode.PerSubdirectory)
                     {
-                        string batch = (assetIndex++ / node.assetsPerBundle + 1).ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
-                        key = "count:" + groupName + ":" + batch;
-                        namePath += "/__batch_" + batch;
+                        string matchedRoot = null;
+                        for (int ri = 0; ri < rootFolders.Count; ri++)
+                        {
+                            string candidate = rootFolders[ri];
+                            if (path.StartsWith(candidate + "/", StringComparison.OrdinalIgnoreCase))
+                            {
+                                matchedRoot = candidate;
+                                break;
+                            }
+                        }
+                        string bucketDir;
+                        string childFolderName = null;
+                        if (matchedRoot != null)
+                        {
+                            string rel = path.Substring(matchedRoot.Length + 1);
+                            int firstSlash = rel.IndexOf('/');
+                            if (firstSlash < 0)
+                            {
+                                // Direct file sitting inside the selected parent root folder itself
+                                bucketDir = matchedRoot;
+                            }
+                            else
+                            {
+                                childFolderName = rel.Substring(0, firstSlash);
+                                string afterChild = rel.Substring(firstSlash + 1);
+                                if (!node.subdirectoryRecursive && afterChild.IndexOf('/') >= 0)
+                                    continue; // Non-recursive subdirectory option skips 2nd/3rd-level grandchild folders
+                                bucketDir = matchedRoot + "/" + childFolderName;
+                            }
+                        }
+                        else
+                        {
+                            // Explicit single-file input fallback
+                            bucketDir = (Path.GetDirectoryName(path) ?? "").Replace('\\', '/');
+                        }
+                        key = "subdir:" + groupName + ":" + bucketDir.ToLowerInvariant();
+                        namePath = ABBuildGraph.UsesDirectoryGroupName(node)
+                            ? bucketDir
+                            : (string.IsNullOrEmpty(childFolderName) ? groupName : groupName + "/" + childFolderName);
                     }
+                    else
+                    {
+                        key = node.packMode == PackMode.PerAsset ? "asset:" + path.ToLowerInvariant() :
+                            node.packMode == PackMode.PerDirectory ? "dir:" + groupName + ":" + Path.GetDirectoryName(path).Replace('\\', '/').ToLowerInvariant() : "group:" + groupName;
+                        namePath = node.packMode == PackMode.PerAsset ? path : node.packMode == PackMode.PerDirectory ? Path.GetDirectoryName(path) :
+                            ABBuildGraph.UsesDirectoryGroupName(node) ? GroupPath(node) : groupName;
+                        if (node.packMode == PackMode.ByCount)
+                        {
+                            string batch = (assetIndex++ / node.assetsPerBundle + 1).ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
+                            key = "count:" + groupName + ":" + batch;
+                            namePath += "/__batch_" + batch;
+                        }
+                    }
+                    packedFiles.Add(path);
                     Assign(path, key, node.id, node.title, namePath, packTier, packGroup, node.id, node.collectedLocked);
                 }
-                sets[node.id] = files; plan.nodeCounts[node.id] = files.Count;
+                sets[node.id] = packedFiles; plan.nodeCounts[node.id] = packedFiles.Count;
             }
             foreach (var node in activeOrder.Where(n => n.kind == BuildNodeKind.Output))
             {

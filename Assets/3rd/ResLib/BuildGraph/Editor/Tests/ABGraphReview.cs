@@ -80,7 +80,7 @@ namespace ResourceBuildGraph.Tests
             string root = "Assets/ABCollisionFixture"; Directory.CreateDirectory(root);
             File.WriteAllText(root + "/a.txt", "a"); File.WriteAllText(root + "/b.txt", "b");
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
-            foreach (var pair in new[] { new[] { "A/B", "A$B" }, new[] { "甲", "乙" } })
+            foreach (var pair in new[] { new[] { "A/B", "A$B" } })
             {
                 var graph = Graph(root + "/a.txt");
                 try
@@ -90,10 +90,22 @@ namespace ResourceBuildGraph.Tests
                     var pack = graph.Add(BuildNodeKind.Pack, Vector2.zero); pack.packMode = PackMode.Together; pack.customBundleName = true; pack.bundleName = pair[1];
                     graph.edges.Add(new BuildEdge(source.id, pack.id)); graph.edges.Add(new BuildEdge(pack.id, graph.nodes[2].id));
                     var plan = ABGraphPlanner.Evaluate(graph);
-                    Check(!plan.Valid && plan.errors.Any(e => e.Contains("MD5 冲突")), "legacy path or ASCII name collision fails explicitly: " + pair[0]);
+                    Check(!plan.Valid && plan.errors.Any(e => e.Contains("MD5 冲突")), "legacy path separator collision fails explicitly: " + pair[0]);
                 }
                 finally { UnityEngine.Object.DestroyImmediate(graph); }
             }
+            var cnGraph = Graph(root + "/a.txt");
+            try
+            {
+                cnGraph.nodes[1].packMode = PackMode.Together; cnGraph.nodes[1].customBundleName = true; cnGraph.nodes[1].bundleName = "甲";
+                var source = cnGraph.Add(BuildNodeKind.Source, Vector2.zero); source.sourceGuids.Add(AssetDatabase.AssetPathToGUID(root + "/b.txt"));
+                var pack = cnGraph.Add(BuildNodeKind.Pack, Vector2.zero); pack.packMode = PackMode.Together; pack.customBundleName = true; pack.bundleName = "乙";
+                cnGraph.edges.Add(new BuildEdge(source.id, pack.id)); cnGraph.edges.Add(new BuildEdge(pack.id, cnGraph.nodes[2].id));
+                var cnPlan = ABGraphPlanner.Evaluate(cnGraph);
+                Check(cnPlan.Valid && ABGraphPlanner.RuntimeBundleName(cnPlan.bundles[0].name) != ABGraphPlanner.RuntimeBundleName(cnPlan.bundles[1].name),
+                    "non-ASCII Chinese bundle names produce distinct UTF-8 filename MD5s without colliding");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(cnGraph); }
         }
         public static void RunConnections()
         {

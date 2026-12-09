@@ -87,13 +87,14 @@ namespace ResourceBuildGraph
             return name;
         }
 
-        // Legacy MD5 publishing hashes the filename WITHOUT its last extension,
-        // using ASCII (not UTF8 and not the grouping key). The index is special.
+        // MD5 publishing hashes the filename WITHOUT its last extension using UTF-8:
+        // pure-ASCII names produce the exact same bytes/MD5 as legacy ASCII, while
+        // Chinese directory/group/asset names (e.g. 公式/动作/受击/技能/角色) never collapse to '?' and collide.
         public static string RuntimeBundleName(string bundleName)
         {
             if (bundleName.Equals("AssetBundles.xml", StringComparison.OrdinalIgnoreCase)) return "AssetBundles.xml";
             using (var md5 = MD5.Create())
-                return BitConverter.ToString(md5.ComputeHash(Encoding.ASCII.GetBytes(Path.GetFileNameWithoutExtension(bundleName)))).Replace("-", "").ToLowerInvariant();
+                return BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(Path.GetFileNameWithoutExtension(bundleName)))).Replace("-", "").ToLowerInvariant();
         }
 
         // No filename convention checks: '@' and '_' are ordinary characters.
