@@ -94,6 +94,7 @@ try {
 
     foreach ($metaRel in @(
         'Assets\3rd\ResLib\AutoUpdate\AutoUpdateMaintenanceStates.cs.meta',
+        'Assets\3rd\ResLib\BuildGraph\Editor\ABFieldHelpWindow.cs.meta',
         'Assets\3rd\ResLib\BuildGraph\Editor\ABLoginCollectionTracker.cs.meta',
         'Assets\3rd\ResLib\BuildGraph\Editor\ABWeixinMiniGameSetup.cs.meta',
         'Assets\3rd\ResLib\BuildGraph\Editor\Tests\ABMultiStageDeliveryReview.cs.meta'

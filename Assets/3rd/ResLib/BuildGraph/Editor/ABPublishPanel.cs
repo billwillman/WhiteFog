@@ -329,14 +329,14 @@ namespace ResourceBuildGraph
 
         public static void PerformanceFields(ABBuildGraph graph)
         {
-            graph.incrementalBundles = EditorGUILayout.Toggle(new GUIContent("复用 AB 增量缓存", "保留 Library 下的 AB 与 Manifest，仍由 Unity 判断依赖变化；关闭则使用本次独立目录全量构建。不会复用旧发布结果。"), graph.incrementalBundles);
-            graph.fileIoConcurrency = EditorGUILayout.IntSlider(new GUIContent("文件 IO 并发", "仅复制 / 哈希校验并行；Unity 构建和 AssetDatabase 仍在主线程。默认 2，机械硬盘可设 1。"), ABFileWork.Workers(graph.fileIoConcurrency), 1, 8);
+            graph.incrementalBundles = ABFieldHelp.Toggle("复用 AB 增量缓存", graph.incrementalBundles, ABHelpTexts.IncrementalBundles);
+            graph.fileIoConcurrency = ABFieldHelp.IntSlider("文件 IO 并发", ABFileWork.Workers(graph.fileIoConcurrency), 1, 8, ABHelpTexts.FileIoConcurrency);
         }
 
         public static void VersionFields(ABBuildGraph graph)
         {
-            graph.useProjectVersion = EditorGUILayout.Toggle("读取 buildVersion.cfg", graph.useProjectVersion);
-            if (!graph.useProjectVersion) graph.releaseVersion = EditorGUILayout.TextField("资源版本", graph.releaseVersion);
+            graph.useProjectVersion = ABFieldHelp.Toggle("读取 buildVersion.cfg", graph.useProjectVersion, ABHelpTexts.UseProjectVersion);
+            if (!graph.useProjectVersion) graph.releaseVersion = ABFieldHelp.TextField("资源版本", graph.releaseVersion, ABHelpTexts.ReleaseVersion);
             try
             {
                 var layout = ABOutputLayout.Resolve(graph);

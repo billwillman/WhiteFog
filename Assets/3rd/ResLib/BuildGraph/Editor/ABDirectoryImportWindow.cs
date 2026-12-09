@@ -48,10 +48,10 @@ namespace ResourceBuildGraph
             EditorGUILayout.HelpBox("默认每个目录只打包直属有效资源，子目录独立成包。递归扫描只增加目录，不把后代资源并入父包；父目录自身的文件不在本次导入范围。", MessageType.Info);
             using (new EditorGUI.DisabledScope(true)) EditorGUILayout.ObjectField("目标配置", graph, typeof(ABBuildGraph), false);
             EditorGUI.BeginChangeCheck();
-            parent = (DefaultAsset)EditorGUILayout.ObjectField("父目录", parent, typeof(DefaultAsset), false);
-            directDirectoryBundles = EditorGUILayout.Popup("导入规则", directDirectoryBundles ? 0 : 1, ImportRules) == 0;
+            parent = (DefaultAsset)ABFieldHelp.ObjectField("父目录", parent, typeof(DefaultAsset), false, ABHelpTexts.DirImportParent);
+            directDirectoryBundles = ABFieldHelp.Popup("导入规则", directDirectoryBundles ? 0 : 1, ImportRules, ABHelpTexts.DirImportRule) == 0;
             if (directDirectoryBundles)
-                scanSubdirectories = EditorGUILayout.Toggle(new GUIContent("递归扫描子目录", "关闭：只扫描父目录的一级子目录。开启：扫描所有层级，每个目录只收集直属文件，空目录跳过但继续扫描其下级。"), scanSubdirectories);
+                scanSubdirectories = ABFieldHelp.Toggle("递归扫描子目录", scanSubdirectories, "关闭：只扫描父目录的一级子目录。\n开启：递归扫描父目录下的所有层级子目录，每个含有直属有效资源的目录各自生成一条非递归分包分支（子目录资源绝不会混入父目录包），空目录自动跳过但继续扫描其下级。");
             else DrawTarget();
             bool sharedTarget = !directDirectoryBundles && !string.IsNullOrEmpty(targetNodeId);
             if (!sharedTarget && graph != null && graph.deliveryMode != ABDeliveryMode.FullLocal)
@@ -61,25 +61,25 @@ namespace ResourceBuildGraph
             {
                 using (new EditorGUI.DisabledScope(sharedTarget))
                 {
-                    mode = (PackMode)EditorGUILayout.Popup("统一分包方式", (int)mode, Modes);
+                    mode = (PackMode)ABFieldHelp.Popup("统一分包方式", (int)mode, Modes, ABHelpTexts.PackModeAll);
                     if (mode == PackMode.ByCount)
-                        assetsPerBundle = EditorGUILayout.IntField("每包资源数", assetsPerBundle);
+                        assetsPerBundle = ABFieldHelp.IntField("每包资源数", assetsPerBundle, ABHelpTexts.PackAssetsPerBundle);
                 }
                 if (!sharedTarget && mode == PackMode.ByCount)
                 {
                     if (assetsPerBundle <= 0) EditorGUILayout.HelpBox("每包资源数必须大于 0。", MessageType.Error);
                     EditorGUILayout.HelpBox(ABPackRulePresentation.CountHint, MessageType.None);
                 }
-                recursive = EditorGUILayout.Toggle("收集子目录内全部层级资源", recursive);
+                recursive = ABFieldHelp.Toggle("收集子目录内全部层级资源", recursive, ABHelpTexts.SourceRecursive);
             }
-            nameSuffix = EditorGUILayout.TextField(new GUIContent("名称后缀", sharedTarget ? "仅用于新资源输入节点；不修改已有目标节点或分组名。" : "目录原名 + 后缀，例如 Arctic + _Regions → Arctic_Regions。用于新节点和逻辑分组名；留空保持原名，忽略首尾空白。"), nameSuffix);
-            uniformFilter = EditorGUILayout.Toggle("统一过滤（每个目录）", uniformFilter);
+            nameSuffix = ABFieldHelp.TextField("名称后缀", nameSuffix, "为批量导入生成的新节点标题与逻辑分组名追加统一后缀（例如填写 _VFX，则子目录 Fire 生成 Fire_VFX）。留空保持原目录名。");
+            uniformFilter = ABFieldHelp.Toggle("统一过滤（每个目录）", uniformFilter, "开启后，在每个导入的目录输入与分包之间自动插入一个相同筛选条件的【筛选 / 排除】节点（不会因为过滤把多个目录合并成同一个包）。");
             if (uniformFilter)
             {
                 EditorGUI.indentLevel++;
-                filterExtensions = EditorGUILayout.TextField(new GUIContent("保留扩展名", "例如 prefab,mat,asset,png；留空不限制类型。"), filterExtensions);
-                filterInclude = EditorGUILayout.TextField(new GUIContent("包含路径", "匹配完整 Assets 路径；支持 * 和 ?，多个条件用分号分隔；留空或 * 表示全部。"), filterInclude);
-                filterExclude = EditorGUILayout.TextField(new GUIContent("排除路径", "匹配完整 Assets 路径；支持 * 和 ?，多个条件用分号分隔。排除优先。"), filterExclude);
+                filterExtensions = ABFieldHelp.TextField("保留扩展名", filterExtensions, ABHelpTexts.FilterExtensions);
+                filterInclude = ABFieldHelp.TextField("包含路径", filterInclude, ABHelpTexts.FilterInclude);
+                filterExclude = ABFieldHelp.TextField("排除路径", filterExclude, ABHelpTexts.FilterExclude);
                 EditorGUI.indentLevel--;
                 EditorGUILayout.HelpBox("每个目录生成一份同条件过滤节点，再接各自分包或所选目标，不因过滤合并目录。排除示例：*.unity;*.scene;*/使用说明.txt;*/Samples/*。仅筛选显式输入，必要依赖仍会自动补齐；不会删除文件。", MessageType.None);
             }
@@ -129,7 +129,7 @@ namespace ResourceBuildGraph
             }
             int current = ids.IndexOf(targetNodeId ?? "");
             if (current < 0) { current = ids.Count; ids.Add(targetNodeId); labels.Add("目标已失效，请重新选择"); }
-            int next = EditorGUILayout.Popup(new GUIContent("统一接入节点", "只支持已有的过滤 / 打包节点。选择后所有新输入直接接入该节点，不创建中间分包。"), current, labels.Select(s => new GUIContent(s)).ToArray());
+            int next = ABFieldHelp.Popup("统一接入节点", current, labels.ToArray(), "默认选择【新建独立分包（原方式）】为每个子目录创建独立分包；若选择画布上已有的某个过滤或分包节点，则所有新导入目录的输入节点全部汇入该已有节点。");
             targetNodeId = ids[next];
         }
         void Preview()
@@ -154,7 +154,7 @@ namespace ResourceBuildGraph
                 outputNodeId = preferred.id;
             }
             int current = outputs.FindIndex(o => o.id == outputNodeId);
-            int next = EditorGUILayout.Popup("接入阶段输出", Mathf.Max(0, current), outputs.Select(o => o.title).ToArray());
+            int next = ABFieldHelp.Popup("接入阶段输出", Mathf.Max(0, current), outputs.Select(o => o.title).ToArray(), ABHelpTexts.DirImportOutputStage);
             outputNodeId = outputs[next].id;
         }
         void Import()

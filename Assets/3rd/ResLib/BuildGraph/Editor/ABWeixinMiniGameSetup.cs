@@ -681,17 +681,17 @@ namespace ResourceBuildGraph
 
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("1. 三段式 AB 节点打包配置", EditorStyles.boldLabel);
-            targetGraph = (ABBuildGraph)EditorGUILayout.ObjectField(new GUIContent("目标打包配置", "留空则自动创建或加载 " + ABWeixinMiniGameSetup.DefaultGraphAssetPath), targetGraph, typeof(ABBuildGraph), false);
-            onDemandWarnMB = Mathf.Max(0.05f, EditorGUILayout.FloatField("边玩边下告警阈值 (MiB)", onDemandWarnMB));
-            onDemandErrorMB = Mathf.Max(onDemandWarnMB, EditorGUILayout.FloatField("边玩边下严重阈值 (MiB)", onDemandErrorMB));
-            blockBuildOnOversizeOnDemand = EditorGUILayout.Toggle("超严重阈值时阻断打包", blockBuildOnOversizeOnDemand);
+            targetGraph = (ABBuildGraph)ABFieldHelp.ObjectField("目标打包配置", targetGraph, typeof(ABBuildGraph), false, "留空并点击下方一键生成时，会自动创建或加载默认配置资产：" + ABWeixinMiniGameSetup.DefaultGraphAssetPath + "，并自动切换为微信小游戏三段式（首包 / 二次下载 / 边玩边下）。");
+            onDemandWarnMB = Mathf.Max(0.05f, ABFieldHelp.FloatField("边玩边下告警阈值 (MiB)", onDemandWarnMB, ABHelpTexts.OnDemandWarnMB));
+            onDemandErrorMB = Mathf.Max(onDemandWarnMB, ABFieldHelp.FloatField("边玩边下严重阈值 (MiB)", onDemandErrorMB, ABHelpTexts.OnDemandErrorMB));
+            blockBuildOnOversizeOnDemand = ABFieldHelp.Toggle("超严重阈值时阻断打包", blockBuildOnOversizeOnDemand, ABHelpTexts.BlockOversizeOnDemand);
 
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("2. 微信转换插件参数同步（MiniGameConfig）", EditorStyles.boldLabel);
             var wxAsset = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string wxAssetPath);
             EditorGUILayout.LabelField("微信转换插件状态", wxAsset != null ? "✓ 已就绪 (" + wxAssetPath + ")" : "未检测到 MiniGameConfig.asset");
-            cdnRootUrl = EditorGUILayout.TextField(new GUIContent("DATA_CDN 根地址", "线上填正式 HTTPS CDN 根地址；本地用微信开发者工具联调可点下方【启动本地测试服】自动填入 http://127.0.0.1:端口"), cdnRootUrl);
-            appId = EditorGUILayout.TextField("微信小游戏 AppID", appId);
+            cdnRootUrl = ABFieldHelp.TextField("DATA_CDN 根地址", cdnRootUrl, "微信小游戏远端资源根 URL（不带末尾斜杠与版本号）：\n• 线上发布：填写已加入微信小程序后台 request/downloadFile 合法域名的 HTTPS CDN 地址。\n• 本地联调：可点击下方【▶ 启动本地 CDN 测试服并填入 DATA_CDN】，并在微信开发者工具勾选不校验合法域名（或点击下方关闭 urlCheck 按钮）直接测试完整三段式加载与热更。");
+            appId = ABFieldHelp.TextField("微信小游戏 AppID", appId, "微信公众平台注册的小游戏 AppID（如 wx1234567890abcdef），将自动同步写入 MiniGameConfig.asset 与导出的 project.config.json。");
             using (new EditorGUILayout.HorizontalScope())
             {
                 exportDestination = EditorGUILayout.TextField("小游戏导出目录 (DST)", exportDestination);
@@ -700,9 +700,10 @@ namespace ResourceBuildGraph
                     string picked = EditorUtility.OpenFolderPanel("选择微信小游戏导出目录", Application.dataPath, "wxbuild");
                     if (!string.IsNullOrEmpty(picked)) exportDestination = picked;
                 }
+                ABFieldHelp.Button("小游戏导出目录 (DST)", "微信转换插件导出目标目录：\n• <DST>/minigame：供【微信开发者工具】直接打开的小游戏代码包目录。\n• <DST>/webgl：包含 *.webgl.data.unityweb.bin.br/.txt 首包资源文件；点击下方合并按钮会自动将其拷入 AB 输出根目录 outPath/，实现同一 CDN 根地址托管全部资源。");
             }
-            maxStorageMB = Mathf.Clamp(EditorGUILayout.IntField("本地缓存上限 (MB)", maxStorageMB), 50, 1024);
-            syncFirstPackagePreload = EditorGUILayout.Toggle(new GUIContent("首包联动微信封面预加载", "将已构建【首包输出】的 /ab/<MD5> 自动写入微信 preloadFiles，在编译 WASM 期间并行预下首包 AB"), syncFirstPackagePreload);
+            maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存空间配额（建议 200 MB，微信基础库单小游戏用户目录上限通常为 200 MB）。"), 50, 1024);
+            syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, "开启后，如果当前已构建过三段式 AB，向导会自动提取【首包输出】所有 AB 的相对地址（ab/<contentMd5>）同步写入 MiniGameConfig.asset 的 preloadFiles 列表，让微信启动胶水层在下载/编译 WASM 代码包的同时并行预拉首包 AB，大幅缩短首次进登录界面的等待时长。");
             if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
                 switchPlatformIfNeeded = EditorGUILayout.Toggle("同时切换工程平台到 WeixinMiniGame", switchPlatformIfNeeded);
 
