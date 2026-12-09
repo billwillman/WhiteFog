@@ -25,7 +25,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **`FullLocal`**（默认，100% 兼容既有配置） | 任意平台 | 1 个：`校验 / 构建输出` | 完整 `AssetBundles.xml` + 全量 AB + `<hash>.txt` + `version.txt`（保持原行为） | `outPath/<ver>/`：全量内容 MD5 AB + `<hash>.txt` + `version.txt` |
 | **`AppSplit`**（App 二段式） | APK / IPA / PC 等原生包 | 固定 2 个：<br>1. `首包输出`<br>2. `二次下载输出` | 完整 `AssetBundles.xml` + **仅首包（含提权依赖）AB** + **固定文件名 `fileList.txt`**（仅含首包条目）+ `version.txt`（`fileList=<首包fileList内容MD5>`） | `outPath/<ver>/`：完整 `AssetBundles.xml`（内容 MD5）+ **全量 AB**（内容 MD5）+ `<全量主清单MD5>.txt` + `version.txt` |
-| **`WeixinMiniGameThreeStage`**（微信小游戏三段式，强绑定 `WeixinMiniGame` 平台） | 仅微信小游戏 | 固定 3 个：<br>1. `首包输出`<br>2. `二次下载输出`（支持章节组 `downloadGroup`）<br>3. `边玩边下输出` | **AB 置空**（不拷入任何 AB / 清单，仅保留显式 `rawCopyRules` 原始文件如有） | **仅微信小游戏启用公共 AB 目录**：<br>• `outPath/ab/<内容MD5>`：全量 AB + `AssetBundles.xml`（跨版本共用，未改包 URL 不变，在微信配置 `bundlePathIdentifier` 包含 `ab;` 即可 100% 命中 `__GAME_FILE_CACHE`）<br>• `outPath/<ver>/`：`version.txt` + `<全量主清单MD5>.txt`（含第 4 列 `<Tier>:<Groups>`） |
+| **`WeixinMiniGameThreeStage`**（微信小游戏三段式，强绑定 `WeixinMiniGame` 平台） | 仅微信小游戏 | 固定 3 个：<br>1. `首包输出`<br>2. `二次下载输出`（支持章节组 `downloadGroup`）<br>3. `边玩边下输出` | **AB 置空**（不拷入任何 AB / 清单，仅保留显式 `rawCopyRules` 原始文件如有） | **极简 CDN 布局（只需顶层 `version.txt` + `ab/`）**：<br>• `outPath/version.txt`：顶层版本指针（`res=<ver>` + `fileList=<全量主清单MD5>`）<br>• `outPath/ab/`：全量内容 MD5 AB + `AssetBundles.xml`（内容 MD5）+ `<全量主清单MD5>.txt`（含第 4 列 `<Tier>:<Groups>`，跨版本共用 `ab/`，不生成 `outPath/<ver>/` 子目录） |
 
 ### 关键规则
 1. **角色化 Output 节点生命周期**：
@@ -95,7 +95,7 @@
 3. **[FileListDataLoader.cs](file:///d:/WhiteFog/Assets/3rd/ResLib/MiniGame/FileListDataLoader.cs)** 与 **[MiniGame_ResProxy.cs](file:///d:/WhiteFog/Assets/3rd/ResLib/MiniGame/MiniGame_ResProxy.cs)**：
    - `FileListDataLoader` 解析 `contentMd5`、`fileSize`、`deliveryTier`、`downloadGroups`，提供按阶段/章节提取待预热包列表及有效 `contentMd5` 集合的方法（`IWebAssetBundleMapper.GetCDNFileName` 保持 100% 兼容）。
    - `MiniGame_ResProxyMgr`：
-     - 在微信小游戏（`_USE_WX` / 微信模式开关）下将 `WXAssetBundleAsyncTask.CDN_RootDir` 设为 `<CDNRoot>/ab`，而 `version.txt` 与 `<fileListMd5>.txt` 仍从 `<CDNRoot>/<AppResVersion>/` 拉取；
+     - 在微信小游戏（`_USE_WX` / 微信共享 `ab` 模式）下将 `WXAssetBundleAsyncTask.CDN_RootDir` 设为 `<CDNRoot>/ab`，顶层拉取 `<CDNRoot>/version.txt`，单张权威总表直接从 `<CDNRoot>/ab/<fileListMd5>.txt` 拉取（CDN 部署只需顶层 `version.txt` + `ab/` 目录，无需 `<版本号>/` 目录）；
      - 提供带 `0..1` 进度回调的分阶段预下载协程（`PreloadStageBundlesAsync`：首包 `Tier 1` / 二次下载 `Tier 2 + 已激活章节` / 指定新章节激活）、微信本地缓存过期淘汰协程（`CleanObsoleteCacheAsync`，带 `CleanProcess` 分帧进度）与资源修复协程（`RepairCacheAsync`，带 `VerifyProcess` / `CleanProcess` / `DownloadProcess`）。
 
 ---

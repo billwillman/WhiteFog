@@ -263,12 +263,15 @@ namespace ResourceBuildGraph
             try
             {
                 var layout = ABOutputLayout.Resolve(graph);
-                string verFile = Path.Combine(layout.cdn, "version.txt");
-                if (!File.Exists(verFile)) verFile = Path.Combine(layout.root, "version.txt");
+                string verFile = Path.Combine(layout.root, "version.txt");
+                if (!File.Exists(verFile)) verFile = Path.Combine(layout.cdn, "version.txt");
                 if (!File.Exists(verFile)) return urls;
                 if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(verFile, out string ver, out string listHash, out _))
                     return urls;
-                string listFile = Path.Combine(layout.root, ver, listHash + ".txt");
+                string sharedAbDir = !string.IsNullOrEmpty(layout.sharedAbCdn) ? layout.sharedAbCdn : Path.Combine(layout.root, "ab");
+                string listFile = Path.Combine(sharedAbDir, listHash + ".txt");
+                if (!File.Exists(listFile) && !string.IsNullOrEmpty(ver))
+                    listFile = Path.Combine(layout.root, ver, listHash + ".txt");
                 if (!File.Exists(listFile)) return urls;
                 var loader = new FileListDataLoader(File.ReadAllText(listFile, Encoding.ASCII));
                 foreach (var entry in loader.GetEntriesForStage(ResListFile.TierFirstPackage, ResListFile.TierFirstPackage))
@@ -326,7 +329,7 @@ namespace ResourceBuildGraph
                     AssetDatabase.SaveAssetIfDirty(graph);
                 report.graph = graph;
                 report.appliedActions.Add(string.Format(
-                    "已锁定三段式节点图（首包输出 / 二次下载输出 / 边玩边下输出），平台绑定 WeixinMiniGame，边玩边下阈值：{0:F2} MiB 告警 / {1:F2} MiB 严重。",
+                    "已锁定三段式节点图（首包输出 / 二次下载输出 / 边玩边下输出），平台绑定 WeixinMiniGame，边玩边下阈值：{0:F2} MiB 告警 / {1:F2} MiB 严重（小游戏 AB 热更上 CDN 只需顶层 version.txt + ab/ 目录）。",
                     graph.onDemandWarnMB, graph.onDemandErrorMB));
             }
 
@@ -676,6 +679,7 @@ namespace ResourceBuildGraph
                 "本向导打通【AB 节点打包工具】→【团结/Unity 微信转换插件】→【微信开发者工具】完整链路：\n" +
                 "• 自动配置三段式 Output（首包 / 二次下载 / 边玩边下）与边玩边下单包阈值监控；\n" +
                 "• 自动同步微信 MiniGameConfig（bundlePathIdentifier=\"ab;StreamingAssets;\"、bundleExcludeExtensions=\"json;txt;\" 防清单强缓存、bundleHashLength=32、DeleteStreamingAssets=true、首包并行 preloadFiles）；\n" +
+                "• 【CDN 上传极简约定】：小游戏 AB 资源部署/热更只需要上传顶层 version.txt + ab/ 目录（所有 AB 包、AssetBundles.xml 索引与 <清单内容MD5>.txt 资源总表均统一存放在 ab/ 内，不需要 <版本号>/ 子目录；重导代码包时同级一并带上合并后的 *.webgl.data.unityweb.bin.* 即可，.manifest_* 仅本地留存无需上传）；\n" +
                 "• 支持合并微信 webgl 首包 data 与 AB CDN 目录、内置一键本地 HTTP CDN 测试服，以及 CLI 直接拉起【微信开发者工具】联调。",
                 MessageType.Info);
 
@@ -690,7 +694,7 @@ namespace ResourceBuildGraph
             EditorGUILayout.LabelField("2. 微信转换插件参数同步（MiniGameConfig）", EditorStyles.boldLabel);
             var wxAsset = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string wxAssetPath);
             EditorGUILayout.LabelField("微信转换插件状态", wxAsset != null ? "✓ 已就绪 (" + wxAssetPath + ")" : "未检测到 MiniGameConfig.asset");
-            cdnRootUrl = ABFieldHelp.TextField("DATA_CDN 根地址", cdnRootUrl, "微信小游戏远端资源根 URL（不带末尾斜杠与版本号）：\n• 线上发布：填写已加入微信小程序后台 request/downloadFile 合法域名的 HTTPS CDN 地址。\n• 本地联调：可点击下方【▶ 启动本地 CDN 测试服并填入 DATA_CDN】，并在微信开发者工具勾选不校验合法域名（或点击下方关闭 urlCheck 按钮）直接测试完整三段式加载与热更。");
+            cdnRootUrl = ABFieldHelp.TextField("DATA_CDN 根地址", cdnRootUrl, "微信小游戏远端资源根 URL（不带末尾斜杠与版本号）：\n• 线上发布：填写已加入微信小程序后台 request/downloadFile 合法域名的 HTTPS CDN 地址。\n• 【需要上传哪些文件到 CDN？】日常 AB 资源热更只需要上传 outPath/ 下的顶层 version.txt + ab/ 目录（AB 包、AssetBundles.xml 索引以及 <清单内容MD5>.txt 资源总表全部都在 ab/ 目录里，不需要任何 <版本号>/ 子目录，也不要上传 .manifest_* 隐藏目录）；若重导了微信小游戏代码包，再把合并到顶层的 *.webgl.data.unityweb.bin.* 首包数据文件一并上传即可。\n• 本地联调：可点击下方【▶ 启动本地 CDN 测试服并填入 DATA_CDN】，并在微信开发者工具勾选不校验合法域名（或点击下方关闭 urlCheck 按钮）直接测试完整三段式加载与热更。");
             appId = ABFieldHelp.TextField("微信小游戏 AppID", appId, "微信公众平台注册的小游戏 AppID（如 wx1234567890abcdef），将自动同步写入 MiniGameConfig.asset 与导出的 project.config.json。");
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -867,7 +871,7 @@ namespace ResourceBuildGraph
                     ? exportDestination
                     : ABWeixinMiniGameSetup.ResolveWxExportDestination();
                 int merged = exported ? ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, built.outputRoot) : 0;
-                workflowStatus = string.Format("三段式 AB 构建完成（共 {0} 包）→ {1} → 已合并 {2} 个 webgl 首包文件到 CDN 目录：{3}",
+                workflowStatus = string.Format("三段式 AB 构建完成（共 {0} 包）→ {1} → 已合并 {2} 个 webgl 首包文件到 CDN 目录：{3}\n【CDN 上传提示】AB 热更只需上传顶层 version.txt + ab/ 目录（若本次重导了代码包，连同顶层 *.webgl.data.unityweb.bin.* 一并上传；无需 <版本号>/ 目录与 .manifest_* 目录）。",
                     built.bundles.Count, exportMsg, merged, built.outputRoot);
             }
             catch (Exception ex)

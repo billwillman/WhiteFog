@@ -174,7 +174,9 @@ namespace ResourceBuildGraph
             string stagedLatest = Path.Combine(plan.outputRoot, ".version_" + Guid.NewGuid().ToString("N") + ".tmp");
             string sourceVersionFile = !string.IsNullOrEmpty(plan.cdnDirectory) && File.Exists(Path.Combine(plan.cdnDirectory, "version.txt"))
                 ? Path.Combine(plan.cdnDirectory, "version.txt")
-                : Path.Combine(plan.builtDirectory, "version.txt");
+                : (!string.IsNullOrEmpty(plan.buildDirectory) && File.Exists(Path.Combine(plan.buildDirectory, "version.txt"))
+                    ? Path.Combine(plan.buildDirectory, "version.txt")
+                    : Path.Combine(plan.builtDirectory, "version.txt"));
             File.Copy(sourceVersionFile, stagedLatest, false);
             if (File.Exists(latest)) File.Replace(stagedLatest, latest, null); else File.Move(stagedLatest, latest);
         }
@@ -252,14 +254,14 @@ namespace ResourceBuildGraph
 
             // WeixinMiniGameThreeStage:
             // 1) Local StreamingAssets (delivery) remains EMPTY (ABs 置空).
-            // 2) Shared CDN AB folder (outPath/ab/<contentMd5>) stores ALL ABs + AssetBundles.xml without version folder.
-            // 3) Version folder (outPath/<version>/) stores authoritative <masterHash>.txt + version.txt.
-            string blobDir = !string.IsNullOrEmpty(layout.sharedAbCdn) ? layout.sharedAbCdn : layout.cdn;
-            Directory.CreateDirectory(layout.cdn);
+            // 2) Shared CDN AB folder (outPath/ab/) stores ALL content-MD5 ABs + AssetBundles.xml + <masterHash>.txt.
+            // 3) Top-level outPath/version.txt is staged in reportDirectory (and published via PublishVersion); no outPath/<version>/ folder is needed.
+            string blobDir = !string.IsNullOrEmpty(layout.sharedAbCdn) ? layout.sharedAbCdn : Path.Combine(layout.root, "ab");
             Directory.CreateDirectory(blobDir);
             string threeStageMaster = BuildManifestText(allRuntime, plan, hashesByRuntimeName, onlyFirstPackage: false);
-            WriteMasterManifestAndVersion(layout.cdn, layout.version, threeStageMaster);
-            WriteBlobCdn(allRuntime, blobDir, layout.cdn, reportDirectory, plan, hashesByRuntimeName, false);
+            string masterHash = WriteContentAddressedManifest(blobDir, threeStageMaster);
+            File.WriteAllText(Path.Combine(reportDirectory, "version.txt"), "res=" + layout.version + "\r\nfileList=" + masterHash, Encoding.ASCII);
+            WriteBlobCdn(allRuntime, blobDir, null, reportDirectory, plan, hashesByRuntimeName, false);
         }
 
         static string BuildManifestText(string allRuntime, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName, bool onlyFirstPackage)
@@ -286,14 +288,21 @@ namespace ResourceBuildGraph
             return sb.ToString();
         }
 
-        static void WriteMasterManifestAndVersion(string cdnVersionDir, string version, string manifestText)
+        static string WriteContentAddressedManifest(string targetDir, string manifestText)
         {
-            string tempList = Path.Combine(cdnVersionDir, "fileList.tmp");
+            Directory.CreateDirectory(targetDir);
+            string tempList = Path.Combine(targetDir, ".fileList_" + Guid.NewGuid().ToString("N") + ".tmp");
             File.WriteAllText(tempList, manifestText, Encoding.ASCII);
             string hash = ContentMd5(tempList);
-            string finalList = Path.Combine(cdnVersionDir, hash + ".txt");
+            string finalList = Path.Combine(targetDir, hash + ".txt");
             if (File.Exists(finalList)) File.Delete(tempList);
             else File.Move(tempList, finalList);
+            return hash;
+        }
+
+        static void WriteMasterManifestAndVersion(string cdnVersionDir, string version, string manifestText)
+        {
+            string hash = WriteContentAddressedManifest(cdnVersionDir, manifestText);
             File.WriteAllText(Path.Combine(cdnVersionDir, "version.txt"), "res=" + version + "\r\nfileList=" + hash, Encoding.ASCII);
         }
 
@@ -315,7 +324,8 @@ namespace ResourceBuildGraph
         static void WriteBlobCdn(string sourceRuntimeDir, string blobDir, string versionCdnDir, string reportDirectory, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName, bool copyTxtFromDelivery)
         {
             Directory.CreateDirectory(blobDir);
-            Directory.CreateDirectory(versionCdnDir);
+            if (!string.IsNullOrEmpty(versionCdnDir))
+                Directory.CreateDirectory(versionCdnDir);
             var mapping = new StringBuilder("logicalName\tfilenameMD5_or_index\tcontentMD5\tbytes\ttier\n");
             var tierMap = plan.bundles.ToDictionary(b => b.name, b => b.FormatTierColumn(), StringComparer.Ordinal);
             foreach (string name in plan.bundles.Select(b => b.name).Concat(new[] { "AssetBundles.xml" }))
@@ -326,7 +336,7 @@ namespace ResourceBuildGraph
                 string tierCol = tierMap.TryGetValue(name, out string tc) ? tc : "1:base";
                 mapping.Append(name).Append('\t').Append(runtimeName).Append('\t').Append(hash).Append('\t').Append(new FileInfo(source).Length).Append('\t').Append(tierCol).Append('\n');
             }
-            if (copyTxtFromDelivery)
+            if (copyTxtFromDelivery && !string.IsNullOrEmpty(versionCdnDir))
             {
                 string deliveryDir = Path.Combine(reportDirectory, "Runtime", Path.GetFileName(sourceRuntimeDir));
                 foreach (var file in Directory.GetFiles(deliveryDir, "*.txt"))

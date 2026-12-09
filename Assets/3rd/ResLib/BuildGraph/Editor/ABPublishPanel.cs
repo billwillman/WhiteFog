@@ -137,7 +137,11 @@ namespace ResourceBuildGraph
             using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isPlayingOrWillChangePlaymode || Running()))
                 if (OperationButton("归档旧输出并重新发布", "archive")) QueueAction(graph, () => Publish(graph, false), true);
             EditorGUILayout.HelpBox("旧 Proj / 同版本 AB / Player 输出经确认后保留到输出目录的 .archives；其他版本不动。复制先写临时目录，完整后才生成正式 Proj。构建或复制失败会自动归档本次输出，修正问题后可以重试。", MessageType.None);
-            EditorGUILayout.HelpBox("沿用旧发布布局：.manifest_<版本> 只存 .manifest 清单；版本目录存内容 MD5 命名的 CDN AB；Proj/Assets/StreamingAssets 存文件名 MD5 命名的本地 AB。中间产物和报告放 Library/ABBuild，不放 .manifest 目录。", MessageType.None);
+            EditorGUILayout.HelpBox(
+                graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage
+                    ? "微信小游戏三段式输出布局：CDN 部署只需要顶层 version.txt + ab/ 目录（全部内容 MD5 命名的 AB、AssetBundles.xml 与 <清单内容MD5>.txt 资源总表均统一存放在 ab/ 下，不生成 <版本>/ 子目录）；Proj/Assets/StreamingAssets 本地 AB 置空；.manifest_<版本> 与 Library/ABBuild 仅本地构建留存，无需上传 CDN。"
+                    : "沿用旧发布布局：.manifest_<版本> 只存 .manifest 清单；版本目录存内容 MD5 命名的 CDN AB；Proj/Assets/StreamingAssets 存文件名 MD5 命名的本地 AB。中间产物和报告放 Library/ABBuild，不放 .manifest 目录。",
+                MessageType.None);
             if (preview != null)
             {
                 EditorGUILayout.LabelField("源输入复制合计", preview.files.Count + " 文件 / " + (preview.Bytes / 1048576d).ToString("F2") + " MiB（另加生成 AB / 清单 / 出包入口）");

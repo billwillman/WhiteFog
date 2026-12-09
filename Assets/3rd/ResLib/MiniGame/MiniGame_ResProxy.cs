@@ -153,19 +153,32 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                string.Equals(p, "MiniGamePlayer", StringComparison.Ordinal);
     }
 
+    public bool IsSharedAbDirectoryEnabled()
+    {
+#if _USE_WX
+        if (UseSharedAbDirectoryOnWX)
+            return true;
+#endif
+        if (UseSharedAbDirectoryOnWX && (IsWeixinRuntimePlatform() || m_ForceSharedAbFolderForBridge || (string.IsNullOrEmpty(ResVersion) && string.IsNullOrEmpty(AppResVersion))))
+            return true;
+        return false;
+    }
+
     public string ResolveBundleRootUrl()
     {
         string trimmedRoot = string.IsNullOrEmpty(CDNRoot) ? string.Empty : CDNRoot.TrimEnd('/');
-#if _USE_WX
-        if (UseSharedAbDirectoryOnWX)
-            return string.Format("{0}/ab", trimmedRoot);
-#endif
-        if (UseSharedAbDirectoryOnWX && (IsWeixinRuntimePlatform() || string.IsNullOrEmpty(ResVersion) && string.IsNullOrEmpty(AppResVersion)))
-            return string.Format("{0}/ab", trimmedRoot);
-        if (UseSharedAbDirectoryOnWX && m_ForceSharedAbFolderForBridge)
+        if (IsSharedAbDirectoryEnabled())
             return string.Format("{0}/ab", trimmedRoot);
         string ver = !string.IsNullOrEmpty(ResVersion) ? ResVersion : AppResVersion;
         return string.Format("{0}/{1}", trimmedRoot, ver);
+    }
+
+    public string ResolveFileListUrl(string fileListFileName)
+    {
+        string baseUrl = ResolveBundleRootUrl();
+        return string.IsNullOrEmpty(baseUrl)
+            ? fileListFileName
+            : string.Format("{0}/{1}", baseUrl.TrimEnd('/'), fileListFileName);
     }
 
     bool m_ForceSharedAbFolderForBridge = false;
@@ -200,7 +213,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         }
         AssetLoader.UseCDNMapper = UseCDNMapper;
         string trimmedRoot = CDNRoot.TrimEnd('/');
-        string versionUrl = string.IsNullOrEmpty(AppResVersion)
+        string versionUrl = (IsSharedAbDirectoryEnabled() || string.IsNullOrEmpty(AppResVersion))
             ? AppendTimestamp(string.Format("{0}/version.txt", trimmedRoot))
             : GenerateCDN_AppResVersion_Url("version.txt", true);
         Debug.Log("[RequestStart] versionUrl: " + versionUrl);
@@ -221,8 +234,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
             }
             VersionDataLoader versionDataLoader = new VersionDataLoader(versionData);
             ResVersion = versionDataLoader.Version; // 资源版本号
-            string verFolder = !string.IsNullOrEmpty(ResVersion) ? ResVersion : AppResVersion;
-            string fileListUrl = string.Format("{0}/{1}/{2}", trimmedRoot, verFolder, versionDataLoader.FileListFileName);
+            string fileListUrl = ResolveFileListUrl(versionDataLoader.FileListFileName);
             Debug.Log("[RequestStart] fileListUrl: " + fileListUrl);
             RequestFile(fileListUrl, (WebGame_HttpRequest listReq, bool listOk) =>
             {
@@ -382,9 +394,9 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         if (onServerVerLoaded != null)
             onServerVerLoaded(ResVersion, fileListMd5);
 
-        // 2. 拉取单张权威总表 <masterFileListMd5>.txt
+        // 2. 拉取单张权威总表（小游戏共享 ab 模式下为 <CDNRoot>/ab/<masterFileListMd5>.txt）
         if (onState != null) onState(AutoUpdateState.auGetResListReq);
-        string listUrl = string.Format("{0}/{1}/{2}", CDNRoot, ResVersion, verLoader.FileListFileName);
+        string listUrl = ResolveFileListUrl(verLoader.FileListFileName);
         WebGame_HttpRequest listReq = new WebGame_HttpRequest(listUrl, false);
         bool listOk = false;
         listReq.OnResult = (_, ok) => listOk = ok;

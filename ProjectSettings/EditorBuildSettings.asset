@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Main.scene
+    guid: af6382dd42803f54d973e07ce8ebbb80
+  - enabled: 0
     path: Assets/Scenes/WhiteFog.unity
     guid: b4f9c17c7cebe9549a52cfa08cda3b78
   - enabled: 0

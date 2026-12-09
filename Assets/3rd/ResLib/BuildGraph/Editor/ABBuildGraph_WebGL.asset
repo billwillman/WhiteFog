@@ -236,7 +236,8 @@ MonoBehaviour:
   outputRoot: outPath
   useProjectVersion: 1
   releaseVersion: 1.000
-  playerSceneGuids: []
+  playerSceneGuids:
+  - af6382dd42803f54d973e07ce8ebbb80
   playerCopyGuids: []
   rawCopyRules: []
   excludedCopyPaths:

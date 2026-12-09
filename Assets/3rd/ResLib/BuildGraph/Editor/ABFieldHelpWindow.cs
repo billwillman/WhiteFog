@@ -203,7 +203,7 @@ namespace ResourceBuildGraph
             "3. 微信小游戏三段式（首包 + 二次下载 + 边玩边下，强绑定 WeixinMiniGame）\n" +
             "• 画布固定 3 个角色输出节点：【首包输出 (首次进入)】【二次下载输出 (登录/章节)】【边玩边下输出 (CDN按需)】。\n" +
             "• 本地 StreamingAssets/MiniGame/ 内 AB 全部置空，不占微信代码包体积。\n" +
-            "• 远端 AB 统一放入不带版本号的公共内容寻址目录 outPath/ab/<contentMd5>（跨版本未改动的 AB 100% 命中微信本地 __GAME_FILE_CACHE 零重下），版本目录 outPath/<版本号>/ 仅放 version.txt 与单张权威总表 <masterFileListMd5>.txt。\n" +
+            "• 【CDN 上传只需顶层 version.txt + ab/】：全部 AB、AssetBundles.xml 索引以及单张权威总表 <masterFileListMd5>.txt 均按内容 MD5 统一放入不带版本号的公共目录 outPath/ab/（跨版本未改动的 AB 100% 命中微信本地 __GAME_FILE_CACHE 零重下），顶层仅需 1 个 outPath/version.txt 指向当前版本与总表 MD5，不再生成也不需要上传 outPath/<版本号>/ 子目录。\n" +
             "• 支持任意 AB 在后续版本跨三段随时挪动连线，并支持按章节（如 chapter2）分时机触发二次下载。";
 
         internal const string TargetPlatform =
@@ -246,7 +246,7 @@ namespace ResourceBuildGraph
             "AB 构建与 CDN 产物的输出根目录（相对工程根目录）：\n\n" +
             "• 为保护工程资产安全，仅允许填写 outPath、BuildOutput 或它们的子目录（绝不允许指向 Assets/ 内部或包含符号链接跳转）。\n" +
             "• App 二段式产物结构：outPath/version.txt + outPath/<版本号>/<contentMd5>。\n" +
-            "• 微信小游戏三段式产物结构：outPath/version.txt + outPath/ab/<contentMd5>（跨版本共享包池）+ outPath/<版本号>/<masterFileListMd5>.txt。";
+            "• 微信小游戏三段式产物结构（极简 CDN）：只需上传顶层 outPath/version.txt + outPath/ab/ 目录（内含全部 <contentMd5> AB 包、AssetBundles.xml 索引与 <masterFileListMd5>.txt 资源总表，不生成也无需上传 <版本号>/ 子目录；.manifest_<版本号> 仅本地增量对比留存，无需上传）。";
 
         internal const string UseProjectVersion =
             "是否直接从工程根目录的 buildVersion.cfg 读取版本号：\n\n" +

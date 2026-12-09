@@ -770,7 +770,7 @@ namespace ResourceBuildGraph
                     graph.target = wxTarget;
                     GUI.changed = true;
                 }
-                EditorGUILayout.HelpBox("三段式配置强关联微信小游戏（WeixinMiniGame）：本地包内 StreamingAssets AB 置空，CDN AB 统一输出至公共 outPath/ab/<内容MD5> 目录。", MessageType.Info);
+                EditorGUILayout.HelpBox("三段式配置强关联微信小游戏（WeixinMiniGame）：本地包内 StreamingAssets AB 置空；CDN 部署只需要上传顶层 version.txt + ab/ 目录（全部 AB、AssetBundles.xml 与 <清单内容MD5>.txt 资源总表均按内容 MD5 统一存放在 outPath/ab/，无需 <版本号>/ 子目录，.manifest_* 仅本地保留无需上传）。", MessageType.Info);
                 if (GUILayout.Button("⚡ 微信小游戏全套配置一键向导…"))
                 {
                     ABWeixinMiniGameSetupWindow.Open(graph);

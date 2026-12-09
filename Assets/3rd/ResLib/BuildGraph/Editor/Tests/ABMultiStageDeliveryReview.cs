@@ -468,11 +468,28 @@ namespace ResourceBuildGraph.Tests
 
                 Check(Directory.GetFiles(simDelivery).Length == 0,
                     "WeixinMiniGameThreeStage leaves local StreamingAssets delivery directory completely empty (置空)");
+                Check(!Directory.Exists(layout.cdn),
+                    "WeixinMiniGameThreeStage omits outPath/<version>/ directory so CDN only needs top-level version.txt + ab/");
                 Check(Directory.Exists(layout.sharedAbCdn) && hashes.Values.All(h => File.Exists(Path.Combine(layout.sharedAbCdn, h))),
                     "WeixinMiniGameThreeStage places all content-MD5 AB blobs into shared outPath/ab/ folder");
 
-                AutoUpdateMgr.GetResVerByFileName(Path.Combine(layout.cdn, "version.txt"), out string mgVer, out string mgMasterHash, out _);
-                string masterManifestText = File.ReadAllText(Path.Combine(layout.cdn, mgMasterHash + ".txt"), Encoding.ASCII);
+                cleanPlan.outputRoot = layout.root;
+                cleanPlan.cdnDirectory = layout.cdn;
+                cleanPlan.buildDirectory = simReport;
+                cleanPlan.builtDirectory = simDelivery;
+                var pubMethod = typeof(ABGraphBuilder).GetMethod("PublishVersion", BindingFlags.Static | BindingFlags.NonPublic);
+                pubMethod.Invoke(null, new object[] { cleanPlan });
+
+                string topVersionPath = Path.Combine(layout.root, "version.txt");
+                Check(File.Exists(topVersionPath),
+                    "WeixinMiniGameThreeStage publishes top-level outPath/version.txt");
+                AutoUpdateMgr.GetResVerByFileName(topVersionPath, out string mgVer, out string mgMasterHash, out _);
+                string masterManifestPath = Path.Combine(layout.sharedAbCdn, mgMasterHash + ".txt");
+                Check(File.Exists(masterManifestPath),
+                    "WeixinMiniGameThreeStage places content-MD5 FileList (<masterHash>.txt) directly inside outPath/ab/");
+                Check(ABWeixinMiniGameSetup.ReadBuiltFirstPackagePreloadUrls(graph).Count == 2,
+                    "ABWeixinMiniGameSetup.ReadBuiltFirstPackagePreloadUrls reads top-level version.txt + ab/<masterHash>.txt");
+                string masterManifestText = File.ReadAllText(masterManifestPath, Encoding.ASCII);
                 var loader = new FileListDataLoader(masterManifestText);
                 Check(loader.GetEntriesForStage(1, 1).Count == 2, // AssetBundles.xml + Boot
                     "FileListDataLoader parses Tier 1 (FirstPackage) entries accurately");
@@ -670,9 +687,7 @@ namespace ResourceBuildGraph.Tests
         static void WriteSimulatedMiniGameSharedAbCdnVersion(string cdnRoot, string version, params (string key, byte[] data, byte tier, string groups)[] items)
         {
             string abDir = Path.Combine(cdnRoot, "ab");
-            string verDir = Path.Combine(cdnRoot, version);
             Directory.CreateDirectory(abDir);
-            Directory.CreateDirectory(verDir);
             var list = new ResListFile();
             foreach (var item in items)
             {
@@ -680,13 +695,12 @@ namespace ResourceBuildGraph.Tests
                 File.WriteAllBytes(Path.Combine(abDir, md5), item.data);
                 list.AddFile(item.key, md5, item.tier == 1, item.data.Length, item.tier, item.groups);
             }
-            string tmp = Path.Combine(verDir, "tmp_list.txt");
+            string tmp = Path.Combine(abDir, "tmp_list.txt");
             list.SaveToFile(tmp);
             string listMd5 = Md5Bytes(File.ReadAllBytes(tmp));
-            string finalList = Path.Combine(verDir, listMd5 + ".txt");
+            string finalList = Path.Combine(abDir, listMd5 + ".txt");
             if (File.Exists(finalList)) File.Delete(tmp); else File.Move(tmp, finalList);
             string verText = "res=" + version + "\r\nfileList=" + listMd5;
-            File.WriteAllText(Path.Combine(verDir, "version.txt"), verText, Encoding.ASCII);
             File.WriteAllText(Path.Combine(cdnRoot, "version.txt"), verText, Encoding.ASCII);
         }
 
