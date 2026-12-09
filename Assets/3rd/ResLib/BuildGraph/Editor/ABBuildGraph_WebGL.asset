@@ -186,7 +186,7 @@ MonoBehaviour:
     extensions: 
     includePattern: '*'
     excludePattern: 
-    packMode: 4
+    packMode: 0
     subdirectoryRecursive: 1
     assetsPerBundle: 10
     bundleName: "\u5B97\u5E08\u4E4B\u4E0A \u8868\u73B0\u8D44\u6E90"
@@ -228,8 +228,8 @@ MonoBehaviour:
   target: 47
   deliveryMode: 2
   onDemandWarnMB: 2
-  onDemandErrorMB: 5
-  blockBuildOnOversizeOnDemand: 1
+  onDemandErrorMB: 500
+  blockBuildOnOversizeOnDemand: 0
   compression: 2
   incrementalBundles: 1
   fileIoConcurrency: 2
@@ -246,5 +246,5 @@ MonoBehaviour:
   playerName: Game
   developmentPlayer: 0
   excludedPackageNames: []
-  pan: {x: 64.882416, y: -497.22363}
+  pan: {x: -76.450806, y: -359.22363}
   zoom: 0.55
