@@ -50,8 +50,7 @@
 ## 三、PlayMode 运行登录收集锁定机制（100% `BuildGraph/Editor/` 实现）
 
 1. **收集目标映射**：
-   - **二段式（`AppSplit`）**：运行登录界面收集 → 自动生成/刷新专用的锁定输入与分包节点，固定连入 **`首包输出`**（确保 APK/IPA 装包离线启动到登录/热更界面零缺包）。
-   - **三段式（`WeixinMiniGameThreeStage`）**：运行收集 → 自动生成/刷新专用的锁定输入与分包节点，固定连入 **`二次下载输出`**（默认 `base` 组）。
+   - **二段式（`AppSplit`）与三段式（`WeixinMiniGameThreeStage`）统一锁定至 `首包输出`**：无论是 APK/IPA 装包离线启动，还是小游戏首次进入走完首包 Loading 条后打开登录界面，登录界面本身的资源都必须在首包就位；运行登录界面收集 → 自动生成/刷新专用的锁定输入与分包节点，统一固定连入 **`首包输出`**。
 2. **无侵入 Editor-only 采集方式**：
    - 在 `Assets/3rd/ResLib/BuildGraph/Editor/ABLoginCollectionTracker.cs` 中通过 `EditorApplication.playModeStateChanged` + `EditorApplication.update` + `SceneManager` 只读采样 PlayMode 运行期间：
      - `AssetCacheManager.Instance.UsedCacheList` / `NotUsedCacheList`（以及只读反射 `mTempAssetList` 覆盖 `rctNone` 无缓存加载资源）；

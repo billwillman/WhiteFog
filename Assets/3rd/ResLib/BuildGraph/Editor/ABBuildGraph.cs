@@ -95,7 +95,15 @@ namespace ResourceBuildGraph
         public Vector2 pan = new Vector2(25, 45);
         public float zoom = 1;
 
-        void OnEnable() { UpgradeOutputDefault(); }
+        void OnEnable()
+        {
+            UpgradeOutputDefault();
+            if (deliveryMode != ABDeliveryMode.FullLocal && nodes.Any(n => n != null && n.collectedLocked && n.collectedTier != RequiredCollectionTier()))
+            {
+                EnsureModeOutputs();
+                EditorUtility.SetDirty(this);
+            }
+        }
         public void UpgradeOutputDefault()
         {
             string upgraded = ABOutputLayout.UpgradeOldDefault(outputRoot);
@@ -257,9 +265,7 @@ namespace ResourceBuildGraph
 
         public ABDeliveryTier RequiredCollectionTier()
         {
-            return deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage
-                ? ABDeliveryTier.Secondary
-                : ABDeliveryTier.FirstPackage;
+            return ABDeliveryTier.FirstPackage;
         }
 
         public static string LockBadgeText(BuildNode node)
@@ -272,10 +278,9 @@ namespace ResourceBuildGraph
 
         public string GetLockProtectReason(BuildNode node)
         {
-            ABDeliveryTier tier = node != null && node.collectedLocked ? node.collectedTier : RequiredCollectionTier();
-            if (tier == ABDeliveryTier.Secondary)
-                return "该节点/资源由【运行登录界面收集 AB】自动生成，属于三段式小游戏进入后【二次下载】的核心必需资源，一旦删除或断开将导致登录进入主流程时缺失必需预下载 AB 报错，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
-            return "该节点/资源由【运行登录界面收集 AB】自动生成，属于二段式【首包 (StreamingAssets)】启动至登录/热更界面的核心必需资源，一旦删除或断开将导致装包首次启动缺包黑屏或报错，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
+            if (deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage)
+                return "该节点/资源由【运行登录界面收集 AB】自动生成，属于小游戏首次启动进入登录界面的【首包输出】核心必需资源，一旦删除、断开或降级将导致首次进入打开登录界面时缺包报错或黑屏，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
+            return "该节点/资源由【运行登录界面收集 AB】自动生成，属于二段式【首包 (StreamingAssets)】启动至登录/热更界面的核心必需资源，一旦删除、断开或降级将导致装包首次启动缺包黑屏或报错，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
         }
 
         public bool IsProtectedRoleOutput(BuildNode node)
@@ -396,6 +401,8 @@ namespace ResourceBuildGraph
                 foreach (var lockedNode in nodes.Where(n => n != null && n.collectedLocked))
                 {
                     lockedNode.collectedTier = requiredTier;
+                    if (!string.IsNullOrEmpty(lockedNode.title) && requiredTier == ABDeliveryTier.FirstPackage)
+                        lockedNode.title = lockedNode.title.Replace("登录收集·二次下载必需", "登录收集·首包必需");
                     if (lockedNode.kind == BuildNodeKind.Pack)
                     {
                         var outIds = new HashSet<string>(assigned.Values.Select(o => o.id));

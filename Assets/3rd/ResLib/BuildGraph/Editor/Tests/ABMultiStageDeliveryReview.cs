@@ -818,17 +818,18 @@ namespace ResourceBuildGraph.Tests
                 int locked3 = ABLoginCollectionTracker.ApplyCollectedAssets(threeStage, new[] { loginGuid }, "TestLogin3Stage");
                 var srcLocked = threeStage.nodes.First(n => n.kind == BuildNodeKind.Source && n.collectedLocked);
                 var packLocked = threeStage.nodes.First(n => n.kind == BuildNodeKind.Pack && n.collectedLocked);
+                var outFirst3 = threeStage.FindOutputByTier(ABDeliveryTier.FirstPackage);
                 var outSecondary = threeStage.FindOutputByTier(ABDeliveryTier.Secondary);
-                Check(locked3 == 1 && packLocked.collectedTier == ABDeliveryTier.Secondary &&
-                      threeStage.edges.Any(e => e.from == packLocked.id && e.to == outSecondary.id),
-                    "3-stage Login Collection connects locked branch to Secondary (二次下载输出)");
+                Check(locked3 == 1 && packLocked.collectedTier == ABDeliveryTier.FirstPackage &&
+                      threeStage.edges.Any(e => e.from == packLocked.id && e.to == outFirst3.id),
+                    "3-stage Login Collection connects locked branch to FirstPackage (首包输出)");
 
                 var plan3 = ABGraphPlanner.Evaluate(threeStage);
                 Check(plan3.Valid, "Locked Login Collection node coexists with broad folder rule via priority deduplication without duplicate-hit error");
                 var loginBundle = plan3.bundles.First(b => b.assets.Contains(assetRoot + "/UI/LoginPanel.txt"));
                 var bagBundle = plan3.bundles.First(b => b.assets.Contains(assetRoot + "/UI/BagPanel.txt"));
-                Check(loginBundle.effectiveTier == ABDeliveryTier.Secondary && bagBundle.effectiveTier == ABDeliveryTier.OnDemand,
-                    "LoginPanel is locked into Secondary while sibling BagPanel remains in OnDemand");
+                Check(loginBundle.effectiveTier == ABDeliveryTier.FirstPackage && bagBundle.effectiveTier == ABDeliveryTier.OnDemand,
+                    "LoginPanel is locked into FirstPackage while sibling BagPanel remains in OnDemand");
 
                 // Test ALL deletion / disconnection / demotion guards!
                 window = ABBuildGraphWindow.Open();
@@ -839,25 +840,27 @@ namespace ResourceBuildGraph.Tests
                 // Attempt 1: Delete locked Source node
                 winType.GetField("selectedNode", flags).SetValue(window, srcLocked.id);
                 winType.GetMethod("DeleteSelected", flags).Invoke(window, null);
-                Check(threeStage.nodes.Contains(srcLocked) && window.LastLockWarning.Contains("二次下载"),
+                Check(threeStage.nodes.Contains(srcLocked) && window.LastLockWarning.Contains("首包"),
                     "Deleting locked Login Collection Source node is blocked with explicit reason");
 
                 // Attempt 2: Disconnect locked edge
-                var lockedEdge = threeStage.edges.First(e => e.from == packLocked.id && e.to == outSecondary.id);
+                var lockedEdge = threeStage.edges.First(e => e.from == packLocked.id && e.to == outFirst3.id);
                 winType.GetMethod("Disconnect", flags).Invoke(window, new object[] { lockedEdge });
                 Check(threeStage.edges.Contains(lockedEdge),
                     "Disconnecting locked Login Collection edge is blocked");
 
-                // Attempt 3: Demote locked Pack to OnDemand or null via SetPackOutput
+                // Attempt 3: Demote locked Pack to Secondary, OnDemand, or null via SetPackOutput
                 window.SetPackOutput(threeStage, packLocked.id, null);
+                window.SetPackOutput(threeStage, packLocked.id, outSecondary.id);
                 window.SetPackOutput(threeStage, packLocked.id, outOnDemand.id);
-                Check(threeStage.edges.Any(e => e.from == packLocked.id && e.to == outSecondary.id) &&
+                Check(threeStage.edges.Any(e => e.from == packLocked.id && e.to == outFirst3.id) &&
+                      !threeStage.edges.Any(e => e.from == packLocked.id && e.to == outSecondary.id) &&
                       !threeStage.edges.Any(e => e.from == packLocked.id && e.to == outOnDemand.id),
                     "Demoting or disconnecting locked Pack via output selector is blocked");
 
                 // Attempt 4: Batch branch disconnect/delete via ABOutputBranchEditor
                 bool batchRejected = false;
-                try { ABOutputBranchEditor.Preview(threeStage, outSecondary.id, new[] { packLocked.id }, false); }
+                try { ABOutputBranchEditor.Preview(threeStage, outFirst3.id, new[] { packLocked.id }, false); }
                 catch (InvalidOperationException ex) { batchRejected = ex.Message.Contains("不允许删除"); }
                 Check(batchRejected, "ABOutputBranchEditor blocks batch disconnect/delete of locked Login Collection branch");
 

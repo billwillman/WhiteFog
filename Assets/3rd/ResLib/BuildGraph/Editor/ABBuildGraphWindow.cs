@@ -688,7 +688,7 @@ namespace ResourceBuildGraph
             if (graph.deliveryMode == ABDeliveryMode.FullLocal) return;
             EditorGUILayout.Space(4);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            string targetStageLabel = graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? "二次下载输出" : "首包输出";
+            string targetStageLabel = ABBuildGraph.TierShortLabel(graph.RequiredCollectionTier()) + "输出";
             EditorGUILayout.LabelField("登录界面 AB 自动收集（锁定至" + targetStageLabel + "）", EditorStyles.boldLabel);
             var lockedSource = graph.nodes.FirstOrDefault(n => n != null && n.kind == BuildNodeKind.Source && n.collectedLocked);
             int lockedCount = lockedSource?.lockedSourceGuids?.Count ?? 0;
