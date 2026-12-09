@@ -156,8 +156,11 @@ public static class LocalBattleActorExport
                 (particleShader == null || renderer.sharedMaterial?.shader != particleShader))
                 glb.AddRenderer(renderer, weapons);
 
+        var rootAnim = hero.GetComponent<Animator>();
+        var childAnim = rootAnim ? rootAnim : hero.GetComponentInChildren<Animator>(true);
+        var animRoot = childAnim ? childAnim.gameObject : hero;
         foreach (var clip in ordered)
-            glb.AddAnimation(hero, clip, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(clip)), sampleRate);
+            glb.AddAnimation(animRoot, clip, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(clip)), sampleRate);
 
         WriteActor(glb.Encode(anchors, ordered[0].name), binding, folder, files);
     }
