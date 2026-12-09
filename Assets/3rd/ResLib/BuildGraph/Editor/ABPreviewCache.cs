@@ -126,7 +126,9 @@ namespace ResourceBuildGraph
         internal string[] Dependencies(string path) => Read("D:" + path, () =>
         {
             metrics.dependencyQueries++;
-            return AssetDatabase.GetDependencies(path, false).Where(d => d != path).OrderBy(d => d, StringComparer.Ordinal).ToArray();
+            return AssetDatabase.GetDependencies(path, false)
+                .Where(d => d != path && !ABPlayerCodePolicy.IsUnityStrippedPipelineEditorDependency(path, d))
+                .OrderBy(d => d, StringComparer.Ordinal).ToArray();
         });
     }
 }

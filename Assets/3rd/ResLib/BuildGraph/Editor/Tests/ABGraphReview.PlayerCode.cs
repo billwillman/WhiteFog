@@ -61,8 +61,79 @@ namespace ResourceBuildGraph.Tests
                 var invalid = ABGraphPlanner.Evaluate(graph);
                 Check(!invalid.Valid && invalid.errors.Any(e => e.Contains("Invalid.prefab -> " + root + "/Conversion.asset") && e.Contains("Editor-only")), "real runtime-to-Editor asset reference reports referring prefab and target rather than silently stripping it");
                 Check(!ABProjectPublisher.Preview(graph).Valid, "invalid Editor-only dependency blocks project publishing");
+                VerifyUrpPipelineMetadataPolicy();
             }
             finally { UnityEngine.Object.DestroyImmediate(graph); }
+        }
+
+        public static void RunUrpPipelineMetadataPolicy()
+        {
+            string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            if (!Path.GetFileName(project).StartsWith("ABGraphValidation-", StringComparison.Ordinal))
+                throw new InvalidOperationException("Run only in the dedicated isolated validation project.");
+
+            VerifyUrpPipelineMetadataPolicy();
+
+            var webGlGraph = AssetDatabase.LoadAssetAtPath<ABBuildGraph>("Assets/3rd/ResLib/BuildGraph/Editor/ABBuildGraph_WebGL.asset");
+            if (webGlGraph != null)
+            {
+                var webGlPlan = ABGraphPlanner.Evaluate(webGlGraph);
+                Check(!webGlPlan.errors.Any(e => e.Contains("AssetVersion.cs") || e.Contains("ShaderGraph")),
+                    "ABBuildGraph_WebGL evaluation has zero URP AssetVersion / ShaderGraph metadata false-positive errors: " + string.Join(" | ", webGlPlan.errors));
+                Debug.Log($"[ABGraphReview] ABBuildGraph_WebGL evaluated: valid={webGlPlan.Valid}, bundles={webGlPlan.bundles.Count}, errors={webGlPlan.errors.Count}, warnings={webGlPlan.warnings.Count}");
+                if (!webGlPlan.Valid)
+                    Debug.LogWarning("[ABGraphReview] Remaining ABBuildGraph_WebGL errors: " + string.Join("\n", webGlPlan.errors));
+            }
+            Debug.Log("URP_PIPELINE_METADATA_POLICY_PASS");
+        }
+
+        static void VerifyUrpPipelineMetadataPolicy()
+        {
+            Check(ABPlayerCodePolicy.IsUnityStrippedPipelineEditorDependency(
+                "Assets/Resources/Test.mat",
+                "Packages/com.unity.render-pipelines.universal/Editor/AssetVersion.cs"),
+                "URP AssetVersion sub-asset on .mat is recognized as engine-stripped metadata");
+            Check(ABPlayerCodePolicy.IsUnityStrippedPipelineEditorDependency(
+                "Assets/Resources/Frost.shadergraph",
+                "Packages/com.unity.shadergraph/Editor/Data/Graphs/ShaderGraphMetadata.cs"),
+                "ShaderGraph metadata sub-asset on .shadergraph is recognized as engine-stripped metadata");
+            Check(!ABPlayerCodePolicy.IsUnityStrippedPipelineEditorDependency(
+                "Assets/Resources/Test.prefab",
+                "Packages/com.unity.render-pipelines.universal/Editor/AssetVersion.cs"),
+                "non-material asset referencing AssetVersion.cs is never exempted");
+            Check(!ABPlayerCodePolicy.IsUnityStrippedPipelineEditorDependency(
+                "Assets/Resources/Test.mat",
+                "Assets/CombatFramework/SkillWorkbench/Editor/SkillWorkbench.cs"),
+                "project or custom Editor script attached to .mat is never exempted");
+
+            const string sampleUrpMat = "Assets/Resources/宗师之上/表现资源/技能/一剑隔世/特效/vfx_yijiangeshi_bullet/material_0.mat";
+            if (File.Exists(sampleUrpMat))
+            {
+                var rawDeps = AssetDatabase.GetDependencies(sampleUrpMat, false);
+                Check(rawDeps.Any(d => d.EndsWith("/AssetVersion.cs", StringComparison.Ordinal)),
+                    "sample URP material carries AssetVersion.cs in raw AssetDatabase.GetDependencies");
+
+                var g = ScriptableObject.CreateInstance<ABBuildGraph>();
+                try
+                {
+                    g.CreateDefault();
+                    g.useProjectVersion = false;
+                    g.releaseVersion = "1.999";
+                    g.nodes[0].sourceGuids.Add(AssetDatabase.AssetPathToGUID(sampleUrpMat));
+                    string frostSg = "Assets/Resources/表现资源/Demo/Shader/Frost.shadergraph";
+                    if (File.Exists(frostSg))
+                        g.nodes[0].sourceGuids.Add(AssetDatabase.AssetPathToGUID(frostSg));
+
+                    var evaluated = ABGraphPlanner.Evaluate(g);
+                    Check(evaluated.Valid, "URP material + ShaderGraph pass ABGraphPlanner.Evaluate: " + string.Join("; ", evaluated.errors));
+                    Check(!evaluated.warnings.Any(w => w.Contains("AssetVersion.cs")),
+                        "URP AssetVersion.cs does not emit misleading embedded package warning");
+                }
+                finally
+                {
+                    UnityEngine.Object.DestroyImmediate(g);
+                }
+            }
         }
 
         static void ReviewEditorCompilation(ABBuildGraph original, ProjectCopyPlan copy)

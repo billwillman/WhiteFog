@@ -45,5 +45,28 @@ namespace ResourceBuildGraph
             return editorAssemblies.Contains(name)
                 ? "Editor-only 类型 " + type.FullName + "（" + name + "）" : "";
         }
+
+        internal static bool IsUnityStrippedPipelineEditorDependency(string ownerPath, string depPath)
+        {
+            if (string.IsNullOrEmpty(ownerPath) || string.IsNullOrEmpty(depPath) ||
+                !depPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            // 1. URP / HDRP MaterialPostprocessor automatically embeds hidden AssetVersion sub-assets into .mat files
+            if (ownerPath.EndsWith(".mat", StringComparison.OrdinalIgnoreCase) &&
+                depPath.StartsWith("Packages/com.unity.render-pipelines.", StringComparison.Ordinal) &&
+                depPath.EndsWith("/AssetVersion.cs", StringComparison.Ordinal))
+                return true;
+
+            // 2. ShaderGraph official ScriptedImporter embeds importer & GraphMetadata/UniversalMetadata sub-assets
+            if ((ownerPath.EndsWith(".shadergraph", StringComparison.OrdinalIgnoreCase) ||
+                 ownerPath.EndsWith(".shadersubgraph", StringComparison.OrdinalIgnoreCase)) &&
+                (depPath.StartsWith("Packages/com.unity.shadergraph/Editor/", StringComparison.Ordinal) ||
+                 (depPath.StartsWith("Packages/com.unity.render-pipelines.", StringComparison.Ordinal) &&
+                  depPath.IndexOf("/Editor/ShaderGraph/", StringComparison.Ordinal) >= 0)))
+                return true;
+
+            return false;
+        }
     }
 }

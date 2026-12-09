@@ -232,7 +232,13 @@ namespace ResourceBuildGraph
                     if (string.IsNullOrEmpty(editorOnly)) continue;
                     codeSeeds.Remove(seed);
                     if (selected.Contains(seed)) plan.notes.Add("Editor-only 代码不作为 Player 入口；仅在 Proj 编译依赖需要时复制：" + seed);
-                    else plan.errors.Add("发布资源依赖 Editor-only 脚本：（" + editorOnly + "）\n" + plan.dependencies.Explain(seed));
+                    else
+                    {
+                        var referrers = plan.dependencies.DirectReferrers(seed).ToArray();
+                        if (referrers.Length > 0 && referrers.All(r => ABPlayerCodePolicy.IsUnityStrippedPipelineEditorDependency(r, seed)))
+                            continue;
+                        plan.errors.Add("发布资源依赖 Editor-only 脚本：（" + editorOnly + "）\n" + plan.dependencies.Explain(seed));
+                    }
                 }
                 var collector = new ABPlayerCodeCollector((asset, reason) =>
                 {
