@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5bb02b15d92b47378162f23b91f68548, type: 3}
+  m_Name: "\u6728\u6869\u7CBE\u82F1"
+  m_EditorClassIdentifier: 
+  hitReactionSlots:
+  - key: light_hit
+    displayName: "\u8F7B\u53D7\u51FB"
+    ignore: 0
+    binding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u903B\u8F91\u8D44\u6E90/\u53D7\u51FB/\u6728\u6869-\u6B21\u8F7B\u53D7\u51FB.asset"
+      guid: d599aeec1f61f1c479a13abe293216a6
+  - key: heavy_hit
+    displayName: "\u91CD\u53D7\u51FB"
+    ignore: 0
+    binding:
+      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u903B\u8F91\u8D44\u6E90/\u53D7\u51FB/\u6728\u6869-\u91CD\u53D7\u51FB.asset"
+      guid: d390438703799814d96f0e221049732f
+  hitTiltBones: []
+  camp: 1
+  entityUid: WoodenStakeElite
+  defaultForPreview: 0
+  enemyPreviewModelBinding:
+    path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6A21\u578B/\u6728\u6869\u7CBE\u82F1.prefab"
+    guid: 82f8402b762a7914695dca33c8bf42f1
