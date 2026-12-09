@@ -460,9 +460,9 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
             for(let i=0;i<4;i++){
               const depth=z+3.2+i*(stride/4)+(side>0?2.6:0);
               if(depth<-10||depth>43)continue;
-              const rx=side*(6.4+(i%2)*1.9),ry=-.75+(i%2)*.45;
-              // Floating cloud-rock islands with immortal pines
-              draw(boulder,[rx,ry,depth],0,0,.06,.34+(i%2)*.08,i*1.4);
+              const rx=side*(7.2+(i%2)*1.6),ry=-.75+(i%2)*.45;
+              // Floating cloud-rock islands with immortal pines (yaw=0 keeps 16m rock tail parallel to road)
+              draw(boulder,[rx,ry,depth],0,0,.06,.24+(i%2)*.04);
               if(trunk.asset.ready)draw(trunk,[rx,ry+.45,depth],0,0,.04,.38+(i%2)*.05,i*1.1);
               if(leaves.asset.ready)draw(leaves,[rx,ry+2.55,depth],0,0,.16,.84+(i%2)*.14,i*.7);
               pools.push([side*3.25,depth]);
@@ -513,13 +513,14 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
             for(let i=0;i<7;i++){
               const depth=z+1.4+i*(stride/7)+(side>0?1.6:0);
               if(depth<-12||depth>44)continue;
-              // Towering dark basalt canyon walls
-              const cx=side*(5.4+(i%3)*1.15);
-              draw(boulder,[cx,-.15,depth],0,0,-.08,.48+(i%3)*.12,i*1.3);
-              if(i%2===0)draw(boulder,[side*(7.8+(i%2)*1.3),1.1,depth+1.2],0,0,-.12,.62,i*.8);
+              // Towering dark basalt canyon walls (yaw=0 keeps rock strictly outside road curb |x|>=4.18)
+              const rockScale=.26+(i%3)*.04;
+              const cx=side*(6.85+(i%3)*.8);
+              draw(boulder,[cx,-.15,depth],0,0,-.08,rockScale);
+              if(i%2===0)draw(boulder,[side*(9.8+(i%2)*1.2),.9,depth+1.2],0,0,-.12,.46);
               // Glowing Star-Iron ore crystal clusters along the ravine edge
               if(i%2===0){
-                const gx=side*(4.05+(i%3)*.32),pulse=.52+.24*Math.sin(time*2.8+depth*.5);
+                const gx=side*(4.20+(i%3)*.30),pulse=.52+.24*Math.sin(time*2.8+depth*.5);
                 const useViolet=(i+side)%3===0;
                 draw(useViolet?violetCrystal:blueCrystal,[gx,-.02,depth],0,0,pulse,.78+(i%3)*.16,i*1.2);
                 glows.push([gx-side*.45,depth,pulse,useViolet]);
@@ -554,12 +555,12 @@ function makeBattleScene(gl,mode,floor=1,escortLevel=1,onTextureReady,hasWagon=t
         for(const side of [-1,1])for(let i=0;i<9;i++){
           const depth=z+1.1+i*3.5+(side>0?1.35:0);
           if(depth<-12||depth>44)continue;
-          const treeEdge=hasWagon?(side>0?6.4:4.9):(side>0?5.2:4.9);
-          const boulderEdge=hasWagon?(side>0?4.8:4.4):(side>0?4.6:4.4);
+          const treeEdge=hasWagon?(side>0?6.8:5.4):(side>0?5.6:5.4);
+          const boulderEdge=hasWagon?(side>0?6.8:5.95):(side>0?6.0:5.95);
           const x=side*(treeEdge+((i+block.offset/stride)%3)*1.35);
           if(i%2===0){
-            const bx=side*(boulderEdge+(i%3)*.55);
-            draw(boulder,[bx,.06,depth+1.1],0,0,0,.20+(i%3)*.035,i*.9);
+            const bx=side*(boulderEdge+(i%3)*.65);
+            draw(boulder,[bx,.06,depth+1.1],0,0,0,.18+(i%3)*.03);
             treeShadows.push([bx,depth+1.1,.78]);
           }
           if(trunk.asset.ready){
