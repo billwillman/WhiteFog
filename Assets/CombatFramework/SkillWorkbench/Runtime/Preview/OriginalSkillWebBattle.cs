@@ -85,7 +85,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         while (SkillPreviewResources.IsLoading) yield return null;
         while (hero.mData == null || enemy.mData == null) yield return null;
         SkillPreviewTrial.Begin(hero);
-#if UNITY_WEBGL && !UNITY_EDITOR
+#if UNITY_WEBGL && !UNITY_EDITOR && !UNITY_WEIXINMINIGAME
         WebGLInput.captureAllKeyboardInput = false;
 #endif
         trialStart = Time.time;

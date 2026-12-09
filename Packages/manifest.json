@@ -15,6 +15,6 @@
     "com.unity.modules.imageconversion": "1.0.0",
     "com.unity.modules.unitywebrequestwww": "1.0.0",
     "cn.tuanjie.codely.bridge": "1.0.94",
-    "com.qq.weixin.minigame": "https://github.com/wechat-miniprogram/minigame-tuanjie-transform-sdk.git"
+    "com.qq.weixin.minigame": "file:com.qq.weixin.minigame"
   }
 }

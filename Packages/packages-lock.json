@@ -11,11 +11,10 @@
       "url": "https://packages.tuanjie.cn"
     },
     "com.qq.weixin.minigame": {
-      "version": "https://github.com/wechat-miniprogram/minigame-tuanjie-transform-sdk.git",
+      "version": "file:com.qq.weixin.minigame",
       "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "915d4bf4f60ef0cd1c29316a8d67257185d609a7"
+      "source": "embedded",
+      "dependencies": {}
     },
     "com.unity.burst": {
       "version": "1.8.30-t1",

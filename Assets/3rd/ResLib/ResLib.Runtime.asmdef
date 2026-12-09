@@ -2,7 +2,8 @@
   "name": "ResLib.Runtime",
   "rootNamespace": "",
   "references": [
-    "UnityEngine.UI"
+    "UnityEngine.UI",
+    "Wx"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
