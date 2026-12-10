@@ -76,7 +76,9 @@ namespace ResourceBuildGraph
             string work = Path.Combine(run, "Bundles"), indexWork = Path.Combine(run, "Index"), delivery = Path.Combine(run, "Runtime", PlatformFolder(graph.target));
             Directory.CreateDirectory(indexWork);
             ABIncrementalCache cache = null;
-            string tempAssetDir = "Assets/ABGraphBuildTemp_" + Guid.NewGuid().ToString("N");
+            const string tempAssetDir = "Assets/ABGraphBuildIndexTemp";
+            const string tempAssetDirGuid = "8c4e7b1a9f2d4c05b6e3a1d8f4c29011";
+            const string tempIndexAssetGuid = "8c4e7b1a9f2d4c05b6e3a1d8f4c29012";
             try
             {
                 int seededFromManifest = 0;
@@ -121,9 +123,19 @@ namespace ResourceBuildGraph
 
                 // Existing runtime expects an AB named AssetBundles.xml containing a
                 // TextAsset of the same basename, whose bytes use DependBinaryFile.
-                AssetDatabase.CreateFolder("Assets", Path.GetFileName(tempAssetDir));
+                // 使用固定临时目录与固定 .meta GUID，确保内容未变时打出的 assetbundles.xml 与总清单 MD5 保持一致，避免每次出包都多生成一份重复总清单。
+                if (AssetDatabase.IsValidFolder(tempAssetDir)) AssetDatabase.DeleteAsset(tempAssetDir);
+                string tempAssetDirFull = Path.GetFullPath(tempAssetDir);
+                Directory.CreateDirectory(tempAssetDirFull);
+                File.WriteAllText(tempAssetDirFull + ".meta",
+                    "fileFormatVersion: 2\nguid: " + tempAssetDirGuid + "\nfolderAsset: yes\nDefaultImporter:\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n",
+                    new UTF8Encoding(false));
                 string indexAsset = tempAssetDir + "/AssetBundles.xml";
                 WriteIndex(indexAsset, plan, (int)graph.compression);
+                File.WriteAllText(Path.GetFullPath(indexAsset) + ".meta",
+                    "fileFormatVersion: 2\nguid: " + tempIndexAssetGuid + "\nTextScriptImporter:\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n",
+                    new UTF8Encoding(false));
+                AssetDatabase.ImportAsset(tempAssetDir, ImportAssetOptions.ForceSynchronousImport);
                 AssetDatabase.ImportAsset(indexAsset, ImportAssetOptions.ForceSynchronousImport);
                 var indexBuild = new[] { new UnityEditor.AssetBundleBuild { assetBundleName = "assetbundles.xml", assetNames = new[] { indexAsset } } };
                 using (new ABBuildTiming(run, "AB.BuildIndex"))
