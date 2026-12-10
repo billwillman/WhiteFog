@@ -885,7 +885,18 @@ namespace ResourceBuildGraph
             if (!File.Exists(listFile))
                 return 0;
 
-            const string cdnPrefix = "DATA_CDN/ab/";
+            string gameJs = File.ReadAllText(gameJsFile, Encoding.UTF8);
+            Match cdnMatch = Regex.Match(gameJs, @"DATA_CDN\s*:\s*['""]([^'""]+)['""]");
+            if (!cdnMatch.Success)
+                return 0;
+            string dataCdn = cdnMatch.Groups[1].Value.Trim().TrimEnd('/');
+            if (!dataCdn.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !dataCdn.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                return 0;
+
+            // 微信 PreloadManager 对非 http(s):// 开头的路径会自动拼接 ${DATA_CDN}/StreamingAssets/，
+            // 因此必须写入完整 URL（如 http://127.0.0.1:8188/ab/<md5> 或 https://cdn.example.com/ab/<md5>）才能直达共享 ab/ 目录并命中缓存。
+            string cdnPrefix = dataCdn + "/ab/";
             var urls = new List<string> { cdnPrefix + listName };
             var seen = new HashSet<string>(urls, StringComparer.OrdinalIgnoreCase);
 
@@ -906,7 +917,6 @@ namespace ResourceBuildGraph
                 }
             }
 
-            string gameJs = File.ReadAllText(gameJsFile, Encoding.UTF8);
             var pattern = new Regex(@"preloadDataList\s*:\s*\[[^\]]*\]", RegexOptions.Singleline);
             Match block = pattern.Match(gameJs);
             if (!block.Success)
