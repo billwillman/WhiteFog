@@ -469,17 +469,17 @@ namespace ResourceBuildGraph
                         report.appliedActions.Add("微信小游戏导出目录已更新为：" + cleanDst);
                     }
 
-                    // 将最近一次构建的首包输出 (Tier 1) 同步到微信启动封面 preloadFiles 并行预加载列表
-                    if (options.syncFirstPackageToWxPreload && graph != null)
+                    // 注意：微信 SDK 的 WXConvertCore.GetPreloadList 仅扫描 <DST>/webgl/StreamingAssets 目录；
+                    // 三段式小游戏将 AB 统一托管在外部 CDN outPath/ab/ 且开启了 DeleteStreamingAssets=true，
+                    // 若把 /ab/<md5> 写入 ProjectConf.preloadFiles 会触发微信插件报「没有找到StreamingAssets目录，无法生成预下载列表」。
+                    // 因此此处清空无效的 /ab/ 预加载项，避免导出产生红字报错（首包 AB 由运行时 MiniGame_ResProxyMgr 自动拉取并命中 __GAME_FILE_CACHE）。
+                    var preloadProp = projectConf.FindPropertyRelative("preloadFiles");
+                    if (preloadProp != null && !string.IsNullOrEmpty(preloadProp.stringValue) &&
+                        preloadProp.stringValue.IndexOf("/ab/", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        var preloadUrls = ReadBuiltFirstPackagePreloadUrls(graph);
-                        var preloadProp = projectConf.FindPropertyRelative("preloadFiles");
-                        if (preloadProp != null && preloadUrls.Count > 0)
-                        {
-                            preloadProp.stringValue = string.Join(";", preloadUrls);
-                            report.syncedPreloadCount = preloadUrls.Count;
-                            report.appliedActions.Add("已将【首包输出】" + preloadUrls.Count + " 个 AB 自动写入微信启动封面并行预载列表 (preloadFiles)。");
-                        }
+                        preloadProp.stringValue = "";
+                        report.syncedPreloadCount = 0;
+                        report.appliedActions.Add("已清空微信 MiniGameConfig.preloadFiles 中不适用于外部 ab/ 目录的旧条目（避免 DeleteStreamingAssets 模式下导出报红）。");
                     }
                 }
 
