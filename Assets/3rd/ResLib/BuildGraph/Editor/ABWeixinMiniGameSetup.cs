@@ -862,6 +862,75 @@ namespace ResourceBuildGraph
             return true;
         }
 
+        // 将远端 CDN 主清单（ab/<listHash>.txt）与 Tier 1 首屏 AB（含 AssetBundles.xml）写入 minigame/game.js 的 preloadDataList，
+        // 让微信小游戏在 WASM 下载、编译与 callMain 期间并行预拉取首屏资源到本地缓存，消除“未使用预下载能力”提示且不依赖 StreamingAssets。
+        public static int InjectPreloadDataListIntoGameJs(string minigameProjectDir, string outRoot, int maxEntries = 32)
+        {
+            if (maxEntries <= 0 || string.IsNullOrWhiteSpace(minigameProjectDir) || string.IsNullOrWhiteSpace(outRoot))
+                return 0;
+
+            string gameJsFile = Path.Combine(minigameProjectDir, "game.js");
+            string verFile = Path.Combine(outRoot, "version.txt");
+            if (!File.Exists(gameJsFile) || !File.Exists(verFile))
+                return 0;
+
+            if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(verFile, out string ver, out string listHash, out _) ||
+                string.IsNullOrWhiteSpace(listHash))
+                return 0;
+
+            string listName = listHash.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
+                ? listHash
+                : (listHash + ".txt");
+            string listFile = Path.Combine(outRoot, "ab", listName);
+            if (!File.Exists(listFile))
+                return 0;
+
+            const string cdnPrefix = "DATA_CDN/ab/";
+            var urls = new List<string> { cdnPrefix + listName };
+            var seen = new HashSet<string>(urls, StringComparer.OrdinalIgnoreCase);
+
+            if (urls.Count < maxEntries)
+            {
+                var loader = new FileListDataLoader(File.ReadAllText(listFile, Encoding.ASCII));
+                foreach (var entry in loader.GetEntriesForStage(ResListFile.TierFirstPackage, ResListFile.TierFirstPackage))
+                {
+                    if (string.IsNullOrWhiteSpace(entry.contentMd5))
+                        continue;
+
+                    string url = cdnPrefix + entry.contentMd5.Trim();
+                    if (seen.Add(url))
+                        urls.Add(url);
+
+                    if (urls.Count >= maxEntries)
+                        break;
+                }
+            }
+
+            string gameJs = File.ReadAllText(gameJsFile, Encoding.UTF8);
+            var pattern = new Regex(@"preloadDataList\s*:\s*\[[^\]]*\]", RegexOptions.Singleline);
+            Match block = pattern.Match(gameJs);
+            if (!block.Success)
+                return 0;
+
+            int lineStart = gameJs.LastIndexOf('\n', block.Index) + 1;
+            string indent = Regex.Match(gameJs.Substring(lineStart), @"^[ \t]*").Value;
+            string newline = gameJs.Contains("\r\n") ? "\r\n" : "\n";
+            var replacement = new StringBuilder("preloadDataList: [");
+            for (int i = 0; i < urls.Count; i++)
+            {
+                replacement.Append(newline).Append(indent).Append("    '").Append(urls[i]).Append('\'');
+                if (i + 1 < urls.Count)
+                    replacement.Append(',');
+            }
+            replacement.Append(newline).Append(indent).Append(']');
+
+            string updatedGameJs = gameJs.Substring(0, block.Index)
+                + replacement.ToString()
+                + gameJs.Substring(block.Index + block.Length);
+            File.WriteAllText(gameJsFile, updatedGameJs, new UTF8Encoding(false));
+            return urls.Count;
+        }
+
         // 调用微信转换插件 WXConvertCore.DoExport() 导出小游戏工程
         public static bool InvokeWxConvertExport(out string message)
         {
@@ -1042,7 +1111,7 @@ namespace ResourceBuildGraph
             "2/5  自动同步三段式 AB 节点图、微信转换插件参数与入口场景 Main.scene 的 CDNRoot",
             "3/5  构建三段式 AB 并生成干净隔离的 outPath/Proj（自动剔除已打进 AB 的 Assets/Resources）",
             "4/5  在 outPath/Proj 异步无头导出微信小游戏（实时显示 Proj 导入 / 编译 / 构建 / 转换进度）",
-            "5/5  合并超轻 webgl 首资源包至 outPath/ 并按当前模式设置开发者工具域名校验 (urlCheck)"
+            "5/5  合并超轻 webgl 首资源包至 outPath/、注入并行预下载列表 (preloadDataList) 并设置 urlCheck"
         };
 
         internal const string WeixinAppIdHelpText =
@@ -1866,6 +1935,8 @@ namespace ResourceBuildGraph
                     string dst = CurrentExportDstFullPath();
                     string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
                     mergedWebglCount = ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, outRoot);
+                    if (syncFirstPackagePreload)
+                        ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(CurrentMinigameDir(), outRoot);
                     ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(CurrentMinigameDir(), enableUrlCheck: isProductionMode);
                     return false;
                 }
@@ -2437,6 +2508,11 @@ namespace ResourceBuildGraph
                     {
                         if (ok)
                         {
+                            if (syncFirstPackagePreload)
+                            {
+                                string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
+                                ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(mgDir, outRoot);
+                            }
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
                             forceRecollectWasm = false;
                             waitingForFirstScreenRun = false;
@@ -2477,6 +2553,11 @@ namespace ResourceBuildGraph
                     {
                         if (ok)
                         {
+                            if (syncFirstPackagePreload)
+                            {
+                                string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
+                                ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(mgDir, outRoot);
+                            }
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
                             skippedWasmSplit = false;
                             lastWasmLogText = "";
