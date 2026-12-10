@@ -19,17 +19,23 @@ namespace ResourceBuildGraph
         public string assetBundleManifestPath;
         public string[] editorOnlyAssemblies;
         public int rawFileCount;
+        public string wxExportDst;
     }
 
     // Kept standalone so a generated Proj needs no graph editor/legacy build tool.
     public static class ABPlayerBuildEntry
     {
         internal const string RawManifestName = "ABRawFiles.tsv";
+
+        internal static bool IsWeixinMiniGame(BuildTarget target) =>
+            string.Equals(target.ToString(), "WeixinMiniGame", StringComparison.OrdinalIgnoreCase);
+
         internal static bool Supports(BuildTarget target) =>
-            target == BuildTarget.StandaloneWindows64 || target == BuildTarget.WebGL;
+            target == BuildTarget.StandaloneWindows64 || target == BuildTarget.WebGL || IsWeixinMiniGame(target);
 
         internal static string OutputFolder(BuildTarget target)
         {
+            if (IsWeixinMiniGame(target)) return "WeixinMiniGame_Build";
             switch (target)
             {
                 case BuildTarget.WebGL: return "WebGL_Build";
@@ -38,8 +44,16 @@ namespace ResourceBuildGraph
             }
         }
 
-        internal static bool HasPlayerArtifacts(string root, BuildTarget target)
+        internal static bool HasPlayerArtifacts(string root, BuildTarget target, string wxExportDst = null)
         {
+            if (IsWeixinMiniGame(target))
+            {
+                string dst = !string.IsNullOrWhiteSpace(wxExportDst) ? wxExportDst : Path.Combine(root, OutputFolder(target));
+                string mgDir = Path.Combine(dst, "minigame");
+                return Directory.Exists(mgDir) &&
+                       File.Exists(Path.Combine(mgDir, "game.js")) &&
+                       Directory.Exists(Path.Combine(mgDir, "wasmcode"));
+            }
             string player = Path.Combine(root, OutputFolder(target));
             if (!Directory.Exists(player)) return false;
             if (target == BuildTarget.StandaloneWindows64)
@@ -136,6 +150,11 @@ namespace ResourceBuildGraph
                 var playerAssemblies = CompilationPipeline.GetAssemblies(AssembliesType.PlayerWithoutTestAssemblies).Select(a => a.name).ToArray();
                 var leaked = playerAssemblies.Where(editorOnly.Contains).ToArray();
                 if (leaked.Length > 0) throw new InvalidOperationException("Editor-only 程序集错误进入 Player 编译集合：" + string.Join(", ", leaked));
+                if (IsWeixinMiniGame(job.target))
+                {
+                    RunWeixinMiniGameExport(run, job);
+                    return;
+                }
                 bool web = job.target == BuildTarget.WebGL;
                 string player = Path.Combine(run, OutputFolder(job.target));
                 if (Directory.Exists(player) || File.Exists(player)) throw new InvalidOperationException("拒绝覆盖已有输出：" + player);
@@ -181,6 +200,98 @@ namespace ResourceBuildGraph
                 EditorApplication.Exit(clean ? 0 : 1);
             }
             catch (Exception ex) { File.WriteAllText(Path.Combine(run, "PLAYER_FAILED.txt"), ex.ToString()); Debug.LogException(ex); EditorApplication.Exit(1); }
+        }
+
+        static void RunWeixinMiniGameExport(string run, ABPlayerBuildJob job)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            EditorBuildSettings.scenes = job.scenes.Select(s => new EditorBuildSettingsScene(s, true)).ToArray();
+
+            string wxDst = !string.IsNullOrWhiteSpace(job.wxExportDst)
+                ? Path.GetFullPath(job.wxExportDst)
+                : Path.Combine(run, OutputFolder(job.target));
+            Directory.CreateDirectory(wxDst);
+
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            var utilType = assemblies.Select(a => a.GetType("WeChatWASM.UnityUtil", false)).FirstOrDefault(t => t != null);
+            var convertCoreType = assemblies.Select(a => a.GetType("WeChatWASM.WXConvertCore", false)).FirstOrDefault(t => t != null);
+            if (convertCoreType == null)
+                throw new InvalidOperationException("隔离发布工程 Proj 中未找到 WeChatWASM.WXConvertCore，请确认微信小游戏 SDK 包未被排除。");
+
+            UnityEngine.Object wxConf = null;
+            if (utilType != null)
+            {
+                var getConf = utilType.GetMethod("GetEditorConf", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (getConf != null)
+                    wxConf = getConf.Invoke(null, null) as UnityEngine.Object;
+            }
+            if (wxConf == null)
+            {
+                string confPath = AssetDatabase.FindAssets("MiniGameConfig")
+                    .Select(AssetDatabase.GUIDToAssetPath)
+                    .FirstOrDefault(p => p.EndsWith("MiniGameConfig.asset", StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrEmpty(confPath))
+                    wxConf = AssetDatabase.LoadMainAssetAtPath(confPath);
+            }
+            if (wxConf != null)
+            {
+                var so = new SerializedObject(wxConf);
+                so.Update();
+                var projConf = so.FindProperty("ProjectConf");
+                if (projConf != null)
+                {
+                    var dstProp = projConf.FindPropertyRelative("DST");
+                    var relDstProp = projConf.FindPropertyRelative("relativeDST");
+                    if (dstProp != null) dstProp.stringValue = wxDst;
+                    if (relDstProp != null) relDstProp.stringValue = wxDst;
+                }
+                var compOpts = so.FindProperty("CompileOptions");
+                if (compOpts != null)
+                {
+                    if (PlayerSettings.colorSpace == ColorSpace.Linear)
+                    {
+                        var webgl2Prop = compOpts.FindPropertyRelative("Webgl2");
+                        if (webgl2Prop != null) webgl2Prop.boolValue = true;
+                    }
+                    var delStreamProp = compOpts.FindPropertyRelative("DeleteStreamingAssets");
+                    if (delStreamProp != null) delStreamProp.boolValue = true;
+                }
+                so.ApplyModifiedProperties();
+                EditorUtility.SetDirty(wxConf);
+                AssetDatabase.SaveAssets();
+            }
+
+            var doExport = convertCoreType.GetMethod("DoExport", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            if (doExport == null)
+                throw new InvalidOperationException("WXConvertCore.DoExport 接口不可用。");
+
+            Debug.Log("[ABPublish] Building: WeixinMiniGame (WXConvertCore.DoExport -> " + wxDst + ")");
+            object result = doExport.Invoke(null, new object[] { true });
+            string resText = result != null ? result.ToString() : "NULL";
+            if (!string.Equals(resText, "SUCCEED", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Proj 隔离导出微信小游戏失败，WXConvertCore.DoExport 返回：" + resText);
+
+            Debug.Log("[ABPublish] Validating: checking WeixinMiniGame artifacts");
+            bool clean = HasPlayerArtifacts(run, job.target, wxDst);
+            long dataBytes = 0;
+            string webglDir = Path.Combine(wxDst, "webgl");
+            if (Directory.Exists(webglDir))
+            {
+                foreach (string f in Directory.GetFiles(webglDir, "*.webgl.data.unityweb.bin.*", SearchOption.TopDirectoryOnly))
+                    dataBytes += new FileInfo(f).Length;
+            }
+
+            sw.Stop();
+            string summary =
+                (clean ? "Succeeded" : "Failed") +
+                "\nbytes=" + dataBytes +
+                "\nseconds=" + sw.Elapsed.TotalSeconds.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) +
+                "\nerrors=0" +
+                "\ntarget=" + job.target +
+                "\nwxExportDst=" + wxDst +
+                "\nvalidation=" + (clean ? "PASS" : "FAILED (missing minigame/game.js or wasmcode)");
+            File.WriteAllText(Path.Combine(run, clean ? "PLAYER_SUCCESS.txt" : "PLAYER_FAILED.txt"), summary);
+            EditorApplication.Exit(clean ? 0 : 1);
         }
     }
 }

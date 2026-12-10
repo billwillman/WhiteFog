@@ -127,7 +127,7 @@ namespace ResourceBuildGraph
             var previewWatch = Stopwatch.StartNew();
             var plan = new ProjectCopyPlan();
             if (graph == null) { plan.errors.Add("未选择配置。"); return plan; }
-            if (!ABPlayerBuildEntry.Supports(graph.target)) plan.errors.Add("Player 出包支持 Windows x64 和 WebGL。");
+            if (!ABPlayerBuildEntry.Supports(graph.target)) plan.errors.Add("Player 出包支持 Windows x64、WebGL 和 WeixinMiniGame。");
             if (graph.target != EditorUserBuildSettings.activeBuildTarget || EditorApplication.isCompiling)
             { plan.errors.Add("请先切换到配置目标平台并等待编译完成，再按当前 Player 程序集预检。工具不会自动切换平台。"); return plan; }
             if (EditorUtility.scriptCompilationFailed)
@@ -266,6 +266,23 @@ namespace ResourceBuildGraph
                 plan.editorOnlyAssemblies.AddRange(editorCollector.EditorOnlyAssemblies.OrderBy(n => n, StringComparer.Ordinal));
                 plan.editorCompilationReport.AddRange(editorCollector.AssemblyReport);
                 PreparePackages(graph, plan, destinations, closure);
+                if (ABPlayerBuildEntry.IsWeixinMiniGame(graph.target))
+                {
+                    var wxObj = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string wxConfigPath);
+                    if (wxObj != null && !string.IsNullOrEmpty(wxConfigPath) &&
+                        wxConfigPath.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) &&
+                        File.Exists(Path.Combine(Project, wxConfigPath)))
+                    {
+                        AddAsset(plan, destinations, wxConfigPath, "weixin minigame config");
+                        var so = new SerializedObject(wxObj);
+                        string bg = so.FindProperty("ProjectConf")?.FindPropertyRelative("bgImageSrc")?.stringValue ?? "";
+                        if (!string.IsNullOrWhiteSpace(bg) && bg.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) &&
+                            File.Exists(Path.Combine(Project, bg)))
+                        {
+                            AddAsset(plan, destinations, Slash(bg), "weixin loading background");
+                        }
+                    }
+                }
                 var raw = ABRawFileCopy.Capture(Project, graph.rawCopyRules);
                 var abFiles = new HashSet<string>(plan.dependencies.BundlePaths.Select(p => Path.GetFullPath(Path.Combine(Project, p))), StringComparer.OrdinalIgnoreCase);
                 foreach (var entry in raw.entries)
@@ -404,6 +421,29 @@ namespace ResourceBuildGraph
             using (ABPublishRecovery.Acquire(ABOutputLayout.Resolve(graph).root)) return StageCore(graph, copy, bundles);
         }
 
+        // 基于本轮已构建的 AB 产物直接生成干净隔离的 outPath/Proj（可选自动清理旧 Proj，保留 outPath/ab 与 .manifest 增量缓存）
+        public static string StageFromBuiltBundles(ABBuildGraph graph, BuildPlan bundles, bool replaceExistingProj = true)
+        {
+            var layout = ABOutputLayout.Resolve(graph);
+            using (ABPublishRecovery.Acquire(layout.root))
+            {
+                ABPublishRecovery.RequireIdle(layout.root);
+                ProjectCopyPlan copy = Preview(graph);
+                if (!copy.Valid) throw new ABPublishValidationException(copy);
+                ValidateCopyInputs(copy, graph.fileIoConcurrency);
+
+                if (replaceExistingProj)
+                {
+                    string tempStaging = Path.Combine(layout.root, ".p");
+                    ABOutputLayout.EnsureNoLinks(tempStaging);
+                    if (Directory.Exists(tempStaging)) Directory.Delete(tempStaging, true);
+                    ABOutputLayout.EnsureNoLinks(layout.project);
+                    if (Directory.Exists(layout.project)) Directory.Delete(layout.project, true);
+                }
+                return StageCore(graph, copy, bundles);
+            }
+        }
+
         static string StageCore(ABBuildGraph graph, ProjectCopyPlan copy, BuildPlan bundles)
         {
             if (!copy.Valid || !bundles.Valid || !bundles.actualDependencies || string.IsNullOrEmpty(bundles.builtDirectory)) throw new InvalidOperationException("需要通过校验的复制计划和本轮真实 AB 构建。");
@@ -465,7 +505,17 @@ namespace ResourceBuildGraph
                 // Every raw destination has just passed VerifyCopy above. Do not
                 // immediately hash those same bytes a second time. The standalone
                 // Player entry still verifies Proj AND the final Player in full.
-                var job = new ABPlayerBuildJob { scenes = copy.scenes, playerName = graph.playerName, development = graph.developmentPlayer, target = graph.target, assetBundleManifestPath = "ABBuildManifests/Bundles.manifest", editorOnlyAssemblies = copy.editorOnlyAssemblies.ToArray(), rawFileCount = copy.rawFileCount };
+                var job = new ABPlayerBuildJob
+                {
+                    scenes = copy.scenes,
+                    playerName = graph.playerName,
+                    development = graph.developmentPlayer,
+                    target = graph.target,
+                    assetBundleManifestPath = "ABBuildManifests/Bundles.manifest",
+                    editorOnlyAssemblies = copy.editorOnlyAssemblies.ToArray(),
+                    rawFileCount = copy.rawFileCount,
+                    wxExportDst = ABPlayerBuildEntry.IsWeixinMiniGame(graph.target) ? ABWeixinMiniGameSetup.ResolveWxExportDestination() : ""
+                };
                 File.WriteAllText(Path.Combine(destination, "ABPlayerBuildJob.json"), JsonUtility.ToJson(job, true), new UTF8Encoding(false));
                 File.WriteAllText(Path.Combine(destination, "buildVersion.cfg"), layout.version + ";" + layout.lastVersion, Encoding.ASCII);
                 File.WriteAllText(Path.Combine(destination, "ABBuildReports.txt"), run, new UTF8Encoding(false));
@@ -494,8 +544,11 @@ namespace ResourceBuildGraph
             string run = Directory.GetParent(project).FullName;
             var job = JsonUtility.FromJson<ABPlayerBuildJob>(File.ReadAllText(Path.Combine(project, "ABPlayerBuildJob.json")));
             if (job == null || !ABPlayerBuildEntry.Supports(job.target)) throw new InvalidOperationException("发布工程的平台无效。");
-            RequireNewPlayer(run, job.target);
-            string target = job.target == BuildTarget.WebGL ? "WebGL" : "Win64";
+            if (!ABPlayerBuildEntry.IsWeixinMiniGame(job.target))
+                RequireNewPlayer(run, job.target);
+            string target = ABPlayerBuildEntry.IsWeixinMiniGame(job.target)
+                ? "WeixinMiniGame"
+                : (job.target == BuildTarget.WebGL ? "WebGL" : "Win64");
             var start = new ProcessStartInfo(EditorApplication.applicationPath, "-batchmode -nographics -projectPath \"" + project + "\" -buildTarget " + target + " -executeMethod ResourceBuildGraph.ABPlayerBuildEntry.Run -logFile \"" + Path.Combine(run, "PlayerBuild.log") + "\"")
             { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
             long started = DateTime.UtcNow.Ticks;

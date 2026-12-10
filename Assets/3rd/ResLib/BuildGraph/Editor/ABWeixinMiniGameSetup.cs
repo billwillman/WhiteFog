@@ -1019,6 +1019,10 @@ namespace ResourceBuildGraph
         [SerializeField] int builtBundleCount;
         [SerializeField] int mergedWebglCount;
         [SerializeField] string lastBuiltOutputRoot = "";
+        [SerializeField] string activeProjPath = "";
+        [SerializeField] bool projExportRunning;
+        ABPlayerBuildProgress projBuildProgress;
+        double nextProjPollTime;
 
         ABWeixinWasmSplitter.AsyncCliRunner activeWasmRunner;
         string wasmStatusMessage = "";
@@ -1036,9 +1040,9 @@ namespace ResourceBuildGraph
         {
             "1/5  准备 CDN 环境（本地模式自动启动内置 127.0.0.1 测试服；正式模式校验 HTTPS 域名）",
             "2/5  自动同步三段式 AB 节点图、微信转换插件参数与入口场景 Main.scene 的 CDNRoot",
-            "3/5  构建三段式 AssetBundle（首包 / 二次下载 / 边玩边下 -> outPath/version.txt + ab/）",
-            "4/5  同步首包微信封面并行预加载 (preloadFiles) 并转换导出微信小游戏工程",
-            "5/5  合并微信 webgl 首包数据至 outPath/ 并按当前模式设置开发者工具域名校验 (urlCheck)"
+            "3/5  构建三段式 AB 并生成干净隔离的 outPath/Proj（自动剔除已打进 AB 的 Assets/Resources）",
+            "4/5  在 outPath/Proj 异步无头导出微信小游戏（实时显示 Proj 导入 / 编译 / 构建 / 转换进度）",
+            "5/5  合并超轻 webgl 首资源包至 outPath/ 并按当前模式设置开发者工具域名校验 (urlCheck)"
         };
 
         internal const string WeixinAppIdHelpText =
@@ -1086,11 +1090,18 @@ namespace ResourceBuildGraph
             }
             PullExistingWxValues();
             RefreshWasmSummary();
+            if (projExportRunning && !string.IsNullOrEmpty(activeProjPath) && Directory.Exists(activeProjPath))
+            {
+                if (projBuildProgress == null) projBuildProgress = new ABPlayerBuildProgress();
+                EditorApplication.update -= PollProjExportProgress;
+                EditorApplication.update += PollProjExportProgress;
+            }
         }
 
         void OnDisable()
         {
             EditorApplication.delayCall -= StepAutoBuildPipeline;
+            EditorApplication.update -= PollProjExportProgress;
             autoBuildInProgress = false;
             if (activeWasmRunner != null && activeWasmRunner.IsRunning)
                 activeWasmRunner.Cancel();
@@ -1098,7 +1109,7 @@ namespace ResourceBuildGraph
 
         void OnInspectorUpdate()
         {
-            if (activeWasmRunner != null && activeWasmRunner.IsRunning)
+            if ((activeWasmRunner != null && activeWasmRunner.IsRunning) || projExportRunning)
                 Repaint();
         }
 
@@ -1206,7 +1217,7 @@ namespace ResourceBuildGraph
             return string.IsNullOrEmpty(dst) ? "" : Path.Combine(dst, "minigame");
         }
 
-        bool IsBusyRunningTask => autoBuildInProgress || (activeWasmRunner != null && activeWasmRunner.IsRunning);
+        bool IsBusyRunningTask => autoBuildInProgress || projExportRunning || (activeWasmRunner != null && activeWasmRunner.IsRunning);
 
         void OnGUI()
         {
@@ -1638,6 +1649,9 @@ namespace ResourceBuildGraph
         {
             wizardStep = 2;
             autoBuildInProgress = true;
+            projExportRunning = false;
+            EditorApplication.update -= PollProjExportProgress;
+            projBuildProgress = null;
             autoBuildStageIndex = 0;
             autoBuildStagePhase = 0;
             autoBuildError = "";
@@ -1653,10 +1667,19 @@ namespace ResourceBuildGraph
             EditorApplication.delayCall += StepAutoBuildPipeline;
         }
 
-        // 当第 1~3 步（CDN 准备 + 配置同步 + 三段式 AB 构建）已完成，仅第 4/5 步微信转换导出中断时，支持免重打 AB 直接从 4/5 继续导出
+        // 当 outPath/Proj 已存在时，支持免重打 AB / 免重新复制 Proj，直接从 4/5 复用 Proj 继续导出微信小游戏
         void ResumeGuidedExportFromStage3()
         {
+            string existingProj = Path.Combine(CurrentOutputRoot(), "Proj");
+            if (!File.Exists(Path.Combine(existingProj, "ABPlayerBuildJob.json")))
+            {
+                // 若尚未生成过干净的 outPath/Proj，则从头执行以生成剥离 Resources 的 Proj
+                StartGuidedStep2Pipeline();
+                return;
+            }
+
             wizardStep = 2;
+            activeProjPath = existingProj;
             if (!isProductionMode)
             {
                 if (!ABWeixinMiniGameSetup.IsLocalCdnRunning)
@@ -1679,6 +1702,8 @@ namespace ResourceBuildGraph
             autoBuildStageStates[4] = 0;
 
             autoBuildInProgress = true;
+            projExportRunning = false;
+            EditorApplication.update -= PollProjExportProgress;
             autoBuildStageIndex = 3;
             autoBuildStagePhase = 0;
             autoBuildError = "";
@@ -1690,7 +1715,7 @@ namespace ResourceBuildGraph
 
         void StepAutoBuildPipeline()
         {
-            if (this == null || !autoBuildInProgress)
+            if (this == null || !autoBuildInProgress || projExportRunning)
                 return;
 
             if (autoBuildStageIndex >= AutoBuildStageLabels.Length)
@@ -1718,7 +1743,12 @@ namespace ResourceBuildGraph
 
             try
             {
-                ExecuteAutoBuildStage(autoBuildStageIndex);
+                bool waitingAsync = ExecuteAutoBuildStage(autoBuildStageIndex);
+                if (waitingAsync)
+                {
+                    Repaint();
+                    return;
+                }
                 autoBuildStageStates[autoBuildStageIndex] = 2;
                 autoBuildStageIndex++;
                 autoBuildStagePhase = 0;
@@ -1729,13 +1759,14 @@ namespace ResourceBuildGraph
             {
                 autoBuildStageStates[autoBuildStageIndex] = -1;
                 autoBuildInProgress = false;
+                projExportRunning = false;
                 autoBuildError = ex.Message;
                 UnityEngine.Debug.LogException(ex);
                 Repaint();
             }
         }
 
-        void ExecuteAutoBuildStage(int stage)
+        bool ExecuteAutoBuildStage(int stage)
         {
             switch (stage)
             {
@@ -1751,7 +1782,7 @@ namespace ResourceBuildGraph
                         ABWeixinMiniGameSetup.StopLocalDebugCdn();
                         cdnRootUrl = (prodCdnUrl ?? "").Trim().TrimEnd('/');
                     }
-                    break;
+                    return false;
                 }
                 case 1:
                 {
@@ -1773,35 +1804,56 @@ namespace ResourceBuildGraph
                         targetGraph = lastReport.graph;
                     if (targetGraph == null)
                         throw new InvalidOperationException("未能创建或加载三段式 ABBuildGraph 配置资产。");
-                    break;
+                    // 自动确保入口场景列表中包含 BuildSettings 已启用的场景（如 Assets/Main.scene）
+                    if (targetGraph.playerSceneGuids == null || targetGraph.playerSceneGuids.Count == 0)
+                    {
+                        targetGraph.playerSceneGuids = EditorBuildSettings.scenes
+                            .Where(s => s != null && s.enabled && !string.IsNullOrEmpty(s.path))
+                            .Select(s => AssetDatabase.AssetPathToGUID(s.path))
+                            .Where(g => !string.IsNullOrEmpty(g))
+                            .Distinct()
+                            .ToList();
+                        EditorUtility.SetDirty(targetGraph);
+                        AssetDatabase.SaveAssetIfDirty(targetGraph);
+                    }
+                    return false;
                 }
                 case 2:
                 {
                     var built = ABGraphBuilder.Build(targetGraph, true);
                     builtBundleCount = built.bundles != null ? built.bundles.Count : 0;
                     lastBuiltOutputRoot = built.outputRoot;
-                    break;
+                    // 与非小游戏平台一致：生成剥离 Assets/Resources 的干净隔离发布工程 outPath/Proj
+                    activeProjPath = ABProjectPublisher.StageFromBuiltBundles(targetGraph, built, replaceExistingProj: true);
+                    return false;
                 }
                 case 3:
                 {
-                    // 构建完 AB 后将最新首包 MD5 清单二次写入 preloadFiles，再调用微信导出
-                    lastReport = ABWeixinMiniGameSetup.ApplyOneClickSetup(new ABWeixinMiniGameSetup.Options
+                    string projPath = !string.IsNullOrEmpty(activeProjPath) ? activeProjPath : Path.Combine(CurrentOutputRoot(), "Proj");
+                    if (!File.Exists(Path.Combine(projPath, "ABPlayerBuildJob.json")))
+                        throw new InvalidOperationException("未找到隔离发布工程 outPath/Proj，请重新执行第 2 步。");
+
+                    // 同步最新的绝对导出目录到 Proj/ABPlayerBuildJob.json
+                    string jobFile = Path.Combine(projPath, "ABPlayerBuildJob.json");
+                    var job = JsonUtility.FromJson<ABPlayerBuildJob>(File.ReadAllText(jobFile, Encoding.UTF8));
+                    if (job != null)
                     {
-                        targetGraph = targetGraph,
-                        createOrLoadDefaultGraph = false,
-                        cdnRootUrl = cdnRootUrl,
-                        appId = appId,
-                        exportDestination = exportDestination,
-                        onDemandWarnMB = onDemandWarnMB,
-                        onDemandErrorMB = onDemandErrorMB,
-                        blockBuildOnOversizeOnDemand = blockBuildOnOversizeOnDemand,
-                        maxStorageMB = maxStorageMB,
-                        syncFirstPackageToWxPreload = syncFirstPackagePreload,
-                        switchActiveBuildTarget = false
-                    });
-                    if (!ABWeixinMiniGameSetup.InvokeWxConvertExport(out string exportMsg))
-                        throw new InvalidOperationException(exportMsg);
-                    break;
+                        string dstFull = CurrentExportDstFullPath();
+                        if (!string.IsNullOrEmpty(dstFull) && job.wxExportDst != dstFull)
+                        {
+                            job.wxExportDst = dstFull;
+                            File.WriteAllText(jobFile, JsonUtility.ToJson(job, true), new UTF8Encoding(false));
+                        }
+                    }
+
+                    activeProjPath = projPath;
+                    projBuildProgress = new ABPlayerBuildProgress();
+                    ABProjectPublisher.Launch(projPath);
+                    projExportRunning = true;
+                    nextProjPollTime = 0;
+                    EditorApplication.update -= PollProjExportProgress;
+                    EditorApplication.update += PollProjExportProgress;
+                    return true;
                 }
                 case 4:
                 {
@@ -1809,7 +1861,124 @@ namespace ResourceBuildGraph
                     string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
                     mergedWebglCount = ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, outRoot);
                     ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(CurrentMinigameDir(), enableUrlCheck: isProductionMode);
-                    break;
+                    return false;
+                }
+            }
+            return false;
+        }
+
+        void PollProjExportProgress()
+        {
+            if (this == null || !projExportRunning)
+            {
+                EditorApplication.update -= PollProjExportProgress;
+                return;
+            }
+            double now = EditorApplication.timeSinceStartup;
+            if (now < nextProjPollTime) return;
+            nextProjPollTime = now + 0.4;
+
+            if (projBuildProgress == null)
+                projBuildProgress = new ABPlayerBuildProgress();
+
+            projBuildProgress.Refresh(activeProjPath, DateTime.UtcNow);
+            Repaint();
+
+            if (projBuildProgress.Succeeded)
+            {
+                EditorApplication.update -= PollProjExportProgress;
+                projExportRunning = false;
+                autoBuildStageStates[3] = 2;
+                autoBuildStageIndex = 4;
+                autoBuildStagePhase = 0;
+                Repaint();
+                EditorApplication.delayCall += StepAutoBuildPipeline;
+            }
+            else if (projBuildProgress.Failed)
+            {
+                EditorApplication.update -= PollProjExportProgress;
+                projExportRunning = false;
+                autoBuildInProgress = false;
+                autoBuildStageStates[3] = -1;
+                autoBuildError = projBuildProgress.Title + "\n" + projBuildProgress.Detail;
+                Repaint();
+            }
+        }
+
+        void CancelProjExportProcess()
+        {
+            EditorApplication.update -= PollProjExportProgress;
+            if (projBuildProgress != null && projBuildProgress.ProcessId > 0)
+            {
+                try
+                {
+                    using (var p = Process.GetProcessById(projBuildProgress.ProcessId))
+                    {
+                        if (!p.HasExited) p.Kill();
+                    }
+                }
+                catch { }
+            }
+            projExportRunning = false;
+            autoBuildInProgress = false;
+            autoBuildStageStates[3] = -1;
+            autoBuildError = "已手动停止 outPath/Proj 隔离出包进程。";
+            Repaint();
+        }
+
+        void DrawProjLiveProgressCard()
+        {
+            if (projBuildProgress == null) return;
+            if (!projExportRunning && string.IsNullOrEmpty(projBuildProgress.RecentLogText) && string.IsNullOrEmpty(projBuildProgress.Detail))
+                return;
+
+            EditorGUILayout.Space(6);
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                // 子阶段进度条：启动 → 导入 → 编译 → 构建与转换 → 完成
+                string[] labels = { "启动 Proj", "导入资产", "编译脚本", "构建与微信转换", "完成" };
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    for (int i = 0; i < labels.Length; i++)
+                    {
+                        bool done = projBuildProgress.Succeeded || i < projBuildProgress.Step;
+                        bool current = !projBuildProgress.Succeeded && i == projBuildProgress.Step && projExportRunning;
+                        Color oldBg = GUI.backgroundColor;
+                        if (current) GUI.backgroundColor = new Color(0.25f, 0.58f, 0.92f, 1f);
+                        else if (done) GUI.backgroundColor = new Color(0.32f, 0.72f, 0.48f, 1f);
+                        var st = new GUIStyle(GUI.skin.box)
+                        {
+                            alignment = TextAnchor.MiddleCenter,
+                            fontStyle = current ? FontStyle.Bold : FontStyle.Normal,
+                            fixedHeight = 22
+                        };
+                        GUILayout.Box((done ? "✓ " : "") + labels[i], st, GUILayout.ExpandWidth(true));
+                        GUI.backgroundColor = oldBg;
+                    }
+                }
+
+                string elapsed = TimeSpan.FromSeconds(projBuildProgress.ElapsedSeconds).ToString(@"mm\:ss");
+                string pidText = projBuildProgress.ProcessId > 0 ? (" · PID " + projBuildProgress.ProcessId) : "";
+                EditorGUILayout.LabelField(projBuildProgress.Title + "（已耗时 " + elapsed + pidText + "）", EditorStyles.boldLabel);
+
+                if (!string.IsNullOrEmpty(projBuildProgress.Detail))
+                    EditorGUILayout.LabelField("当前进度：" + projBuildProgress.Detail, EditorStyles.wordWrappedMiniLabel);
+
+                string recent = projBuildProgress.RecentLogText;
+                if (!string.IsNullOrEmpty(recent))
+                {
+                    EditorGUILayout.SelectableLabel(recent, EditorStyles.textArea, GUILayout.Height(130));
+                }
+
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    string logPath = projBuildProgress.LogFilePath;
+                    if (!string.IsNullOrEmpty(logPath) && File.Exists(logPath) && GUILayout.Button("📄 打开完整 PlayerBuild.log", GUILayout.Height(24)))
+                        EditorUtility.OpenWithDefaultApp(logPath);
+                    if (!string.IsNullOrEmpty(activeProjPath) && Directory.Exists(activeProjPath) && GUILayout.Button("📂 打开 outPath/Proj", GUILayout.Height(24)))
+                        EditorUtility.RevealInFinder(activeProjPath);
+                    if (projExportRunning && GUILayout.Button("⏹ 停止 Proj 出包", GUILayout.Width(120), GUILayout.Height(24)))
+                        CancelProjExportProcess();
                 }
             }
         }
@@ -1822,7 +1991,7 @@ namespace ResourceBuildGraph
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 EditorGUILayout.LabelField(
-                    autoBuildInProgress ? "第二步：正在自动构建三段式 AB 与导出微信小游戏，请稍候…" : "第二步：自动构建与导出结果",
+                    (autoBuildInProgress || projExportRunning) ? "第二步：正在自动构建三段式 AB 并通过 outPath/Proj 导出微信小游戏…" : "第二步：自动构建与导出结果",
                     EditorStyles.boldLabel);
                 EditorGUILayout.Space(6);
 
@@ -1839,22 +2008,25 @@ namespace ResourceBuildGraph
                     EditorGUILayout.Space(2);
                 }
 
-                bool hasBuiltAbOnDisk = File.Exists(Path.Combine(CurrentOutputRoot(), "version.txt"));
+                // 在主工程向导界面实时展示 outPath/Proj 的导入 / 编译 / 构建 / 微信转换进度与日志！
+                DrawProjLiveProgressCard();
 
-                if (autoBuildInProgress)
+                bool hasExistingProj = File.Exists(Path.Combine(CurrentOutputRoot(), "Proj", "ABPlayerBuildJob.json"));
+
+                if (autoBuildInProgress || projExportRunning)
                 {
                     EditorGUILayout.Space(6);
-                    EditorGUILayout.HelpBox("正在自动执行流水线，完成后将自动进入【第三步：WASM 收集与拆分】…", MessageType.Info);
+                    EditorGUILayout.HelpBox("正在隔离工程 outPath/Proj 中自动执行，主编辑器保持响应，完成后将自动进入【第三步：WASM 收集与拆分】…", MessageType.Info);
                 }
                 else if (!string.IsNullOrEmpty(autoBuildError))
                 {
                     EditorGUILayout.Space(6);
                     EditorGUILayout.HelpBox("自动出包在当前步骤中止：\n" + autoBuildError, MessageType.Error);
-                    if (autoBuildStageIndex >= 3 || hasBuiltAbOnDisk)
+                    if (hasExistingProj)
                     {
                         Color prevBg = GUI.backgroundColor;
                         GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
-                        if (GUILayout.Button("⚡ 免重打 AB，直接从 4/5 同步配置并继续导出微信小游戏 →", GUILayout.Height(34)))
+                        if (GUILayout.Button("⚡ 复用已生成的 outPath/Proj 直接重试导出微信小游戏 →", GUILayout.Height(34)))
                         {
                             GUI.backgroundColor = prevBg;
                             ResumeGuidedExportFromStage3();
@@ -1870,7 +2042,7 @@ namespace ResourceBuildGraph
                             wizardStep = 1;
                             GUIUtility.ExitGUI();
                         }
-                        if (GUILayout.Button("🔄 从头完整重试第 2 步", GUILayout.Height(28)))
+                        if (GUILayout.Button("🔄 从头完整重试第 2 步（含生成干净 outPath/Proj）", GUILayout.Height(28)))
                         {
                             StartGuidedStep2Pipeline();
                             GUIUtility.ExitGUI();
@@ -1881,11 +2053,11 @@ namespace ResourceBuildGraph
                 {
                     // 脚本重编译或手动停留在第 2 步时的恢复入口
                     EditorGUILayout.Space(6);
-                    if (hasBuiltAbOnDisk)
+                    if (hasExistingProj)
                     {
                         Color prevBg = GUI.backgroundColor;
                         GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
-                        if (GUILayout.Button("⚡ 免重打 AB，直接从 4/5 同步配置并继续导出微信小游戏 →", GUILayout.Height(34)))
+                        if (GUILayout.Button("⚡ 复用已生成的 outPath/Proj 直接导出微信小游戏 →", GUILayout.Height(34)))
                         {
                             GUI.backgroundColor = prevBg;
                             ResumeGuidedExportFromStage3();
@@ -1901,7 +2073,7 @@ namespace ResourceBuildGraph
                             wizardStep = 1;
                             GUIUtility.ExitGUI();
                         }
-                        if (GUILayout.Button("🔄 从头执行第 2 步（构建 AB + 导出）", GUILayout.Height(28)))
+                        if (GUILayout.Button("🔄 从头执行第 2 步（构建 AB + 生成干净 outPath/Proj + 导出）", GUILayout.Height(28)))
                         {
                             StartGuidedStep2Pipeline();
                             GUIUtility.ExitGUI();
