@@ -11,6 +11,7 @@ using System.Threading;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace ResourceBuildGraph
@@ -490,6 +491,17 @@ namespace ResourceBuildGraph
                         delStreamProp.boolValue = true;
                         report.appliedActions.Add("微信 CompileOptions.DeleteStreamingAssets 已开启（本地包 StreamingAssets 置空）。");
                     }
+
+                    // 线性颜色空间 (ColorSpace.Linear，如 URP 工程) 必须开启 WebGL 2.0 (OpenGLES3)，否则微信导出时强制切 OpenGLES2 (8) 会导致 BuildPlayer 报错 Incompatible color space with graphics API: 8
+                    if (PlayerSettings.colorSpace == ColorSpace.Linear)
+                    {
+                        var webgl2Prop = compileOpts.FindPropertyRelative("Webgl2");
+                        if (webgl2Prop != null && !webgl2Prop.boolValue)
+                        {
+                            webgl2Prop.boolValue = true;
+                            report.appliedActions.Add("检测到工程使用 Linear 线性颜色空间，已自动开启微信 CompileOptions.Webgl2（WebGL 2.0 / OpenGLES3）。");
+                        }
+                    }
                 }
 
                 so.ApplyModifiedProperties();
@@ -509,11 +521,17 @@ namespace ResourceBuildGraph
                 report.warnings.Add("当前工程未检测到可写的微信小游戏 MiniGameConfig.asset；已先行完成 AB 三段式节点打包配置。");
             }
 
-            // 3. 关闭 Unity WebGL 内置 DataCaching
+            // 3. 关闭 Unity WebGL 内置 DataCaching，并在 Linear 颜色空间下同步确保图形 API 为 OpenGLES3 (WebGL 2.0)
             if (PlayerSettings.WebGL.dataCaching)
             {
                 PlayerSettings.WebGL.dataCaching = false;
                 report.appliedActions.Add("已关闭 PlayerSettings.WebGL.dataCaching（交由微信 __GAME_FILE_CACHE 统一托管缓存）。");
+            }
+            if (PlayerSettings.colorSpace == ColorSpace.Linear)
+            {
+                EnsureLinearCompatibleGraphicsApi(BuildTarget.WebGL, report.appliedActions);
+                if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxGfxTarget))
+                    EnsureLinearCompatibleGraphicsApi(wxGfxTarget, report.appliedActions);
             }
 
             // 4. 同步入口场景中 MiniGame_ResProxyMgr（含子类）的 CDNRoot，确保与 DATA_CDN 始终一致
@@ -545,6 +563,32 @@ namespace ResourceBuildGraph
             }
 
             return report;
+        }
+
+        static void EnsureLinearCompatibleGraphicsApi(BuildTarget target, List<string> appliedActions)
+        {
+            try
+            {
+                var apis = PlayerSettings.GetGraphicsAPIs(target);
+                if (apis == null || apis.Length == 0) return;
+                bool hasGles2 = apis.Contains(GraphicsDeviceType.OpenGLES2);
+                if (!hasGles2 && apis.Contains(GraphicsDeviceType.OpenGLES3)) return;
+
+                var updated = new List<GraphicsDeviceType>();
+                foreach (var api in apis)
+                {
+                    var mapped = api == GraphicsDeviceType.OpenGLES2 ? GraphicsDeviceType.OpenGLES3 : api;
+                    if (!updated.Contains(mapped))
+                        updated.Add(mapped);
+                }
+                if (!updated.Contains(GraphicsDeviceType.OpenGLES3))
+                    updated.Add(GraphicsDeviceType.OpenGLES3);
+
+                PlayerSettings.SetUseDefaultGraphicsAPIs(target, false);
+                PlayerSettings.SetGraphicsAPIs(target, updated.ToArray());
+                appliedActions?.Add("已将 " + target + " 图形 API 由 OpenGLES2 (WebGL 1.0) 升级为 OpenGLES3 (WebGL 2.0)，匹配 Linear 颜色空间。");
+            }
+            catch { }
         }
 
         public static int SyncStartupSceneCdnRoot(ABBuildGraph graph, string cleanCdnUrl, List<string> appliedLog = null)
@@ -751,16 +795,16 @@ namespace ResourceBuildGraph
         [SerializeField] bool waitingForFirstScreenRun;
         [SerializeField] bool skippedWasmSplit;
 
-        // 分步向导与自动流水线运行状态
+        // 分步向导与自动流水线运行状态（序列化保存，防止脚本重编译后丢失步骤进度）
         string step1ValidationError = "";
         bool autoBuildInProgress;
-        int autoBuildStageIndex;
+        [SerializeField] int autoBuildStageIndex;
         int autoBuildStagePhase;
-        readonly int[] autoBuildStageStates = new int[5]; // 0=待执行, 1=执行中, 2=已完成, -1=失败
-        string autoBuildError = "";
-        int builtBundleCount;
-        int mergedWebglCount;
-        string lastBuiltOutputRoot = "";
+        [SerializeField] int[] autoBuildStageStates = new int[5]; // 0=待执行, 1=执行中, 2=已完成, -1=失败
+        [SerializeField] string autoBuildError = "";
+        [SerializeField] int builtBundleCount;
+        [SerializeField] int mergedWebglCount;
+        [SerializeField] string lastBuiltOutputRoot = "";
 
         ABWeixinWasmSplitter.AsyncCliRunner activeWasmRunner;
         string wasmStatusMessage = "";
@@ -1382,8 +1426,45 @@ namespace ResourceBuildGraph
             autoBuildError = "";
             builtBundleCount = 0;
             mergedWebglCount = 0;
+            if (autoBuildStageStates == null || autoBuildStageStates.Length != AutoBuildStageLabels.Length)
+                autoBuildStageStates = new int[AutoBuildStageLabels.Length];
             for (int i = 0; i < autoBuildStageStates.Length; i++)
                 autoBuildStageStates[i] = 0;
+
+            Repaint();
+            EditorApplication.delayCall -= StepAutoBuildPipeline;
+            EditorApplication.delayCall += StepAutoBuildPipeline;
+        }
+
+        // 当第 1~3 步（CDN 准备 + 配置同步 + 三段式 AB 构建）已完成，仅第 4/5 步微信转换导出中断时，支持免重打 AB 直接从 4/5 继续导出
+        void ResumeGuidedExportFromStage3()
+        {
+            wizardStep = 2;
+            if (!isProductionMode)
+            {
+                if (!ABWeixinMiniGameSetup.IsLocalCdnRunning)
+                    cdnRootUrl = ABWeixinMiniGameSetup.StartLocalDebugCdn(CurrentOutputRoot(), localDebugPort);
+                else
+                    cdnRootUrl = ABWeixinMiniGameSetup.LocalCdnUrl;
+            }
+            else
+            {
+                ABWeixinMiniGameSetup.StopLocalDebugCdn();
+                cdnRootUrl = (prodCdnUrl ?? "").Trim().TrimEnd('/');
+            }
+
+            if (autoBuildStageStates == null || autoBuildStageStates.Length != AutoBuildStageLabels.Length)
+                autoBuildStageStates = new int[AutoBuildStageLabels.Length];
+            autoBuildStageStates[0] = 2;
+            autoBuildStageStates[1] = 2;
+            autoBuildStageStates[2] = 2;
+            autoBuildStageStates[3] = 0;
+            autoBuildStageStates[4] = 0;
+
+            autoBuildInProgress = true;
+            autoBuildStageIndex = 3;
+            autoBuildStagePhase = 0;
+            autoBuildError = "";
 
             Repaint();
             EditorApplication.delayCall -= StepAutoBuildPipeline;
@@ -1518,6 +1599,9 @@ namespace ResourceBuildGraph
 
         void DrawWizardStep2()
         {
+            if (autoBuildStageStates == null || autoBuildStageStates.Length != AutoBuildStageLabels.Length)
+                autoBuildStageStates = new int[AutoBuildStageLabels.Length];
+
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 EditorGUILayout.LabelField(
@@ -1538,6 +1622,8 @@ namespace ResourceBuildGraph
                     EditorGUILayout.Space(2);
                 }
 
+                bool hasBuiltAbOnDisk = File.Exists(Path.Combine(CurrentOutputRoot(), "version.txt"));
+
                 if (autoBuildInProgress)
                 {
                     EditorGUILayout.Space(6);
@@ -1547,14 +1633,58 @@ namespace ResourceBuildGraph
                 {
                     EditorGUILayout.Space(6);
                     EditorGUILayout.HelpBox("自动出包在当前步骤中止：\n" + autoBuildError, MessageType.Error);
+                    if (autoBuildStageIndex >= 3 || hasBuiltAbOnDisk)
+                    {
+                        Color prevBg = GUI.backgroundColor;
+                        GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
+                        if (GUILayout.Button("⚡ 免重打 AB，直接从 4/5 同步配置并继续导出微信小游戏 →", GUILayout.Height(34)))
+                        {
+                            GUI.backgroundColor = prevBg;
+                            ResumeGuidedExportFromStage3();
+                            GUIUtility.ExitGUI();
+                        }
+                        GUI.backgroundColor = prevBg;
+                        EditorGUILayout.Space(2);
+                    }
                     using (new EditorGUILayout.HorizontalScope())
                     {
-                        if (GUILayout.Button("← 返回第 1 步修改配置", GUILayout.Height(30)))
+                        if (GUILayout.Button("← 返回第 1 步修改配置", GUILayout.Height(28)))
                         {
                             wizardStep = 1;
                             GUIUtility.ExitGUI();
                         }
-                        if (GUILayout.Button("🔄 重试本步自动构建", GUILayout.Height(30)))
+                        if (GUILayout.Button("🔄 从头完整重试第 2 步", GUILayout.Height(28)))
+                        {
+                            StartGuidedStep2Pipeline();
+                            GUIUtility.ExitGUI();
+                        }
+                    }
+                }
+                else
+                {
+                    // 脚本重编译或手动停留在第 2 步时的恢复入口
+                    EditorGUILayout.Space(6);
+                    if (hasBuiltAbOnDisk)
+                    {
+                        Color prevBg = GUI.backgroundColor;
+                        GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
+                        if (GUILayout.Button("⚡ 免重打 AB，直接从 4/5 同步配置并继续导出微信小游戏 →", GUILayout.Height(34)))
+                        {
+                            GUI.backgroundColor = prevBg;
+                            ResumeGuidedExportFromStage3();
+                            GUIUtility.ExitGUI();
+                        }
+                        GUI.backgroundColor = prevBg;
+                        EditorGUILayout.Space(2);
+                    }
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (GUILayout.Button("← 返回第 1 步修改配置", GUILayout.Height(28)))
+                        {
+                            wizardStep = 1;
+                            GUIUtility.ExitGUI();
+                        }
+                        if (GUILayout.Button("🔄 从头执行第 2 步（构建 AB + 导出）", GUILayout.Height(28)))
                         {
                             StartGuidedStep2Pipeline();
                             GUIUtility.ExitGUI();
