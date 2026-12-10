@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEditor;
@@ -188,10 +189,9 @@ namespace ResourceBuildGraph
                 }
                 var abRoots = abPlan.explicitAssets.ToDictionary(p => p, p => "AB 打包入口" + (abPlan.assetOwners.TryGetValue(p, out var owner) ? " [" + owner + "]" : ""), StringComparer.OrdinalIgnoreCase);
                 var shaderDependencies = ABShaderDependencies.Create();
+                var editorOnlyFieldCache = new Dictionary<Type, HashSet<string>>();
                 plan.dependencies = new ABPublishDependencies(playerRoots, abRoots, path =>
-                    settingsEdges.TryGetValue(path, out var refs) ? refs : AssetDatabase.GetDependencies(path, false)
-                        .Where(p => (p.StartsWith("Assets/", StringComparison.Ordinal) || p.StartsWith("Packages/", StringComparison.Ordinal)) && !AssetDatabase.IsValidFolder(p))
-                        .Concat(shaderDependencies.Direct(path)), ABGraphBuilder.ReportProgress);
+                    settingsEdges.TryGetValue(path, out var refs) ? refs : DirectPlayerDependencies(path, shaderDependencies, editorOnlyFieldCache), ABGraphBuilder.ReportProgress);
                 foreach (var issue in shaderDependencies.issues)
                     (issue.conditional ? plan.notes : plan.errors).Add(issue.message + "\n" + plan.dependencies.Explain(issue.source));
                 plan.shaderCompilationReport.AddRange(shaderDependencies.report);
@@ -558,6 +558,207 @@ namespace ResourceBuildGraph
             File.WriteAllText(Path.Combine(run, "PLAYER_STARTED.txt"), "PID=" + process.Id + "\nSTART_UTC_TICKS=" + started +
                 "\nPROCESS_START_UTC_TICKS=" + process.StartTime.ToUniversalTime().Ticks + "\n" + start.Arguments);
             return process;
+        }
+
+        static IEnumerable<string> DirectPlayerDependencies(
+            string path,
+            ABShaderDependencies shaderDependencies,
+            Dictionary<Type, HashSet<string>> editorOnlyFieldCache)
+        {
+            if (path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) &&
+                TryCollectRuntimeScriptableObjectDependencies(path, editorOnlyFieldCache, out var runtimeDeps))
+            {
+                return runtimeDeps.Concat(shaderDependencies.Direct(path));
+            }
+
+            return AssetDatabase.GetDependencies(path, false)
+                .Where(p => (p.StartsWith("Assets/", StringComparison.Ordinal) || p.StartsWith("Packages/", StringComparison.Ordinal)) && !AssetDatabase.IsValidFolder(p))
+                .Concat(shaderDependencies.Direct(path));
+        }
+
+        // ScriptableObject 资产中若包含 #if UNITY_EDITOR 条件字段（如编辑器预览场景/模型/导出烘焙表），
+        // AssetDatabase.GetDependencies 在 Editor 下仍会追踪这些字段引用的美术资源并拷入 outPath/Proj/Assets/Resources，
+        // 导致 Player 构建把编辑器专用资源一并打进首包（如 webgl.data）。此处通用过滤 #if UNITY_EDITOR 字段，仅追踪运行时真实字段。
+        static bool TryCollectRuntimeScriptableObjectDependencies(
+            string path,
+            Dictionary<Type, HashSet<string>> editorOnlyFieldCache,
+            out List<string> dependencies)
+        {
+            dependencies = null;
+            var soAsset = AssetDatabase.LoadMainAssetAtPath(path) as ScriptableObject;
+            if (soAsset == null) return false;
+
+            var type = soAsset.GetType();
+            if (!editorOnlyFieldCache.TryGetValue(type, out var editorOnlyFields))
+            {
+                editorOnlyFields = DetectEditorOnlySerializedFields(soAsset);
+                editorOnlyFieldCache[type] = editorOnlyFields;
+            }
+            if (editorOnlyFields == null || editorOnlyFields.Count == 0)
+                return false;
+
+            var result = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { path };
+
+            var script = MonoScript.FromScriptableObject(soAsset);
+            if (script != null)
+            {
+                string scriptPath = AssetDatabase.GetAssetPath(script);
+                if (!string.IsNullOrEmpty(scriptPath) &&
+                    (scriptPath.StartsWith("Assets/", StringComparison.Ordinal) || scriptPath.StartsWith("Packages/", StringComparison.Ordinal)) &&
+                    !AssetDatabase.IsValidFolder(scriptPath) &&
+                    seen.Add(scriptPath))
+                {
+                    result.Add(scriptPath);
+                }
+            }
+
+            using (var serialized = new SerializedObject(soAsset))
+            {
+                var prop = serialized.GetIterator();
+                bool enterChildren = true;
+                while (prop.Next(enterChildren))
+                {
+                    if (prop.depth == 0 && editorOnlyFields.Contains(prop.name))
+                    {
+                        enterChildren = false;
+                        continue;
+                    }
+                    enterChildren = true;
+
+                    if (prop.propertyType == SerializedPropertyType.ObjectReference && prop.objectReferenceValue != null)
+                    {
+                        var obj = prop.objectReferenceValue;
+                        if (obj is DefaultAsset || obj is SceneAsset)
+                            continue;
+                        string depPath = AssetDatabase.GetAssetPath(obj);
+                        if (!string.IsNullOrEmpty(depPath) &&
+                            (depPath.StartsWith("Assets/", StringComparison.Ordinal) || depPath.StartsWith("Packages/", StringComparison.Ordinal)) &&
+                            !AssetDatabase.IsValidFolder(depPath) &&
+                            seen.Add(depPath))
+                        {
+                            result.Add(depPath);
+                        }
+                    }
+                }
+            }
+
+            dependencies = result;
+            return true;
+        }
+
+        static HashSet<string> DetectEditorOnlySerializedFields(ScriptableObject soAsset)
+        {
+            var result = new HashSet<string>(StringComparer.Ordinal);
+            var type = soAsset.GetType();
+            var script = MonoScript.FromScriptableObject(soAsset);
+            string source = script != null ? script.text : null;
+
+            string editorOnlySource = "";
+            string runtimeSource = "";
+            bool hasEditorDirective = !string.IsNullOrEmpty(source) && source.IndexOf("UNITY_EDITOR", StringComparison.Ordinal) >= 0;
+            if (hasEditorDirective)
+                SplitUnityEditorPreprocessorRegions(source, out editorOnlySource, out runtimeSource);
+
+            for (var t = type; t != null && t != typeof(ScriptableObject) && t != typeof(UnityEngine.Object); t = t.BaseType)
+            {
+                var fields = t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                foreach (var field in fields)
+                {
+                    if (field.IsNotSerialized) continue;
+                    bool isUnitySerialized = field.IsPublic || Attribute.IsDefined(field, typeof(SerializeField));
+                    if (!isUnitySerialized) continue;
+
+                    string ns = field.FieldType.Namespace ?? "";
+                    if (ns.StartsWith("UnityEditor", StringComparison.Ordinal))
+                    {
+                        result.Add(field.Name);
+                        continue;
+                    }
+
+                    if (hasEditorDirective && t == type)
+                    {
+                        string pattern = @"\b" + Regex.Escape(field.Name) + @"\s*([;=,]|$)";
+                        if (Regex.IsMatch(editorOnlySource, pattern, RegexOptions.Multiline) &&
+                            !Regex.IsMatch(runtimeSource, pattern, RegexOptions.Multiline))
+                        {
+                            result.Add(field.Name);
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        static void SplitUnityEditorPreprocessorRegions(string source, out string editorOnlyText, out string runtimeText)
+        {
+            var editorSb = new StringBuilder();
+            var runtimeSb = new StringBuilder();
+            // 每个栈帧: 1 = UNITY_EDITOR 仅编辑器分支, -1 = !UNITY_EDITOR 仅运行时分支, 0 = 普通条件
+            var stack = new Stack<int>();
+            int editorDepth = 0;
+
+            using (var reader = new StringReader(source))
+            {
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    string trimmed = line.Trim();
+                    if (trimmed.StartsWith("#if", StringComparison.Ordinal))
+                    {
+                        string expr = trimmed.Substring(3).Trim();
+                        int tag = 0;
+                        if (Regex.IsMatch(expr, @"^\(?UNITY_EDITOR\)?(\s*//.*)?$"))
+                            tag = 1;
+                        else if (Regex.IsMatch(expr, @"^!\s*\(?UNITY_EDITOR\)?(\s*//.*)?$"))
+                            tag = -1;
+                        stack.Push(tag);
+                        if (tag == 1) editorDepth++;
+                        continue;
+                    }
+                    if (trimmed.StartsWith("#elif", StringComparison.Ordinal))
+                    {
+                        if (stack.Count > 0)
+                        {
+                            int prev = stack.Pop();
+                            if (prev == 1) editorDepth--;
+                            string expr = trimmed.Substring(5).Trim();
+                            int tag = Regex.IsMatch(expr, @"^\(?UNITY_EDITOR\)?(\s*//.*)?$") ? 1 : 0;
+                            stack.Push(tag);
+                            if (tag == 1) editorDepth++;
+                        }
+                        continue;
+                    }
+                    if (trimmed.StartsWith("#else", StringComparison.Ordinal))
+                    {
+                        if (stack.Count > 0)
+                        {
+                            int prev = stack.Pop();
+                            if (prev == 1) editorDepth--;
+                            int flipped = -prev;
+                            stack.Push(flipped);
+                            if (flipped == 1) editorDepth++;
+                        }
+                        continue;
+                    }
+                    if (trimmed.StartsWith("#endif", StringComparison.Ordinal))
+                    {
+                        if (stack.Count > 0)
+                        {
+                            int prev = stack.Pop();
+                            if (prev == 1) editorDepth--;
+                        }
+                        continue;
+                    }
+
+                    if (editorDepth > 0) editorSb.AppendLine(line);
+                    else runtimeSb.AppendLine(line);
+                }
+            }
+
+            editorOnlyText = editorSb.ToString();
+            runtimeText = runtimeSb.ToString();
         }
 
         static void RequireNewProject(string path)

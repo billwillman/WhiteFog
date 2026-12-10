@@ -395,6 +395,17 @@ namespace ResourceBuildGraph
             var collected = new List<string>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
 
+            string savedPath = GetSavedFunctionListFilePath(appId);
+            if (File.Exists(savedPath))
+            {
+                foreach (string raw in File.ReadLines(savedPath, Encoding.UTF8))
+                {
+                    string line = raw.Trim();
+                    if (!string.IsNullOrEmpty(line) && seen.Add(line))
+                        collected.Add(line);
+                }
+            }
+
             if (Directory.Exists(cacheRoot))
             {
                 var txtFiles = Directory.GetFiles(cacheRoot, "*.txt", SearchOption.AllDirectories)
@@ -520,9 +531,10 @@ namespace ResourceBuildGraph
 
         static string Quote(string s) => "\"" + (s ?? "").Replace("\"", "\\\"") + "\"";
 
-        // 流程 A-1：首次/重采 —— 初始化版本并生成带采集探针的 Profile 分包
-        // 注：wasmsplit-ci 的 init 在首次 initProject 会递归进入 selectVersion 自动生成并下载 Profile 采集包；
-        // 但若前次上传中断停在 uploading，首次 init 仅完成上传停在 selectVersion，再补一次 init 即可幂等推进到 Profile 采集包就绪（若已就绪则安全空过）。
+        // 流程 A-1：首次/重采/补采 —— 初始化版本并生成带采集探针的 Profile 分包
+        // 1) 若当前目录尚未分包：执行 2 次幂等 init，完成上传并进入 selectVersion 自动生成并下载 Profile 采集包；
+        // 2) 若当前目录已完成过一次分包（Stage=waitStartRecord，例如开发者工具提示“wasm子包在callmain期间加载，请使用分包工具继续收集”）：
+        //    直接执行 dosplit --opt-profile（不带 --release），在保留云端已收集函数的基础上重新生成 Profile 采集包以补采遗漏函数。
         public static AsyncCliRunner StartProfileCollectionAsync(
             string minigameDir,
             string pemKeyPath,
@@ -536,17 +548,29 @@ namespace ResourceBuildGraph
             string cliPathExpr = Path.Combine(GetLocalToolDir(), "node_modules", "wasmsplit-ci", "bin", "cli.js");
             string desc = string.IsNullOrWhiteSpace(versionDesc) ? ("profile-" + DateTime.Now.ToString("yyyyMMdd-HHmm")) : versionDesc.Trim();
 
-            runner.Enqueue(
-                "1/2 上传 WASM 与符号表并云端预处理 (wasmsplit-ci init)...",
-                nodeExe,
-                string.Format("{0} init -p {1} -k {2} -d {3}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc)),
-                minigameDir);
+            var splitSummary = InspectSplitSizes(minigameDir);
+            if (splitSummary.hasCodeSplit)
+            {
+                runner.Enqueue(
+                    "基于当前已分包版本生成增量补采包 (wasmsplit-ci dosplit --opt-profile)...",
+                    nodeExe,
+                    string.Format("{0} dosplit -p {1} -k {2} --opt-profile", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath)),
+                    minigameDir);
+            }
+            else
+            {
+                runner.Enqueue(
+                    "1/2 上传 WASM 与符号表并云端预处理 (wasmsplit-ci init)...",
+                    nodeExe,
+                    string.Format("{0} init -p {1} -k {2} -d {3}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc)),
+                    minigameDir);
 
-            runner.Enqueue(
-                "2/2 生成并下载首屏函数采集包 (wasmsplit-ci init)...",
-                nodeExe,
-                string.Format("{0} init -p {1} -k {2} -d {3}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc)),
-                minigameDir);
+                runner.Enqueue(
+                    "2/2 生成并下载首屏函数采集包 (wasmsplit-ci init)...",
+                    nodeExe,
+                    string.Format("{0} init -p {1} -k {2} -d {3}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc)),
+                    minigameDir);
+            }
 
             runner.Start(onComplete);
             return runner;
