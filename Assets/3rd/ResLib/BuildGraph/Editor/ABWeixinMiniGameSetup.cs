@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Reflection;
@@ -64,6 +65,7 @@ namespace ResourceBuildGraph
         {
             readonly HttpListener listener = new HttpListener();
             readonly Thread thread;
+            readonly Dictionary<string, (long ticks, byte[] data)> gzipCache = new Dictionary<string, (long, byte[])>(StringComparer.OrdinalIgnoreCase);
             volatile bool running = true;
             public readonly string RootDirectory;
             public readonly string BaseUrl;
@@ -106,19 +108,40 @@ namespace ResourceBuildGraph
                             ctx.Response.Close();
                             continue;
                         }
-                        byte[] bytes = File.ReadAllBytes(full);
                         if (full.EndsWith(".br", StringComparison.OrdinalIgnoreCase))
                             ctx.Response.ContentType = "application/octet-stream";
                         else if (full.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
                             ctx.Response.ContentType = "text/plain; charset=utf-8";
                         else if (full.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                             ctx.Response.ContentType = "application/json; charset=utf-8";
+                        else if (full.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
+                            ctx.Response.ContentType = "application/xml; charset=utf-8";
                         else
                             ctx.Response.ContentType = "application/octet-stream";
 
+                        string acceptEncoding = ctx.Request.Headers["Accept-Encoding"] ?? "";
+                        bool canGzip =
+                            acceptEncoding.IndexOf("gzip", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                            (full.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ||
+                             full.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
+                             full.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ||
+                             full.EndsWith(".js", StringComparison.OrdinalIgnoreCase));
+
+                        byte[] payload;
+                        if (canGzip)
+                        {
+                            payload = GetOrBuildGzippedBytes(full);
+                            ctx.Response.Headers["Content-Encoding"] = "gzip";
+                            ctx.Response.Headers["Vary"] = "Accept-Encoding";
+                        }
+                        else
+                        {
+                            payload = File.ReadAllBytes(full);
+                        }
+
                         ctx.Response.StatusCode = 200;
-                        ctx.Response.ContentLength64 = bytes.Length;
-                        ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
+                        ctx.Response.ContentLength64 = payload.Length;
+                        ctx.Response.OutputStream.Write(payload, 0, payload.Length);
                         ctx.Response.OutputStream.Close();
                     }
                     catch
@@ -128,9 +151,31 @@ namespace ResourceBuildGraph
                 }
             }
 
+            byte[] GetOrBuildGzippedBytes(string fullPath)
+            {
+                long ticks = File.GetLastWriteTimeUtc(fullPath).Ticks;
+                if (gzipCache.TryGetValue(fullPath, out var cached) && cached.ticks == ticks)
+                    return cached.data;
+
+                byte[] raw = File.ReadAllBytes(fullPath);
+                byte[] compressed;
+                using (var ms = new MemoryStream())
+                {
+                    using (var gz = new GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, true))
+                        gz.Write(raw, 0, raw.Length);
+                    compressed = ms.ToArray();
+                }
+
+                if (gzipCache.Count >= 8)
+                    gzipCache.Clear();
+                gzipCache[fullPath] = (ticks, compressed);
+                return compressed;
+            }
+
             public void Dispose()
             {
                 running = false;
+                gzipCache.Clear();
                 try { listener.Stop(); listener.Close(); } catch { }
             }
         }
