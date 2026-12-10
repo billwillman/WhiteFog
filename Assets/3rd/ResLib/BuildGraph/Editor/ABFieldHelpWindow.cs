@@ -10,6 +10,8 @@ namespace ResourceBuildGraph
         [SerializeField] string fieldTitle;
         [SerializeField] string explanation;
         Vector2 scroll;
+        double copiedFeedbackUntil;
+        GUIStyle selectableBodyStyle;
 
         internal static string LastOpenedTitle { get; private set; }
         internal static string LastOpenedText { get; private set; }
@@ -25,18 +27,19 @@ namespace ResourceBuildGraph
             window.fieldTitle = title;
             window.explanation = text;
             window.scroll = Vector2.zero;
+            window.copiedFeedbackUntil = 0;
             bool longText = text != null && text.Length > 160;
-            float width = longText ? 560f : 430f;
-            float height = longText ? 380f : 210f;
+            float width = longText ? 580f : 440f;
+            float height = longText ? 430f : 230f;
             if (create)
             {
                 window.titleContent = new GUIContent("AB 打包设置说明");
-                window.minSize = new Vector2(380, 170);
+                window.minSize = new Vector2(380, 190);
                 var center = focusedWindow ? focusedWindow.position.center : new Vector2(460, 340);
                 window.position = new Rect(center.x - width * 0.5f, center.y - height * 0.5f, width, height);
                 window.ShowUtility();
             }
-            else if (longText && (window.position.width < 520f || window.position.height < 340f))
+            else if (longText && (window.position.width < 540f || window.position.height < 380f))
             {
                 var pos = window.position;
                 window.position = new Rect(pos.x, pos.y, Mathf.Max(pos.width, width), Mathf.Max(pos.height, height));
@@ -53,15 +56,41 @@ namespace ResourceBuildGraph
 
         void OnGUI()
         {
-            using (new EditorGUILayout.VerticalScope(EditorStyles.inspectorDefaultMargins))
-            using (var view = new EditorGUILayout.ScrollViewScope(scroll))
+            string body = explanation ?? "";
+            if (selectableBodyStyle == null)
             {
-                scroll = view.scrollPosition;
+                selectableBodyStyle = new GUIStyle(EditorStyles.textArea)
+                {
+                    wordWrap = true,
+                    richText = false,
+                    padding = new RectOffset(8, 8, 8, 8)
+                };
+            }
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.inspectorDefaultMargins))
+            {
                 EditorGUILayout.Space(4);
-                EditorGUILayout.LabelField(fieldTitle ?? "", EditorStyles.boldLabel);
-                EditorGUILayout.Space(6);
-                EditorGUILayout.LabelField(explanation ?? "", EditorStyles.wordWrappedLabel);
-                EditorGUILayout.Space(6);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField(fieldTitle ?? "", EditorStyles.boldLabel);
+                    bool showCopied = EditorApplication.timeSinceStartup < copiedFeedbackUntil;
+                    if (GUILayout.Button(showCopied ? "✓ 已复制" : "复制全文", EditorStyles.miniButton, GUILayout.Width(72)))
+                    {
+                        EditorGUIUtility.systemCopyBuffer = body;
+                        copiedFeedbackUntil = EditorApplication.timeSinceStartup + 1.5;
+                    }
+                }
+                EditorGUILayout.LabelField("只读说明：可直接鼠标划选网址或任意文字按 Ctrl+C 复制（内容不可修改）。", EditorStyles.miniLabel);
+                EditorGUILayout.Space(4);
+
+                using (var view = new EditorGUILayout.ScrollViewScope(scroll))
+                {
+                    scroll = view.scrollPosition;
+                    float availWidth = Mathf.Max(200f, position.width - 42f);
+                    float bodyHeight = Mathf.Max(80f, selectableBodyStyle.CalcHeight(new GUIContent(body), availWidth) + 14f);
+                    EditorGUILayout.SelectableLabel(body, selectableBodyStyle, GUILayout.Height(bodyHeight));
+                }
+                EditorGUILayout.Space(4);
             }
         }
     }

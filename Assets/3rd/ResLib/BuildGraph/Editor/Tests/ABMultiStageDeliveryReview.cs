@@ -989,6 +989,10 @@ namespace ResourceBuildGraph.Tests
                     {
                         Check(wizWin != null && wizWin.IsGuidedMode && wizWin.CurrentWizardStep == 1 && wizWin.BoundGraph != null,
                             "ABWeixinMiniGameSetupWindow opens in 4-step Guided Mode at Step 1 with auto-bound ABBuildGraph");
+                        ABFieldHelpWindow.Open("微信小游戏 AppID", ABWeixinMiniGameSetupWindow.WeixinAppIdHelpText);
+                        Check(ABFieldHelpWindow.LastOpenedText.Contains("https://mp.weixin.qq.com/") &&
+                              ABFieldHelpWindow.LastOpenedText.Contains("服务类目"),
+                            "WeixinAppIdHelpText provides copyable official WeChat MP registration URL and 3-step AppID guide");
                     }
                     finally
                     {

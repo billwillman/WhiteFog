@@ -780,6 +780,21 @@ namespace ResourceBuildGraph
             "5/5  合并微信 webgl 首包数据至 outPath/ 并按当前模式设置开发者工具域名校验 (urlCheck)"
         };
 
+        internal const string WeixinAppIdHelpText =
+            "微信公众平台注册的小游戏开发者 ID（形如 wx1234567890abcdef），将自动同步写入 MiniGameConfig.asset 与导出的 project.config.json。\n\n" +
+            "【官方后台登录 / 注册入口】（可直接鼠标选中下方网址按 Ctrl+C 复制）\n" +
+            "https://mp.weixin.qq.com/\n\n" +
+            "【申请微信小游戏 AppID 的 3 步流程（防踩坑）】\n" +
+            "1. 注册选「小程序」：\n" +
+            "   打开 https://mp.weixin.qq.com/ 点击右上角「立即注册」 -> 账号类型选择「小程序」（微信后台没有单独的“小游戏”注册按钮，统一先从小程序入口注册，需准备一个未注册过公众号/小程序的邮箱）。\n\n" +
+            "2. 类目选「游戏」即切换为小游戏：\n" +
+            "   注册完成登录后台，在完善账号信息 / 【设置 -> 基本设置 -> 服务类目】里，将主营类目选为「游戏」（如休闲游戏、动作游戏、角色扮演等）。保存后账号就会自动切换成微信小游戏后台。\n\n" +
+            "3. 查看 AppID（顺手下载 WASM 分包私钥）：\n" +
+            "   • 拿 AppID：左侧菜单【开发 -> 开发管理 -> 开发设置】，页面最顶部的「开发者ID (AppID)」（wx... 开头）直接复制填进本框即可。\n" +
+            "   • 拿第 3 步拆 WASM 用的 .pem 私钥：左侧菜单【开发 -> 开发管理 -> 研发工具箱 -> 密钥管理】（或开发设置里的代码上传 / Wasm 分包密钥），下载私钥文件即可在向导第 3 步一键拆 WASM（若开启了 IP 白名单，记得把本机公网 IP 加进去或先关掉白名单）。\n\n" +
+            "【临时联调小贴士】\n" +
+            "如果现在只是想先在本地把包跑起来看效果、还没走完注册，也可以直接打开【微信开发者工具】新建项目点「测试号」拿一个临时测试 AppID 填进第 1 步（第 3 步点“暂不拆 WASM”跳过即可直接运行；等正式小游戏 AppID 下来后再开第 3 步自动拆 WASM）。";
+
         public ABBuildGraph BoundGraph => targetGraph;
         public bool IsGuidedMode => guidedMode;
         public int CurrentWizardStep => wizardStep;
@@ -1164,7 +1179,7 @@ namespace ResourceBuildGraph
                 appId = ABFieldHelp.TextField(
                     "微信小游戏 AppID",
                     appId,
-                    "微信公众平台注册的小游戏 AppID（如 wx1234567890abcdef）。\n• 注意：后续第 3 步使用微信官方 WASM 代码分包时，此处必须填写已开通小游戏的真实 AppID（不能填游客测试号）。");
+                    WeixinAppIdHelpText);
                 if (EditorGUI.EndChangeCheck())
                     step1ValidationError = "";
 
@@ -1571,7 +1586,10 @@ namespace ResourceBuildGraph
                     EditorGUILayout.Space(6);
                     EditorGUILayout.LabelField("⏳ " + activeWasmRunner.CurrentStepLabel, EditorStyles.boldLabel);
                     string recentLogs = activeWasmRunner.GetRecentLogText(16);
-                    EditorGUILayout.TextArea(string.IsNullOrEmpty(recentLogs) ? "正在启动微信官方 wasmsplit-ci..." : recentLogs, GUILayout.MinHeight(160));
+                    EditorGUILayout.SelectableLabel(
+                        string.IsNullOrEmpty(recentLogs) ? "正在启动微信官方 wasmsplit-ci..." : recentLogs,
+                        EditorStyles.textArea,
+                        GUILayout.MinHeight(160));
                     EditorGUILayout.Space(4);
                     if (GUILayout.Button("⏹ 取消当前 WASM 拆分任务", GUILayout.Height(28)))
                     {
@@ -2023,7 +2041,7 @@ namespace ResourceBuildGraph
             var wxAsset = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string wxAssetPath);
             EditorGUILayout.LabelField("微信转换插件状态", wxAsset != null ? "✓ 已就绪 (" + wxAssetPath + ")" : "未检测到 MiniGameConfig.asset");
             cdnRootUrl = ABFieldHelp.TextField("DATA_CDN 根地址", cdnRootUrl, "微信小游戏远端资源根 URL（不带末尾斜杠与版本号）。");
-            appId = ABFieldHelp.TextField("微信小游戏 AppID", appId, "微信公众平台注册的小游戏 AppID（如 wx1234567890abcdef）。");
+            appId = ABFieldHelp.TextField("微信小游戏 AppID", appId, WeixinAppIdHelpText);
             using (new EditorGUILayout.HorizontalScope())
             {
                 exportDestination = EditorGUILayout.TextField("小游戏导出目录 (DST)", exportDestination);
