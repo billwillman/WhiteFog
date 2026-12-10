@@ -27,8 +27,14 @@ namespace ResourceBuildGraph
     {
         internal const string RawManifestName = "ABRawFiles.tsv";
 
-        internal static bool IsWeixinMiniGame(BuildTarget target) =>
-            string.Equals(target.ToString(), "WeixinMiniGame", StringComparison.OrdinalIgnoreCase);
+        internal static bool IsWeixinMiniGame(BuildTarget target)
+        {
+            if (Enum.TryParse("WeixinMiniGame", false, out BuildTarget wxTarget) && target == wxTarget)
+                return true;
+            string name = target.ToString();
+            return string.Equals(name, "WeixinMiniGame", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(name, "MiniGame", StringComparison.OrdinalIgnoreCase);
+        }
 
         internal static bool Supports(BuildTarget target) =>
             target == BuildTarget.StandaloneWindows64 || target == BuildTarget.WebGL || IsWeixinMiniGame(target);

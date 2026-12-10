@@ -1820,11 +1820,17 @@ namespace ResourceBuildGraph
                 }
                 case 2:
                 {
+                    string graphAssetPath = AssetDatabase.GetAssetPath(targetGraph);
+                    var copyPlan = ABProjectPublisher.Preview(targetGraph);
+                    if (!copyPlan.Valid)
+                        throw new ABPublishValidationException(copyPlan);
                     var built = ABGraphBuilder.Build(targetGraph, true);
+                    if (targetGraph == null && !string.IsNullOrEmpty(graphAssetPath))
+                        targetGraph = AssetDatabase.LoadAssetAtPath<ABBuildGraph>(graphAssetPath);
                     builtBundleCount = built.bundles != null ? built.bundles.Count : 0;
                     lastBuiltOutputRoot = built.outputRoot;
                     // 与非小游戏平台一致：生成剥离 Assets/Resources 的干净隔离发布工程 outPath/Proj
-                    activeProjPath = ABProjectPublisher.StageFromBuiltBundles(targetGraph, built, replaceExistingProj: true);
+                    activeProjPath = ABProjectPublisher.StageFromBuiltBundles(targetGraph, built, replaceExistingProj: true, precomputedCopy: copyPlan);
                     return false;
                 }
                 case 3:

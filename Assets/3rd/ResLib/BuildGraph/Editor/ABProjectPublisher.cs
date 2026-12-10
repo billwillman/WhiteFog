@@ -422,13 +422,15 @@ namespace ResourceBuildGraph
         }
 
         // 基于本轮已构建的 AB 产物直接生成干净隔离的 outPath/Proj（可选自动清理旧 Proj，保留 outPath/ab 与 .manifest 增量缓存）
-        public static string StageFromBuiltBundles(ABBuildGraph graph, BuildPlan bundles, bool replaceExistingProj = true)
+        public static string StageFromBuiltBundles(ABBuildGraph graph, BuildPlan bundles, bool replaceExistingProj = true, ProjectCopyPlan precomputedCopy = null)
         {
+            if (graph == null)
+                graph = ABWeixinMiniGameSetup.FindExistingThreeStageGraph();
             var layout = ABOutputLayout.Resolve(graph);
             using (ABPublishRecovery.Acquire(layout.root))
             {
                 ABPublishRecovery.RequireIdle(layout.root);
-                ProjectCopyPlan copy = Preview(graph);
+                ProjectCopyPlan copy = precomputedCopy ?? Preview(graph);
                 if (!copy.Valid) throw new ABPublishValidationException(copy);
                 ValidateCopyInputs(copy, graph.fileIoConcurrency);
 

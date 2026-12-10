@@ -12,3 +12,6 @@
 /.codelyignore
 /Builds/
 /outPath/
+/wx/
+/wxbuild/
+/TextToolDatas/
