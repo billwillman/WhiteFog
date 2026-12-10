@@ -838,7 +838,7 @@ namespace ResourceBuildGraph
             "   注册完成登录后台，在完善账号信息 / 【设置 -> 基本设置 -> 服务类目】里，将主营类目选为「游戏」（如休闲游戏、动作游戏、角色扮演等）。保存后账号就会自动切换成微信小游戏后台。\n\n" +
             "3. 查看 AppID（顺手下载 WASM 分包私钥）：\n" +
             "   • 拿 AppID：左侧菜单【开发 -> 开发管理 -> 开发设置】，页面最顶部的「开发者ID (AppID)」（wx... 开头）直接复制填进本框即可。\n" +
-            "   • 拿第 3 步拆 WASM 用的 .pem 私钥：左侧菜单【开发 -> 开发管理 -> 研发工具箱 -> 密钥管理】（或开发设置里的代码上传 / Wasm 分包密钥），下载私钥文件即可在向导第 3 步一键拆 WASM（若开启了 IP 白名单，记得把本机公网 IP 加进去或先关掉白名单）。\n\n" +
+            "   • 配置第 3 步拆 WASM 用的 RSA 公私钥：在第 3 步点【一键生成 RSA 公私钥】生成并自动复制公钥，然后前往左侧菜单【开发支持 -> 研发工具箱 -> 密钥管理 -> Wasm 分包 CI 鉴权配置】粘贴公钥并扫码保存（注意不是代码上传密钥）。\n\n" +
             "【临时联调小贴士】\n" +
             "如果现在只是想先在本地把包跑起来看效果、还没走完注册，也可以直接打开【微信开发者工具】新建项目点「测试号」拿一个临时测试 AppID 填进第 1 步（第 3 步点“暂不拆 WASM”跳过即可直接运行；等正式小游戏 AppID 下来后再开第 3 步自动拆 WASM）。";
 
@@ -1785,7 +1785,7 @@ namespace ResourceBuildGraph
                         "注意：微信官方 WASM 代码分包 (wasmsplit-ci) 使用的是独立的 PEM 格式 RSA 公私钥对，【不是】小程序代码上传密钥 (private.<appid>.key)！\n\n" +
                         "【首次配置只需 2 步（配一次永久复用）】：\n" +
                         "1. 点击右侧【一键生成 RSA 公私钥】：工具会在工程外安全目录 Library/ABBuild/WasmSplitKeys/ 自动生成 2048 位 PEM 公私钥，自动把私钥填入本框，并把公钥自动复制到剪贴板。\n" +
-                        "2. 打开微信公众平台 https://mp.weixin.qq.com/（管理员扫码登录）-> 左侧菜单【开发管理 -> 研发工具箱 -> 密钥管理 -> Wasm 分包 CI 鉴权配置】，Ctrl+V 粘贴公钥并保存即可。\n\n" +
+                        "2. 打开微信公众平台 https://mp.weixin.qq.com/（管理员扫码登录）-> 左侧菜单【开发支持 -> 研发工具箱 -> 密钥管理 -> Wasm 分包 CI 鉴权配置】，Ctrl+V 粘贴公钥并保存即可。\n\n" +
                         "（微信出于账号安全限制，公私钥绑定需管理员在后台扫码确认，暂不开放 CLI 自动写入后台。）");
                 }
 
@@ -1795,7 +1795,7 @@ namespace ResourceBuildGraph
                     using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                     {
                         EditorGUILayout.LabelField("✓ 已生成标准 PEM RSA 公私钥（私钥已自动填入上方，公钥已复制到剪贴板）", EditorStyles.miniBoldLabel);
-                        EditorGUILayout.LabelField("请前往微信公众平台【开发管理 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】粘贴保存公钥：", EditorStyles.wordWrappedMiniLabel);
+                        EditorGUILayout.LabelField("请前往微信公众平台【开发支持 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】粘贴保存公钥：", EditorStyles.wordWrappedMiniLabel);
                         using (new EditorGUILayout.HorizontalScope())
                         {
                             if (GUILayout.Button("📋 重新复制公钥", GUILayout.Height(24)))
@@ -1963,7 +1963,7 @@ namespace ResourceBuildGraph
                 wasmStatusMessage =
                     "✓ 已生成标准 PEM 格式 RSA-2048 公私钥！\n" +
                     "• 私钥已自动填入并记住：" + privPath + "\n" +
-                    "• 公钥已自动复制到剪贴板（同时保存在 " + pubPath + "），请点上方【🌐 打开微信公众平台】前往【开发管理 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】直接 Ctrl+V 粘贴并扫码保存。";
+                    "• 公钥已自动复制到剪贴板（同时保存在 " + pubPath + "），请点上方【🌐 打开微信公众平台】前往【开发支持 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】直接 Ctrl+V 粘贴并扫码保存。";
                 ABFieldHelpWindow.Open("Wasm 分包 CI 公钥（已自动复制，直接去微信后台粘贴保存）", pubPem);
                 Repaint();
             }
