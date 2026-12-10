@@ -35,6 +35,8 @@ namespace ResourceBuildGraph
         public const string DefaultLocalCdnUrl = "http://127.0.0.1:8188";
         const string PrefDevToolsCliPath = "ABGraph.Weixin.DevToolsCliPath";
         const string PrefLocalCdnPort = "ABGraph.Weixin.LocalCdnPort";
+        const string PrefProdCdnUrl = "ABGraph.Weixin.ProdCdnUrl";
+        const string PrefIsProdMode = "ABGraph.Weixin.IsProdMode";
 
         static LocalDebugCdnServer activeDebugServer;
 
@@ -202,6 +204,36 @@ namespace ResourceBuildGraph
             EditorPrefs.SetString(PrefDevToolsCliPath, cliPath ?? "");
         }
 
+        public static string GetSavedProdCdnUrl() => EditorPrefs.GetString(PrefProdCdnUrl, "");
+        public static void SetSavedProdCdnUrl(string url) => EditorPrefs.SetString(PrefProdCdnUrl, (url ?? "").Trim().TrimEnd('/'));
+
+        public static bool GetSavedIsProdMode() => EditorPrefs.GetBool(PrefIsProdMode, false);
+        public static void SetSavedIsProdMode(bool isProd) => EditorPrefs.SetBool(PrefIsProdMode, isProd);
+
+        // 自动探测工程中已有的微信小游戏三段式打包节点图（兼容 ABBuildGraph_WebGL.asset 等自定义命名的已有配置资产）
+        public static ABBuildGraph FindExistingThreeStageGraph()
+        {
+            var defaultGraph = AssetDatabase.LoadAssetAtPath<ABBuildGraph>(DefaultGraphAssetPath);
+            if (defaultGraph != null)
+                return defaultGraph;
+
+            ABBuildGraph webglCandidate = null;
+            ABBuildGraph anyCandidate = null;
+            foreach (string guid in AssetDatabase.FindAssets("t:ABBuildGraph"))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var g = AssetDatabase.LoadAssetAtPath<ABBuildGraph>(path);
+                if (g == null) continue;
+                if (g.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage)
+                    return g;
+                if (webglCandidate == null && (ABBuildGraph.IsWeixinMiniGameTarget(g.target) || g.target == BuildTarget.WebGL))
+                    webglCandidate = g;
+                if (anyCandidate == null)
+                    anyCandidate = g;
+            }
+            return webglCandidate ?? anyCandidate;
+        }
+
         public static bool IsWeixinSdkInstalled(out Type unityUtilType)
         {
             unityUtilType = AppDomain.CurrentDomain.GetAssemblies()
@@ -308,7 +340,7 @@ namespace ResourceBuildGraph
             ABBuildGraph graph = options.targetGraph;
             if (graph == null && options.createOrLoadDefaultGraph)
             {
-                graph = AssetDatabase.LoadAssetAtPath<ABBuildGraph>(DefaultGraphAssetPath);
+                graph = FindExistingThreeStageGraph();
                 if (graph == null)
                 {
                     string dir = Path.GetDirectoryName(DefaultGraphAssetPath);
@@ -321,7 +353,7 @@ namespace ResourceBuildGraph
                 }
                 else
                 {
-                    report.appliedActions.Add("加载已有微信小游戏打包配置：" + DefaultGraphAssetPath);
+                    report.appliedActions.Add("加载已有微信小游戏打包配置：" + AssetDatabase.GetAssetPath(graph));
                 }
             }
 
@@ -696,6 +728,12 @@ namespace ResourceBuildGraph
     {
         [SerializeField] ABBuildGraph targetGraph;
         [SerializeField] string cdnRootUrl = "";
+        [SerializeField] string prodCdnUrl = "";
+        [SerializeField] bool isProductionMode;
+        [SerializeField] bool guidedMode = true;
+        [SerializeField] int wizardStep = 1;
+        [SerializeField] bool showStep1Advanced;
+
         [SerializeField] string appId = "";
         [SerializeField] string exportDestination = "";
         [SerializeField] float onDemandWarnMB = 2f;
@@ -707,16 +745,85 @@ namespace ResourceBuildGraph
         [SerializeField] int localDebugPort = 8188;
         [SerializeField] string devToolsCliPath = "";
 
+        [SerializeField] string wasmPemKeyPath = "";
+        [SerializeField] string customNodePath = "";
+        [SerializeField] bool forceRecollectWasm;
+        [SerializeField] bool waitingForFirstScreenRun;
+        [SerializeField] bool skippedWasmSplit;
+
+        // 分步向导与自动流水线运行状态
+        string step1ValidationError = "";
+        bool autoBuildInProgress;
+        int autoBuildStageIndex;
+        int autoBuildStagePhase;
+        readonly int[] autoBuildStageStates = new int[5]; // 0=待执行, 1=执行中, 2=已完成, -1=失败
+        string autoBuildError = "";
+        int builtBundleCount;
+        int mergedWebglCount;
+        string lastBuiltOutputRoot = "";
+
+        ABWeixinWasmSplitter.AsyncCliRunner activeWasmRunner;
+        string wasmStatusMessage = "";
+        bool wasmStatusIsError;
+        ABWasmSplitSizeSummary wasmSizeSummary;
+
         ABWeixinSetupReport lastReport;
         string workflowStatus = "";
         Vector2 scroll;
+
+        static readonly string[] AutoBuildStageLabels =
+        {
+            "1/5  准备 CDN 环境（本地模式自动启动内置 127.0.0.1 测试服；正式模式校验 HTTPS 域名）",
+            "2/5  自动同步三段式 AB 节点图、微信转换插件参数与入口场景 Main.scene 的 CDNRoot",
+            "3/5  构建三段式 AssetBundle（首包 / 二次下载 / 边玩边下 -> outPath/version.txt + ab/）",
+            "4/5  同步首包微信封面并行预加载 (preloadFiles) 并转换导出微信小游戏工程",
+            "5/5  合并微信 webgl 首包数据至 outPath/ 并按当前模式设置开发者工具域名校验 (urlCheck)"
+        };
+
+        public ABBuildGraph BoundGraph => targetGraph;
+        public bool IsGuidedMode => guidedMode;
+        public int CurrentWizardStep => wizardStep;
 
         void OnEnable()
         {
             if (localDebugPort < 1024 || localDebugPort >= 49152)
                 localDebugPort = ABWeixinMiniGameSetup.GetSavedLocalCdnPort();
-            if (string.IsNullOrEmpty(cdnRootUrl))
-                PullExistingWxValues();
+            if (string.IsNullOrEmpty(devToolsCliPath))
+                devToolsCliPath = ABWeixinMiniGameSetup.DetectWeChatDevToolsCli();
+            if (string.IsNullOrEmpty(wasmPemKeyPath))
+                wasmPemKeyPath = ABWeixinWasmSplitter.GetSavedPemKeyPath();
+            if (string.IsNullOrEmpty(customNodePath))
+                customNodePath = ABWeixinWasmSplitter.GetSavedNodePath();
+            if (string.IsNullOrEmpty(prodCdnUrl))
+                prodCdnUrl = ABWeixinMiniGameSetup.GetSavedProdCdnUrl();
+            isProductionMode = ABWeixinMiniGameSetup.GetSavedIsProdMode();
+
+            if (targetGraph == null)
+            {
+                targetGraph = ABWeixinMiniGameSetup.FindExistingThreeStageGraph();
+                if (targetGraph != null)
+                {
+                    onDemandWarnMB = targetGraph.onDemandWarnMB;
+                    onDemandErrorMB = targetGraph.onDemandErrorMB;
+                    blockBuildOnOversizeOnDemand = targetGraph.blockBuildOnOversizeOnDemand;
+                }
+            }
+            PullExistingWxValues();
+            RefreshWasmSummary();
+        }
+
+        void OnDisable()
+        {
+            EditorApplication.delayCall -= StepAutoBuildPipeline;
+            autoBuildInProgress = false;
+            if (activeWasmRunner != null && activeWasmRunner.IsRunning)
+                activeWasmRunner.Cancel();
+        }
+
+        void OnInspectorUpdate()
+        {
+            if (activeWasmRunner != null && activeWasmRunner.IsRunning)
+                Repaint();
         }
 
         [MenuItem("Tools/ResourceManager/微信小游戏三段式一键配置与联调")]
@@ -724,22 +831,32 @@ namespace ResourceBuildGraph
 
         public static ABWeixinMiniGameSetupWindow Open(ABBuildGraph currentGraph)
         {
-            var win = GetWindow<ABWeixinMiniGameSetupWindow>(true, "微信小游戏三段式配置与开发者工具联调", true);
-            win.minSize = new Vector2(620, 610);
+            var win = GetWindow<ABWeixinMiniGameSetupWindow>(true, "微信小游戏一键出包与 WASM 分包向导", true);
+            win.minSize = new Vector2(650, 560);
             win.localDebugPort = ABWeixinMiniGameSetup.GetSavedLocalCdnPort();
             win.devToolsCliPath = ABWeixinMiniGameSetup.DetectWeChatDevToolsCli();
+            win.wasmPemKeyPath = ABWeixinWasmSplitter.GetSavedPemKeyPath();
+            win.prodCdnUrl = ABWeixinMiniGameSetup.GetSavedProdCdnUrl();
+            win.isProductionMode = ABWeixinMiniGameSetup.GetSavedIsProdMode();
+
             if (currentGraph != null)
             {
                 win.targetGraph = currentGraph;
-                win.onDemandWarnMB = currentGraph.onDemandWarnMB;
-                win.onDemandErrorMB = currentGraph.onDemandErrorMB;
-                win.blockBuildOnOversizeOnDemand = currentGraph.blockBuildOnOversizeOnDemand;
             }
             else if (win.targetGraph == null)
             {
-                win.targetGraph = AssetDatabase.LoadAssetAtPath<ABBuildGraph>(ABWeixinMiniGameSetup.DefaultGraphAssetPath);
+                win.targetGraph = ABWeixinMiniGameSetup.FindExistingThreeStageGraph();
             }
+
+            if (win.targetGraph != null)
+            {
+                win.onDemandWarnMB = win.targetGraph.onDemandWarnMB;
+                win.onDemandErrorMB = win.targetGraph.onDemandErrorMB;
+                win.blockBuildOnOversizeOnDemand = win.targetGraph.blockBuildOnOversizeOnDemand;
+            }
+
             win.PullExistingWxValues();
+            win.RefreshWasmSummary();
             win.Show();
             return win;
         }
@@ -753,15 +870,42 @@ namespace ResourceBuildGraph
                 var proj = so.FindProperty("ProjectConf");
                 if (proj != null)
                 {
-                    if (string.IsNullOrEmpty(cdnRootUrl)) cdnRootUrl = proj.FindPropertyRelative("CDN")?.stringValue ?? "";
-                    if (string.IsNullOrEmpty(appId)) appId = proj.FindPropertyRelative("Appid")?.stringValue ?? "";
-                    if (string.IsNullOrEmpty(exportDestination)) exportDestination = proj.FindPropertyRelative("DST")?.stringValue ?? "";
+                    string existingCdn = (proj.FindPropertyRelative("CDN")?.stringValue ?? "").Trim();
+                    if (string.IsNullOrEmpty(cdnRootUrl))
+                        cdnRootUrl = existingCdn;
+                    if (string.IsNullOrEmpty(prodCdnUrl) && existingCdn.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                    {
+                        prodCdnUrl = existingCdn.TrimEnd('/');
+                        ABWeixinMiniGameSetup.SetSavedProdCdnUrl(prodCdnUrl);
+                    }
+                    if (string.IsNullOrEmpty(appId))
+                        appId = proj.FindPropertyRelative("Appid")?.stringValue ?? "";
+                    if (string.IsNullOrEmpty(exportDestination))
+                    {
+                        exportDestination = proj.FindPropertyRelative("DST")?.stringValue ?? "";
+                        if (string.IsNullOrWhiteSpace(exportDestination))
+                            exportDestination = proj.FindPropertyRelative("relativeDST")?.stringValue ?? "";
+                    }
                     var storageProp = proj.FindPropertyRelative("maxStorage");
-                    if (storageProp != null && storageProp.intValue > 0) maxStorageMB = storageProp.intValue;
+                    if (storageProp != null && storageProp.intValue > 0)
+                        maxStorageMB = storageProp.intValue;
                 }
             }
             if (string.IsNullOrEmpty(cdnRootUrl))
                 cdnRootUrl = "http://127.0.0.1:" + localDebugPort;
+        }
+
+        void RefreshWasmSummary()
+        {
+            string mgDir = CurrentMinigameDir();
+            wasmSizeSummary = ABWeixinWasmSplitter.InspectSplitSizes(mgDir);
+        }
+
+        string EffectiveGuidedCdnUrl()
+        {
+            return isProductionMode
+                ? (prodCdnUrl ?? "").Trim().TrimEnd('/')
+                : ("http://127.0.0.1:" + localDebugPort);
         }
 
         string CurrentOutputRoot()
@@ -771,29 +915,1105 @@ namespace ResourceBuildGraph
             catch { return Path.GetFullPath(Path.Combine(Application.dataPath, "../outPath")); }
         }
 
+        string CurrentExportDstFullPath()
+        {
+            return !string.IsNullOrWhiteSpace(exportDestination)
+                ? (Path.IsPathRooted(exportDestination)
+                    ? Path.GetFullPath(exportDestination)
+                    : Path.GetFullPath(Path.Combine(Application.dataPath, "..", exportDestination)))
+                : ABWeixinMiniGameSetup.ResolveWxExportDestination();
+        }
+
         string CurrentMinigameDir()
         {
-            string dst = !string.IsNullOrWhiteSpace(exportDestination)
-                ? (Path.IsPathRooted(exportDestination) ? exportDestination : Path.GetFullPath(Path.Combine(Application.dataPath, "..", exportDestination)))
-                : ABWeixinMiniGameSetup.ResolveWxExportDestination();
+            string dst = CurrentExportDstFullPath();
             return string.IsNullOrEmpty(dst) ? "" : Path.Combine(dst, "minigame");
         }
 
+        bool IsBusyRunningTask => autoBuildInProgress || (activeWasmRunner != null && activeWasmRunner.IsRunning);
+
         void OnGUI()
         {
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            {
+                GUILayout.Label(
+                    guidedMode
+                        ? "微信小游戏 · 四步引导式一键出包与 WASM 自动分包"
+                        : "微信小游戏 · 三段式 AB + 转换插件 + 开发者工具（高级总览）",
+                    EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
+                using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+                {
+                    if (GUILayout.Button(guidedMode ? "切换到高级总览" : "← 返回分步引导", EditorStyles.toolbarButton, GUILayout.Width(116)))
+                    {
+                        guidedMode = !guidedMode;
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+
             scroll = EditorGUILayout.BeginScrollView(scroll);
-            EditorGUILayout.LabelField("微信小游戏 · 三段式 AB 打包 + 转换插件 + 微信开发者工具联调", EditorStyles.boldLabel);
+            if (guidedMode)
+                DrawGuidedWizardGUI();
+            else
+                DrawAdvancedOverviewGUI();
+            EditorGUILayout.EndScrollView();
+        }
+
+        // =====================================================================
+        // 分步引导模式（单页一次只聚焦当前步骤，完成一步自动进入下一步）
+        // =====================================================================
+        void DrawGuidedWizardGUI()
+        {
+            EditorGUILayout.Space(6);
+            DrawWizardStepBar();
+            EditorGUILayout.Space(6);
+
+            // 已完成的前置步骤折叠为单行摘要，绝不把整页参数同时堆在屏幕上
+            if (wizardStep > 1)
+                DrawCollapsedStep1Summary();
+            if (wizardStep > 2)
+                DrawCollapsedStep2Summary();
+            if (wizardStep > 3)
+                DrawCollapsedStep3Summary();
+
+            EditorGUILayout.Space(4);
+            switch (Mathf.Clamp(wizardStep, 1, 4))
+            {
+                case 1: DrawWizardStep1(); break;
+                case 2: DrawWizardStep2(); break;
+                case 3: DrawWizardStep3(); break;
+                case 4: DrawWizardStep4(); break;
+            }
+        }
+
+        void DrawWizardStepBar()
+        {
+            string[] titles =
+            {
+                "① 选择模式与信息",
+                "② 自动构建与导出",
+                "③ WASM 收集与拆分",
+                "④ 完成与交付"
+            };
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                for (int i = 0; i < titles.Length; i++)
+                {
+                    int stepNum = i + 1;
+                    bool isDone = wizardStep > stepNum;
+                    bool isCurrent = wizardStep == stepNum;
+
+                    Color oldBg = GUI.backgroundColor;
+                    if (isCurrent)
+                        GUI.backgroundColor = new Color(0.28f, 0.72f, 0.48f, 1f);
+                    else if (isDone)
+                        GUI.backgroundColor = new Color(0.55f, 0.85f, 0.65f, 1f);
+                    else
+                        GUI.backgroundColor = new Color(0.75f, 0.75f, 0.75f, 1f);
+
+                    string text = isDone ? ("✓ " + titles[i]) : titles[i];
+                    var style = new GUIStyle(GUI.skin.box)
+                    {
+                        alignment = TextAnchor.MiddleCenter,
+                        fontStyle = isCurrent ? FontStyle.Bold : FontStyle.Normal,
+                        fixedHeight = 28
+                    };
+                    style.normal.textColor = EditorGUIUtility.isProSkin
+                        ? (isCurrent || isDone ? Color.white : new Color(0.75f, 0.75f, 0.75f))
+                        : Color.black;
+
+                    GUILayout.Box(text, style, GUILayout.ExpandWidth(true));
+                    GUI.backgroundColor = oldBg;
+                }
+            }
+        }
+
+        void DrawCollapsedStep1Summary()
+        {
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+            {
+                string modeLabel = isProductionMode
+                    ? ("🚀 正式发布  |  CDN: " + EffectiveGuidedCdnUrl())
+                    : ("🛠 本地联调测试  |  内置 CDN: " + EffectiveGuidedCdnUrl());
+                EditorGUILayout.LabelField("✓ 第 1 步：" + modeLabel + "  |  AppID: " + appId, EditorStyles.miniLabel);
+                using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+                {
+                    if (GUILayout.Button("返回修改", GUILayout.Width(68)))
+                    {
+                        wizardStep = 1;
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+        }
+
+        void DrawCollapsedStep2Summary()
+        {
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+            {
+                string summary = builtBundleCount > 0
+                    ? string.Format("✓ 第 2 步：已自动构建 {0} 个三段式 AB、导出微信小游戏并合并 {1} 个首包文件至 outPath", builtBundleCount, mergedWebglCount)
+                    : "✓ 第 2 步：复用当前已导出的微信小游戏工程 (" + CurrentMinigameDir() + ")";
+                EditorGUILayout.LabelField(summary, EditorStyles.miniLabel);
+                using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+                {
+                    if (GUILayout.Button("重新出包", GUILayout.Width(68)))
+                    {
+                        StartGuidedStep2Pipeline();
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+        }
+
+        void DrawCollapsedStep3Summary()
+        {
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+            {
+                string summary = skippedWasmSplit
+                    ? "✓ 第 3 步：本次已跳过 WASM 拆分（整包模式）"
+                    : ("✓ 第 3 步：" + (wasmSizeSummary != null ? wasmSizeSummary.FormatSummary() : "已完成 WASM 拆分"));
+                EditorGUILayout.LabelField(summary, EditorStyles.miniLabel);
+                using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+                {
+                    if (GUILayout.Button("返回重拆", GUILayout.Width(68)))
+                    {
+                        wizardStep = 3;
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+        }
+
+        void DrawWizardStep1()
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("第一步：选择本次用途并确认 3 项基础信息", EditorStyles.boldLabel);
+                EditorGUILayout.Space(4);
+
+                // 1. 选择本地联调 vs 正式发布
+                EditorGUILayout.LabelField("1. 本次打包用于：", EditorStyles.miniBoldLabel);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    Color oldBg = GUI.backgroundColor;
+
+                    GUI.backgroundColor = !isProductionMode ? new Color(0.28f, 0.72f, 0.48f, 1f) : oldBg;
+                    if (GUILayout.Button(!isProductionMode ? "✓ 🛠 本地联调测试（内置本地 CDN）" : "🛠 本地联调测试（内置本地 CDN）", GUILayout.Height(34)))
+                    {
+                        isProductionMode = false;
+                        ABWeixinMiniGameSetup.SetSavedIsProdMode(false);
+                        step1ValidationError = "";
+                    }
+
+                    GUI.backgroundColor = isProductionMode ? new Color(0.25f, 0.58f, 0.92f, 1f) : oldBg;
+                    if (GUILayout.Button(isProductionMode ? "✓ 🚀 正式 / 体验版发布（线上 HTTPS CDN）" : "🚀 正式 / 体验版发布（线上 HTTPS CDN）", GUILayout.Height(34)))
+                    {
+                        isProductionMode = true;
+                        ABWeixinMiniGameSetup.SetSavedIsProdMode(true);
+                        step1ValidationError = "";
+                    }
+
+                    GUI.backgroundColor = oldBg;
+                }
+
+                EditorGUILayout.Space(4);
+                if (!isProductionMode)
+                {
+                    EditorGUILayout.HelpBox(
+                        "本地联调模式：无需填写 CDN 地址！点击下一步后会自动启动内置本地 HTTP 测试服（http://127.0.0.1:" + localDebugPort +
+                        " -> 托管工程相对目录 outPath），自动同步入口场景 Main.scene，并自动为您关闭微信开发者工具域名校验。",
+                        MessageType.None);
+                }
+                else
+                {
+                    EditorGUI.BeginChangeCheck();
+                    prodCdnUrl = ABFieldHelp.TextField(
+                        "正式 HTTPS CDN 根地址",
+                        prodCdnUrl,
+                        "线上正式 / 体验版使用的 HTTPS 资源根地址（不带末尾斜杠与版本号，需已在微信公众平台配置到 request 与 downloadFile 合法域名）：\n" +
+                        "• 例如：https://cdn.example.com/game_wx\n" +
+                        "• 出包完成后只需将 outPath/ 下的顶层 version.txt + ab/ 目录（以及重导代码时的 *.webgl.data.unityweb.bin.*）上传到该地址下即可。");
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        ABWeixinMiniGameSetup.SetSavedProdCdnUrl(prodCdnUrl);
+                        step1ValidationError = "";
+                    }
+                }
+
+                EditorGUILayout.Space(6);
+                EditorGUILayout.LabelField("2. 基础工程信息（填一次自动记住）：", EditorStyles.miniBoldLabel);
+
+                EditorGUI.BeginChangeCheck();
+                targetGraph = (ABBuildGraph)ABFieldHelp.ObjectField(
+                    "目标打包配置",
+                    targetGraph,
+                    typeof(ABBuildGraph),
+                    false,
+                    "工程唯一的微信小游戏三段式 AB 节点图（首包输出 / 二次下载输出 / 边玩边下输出）。向导已自动识别并绑定工程现有配置资产；若留空则点击下一步时自动生成。");
+                if (EditorGUI.EndChangeCheck() && targetGraph != null)
+                {
+                    onDemandWarnMB = targetGraph.onDemandWarnMB;
+                    onDemandErrorMB = targetGraph.onDemandErrorMB;
+                    blockBuildOnOversizeOnDemand = targetGraph.blockBuildOnOversizeOnDemand;
+                }
+
+                EditorGUI.BeginChangeCheck();
+                appId = ABFieldHelp.TextField(
+                    "微信小游戏 AppID",
+                    appId,
+                    "微信公众平台注册的小游戏 AppID（如 wx1234567890abcdef）。\n• 注意：后续第 3 步使用微信官方 WASM 代码分包时，此处必须填写已开通小游戏的真实 AppID（不能填游客测试号）。");
+                if (EditorGUI.EndChangeCheck())
+                    step1ValidationError = "";
+
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUI.BeginChangeCheck();
+                    exportDestination = EditorGUILayout.TextField("小游戏导出目录 (DST)", exportDestination);
+                    if (EditorGUI.EndChangeCheck())
+                        step1ValidationError = "";
+
+                    if (string.IsNullOrWhiteSpace(exportDestination))
+                    {
+                        if (GUILayout.Button("默认 wxbuild", GUILayout.Width(86)))
+                        {
+                            exportDestination = "wxbuild";
+                            step1ValidationError = "";
+                        }
+                    }
+                    if (GUILayout.Button("选择…", GUILayout.Width(58)))
+                    {
+                        string picked = EditorUtility.OpenFolderPanel("选择微信小游戏导出目录", Application.dataPath, "wxbuild");
+                        if (!string.IsNullOrEmpty(picked))
+                        {
+                            exportDestination = picked;
+                            step1ValidationError = "";
+                        }
+                    }
+                    ABFieldHelp.Button(
+                        "小游戏导出目录 (DST)",
+                        "微信转换插件导出的目标目录（支持填相对工程根目录的文件夹名如 wxbuild，也支持绝对路径）：\n" +
+                        "• <DST>/minigame：供微信开发者工具打开的小游戏代码包（WASM 首包与二次下载子包就在这里拆分）；\n" +
+                        "• <DST>/webgl：首包数据文件会自动合并进 outPath/。");
+                }
+
+                // 平台未切到 WeixinMiniGame 时醒目提示一键切换
+                if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
+                {
+                    EditorGUILayout.Space(4);
+                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                    {
+                        EditorGUILayout.HelpBox("当前工程活动平台为 " + EditorUserBuildSettings.activeBuildTarget + "，出小游戏包前需要先切换到 WeixinMiniGame 平台。", MessageType.Warning);
+                        if (GUILayout.Button("⚡ 一键切换到 WeixinMiniGame 平台", GUILayout.Height(26)))
+                        {
+                            EditorApplication.delayCall += () =>
+                                EditorUserBuildSettings.SwitchActiveBuildTargetAsync(BuildPipeline.GetBuildTargetGroup(wxTarget), wxTarget);
+                        }
+                    }
+                }
+
+                // 低频高级参数默认收起
+                EditorGUILayout.Space(4);
+                showStep1Advanced = EditorGUILayout.Foldout(showStep1Advanced, "高级参数（端口 / 缓存上限 / 边玩边下阈值，一般保持默认即可）", true);
+                if (showStep1Advanced)
+                {
+                    using (new EditorGUI.IndentLevelScope())
+                    {
+                        if (!isProductionMode)
+                        {
+                            using (new EditorGUILayout.HorizontalScope())
+                            {
+                                localDebugPort = Mathf.Clamp(EditorGUILayout.IntField("本地联调 CDN 端口", localDebugPort), 1024, 65535);
+                                if (localDebugPort != ABWeixinMiniGameSetup.DefaultLocalCdnPort && GUILayout.Button("恢复 8188", GUILayout.Width(74)))
+                                    localDebugPort = ABWeixinMiniGameSetup.DefaultLocalCdnPort;
+                            }
+                        }
+                        maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存配额（默认推荐 200 MB）。"), 50, 1024);
+                        syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, "开启后自动将【首包输出】所有 AB 写入微信启动封面 preloadFiles 并行预加载列表。");
+                        onDemandWarnMB = Mathf.Max(0.05f, ABFieldHelp.FloatField("边玩边下告警阈值 (MiB)", onDemandWarnMB, ABHelpTexts.OnDemandWarnMB));
+                        onDemandErrorMB = Mathf.Max(onDemandWarnMB, ABFieldHelp.FloatField("边玩边下严重阈值 (MiB)", onDemandErrorMB, ABHelpTexts.OnDemandErrorMB));
+                        blockBuildOnOversizeOnDemand = ABFieldHelp.Toggle("超严重阈值时阻断打包", blockBuildOnOversizeOnDemand, ABHelpTexts.BlockOversizeOnDemand);
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(step1ValidationError))
+                {
+                    EditorGUILayout.Space(4);
+                    EditorGUILayout.HelpBox(step1ValidationError, MessageType.Error);
+                }
+
+                EditorGUILayout.Space(8);
+                Color prevBg = GUI.backgroundColor;
+                GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
+                if (GUILayout.Button("下一步：自动同步配置并开始出包 →", GUILayout.Height(38)))
+                {
+                    GUI.backgroundColor = prevBg;
+                    if (ValidateStep1AndConfirmBuild())
+                    {
+                        StartGuidedStep2Pipeline();
+                        GUIUtility.ExitGUI();
+                    }
+                }
+                GUI.backgroundColor = prevBg;
+
+                // 如果磁盘上已有导出好的 <DST>/minigame/game.js，提供快捷跳到第 3 步拆 WASM 的入口
+                string existingMgDir = CurrentMinigameDir();
+                if (!string.IsNullOrEmpty(existingMgDir) && File.Exists(Path.Combine(existingMgDir, "game.js")))
+                {
+                    EditorGUILayout.Space(2);
+                    if (GUILayout.Button("检测到已有导出好的小游戏包，跳过重新构建直接去第 3 步拆 WASM →", EditorStyles.miniButton))
+                    {
+                        if (ValidateBasicFieldsForSkipToStep3())
+                        {
+                            builtBundleCount = 0;
+                            mergedWebglCount = 0;
+                            RefreshWasmSummary();
+                            wizardStep = 3;
+                            GUIUtility.ExitGUI();
+                        }
+                    }
+                }
+            }
+        }
+
+        bool ValidateBasicFieldsForSkipToStep3()
+        {
+            if (string.IsNullOrWhiteSpace(appId))
+            {
+                step1ValidationError = "请先填写微信小游戏 AppID。";
+                return false;
+            }
+            if (isProductionMode)
+            {
+                string url = (prodCdnUrl ?? "").Trim();
+                if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    step1ValidationError = "正式 / 体验版发布模式请填写 https:// 开头的正式 CDN 根地址。";
+                    return false;
+                }
+                ABWeixinMiniGameSetup.SetSavedProdCdnUrl(url);
+            }
+            step1ValidationError = "";
+            return true;
+        }
+
+        bool ValidateStep1AndConfirmBuild()
+        {
+            if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
+            {
+                if (EditorUtility.DisplayDialog(
+                    "需要先切换到微信小游戏平台",
+                    "当前工程平台为 " + EditorUserBuildSettings.activeBuildTarget + "，构建小游戏 AB 与转换导出需要先切换到 WeixinMiniGame。\n\n是否立即切换？（平台切换完成后再次点击下一步即可开始自动出包）",
+                    "立即切换平台",
+                    "取消"))
+                {
+                    EditorApplication.delayCall += () =>
+                        EditorUserBuildSettings.SwitchActiveBuildTargetAsync(BuildPipeline.GetBuildTargetGroup(wxTarget), wxTarget);
+                }
+                return false;
+            }
+
+            if (!ABWeixinMiniGameSetup.TryFindWxConvertCore(out _))
+            {
+                step1ValidationError = "未检测到微信小游戏转换插件（WeChatWASM.WXConvertCore），请确认已导入微信小游戏 SDK。";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(appId))
+            {
+                step1ValidationError = "请先填写微信小游戏 AppID（如 wx1234567890abcdef）。";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(exportDestination))
+            {
+                step1ValidationError = "请指定小游戏导出目录 (DST)，可直接点击右侧【默认 wxbuild】一键填入。";
+                return false;
+            }
+
+            if (isProductionMode)
+            {
+                string cleanProd = (prodCdnUrl ?? "").Trim().TrimEnd('/');
+                if (!cleanProd.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                {
+                    step1ValidationError = "正式 / 体验版发布模式必须填写 https:// 开头的线上正式 CDN 根地址（不能使用 127.0.0.1 本地地址）。";
+                    return false;
+                }
+                prodCdnUrl = cleanProd;
+                ABWeixinMiniGameSetup.SetSavedProdCdnUrl(prodCdnUrl);
+            }
+
+            if (targetGraph == null)
+                targetGraph = ABWeixinMiniGameSetup.FindExistingThreeStageGraph();
+
+            if (targetGraph != null && !ABBuildGraphWindow.ConfirmBuild(targetGraph))
+            {
+                step1ValidationError = "";
+                return false;
+            }
+
+            step1ValidationError = "";
+            return true;
+        }
+
+        void StartGuidedStep2Pipeline()
+        {
+            wizardStep = 2;
+            autoBuildInProgress = true;
+            autoBuildStageIndex = 0;
+            autoBuildStagePhase = 0;
+            autoBuildError = "";
+            builtBundleCount = 0;
+            mergedWebglCount = 0;
+            for (int i = 0; i < autoBuildStageStates.Length; i++)
+                autoBuildStageStates[i] = 0;
+
+            Repaint();
+            EditorApplication.delayCall -= StepAutoBuildPipeline;
+            EditorApplication.delayCall += StepAutoBuildPipeline;
+        }
+
+        void StepAutoBuildPipeline()
+        {
+            if (this == null || !autoBuildInProgress)
+                return;
+
+            if (autoBuildStageIndex >= AutoBuildStageLabels.Length)
+            {
+                autoBuildInProgress = false;
+                RefreshWasmSummary();
+                skippedWasmSplit = false;
+                waitingForFirstScreenRun = false;
+                wasmStatusMessage = "";
+                wasmStatusIsError = false;
+                wizardStep = 3;
+                Repaint();
+                return;
+            }
+
+            // Phase 0：先刷新界面让当前子步骤呈现「⏳ 正在执行...」，下一帧再跑重耗时构建
+            if (autoBuildStagePhase == 0)
+            {
+                autoBuildStageStates[autoBuildStageIndex] = 1;
+                autoBuildStagePhase = 1;
+                Repaint();
+                EditorApplication.delayCall += StepAutoBuildPipeline;
+                return;
+            }
+
+            try
+            {
+                ExecuteAutoBuildStage(autoBuildStageIndex);
+                autoBuildStageStates[autoBuildStageIndex] = 2;
+                autoBuildStageIndex++;
+                autoBuildStagePhase = 0;
+                Repaint();
+                EditorApplication.delayCall += StepAutoBuildPipeline;
+            }
+            catch (Exception ex)
+            {
+                autoBuildStageStates[autoBuildStageIndex] = -1;
+                autoBuildInProgress = false;
+                autoBuildError = ex.Message;
+                UnityEngine.Debug.LogException(ex);
+                Repaint();
+            }
+        }
+
+        void ExecuteAutoBuildStage(int stage)
+        {
+            switch (stage)
+            {
+                case 0:
+                {
+                    if (!isProductionMode)
+                    {
+                        string url = ABWeixinMiniGameSetup.StartLocalDebugCdn(CurrentOutputRoot(), localDebugPort);
+                        cdnRootUrl = url;
+                    }
+                    else
+                    {
+                        ABWeixinMiniGameSetup.StopLocalDebugCdn();
+                        cdnRootUrl = (prodCdnUrl ?? "").Trim().TrimEnd('/');
+                    }
+                    break;
+                }
+                case 1:
+                {
+                    lastReport = ABWeixinMiniGameSetup.ApplyOneClickSetup(new ABWeixinMiniGameSetup.Options
+                    {
+                        targetGraph = targetGraph,
+                        createOrLoadDefaultGraph = true,
+                        cdnRootUrl = cdnRootUrl,
+                        appId = appId,
+                        exportDestination = exportDestination,
+                        onDemandWarnMB = onDemandWarnMB,
+                        onDemandErrorMB = onDemandErrorMB,
+                        blockBuildOnOversizeOnDemand = blockBuildOnOversizeOnDemand,
+                        maxStorageMB = maxStorageMB,
+                        syncFirstPackageToWxPreload = syncFirstPackagePreload,
+                        switchActiveBuildTarget = false
+                    });
+                    if (lastReport.graph != null)
+                        targetGraph = lastReport.graph;
+                    if (targetGraph == null)
+                        throw new InvalidOperationException("未能创建或加载三段式 ABBuildGraph 配置资产。");
+                    break;
+                }
+                case 2:
+                {
+                    var built = ABGraphBuilder.Build(targetGraph, true);
+                    builtBundleCount = built.bundles != null ? built.bundles.Count : 0;
+                    lastBuiltOutputRoot = built.outputRoot;
+                    break;
+                }
+                case 3:
+                {
+                    // 构建完 AB 后将最新首包 MD5 清单二次写入 preloadFiles，再调用微信导出
+                    lastReport = ABWeixinMiniGameSetup.ApplyOneClickSetup(new ABWeixinMiniGameSetup.Options
+                    {
+                        targetGraph = targetGraph,
+                        createOrLoadDefaultGraph = false,
+                        cdnRootUrl = cdnRootUrl,
+                        appId = appId,
+                        exportDestination = exportDestination,
+                        onDemandWarnMB = onDemandWarnMB,
+                        onDemandErrorMB = onDemandErrorMB,
+                        blockBuildOnOversizeOnDemand = blockBuildOnOversizeOnDemand,
+                        maxStorageMB = maxStorageMB,
+                        syncFirstPackageToWxPreload = syncFirstPackagePreload,
+                        switchActiveBuildTarget = false
+                    });
+                    if (!ABWeixinMiniGameSetup.InvokeWxConvertExport(out string exportMsg))
+                        throw new InvalidOperationException(exportMsg);
+                    break;
+                }
+                case 4:
+                {
+                    string dst = CurrentExportDstFullPath();
+                    string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
+                    mergedWebglCount = ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, outRoot);
+                    ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(CurrentMinigameDir(), enableUrlCheck: isProductionMode);
+                    break;
+                }
+            }
+        }
+
+        void DrawWizardStep2()
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField(
+                    autoBuildInProgress ? "第二步：正在自动构建三段式 AB 与导出微信小游戏，请稍候…" : "第二步：自动构建与导出结果",
+                    EditorStyles.boldLabel);
+                EditorGUILayout.Space(6);
+
+                for (int i = 0; i < AutoBuildStageLabels.Length; i++)
+                {
+                    int state = autoBuildStageStates[i];
+                    string icon = state == 2 ? "✓ " : (state == 1 ? "⏳ " : (state == -1 ? "✗ " : "○ "));
+                    var style = new GUIStyle(EditorStyles.label)
+                    {
+                        fontStyle = state == 1 ? FontStyle.Bold : FontStyle.Normal,
+                        wordWrap = true
+                    };
+                    EditorGUILayout.LabelField(icon + AutoBuildStageLabels[i], style);
+                    EditorGUILayout.Space(2);
+                }
+
+                if (autoBuildInProgress)
+                {
+                    EditorGUILayout.Space(6);
+                    EditorGUILayout.HelpBox("正在自动执行流水线，完成后将自动进入【第三步：WASM 收集与拆分】…", MessageType.Info);
+                }
+                else if (!string.IsNullOrEmpty(autoBuildError))
+                {
+                    EditorGUILayout.Space(6);
+                    EditorGUILayout.HelpBox("自动出包在当前步骤中止：\n" + autoBuildError, MessageType.Error);
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (GUILayout.Button("← 返回第 1 步修改配置", GUILayout.Height(30)))
+                        {
+                            wizardStep = 1;
+                            GUIUtility.ExitGUI();
+                        }
+                        if (GUILayout.Button("🔄 重试本步自动构建", GUILayout.Height(30)))
+                        {
+                            StartGuidedStep2Pipeline();
+                            GUIUtility.ExitGUI();
+                        }
+                    }
+                }
+            }
+        }
+
+        void DrawWizardStep3()
+        {
+            string mgDir = CurrentMinigameDir();
+            if (wasmSizeSummary == null)
+                RefreshWasmSummary();
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField("第三步：WASM 首屏函数收集与自动拆分（首包 + 二次下载子包）", EditorStyles.boldLabel);
+                EditorGUILayout.Space(4);
+
+                EditorGUILayout.HelpBox(
+                    "当前小游戏代码包状态：" + (wasmSizeSummary != null ? wasmSizeSummary.FormatSummary() : "待检测") + "\n" +
+                    "• 拆分后：首屏启动必需的 WASM 自动保留在首包 wasmcode/，其余暂未用到的函数自动拆入二次下载子包 wasmcode1/（进游戏后后台静默加载）。",
+                    MessageType.None);
+
+                // 运行中：只展示实时进度与终端日志，不堆叠表单
+                if (activeWasmRunner != null && activeWasmRunner.IsRunning)
+                {
+                    EditorGUILayout.Space(6);
+                    EditorGUILayout.LabelField("⏳ " + activeWasmRunner.CurrentStepLabel, EditorStyles.boldLabel);
+                    string recentLogs = activeWasmRunner.GetRecentLogText(16);
+                    EditorGUILayout.TextArea(string.IsNullOrEmpty(recentLogs) ? "正在启动微信官方 wasmsplit-ci..." : recentLogs, GUILayout.MinHeight(160));
+                    EditorGUILayout.Space(4);
+                    if (GUILayout.Button("⏹ 取消当前 WASM 拆分任务", GUILayout.Height(28)))
+                    {
+                        activeWasmRunner.Cancel();
+                    }
+                    return;
+                }
+
+                // 检查现代 Node.js (>= v14) 环境；仅当未自动探测到时才展示手动选择框
+                string detectedNode = ABWeixinWasmSplitter.DetectModernNodeExecutable(out int nodeMajor);
+                if (string.IsNullOrEmpty(detectedNode))
+                {
+                    EditorGUILayout.Space(4);
+                    EditorGUILayout.HelpBox("未自动探测到 Node.js (需 >= v14) 运行环境，请指定本机 node.exe 路径：", MessageType.Warning);
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUI.BeginChangeCheck();
+                        customNodePath = EditorGUILayout.TextField("Node.js (node.exe)", customNodePath);
+                        if (EditorGUI.EndChangeCheck())
+                            ABWeixinWasmSplitter.SetSavedNodePath(customNodePath);
+                        if (GUILayout.Button("浏览…", GUILayout.Width(60)))
+                        {
+                            string picked = EditorUtility.OpenFilePanel("选择 node.exe (v14+)", @"C:\Program Files\nodejs", "exe");
+                            if (!string.IsNullOrEmpty(picked))
+                            {
+                                customNodePath = picked;
+                                ABWeixinWasmSplitter.SetSavedNodePath(picked);
+                            }
+                        }
+                    }
+                }
+
+                EditorGUILayout.Space(6);
+                // 微信分包私钥 (.pem) 选择
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUI.BeginChangeCheck();
+                    wasmPemKeyPath = EditorGUILayout.TextField("微信分包私钥 (.pem)", wasmPemKeyPath);
+                    if (EditorGUI.EndChangeCheck())
+                    {
+                        ABWeixinWasmSplitter.SetSavedPemKeyPath(wasmPemKeyPath);
+                        wasmStatusIsError = false;
+                    }
+                    if (GUILayout.Button("选择 .pem…", GUILayout.Width(82)))
+                    {
+                        string picked = EditorUtility.OpenFilePanel("选择微信 Wasm 分包 CI 私钥 (.pem)", Application.dataPath, "pem,key,*");
+                        if (!string.IsNullOrEmpty(picked))
+                        {
+                            wasmPemKeyPath = picked;
+                            ABWeixinWasmSplitter.SetSavedPemKeyPath(picked);
+                            wasmStatusIsError = false;
+                        }
+                    }
+                    ABFieldHelp.Button(
+                        "微信分包私钥 (.pem) 获取方式",
+                        "微信官方 WASM 代码分包 (wasmsplit-ci) 需要的鉴权私钥文件（配一次永久自动记住）：\n" +
+                        "1. 登录微信公众平台 mp.weixin.qq.com（进入该小游戏账号）；\n" +
+                        "2. 打开左侧菜单【开发管理 -> 研发工具箱 -> 密钥管理】（或【开发设置 -> 代码上传密钥 / Wasm 分包 CI 鉴权配置】）；\n" +
+                        "3. 下载对应的 private.<appid>.key / .pem 私钥文件并在本框选中；\n" +
+                        "4. 若后台开启了 IP 白名单，请将本机公网 IP 加入白名单或暂时关闭 IP 白名单限制。");
+                }
+
+                bool hasSavedProfile = ABWeixinWasmSplitter.HasSavedFunctionProfile(appId, out _, out int savedFnCount, out _);
+
+                EditorGUILayout.Space(6);
+                if (hasSavedProfile && !forceRecollectWasm)
+                {
+                    // 日常一键免重采模式！
+                    EditorGUILayout.HelpBox(
+                        string.Format("✓ 已检测到本工程保存的首屏函数表（共 {0} 个首屏必需函数），无需重新打开微信开发者工具跑采集，可直接一键自动拆好首包与二次下载 WASM！", savedFnCount),
+                        MessageType.Info);
+
+                    Color prevBg = GUI.backgroundColor;
+                    GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
+                    if (GUILayout.Button("⚡ 一键自动拆好 WASM（首包 wasmcode + 二次下载子包 wasmcode1）→", GUILayout.Height(38)))
+                    {
+                        GUI.backgroundColor = prevBg;
+                        LaunchAutoIncrementalWasmSplit(mgDir);
+                    }
+                    GUI.backgroundColor = prevBg;
+
+                    EditorGUILayout.Space(2);
+                    if (GUILayout.Button("首屏登录/主界面逻辑大改版？点此重新采集首屏函数", EditorStyles.miniButton))
+                    {
+                        forceRecollectWasm = true;
+                        waitingForFirstScreenRun = false;
+                    }
+                }
+                else
+                {
+                    // 首次采集（或主动重采）两步闭环引导
+                    if (isProductionMode)
+                    {
+                        EditorGUILayout.HelpBox(
+                            "提示：首次采集需要把小游戏跑到首屏。若线上正式 CDN 尚未上传最新 outPath 资源，建议先回第 1 步选【🛠 本地联调测试】跑完一次首屏采集（函数表会按 AppID 自动保存，之后切回正式发布即可直接一键拆分免重跑）。",
+                            MessageType.Warning);
+                    }
+
+                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                    {
+                        EditorGUILayout.LabelField("步骤 3.1：生成带采集探针的包并在微信开发者工具跑到首屏", EditorStyles.miniBoldLabel);
+                        if (GUILayout.Button(
+                            waitingForFirstScreenRun
+                                ? "✓ 已生成采集包并拉起开发者工具（点击可重新生成采集包）"
+                                : "① 一键打采集包并自动打开微信开发者工具跑首屏",
+                            GUILayout.Height(32)))
+                        {
+                            LaunchProfileCollectionStep(mgDir);
+                        }
+                    }
+
+                    EditorGUILayout.Space(4);
+                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                    {
+                        EditorGUILayout.LabelField("步骤 3.2：首屏跑完后一键归档函数表并切出正式首包 / 二次子包", EditorStyles.miniBoldLabel);
+                        EditorGUILayout.LabelField(
+                            "请在刚打开的微信开发者工具（或手机扫码真机预览）进入登录/主界面并停留 3~5 秒完成函数自动上报，然后点击：",
+                            EditorStyles.wordWrappedMiniLabel);
+                        EditorGUILayout.Space(2);
+
+                        Color prevBg = GUI.backgroundColor;
+                        if (waitingForFirstScreenRun)
+                            GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
+                        if (GUILayout.Button("② 我已跑完首屏，一键保存函数表并拆出正式首包 / 二次子包 →", GUILayout.Height(36)))
+                        {
+                            GUI.backgroundColor = prevBg;
+                            LaunchFinishCollectionAndReleaseSplit(mgDir);
+                        }
+                        GUI.backgroundColor = prevBg;
+                    }
+
+                    if (hasSavedProfile && forceRecollectWasm)
+                    {
+                        if (GUILayout.Button("← 取消重新采集，直接复用已有首屏函数表 (" + savedFnCount + " 个函数)", EditorStyles.miniButton))
+                        {
+                            forceRecollectWasm = false;
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(wasmStatusMessage))
+                {
+                    EditorGUILayout.Space(4);
+                    EditorGUILayout.HelpBox(wasmStatusMessage, wasmStatusIsError ? MessageType.Error : MessageType.Info);
+                }
+
+                EditorGUILayout.Space(8);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("← 返回第 1 步", GUILayout.Width(110), GUILayout.Height(26)))
+                    {
+                        wizardStep = 1;
+                        GUIUtility.ExitGUI();
+                    }
+                    GUILayout.FlexibleSpace();
+                    if (GUILayout.Button("暂不拆 WASM，直接去第 4 步运行 / 发布 →", GUILayout.Width(250), GUILayout.Height(26)))
+                    {
+                        skippedWasmSplit = true;
+                        RefreshWasmSummary();
+                        wizardStep = 4;
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+        }
+
+        void LaunchProfileCollectionStep(string mgDir)
+        {
+            try
+            {
+                wasmStatusMessage = "";
+                wasmStatusIsError = false;
+                activeWasmRunner = ABWeixinWasmSplitter.StartProfileCollectionAsync(
+                    mgDir,
+                    wasmPemKeyPath,
+                    "profile-" + DateTime.Now.ToString("MMdd-HHmm"),
+                    (ok, msg) =>
+                    {
+                        if (ok)
+                        {
+                            waitingForFirstScreenRun = true;
+                            // 采集运行期间临时免域名校验便于直接在开发者工具跑首屏
+                            ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, false);
+                            ABWeixinMiniGameSetup.OpenInWeChatDevTools(mgDir, out string openMsg);
+                            wasmStatusIsError = false;
+                            wasmStatusMessage = "采集包已生成并拉起微信开发者工具！\n" + openMsg + "\n请在小游戏跑到首屏停留 3~5 秒后，点击上方【② 我已跑完首屏…】按钮。";
+                        }
+                        else
+                        {
+                            wasmStatusIsError = true;
+                            wasmStatusMessage = msg;
+                        }
+                        Repaint();
+                    });
+            }
+            catch (Exception ex)
+            {
+                wasmStatusIsError = true;
+                wasmStatusMessage = ex.Message;
+            }
+        }
+
+        void LaunchFinishCollectionAndReleaseSplit(string mgDir)
+        {
+            try
+            {
+                wasmStatusMessage = "";
+                wasmStatusIsError = false;
+                activeWasmRunner = ABWeixinWasmSplitter.FinishCollectionAndSplitReleaseAsync(
+                    mgDir,
+                    appId,
+                    wasmPemKeyPath,
+                    (ok, msg) =>
+                    {
+                        if (ok)
+                        {
+                            ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
+                            forceRecollectWasm = false;
+                            waitingForFirstScreenRun = false;
+                            skippedWasmSplit = false;
+                            RefreshWasmSummary();
+                            wasmStatusIsError = false;
+                            wasmStatusMessage = "";
+                            wizardStep = 4;
+                        }
+                        else
+                        {
+                            wasmStatusIsError = true;
+                            wasmStatusMessage = msg;
+                        }
+                        Repaint();
+                    });
+            }
+            catch (Exception ex)
+            {
+                wasmStatusIsError = true;
+                wasmStatusMessage = ex.Message;
+            }
+        }
+
+        void LaunchAutoIncrementalWasmSplit(string mgDir)
+        {
+            try
+            {
+                wasmStatusMessage = "";
+                wasmStatusIsError = false;
+                activeWasmRunner = ABWeixinWasmSplitter.RunAutoIncrementalReleaseSplitAsync(
+                    mgDir,
+                    appId,
+                    wasmPemKeyPath,
+                    "release-" + DateTime.Now.ToString("MMdd-HHmm"),
+                    (ok, msg) =>
+                    {
+                        if (ok)
+                        {
+                            ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
+                            skippedWasmSplit = false;
+                            RefreshWasmSummary();
+                            wasmStatusIsError = false;
+                            wasmStatusMessage = "";
+                            wizardStep = 4;
+                        }
+                        else
+                        {
+                            wasmStatusIsError = true;
+                            wasmStatusMessage = msg;
+                        }
+                        Repaint();
+                    });
+            }
+            catch (Exception ex)
+            {
+                wasmStatusIsError = true;
+                wasmStatusMessage = ex.Message;
+            }
+        }
+
+        void DrawWizardStep4()
+        {
+            if (wasmSizeSummary == null)
+                RefreshWasmSummary();
+
+            string outRoot = CurrentOutputRoot();
+            string mgDir = CurrentMinigameDir();
+
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                EditorGUILayout.LabelField(
+                    isProductionMode ? "第四步：正式 / 体验版打包与分包已完成，按下面两步上线" : "第四步：本地联调包已全部就绪，直接打开运行",
+                    EditorStyles.boldLabel);
+                EditorGUILayout.Space(6);
+
+                // 产物总览卡
+                EditorGUILayout.HelpBox(
+                    "• 三段式 AB 与首包数据目录：" + outRoot + "（顶层 version.txt + ab/ + *.webgl.data.unityweb.bin.*）\n" +
+                    "• 微信小游戏代码包目录：" + mgDir + "\n" +
+                    "• WASM 分包结果：" + (wasmSizeSummary != null ? wasmSizeSummary.FormatSummary() : "就绪"),
+                    MessageType.Info);
+
+                EditorGUILayout.Space(6);
+                if (!isProductionMode)
+                {
+                    // 本地联调专属视图
+                    using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+                    {
+                        if (ABWeixinMiniGameSetup.IsLocalCdnRunning)
+                        {
+                            EditorGUILayout.LabelField("✓ 内置本地 CDN 运行中：" + ABWeixinMiniGameSetup.LocalCdnUrl + "  ->  " + ABWeixinMiniGameSetup.LocalCdnRootDir);
+                            if (GUILayout.Button("停止服务", GUILayout.Width(74)))
+                                ABWeixinMiniGameSetup.StopLocalDebugCdn();
+                        }
+                        else
+                        {
+                            EditorGUILayout.LabelField("⚠ 内置本地 CDN 当前未启动（端口 " + localDebugPort + "）");
+                            if (GUILayout.Button("立即启动本地 CDN", GUILayout.Width(124)))
+                                ABWeixinMiniGameSetup.StartLocalDebugCdn(outRoot, localDebugPort);
+                        }
+                    }
+
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUI.BeginChangeCheck();
+                        devToolsCliPath = EditorGUILayout.TextField("微信开发者工具 cli.bat", devToolsCliPath);
+                        if (EditorGUI.EndChangeCheck())
+                            ABWeixinMiniGameSetup.SetWeChatDevToolsCliPath(devToolsCliPath);
+                        if (GUILayout.Button("浏览…", GUILayout.Width(58)))
+                        {
+                            string picked = EditorUtility.OpenFilePanel("选择微信开发者工具 cli.bat", @"C:\Program Files (x86)\Tencent", "bat");
+                            if (!string.IsNullOrEmpty(picked))
+                            {
+                                devToolsCliPath = picked;
+                                ABWeixinMiniGameSetup.SetWeChatDevToolsCliPath(picked);
+                            }
+                        }
+                    }
+
+                    EditorGUILayout.Space(6);
+                    Color prevBg = GUI.backgroundColor;
+                    GUI.backgroundColor = new Color(0.26f, 0.72f, 0.46f, 1f);
+                    if (GUILayout.Button("📱 用微信开发者工具打开直接运行", GUILayout.Height(40)))
+                    {
+                        GUI.backgroundColor = prevBg;
+                        if (!ABWeixinMiniGameSetup.IsLocalCdnRunning)
+                        {
+                            try { ABWeixinMiniGameSetup.StartLocalDebugCdn(outRoot, localDebugPort); }
+                            catch { }
+                        }
+                        ABWeixinMiniGameSetup.OpenInWeChatDevTools(mgDir, out workflowStatus);
+                    }
+                    GUI.backgroundColor = prevBg;
+                }
+                else
+                {
+                    // 正式 / 体验版发布专属视图
+                    EditorGUILayout.HelpBox(
+                        "【正式 / 体验版两步交付清单】\n" +
+                        "1. 上传 CDN 资源（目标根地址：" + EffectiveGuidedCdnUrl() + "）：\n" +
+                        "   只需将 outPath 目录下的顶层 version.txt + ab/ 文件夹 + *.webgl.data.unityweb.bin.* 上传到 CDN 根目录（不需要任何 <版本号>/ 子目录，也不要上传 .manifest_* 隐藏目录）。\n" +
+                        "2. 上传微信小游戏代码包：\n" +
+                        "   点击下方按钮打开微信开发者工具（首包 wasmcode 与二次下载子包 wasmcode1 已配置就绪，urlCheck 已恢复开启），在开发者工具右上角点击【上传】提审。",
+                        MessageType.None);
+
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        EditorGUI.BeginChangeCheck();
+                        devToolsCliPath = EditorGUILayout.TextField("微信开发者工具 cli.bat", devToolsCliPath);
+                        if (EditorGUI.EndChangeCheck())
+                            ABWeixinMiniGameSetup.SetWeChatDevToolsCliPath(devToolsCliPath);
+                        if (GUILayout.Button("浏览…", GUILayout.Width(58)))
+                        {
+                            string picked = EditorUtility.OpenFilePanel("选择微信开发者工具 cli.bat", @"C:\Program Files (x86)\Tencent", "bat");
+                            if (!string.IsNullOrEmpty(picked))
+                            {
+                                devToolsCliPath = picked;
+                                ABWeixinMiniGameSetup.SetWeChatDevToolsCliPath(picked);
+                            }
+                        }
+                    }
+
+                    EditorGUILayout.Space(6);
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (GUILayout.Button("📂 1. 打开待上传 CDN 目录 (outPath)", GUILayout.Height(38)))
+                        {
+                            if (Directory.Exists(outRoot))
+                                EditorUtility.RevealInFinder(outRoot);
+                        }
+
+                        Color prevBg = GUI.backgroundColor;
+                        GUI.backgroundColor = new Color(0.25f, 0.58f, 0.92f, 1f);
+                        if (GUILayout.Button("📱 2. 打开微信开发者工具上传代码包", GUILayout.Height(38)))
+                        {
+                            GUI.backgroundColor = prevBg;
+                            ABWeixinMiniGameSetup.OpenInWeChatDevTools(mgDir, out workflowStatus);
+                        }
+                        GUI.backgroundColor = prevBg;
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(workflowStatus))
+                {
+                    EditorGUILayout.Space(4);
+                    EditorGUILayout.HelpBox(workflowStatus, MessageType.Info);
+                }
+
+                EditorGUILayout.Space(8);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    if (Directory.Exists(mgDir) && GUILayout.Button("打开小游戏导出目录"))
+                        EditorUtility.RevealInFinder(mgDir);
+                    if (Directory.Exists(outRoot) && GUILayout.Button("打开 outPath 目录"))
+                        EditorUtility.RevealInFinder(outRoot);
+                    if (GUILayout.Button("← 返回第 3 步拆 WASM"))
+                    {
+                        wizardStep = 3;
+                        GUIUtility.ExitGUI();
+                    }
+                    if (GUILayout.Button("🔄 回到第 1 步重新出包"))
+                    {
+                        wizardStep = 1;
+                        GUIUtility.ExitGUI();
+                    }
+                }
+            }
+        }
+
+        // =====================================================================
+        // 高级总览模式（保留完整单页参数总览与独立单步调试按钮，供进阶排查使用）
+        // =====================================================================
+        void DrawAdvancedOverviewGUI()
+        {
+            EditorGUILayout.Space(4);
             EditorGUILayout.HelpBox(
-                "本向导打通【AB 节点打包工具】→【团结/Unity 微信转换插件】→【微信开发者工具】完整链路：\n" +
+                "高级总览模式（可随时点右上角【← 返回分步引导】切回四步向导）：\n" +
                 "• 自动配置三段式 Output（首包 / 二次下载 / 边玩边下）与边玩边下单包阈值监控；\n" +
                 "• 自动同步微信 MiniGameConfig（bundlePathIdentifier=\"ab;StreamingAssets;\"、bundleExcludeExtensions=\"json;txt;\" 防清单强缓存、bundleHashLength=32、DeleteStreamingAssets=true、首包并行 preloadFiles）；\n" +
-                "• 【CDN 上传极简约定】：小游戏 AB 资源部署/热更只需要上传顶层 version.txt + ab/ 目录（所有 AB 包、AssetBundles.xml 索引与 <清单内容MD5>.txt 资源总表均统一存放在 ab/ 内，不需要 <版本号>/ 子目录；重导代码包时同级一并带上合并后的 *.webgl.data.unityweb.bin.* 即可，.manifest_* 仅本地留存无需上传）；\n" +
-                "• 支持合并微信 webgl 首包 data 与 AB CDN 目录、内置一键本地 HTTP CDN 测试服，以及 CLI 直接拉起【微信开发者工具】联调。",
+                "• 【CDN 上传极简约定】：小游戏 AB 资源部署/热更只需要上传顶层 version.txt + ab/ 目录（重导代码包时同级带上合并后的 *.webgl.data.unityweb.bin.* 即可，.manifest_* 仅本地留存无需上传）。",
                 MessageType.Info);
 
             EditorGUILayout.Space(4);
             EditorGUILayout.LabelField("1. 三段式 AB 节点打包配置", EditorStyles.boldLabel);
-            targetGraph = (ABBuildGraph)ABFieldHelp.ObjectField("目标打包配置", targetGraph, typeof(ABBuildGraph), false, "留空并点击下方一键生成时，会自动创建或加载默认配置资产：" + ABWeixinMiniGameSetup.DefaultGraphAssetPath + "，并自动切换为微信小游戏三段式（首包 / 二次下载 / 边玩边下）。");
+            targetGraph = (ABBuildGraph)ABFieldHelp.ObjectField("目标打包配置", targetGraph, typeof(ABBuildGraph), false, "留空并点击下方一键生成时，会自动探测工程已有三段式配置或创建默认配置资产。");
             onDemandWarnMB = Mathf.Max(0.05f, ABFieldHelp.FloatField("边玩边下告警阈值 (MiB)", onDemandWarnMB, ABHelpTexts.OnDemandWarnMB));
             onDemandErrorMB = Mathf.Max(onDemandWarnMB, ABFieldHelp.FloatField("边玩边下严重阈值 (MiB)", onDemandErrorMB, ABHelpTexts.OnDemandErrorMB));
             blockBuildOnOversizeOnDemand = ABFieldHelp.Toggle("超严重阈值时阻断打包", blockBuildOnOversizeOnDemand, ABHelpTexts.BlockOversizeOnDemand);
@@ -802,8 +2022,8 @@ namespace ResourceBuildGraph
             EditorGUILayout.LabelField("2. 微信转换插件参数同步（MiniGameConfig）", EditorStyles.boldLabel);
             var wxAsset = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string wxAssetPath);
             EditorGUILayout.LabelField("微信转换插件状态", wxAsset != null ? "✓ 已就绪 (" + wxAssetPath + ")" : "未检测到 MiniGameConfig.asset");
-            cdnRootUrl = ABFieldHelp.TextField("DATA_CDN 根地址", cdnRootUrl, "微信小游戏远端资源根 URL（不带末尾斜杠与版本号）：\n• 线上发布：填写已加入微信小程序后台 request/downloadFile 合法域名的 HTTPS CDN 地址。\n• 【需要上传哪些文件到 CDN？】日常 AB 资源热更只需要上传 outPath/ 下的顶层 version.txt + ab/ 目录（AB 包、AssetBundles.xml 索引以及 <清单内容MD5>.txt 资源总表全部都在 ab/ 目录里，不需要任何 <版本号>/ 子目录，也不要上传 .manifest_* 隐藏目录）；若重导了微信小游戏代码包，再把合并到顶层的 *.webgl.data.unityweb.bin.* 首包数据文件一并上传即可。\n• 本地联调：可点击下方【▶ 启动本地 CDN 测试服并填入 DATA_CDN】，并在微信开发者工具勾选不校验合法域名（或点击下方关闭 urlCheck 按钮）直接测试完整三段式加载与热更。");
-            appId = ABFieldHelp.TextField("微信小游戏 AppID", appId, "微信公众平台注册的小游戏 AppID（如 wx1234567890abcdef），将自动同步写入 MiniGameConfig.asset 与导出的 project.config.json。");
+            cdnRootUrl = ABFieldHelp.TextField("DATA_CDN 根地址", cdnRootUrl, "微信小游戏远端资源根 URL（不带末尾斜杠与版本号）。");
+            appId = ABFieldHelp.TextField("微信小游戏 AppID", appId, "微信公众平台注册的小游戏 AppID（如 wx1234567890abcdef）。");
             using (new EditorGUILayout.HorizontalScope())
             {
                 exportDestination = EditorGUILayout.TextField("小游戏导出目录 (DST)", exportDestination);
@@ -812,10 +2032,10 @@ namespace ResourceBuildGraph
                     string picked = EditorUtility.OpenFolderPanel("选择微信小游戏导出目录", Application.dataPath, "wxbuild");
                     if (!string.IsNullOrEmpty(picked)) exportDestination = picked;
                 }
-                ABFieldHelp.Button("小游戏导出目录 (DST)", "微信转换插件导出目标目录：\n• <DST>/minigame：供【微信开发者工具】直接打开的小游戏代码包目录。\n• <DST>/webgl：包含 *.webgl.data.unityweb.bin.br/.txt 首包资源文件；点击下方合并按钮会自动将其拷入 AB 输出根目录 outPath/，实现同一 CDN 根地址托管全部资源。");
+                ABFieldHelp.Button("小游戏导出目录 (DST)", "微信转换插件导出目标目录：<DST>/minigame 为小游戏代码包目录，<DST>/webgl 为首包资源目录。");
             }
-            maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存空间配额（建议 200 MB，微信基础库单小游戏用户目录上限通常为 200 MB）。"), 50, 1024);
-            syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, "开启后，如果当前已构建过三段式 AB，向导会自动提取【首包输出】所有 AB 的相对地址（ab/<contentMd5>）同步写入 MiniGameConfig.asset 的 preloadFiles 列表，让微信启动胶水层在下载/编译 WASM 代码包的同时并行预拉首包 AB，大幅缩短首次进登录界面的等待时长。");
+            maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存空间配额（建议 200 MB）。"), 50, 1024);
+            syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, "开启后自动提取【首包输出】所有 AB 的相对地址同步写入 MiniGameConfig.asset 的 preloadFiles 列表。");
             if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
                 switchPlatformIfNeeded = EditorGUILayout.Toggle("同时切换工程平台到 WeixinMiniGame", switchPlatformIfNeeded);
 
@@ -842,7 +2062,6 @@ namespace ResourceBuildGraph
                 }
             }
 
-            // 本地 CDN 测试服（免 Nginx 直接在微信开发者工具联调）
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
                 string relOut = targetGraph != null && !string.IsNullOrWhiteSpace(targetGraph.outputRoot) ? targetGraph.outputRoot : "outPath";
@@ -876,7 +2095,7 @@ namespace ResourceBuildGraph
                                 string url = ABWeixinMiniGameSetup.StartLocalDebugCdn(fullOut, localDebugPort);
                                 cdnRootUrl = url;
                                 ABWeixinMiniGameSetup.SyncStartupSceneCdnRoot(targetGraph, url);
-                                workflowStatus = "本地 CDN 测试服运行中：" + url + "（托管目录：" + ABWeixinMiniGameSetup.LocalCdnRootDir + "，已同步入口场景 CDNRoot）。点上方【一键同步配置】后导出即可在微信开发者工具直接联调！";
+                                workflowStatus = "本地 CDN 测试服运行中：" + url + "（托管目录：" + ABWeixinMiniGameSetup.LocalCdnRootDir + "，已同步入口场景 CDNRoot）。";
                             }
                             catch (Exception ex) { workflowStatus = "启动本地 CDN 失败：" + ex.Message; }
                         }
@@ -898,6 +2117,13 @@ namespace ResourceBuildGraph
                 {
                     RunFullBuildExportAndMerge();
                 }
+                if (GUILayout.Button("✂ 去第 3 步拆分 WASM", GUILayout.Height(30), GUILayout.Width(136)))
+                {
+                    guidedMode = true;
+                    RefreshWasmSummary();
+                    wizardStep = 3;
+                    GUIUtility.ExitGUI();
+                }
                 if (GUILayout.Button("打开官方转换面板", GUILayout.Height(30), GUILayout.Width(126)))
                 {
                     if (!EditorApplication.ExecuteMenuItem("微信小游戏 / 转换小游戏"))
@@ -909,9 +2135,7 @@ namespace ResourceBuildGraph
             {
                 if (GUILayout.Button("合并微信 webgl 首包至 CDN 目录"))
                 {
-                    string dst = !string.IsNullOrWhiteSpace(exportDestination)
-                        ? exportDestination
-                        : ABWeixinMiniGameSetup.ResolveWxExportDestination();
+                    string dst = CurrentExportDstFullPath();
                     int copied = ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, CurrentOutputRoot());
                     workflowStatus = copied > 0
                         ? "已将 " + copied + " 个微信 webgl 首包 data/symbol 文件合并至 CDN 根目录：" + CurrentOutputRoot()
@@ -958,7 +2182,6 @@ namespace ResourceBuildGraph
                         EditorUtility.RevealInFinder(CurrentOutputRoot());
                 }
             }
-            EditorGUILayout.EndScrollView();
         }
 
         void RunOneClickConfig()
@@ -997,13 +2220,11 @@ namespace ResourceBuildGraph
                     return;
                 }
                 var built = ABGraphBuilder.Build(targetGraph, true);
-                // 二次同步首包输出 MD5 到微信 preloadFiles，再调用 WXConvertCore.DoExport() 让导出的 game.js 直接带上最新首包预载列表！
                 RunOneClickConfig();
                 bool exported = ABWeixinMiniGameSetup.InvokeWxConvertExport(out string exportMsg);
-                string dst = !string.IsNullOrWhiteSpace(exportDestination)
-                    ? exportDestination
-                    : ABWeixinMiniGameSetup.ResolveWxExportDestination();
+                string dst = CurrentExportDstFullPath();
                 int merged = exported ? ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, built.outputRoot) : 0;
+                RefreshWasmSummary();
                 workflowStatus = string.Format("三段式 AB 构建完成（共 {0} 包）→ {1} → 已合并 {2} 个 webgl 首包文件到 CDN 目录：{3}\n【CDN 上传提示】AB 热更只需上传顶层 version.txt + ab/ 目录（若本次重导了代码包，连同顶层 *.webgl.data.unityweb.bin.* 一并上传；无需 <版本号>/ 目录与 .manifest_* 目录）。",
                     built.bundles.Count, exportMsg, merged, built.outputRoot);
             }

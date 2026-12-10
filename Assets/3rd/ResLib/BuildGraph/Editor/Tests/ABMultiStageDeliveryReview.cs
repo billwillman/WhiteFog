@@ -117,6 +117,8 @@ namespace ResourceBuildGraph.Tests
 
         static void StepCoroutineStack()
         {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+                return;
             try
             {
                 if (stepStack.Count == 0)
@@ -975,6 +977,80 @@ namespace ResourceBuildGraph.Tests
                     finally
                     {
                         ABWeixinMiniGameSetup.StopLocalDebugCdn();
+                    }
+
+                    // Verify Guided 4-Step Wizard auto-graph discovery + WASM profile collection & split size summary
+                    var autoGraph = ABWeixinMiniGameSetup.FindExistingThreeStageGraph();
+                    Check(autoGraph != null,
+                        "FindExistingThreeStageGraph auto-discovers existing project three-stage ABBuildGraph");
+
+                    var wizWin = ABWeixinMiniGameSetupWindow.Open(null);
+                    try
+                    {
+                        Check(wizWin != null && wizWin.IsGuidedMode && wizWin.CurrentWizardStep == 1 && wizWin.BoundGraph != null,
+                            "ABWeixinMiniGameSetupWindow opens in 4-step Guided Mode at Step 1 with auto-bound ABBuildGraph");
+                    }
+                    finally
+                    {
+                        if (wizWin != null) wizWin.Close();
+                    }
+
+                    string modernNode = ABWeixinWasmSplitter.DetectModernNodeExecutable(out int nodeMajor);
+                    Check(!string.IsNullOrEmpty(modernNode) && nodeMajor >= 14,
+                        "ABWeixinWasmSplitter.DetectModernNodeExecutable detects modern Node.js >= v14 (" + nodeMajor + ")");
+
+                    string testAppId = "wxreview_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                    try
+                    {
+                        File.WriteAllText(
+                            Path.Combine(wxMiniGame, "game.js"),
+                            "GameGlobal.managerConfig = { CODE_FILE_MD5: \"a1b2c3d4e5f60123456789abcdef0123\" };",
+                            Encoding.UTF8);
+                        File.WriteAllText(Path.Combine(wxMiniGame, "webgl.wasm.symbols.unityweb"), "{\"0\":\"_main\"}", Encoding.UTF8);
+
+                        string codeSplitDir = Path.Combine(wxMiniGame, ".plugincache", "codesplit", testAppId + "_a1b2c3d4_1");
+                        Directory.CreateDirectory(codeSplitDir);
+                        File.WriteAllText(
+                            Path.Combine(codeSplitDir, testAppId + "_a1b2c3d4_1_primary.txt"),
+                            "当前首包函数:\n_main\n_il2cpp_init\n",
+                            Encoding.UTF8);
+                        File.WriteAllText(
+                            Path.Combine(codeSplitDir, testAppId + "_a1b2c3d4_1_increment.txt"),
+                            "新增收集函数:\n_il2cpp_init\n_MiniGameBootEntry_Start\n",
+                            Encoding.UTF8);
+
+                        int extractedCount = ABWeixinWasmSplitter.ExtractAndSaveCollectedFunctions(wxMiniGame, testAppId);
+                        bool hasSaved = ABWeixinWasmSplitter.HasSavedFunctionProfile(testAppId, out string savedFuncPath, out int savedCount, out string savedReferMd5);
+                        Check(extractedCount == 3 && hasSaved && savedCount == 3 &&
+                              savedReferMd5 == "a1b2c3d4e5f60123456789abcdef0123" &&
+                              ABWeixinWasmSplitter.HasExportedSymbolFile(wxMiniGame),
+                            "ABWeixinWasmSplitter extracts, deduplicates, and persists first-package WASM function profile & refer CODE_FILE_MD5");
+
+                        string primaryWasmDir = Path.Combine(wxMiniGame, "wasmcode");
+                        string secondaryWasmDir = Path.Combine(wxMiniGame, "wasmcode1");
+                        Directory.CreateDirectory(primaryWasmDir);
+                        Directory.CreateDirectory(secondaryWasmDir);
+                        File.WriteAllBytes(Path.Combine(primaryWasmDir, "a1b2c3d4.webgl.wasm.code.unityweb.wasm.br"), new byte[2 * 1024 * 1024]);
+                        File.WriteAllBytes(Path.Combine(secondaryWasmDir, "a1b2c3d4.webgl.wasm.code.unityweb.wasm.br"), new byte[6 * 1024 * 1024]);
+
+                        var sizeSummary = ABWeixinWasmSplitter.InspectSplitSizes(wxMiniGame);
+                        Check(sizeSummary.hasCodeSplit &&
+                              sizeSummary.secondarySubpackageCount == 1 &&
+                              sizeSummary.primaryWasmBytes == 2 * 1024 * 1024 &&
+                              sizeSummary.secondaryWasmBytes == 6 * 1024 * 1024 &&
+                              sizeSummary.FormatSummary().Contains("首屏减负 75%"),
+                            "ABWeixinWasmSplitter.InspectSplitSizes reports primary wasmcode vs deferred secondary wasmcode1 byte sizes");
+                    }
+                    finally
+                    {
+                        try
+                        {
+                            string fnFile = ABWeixinWasmSplitter.GetSavedFunctionListFilePath(testAppId);
+                            string md5File = ABWeixinWasmSplitter.GetSavedReferMd5FilePath(testAppId);
+                            if (File.Exists(fnFile)) File.Delete(fnFile);
+                            if (File.Exists(md5File)) File.Delete(md5File);
+                        }
+                        catch { }
                     }
                 }
                 finally
