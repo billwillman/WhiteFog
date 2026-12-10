@@ -157,7 +157,6 @@ MonoBehaviour:
   CDNRoot: http://127.0.0.1:8188
   AppResVersion: 
   UseCDNMapper: 0
-  UseSharedAbDirectoryOnWX: 1
   preloadFirstPackageOnBoot: 1
   loadAssetBundleIndex: 1
   cleanObsoleteCacheOnBoot: 1

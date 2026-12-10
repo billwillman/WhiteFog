@@ -19,8 +19,6 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
     public string AppResVersion = string.Empty;
     [Tooltip("编辑模式下使用CDN的Mapper")]
     public bool UseCDNMapper = false;
-    [Tooltip("微信小游戏模式下 AB 统一走固定公共目录 <CDNRoot>/ab/<contentMd5>，不套版本号目录")]
-    public bool UseSharedAbDirectoryOnWX = true;
     public string ResVersion {
         get;
         set;
@@ -145,47 +143,16 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
 #endif
     }
 
-    static bool IsWeixinRuntimePlatform()
-    {
-        string p = Application.platform.ToString();
-        return string.Equals(p, "WeixinMiniGame", StringComparison.Ordinal) ||
-               string.Equals(p, "WeixinMiniGamePlayer", StringComparison.Ordinal) ||
-               string.Equals(p, "MiniGamePlayer", StringComparison.Ordinal);
-    }
-
-    public bool IsSharedAbDirectoryEnabled()
-    {
-#if _USE_WX
-        if (UseSharedAbDirectoryOnWX)
-            return true;
-#endif
-        if (UseSharedAbDirectoryOnWX && (IsWeixinRuntimePlatform() || m_ForceSharedAbFolderForBridge || (string.IsNullOrEmpty(ResVersion) && string.IsNullOrEmpty(AppResVersion))))
-            return true;
-        return false;
-    }
-
     public string ResolveBundleRootUrl()
     {
         string trimmedRoot = string.IsNullOrEmpty(CDNRoot) ? string.Empty : CDNRoot.TrimEnd('/');
-        if (IsSharedAbDirectoryEnabled())
-            return string.Format("{0}/ab", trimmedRoot);
-        string ver = !string.IsNullOrEmpty(ResVersion) ? ResVersion : AppResVersion;
-        return string.Format("{0}/{1}", trimmedRoot, ver);
+        return string.IsNullOrEmpty(trimmedRoot) ? "ab" : string.Format("{0}/ab", trimmedRoot);
     }
 
     public string ResolveFileListUrl(string fileListFileName)
     {
         string baseUrl = ResolveBundleRootUrl();
-        return string.IsNullOrEmpty(baseUrl)
-            ? fileListFileName
-            : string.Format("{0}/{1}", baseUrl.TrimEnd('/'), fileListFileName);
-    }
-
-    bool m_ForceSharedAbFolderForBridge = false;
-    public bool ForceSharedAbFolderForBridge
-    {
-        get { return m_ForceSharedAbFolderForBridge; }
-        set { m_ForceSharedAbFolderForBridge = value; }
+        return string.Format("{0}/{1}", baseUrl.TrimEnd('/'), fileListFileName);
     }
 
     void ApplyCurrentMapperToTasks(FileListDataLoader mapper)
@@ -213,9 +180,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         }
         AssetLoader.UseCDNMapper = UseCDNMapper;
         string trimmedRoot = CDNRoot.TrimEnd('/');
-        string versionUrl = (IsSharedAbDirectoryEnabled() || string.IsNullOrEmpty(AppResVersion))
-            ? AppendTimestamp(string.Format("{0}/version.txt", trimmedRoot))
-            : GenerateCDN_AppResVersion_Url("version.txt", true);
+        string versionUrl = AppendTimestamp(string.Format("{0}/version.txt", trimmedRoot));
         Debug.Log("[RequestStart] versionUrl: " + versionUrl);
         RequestFile(versionUrl, (WebGame_HttpRequest req, bool isResult) =>
         {

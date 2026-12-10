@@ -722,7 +722,6 @@ namespace ResourceBuildGraph.Tests
             bool prevBridge = mgr.UseMiniGameProxyBridge;
             var proxy = MiniGame_ResProxyMgr.EnsureHost();
             proxy.ClearCacheTrackingForTest();
-            proxy.ForceSharedAbFolderForBridge = true;
             mgr.SetWritePath(Path.Combine(cdnRoot, "_unusedWrite")); // Reset ActivatedGroups to {"base"} without creating WritePath!
             mgr.UseMiniGameProxyBridge = true;
             mgr.CleanFilesPerFrame = 1;
@@ -787,7 +786,6 @@ namespace ResourceBuildGraph.Tests
             finally
             {
                 mgr.UseMiniGameProxyBridge = prevBridge;
-                proxy.ForceSharedAbFolderForBridge = false;
                 proxy.ClearCacheTrackingForTest();
                 if (proxy != null && proxy.gameObject != null)
                     UnityEngine.Object.DestroyImmediate(proxy.gameObject);

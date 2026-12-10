@@ -8,7 +8,7 @@ using WeChatWASM;
 
 /// <summary>
 /// 小游戏首包启动入口（Assets/Main.scene），直接继承 MiniGame_ResProxyMgr：
-/// 1. 作为全局唯一的 MiniGame_ResProxyMgr.Instance 跨场景常驻，复用基类 CDNRoot / AppResVersion / UseCDNMapper / UseSharedAbDirectoryOnWX；
+/// 1. 作为全局唯一的 MiniGame_ResProxyMgr.Instance 跨场景常驻，复用基类 CDNRoot / AppResVersion / UseCDNMapper；
 /// 2. 真机启动时初始化微信 WASM SDK（同时确保 Wx 运行时程序集不被裁剪）；
 /// 3. 拉取远端顶层 version.txt 与 ab/&lt;清单内容MD5&gt;.txt 权威总表，预热首包必需 AB（Tier 1）；
 /// 4. 加载 ab/ 目录内的 AssetBundles.xml 依赖索引（WebLoadConfigs / LoadConfigs）并按需淘汰过期缓存；
@@ -51,7 +51,6 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
         CDNRoot = "http://127.0.0.1:8188";
         AppResVersion = string.Empty;
         UseCDNMapper = false;
-        UseSharedAbDirectoryOnWX = true;
     }
 
     protected override void Awake()
@@ -107,7 +106,6 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
             return;
         }
 
-        ForceSharedAbFolderForBridge = UseSharedAbDirectoryOnWX;
         SetProgress(0.08f, "正在获取远端版本与资源清单...");
         RequestStart(ok =>
         {
