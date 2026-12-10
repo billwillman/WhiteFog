@@ -520,7 +520,9 @@ namespace ResourceBuildGraph
 
         static string Quote(string s) => "\"" + (s ?? "").Replace("\"", "\\\"") + "\"";
 
-        // 流程 A-1：首次/重采 —— 生成带采集探针的 Profile 分包
+        // 流程 A-1：首次/重采 —— 初始化版本并生成带采集探针的 Profile 分包
+        // 注：wasmsplit-ci 的 init 在首次 initProject 会递归进入 selectVersion 自动生成并下载 Profile 采集包；
+        // 但若前次上传中断停在 uploading，首次 init 仅完成上传停在 selectVersion，再补一次 init 即可幂等推进到 Profile 采集包就绪（若已就绪则安全空过）。
         public static AsyncCliRunner StartProfileCollectionAsync(
             string minigameDir,
             string pemKeyPath,
@@ -535,15 +537,15 @@ namespace ResourceBuildGraph
             string desc = string.IsNullOrWhiteSpace(versionDesc) ? ("profile-" + DateTime.Now.ToString("yyyyMMdd-HHmm")) : versionDesc.Trim();
 
             runner.Enqueue(
-                "初始化微信 WASM 代码分包版本 (wasmsplit-ci init)...",
+                "1/2 上传 WASM 与符号表并云端预处理 (wasmsplit-ci init)...",
                 nodeExe,
                 string.Format("{0} init -p {1} -k {2} -d {3}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc)),
                 minigameDir);
 
             runner.Enqueue(
-                "生成首屏函数采集包 (wasmsplit-ci dosplit --opt-profile)...",
+                "2/2 生成并下载首屏函数采集包 (wasmsplit-ci init)...",
                 nodeExe,
-                string.Format("{0} dosplit -p {1} -k {2} --opt-profile", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath)),
+                string.Format("{0} init -p {1} -k {2} -d {3}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc)),
                 minigameDir);
 
             runner.Start(onComplete);
@@ -612,6 +614,12 @@ namespace ResourceBuildGraph
 
             runner.Enqueue(
                 "初始化并继承历史版本符号映射 (wasmsplit-ci init)...",
+                nodeExe,
+                string.Format("{0} init -p {1} -k {2} -d {3}{4}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc), referArg),
+                minigameDir);
+
+            runner.Enqueue(
+                "推进版本状态至可拆分阶段 (wasmsplit-ci init)...",
                 nodeExe,
                 string.Format("{0} init -p {1} -k {2} -d {3}{4}", Quote(cliPathExpr), Quote(minigameDir), Quote(pemKeyPath), Quote(desc), referArg),
                 minigameDir);
