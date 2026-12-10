@@ -9,7 +9,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace ResourceBuildGraph
 {
@@ -29,6 +31,8 @@ namespace ResourceBuildGraph
     public static class ABWeixinMiniGameSetup
     {
         public const string DefaultGraphAssetPath = "Assets/3rd/ResLib/BuildGraph/Editor/ABBuildGraph_WeixinMiniGame.asset";
+        public const int DefaultLocalCdnPort = 8188;
+        public const string DefaultLocalCdnUrl = "http://127.0.0.1:8188";
         const string PrefDevToolsCliPath = "ABGraph.Weixin.DevToolsCliPath";
         const string PrefLocalCdnPort = "ABGraph.Weixin.LocalCdnPort";
 
@@ -134,13 +138,14 @@ namespace ResourceBuildGraph
             EditorApplication.quitting += StopLocalDebugCdn;
         }
 
-        public static string StartLocalDebugCdn(string directory, int port = 8188)
+        public static string StartLocalDebugCdn(string directory, int port = DefaultLocalCdnPort, bool savePreference = true)
         {
             StopLocalDebugCdn();
             if (string.IsNullOrWhiteSpace(directory))
                 throw new InvalidOperationException("请先指定有效的 CDN 输出目录。");
             int safePort = Mathf.Clamp(port, 1024, 65535);
-            EditorPrefs.SetInt(PrefLocalCdnPort, safePort);
+            if (savePreference && !Application.isBatchMode)
+                EditorPrefs.SetInt(PrefLocalCdnPort, safePort);
             activeDebugServer = new LocalDebugCdnServer(directory, safePort);
             UnityEngine.Debug.Log("[微信小游戏本地联调 CDN] 已启动：" + activeDebugServer.BaseUrl + " -> " + activeDebugServer.RootDirectory);
             return activeDebugServer.BaseUrl;
@@ -155,7 +160,17 @@ namespace ResourceBuildGraph
             }
         }
 
-        public static int GetSavedLocalCdnPort() => EditorPrefs.GetInt(PrefLocalCdnPort, 8188);
+        public static int GetSavedLocalCdnPort()
+        {
+            int saved = EditorPrefs.GetInt(PrefLocalCdnPort, DefaultLocalCdnPort);
+            // 自动修复历史单元测试写入的 Windows 随机动态端口（49152~65535），统一回到固定默认端口 8188
+            if (saved < 1024 || saved >= 49152)
+            {
+                EditorPrefs.SetInt(PrefLocalCdnPort, DefaultLocalCdnPort);
+                return DefaultLocalCdnPort;
+            }
+            return saved;
+        }
 
         public static string DetectWeChatDevToolsCli()
         {
@@ -469,7 +484,13 @@ namespace ResourceBuildGraph
                 report.appliedActions.Add("已关闭 PlayerSettings.WebGL.dataCaching（交由微信 __GAME_FILE_CACHE 统一托管缓存）。");
             }
 
-            // 4. 按需切换工程目标平台至 WeixinMiniGame
+            // 4. 同步入口场景中 MiniGame_ResProxyMgr（含子类）的 CDNRoot，确保与 DATA_CDN 始终一致
+            if (!string.IsNullOrWhiteSpace(options.cdnRootUrl))
+            {
+                SyncStartupSceneCdnRoot(graph, options.cdnRootUrl.Trim().TrimEnd('/'), report.appliedActions);
+            }
+
+            // 5. 按需切换工程目标平台至 WeixinMiniGame
             if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxBuildTarget))
             {
                 if (EditorUserBuildSettings.activeBuildTarget != wxBuildTarget)
@@ -492,6 +513,79 @@ namespace ResourceBuildGraph
             }
 
             return report;
+        }
+
+        public static int SyncStartupSceneCdnRoot(ABBuildGraph graph, string cleanCdnUrl, List<string> appliedLog = null)
+        {
+            if (string.IsNullOrWhiteSpace(cleanCdnUrl)) return 0;
+            cleanCdnUrl = cleanCdnUrl.Trim().TrimEnd('/');
+            var candidateScenes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (graph != null && graph.playerSceneGuids != null)
+            {
+                foreach (string guid in graph.playerSceneGuids)
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (!string.IsNullOrEmpty(path) && ABGraphPlanner.IsScene(path))
+                        candidateScenes.Add(path.Replace('\\', '/'));
+                }
+            }
+            foreach (var s in EditorBuildSettings.scenes)
+            {
+                if (s != null && s.enabled && !string.IsNullOrEmpty(s.path) && ABGraphPlanner.IsScene(s.path))
+                    candidateScenes.Add(s.path.Replace('\\', '/'));
+            }
+
+            int updatedCount = 0;
+            var loadedPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var loaded = SceneManager.GetSceneAt(i);
+                if (!loaded.isLoaded || string.IsNullOrEmpty(loaded.path)) continue;
+                string normPath = loaded.path.Replace('\\', '/');
+                loadedPaths.Add(normPath);
+                if (!candidateScenes.Contains(normPath)) continue;
+
+                bool changedInScene = false;
+                foreach (var root in loaded.GetRootGameObjects())
+                {
+                    foreach (var proxy in root.GetComponentsInChildren<MiniGame_ResProxyMgr>(true))
+                    {
+                        if (proxy.CDNRoot != cleanCdnUrl)
+                        {
+                            Undo.RecordObject(proxy, "同步小游戏入口场景 CDNRoot");
+                            proxy.CDNRoot = cleanCdnUrl;
+                            EditorUtility.SetDirty(proxy);
+                            changedInScene = true;
+                        }
+                    }
+                }
+                if (changedInScene)
+                {
+                    EditorSceneManager.MarkSceneDirty(loaded);
+                    EditorSceneManager.SaveScene(loaded);
+                    updatedCount++;
+                    appliedLog?.Add("已同步打开的入口场景 CDNRoot (" + normPath + ") -> " + cleanCdnUrl);
+                }
+            }
+
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            foreach (string sceneRel in candidateScenes)
+            {
+                if (loadedPaths.Contains(sceneRel)) continue;
+                string fullPath = Path.Combine(projectRoot, sceneRel);
+                if (!File.Exists(fullPath)) continue;
+                string yaml = File.ReadAllText(fullPath, Encoding.UTF8);
+                if (!yaml.Contains("CDNRoot:")) continue;
+                string replaced = Regex.Replace(yaml, @"(?m)^(\s*CDNRoot:\s*).*$", "${1}" + cleanCdnUrl);
+                if (replaced != yaml)
+                {
+                    File.WriteAllText(fullPath, replaced, new UTF8Encoding(false));
+                    AssetDatabase.ImportAsset(sceneRel, ImportAssetOptions.ForceSynchronousImport);
+                    updatedCount++;
+                    appliedLog?.Add("已同步入口场景资产 CDNRoot (" + sceneRel + ") -> " + cleanCdnUrl);
+                }
+            }
+            return updatedCount;
         }
 
         // 将微信转换插件导出的 DST/webgl 首包数据文件（*.webgl.data.unityweb.bin.txt / .br 等）合并进 AB 输出根目录 outPath/，
@@ -617,6 +711,14 @@ namespace ResourceBuildGraph
         string workflowStatus = "";
         Vector2 scroll;
 
+        void OnEnable()
+        {
+            if (localDebugPort < 1024 || localDebugPort >= 49152)
+                localDebugPort = ABWeixinMiniGameSetup.GetSavedLocalCdnPort();
+            if (string.IsNullOrEmpty(cdnRootUrl))
+                PullExistingWxValues();
+        }
+
         [MenuItem("Tools/ResourceManager/微信小游戏三段式一键配置与联调")]
         public static ABWeixinMiniGameSetupWindow OpenMenu() => Open(null);
 
@@ -645,15 +747,21 @@ namespace ResourceBuildGraph
         void PullExistingWxValues()
         {
             var wxObj = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out _);
-            if (wxObj == null) return;
-            var so = new SerializedObject(wxObj);
-            var proj = so.FindProperty("ProjectConf");
-            if (proj == null) return;
-            if (string.IsNullOrEmpty(cdnRootUrl)) cdnRootUrl = proj.FindPropertyRelative("CDN")?.stringValue ?? "";
-            if (string.IsNullOrEmpty(appId)) appId = proj.FindPropertyRelative("Appid")?.stringValue ?? "";
-            if (string.IsNullOrEmpty(exportDestination)) exportDestination = proj.FindPropertyRelative("DST")?.stringValue ?? "";
-            var storageProp = proj.FindPropertyRelative("maxStorage");
-            if (storageProp != null && storageProp.intValue > 0) maxStorageMB = storageProp.intValue;
+            if (wxObj != null)
+            {
+                var so = new SerializedObject(wxObj);
+                var proj = so.FindProperty("ProjectConf");
+                if (proj != null)
+                {
+                    if (string.IsNullOrEmpty(cdnRootUrl)) cdnRootUrl = proj.FindPropertyRelative("CDN")?.stringValue ?? "";
+                    if (string.IsNullOrEmpty(appId)) appId = proj.FindPropertyRelative("Appid")?.stringValue ?? "";
+                    if (string.IsNullOrEmpty(exportDestination)) exportDestination = proj.FindPropertyRelative("DST")?.stringValue ?? "";
+                    var storageProp = proj.FindPropertyRelative("maxStorage");
+                    if (storageProp != null && storageProp.intValue > 0) maxStorageMB = storageProp.intValue;
+                }
+            }
+            if (string.IsNullOrEmpty(cdnRootUrl))
+                cdnRootUrl = "http://127.0.0.1:" + localDebugPort;
         }
 
         string CurrentOutputRoot()
@@ -737,18 +845,38 @@ namespace ResourceBuildGraph
             // 本地 CDN 测试服（免 Nginx 直接在微信开发者工具联调）
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
+                string relOut = targetGraph != null && !string.IsNullOrWhiteSpace(targetGraph.outputRoot) ? targetGraph.outputRoot : "outPath";
+                string fullOut = CurrentOutputRoot();
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField("本地 CDN 托管目录", relOut + "  (" + fullOut + ")", EditorStyles.miniLabel);
+                    using (new EditorGUI.DisabledScope(!Directory.Exists(fullOut)))
+                    {
+                        if (GUILayout.Button("打开目录", GUILayout.Width(68)))
+                            EditorUtility.RevealInFinder(fullOut);
+                    }
+                }
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     localDebugPort = EditorGUILayout.IntField("本地联调 CDN 端口", localDebugPort);
+                    if (localDebugPort != ABWeixinMiniGameSetup.DefaultLocalCdnPort)
+                    {
+                        if (GUILayout.Button("默认 8188", GUILayout.Width(72)))
+                        {
+                            localDebugPort = ABWeixinMiniGameSetup.DefaultLocalCdnPort;
+                            EditorPrefs.SetInt("ABGraph.Weixin.LocalCdnPort", localDebugPort);
+                        }
+                    }
                     if (!ABWeixinMiniGameSetup.IsLocalCdnRunning)
                     {
                         if (GUILayout.Button("▶ 启动本地 CDN 测试服并填入 DATA_CDN", GUILayout.Width(240)))
                         {
                             try
                             {
-                                string url = ABWeixinMiniGameSetup.StartLocalDebugCdn(CurrentOutputRoot(), localDebugPort);
+                                string url = ABWeixinMiniGameSetup.StartLocalDebugCdn(fullOut, localDebugPort);
                                 cdnRootUrl = url;
-                                workflowStatus = "本地 CDN 测试服运行中：" + url + "（托管目录：" + ABWeixinMiniGameSetup.LocalCdnRootDir + "）。点上方【一键同步配置】后导出即可在微信开发者工具直接联调！";
+                                ABWeixinMiniGameSetup.SyncStartupSceneCdnRoot(targetGraph, url);
+                                workflowStatus = "本地 CDN 测试服运行中：" + url + "（托管目录：" + ABWeixinMiniGameSetup.LocalCdnRootDir + "，已同步入口场景 CDNRoot）。点上方【一键同步配置】后导出即可在微信开发者工具直接联调！";
                             }
                             catch (Exception ex) { workflowStatus = "启动本地 CDN 失败：" + ex.Message; }
                         }

@@ -961,7 +961,7 @@ namespace ResourceBuildGraph.Tests
                     // Verify built-in local debug CDN HTTP server with CORS header
                     var tcp = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
                     tcp.Start(); int freePort = ((IPEndPoint)tcp.LocalEndpoint).Port; tcp.Stop();
-                    string localUrl = ABWeixinMiniGameSetup.StartLocalDebugCdn(cdnOut, freePort);
+                    string localUrl = ABWeixinMiniGameSetup.StartLocalDebugCdn(cdnOut, freePort, savePreference: false);
                     try
                     {
                         var req = (HttpWebRequest)WebRequest.Create(localUrl + "/123456.webgl.data.unityweb.bin.br");
