@@ -809,6 +809,9 @@ namespace ResourceBuildGraph
         ABWeixinWasmSplitter.AsyncCliRunner activeWasmRunner;
         string wasmStatusMessage = "";
         bool wasmStatusIsError;
+        string lastWasmLogText = "";
+        string lastGeneratedPublicKeyPem = "";
+        string lastGeneratedPublicKeyPath = "";
         ABWasmSplitSizeSummary wasmSizeSummary;
 
         ABWeixinSetupReport lastReport;
@@ -1753,7 +1756,7 @@ namespace ResourceBuildGraph
                 }
 
                 EditorGUILayout.Space(6);
-                // 微信分包私钥 (.pem) 选择
+                // 微信分包私钥 (.pem) 选择 + 一键生成标准 RSA 公私钥对
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     EditorGUI.BeginChangeCheck();
@@ -1763,9 +1766,9 @@ namespace ResourceBuildGraph
                         ABWeixinWasmSplitter.SetSavedPemKeyPath(wasmPemKeyPath);
                         wasmStatusIsError = false;
                     }
-                    if (GUILayout.Button("选择 .pem…", GUILayout.Width(82)))
+                    if (GUILayout.Button("选择 .pem…", GUILayout.Width(78)))
                     {
-                        string picked = EditorUtility.OpenFilePanel("选择微信 Wasm 分包 CI 私钥 (.pem)", Application.dataPath, "pem,key,*");
+                        string picked = EditorUtility.OpenFilePanel("选择微信 Wasm 分包 CI 私钥 (.pem)", ABWeixinWasmSplitter.GetDefaultKeyDirectory(), "pem,key,*");
                         if (!string.IsNullOrEmpty(picked))
                         {
                             wasmPemKeyPath = picked;
@@ -1773,13 +1776,43 @@ namespace ResourceBuildGraph
                             wasmStatusIsError = false;
                         }
                     }
+                    if (GUILayout.Button("一键生成 RSA 公私钥", GUILayout.Width(128)))
+                    {
+                        GenerateWasmRsaKeyPair();
+                    }
                     ABFieldHelp.Button(
-                        "微信分包私钥 (.pem) 获取方式",
-                        "微信官方 WASM 代码分包 (wasmsplit-ci) 需要的鉴权私钥文件（配一次永久自动记住）：\n" +
-                        "1. 登录微信公众平台 mp.weixin.qq.com（进入该小游戏账号）；\n" +
-                        "2. 打开左侧菜单【开发管理 -> 研发工具箱 -> 密钥管理】（或【开发设置 -> 代码上传密钥 / Wasm 分包 CI 鉴权配置】）；\n" +
-                        "3. 下载对应的 private.<appid>.key / .pem 私钥文件并在本框选中；\n" +
-                        "4. 若后台开启了 IP 白名单，请将本机公网 IP 加入白名单或暂时关闭 IP 白名单限制。");
+                        "微信 Wasm 分包 CI 密钥 (.pem) 配置说明",
+                        "注意：微信官方 WASM 代码分包 (wasmsplit-ci) 使用的是独立的 PEM 格式 RSA 公私钥对，【不是】小程序代码上传密钥 (private.<appid>.key)！\n\n" +
+                        "【首次配置只需 2 步（配一次永久复用）】：\n" +
+                        "1. 点击右侧【一键生成 RSA 公私钥】：工具会在工程外安全目录 Library/ABBuild/WasmSplitKeys/ 自动生成 2048 位 PEM 公私钥，自动把私钥填入本框，并把公钥自动复制到剪贴板。\n" +
+                        "2. 打开微信公众平台 https://mp.weixin.qq.com/（管理员扫码登录）-> 左侧菜单【开发管理 -> 研发工具箱 -> 密钥管理 -> Wasm 分包 CI 鉴权配置】，Ctrl+V 粘贴公钥并保存即可。\n\n" +
+                        "（微信出于账号安全限制，公私钥绑定需管理员在后台扫码确认，暂不开放 CLI 自动写入后台。）");
+                }
+
+                // 刚一键生成公私钥后，展示快捷复制公钥与直达微信后台按钮
+                if (!string.IsNullOrEmpty(lastGeneratedPublicKeyPem))
+                {
+                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                    {
+                        EditorGUILayout.LabelField("✓ 已生成标准 PEM RSA 公私钥（私钥已自动填入上方，公钥已复制到剪贴板）", EditorStyles.miniBoldLabel);
+                        EditorGUILayout.LabelField("请前往微信公众平台【开发管理 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】粘贴保存公钥：", EditorStyles.wordWrappedMiniLabel);
+                        using (new EditorGUILayout.HorizontalScope())
+                        {
+                            if (GUILayout.Button("📋 重新复制公钥", GUILayout.Height(24)))
+                            {
+                                EditorGUIUtility.systemCopyBuffer = lastGeneratedPublicKeyPem;
+                                ShowNotification(new GUIContent("已复制 RSA 公钥到剪贴板"));
+                            }
+                            if (GUILayout.Button("👁 查看公钥全文", GUILayout.Height(24)))
+                            {
+                                ABFieldHelpWindow.Open("Wasm 分包 CI 公钥（复制到微信后台粘贴保存）", lastGeneratedPublicKeyPem);
+                            }
+                            if (GUILayout.Button("🌐 打开微信公众平台", GUILayout.Height(24)))
+                            {
+                                Application.OpenURL("https://mp.weixin.qq.com/");
+                            }
+                        }
+                    }
                 }
 
                 bool hasSavedProfile = ABWeixinWasmSplitter.HasSavedFunctionProfile(appId, out _, out int savedFnCount, out _);
@@ -1866,6 +1899,30 @@ namespace ResourceBuildGraph
                     EditorGUILayout.HelpBox(wasmStatusMessage, wasmStatusIsError ? MessageType.Error : MessageType.Info);
                 }
 
+                // 失败或执行后保留最近一次 wasmsplit-ci 详细日志（只读可划选复制，不再消失）
+                if (!string.IsNullOrEmpty(lastWasmLogText))
+                {
+                    EditorGUILayout.Space(4);
+                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                    {
+                        using (new EditorGUILayout.HorizontalScope())
+                        {
+                            EditorGUILayout.LabelField("最近一次 wasmsplit-ci 日志输出（只读可复制）", EditorStyles.miniBoldLabel);
+                            if (GUILayout.Button("复制日志", EditorStyles.miniButton, GUILayout.Width(64)))
+                            {
+                                EditorGUIUtility.systemCopyBuffer = lastWasmLogText;
+                                ShowNotification(new GUIContent("已复制日志"));
+                            }
+                            string latestLogPath = ABWeixinWasmSplitter.GetLatestPluginLogPath(mgDir);
+                            if (!string.IsNullOrEmpty(latestLogPath) && GUILayout.Button("打开 latest.log", EditorStyles.miniButton, GUILayout.Width(92)))
+                            {
+                                EditorUtility.RevealInFinder(latestLogPath);
+                            }
+                        }
+                        EditorGUILayout.SelectableLabel(lastWasmLogText, EditorStyles.textArea, GUILayout.Height(140));
+                    }
+                }
+
                 EditorGUILayout.Space(8);
                 using (new EditorGUILayout.HorizontalScope())
                 {
@@ -1886,12 +1943,63 @@ namespace ResourceBuildGraph
             }
         }
 
+        void GenerateWasmRsaKeyPair()
+        {
+            try
+            {
+                ABWeixinWasmSplitter.GenerateRsaKeyPairPem(
+                    appId,
+                    ABWeixinWasmSplitter.GetDefaultKeyDirectory(),
+                    out string privPath,
+                    out string pubPath,
+                    out string pubPem);
+
+                wasmPemKeyPath = privPath;
+                ABWeixinWasmSplitter.SetSavedPemKeyPath(privPath);
+                lastGeneratedPublicKeyPem = pubPem;
+                lastGeneratedPublicKeyPath = pubPath;
+                EditorGUIUtility.systemCopyBuffer = pubPem;
+                wasmStatusIsError = false;
+                wasmStatusMessage =
+                    "✓ 已生成标准 PEM 格式 RSA-2048 公私钥！\n" +
+                    "• 私钥已自动填入并记住：" + privPath + "\n" +
+                    "• 公钥已自动复制到剪贴板（同时保存在 " + pubPath + "），请点上方【🌐 打开微信公众平台】前往【开发管理 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】直接 Ctrl+V 粘贴并扫码保存。";
+                ABFieldHelpWindow.Open("Wasm 分包 CI 公钥（已自动复制，直接去微信后台粘贴保存）", pubPem);
+                Repaint();
+            }
+            catch (Exception ex)
+            {
+                wasmStatusIsError = true;
+                wasmStatusMessage = "生成 RSA 公私钥失败：" + ex.Message;
+            }
+        }
+
+        void RecordWasmFailure(string mgDir, string msg)
+        {
+            string runnerLogs = activeWasmRunner != null ? activeWasmRunner.GetRecentLogText(24) : "";
+            string pluginLogs = ABWeixinWasmSplitter.ReadLatestPluginLogTail(mgDir, 24);
+            var sb = new StringBuilder();
+            if (!string.IsNullOrWhiteSpace(runnerLogs))
+                sb.AppendLine(runnerLogs.Trim());
+            if (!string.IsNullOrWhiteSpace(pluginLogs))
+            {
+                if (sb.Length > 0) sb.AppendLine("\n--- wasmsplit-ci latest.log ---");
+                sb.AppendLine(pluginLogs.Trim());
+            }
+            lastWasmLogText = sb.ToString().Trim();
+
+            string hint = ABWeixinWasmSplitter.DiagnoseFailureHint(lastWasmLogText + "\n" + msg);
+            wasmStatusIsError = true;
+            wasmStatusMessage = string.IsNullOrEmpty(hint) ? msg : (hint + "\n\n原始返回：" + msg);
+        }
+
         void LaunchProfileCollectionStep(string mgDir)
         {
             try
             {
                 wasmStatusMessage = "";
                 wasmStatusIsError = false;
+                lastWasmLogText = "";
                 activeWasmRunner = ABWeixinWasmSplitter.StartProfileCollectionAsync(
                     mgDir,
                     wasmPemKeyPath,
@@ -1901,6 +2009,7 @@ namespace ResourceBuildGraph
                         if (ok)
                         {
                             waitingForFirstScreenRun = true;
+                            lastWasmLogText = "";
                             // 采集运行期间临时免域名校验便于直接在开发者工具跑首屏
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, false);
                             ABWeixinMiniGameSetup.OpenInWeChatDevTools(mgDir, out string openMsg);
@@ -1909,8 +2018,7 @@ namespace ResourceBuildGraph
                         }
                         else
                         {
-                            wasmStatusIsError = true;
-                            wasmStatusMessage = msg;
+                            RecordWasmFailure(mgDir, msg);
                         }
                         Repaint();
                     });
@@ -1928,6 +2036,7 @@ namespace ResourceBuildGraph
             {
                 wasmStatusMessage = "";
                 wasmStatusIsError = false;
+                lastWasmLogText = "";
                 activeWasmRunner = ABWeixinWasmSplitter.FinishCollectionAndSplitReleaseAsync(
                     mgDir,
                     appId,
@@ -1940,6 +2049,7 @@ namespace ResourceBuildGraph
                             forceRecollectWasm = false;
                             waitingForFirstScreenRun = false;
                             skippedWasmSplit = false;
+                            lastWasmLogText = "";
                             RefreshWasmSummary();
                             wasmStatusIsError = false;
                             wasmStatusMessage = "";
@@ -1947,8 +2057,7 @@ namespace ResourceBuildGraph
                         }
                         else
                         {
-                            wasmStatusIsError = true;
-                            wasmStatusMessage = msg;
+                            RecordWasmFailure(mgDir, msg);
                         }
                         Repaint();
                     });
@@ -1966,6 +2075,7 @@ namespace ResourceBuildGraph
             {
                 wasmStatusMessage = "";
                 wasmStatusIsError = false;
+                lastWasmLogText = "";
                 activeWasmRunner = ABWeixinWasmSplitter.RunAutoIncrementalReleaseSplitAsync(
                     mgDir,
                     appId,
@@ -1977,6 +2087,7 @@ namespace ResourceBuildGraph
                         {
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
                             skippedWasmSplit = false;
+                            lastWasmLogText = "";
                             RefreshWasmSummary();
                             wasmStatusIsError = false;
                             wasmStatusMessage = "";
@@ -1984,8 +2095,7 @@ namespace ResourceBuildGraph
                         }
                         else
                         {
-                            wasmStatusIsError = true;
-                            wasmStatusMessage = msg;
+                            RecordWasmFailure(mgDir, msg);
                         }
                         Repaint();
                     });

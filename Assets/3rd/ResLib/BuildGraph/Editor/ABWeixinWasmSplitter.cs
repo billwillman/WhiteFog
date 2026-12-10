@@ -651,11 +651,109 @@ namespace ResourceBuildGraph
             if (!HasExportedSymbolFile(minigameDir))
                 throw new InvalidOperationException("导出的小游戏目录中缺少符号表 webgl.wasm.symbols.unityweb（请确认已通过第 2 步完整导出微信小游戏工程）。");
             if (string.IsNullOrWhiteSpace(pemKeyPath) || !File.Exists(pemKeyPath))
-                throw new InvalidOperationException("请先选择微信公众平台下载的 Wasm 分包 CI 私钥文件 (.pem)。");
+                throw new InvalidOperationException("请先选择或一键生成 Wasm 分包 CI 专用的 RSA 私钥文件 (.pem)。");
             string nodeExe = DetectModernNodeExecutable(out _);
             if (string.IsNullOrEmpty(nodeExe))
                 throw new InvalidOperationException("未检测到 Node.js (>= v14) 运行环境，请在界面指定 node.exe 路径。");
             return nodeExe;
+        }
+
+        public static string GetDefaultKeyDirectory()
+        {
+            return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Library", "ABBuild", "WasmSplitKeys"));
+        }
+
+        // 一键生成符合微信 wasmsplit-ci (RSA-PSS-SHA256) 规范的标准 PEM 格式 RSA-2048 公私钥对（免装 OpenSSL）
+        public static void GenerateRsaKeyPairPem(
+            string appId,
+            string outputDir,
+            out string privateKeyPath,
+            out string publicKeyPath,
+            out string publicKeyPem)
+        {
+            string nodeExe = DetectModernNodeExecutable(out _);
+            if (string.IsNullOrEmpty(nodeExe))
+                throw new InvalidOperationException("未检测到 Node.js (>= v14)，无法自动生成 RSA 公私钥对。");
+
+            if (string.IsNullOrWhiteSpace(outputDir))
+                outputDir = GetDefaultKeyDirectory();
+            Directory.CreateDirectory(outputDir);
+
+            string safeId = SanitizeAppId(appId);
+            privateKeyPath = Path.Combine(outputDir, "wasmsplit_" + safeId + "_private.pem");
+            publicKeyPath = Path.Combine(outputDir, "wasmsplit_" + safeId + "_public.pem");
+
+            string js =
+                "const fs=require('fs'),c=require('crypto');" +
+                "const{publicKey,privateKey}=c.generateKeyPairSync('rsa',{modulusLength:2048,publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});" +
+                "fs.writeFileSync(process.argv[1],privateKey,{encoding:'utf8',mode:0o600});" +
+                "fs.writeFileSync(process.argv[2],publicKey,'utf8');";
+
+            var psi = new ProcessStartInfo(nodeExe, "-e " + Quote(js) + " " + Quote(privateKeyPath) + " " + Quote(publicKeyPath))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            using (var proc = Process.Start(psi))
+            {
+                if (proc == null)
+                    throw new InvalidOperationException("无法启动 Node.js 生成密钥。");
+                string stderr = proc.StandardError.ReadToEnd();
+                proc.WaitForExit(15000);
+                if (proc.ExitCode != 0 || !File.Exists(privateKeyPath) || !File.Exists(publicKeyPath))
+                    throw new InvalidOperationException("生成 RSA 公私钥失败：" + stderr);
+            }
+
+            publicKeyPem = File.ReadAllText(publicKeyPath, Encoding.UTF8).Trim();
+        }
+
+        public static string GetLatestPluginLogPath(string minigameDir)
+        {
+            if (string.IsNullOrWhiteSpace(minigameDir)) return "";
+            string p = Path.Combine(minigameDir, ".plugincache", "codesplit", "log", "latest.log");
+            return File.Exists(p) ? p : "";
+        }
+
+        public static string ReadLatestPluginLogTail(string minigameDir, int maxLines = 24)
+        {
+            string logPath = GetLatestPluginLogPath(minigameDir);
+            if (string.IsNullOrEmpty(logPath)) return "";
+            try
+            {
+                var lines = File.ReadAllLines(logPath, Encoding.UTF8);
+                int skip = Mathf.Max(0, lines.Length - maxLines);
+                return string.Join("\n", lines.Skip(skip));
+            }
+            catch { return ""; }
+        }
+
+        public static string DiagnoseFailureHint(string combinedLog)
+        {
+            if (string.IsNullOrEmpty(combinedLog)) return "";
+            if (combinedLog.Contains("-10000404") || combinedLog.Contains("10000404"))
+            {
+                return
+                    "【原因诊断：微信返回错误码 -10000404（MP 后台未配置 Wasm 分包公钥）】\n" +
+                    "• 注意：微信 Wasm 代码分包用的【不是】小程序代码上传密钥 (private.*.key)，而是独立的 RSA 公私钥对！\n" +
+                    "• 解决方法：点上方【一键生成 RSA 公私钥】→ 公钥会自动复制并弹窗展示 → 打开微信公众平台【开发管理 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】粘贴保存公钥 → 回来重新点击本步骤即可。";
+            }
+            if (combinedLog.Contains("-10000401") || combinedLog.Contains("10000401"))
+            {
+                return
+                    "【原因诊断：微信返回错误码 -10000401（本地私钥与后台公钥不匹配 / 验签失败）】\n" +
+                    "• 请核对本地选中的 .pem 私钥与微信公众平台【开发管理 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】里保存的公钥是否为同一对，或重新点上方【一键生成 RSA 公私钥】重新配置一对。";
+            }
+            if (combinedLog.IndexOf("whitelist", StringComparison.OrdinalIgnoreCase) >= 0 || combinedLog.Contains("白名单"))
+            {
+                return
+                    "【原因诊断：IP 白名单拦截】\n" +
+                    "• 请将本机公网 IP 加入微信公众平台【密钥管理】的 IP 白名单，或暂时关闭 IP 白名单限制后重试。";
+            }
+            return "";
         }
     }
 }
