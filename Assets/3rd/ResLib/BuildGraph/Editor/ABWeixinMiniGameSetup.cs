@@ -197,8 +197,71 @@ namespace ResourceBuildGraph
                     return path;
                 }
             }
+
+#if UNITY_EDITOR_WIN
+            string regDetected = DetectWeChatDevToolsCliFromRegistry();
+            if (!string.IsNullOrEmpty(regDetected) && File.Exists(regDetected))
+            {
+                EditorPrefs.SetString(PrefDevToolsCliPath, regDetected);
+                return regDetected;
+            }
+#endif
             return "";
         }
+
+#if UNITY_EDITOR_WIN
+        static string DetectWeChatDevToolsCliFromRegistry()
+        {
+            var roots = new[]
+            {
+                (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"),
+                (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"),
+                (Microsoft.Win32.Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall")
+            };
+            foreach (var (hive, subPath) in roots)
+            {
+                try
+                {
+                    using (var key = hive.OpenSubKey(subPath))
+                    {
+                        if (key == null) continue;
+                        foreach (string name in key.GetSubKeyNames())
+                        {
+                            using (var appKey = key.OpenSubKey(name))
+                            {
+                                if (appKey == null) continue;
+                                string displayName = appKey.GetValue("DisplayName") as string ?? "";
+                                if (displayName.IndexOf("微信开发者工具", StringComparison.OrdinalIgnoreCase) < 0 &&
+                                    displayName.IndexOf("微信web开发者工具", StringComparison.OrdinalIgnoreCase) < 0)
+                                    continue;
+
+                                string installLoc = appKey.GetValue("InstallLocation") as string ?? "";
+                                if (!string.IsNullOrWhiteSpace(installLoc))
+                                {
+                                    string cli = Path.Combine(installLoc.Trim().Trim('"'), "cli.bat");
+                                    if (File.Exists(cli)) return cli;
+                                }
+
+                                string icon = appKey.GetValue("DisplayIcon") as string ?? "";
+                                if (!string.IsNullOrWhiteSpace(icon))
+                                {
+                                    string cleanIcon = icon.Split(',')[0].Trim().Trim('"');
+                                    string dir = Path.GetDirectoryName(cleanIcon);
+                                    if (!string.IsNullOrEmpty(dir))
+                                    {
+                                        string cli = Path.Combine(dir, "cli.bat");
+                                        if (File.Exists(cli)) return cli;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            return "";
+        }
+#endif
 
         public static void SetWeChatDevToolsCliPath(string cliPath)
         {
