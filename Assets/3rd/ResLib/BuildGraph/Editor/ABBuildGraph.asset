@@ -24,9 +24,16 @@ MonoBehaviour:
     includePattern: '*'
     excludePattern: 
     packMode: 0
+    subdirectoryRecursive: 1
     assetsPerBundle: 10
     bundleName: 
     customBundleName: 0
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
   - id: 9e6cd0d5e017407588d5b9ae517749a2
     title: "\u5206\u5305\u89C4\u5219"
     kind: 2
@@ -37,9 +44,16 @@ MonoBehaviour:
     includePattern: '*'
     excludePattern: 
     packMode: 3
+    subdirectoryRecursive: 1
     assetsPerBundle: 10
     bundleName: 
     customBundleName: 0
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
   - id: 8c468607f2214a15a89a10fc95b07cfa
     title: "\u6821\u9A8C / \u6784\u5EFA\u8F93\u51FA"
     kind: 3
@@ -50,15 +64,27 @@ MonoBehaviour:
     includePattern: '*'
     excludePattern: 
     packMode: 0
+    subdirectoryRecursive: 1
     assetsPerBundle: 10
     bundleName: 
     customBundleName: 0
+    outputTier: 1
+    downloadGroup: 
+    collectedLocked: 0
+    collectedTier: 1
+    lockedSourceGuids: []
+    collectedStamp: 
   edges:
   - from: 76a88e1fa93a484d93b21a491590d660
     to: 9e6cd0d5e017407588d5b9ae517749a2
   - from: 9e6cd0d5e017407588d5b9ae517749a2
     to: 8c468607f2214a15a89a10fc95b07cfa
+  comments: []
   target: 19
+  deliveryMode: 0
+  onDemandWarnMB: 2
+  onDemandErrorMB: 5
+  blockBuildOnOversizeOnDemand: 0
   compression: 2
   incrementalBundles: 1
   fileIoConcurrency: 2

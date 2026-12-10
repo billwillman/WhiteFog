@@ -17,11 +17,11 @@ MonoBehaviour:
   tags: {fileID: 11400000, guid: 18e91cbf78f7bea43bb8b1178cda71d6, type: 2}
   defaultTargetRule: {fileID: 11400000, guid: f57748da71d467943b9203668d4a5249, type: 2}
   cooldownCatalog: {fileID: 11400000, guid: 30f58cc5fd2b4a18a205711f4b066158, type: 2}
-  presentationLoadMode: 0
+  presentationLoadMode: 1
   scheduleMode: 0
   persistLogicLoaderAcrossScenes: 0
   maxPassiveChainDepth: 3
-  blockPassiveDamageSelfTriggerByDefault: 1
+  blockPassiveDamageSelfTriggerByDefault: 0
   maxReactionChainDepth: 2
   characters:
   - {fileID: 11400000, guid: 4e83cfd18f404d93b8f1b785fc3583de, type: 2}

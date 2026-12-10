@@ -14,17 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   ProjectConf:
     projectName: 
-    Appid: 
-    CDN: 
+    Appid: wx3629769b44ab5a0e
+    CDN: http://127.0.0.1:8188
     assetLoadType: 0
     compressDataPackage: 0
     VideoUrl: 
-    relativeDST: 
-    DST: 
+    relativeDST: wxbuild
+    DST: wxbuild
     StreamCDN: 
     bundleHashLength: 32
-    bundlePathIdentifier: StreamingAssets;
-    bundleExcludeExtensions: json;
+    bundlePathIdentifier: StreamingAssets;ab;
+    bundleExcludeExtensions: json;txt;
     AssetsUrl: 
     MemorySize: 256
     HideAfterCallMain: 1
@@ -53,7 +53,7 @@ MonoBehaviour:
     ScriptOnly: 0
     Il2CppOptimizeSize: 1
     profilingFuncs: 1
-    Webgl2: 0
+    Webgl2: 1
     fbslim: 0
     DeleteStreamingAssets: 1
     ProfilingMemory: 0
