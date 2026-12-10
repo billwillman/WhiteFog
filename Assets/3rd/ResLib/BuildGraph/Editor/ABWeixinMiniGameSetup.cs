@@ -813,7 +813,7 @@ namespace ResourceBuildGraph
             };
             using (var proc = Process.Start(psi))
             {
-                if (proc != null && proc.WaitForExit(4000) && proc.ExitCode != 0)
+                if (proc != null && proc.WaitForExit(4000))
                 {
                     string err = "";
                     try
@@ -824,30 +824,41 @@ namespace ResourceBuildGraph
                     }
                     catch { }
 
-                    // CLI 失败（常见原因：首次未打开过微信开发者工具初始化 User Data，或未开启【设置 -> 安全设置 -> 服务端口】）时，
-                    // 自动兜底直接拉起同目录下的 微信开发者工具.exe，并把工程路径复制到剪贴板，绝不静默无反应！
-                    EditorGUIUtility.systemCopyBuffer = fullDir;
-                    string cliDir = Path.GetDirectoryName(cli) ?? "";
-                    string[] exeCandidates =
+                    bool hasCliError =
+                        proc.ExitCode != 0 ||
+                        err.IndexOf("[error]", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        err.IndexOf("initialize error", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        err.IndexOf("ENOENT", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        err.IndexOf("Error:", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        err.Contains("服务端口");
+
+                    if (hasCliError)
                     {
-                        Path.Combine(cliDir, "微信开发者工具.exe"),
-                        Path.Combine(cliDir, "wechatdevtools.exe")
-                    };
-                    string launchedExe = exeCandidates.FirstOrDefault(File.Exists);
-                    if (!string.IsNullOrEmpty(launchedExe))
-                    {
-                        Process.Start(new ProcessStartInfo(launchedExe) { UseShellExecute = true });
-                        message =
-                            "微信开发者工具 CLI 暂时无法直连（常见原因：刚安装尚未登录初始化，或未打开【设置 → 安全设置 → 服务端口】）。\n" +
-                            "✓ 已为您直接启动微信开发者工具主程序，并把工程路径自动复制到剪贴板：\n" + fullDir + "\n" +
-                            "请在开发者工具中点「导入」直接 Ctrl+V 粘贴路径打开；顺手在【设置 → 安全设置】开启「服务端口」后，下次点此按钮即可一步直达项目。";
+                        // 微信 cli.bat 报错时有时仍返回 ExitCode=0（例如刚安装未初始化 User Data 报 ENOENT .cli，或未开启服务端口）；
+                        // 检测到错误文本后立即兜底直接拉起同目录下的 微信开发者工具.exe，并把工程路径复制到剪贴板！
+                        EditorGUIUtility.systemCopyBuffer = fullDir;
+                        string cliDir = Path.GetDirectoryName(cli) ?? "";
+                        string[] exeCandidates =
+                        {
+                            Path.Combine(cliDir, "微信开发者工具.exe"),
+                            Path.Combine(cliDir, "wechatdevtools.exe")
+                        };
+                        string launchedExe = exeCandidates.FirstOrDefault(File.Exists);
+                        if (!string.IsNullOrEmpty(launchedExe))
+                        {
+                            Process.Start(new ProcessStartInfo(launchedExe) { UseShellExecute = true });
+                            message =
+                                "微信开发者工具 CLI 暂时无法直连（首次未登录初始化或未开启【设置 → 安全设置 → 服务端口】）。\n" +
+                                "✓ 已为您直接启动微信开发者工具主程序，并把工程路径自动复制到剪贴板：\n" + fullDir + "\n" +
+                                "请在开发者工具点「导入」直接 Ctrl+V 粘贴路径打开；在【设置 → 安全设置】开启「服务端口」后，下次点按钮即可一步直达项目。";
+                        }
+                        else
+                        {
+                            EditorUtility.RevealInFinder(fullDir);
+                            message = "微信开发者工具 CLI 返回失败：" + err + "\n已打开目录并复制路径到剪贴板，请在开发者工具手动导入并开启【设置 → 安全设置 → 服务端口】。";
+                        }
+                        return false;
                     }
-                    else
-                    {
-                        EditorUtility.RevealInFinder(fullDir);
-                        message = "微信开发者工具 CLI 返回失败：" + err + "\n已打开目录并复制路径到剪贴板，请在开发者工具手动导入并开启【设置 → 安全设置 → 服务端口】。";
-                    }
-                    return false;
                 }
             }
             message = "已调用微信开发者工具打开项目：" + fullDir;
