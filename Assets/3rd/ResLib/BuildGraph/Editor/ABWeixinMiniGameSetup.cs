@@ -93,6 +93,9 @@ namespace ResourceBuildGraph
                     try
                     {
                         ctx.Response.Headers["Access-Control-Allow-Origin"] = "*";
+                        ctx.Response.Headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS";
+                        ctx.Response.Headers["Access-Control-Expose-Headers"] = "Content-Length, Content-Range, Accept-Ranges";
+                        ctx.Response.Headers["Accept-Ranges"] = "bytes";
                         ctx.Response.Headers["Cache-Control"] = "no-cache";
                         if (string.Equals(ctx.Request.HttpMethod, "OPTIONS", StringComparison.OrdinalIgnoreCase))
                         {
@@ -119,8 +122,10 @@ namespace ResourceBuildGraph
                         else
                             ctx.Response.ContentType = "application/octet-stream";
 
+                        string rangeHeader = ctx.Request.Headers["Range"];
                         string acceptEncoding = ctx.Request.Headers["Accept-Encoding"] ?? "";
                         bool canGzip =
+                            string.IsNullOrEmpty(rangeHeader) &&
                             acceptEncoding.IndexOf("gzip", StringComparison.OrdinalIgnoreCase) >= 0 &&
                             (full.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ||
                              full.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
@@ -139,6 +144,25 @@ namespace ResourceBuildGraph
                             payload = File.ReadAllBytes(full);
                         }
 
+                        if (string.Equals(ctx.Request.HttpMethod, "HEAD", StringComparison.OrdinalIgnoreCase))
+                        {
+                            ctx.Response.StatusCode = 200;
+                            ctx.Response.ContentLength64 = payload.Length;
+                            ctx.Response.Close();
+                            continue;
+                        }
+
+                        if (!string.IsNullOrEmpty(rangeHeader) && TryParseByteRange(rangeHeader, payload.Length, out int start, out int end))
+                        {
+                            int sliceLen = end - start + 1;
+                            ctx.Response.StatusCode = 206;
+                            ctx.Response.Headers["Content-Range"] = string.Format("bytes {0}-{1}/{2}", start, end, payload.Length);
+                            ctx.Response.ContentLength64 = sliceLen;
+                            ctx.Response.OutputStream.Write(payload, start, sliceLen);
+                            ctx.Response.OutputStream.Close();
+                            continue;
+                        }
+
                         ctx.Response.StatusCode = 200;
                         ctx.Response.ContentLength64 = payload.Length;
                         ctx.Response.OutputStream.Write(payload, 0, payload.Length);
@@ -149,6 +173,34 @@ namespace ResourceBuildGraph
                         try { ctx.Response.StatusCode = 500; ctx.Response.Close(); } catch { }
                     }
                 }
+            }
+
+            static bool TryParseByteRange(string header, int totalLength, out int start, out int end)
+            {
+                start = 0;
+                end = totalLength - 1;
+                if (totalLength <= 0 || string.IsNullOrEmpty(header)) return false;
+                var m = Regex.Match(header, @"bytes\s*=\s*(\d*)-(\d*)", RegexOptions.IgnoreCase);
+                if (!m.Success) return false;
+                string sStr = m.Groups[1].Value;
+                string eStr = m.Groups[2].Value;
+                if (string.IsNullOrEmpty(sStr) && string.IsNullOrEmpty(eStr)) return false;
+                if (string.IsNullOrEmpty(sStr))
+                {
+                    if (!int.TryParse(eStr, out int suffix) || suffix <= 0) return false;
+                    start = Mathf.Max(0, totalLength - suffix);
+                    end = totalLength - 1;
+                }
+                else
+                {
+                    if (!int.TryParse(sStr, out start) || start < 0 || start >= totalLength) return false;
+                    if (!string.IsNullOrEmpty(eStr))
+                    {
+                        if (!int.TryParse(eStr, out end)) return false;
+                        end = Mathf.Min(totalLength - 1, end);
+                    }
+                }
+                return start <= end;
             }
 
             byte[] GetOrBuildGzippedBytes(string fullPath)
