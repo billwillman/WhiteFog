@@ -154,10 +154,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 51d5ac225043c3f4cbf42c1677f4b648, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  cdnRootUrl: http://127.0.0.1:8188
-  appResVersion: 
-  useCdnInEditor: 0
-  useSharedAbDirectoryOnWX: 1
+  CDNRoot: http://127.0.0.1:8188
+  AppResVersion: 
+  UseCDNMapper: 0
+  UseSharedAbDirectoryOnWX: 1
   preloadFirstPackageOnBoot: 1
   loadAssetBundleIndex: 1
   cleanObsoleteCacheOnBoot: 1
