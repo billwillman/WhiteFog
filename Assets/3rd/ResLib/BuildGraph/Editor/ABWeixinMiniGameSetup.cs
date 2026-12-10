@@ -1358,7 +1358,7 @@ namespace ResourceBuildGraph
                 for (int i = 0; i < titles.Length; i++)
                 {
                     int stepNum = i + 1;
-                    bool isDone = wizardStep > stepNum;
+                    bool isDone = wizardStep > stepNum || (stepNum == titles.Length && wizardStep == stepNum);
                     bool isCurrent = wizardStep == stepNum;
 
                     Color oldBg = GUI.backgroundColor;
