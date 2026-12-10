@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<link rel="icon" href="ui-art/nav-sect.png">
+<link rel="icon" type="image/png" sizes="144x144" href="ui-art/app-icon-144.png">
+<link rel="apple-touch-icon" sizes="144x144" href="ui-art/app-icon-144.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>重生之我在青云宗修仙 · 第三声渡钟</title>
