@@ -40,6 +40,15 @@ namespace ResourceBuildGraph
     {
         const string PrefNodePath = "ABGraph.Weixin.ModernNodePath";
         const string PrefPemKeyPath = "ABGraph.Weixin.WasmSplitPemPath";
+        const string UploadKeyWarning = "所选文件名符合代码上传密钥 private.<AppID>.key 的格式。请核对是否选用了微信后台「Wasm 分包 CI 鉴权」公钥对应的私钥。";
+
+        // Node 会把出错位置所在的整行 JS 打到 stderr，压缩后的脚本可能有数 MB，并包含所有错误码。
+        static string FilterLogLine(string line)
+        {
+            if (line.Length > 8192 || line.Contains("__webpack_modules__"))
+                return $"[已省略脚本或超长日志，共 {line.Length} 字符]";
+            return line.TrimEnd();
+        }
 
         public sealed class AsyncCliRunner
         {
@@ -95,7 +104,7 @@ namespace ResourceBuildGraph
                 if (string.IsNullOrWhiteSpace(line)) return;
                 lock (logLock)
                 {
-                    logLines.Add(line.TrimEnd());
+                    logLines.Add(FilterLogLine(line));
                     if (logLines.Count > 200)
                         logLines.RemoveAt(0);
                 }
@@ -169,7 +178,7 @@ namespace ResourceBuildGraph
                 if (cancelled) return;
                 if (exitCode != 0)
                 {
-                    Finish(false, string.Format("步骤【{0}】返回非零退出码 ({1})，请检查下方日志输出（确认 AppID 为正式开通的小游戏且 .pem 私钥匹配）。", currentLabel, exitCode));
+                    Finish(false, string.Format("步骤【{0}】退出码为 {1}，请查看下方日志。", currentLabel, exitCode));
                     return;
                 }
 
@@ -684,6 +693,8 @@ namespace ResourceBuildGraph
                 throw new InvalidOperationException("导出的小游戏目录中缺少符号表 webgl.wasm.symbols.unityweb（请确认已通过第 2 步完整导出微信小游戏工程）。");
             if (string.IsNullOrWhiteSpace(pemKeyPath) || !File.Exists(pemKeyPath))
                 throw new InvalidOperationException("请先选择或一键生成 Wasm 分包 CI 专用的 RSA 私钥文件 (.pem)。");
+            if (Regex.IsMatch(Path.GetFileName(pemKeyPath), @"^private\.wx[0-9a-f]{16}\.key$", RegexOptions.IgnoreCase))
+                UnityEngine.Debug.LogWarning(UploadKeyWarning);
             string nodeExe = DetectModernNodeExecutable(out _);
             if (string.IsNullOrEmpty(nodeExe))
                 throw new InvalidOperationException("未检测到 Node.js (>= v14) 运行环境，请在界面指定 node.exe 路径。");
@@ -756,9 +767,16 @@ namespace ResourceBuildGraph
             if (string.IsNullOrEmpty(logPath)) return "";
             try
             {
-                var lines = File.ReadAllLines(logPath, Encoding.UTF8);
-                int skip = Mathf.Max(0, lines.Length - maxLines);
-                return string.Join("\n", lines.Skip(skip));
+                if (maxLines <= 0) return "";
+                var tail = new Queue<string>();
+                foreach (var line in File.ReadLines(logPath, Encoding.UTF8))
+                {
+                    string text = FilterLogLine(line);
+                    if (text.Contains("[init]projectPath=")) tail.Clear();
+                    if (tail.Count >= maxLines) tail.Dequeue();
+                    tail.Enqueue(text);
+                }
+                return string.Join("\n", tail);
             }
             catch { return ""; }
         }
@@ -766,26 +784,17 @@ namespace ResourceBuildGraph
         public static string DiagnoseFailureHint(string combinedLog)
         {
             if (string.IsNullOrEmpty(combinedLog)) return "";
-            if (combinedLog.Contains("-10000404") || combinedLog.Contains("10000404"))
-            {
-                return
-                    "【原因诊断：微信返回错误码 -10000404（MP 后台未配置 Wasm 分包公钥）】\n" +
-                    "• 注意：微信 Wasm 代码分包用的【不是】小程序代码上传密钥 (private.*.key)，而是独立的 RSA 公私钥对！\n" +
-                    "• 解决方法：点上方【一键生成 RSA 公私钥】→ 公钥会自动复制并弹窗展示 → 打开微信公众平台【开发支持 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】粘贴保存公钥 → 回来重新点击本步骤即可。";
-            }
-            if (combinedLog.Contains("-10000401") || combinedLog.Contains("10000401"))
-            {
-                return
-                    "【原因诊断：微信返回错误码 -10000401（本地私钥与后台公钥不匹配 / 验签失败）】\n" +
-                    "• 请核对本地选中的 .pem 私钥与微信公众平台【开发支持 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权配置】里保存的公钥是否为同一对，或重新点上方【一键生成 RSA 公私钥】重新配置一对。";
-            }
-            if (combinedLog.IndexOf("whitelist", StringComparison.OrdinalIgnoreCase) >= 0 || combinedLog.Contains("白名单"))
-            {
-                return
-                    "【原因诊断：IP 白名单拦截】\n" +
-                    "• 请将本机公网 IP 加入微信公众平台【密钥管理】的 IP 白名单，或暂时关闭 IP 白名单限制后重试。";
-            }
-            return "";
+            string log = string.Join("\n", combinedLog.Split('\n').Select(FilterLogLine));
+            var hints = new List<string>();
+            if (Regex.IsMatch(log, @"(?<!\d)-?10000404(?!\d)"))
+                hints.Add("【分包公钥未配置】请在对应 AppID 的微信公众平台「开发支持 → 研发工具箱 → 密钥管理 → Wasm 分包 CI 鉴权」配置公钥。");
+            if (Regex.IsMatch(log, @"(?<!\d)-?10000401(?!\d)|verify signature error", RegexOptions.IgnoreCase))
+                hints.Add("【WASM 分包验签失败】请核对 AppID 和分包 CI 公私钥是否配对。不要使用代码上传密钥 private.<AppID>.key。");
+            if (Regex.IsMatch(log, @"SyntaxError:[^\r\n]*JSON|SyntaxError:[^\r\n]*\r?\n\s*at JSON\.parse", RegexOptions.IgnoreCase))
+                hints.Add("【JSON 解析失败】请检查小游戏目录和 .plugincache 中的 JSON 文件，确认没有同时运行多个分包任务。");
+            if (log.IndexOf("whitelist", StringComparison.OrdinalIgnoreCase) >= 0 || log.Contains("白名单"))
+                hints.Add("【IP 白名单】请核对微信公众平台的 IP 白名单是否包含当前公网出口 IP。");
+            return string.Join("\n", hints);
         }
     }
 }

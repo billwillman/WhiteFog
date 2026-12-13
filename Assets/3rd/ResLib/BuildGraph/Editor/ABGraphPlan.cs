@@ -37,10 +37,30 @@ namespace ResourceBuildGraph
         }
     }
 
+    public sealed class PlannedDirectAudio
+    {
+        public string assetPath;
+        public string logicalAddress;
+        public string manifestKey => "raw:" + logicalAddress;
+        public string extension;
+        public long sourceBytes;
+        public ABDeliveryTier effectiveTier = ABDeliveryTier.OnDemand;
+        public string explicitGroup = "base";
+
+        public string FormatTierColumn()
+        {
+            if (effectiveTier == ABDeliveryTier.FirstPackage) return "1:base";
+            if (effectiveTier == ABDeliveryTier.OnDemand) return "3:ondemand";
+            string group = ABBuildGraph.NormalizeDownloadGroup(explicitGroup);
+            return "2:" + (string.IsNullOrEmpty(group) ? "base" : group);
+        }
+    }
+
     public sealed class BuildPlan
     {
         public ABDeliveryMode deliveryMode;
         public readonly List<PlannedBundle> bundles = new List<PlannedBundle>();
+        public readonly List<PlannedDirectAudio> directAudios = new List<PlannedDirectAudio>();
         public readonly List<string> errors = new List<string>();
         public readonly List<string> warnings = new List<string>();
         public readonly Dictionary<string, int> nodeCounts = new Dictionary<string, int>();
@@ -134,7 +154,10 @@ namespace ResourceBuildGraph
 
         public static void ComputeEffectiveTiers(BuildPlan plan, bool recordPromotionWarnings = true)
         {
-            if (plan == null || plan.bundles.Count == 0) return;
+            if (plan == null) return;
+            if (plan.deliveryMode == ABDeliveryMode.FullLocal)
+                foreach (var item in plan.directAudios) item.effectiveTier = ABDeliveryTier.FirstPackage;
+            if (plan.bundles.Count == 0) return;
             plan.warnings.RemoveAll(w => w.StartsWith("共享依赖自动提权：", StringComparison.Ordinal));
             var byName = plan.bundles.ToDictionary(b => b.name, StringComparer.Ordinal);
             foreach (var b in plan.bundles)

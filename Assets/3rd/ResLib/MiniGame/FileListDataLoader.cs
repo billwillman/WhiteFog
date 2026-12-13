@@ -5,8 +5,19 @@ using UnityEngine;
 
 public class FileListDataLoader: IWebAssetBundleMapper
 {
+    public const string RawEntryPrefix = "raw:";
+    private static readonly char[] InvalidContentNameChars = { '/', '\\', ':', '?', '#', '%', '\0' };
+
+    internal static bool IsRawContentFileName(string name)
+    {
+        // A manifest or persisted cache index supplies a single filename under raw_audio.
+        return !string.IsNullOrEmpty(name) && name != "." && name != ".." && name.IndexOfAny(InvalidContentNameChars) < 0;
+    }
+
     public struct FileEntry
     {
+        public const string RawEntryPrefix = FileListDataLoader.RawEntryPrefix;
+        public bool IsRawFile => runtimeName != null && runtimeName.StartsWith(RawEntryPrefix, StringComparison.OrdinalIgnoreCase);
         public string runtimeName;
         public string contentMd5;
         public long fileSize;
@@ -18,6 +29,45 @@ public class FileListDataLoader: IWebAssetBundleMapper
     public FileListDataLoader(string fileListStr) {
         string[] lines = string.IsNullOrEmpty(fileListStr) ? new string[0] : fileListStr.Split('\n');
         LoadLines(lines);
+    }
+
+    public static string NormalizeRawLogicalKey(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return string.Empty;
+
+        string path = fileName.Trim().Replace('\\', '/');
+        while (path.Contains("//"))
+            path = path.Replace("//", "/");
+        path = TrimRawPathStart(path);
+        if (path.StartsWith(RawEntryPrefix, StringComparison.OrdinalIgnoreCase))
+            path = TrimRawPathStart(path.Substring(RawEntryPrefix.Length));
+        if (path.StartsWith("assets/", StringComparison.OrdinalIgnoreCase))
+            path = TrimRawPathStart(path.Substring("assets/".Length));
+        return path.Length == 0 ? string.Empty : RawEntryPrefix + path.ToLowerInvariant();
+    }
+
+    private static string TrimRawPathStart(string path)
+    {
+        path = path.Trim().TrimStart('/');
+        while (path.StartsWith("./", StringComparison.Ordinal))
+            path = path.Substring(2).TrimStart('/');
+        return path;
+    }
+
+    public bool TryGetRawEntry(string logicalFileName, out FileEntry entry)
+    {
+        string key = NormalizeRawLogicalKey(logicalFileName);
+        if (key.Length != 0)
+        {
+            if (m_EntryMap.TryGetValue(key, out entry))
+                return true;
+            if (!key.StartsWith("raw:resources/", StringComparison.Ordinal) &&
+                m_EntryMap.TryGetValue("raw:resources/" + key.Substring(RawEntryPrefix.Length), out entry))
+                return true;
+        }
+        entry = default(FileEntry);
+        return false;
     }
 
     protected void LoadLines(string[] lines) {
@@ -38,6 +88,11 @@ public class FileListDataLoader: IWebAssetBundleMapper
             if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(value))
                 continue;
 
+            if (key.StartsWith(RawEntryPrefix, StringComparison.OrdinalIgnoreCase)) {
+                key = NormalizeRawLogicalKey(key);
+                if (key.Length == 0 || !IsRawContentFileName(value))
+                    continue;
+            }
             FileEntry entry = new FileEntry();
             entry.runtimeName = key;
             entry.contentMd5 = value;

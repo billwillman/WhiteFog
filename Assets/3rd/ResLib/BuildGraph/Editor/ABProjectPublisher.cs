@@ -103,11 +103,24 @@ namespace ResourceBuildGraph
             }
         }
 
+        static HashSet<string> CollectActiveDirectAudioPaths(ABBuildGraph graph, string project)
+        {
+            if (graph == null || graph.audioDirectCopyRules == null || !graph.audioDirectCopyRules.Any(graph.AppliesToCurrentTarget))
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var map = new Dictionary<string, PlannedDirectAudio>(StringComparer.OrdinalIgnoreCase);
+            ABDirectAudioScanner.Collect(project, graph.target, graph.deliveryMode, graph.audioDirectCopyRules, map,
+                null, null, System.Threading.CancellationToken.None);
+            return new HashSet<string>(map.Keys, StringComparer.OrdinalIgnoreCase);
+        }
+
         internal static IEnumerable<string> OrdinaryInputFiles(ABBuildGraph graph, string project, string path)
+            => OrdinaryInputFiles(graph, project, path, CollectActiveDirectAudioPaths(graph, project));
+
+        static IEnumerable<string> OrdinaryInputFiles(ABBuildGraph graph, string project, string path, HashSet<string> directAudios)
         {
             string error = ABPublishPaths.OrdinaryInputError(path);
             if (error.Length > 0) throw new InvalidOperationException(error);
-            if (IsExcluded(graph, path)) yield break;
+            if (directAudios.Contains(Slash(path)) || IsExcluded(graph, path)) yield break;
             string full = Path.Combine(project, path);
             var files = Directory.Exists(full) ? Walk(full, f =>
             {
@@ -117,6 +130,7 @@ namespace ResourceBuildGraph
             foreach (string file in files)
             {
                 string rel = Slash(file).Substring(Slash(project).Length + 1);
+                if (directAudios.Contains(rel)) continue;
                 if (rel.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) || ABPublishPaths.IsStreaming(rel) || IsExcluded(graph, rel)) continue;
                 if (rel.Split('/').Any(p => p.StartsWith(".", StringComparison.Ordinal))) continue;
                 yield return file;
@@ -151,6 +165,10 @@ namespace ResourceBuildGraph
                 plan.notes.Add("StreamingAssets 独立管理：普通输入递归经过其上级目录时跳过该目录；原始数据仅按启用规则复制，平台 AB 由构建生成。普通输入直接选择它会报错，不会静默漏文件。");
                 int legacyStreaming = ABPublishPaths.LegacyStreamingExclusions(graph);
                 if (legacyStreaming > 0) plan.notes.Add("旧配置有 " + legacyStreaming + " 条 StreamingAssets 普通排除项，已不再控制此目录；可在原始文件独立管理区清理，不改变原始复制规则。");
+                var directAudios = CollectActiveDirectAudioPaths(graph, Project);
+                if (directAudios.Count > 0)
+                    plan.notes.Add("音频目录直拷：当前目标平台（" + graph.target + "）启用直拷音频 " + directAudios.Count + " 个，已自动从 Proj 资源复制与 AB 打包中剥离，不打入 webgl.data，改由 <contentMD5><ext> 写入 CDN 清单。");
+                int skippedDirectAudioExceptions = 0;
                 foreach (string allowed in graph.allowedCopyFiles ?? new List<string>())
                 {
                     string path = Slash(allowed ?? "");
@@ -159,15 +177,18 @@ namespace ResourceBuildGraph
                     if (!path.StartsWith("Assets/", StringComparison.Ordinal) || path.Split('/').Any(p => p == ".." || p == ".") ||
                         path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase) || !File.Exists(Path.Combine(Project, path)) || AssetDatabase.IsValidFolder(path))
                     { plan.errors.Add("单文件复制例外必须是存在的 Assets 文件，不能是目录 / meta：" + path); continue; }
+                    if (directAudios.Contains(path)) { skippedDirectAudioExceptions++; continue; }
                     selected.Add(path);
                 }
+                if (skippedDirectAudioExceptions > 0)
+                    plan.notes.Add("单文件复制例外中有 " + skippedDirectAudioExceptions + " 项已按音频直拷规则剥离。");
                 foreach (var guid in graph.playerCopyGuids)
                 {
                     string path = AssetDatabase.GUIDToAssetPath(guid);
                     if (path != "Assets" && !path.StartsWith("Assets/", StringComparison.Ordinal)) { plan.errors.Add("复制输入丢失或不在 Assets：" + guid); continue; }
                     string inputError = ABPublishPaths.OrdinaryInputError(path);
                     if (inputError.Length > 0) { plan.errors.Add(inputError); continue; }
-                    foreach (var file in OrdinaryInputFiles(graph, Project, path))
+                    foreach (var file in OrdinaryInputFiles(graph, Project, path, directAudios))
                     {
                         string asset = Slash(file).Substring(Slash(Project).Length + 1);
                         selected.Add(asset);
@@ -205,6 +226,11 @@ namespace ResourceBuildGraph
                 foreach (var asset in closure.OrderBy(p => p, StringComparer.Ordinal))
                 {
                     if ((count++ & 127) == 0) ABGraphBuilder.ReportProgress("发布工程依赖：" + asset);
+                    if (directAudios.Contains(asset))
+                    {
+                        plan.errors.Add("直拷音频资产被 AB 内资产或 Player 场景/资源直接序列化硬引用（请改为按路径通过 BaseResLoaderAsyncMono 加载，或将该目录移出音频直拷规则）：" + asset + "\n" + plan.dependencies.Explain(asset));
+                        continue;
+                    }
                     if (!asset.StartsWith("Assets/", StringComparison.Ordinal) || AssetDatabase.IsValidFolder(asset)) continue;
                     if (ABPublishPaths.IsStreaming(asset)) { plan.errors.Add(ABPublishPaths.DependencyError(asset) + "\n" + plan.dependencies.Explain(asset)); continue; }
                     if (ABPlayerCodePolicy.IsCode(asset)) continue; // Collect complete Player assemblies below.
@@ -284,9 +310,14 @@ namespace ResourceBuildGraph
                     }
                 }
                 var raw = ABRawFileCopy.Capture(Project, graph.rawCopyRules);
+                string projectRoot = Project;
+                var directAudioFullPaths = new HashSet<string>(directAudios.Select(p => Path.GetFullPath(Path.Combine(projectRoot, p))), StringComparer.OrdinalIgnoreCase);
                 var abFiles = new HashSet<string>(plan.dependencies.BundlePaths.Select(p => Path.GetFullPath(Path.Combine(Project, p))), StringComparer.OrdinalIgnoreCase);
                 foreach (var entry in raw.entries)
+                {
+                    if (directAudioFullPaths.Contains(Path.GetFullPath(entry.source))) throw new InvalidOperationException("原始文件同时命中音频直拷规则，请勿重复配置：" + entry.source);
                     if (abFiles.Contains(entry.source)) throw new InvalidOperationException("原始文件同时被 AB 引用，请从 AB 输入中排除：" + entry.source);
+                }
                 raw.AppendTo(plan, destinations, true);
                 ABFileWork.Run(plan.files, graph.fileIoConcurrency, "计算发布输入 SHA-256", ABCopySnapshot.Fingerprint);
                 raw.ValidateInventory();
@@ -344,17 +375,28 @@ namespace ResourceBuildGraph
                     throw new InvalidOperationException("发布输入仍引用被排除的包：" + asset);
             // Local packages must not point back to the authoring project's cache.
             // For a local tarball, resolvedPath is the directory UPM already unpacked.
+            string packagesRoot = Slash(Path.Combine(Project, "Packages"));
+            var packageFolders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var package in packages.Values.Where(p => required.Contains(p.name)))
             {
                 if (package.source != PackageSource.Local && package.source != PackageSource.LocalTarball &&
                     package.source != PackageSource.Embedded) continue;
+                // SDKs may load templates by physical path even when the UPM package ID differs.
+                // Use UPM's resolved path directly. DirectoryInfo may redirect Packages/<id> to another package.
+                string sourceDir = Slash(package.resolvedPath);
+                string folder = package.source != PackageSource.LocalTarball &&
+                    string.Equals(Slash(Path.GetDirectoryName(sourceDir)), packagesRoot, StringComparison.OrdinalIgnoreCase)
+                    ? Path.GetFileName(sourceDir) : package.name;
+                if (packageFolders.TryGetValue(folder, out string other))
+                    throw new InvalidOperationException($"发布目录 Packages/{folder} 冲突，包 {other} 和 {package.name} 不能写入同一目录。");
+                packageFolders.Add(folder, package.name);
                 foreach (string file in Walk(package.resolvedPath))
                 {
-                    string rel = Slash(file).Substring(Slash(package.resolvedPath).Length + 1);
+                    string rel = Slash(file).Substring(sourceDir.Length + 1);
                     if (rel.StartsWith("Tests/", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("Samples~/", StringComparison.OrdinalIgnoreCase) || rel.StartsWith("Documentation~/", StringComparison.OrdinalIgnoreCase)) continue;
-                    Add(plan, destinations, file, "Packages/" + package.name + "/" + rel, "required local package " + package.name);
+                    Add(plan, destinations, file, "Packages/" + folder + "/" + rel, "required local package " + package.name);
                 }
-                manifest.dependencies[package.name] = "file:" + package.name;
+                manifest.dependencies[package.name] = "file:" + folder;
             }
             foreach (string value in manifest.dependencies.Values.Where(v => v.StartsWith("file:", StringComparison.Ordinal)))
             {

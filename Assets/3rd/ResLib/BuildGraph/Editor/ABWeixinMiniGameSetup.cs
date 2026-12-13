@@ -1845,6 +1845,17 @@ namespace ResourceBuildGraph
             }
         }
 
+        static void SavePlayerSettingsBeforePreview()
+        {
+            // 团结 1.9.3 的 SaveAssetIfDirty 无法写回 PlayerSettings。避免构建 AB 时才写盘，造成预检快照失效。
+            var settings = Resources.FindObjectsOfTypeAll<PlayerSettings>();
+            if (!settings.Any(s => EditorUtility.IsDirty(s))) return;
+
+            AssetDatabase.SaveAssets();
+            if (settings.Any(s => EditorUtility.IsDirty(s)))
+                throw new InvalidOperationException("PlayerSettings 未能保存，已停止预检。请检查项目设置文件是否可写。");
+        }
+
         bool ExecuteAutoBuildStage(int stage)
         {
             switch (stage)
@@ -1899,6 +1910,7 @@ namespace ResourceBuildGraph
                 }
                 case 2:
                 {
+                    SavePlayerSettingsBeforePreview();
                     string graphAssetPath = AssetDatabase.GetAssetPath(targetGraph);
                     var copyPlan = ABProjectPublisher.Preview(targetGraph);
                     if (!copyPlan.Valid)

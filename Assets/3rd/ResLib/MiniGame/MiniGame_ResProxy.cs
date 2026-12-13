@@ -7,6 +7,7 @@ using System.Collections;
 using System.Collections.Generic;
 using AutoUpdate;
 using UnityEngine;
+using UnityEngine.Networking;
 using AssetLoader = NsLib.ResMgr.AssetLoader;
 #if UNITY_WEIXINMINIGAME
 using WeChatWASM;
@@ -62,7 +63,8 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
 
     internal void CancelBridge()
     {
-        m_BridgeStack.Clear();
+        while (m_BridgeStack.Count > 0)
+            (m_BridgeStack.Pop() as IDisposable)?.Dispose();
     }
 
     internal void StepBridgeFromAutoUpdate()
@@ -129,7 +131,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
     }
 
     protected void Dispose() {
-        m_BridgeStack.Clear();
+        CancelBridge();
         ResVersion = string.Empty;
         CurrentMapper = null;
         if (Application.isPlaying)
@@ -169,9 +171,152 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
 #endif
     }
 
+    public void ApplyMapper(FileListDataLoader mapper, bool enableCdnMapper = false)
+    {
+        CurrentMapper = mapper;
+        if (enableCdnMapper)
+        {
+            UseCDNMapper = true;
+            ApplyCurrentMapperToTasks(mapper);
+        }
+    }
+
+    public bool TryResolveDirectAudio(string logicalFileName, out string remoteOrStreamingUrl,
+        out string localCachedPath, out string contentMd5WithExt)
+    {
+        remoteOrStreamingUrl = localCachedPath = contentMd5WithExt = string.Empty;
+        if (CurrentMapper == null || !CurrentMapper.TryGetRawEntry(logicalFileName, out var entry) ||
+            string.IsNullOrEmpty(entry.contentMd5))
+            return false;
+
+        contentMd5WithExt = entry.contentMd5;
+        remoteOrStreamingUrl = GetRawAudioUrl(contentMd5WithExt);
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+        string path = RawAudioDirectory + "/" + contentMd5WithExt;
+        if (WxPathExists(path))
+            localCachedPath = path;
+#endif
+        return true;
+    }
+
+    private string GetRawAudioUrl(string contentName)
+    {
+        return UseCDNMapper && !string.IsNullOrEmpty(CDNRoot)
+            ? BuildBundleUrl(contentName) : BuildLocalStreamingAudioUrl(contentName);
+    }
+
+    private static string BuildLocalStreamingAudioUrl(string contentName)
+    {
+        string root = Application.streamingAssetsPath.Replace('\\', '/').TrimEnd('/');
+        string abPath = root + "/ab/" + contentName;
+        if (root.Contains("://"))
+            return abPath;
+        string platformPath = WWWFileLoadTask.GetStreamingAssetsPath(true).Replace('\\', '/').TrimEnd('/') + "/" + contentName;
+        if (System.IO.File.Exists(platformPath))
+            return platformPath;
+        if (System.IO.File.Exists(abPath))
+            return abPath;
+        string flatPath = root + "/" + contentName;
+        return System.IO.File.Exists(flatPath) ? flatPath : abPath;
+    }
+
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+    private static string RawAudioDirectory => WX.env.USER_DATA_PATH.TrimEnd('/') + "/raw_audio";
+
+    private static bool WxPathExists(string path)
+    {
+        return string.Equals(WX.GetFileSystemManager().AccessSync(path), "access:ok", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsWxEntryCached(FileListDataLoader.FileEntry entry)
+    {
+        return entry.IsRawFile ? WxPathExists(RawAudioDirectory + "/" + entry.contentMd5)
+            : !string.IsNullOrEmpty(WX.GetCachePath(BuildBundleUrl(entry.contentMd5)));
+    }
+
+    private static void ClearWxRawAudioDirectory()
+    {
+        string dir = RawAudioDirectory;
+        if (WxPathExists(dir))
+            WX.GetFileSystemManager().RmdirSync(dir, true);
+    }
+
+    private void RemoveObsoleteWxFile(string oldMd5)
+    {
+        string cachePath = WX.GetCachePath(BuildBundleUrl(oldMd5));
+        if (!string.IsNullOrEmpty(cachePath))
+            WX.RemoveFile(cachePath);
+        if (!FileListDataLoader.IsRawContentFileName(oldMd5))
+            return;
+        string rawPath = RawAudioDirectory + "/" + oldMd5;
+        if (WxPathExists(rawPath))
+            WX.GetFileSystemManager().UnlinkSync(rawPath);
+    }
+#endif
+
+    private IEnumerator PreloadEntry(FileListDataLoader.FileEntry entry, Action<bool> complete)
+    {
+        if (entry.IsRawFile)
+        {
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+            string rawDir = RawAudioDirectory;
+            string rawPath = rawDir + "/" + entry.contentMd5;
+            if (WxPathExists(rawPath))
+            {
+                complete(true);
+                yield break;
+            }
+#endif
+            string uri = GetRawAudioUrl(entry.contentMd5);
+            if (!uri.Contains("://"))
+                uri = new Uri(System.IO.Path.GetFullPath(uri)).AbsoluteUri;
+            using (var request = UnityWebRequest.Get(uri))
+            {
+                yield return request.SendWebRequest();
+                bool ok = request.result == UnityWebRequest.Result.Success;
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+                byte[] data = ok ? request.downloadHandler.data : null;
+                ok = data != null && data.Length > 0;
+                if (ok)
+                {
+                    var fs = WX.GetFileSystemManager();
+                    if (!WxPathExists(rawDir))
+                        fs.MkdirSync(rawDir, true);
+                    string result = fs.WriteFileSync(rawPath, data, "binary");
+                    ok = string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(result, "writeFile:ok", StringComparison.OrdinalIgnoreCase);
+                }
+#endif
+                complete(ok);
+            }
+            yield break;
+        }
+
+        string url = BuildBundleUrl(entry.contentMd5);
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+        using (var request = WXAssetBundle.GetAssetBundle(url))
+        {
+            yield return request.SendWebRequest();
+            bool ok = request.result == UnityWebRequest.Result.Success;
+            if (ok && request.downloadHandler is DownloadHandlerWXAssetBundle dl && dl.assetBundle != null)
+                dl.assetBundle.WXUnload(true);
+            complete(ok);
+        }
+#else
+        var webReq = new WebGame_HttpRequest(url, true);
+        webReq.OnResult = (_, ok) => complete(ok);
+        yield return webReq.Get();
+#endif
+    }
+
     public bool RequestStart(Action<bool> onFinish, Action onAbort)
     {
         Dispose();
+        return RequestManifest(onFinish, onAbort);
+    }
+
+    private bool RequestManifest(Action<bool> onFinish, Action onAbort)
+    {
         if (!UseCDNMapper || string.IsNullOrEmpty(CDNRoot))
         {
             AssetLoader.UseCDNMapper = UseCDNMapper;
@@ -299,7 +444,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         Action<float, double, double> onDownloadProgress,
         Action<AutoUpdateErrorType, int> onError)
     {
-        m_BridgeStack.Clear();
+        CancelBridge();
         if (syncedActivatedGroups != null)
         {
             foreach (string g in syncedActivatedGroups)
@@ -385,6 +530,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                 bool cleanAllDone = false;
                 WX.CleanAllFileCache(_ => cleanAllDone = true);
                 while (!cleanAllDone) yield return null;
+                ClearWxRawAudioDirectory();
 #endif
                 known.Clear();
                 SaveKnownCachedMd5s(known);
@@ -408,8 +554,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                         var e = scopeEntries[i];
                         bool cachedOk = known.Contains(e.contentMd5);
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-                        string wxCache = WX.GetCachePath(BuildBundleUrl(e.contentMd5));
-                        cachedOk = !string.IsNullOrEmpty(wxCache);
+                        cachedOk = IsWxEntryCached(e);
 #endif
                         if (!cachedOk)
                         {
@@ -443,10 +588,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                 string oldMd5 = obsolete[i];
                 known.Remove(oldMd5);
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-                string oldUrl = BuildBundleUrl(oldMd5);
-                string cachePath = WX.GetCachePath(oldUrl);
-                if (!string.IsNullOrEmpty(cachePath))
-                    WX.RemoveFile(cachePath);
+                RemoveObsoleteWxFile(oldMd5);
 #endif
                 CleanProcess = (float)(i + 1) / obsolete.Count;
                 if (onCleanProgress != null) onCleanProgress(CleanProcess, i + 1, obsolete.Count);
@@ -475,8 +617,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                 continue;
             bool hitCache = !fullReset && known.Contains(entry.contentMd5);
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-            string wxPath = WX.GetCachePath(BuildBundleUrl(entry.contentMd5));
-            hitCache = !string.IsNullOrEmpty(wxPath);
+            hitCache = IsWxEntryCached(entry);
             if (hitCache) known.Add(entry.contentMd5);
 #endif
             if (!hitCache)
@@ -495,24 +636,8 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
             for (int i = 0; i < missingEntries.Count; ++i)
             {
                 var entry = missingEntries[i];
-                string url = BuildBundleUrl(entry.contentMd5);
                 bool itemOk = false;
-#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-                var wxReq = WXAssetBundle.GetAssetBundle(url);
-                yield return wxReq.SendWebRequest();
-                if (wxReq.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
-                {
-                    var dl = wxReq.downloadHandler as DownloadHandlerWXAssetBundle;
-                    if (dl != null && dl.assetBundle != null)
-                        dl.assetBundle.WXUnload(true);
-                    itemOk = true;
-                }
-                wxReq.Dispose();
-#else
-                WebGame_HttpRequest webReq = new WebGame_HttpRequest(url, true);
-                webReq.OnResult = (_, res) => itemOk = res;
-                yield return webReq.Get();
-#endif
+                yield return PreloadEntry(entry, ok => itemOk = ok);
                 if (!itemOk)
                 {
                     SaveKnownCachedMd5s(known);
@@ -530,6 +655,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         }
         else
         {
+            SaveKnownCachedMd5s(known);
             StageDownloadProcess = 1f;
             if (onDownloadProgress != null) onDownloadProgress(1f, 0.0, 0.0);
         }
@@ -591,38 +717,14 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                 continue;
             }
 
-            string url = BuildBundleUrl(entry.contentMd5);
-#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-            string cachePath = WX.GetCachePath(url);
-            if (!string.IsNullOrEmpty(cachePath))
-            {
-                known.Add(entry.contentMd5);
-                StageDownloadProcess = (float)(i + 1) / total;
-                if (onProgress != null) onProgress(StageDownloadProcess);
-                continue;
-            }
-            var req = WXAssetBundle.GetAssetBundle(url);
-            yield return req.SendWebRequest();
-            if (req.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
-            {
-                var dl = req.downloadHandler as DownloadHandlerWXAssetBundle;
-                if (dl != null && dl.assetBundle != null)
-                    dl.assetBundle.WXUnload(true);
-                known.Add(entry.contentMd5);
-            }
-            else
-            {
-                allOk = false;
-            }
-            req.Dispose();
-#else
-            WebGame_HttpRequest req = new WebGame_HttpRequest(url, true);
             bool ok = false;
-            req.OnResult = (_, res) => ok = res;
-            yield return req.Get();
+#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+            ok = IsWxEntryCached(entry);
+#endif
+            if (!ok)
+                yield return PreloadEntry(entry, success => ok = success);
             if (ok) known.Add(entry.contentMd5);
             else allOk = false;
-#endif
             StageDownloadProcess = (float)(i + 1) / total;
             if (onProgress != null) onProgress(StageDownloadProcess);
         }
@@ -672,10 +774,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
             string oldMd5 = obsolete[i];
             known.Remove(oldMd5);
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-            string oldUrl = BuildBundleUrl(oldMd5);
-            string cachePath = WX.GetCachePath(oldUrl);
-            if (!string.IsNullOrEmpty(cachePath))
-                WX.RemoveFile(cachePath);
+            RemoveObsoleteWxFile(oldMd5);
 #endif
             CleanProcess = (float)(i + 1) / obsolete.Count;
             if (onCleanProgress != null) onCleanProgress(CleanProcess);
@@ -706,6 +805,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
             bool cleanDone = false;
             WX.CleanAllFileCache(_ => cleanDone = true);
             while (!cleanDone) yield return null;
+            ClearWxRawAudioDirectory();
 #endif
             SaveKnownCachedMd5s(new HashSet<string>());
             VerifyProcess = 1f;
@@ -723,7 +823,8 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
 
         bool manifestOk = false;
         bool manifestDone = false;
-        RequestStart(ok => { manifestOk = ok; manifestDone = true; }, () => { manifestOk = false; manifestDone = true; });
+        // RequestStart stops every coroutine on this host, including this repair.
+        RequestManifest(ok => { manifestOk = ok; manifestDone = true; }, () => { manifestOk = false; manifestDone = true; });
         while (!manifestDone) yield return null;
         if (!manifestOk || CurrentMapper == null)
         {

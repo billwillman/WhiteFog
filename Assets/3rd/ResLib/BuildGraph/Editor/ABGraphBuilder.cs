@@ -12,6 +12,15 @@ namespace ResourceBuildGraph
 {
     public static class ABGraphBuilder
     {
+        sealed class DirectAudioBuildItem
+        {
+            public PlannedDirectAudio planItem;
+            public string fullSourcePath;
+            public string contentMd5;
+            public string cdnBlobName;
+            public long bytes;
+        }
+
         sealed class BinaryEntry : IDependBinary
         {
             public PlannedBundle bundle;
@@ -253,14 +262,58 @@ namespace ResourceBuildGraph
         public static string ContentMd5(string path)
         { using (var md5 = MD5.Create()) using (var stream = File.OpenRead(path)) return BitConverter.ToString(md5.ComputeHash(stream)).Replace("-", "").ToLowerInvariant(); }
 
+        static DirectAudioBuildItem[] HashDirectAudios(ABBuildGraph graph, BuildPlan plan)
+        {
+            var items = new DirectAudioBuildItem[plan.directAudios.Count];
+            if (items.Length == 0) return items;
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            ABFileWork.Run(Enumerable.Range(0, items.Length).ToArray(), graph.fileIoConcurrency, "校验直拷音频文件", (i, token) =>
+            {
+                var item = plan.directAudios[i];
+                string fullSrc = Path.GetFullPath(Path.Combine(projectRoot, item.assetPath));
+                ABOutputLayout.EnsureNoLinks(fullSrc);
+                var info = new FileInfo(fullSrc);
+                if (!info.Exists) throw new FileNotFoundException("直拷音频源文件不存在：" + item.assetPath, fullSrc);
+                string md5 = ContentMd5(fullSrc);
+                items[i] = new DirectAudioBuildItem
+                {
+                    planItem = item, fullSourcePath = fullSrc, contentMd5 = md5,
+                    cdnBlobName = md5 + item.extension, bytes = info.Length
+                };
+            });
+            foreach (var item in items) item.planItem.sourceBytes = item.bytes;
+            return items;
+        }
+
+        static void CopyDirectAudioBlob(string directory, DirectAudioBuildItem audio)
+        {
+            string destination = Path.Combine(directory, audio.cdnBlobName);
+            ABOutputLayout.EnsureNoLinks(destination);
+            if (File.Exists(destination)) return;
+            // Publish only complete bytes under an immutable name, even if the source changes after hashing.
+            string temp = Path.Combine(directory, ".audio_" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                ABOutputLayout.EnsureNoLinks(audio.fullSourcePath);
+                File.Copy(audio.fullSourcePath, temp, false);
+                if (new FileInfo(temp).Length != audio.bytes || ContentMd5(temp) != audio.contentMd5)
+                    throw new IOException("直拷音频源文件在构建过程中发生变化：" + audio.planItem.assetPath);
+                try { File.Move(temp, destination); }
+                catch (IOException) when (File.Exists(destination)) { ABOutputLayout.EnsureNoLinks(destination); }
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
         static void StageOutputsByMode(ABBuildGraph graph, ABOutputLayout layout, string reportDirectory, string allRuntime, string delivery, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName)
         {
+            var directAudioItems = HashDirectAudios(graph, plan);
             if (graph.deliveryMode == ABDeliveryMode.FullLocal)
             {
                 foreach (string src in Directory.GetFiles(allRuntime))
                     File.Copy(src, Path.Combine(delivery, Path.GetFileName(src)), false);
-                WriteFullLocalVersion(delivery, layout.version, hashesByRuntimeName);
-                WriteBlobCdn(allRuntime, layout.cdn, layout.cdn, reportDirectory, plan, hashesByRuntimeName, true);
+                foreach (var audio in directAudioItems) CopyDirectAudioBlob(delivery, audio);
+                WriteFullLocalVersion(delivery, allRuntime, layout.version, hashesByRuntimeName, directAudioItems);
+                WriteBlobCdn(allRuntime, layout.cdn, layout.cdn, reportDirectory, plan, hashesByRuntimeName, directAudioItems, true);
                 return;
             }
 
@@ -273,17 +326,19 @@ namespace ResourceBuildGraph
                 foreach (string runtimeName in firstPkgRuntimeNames.OrderBy(n => n, StringComparer.Ordinal))
                     File.Copy(Path.Combine(allRuntime, runtimeName), Path.Combine(delivery, runtimeName), false);
 
-                string localListText = BuildManifestText(allRuntime, plan, hashesByRuntimeName, onlyFirstPackage: true);
+                foreach (var audio in directAudioItems)
+                    if (audio.planItem.effectiveTier == ABDeliveryTier.FirstPackage) CopyDirectAudioBlob(delivery, audio);
+                string localListText = BuildManifestText(allRuntime, plan, hashesByRuntimeName, directAudioItems, onlyFirstPackage: true);
                 string localFileListPath = Path.Combine(delivery, "fileList.txt");
-                File.WriteAllText(localFileListPath, localListText, Encoding.ASCII);
+                File.WriteAllText(localFileListPath, localListText, new UTF8Encoding(false));
                 string localListHash = ContentMd5(localFileListPath);
                 File.WriteAllText(Path.Combine(delivery, "version.txt"), "res=" + layout.version + "\r\nfileList=" + localListHash, Encoding.ASCII);
 
                 // Remote CDN (<version>/): full AssetBundles.xml + ALL ABs + <masterHash>.txt + version.txt
                 Directory.CreateDirectory(layout.cdn);
-                string masterText = BuildManifestText(allRuntime, plan, hashesByRuntimeName, onlyFirstPackage: false);
+                string masterText = BuildManifestText(allRuntime, plan, hashesByRuntimeName, directAudioItems, onlyFirstPackage: false);
                 WriteMasterManifestAndVersion(layout.cdn, layout.version, masterText);
-                WriteBlobCdn(allRuntime, layout.cdn, layout.cdn, reportDirectory, plan, hashesByRuntimeName, false);
+                WriteBlobCdn(allRuntime, layout.cdn, layout.cdn, reportDirectory, plan, hashesByRuntimeName, directAudioItems, false);
                 return;
             }
 
@@ -293,13 +348,14 @@ namespace ResourceBuildGraph
             // 3) Top-level outPath/version.txt is staged in reportDirectory (and published via PublishVersion); no outPath/<version>/ folder is needed.
             string blobDir = !string.IsNullOrEmpty(layout.sharedAbCdn) ? layout.sharedAbCdn : Path.Combine(layout.root, "ab");
             Directory.CreateDirectory(blobDir);
-            string threeStageMaster = BuildManifestText(allRuntime, plan, hashesByRuntimeName, onlyFirstPackage: false);
+            string threeStageMaster = BuildManifestText(allRuntime, plan, hashesByRuntimeName, directAudioItems, onlyFirstPackage: false);
             string masterHash = WriteContentAddressedManifest(blobDir, threeStageMaster);
             File.WriteAllText(Path.Combine(reportDirectory, "version.txt"), "res=" + layout.version + "\r\nfileList=" + masterHash, Encoding.ASCII);
-            WriteBlobCdn(allRuntime, blobDir, null, reportDirectory, plan, hashesByRuntimeName, false);
+            WriteBlobCdn(allRuntime, blobDir, null, reportDirectory, plan, hashesByRuntimeName, directAudioItems, false);
         }
 
-        static string BuildManifestText(string allRuntime, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName, bool onlyFirstPackage)
+        static string BuildManifestText(string allRuntime, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName,
+            DirectAudioBuildItem[] directAudioItems, bool onlyFirstPackage)
         {
             var rows = new List<KeyValuePair<string, string>>();
             foreach (var b in plan.bundles)
@@ -316,7 +372,20 @@ namespace ResourceBuildGraph
             string indexLine = "AssetBundles.xml=" + hashesByRuntimeName["AssetBundles.xml"] + ";" +
                 indexLen.ToString(CultureInfo.InvariantCulture) + ";True;1:base\r\n";
             rows.Add(new KeyValuePair<string, string>("AssetBundles.xml", indexLine));
+            return FormatManifestWithDirectAudios(rows, directAudioItems, onlyFirstPackage);
+        }
 
+        static string FormatManifestWithDirectAudios(List<KeyValuePair<string, string>> rows, DirectAudioBuildItem[] directAudioItems, bool onlyFirstPackage)
+        {
+            foreach (var audio in directAudioItems)
+            {
+                var item = audio.planItem;
+                bool isFirst = item.effectiveTier == ABDeliveryTier.FirstPackage;
+                if (onlyFirstPackage && !isFirst) continue;
+                string line = item.manifestKey + "=" + audio.cdnBlobName + ";" + audio.bytes.ToString(CultureInfo.InvariantCulture) +
+                    ";" + (isFirst ? "True" : "False") + ";" + item.FormatTierColumn() + "\r\n";
+                rows.Add(new KeyValuePair<string, string>(item.manifestKey, line));
+            }
             var sb = new StringBuilder();
             foreach (var row in rows.OrderBy(r => r.Key, StringComparer.Ordinal))
                 sb.Append(row.Value);
@@ -327,7 +396,7 @@ namespace ResourceBuildGraph
         {
             Directory.CreateDirectory(targetDir);
             string tempList = Path.Combine(targetDir, ".fileList_" + Guid.NewGuid().ToString("N") + ".tmp");
-            File.WriteAllText(tempList, manifestText, Encoding.ASCII);
+            File.WriteAllText(tempList, manifestText, new UTF8Encoding(false));
             string hash = ContentMd5(tempList);
             string finalList = Path.Combine(targetDir, hash + ".txt");
             if (File.Exists(finalList)) File.Delete(tempList);
@@ -341,22 +410,25 @@ namespace ResourceBuildGraph
             File.WriteAllText(Path.Combine(cdnVersionDir, "version.txt"), "res=" + version + "\r\nfileList=" + hash, Encoding.ASCII);
         }
 
-        static void WriteFullLocalVersion(string directory, string version, Dictionary<string, string> hashesByRuntimeName)
+        static void WriteFullLocalVersion(string directory, string allRuntime, string version, Dictionary<string, string> hashesByRuntimeName,
+            DirectAudioBuildItem[] directAudioItems)
         {
-            var lines = new StringBuilder();
-            foreach (var file in Directory.GetFiles(directory).OrderBy(p => Path.GetFileName(p), StringComparer.Ordinal))
+            var rows = new List<KeyValuePair<string, string>>();
+            foreach (var file in Directory.GetFiles(allRuntime))
             {
                 string name = Path.GetFileName(file);
-                lines.Append(name).Append('=').Append(hashesByRuntimeName[name]).Append(';').Append(new FileInfo(file).Length.ToString(CultureInfo.InvariantCulture)).Append(";True\r\n");
+                string line = name + "=" + hashesByRuntimeName[name] + ";" + new FileInfo(file).Length.ToString(CultureInfo.InvariantCulture) + ";True\r\n";
+                rows.Add(new KeyValuePair<string, string>(name, line));
             }
             string list = Path.Combine(directory, "fileList.txt");
-            File.WriteAllText(list, lines.ToString(), Encoding.ASCII);
+            File.WriteAllText(list, FormatManifestWithDirectAudios(rows, directAudioItems, false), new UTF8Encoding(false));
             string hash = ContentMd5(list);
             File.Move(list, Path.Combine(directory, hash + ".txt"));
             File.WriteAllText(Path.Combine(directory, "version.txt"), "res=" + version + "\r\nfileList=" + hash, Encoding.ASCII);
         }
 
-        static void WriteBlobCdn(string sourceRuntimeDir, string blobDir, string versionCdnDir, string reportDirectory, BuildPlan plan, Dictionary<string, string> hashesByRuntimeName, bool copyTxtFromDelivery)
+        static void WriteBlobCdn(string sourceRuntimeDir, string blobDir, string versionCdnDir, string reportDirectory, BuildPlan plan,
+            Dictionary<string, string> hashesByRuntimeName, DirectAudioBuildItem[] directAudioItems, bool copyTxtFromDelivery)
         {
             Directory.CreateDirectory(blobDir);
             if (!string.IsNullOrEmpty(versionCdnDir))
@@ -371,11 +443,23 @@ namespace ResourceBuildGraph
                 string tierCol = tierMap.TryGetValue(name, out string tc) ? tc : "1:base";
                 mapping.Append(name).Append('\t').Append(runtimeName).Append('\t').Append(hash).Append('\t').Append(new FileInfo(source).Length).Append('\t').Append(tierCol).Append('\n');
             }
+            foreach (var audio in directAudioItems)
+            {
+                CopyDirectAudioBlob(blobDir, audio);
+                mapping.Append(audio.planItem.assetPath).Append('\t').Append(audio.planItem.manifestKey).Append('\t')
+                    .Append(audio.cdnBlobName).Append('\t').Append(audio.bytes.ToString(CultureInfo.InvariantCulture)).Append('\t')
+                    .Append(audio.planItem.FormatTierColumn()).Append('\n');
+            }
             if (copyTxtFromDelivery && !string.IsNullOrEmpty(versionCdnDir))
             {
                 string deliveryDir = Path.Combine(reportDirectory, "Runtime", Path.GetFileName(sourceRuntimeDir));
+                var audioTextBlobs = new HashSet<string>(directAudioItems.Where(a => a.planItem.extension == ".txt")
+                    .Select(a => a.cdnBlobName), StringComparer.Ordinal);
                 foreach (var file in Directory.GetFiles(deliveryDir, "*.txt"))
-                    File.Copy(file, Path.Combine(versionCdnDir, Path.GetFileName(file)), true);
+                {
+                    string name = Path.GetFileName(file);
+                    if (!audioTextBlobs.Contains(name)) File.Copy(file, Path.Combine(versionCdnDir, name), true);
+                }
             }
             File.WriteAllText(Path.Combine(reportDirectory, "CdnMapping.tsv"), mapping.ToString(), new UTF8Encoding(false));
         }
@@ -492,6 +576,16 @@ namespace ResourceBuildGraph
                     .Append(b.oversizeError ? "ERROR" : (b.oversizeWarn ? "WARN" : "OK")).Append('\n');
             }
             File.WriteAllText(Path.Combine(run, "Assets.tsv"), assets.ToString(), new UTF8Encoding(false));
+            if (plan.directAudios.Count > 0)
+            {
+                var audioReport = new StringBuilder("assetPath\tlogicalAddress\tmanifestKey\textension\tsourceBytes\teffectiveTier\ttierColumn\n");
+                foreach (var audio in plan.directAudios)
+                    audioReport.Append(Cell(audio.assetPath)).Append('\t').Append(Cell(audio.logicalAddress)).Append('\t')
+                        .Append(Cell(audio.manifestKey)).Append('\t').Append(Cell(audio.extension)).Append('\t')
+                        .Append(audio.sourceBytes.ToString(CultureInfo.InvariantCulture)).Append('\t')
+                        .Append(audio.effectiveTier).Append('\t').Append(audio.FormatTierColumn()).Append('\n');
+                File.WriteAllText(Path.Combine(run, "DirectAudios.tsv"), audioReport.ToString(), new UTF8Encoding(false));
+            }
             File.WriteAllText(Path.Combine(run, "Dependencies.tsv"), dependencies.ToString(), new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(run, "DeliveryTiers.tsv"), tiers.ToString(), new UTF8Encoding(false));
             File.WriteAllLines(Path.Combine(run, "Warnings.txt"), plan.warnings, new UTF8Encoding(false));

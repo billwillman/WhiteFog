@@ -17,6 +17,45 @@ public class BaseResLoader: CachedMonoBehaviour
 
 	private Dictionary<ResKey, ResValue> m_ResMap = null;
 
+    private static readonly HashSet<int> s_DirectDownloadedAudioClipIds = new HashSet<int>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetDirectDownloadedAudioClips() => s_DirectDownloadedAudioClipIds.Clear();
+
+    protected static void RegisterDirectDownloadedAudioClip(AudioClip clip)
+    {
+        if (clip != null)
+            s_DirectDownloadedAudioClipIds.Add(clip.GetInstanceID());
+    }
+
+    protected static bool UnregisterDirectDownloadedAudioClip(AudioClip clip)
+    {
+        return !object.ReferenceEquals(clip, null) && s_DirectDownloadedAudioClipIds.Remove(clip.GetInstanceID());
+    }
+
+    protected static void DestroyDownloadedAudioClip(AudioClip clip)
+    {
+        if (clip == null)
+            return;
+        clip.UnloadAudioData();
+        if (Application.isPlaying)
+            UnityEngine.Object.Destroy(clip);
+        else
+            UnityEngine.Object.DestroyImmediate(clip);
+    }
+
+    protected void ReleaseStoredObject(UnityEngine.Object obj)
+    {
+        if (object.ReferenceEquals(obj, null))
+            return;
+        if (obj is ResDirectAudioAsset directAsset)
+            DirectAudioLeaseRegistry.Release(directAsset);
+        else if (obj is AudioClip directClip && UnregisterDirectDownloadedAudioClip(directClip))
+            DestroyDownloadedAudioClip(directClip);
+        else if (obj != null)
+            ResourceMgr.Instance.DestroyObject(obj);
+    }
+
 	public bool bClearAllResourcesOnDestroy = true;
 
 	#if USE_CHECK_VISIBLE
@@ -251,7 +290,7 @@ public class BaseResLoader: CachedMonoBehaviour
 	protected static ResKey CreateKey(int instanceId, System.Type resType, string resName = "")
 	{
 		ResKey ret = new ResKey();
-		ret.resName = resName;
+		ret.resName = resType == typeof(AudioClip) ? resName ?? string.Empty : resName;
 		ret.resType = resType;
 		ret.instanceId = instanceId;
 		return ret;
@@ -297,15 +336,14 @@ public class BaseResLoader: CachedMonoBehaviour
 		ResValue res;
 		if (m_ResMap.TryGetValue(key, out res))
 		{
+			m_ResMap.Remove(key);
 			if (InternalDestroyResource(key, res))
 			{
-				if (res.obj != null)
-					ResourceMgr.Instance.DestroyObject(res.obj);
+				ReleaseStoredObject(res.obj);
 
 				if (res.objs != null)
 					ResourceMgr.Instance.DestroyObjects(res.objs);
 			}
-			m_ResMap.Remove(key);
             res.Release();
 		}
 	}
@@ -316,9 +354,35 @@ public class BaseResLoader: CachedMonoBehaviour
 		DestroyResource(key);
 	}
 
+    protected void CollectAudioSlotNames(int instanceId, string prefix, HashSet<string> names)
+    {
+        if (m_ResMap == null)
+            return;
+        foreach (var key in m_ResMap.Keys)
+            if (key.instanceId == instanceId && key.resType == typeof(AudioClip) &&
+                key.resName != null && key.resName.StartsWith(prefix, StringComparison.Ordinal))
+                names.Add(key.resName);
+    }
+
+    protected virtual void OnBeforeClearResourceSlot(int instanceId, System.Type resType, string resName) { }
+
 	protected void SetResource(int instanceId, UnityEngine.Object res, System.Type resType, string resName = "", string tag = "")
 	{
+		if (object.ReferenceEquals(res, null))
+			OnBeforeClearResourceSlot(instanceId, resType, resName);
 		ResKey key = CreateKey(instanceId, resType, resName);
+		if (res != null && FindResValue(key, out var previous) && previous.obj is ResDirectAudioAsset)
+		{
+			// Zero-ref observers may synchronously load or clear this very slot.
+			m_ResMap[key] = CreateValue(res, tag);
+			try
+			{
+				if (InternalDestroyResource(key, previous))
+					ReleaseStoredObject(previous.obj);
+			}
+			finally { previous.Release(); }
+			return;
+		}
 		DestroyResource(key);
 		if (res == null)
 			return;
@@ -332,7 +396,7 @@ public class BaseResLoader: CachedMonoBehaviour
 	{
 		if (target == null)
 		{
-			ResourceMgr.Instance.DestroyObject(res);
+			ReleaseStoredObject(res);
 			return;
 		}
 		SetResource(target.GetInstanceID(), res, resType, resName, tag);
@@ -390,13 +454,14 @@ public class BaseResLoader: CachedMonoBehaviour
         if (m_ResMap == null)
 			return;
 		
-		var iter = m_ResMap.GetEnumerator();
+		var resources = m_ResMap;
+		m_ResMap = null;
+		var iter = resources.GetEnumerator();
 		while (iter.MoveNext())
 		{
 			if (InternalDestroyResource(iter.Current.Key, iter.Current.Value))
 			{
-                if (iter.Current.Value.obj != null)
-                    ResourceMgr.Instance.DestroyObject(iter.Current.Value.obj);
+                ReleaseStoredObject(iter.Current.Value.obj);
 
                 if (iter.Current.Value.objs != null)
                     ResourceMgr.Instance.DestroyObjects(iter.Current.Value.objs);
@@ -406,7 +471,9 @@ public class BaseResLoader: CachedMonoBehaviour
             iter.Current.Value.Release();
 		}
 		iter.Dispose();
-		m_ResMap.Clear();
+		resources.Clear();
+		if (m_ResMap == null)
+			m_ResMap = resources;
 	}
 
 	protected virtual void OnDestroy()
@@ -980,6 +1047,24 @@ public class BaseResLoader: CachedMonoBehaviour
 			return;
 		SetResource(target.CustomLoaderBehaviour.GetInstanceID(), null, typeof(AudioClip), resName, resTag);
 	}
+
+    public virtual ResDirectAudioAsset LoadDirectAudioIfMapped(ICustomLoaderEvent target, string fileName, string resName = "", string resTag = "")
+    {
+        if (string.IsNullOrEmpty(fileName) || target == null || target.CustomLoaderBehaviour == null)
+            return null;
+        var handle = RetainMappedAudio(fileName);
+        if (handle != null)
+            SetResource(target.CustomLoaderBehaviour.GetInstanceID(), handle, typeof(AudioClip), resName, resTag);
+        return handle;
+    }
+
+    protected static ResDirectAudioAsset RetainMappedAudio(string fileName)
+    {
+        var proxy = MiniGame_ResProxyMgr.Instance;
+        if (proxy != null && proxy.TryResolveDirectAudio(fileName, out string url, out string path, out string md5))
+            return DirectAudioLeaseRegistry.Retain(fileName, url, path, md5);
+        return null;
+    }
 
 	public bool LoadAudioClip(ref AudioClip target, string fileName)
 	{

@@ -36,6 +36,19 @@ namespace ResourceBuildGraph
     }
 
     [Serializable]
+    public sealed class ABAudioDirectCopyRule
+    {
+        public bool enabled = true;
+        public string sourceDirectory = "";
+        public bool recursive = true;
+        public string includePattern = "*.ogg;*.wav;*.m4a;*.mp3;*.aac;*.flac;*.opus";
+        public string excludePattern = "";
+        public ABDeliveryTier deliveryTier = ABDeliveryTier.OnDemand;
+        public string downloadGroup = "base";
+        public bool onlyMiniGameAndWebGL = true;
+    }
+
+    [Serializable]
     public sealed class BuildNode
     {
         public string id = Guid.NewGuid().ToString("N");
@@ -109,6 +122,7 @@ namespace ResourceBuildGraph
         public List<string> playerSceneGuids = new List<string>();
         public List<string> playerCopyGuids = new List<string>();
         public List<ABRawCopyRule> rawCopyRules = new List<ABRawCopyRule>();
+        public List<ABAudioDirectCopyRule> audioDirectCopyRules = new List<ABAudioDirectCopyRule>();
         public List<string> excludedCopyPaths = new List<string> { "Assets/3rd/ResLib/Editor", "Assets/3rd/ResLib/BuildGraph" };
         public List<string> allowedCopyFiles = new List<string>(); // Exact files only; never opens an ignored subtree.
         public string playerName = "Game";
@@ -287,6 +301,18 @@ namespace ResourceBuildGraph
         {
             return from != BuildNodeKind.Output && to != BuildNodeKind.Source &&
                 (from != BuildNodeKind.Pack || to == BuildNodeKind.Output);
+        }
+
+        public static bool AppliesToTarget(ABAudioDirectCopyRule rule, BuildTarget buildTarget)
+        {
+            if (rule == null || !rule.enabled) return false;
+            if (!rule.onlyMiniGameAndWebGL) return true;
+            return buildTarget == BuildTarget.WebGL || IsWeixinMiniGameTarget(buildTarget);
+        }
+
+        public bool AppliesToCurrentTarget(ABAudioDirectCopyRule rule)
+        {
+            return AppliesToTarget(rule, target);
         }
 
         public static bool IsWeixinMiniGameTarget(BuildTarget buildTarget)

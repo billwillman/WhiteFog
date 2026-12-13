@@ -111,6 +111,13 @@ namespace ResourceBuildGraph
             if (Event.current.type == EventType.Repaint) rawSectionY = rawAnchor.y;
             if (!string.IsNullOrEmpty(ordinaryInputError)) EditorGUILayout.HelpBox(ordinaryInputError, MessageType.Warning);
             DrawRawCopyRules(graph, buttonDrawn);
+            try { DrawAudioDirectCopyRules(graph, buttonDrawn); }
+            catch (ExitGUIException)
+            {
+                // A native folder picker ends this GUI event before the normal change check below.
+                if (EditorGUI.EndChangeCheck()) { changed("编辑发布配置"); Invalidate(); }
+                throw;
+            }
             DrawSpecialDirectoryNotes();
             if (GUILayout.Button("显示 / 刷新 Package 排除列表", GUILayout.Width(270))) QueueAction(graph, () => packages = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages());
             if (packages != null)

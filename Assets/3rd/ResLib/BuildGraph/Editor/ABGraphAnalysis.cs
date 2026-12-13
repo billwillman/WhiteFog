@@ -16,6 +16,8 @@ namespace ResourceBuildGraph
         internal readonly List<BuildEdge> edges;
         internal readonly BuildTarget target;
         internal readonly ABDeliveryMode deliveryMode;
+        internal readonly string projectRoot;
+        internal readonly List<ABAudioDirectCopyRule> audioDirectCopyRules;
         internal readonly float onDemandWarnMB;
         internal readonly float onDemandErrorMB;
         internal readonly bool blockBuildOnOversizeOnDemand;
@@ -29,6 +31,13 @@ namespace ResourceBuildGraph
             if (graph.nodes.Count > 512 || graph.edges.Count > 4096) throw new InvalidOperationException("节点图超过安全上限（512 节点 / 4096 连线），请按资源域拆分配置。");
             target = graph.target;
             deliveryMode = graph.deliveryMode;
+            projectRoot = Path.GetFullPath(Path.Combine(UnityEngine.Application.dataPath, ".."));
+            audioDirectCopyRules = graph.audioDirectCopyRules?.Select(r => r == null ? null : new ABAudioDirectCopyRule
+            {
+                enabled = r.enabled, sourceDirectory = r.sourceDirectory, recursive = r.recursive,
+                includePattern = r.includePattern, excludePattern = r.excludePattern,
+                deliveryTier = r.deliveryTier, downloadGroup = r.downloadGroup, onlyMiniGameAndWebGL = r.onlyMiniGameAndWebGL
+            }).ToList() ?? new List<ABAudioDirectCopyRule>();
             onDemandWarnMB = graph.onDemandWarnMB;
             onDemandErrorMB = graph.onDemandErrorMB;
             blockBuildOnOversizeOnDemand = graph.blockBuildOnOversizeOnDemand;
@@ -52,6 +61,16 @@ namespace ResourceBuildGraph
             if (graph.target != target || graph.deliveryMode != deliveryMode ||
                 Math.Abs(graph.onDemandWarnMB - onDemandWarnMB) > 0.0001f || Math.Abs(graph.onDemandErrorMB - onDemandErrorMB) > 0.0001f ||
                 graph.blockBuildOnOversizeOnDemand != blockBuildOnOversizeOnDemand) return false;
+            if ((graph.audioDirectCopyRules?.Count ?? 0) != audioDirectCopyRules.Count) return false;
+            for (int i = 0; i < audioDirectCopyRules.Count; i++)
+            {
+                var a = audioDirectCopyRules[i];
+                var b = graph.audioDirectCopyRules[i];
+                if (a == null || b == null) { if (a != b) return false; continue; }
+                if (a.enabled != b.enabled || a.sourceDirectory != b.sourceDirectory || a.recursive != b.recursive ||
+                    a.includePattern != b.includePattern || a.excludePattern != b.excludePattern || a.deliveryTier != b.deliveryTier ||
+                    a.downloadGroup != b.downloadGroup || a.onlyMiniGameAndWebGL != b.onlyMiniGameAndWebGL) return false;
+            }
             for (int i = 0; i < nodes.Count; i++)
             {
                 var a = nodes[i]; var b = graph.nodes[i];
@@ -67,6 +86,106 @@ namespace ResourceBuildGraph
             }
             for (int i = 0; i < edges.Count; i++) if (edges[i].from != graph.edges[i].from || edges[i].to != graph.edges[i].to) return false;
             return true;
+        }
+    }
+
+    internal static class ABDirectAudioScanner
+    {
+        internal static void Collect(string projectRoot, BuildTarget target, ABDeliveryMode deliveryMode,
+            IEnumerable<ABAudioDirectCopyRule> rules, Dictionary<string, PlannedDirectAudio> directAudioSet,
+            List<string> errors, List<string> warnings, CancellationToken token)
+        {
+            if (rules == null) return;
+            foreach (var rule in rules)
+            {
+                token.ThrowIfCancellationRequested();
+                if (rule == null) { errors?.Add("音频直拷规则包含空条目，请移除。"); continue; }
+                if (!ABBuildGraph.AppliesToTarget(rule, target)) continue;
+                string sourceDir = (rule.sourceDirectory ?? "").Trim().Replace('\\', '/').TrimEnd('/');
+                try
+                {
+                    ScanDirectory(projectRoot, sourceDir, rule, deliveryMode, directAudioSet, errors, warnings, token);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                    ex is InvalidOperationException || ex is ArgumentException || ex is NotSupportedException || ex is RegexMatchTimeoutException)
+                {
+                    errors?.Add("扫描音频直拷源目录失败：" + sourceDir + "（" + ex.Message + "）");
+                }
+            }
+        }
+
+        static void ScanDirectory(string projectRoot, string sourceDir, ABAudioDirectCopyRule rule, ABDeliveryMode deliveryMode,
+            Dictionary<string, PlannedDirectAudio> directAudioSet, List<string> errors, List<string> warnings, CancellationToken token)
+        {
+            string invalidDirectory = "音频直拷源目录必须是 Assets 下的具体子目录，且不能位于 Assets/StreamingAssets：" + sourceDir;
+            var segments = sourceDir.Split('/');
+            if (!sourceDir.StartsWith("Assets/", StringComparison.Ordinal) || ABPublishPaths.IsStreaming(sourceDir) ||
+                segments.Any(p => p.Length == 0 || p == "." || p == "..") ||
+                sourceDir.Any(c => char.IsControl(c) || "<>:\"|?*".IndexOf(c) >= 0))
+            { errors?.Add(invalidDirectory); return; }
+
+            string fullDir = Path.GetFullPath(Path.Combine(projectRoot, sourceDir));
+            string assetsRoot = Path.GetFullPath(Path.Combine(projectRoot, "Assets")) + Path.DirectorySeparatorChar;
+            if (!fullDir.StartsWith(assetsRoot, StringComparison.OrdinalIgnoreCase)) { errors?.Add(invalidDirectory); return; }
+            ABProjectPublisher.NoLinks(fullDir);
+            if (File.Exists(fullDir)) { errors?.Add("音频直拷源路径必须是目录（不能是单个文件）：" + sourceDir); return; }
+            if (!Directory.Exists(fullDir)) { errors?.Add("音频直拷源目录不存在：" + sourceDir); return; }
+            if (!Enum.IsDefined(typeof(ABDeliveryTier), rule.deliveryTier)) { errors?.Add("音频直拷规则包含无效分发阶段：" + sourceDir); return; }
+            if (!ABBuildGraph.IsValidDownloadGroup(rule.downloadGroup, out string normalizedGroup, out string groupError))
+            { errors?.Add(groupError + "（音频直拷目录：" + sourceDir + "）"); return; }
+
+            var effectiveTier = deliveryMode == ABDeliveryMode.FullLocal ? ABDeliveryTier.FirstPackage : rule.deliveryTier;
+            var excluded = ABGraphAnalysis.CreateExclusionFilter("", rule.includePattern, rule.excludePattern);
+            int matched = 0;
+            if (!segments.Any(SkipSegment))
+            {
+                foreach (string file in Walk(fullDir, rule.recursive, token))
+                {
+                    string local = file.Substring(fullDir.Length + 1).Replace('\\', '/');
+                    string assetPath = sourceDir + "/" + local;
+                    string ext = Path.GetExtension(assetPath).ToLowerInvariant();
+                    if (ext == ".meta" || ext == ".cginc" || ext == ".hlsl" || ext == ".computeinc" ||
+                        ABPlayerCodePolicy.IsCode(assetPath) || excluded(local)) continue;
+                    matched++;
+                    if (ext.Length == 0) { errors?.Add("直拷音频文件必须包含扩展名：" + assetPath); continue; }
+                    string logicalAddress = ABGraphPlanner.Address(assetPath);
+                    if (logicalAddress.IndexOf('=') >= 0 || logicalAddress.IndexOf(';') >= 0)
+                    { errors?.Add("直拷音频文件路径不能包含 '=' 或 ';'：" + assetPath); continue; }
+                    if (directAudioSet.TryGetValue(assetPath, out var existing))
+                    {
+                        if (existing.effectiveTier != effectiveTier || !string.Equals(existing.explicitGroup, normalizedGroup, StringComparison.Ordinal))
+                            errors?.Add("直拷音频文件被多条不同阶段/分组规则冲突命中：" + assetPath);
+                        continue;
+                    }
+                    directAudioSet.Add(assetPath, new PlannedDirectAudio
+                    {
+                        assetPath = assetPath, logicalAddress = logicalAddress, extension = ext,
+                        sourceBytes = new FileInfo(file).Length, effectiveTier = effectiveTier, explicitGroup = normalizedGroup
+                    });
+                }
+            }
+            if (matched == 0) warnings?.Add("音频直拷规则未匹配到任何音频文件：" + sourceDir);
+        }
+
+        static bool SkipSegment(string name) => name.StartsWith(".", StringComparison.Ordinal) || name.Equals("Editor", StringComparison.OrdinalIgnoreCase);
+
+        static IEnumerable<string> Walk(string directory, bool recursive, CancellationToken token)
+        {
+            foreach (string file in Directory.EnumerateFiles(directory).OrderBy(p => p, StringComparer.Ordinal))
+            {
+                token.ThrowIfCancellationRequested();
+                if (SkipSegment(Path.GetFileName(file))) continue;
+                ABProjectPublisher.NoLinks(file);
+                yield return file;
+            }
+            if (!recursive) yield break;
+            foreach (string sub in Directory.EnumerateDirectories(directory).OrderBy(p => p, StringComparer.Ordinal))
+            {
+                token.ThrowIfCancellationRequested();
+                if (SkipSegment(Path.GetFileName(sub))) continue;
+                ABProjectPublisher.NoLinks(sub);
+                foreach (string file in Walk(sub, true, token)) yield return file;
+            }
         }
     }
 
@@ -88,6 +207,7 @@ namespace ResourceBuildGraph
         int skippedByLockedCount;
         readonly Dictionary<string, string[]> direct = new Dictionary<string, string[]>();
         readonly HashSet<string> dependencyAssets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        readonly Dictionary<string, PlannedDirectAudio> directAudioSet = new Dictionary<string, PlannedDirectAudio>(StringComparer.OrdinalIgnoreCase);
         readonly BuildNode[] outputs;
         internal string Status { get; private set; } = "检查节点配置";
         internal int Captured { get; private set; }
@@ -141,6 +261,10 @@ namespace ResourceBuildGraph
         // Yield after each individual lookup. A single native FindAssets call cannot be preempted.
         internal IEnumerator<int> CaptureInputs(ABPreviewCatalog catalog, CancellationToken token)
         {
+            ABDirectAudioScanner.Collect(snapshot.projectRoot, snapshot.target, snapshot.deliveryMode, snapshot.audioDirectCopyRules,
+                directAudioSet, plan.errors, plan.warnings, token);
+            plan.directAudios.Clear();
+            plan.directAudios.AddRange(directAudioSet.Values.OrderBy(a => a.assetPath, StringComparer.Ordinal));
             Captured = 0; Scheduled = 0;
             var skippedEditor = new HashSet<string>(StringComparer.Ordinal);
             foreach (var node in order.Where(n => connected.Contains(n.id) && n.kind == BuildNodeKind.Source))
@@ -164,7 +288,9 @@ namespace ResourceBuildGraph
                         {
                             token.ThrowIfCancellationRequested(); string found = catalog.PathForGuid(foundGuid);
                             yield return 0;
-                            if (node.recursive || Path.GetDirectoryName(found).Replace('\\', '/') == path)
+                            string foundNorm = found?.Replace('\\', '/');
+                            if (!string.IsNullOrEmpty(foundNorm) && !directAudioSet.ContainsKey(foundNorm) &&
+                                (node.recursive || Path.GetDirectoryName(foundNorm)?.Replace('\\', '/') == path))
                             {
                                 var foundInfo = catalog.Describe(found);
                                 if (foundInfo.asset) files.Add(found);
@@ -175,6 +301,7 @@ namespace ResourceBuildGraph
                             yield return 0;
                         }
                     }
+                    else if (directAudioSet.ContainsKey(path.Replace('\\', '/'))) continue;
                     else if (info.asset) files.Add(path);
                     else if (!ABPlayerCodePolicy.IsCode(path) && !string.IsNullOrEmpty(info.editorOnly)) plan.warnings.Add("已过滤制作资产：" + path + "（" + info.editorOnly + "）");
                     else errors.Add("不能作为运行时 AB 资源：" + path);
@@ -377,6 +504,7 @@ namespace ResourceBuildGraph
 
         internal IEnumerator<int> CaptureDependencies(ABPreviewCatalog catalog, CancellationToken token)
         {
+            var reportedDirectAudioDeps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var queue = new Queue<string>(plan.assetOwners.Keys.OrderBy(p => p, StringComparer.Ordinal));
             var seen = new HashSet<string>(plan.assetOwners.Keys, StringComparer.OrdinalIgnoreCase);
             Captured = 0; Scheduled = queue.Count;
@@ -388,6 +516,13 @@ namespace ResourceBuildGraph
                 foreach (var dep in deps)
                 {
                     token.ThrowIfCancellationRequested();
+                    string depNorm = dep.Replace('\\', '/');
+                    if (directAudioSet.ContainsKey(depNorm))
+                    {
+                        if (reportedDirectAudioDeps.Add(depNorm))
+                            plan.errors.Add("直拷音频资产被 AB 内资产直接序列化硬引用（请改为按路径通过 BaseResLoaderAsyncMono 加载，或将该目录移出音频直拷规则）：" + depNorm);
+                        continue;
+                    }
                     var info = catalog.Describe(dep);
                     if (!string.IsNullOrEmpty(info.editorOnly))
                     { plan.errors.Add("运行时资源引用 Editor-only 制作资产 / 脚本，不能静默剔除引用：" + path + " -> " + dep + "（" + info.editorOnly + "）"); continue; }
