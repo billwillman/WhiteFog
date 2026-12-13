@@ -74,6 +74,8 @@ namespace ResourceBuildGraph
             if (!Enum.IsDefined(typeof(BundleCompression), graph.compression)) throw new InvalidOperationException("无效压缩类型。");
             if ((graph.target == BuildTarget.WebGL || ABBuildGraph.IsWeixinMiniGameTarget(graph.target)) && graph.compression == BundleCompression.Lzma)
                 throw new InvalidOperationException("WebGL / 微信小游戏资源包请选择 LZ4 或不压缩。");
+            // Unity can unload the graph asset during BuildAssetBundles.
+            string graphLabel = Cell(graph.name) + "    " + graph.target;
             var layout = ABOutputLayout.Resolve(graph);
             if (!graph.incrementalBundles)
                 layout.RequireFreshVersion();
@@ -178,12 +180,13 @@ namespace ResourceBuildGraph
                     ABFileWork.Run(plan.bundles, graph.fileIoConcurrency, "复制 AB 交付文件", (b, token) =>
                         File.Copy(Path.Combine(work, b.name), Path.Combine(allRuntime, ABGraphPlanner.RuntimeBundleName(b.name)), false));
                 File.Move(Path.Combine(indexWork, "assetbundles.xml"), Path.Combine(allRuntime, "AssetBundles.xml"));
+                Dictionary<string, string> contentHashes;
                 using (new ABBuildTiming(run, "AB.HashAndCdn"))
                 {
                     string[] files = Directory.GetFiles(allRuntime);
                     string[] hashes = new string[files.Length];
                     ABFileWork.Run(Enumerable.Range(0, files.Length).ToArray(), graph.fileIoConcurrency, "校验 AB 交付文件", (i, token) => hashes[i] = ContentMd5(files[i]));
-                    var contentHashes = files.Select((f, i) => new { name = Path.GetFileName(f), hash = hashes[i] })
+                    contentHashes = files.Select((f, i) => new { name = Path.GetFileName(f), hash = hashes[i] })
                         .ToDictionary(x => x.name, x => x.hash, StringComparer.OrdinalIgnoreCase);
                     StageOutputsByMode(graph, layout, run, allRuntime, delivery, plan, contentHashes);
                 }
@@ -193,6 +196,7 @@ namespace ResourceBuildGraph
                 WriteReports(run, plan);
                 File.WriteAllText(Path.Combine(run, "SUCCESS.txt"), "ResourceManager AB build completed.\nRuntime directory: " + delivery, new UTF8Encoding(false));
                 if (publishVersionPointer) PublishVersion(plan);
+                WriteLatestSizeLog(graphLabel, plan, contentHashes);
                 return plan;
             }
             catch (Exception ex)
@@ -224,6 +228,49 @@ namespace ResourceBuildGraph
             File.Copy(sourceVersionFile, stagedLatest, false);
             if (File.Exists(latest)) File.Replace(stagedLatest, latest, null); else File.Move(stagedLatest, latest);
         }
+
+        // Keep the last successful build visible even if the next build fails or the log is locked.
+        static void WriteLatestSizeLog(string graphLabel, BuildPlan plan, Dictionary<string, string> contentHashes)
+        {
+            string path = Path.Combine(plan.outputRoot, "ABSize.log");
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                ABOutputLayout.EnsureNoLinks(path);
+                var culture = CultureInfo.InvariantCulture;
+                var log = new StringBuilder();
+                log.AppendFormat(culture, "AB 包体统计    {0:yyyy-MM-dd HH:mm:ss}    {1}    v{2}\n",
+                    DateTime.Now, graphLabel, Cell(plan.releaseVersion));
+                log.AppendFormat(culture, "共 {0} 个 AB    合计 {1:F3} MiB    告警 {2}    严重 {3}    （不含索引和直拷文件）\n",
+                    plan.bundles.Count, plan.bundles.Sum(b => b.builtBytes) / 1048576d,
+                    plan.bundles.Count(b => b.oversizeWarn && !b.oversizeError), plan.bundles.Count(b => b.oversizeError));
+                foreach (var group in plan.bundles.GroupBy(b => b.effectiveTier).OrderBy(g => g.Key))
+                    log.AppendFormat(culture, "{0}    {1} 个    {2:F3} MiB\n", ABBuildGraph.TierShortLabel(group.Key),
+                        group.Count(), group.Sum(b => b.builtBytes) / 1048576d);
+                log.AppendLine("\n实际 MiB\t字节\t状态\t实际阶段\t资源数\t逻辑包名\tCDN 内容 MD5\t运行时文件名\t分包规则\t来源");
+                foreach (var b in plan.bundles.OrderByDescending(b => b.builtBytes).ThenBy(b => b.name, StringComparer.Ordinal))
+                {
+                    string runtime = ABGraphPlanner.RuntimeBundleName(b.name);
+                    log.AppendFormat(culture, "{0:F3}\t{1}\t{2}\t{3}\t{4}\t{5}\t{6}\t{7}\t{8}\t{9}\n",
+                        b.builtBytes / 1048576d, b.builtBytes, b.oversizeError ? "ERROR" : b.oversizeWarn ? "WARN" : "OK",
+                        ABBuildGraph.TierShortLabel(b.effectiveTier), b.assets.Count, Cell(b.name), contentHashes[runtime],
+                        runtime, Cell(b.rule), Cell(b.label));
+                }
+                File.WriteAllText(temp, log.ToString(), new UTF8Encoding(false));
+                if (File.Exists(path)) File.Replace(temp, path, null);
+                else File.Move(temp, path);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("AB 构建已完成，包体日志未更新：" + path + "\n" + ex.Message);
+            }
+            finally
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); }
+                catch (Exception ex) { Debug.LogWarning("无法清理包体日志临时文件：" + ex.Message); }
+            }
+        }
+
 
         static long lastProgressTicks;
         public static void ReportProgress(string message)
