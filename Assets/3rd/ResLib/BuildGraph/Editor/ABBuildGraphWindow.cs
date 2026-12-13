@@ -1110,7 +1110,7 @@ namespace ResourceBuildGraph
             if (plan == null) EditorGUILayout.HelpBox("尚未预览。", MessageType.Info);
             else
             {
-                EditorGUILayout.LabelField(plan.bundles.Count + " 个 AB / " + plan.assetOwners.Count + " 个资源 / " + plan.errors.Count + " 错误 / " + plan.warnings.Count + " 提示", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(plan.bundles.Count + " 个 AB / " + plan.assetOwners.Count + " 个包内资源 / " + plan.directAudios.Count + " 个直拷文件 / " + plan.errors.Count + " 错误 / " + plan.warnings.Count + " 提示", EditorStyles.boldLabel);
                 if (plan.deliveryMode != ABDeliveryMode.FullLocal)
                 {
                     DrawTierSummaryCard();
@@ -1134,27 +1134,95 @@ namespace ResourceBuildGraph
             EditorGUILayout.EndScrollView(); GUILayout.EndArea();
         }
 
+        // 每份计划只统计一次，避免在 IMGUI 重绘时反复读取清单。
+        BuildPlan tierSummaryPlan;
+        string[] tierSummaryLines;
+
         void DrawTierSummaryCard()
         {
+            if (tierSummaryPlan != plan)
+            {
+                tierSummaryLines = TierSummary(plan).ToArray();
+                tierSummaryPlan = plan;
+            }
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                string sizeKind = plan.bundles.Any(b => b.builtBytes > 0) ? "实际 AB 体积" : "预估源体积";
-                EditorGUILayout.LabelField("分阶段包体统计（" + sizeKind + "）", EditorStyles.boldLabel);
-                foreach (var tier in ABBuildGraph.ExpectedOutputTiers(plan.deliveryMode))
+                EditorGUILayout.LabelField(tierSummaryLines[0], EditorStyles.boldLabel);
+                for (int i = 1; i < tierSummaryLines.Length; ++i)
+                    EditorGUILayout.LabelField(tierSummaryLines[i], EditorStyles.wordWrappedLabel);
+            }
+        }
+
+        static IEnumerable<string> TierSummary(BuildPlan result)
+        {
+            bool built = !string.IsNullOrEmpty(result.buildDirectory);
+            bool miniGame = result.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage;
+            FileListDataLoader manifest = null;
+            long metadataBytes = 0;
+            string note = "预估源体积，未含索引和清单";
+            if (built)
+            {
+                try
                 {
-                    var list = plan.bundles.Where(b => b.effectiveTier == tier).ToList();
-                    double totalMb = list.Sum(b => b.EffectiveSizeBytes) / 1048576.0;
-                    int promoted = list.Count(b => b.effectiveTier < b.explicitTier);
-                    string line = ABBuildGraph.TierShortLabel(tier) + "：" + list.Count + " 个 AB / " + totalMb.ToString("F2") + " MiB" +
-                        (promoted > 0 ? "（含自动提权依赖 " + promoted + " 个）" : "");
-                    EditorGUILayout.LabelField(line);
-                    if (tier == ABDeliveryTier.Secondary && plan.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && list.Count > 0)
+                    // 微信取本次构建的版本指针，不能用可能已被另一次构建替换的根目录 version.txt。
+                    string listPath = Path.Combine(result.builtDirectory, "fileList.txt");
+                    if (miniGame)
                     {
-                        var byGroup = list.GroupBy(b => b.FormatTierColumn().Substring(2)).OrderBy(g => g.Key == "base" ? "" : g.Key, StringComparer.Ordinal);
-                        foreach (var grp in byGroup)
-                            EditorGUILayout.LabelField("    • 章节组 [" + grp.Key + "]：" + grp.Count() + " 个 AB / " + (grp.Sum(x => x.EffectiveSizeBytes) / 1048576.0).ToString("F2") + " MiB", EditorStyles.miniLabel);
+                        string version = Path.Combine(result.buildDirectory, "version.txt");
+                        if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(version, out _, out string hash, out _) ||
+                            !Guid.TryParseExact(hash, "N", out _))
+                            throw new InvalidDataException("无效的主清单哈希");
+                        string dir = string.IsNullOrEmpty(result.sharedAbDirectory) ? Path.Combine(result.outputRoot, "ab") : result.sharedAbDirectory;
+                        listPath = Path.Combine(dir, hash + ".txt");
                     }
+                    byte[] bytes = File.ReadAllBytes(listPath);
+                    var loader = new FileListDataLoader(System.Text.Encoding.UTF8.GetString(bytes));
+                    if (!loader.TryGetEntry("AssetBundles.xml", out var index))
+                        throw new InvalidDataException("清单缺少资源索引");
+                    long versionBytes = miniGame ? 0 : new FileInfo(Path.Combine(result.builtDirectory, "version.txt")).Length;
+                    metadataBytes = bytes.LongLength + index.fileSize + versionBytes;
+                    manifest = loader;
+                    note = "实际文件体积";
                 }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
+                {
+                    note = "清单不可用，仅统计 AB 与直拷，" + ex.Message;
+                }
+            }
+
+            // 直拷文件可能有多个逻辑地址，构建后按同一阶段的实际下载文件去重。
+            string ContentKey(string key) => manifest != null && manifest.TryGetEntry(key, out var entry) ? entry.contentMd5 : key;
+            var items = result.bundles.Select(b => (tier: b.effectiveTier, group: b.FormatTierColumn().Substring(2),
+                raw: false, key: miniGame && manifest != null ? ContentKey(ABGraphPlanner.RuntimeBundleName(b.name)) : b.name,
+                bytes: b.EffectiveSizeBytes))
+                .Concat(result.directAudios.Select(a => (tier: a.effectiveTier, group: a.FormatTierColumn().Substring(2),
+                    raw: true, key: ContentKey(a.manifestKey), bytes: a.sourceBytes))).ToList();
+
+            string MiB(long bytes) => (bytes / 1048576.0).ToString("F3") + " MiB";
+            string Summary(ABDeliveryTier tier, string group = null)
+            {
+                var files = items.Where(x => x.tier == tier && (group == null || x.group == group))
+                    .GroupBy(x => x.key, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+                int rawCount = files.Count(x => x.raw);
+                long rawBytes = files.Where(x => x.raw).Sum(x => x.bytes);
+                long abBytes = files.Where(x => !x.raw).Sum(x => x.bytes);
+                long extra = tier == ABDeliveryTier.FirstPackage ? metadataBytes : 0;
+                string line = MiB(abBytes + rawBytes + extra) + "    AB " + (files.Count - rawCount) + " 个 / " + MiB(abBytes) +
+                    "    直拷 " + rawCount + " 个 / " + MiB(rawBytes);
+                if (extra > 0) line += (miniGame ? "    索引及清单 " : "    索引、清单及版本 ") + MiB(extra);
+                return line;
+            }
+
+            yield return "分阶段包体统计（" + note + "）";
+            foreach (var tier in ABBuildGraph.ExpectedOutputTiers(result.deliveryMode))
+            {
+                int promoted = result.bundles.Count(b => b.effectiveTier == tier && b.effectiveTier < b.explicitTier);
+                yield return ABBuildGraph.TierShortLabel(tier) + "：" + Summary(tier) +
+                    (promoted > 0 ? "（含自动提权依赖 " + promoted + " 个）" : "");
+                if (tier != ABDeliveryTier.Secondary || !miniGame) continue;
+                foreach (var group in items.Where(x => x.tier == tier).Select(x => x.group).Distinct()
+                    .OrderBy(g => g == "base" ? "" : g, StringComparer.Ordinal))
+                    yield return "    • 章节组 [" + group + "]：" + Summary(tier, group);
             }
         }
 
