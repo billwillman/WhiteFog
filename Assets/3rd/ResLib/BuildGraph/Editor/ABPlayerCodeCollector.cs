@@ -78,13 +78,14 @@ namespace ResourceBuildGraph
         internal void Collect(IEnumerable<string> seeds)
         {
             // Emscripten links enabled JavaScript plugins independently of C# assembly references.
-            if (!editorCompilation && EditorUserBuildSettings.activeBuildTarget == BuildTarget.WebGL)
-                foreach (var plugin in PluginImporter.GetImporters(BuildTarget.WebGL))
+            var pluginTarget = EditorUserBuildSettings.activeBuildTarget;
+            if (!editorCompilation && (pluginTarget == BuildTarget.WebGL || ABBuildGraph.IsWeixinMiniGameTarget(pluginTarget)))
+                foreach (var plugin in PluginImporter.GetImporters(pluginTarget))
                 {
                     string path = plugin.assetPath;
                     if (path.StartsWith("Assets/", StringComparison.Ordinal) &&
                         (path.EndsWith(".jslib", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jspre", StringComparison.OrdinalIgnoreCase)))
-                        Emit(path, "WebGL 链接插件");
+                        Emit(path, pluginTarget + " 链接插件");
                 }
             var orderedSeeds = seeds.OrderBy(p => p, StringComparer.Ordinal).ToArray();
             foreach (string path in orderedSeeds) roots.Add(AssetPath(path));

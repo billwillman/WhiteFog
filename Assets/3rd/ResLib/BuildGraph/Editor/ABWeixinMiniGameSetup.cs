@@ -978,67 +978,124 @@ namespace ResourceBuildGraph
                 return false;
             }
             string fullDir = Path.GetFullPath(minigameProjectDir);
-            var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + cli + "\" open --project \"" + fullDir + "\"\"")
+            try
             {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8
-            };
-            using (var proc = Process.Start(psi))
+                if (OpenDevToolsProject(cli, fullDir, () => !Application.isBatchMode && EditorUtility.DisplayDialog(
+                    "微信开发者工具服务端口已关闭",
+                    "微信 CLI 正在请求开启服务端口。开启后，本机程序可通过命令行或 HTTP 调用开发者工具。是否允许开启并打开当前项目？",
+                    "允许开启并重试", "取消"), out message))
+                    return true;
+            }
+            catch (Exception ex)
             {
-                if (proc != null && proc.WaitForExit(4000))
+                message = "调用微信开发者工具失败：" + ex.Message;
+            }
+            if (!Application.isBatchMode)
+            {
+                EditorGUIUtility.systemCopyBuffer = fullDir;
+                message += "\n项目目录已复制，可在微信开发者工具中点「导入」并粘贴：" + fullDir;
+                string dir = Path.GetDirectoryName(cli);
+                string exe = new[] { "微信开发者工具.exe", "wechatdevtools.exe" }
+                    .Select(name => Path.Combine(dir, name)).FirstOrDefault(File.Exists);
+                if (exe != null && message.Contains("服务端口已关闭"))
                 {
-                    string err = "";
-                    try
-                    {
-                        string outStr = proc.StandardOutput.ReadToEnd();
-                        string errStr = proc.StandardError.ReadToEnd();
-                        err = (errStr + "\n" + outStr).Trim();
-                    }
-                    catch { }
-
-                    bool hasCliError =
-                        proc.ExitCode != 0 ||
-                        err.IndexOf("[error]", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        err.IndexOf("initialize error", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        err.IndexOf("ENOENT", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        err.IndexOf("Error:", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        err.Contains("服务端口");
-
-                    if (hasCliError)
-                    {
-                        // 微信 cli.bat 报错时有时仍返回 ExitCode=0（例如刚安装未初始化 User Data 报 ENOENT .cli，或未开启服务端口）；
-                        // 检测到错误文本后立即兜底直接拉起同目录下的 微信开发者工具.exe，并把工程路径复制到剪贴板！
-                        EditorGUIUtility.systemCopyBuffer = fullDir;
-                        string cliDir = Path.GetDirectoryName(cli) ?? "";
-                        string[] exeCandidates =
-                        {
-                            Path.Combine(cliDir, "微信开发者工具.exe"),
-                            Path.Combine(cliDir, "wechatdevtools.exe")
-                        };
-                        string launchedExe = exeCandidates.FirstOrDefault(File.Exists);
-                        if (!string.IsNullOrEmpty(launchedExe))
-                        {
-                            Process.Start(new ProcessStartInfo(launchedExe) { UseShellExecute = true });
-                            message =
-                                "微信开发者工具 CLI 暂时无法直连（首次未登录初始化或未开启【设置 → 安全设置 → 服务端口】）。\n" +
-                                "✓ 已为您直接启动微信开发者工具主程序，并把工程路径自动复制到剪贴板：\n" + fullDir + "\n" +
-                                "请在开发者工具点「导入」直接 Ctrl+V 粘贴路径打开；在【设置 → 安全设置】开启「服务端口」后，下次点按钮即可一步直达项目。";
-                        }
-                        else
-                        {
-                            EditorUtility.RevealInFinder(fullDir);
-                            message = "微信开发者工具 CLI 返回失败：" + err + "\n已打开目录并复制路径到剪贴板，请在开发者工具手动导入并开启【设置 → 安全设置 → 服务端口】。";
-                        }
-                        return false;
-                    }
+                    try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }); }
+                    catch (Exception ex) { message += "\n启动开发者工具失败：" + ex.Message; }
                 }
             }
-            message = "已调用微信开发者工具打开项目：" + fullDir;
-            return true;
+            return false;
+        }
+
+        // The CLI uses both streams, sometimes exits with code 0 on error, and may
+        // wait for a reply without a newline. Drain both pipes before checking status.
+        static System.Threading.Tasks.Task ReadCliOutput(StreamReader reader, StringBuilder output)
+        {
+            return System.Threading.Tasks.Task.Run(() =>
+            {
+                char[] buffer = new char[1024];
+                int count;
+                while ((count = reader.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    lock (output)
+                    {
+                        output.Append(buffer, 0, count);
+                        if (output.Length > 32768) output.Remove(0, output.Length - 32768);
+                    }
+                }
+            });
+        }
+
+        static string CliText(StringBuilder output)
+        {
+            lock (output) return Regex.Replace(output.ToString(), @"\x1b\[[0-9;?]*[a-zA-Z]", "");
+        }
+
+        internal static bool OpenDevToolsProject(string cli, string fullDir, Func<bool> confirmEnable,
+            out string message, int timeoutMs = 8000)
+        {
+            const string portHint = "微信开发者工具服务端口已关闭。请在开发者工具「设置 → 安全设置」开启「服务端口」，然后再次点击打开项目。";
+            const string prompt = @"(?i)(?:service port disabled|服务端口(?:已)?关闭|开启服务端口|enable (?:the )?(?:IDE )?service port)[^\r\n]{0,160}(?:enter\s+['""]?y\b|输入\s*['""]?y\b|y\s*/\s*n)";
+            const string disabled = @"(?i)service port (?:is )?(?:disabled|closed)|服务端口(?:已关闭|未开启|关闭)|未开启服务端口";
+            bool answered = false;
+            for (;;)
+            {
+                var psi = new ProcessStartInfo("cmd.exe", "/d /s /c \"\"" + cli + "\" open --project \"" + fullDir + "\"\"")
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true,
+                    StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+                };
+                using (var proc = Process.Start(psi))
+                {
+                    if (proc == null) { message = "未能启动微信 CLI。"; return false; }
+                    var stdout = new StringBuilder();
+                    var stderr = new StringBuilder();
+                    var readers = new[] { ReadCliOutput(proc.StandardOutput, stdout), ReadCliOutput(proc.StandardError, stderr) };
+                    var watch = Stopwatch.StartNew();
+                    bool retry = false;
+                    using (var input = proc.StandardInput)
+                    {
+                        while (!proc.WaitForExit(50))
+                        {
+                            string current = CliText(stdout) + "\n" + CliText(stderr);
+                            // Some releases print instructions and immediately exit. Only
+                            // answer a live port prompt, never a login or trust prompt.
+                            if (!answered && Regex.IsMatch(current, prompt) && !proc.WaitForExit(200))
+                            {
+                                if (!confirmEnable()) { message = "已取消开启服务端口。" + portHint; return false; }
+                                if (proc.HasExited) { message = portHint; return false; }
+                                input.WriteLine("y");
+                                input.Flush();
+                                retry = answered = true;
+                                watch.Restart();
+                            }
+                            if (watch.ElapsedMilliseconds >= timeoutMs)
+                            {
+                                message = Regex.IsMatch(current, disabled) ? portHint :
+                                    "微信 CLI 响应超时，尚未确认项目打开。请检查开发者工具的登录状态和服务端口。";
+                                return false;
+                            }
+                        }
+                    }
+                    if (!System.Threading.Tasks.Task.WaitAll(readers, 1000))
+                    { message = "微信 CLI 输出超时，尚未确认项目打开。"; return false; }
+                    string text = (CliText(stdout) + "\n" + CliText(stderr)).Trim();
+                    bool opened = Regex.IsMatch(text, @"(?im)^\s*(?:√|✔|✓|\[success\])\s*open\b");
+                    if (retry && (!opened || proc.ExitCode != 0 || Regex.IsMatch(text, disabled))) continue;
+                    if (Regex.IsMatch(text, disabled) || (!opened && Regex.IsMatch(text, prompt)))
+                    { message = portHint; return false; }
+                    if (proc.ExitCode != 0 || Regex.IsMatch(text, @"(?im)\[error\]|initialize error|ENOENT|Error:|^\s*[×✖]"))
+                    {
+                        string detail = text.Split('\r', '\n').FirstOrDefault(l => Regex.IsMatch(l, @"(?i)\[error\]|error:|ENOENT|initialize error"));
+                        message = "微信 CLI 打开失败（退出码 " + proc.ExitCode + "）：" + (detail ?? text).Trim();
+                        return false;
+                    }
+                    if (!opened)
+                    { message = "微信 CLI 未返回打开成功标记，请检查项目是否已打开。"; return false; }
+                    message = "微信开发者工具已打开项目：" + fullDir;
+                    return true;
+                }
+            }
         }
 
         public static string EnsureSemicolonTokens(string existing, params string[] requiredTokens)
@@ -2497,9 +2554,9 @@ namespace ResourceBuildGraph
                             lastWasmLogText = "";
                             // 采集运行期间临时免域名校验便于直接在开发者工具跑首屏
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, false);
-                            ABWeixinMiniGameSetup.OpenInWeChatDevTools(mgDir, out string openMsg);
-                            wasmStatusIsError = false;
-                            wasmStatusMessage = "采集包已生成并拉起微信开发者工具！\n" + openMsg + "\n请在小游戏跑到首屏停留 3~5 秒后，点击上方【② 我已跑完首屏…】按钮。";
+                            bool opened = ABWeixinMiniGameSetup.OpenInWeChatDevTools(mgDir, out string openMsg);
+                            wasmStatusIsError = !opened;
+                            wasmStatusMessage = "采集包已生成。\n" + openMsg + "\n请在小游戏跑到首屏停留 3~5 秒后，点击上方【② 我已跑完首屏…】按钮。";
                         }
                         else
                         {
