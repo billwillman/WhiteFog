@@ -62,12 +62,13 @@ SubShader {
         #pragma vertex vert
         #pragma fragment frag
         #pragma shader_feature_local _ H5_PARTICLE_DEPTH_CAPTURE
-        #pragma shader_feature_local _ _USE_MASK_ON
-        #pragma shader_feature_local _ _USE_COLORCONTROL
-        #pragma shader_feature_local _ _USE_CUTOUT
-        #pragma shader_feature_local _ _USE_CUTOUT_DETAILTEX
-        #pragma shader_feature_local _ _USE_DISTORT_ON
-        #pragma shader_feature_local _ _USE_ALPHACLIP
+        // Materials are bundled separately. Preserve runtime switches without forcing editor depth capture.
+        #pragma multi_compile_local _ _USE_MASK_ON
+        #pragma multi_compile_local _ _USE_COLORCONTROL
+        #pragma multi_compile_local _ _USE_CUTOUT
+        #pragma multi_compile_local _ _USE_CUTOUT_DETAILTEX
+        #pragma multi_compile_local _ _USE_DISTORT_ON
+        #pragma multi_compile_local _ _USE_ALPHACLIP
         #include "UnityCG.cginc"
         sampler2D _Texture,_Mask,_ColorControlTex,_DissolveTex,_DissolveTexDetail,_DistortTexture;
         float4 _Texture_ST,_Mask_ST,_ColorControlTex_ST,_DissolveTex_ST,_DissolveTexDetail_ST,_DistortTexture_ST;
