@@ -463,7 +463,38 @@ namespace ResourceBuildGraph
             return Path.IsPathRooted(dst) ? Path.GetFullPath(dst) : Path.GetFullPath(Path.Combine(projectRoot, dst));
         }
 
-        // 从最近一次构建的权威主清单提取 Tier 1（首包输出）的 ab/<contentMd5> 列表，用于联动微信启动封面并行预加载 preloadFiles
+        // 首包归属只由打包图生成的清单决定。默认包含全部首包文件，不按体积或数量裁剪。
+        static IEnumerable<string> SelectPreloadFiles(string listFile, int maxEntries = int.MaxValue)
+        {
+            var manifest = new FileInfo(listFile);
+            var loader = new FileListDataLoader(File.ReadAllText(listFile, Encoding.UTF8));
+            var files = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase)
+            {
+                [manifest.Name] = manifest.Length
+            };
+            foreach (var entry in loader.GetEntriesForStage(ResListFile.TierFirstPackage, ResListFile.TierFirstPackage))
+            {
+                if (!string.IsNullOrWhiteSpace(entry.contentMd5))
+                    files[entry.contentMd5.Trim()] = entry.fileSize;
+            }
+
+            // 兼容显式传入 maxEntries 的外部调用，向导不传此参数。
+            IEnumerable<KeyValuePair<string, long>> selected = files;
+            if (files.Count > maxEntries)
+            {
+                loader.TryGetEntry("AssetBundles.xml", out var index);
+                selected = files.OrderByDescending(file => file.Key == manifest.Name)
+                    .ThenByDescending(file => file.Key == index.contentMd5)
+                    .ThenByDescending(file => file.Value)
+                    .ThenBy(file => file.Key, StringComparer.Ordinal)
+                    .Take(maxEntries);
+            }
+            return selected.OrderByDescending(file => file.Value)
+                .ThenBy(file => file.Key, StringComparer.Ordinal)
+                .Select(file => file.Key);
+        }
+
+        // 保持原有相对路径接口，主清单由调用方单独获取。
         public static List<string> ReadBuiltFirstPackagePreloadUrls(ABBuildGraph graph)
         {
             var urls = new List<string>();
@@ -477,16 +508,14 @@ namespace ResourceBuildGraph
                 if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(verFile, out string ver, out string listHash, out _))
                     return urls;
                 string sharedAbDir = !string.IsNullOrEmpty(layout.sharedAbCdn) ? layout.sharedAbCdn : Path.Combine(layout.root, "ab");
-                string listFile = Path.Combine(sharedAbDir, listHash + ".txt");
+                string listName = listHash.EndsWith(".txt", StringComparison.OrdinalIgnoreCase) ? listHash : listHash + ".txt";
+                string listFile = Path.Combine(sharedAbDir, listName);
                 if (!File.Exists(listFile) && !string.IsNullOrEmpty(ver))
-                    listFile = Path.Combine(layout.root, ver, listHash + ".txt");
+                    listFile = Path.Combine(layout.root, ver, listName);
                 if (!File.Exists(listFile)) return urls;
-                var loader = new FileListDataLoader(File.ReadAllText(listFile, Encoding.ASCII));
-                foreach (var entry in loader.GetEntriesForStage(ResListFile.TierFirstPackage, ResListFile.TierFirstPackage))
-                {
-                    if (!string.IsNullOrEmpty(entry.contentMd5))
-                        urls.Add("/ab/" + entry.contentMd5);
-                }
+                foreach (string name in SelectPreloadFiles(listFile))
+                    if (!string.Equals(name, listName, StringComparison.OrdinalIgnoreCase))
+                        urls.Add("/ab/" + name);
             }
             catch (Exception) { }
             return urls;
@@ -862,9 +891,8 @@ namespace ResourceBuildGraph
             return true;
         }
 
-        // 将远端 CDN 主清单（ab/<listHash>.txt）与 Tier 1 首屏 AB（含 AssetBundles.xml）写入 minigame/game.js 的 preloadDataList，
-        // 让微信小游戏在 WASM 下载、编译与 callMain 期间并行预拉取首屏资源到本地缓存，消除“未使用预下载能力”提示且不依赖 StreamingAssets。
-        public static int InjectPreloadDataListIntoGameJs(string minigameProjectDir, string outRoot, int maxEntries = 32)
+        // 导出及 WASM 拆分后，使用同一份首包清单生成微信并行预下载队列。
+        public static int InjectPreloadDataListIntoGameJs(string minigameProjectDir, string outRoot, int maxEntries = int.MaxValue)
         {
             if (maxEntries <= 0 || string.IsNullOrWhiteSpace(minigameProjectDir) || string.IsNullOrWhiteSpace(outRoot))
                 return 0;
@@ -897,25 +925,7 @@ namespace ResourceBuildGraph
             // 微信 PreloadManager 对非 http(s):// 开头的路径会自动拼接 ${DATA_CDN}/StreamingAssets/，
             // 因此必须写入完整 URL（如 http://127.0.0.1:8188/ab/<md5> 或 https://cdn.example.com/ab/<md5>）才能直达共享 ab/ 目录并命中缓存。
             string cdnPrefix = dataCdn + "/ab/";
-            var urls = new List<string> { cdnPrefix + listName };
-            var seen = new HashSet<string>(urls, StringComparer.OrdinalIgnoreCase);
-
-            if (urls.Count < maxEntries)
-            {
-                var loader = new FileListDataLoader(File.ReadAllText(listFile, Encoding.ASCII));
-                foreach (var entry in loader.GetEntriesForStage(ResListFile.TierFirstPackage, ResListFile.TierFirstPackage))
-                {
-                    if (string.IsNullOrWhiteSpace(entry.contentMd5))
-                        continue;
-
-                    string url = cdnPrefix + entry.contentMd5.Trim();
-                    if (seen.Add(url))
-                        urls.Add(url);
-
-                    if (urls.Count >= maxEntries)
-                        break;
-                }
-            }
+            var urls = SelectPreloadFiles(listFile, maxEntries).Select(name => cdnPrefix + name).ToList();
 
             var pattern = new Regex(@"preloadDataList\s*:\s*\[[^\]]*\]", RegexOptions.Singleline);
             Match block = pattern.Match(gameJs);
@@ -1134,6 +1144,7 @@ namespace ResourceBuildGraph
         [SerializeField] float onDemandErrorMB = 5f;
         [SerializeField] bool blockBuildOnOversizeOnDemand;
         [SerializeField] int maxStorageMB = 200;
+        const string PreloadHelp = "按打包图的首包分发结果生成预下载列表，包含主清单、索引、首包 AB 和直拷文件。相同文件只下载一次，按文件大小从大到小排列。";
         [SerializeField] bool syncFirstPackagePreload = true;
         [SerializeField] bool switchPlatformIfNeeded;
         [SerializeField] int localDebugPort = 8188;
@@ -1654,7 +1665,7 @@ namespace ResourceBuildGraph
                             }
                         }
                         maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存配额（默认推荐 200 MB）。"), 50, 1024);
-                        syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, "开启后自动将【首包输出】所有 AB 写入微信启动封面 preloadFiles 并行预加载列表。");
+                        syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, PreloadHelp);
                         onDemandWarnMB = Mathf.Max(0.05f, ABFieldHelp.FloatField("边玩边下告警阈值 (MiB)", onDemandWarnMB, ABHelpTexts.OnDemandWarnMB));
                         onDemandErrorMB = Mathf.Max(onDemandWarnMB, ABFieldHelp.FloatField("边玩边下严重阈值 (MiB)", onDemandErrorMB, ABHelpTexts.OnDemandErrorMB));
                         blockBuildOnOversizeOnDemand = ABFieldHelp.Toggle("超严重阈值时阻断打包", blockBuildOnOversizeOnDemand, ABHelpTexts.BlockOversizeOnDemand);
@@ -2817,7 +2828,7 @@ namespace ResourceBuildGraph
             EditorGUILayout.HelpBox(
                 "高级总览模式（可随时点右上角【← 返回分步引导】切回四步向导）：\n" +
                 "• 自动配置三段式 Output（首包 / 二次下载 / 边玩边下）与边玩边下单包阈值监控；\n" +
-                "• 自动同步微信 MiniGameConfig（bundlePathIdentifier=\"ab;StreamingAssets;\"、bundleExcludeExtensions=\"json;txt;\" 防清单强缓存、bundleHashLength=32、DeleteStreamingAssets=true、首包并行 preloadFiles）；\n" +
+                "• 自动同步微信 MiniGameConfig（bundlePathIdentifier=\"ab;StreamingAssets;\"、bundleExcludeExtensions=\"json;txt;\" 防清单强缓存、bundleHashLength=32、DeleteStreamingAssets=true），导出时生成首包并行预下载列表；\n" +
                 "• 【CDN 上传极简约定】：小游戏 AB 资源部署/热更只需要上传顶层 version.txt + ab/ 目录（重导代码包时同级带上合并后的 *.webgl.data.unityweb.bin.* 即可，.manifest_* 仅本地留存无需上传）。",
                 MessageType.Info);
 
@@ -2845,7 +2856,7 @@ namespace ResourceBuildGraph
                 ABFieldHelp.Button("小游戏导出目录 (DST)", "微信转换插件导出目标目录：<DST>/minigame 为小游戏代码包目录，<DST>/webgl 为首包资源目录。");
             }
             maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存空间配额（建议 200 MB）。"), 50, 1024);
-            syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, "开启后自动提取【首包输出】所有 AB 的相对地址同步写入 MiniGameConfig.asset 的 preloadFiles 列表。");
+            syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, PreloadHelp);
             if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
                 switchPlatformIfNeeded = EditorGUILayout.Toggle("同时切换工程平台到 WeixinMiniGame", switchPlatformIfNeeded);
 
