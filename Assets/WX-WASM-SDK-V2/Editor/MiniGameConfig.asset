@@ -17,7 +17,7 @@ MonoBehaviour:
     Appid: wx3629769b44ab5a0e
     CDN: http://127.0.0.1:8188
     assetLoadType: 0
-    compressDataPackage: 0
+    compressDataPackage: 1
     VideoUrl: 
     relativeDST: wxbuild
     DST: wxbuild
