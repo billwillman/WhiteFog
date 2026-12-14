@@ -2,7 +2,8 @@
   "name": "ResLib.BuildGraph.Editor",
   "rootNamespace": "",
   "references": [
-    "ResLib.Runtime"
+    "ResLib.Runtime",
+    "ResLib.Editor"
   ],
   "includePlatforms": [
     "Editor"

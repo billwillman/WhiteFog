@@ -1054,7 +1054,7 @@ class AssetBunbleInfo: IDependBinary
 }
 
 // AB Ref Helper
-static class AssetBundleRefHelper
+public static class AssetBundleRefHelper
 {
 	public static void ClearFileMetaMap()
 	{
@@ -1075,7 +1075,7 @@ static class AssetBundleRefHelper
 		return GetAssetBundleRefCount(srcInfo, dependABFileName);
 	} 
 
-	public static int GetAssetBundleRefCount(AssetBunbleInfo srcInfo, string dependABFileName)
+	internal static int GetAssetBundleRefCount(AssetBunbleInfo srcInfo, string dependABFileName)
 	{
 		if (srcInfo == null || string.IsNullOrEmpty(dependABFileName))
 			return 0;
@@ -1086,66 +1086,69 @@ static class AssetBundleRefHelper
 		AssetBunbleInfo depInfo = AssetBundleBuild.FindAssetBundle(dependABFileName);
 		if (depInfo == null)
 			return 0;
-		int ret = 0;
-		if (srcInfo.SubFileCount > 0 && depInfo.SubFileCount > 0)
+		var targets = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		for (int i = 0; i < depInfo.SubFileCount; ++i)
 		{
-			for (int i = 0; i < srcInfo.SubFileCount; ++i)
+			string guid = GetMetaFileGuid(depInfo.GetSubFiles(i));
+			if (!string.IsNullOrEmpty(guid)) targets[guid] = dependABFileName;
+		}
+		var counts = CountReferences(srcInfo.GetSubFiles(), targets);
+		return counts.TryGetValue(dependABFileName, out int count) ? count : 0;
+	}
+
+	// Count serialized references by target asset, then aggregate them by dependency bundle.
+	// A scene retains each distinct asset once. A prefab retains each occurrence.
+	public static Dictionary<string, int> CountReferences(IEnumerable<string> sources,
+		IDictionary<string, string> bundleByGuid)
+	{
+		var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+		if (sources == null || bundleByGuid.Count == 0) return counts;
+		var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+		var buffer = new char[65536];
+		foreach (string source in sources)
+		{
+			if (string.IsNullOrEmpty(source) || !IsYamlFile(source) || !File.Exists(source)) continue;
+			bool scene = AssetBundleBuild.IsSceneExt(Path.GetExtension(source));
+			seen.Clear();
+			using (var reader = new StreamReader(source, Encoding.UTF8, true))
 			{
-				string srcSubFile = srcInfo.GetSubFiles(i);
-				if (string.IsNullOrEmpty(srcSubFile))
-					continue;
-				string srcExt = Path.GetExtension(srcSubFile);
-				bool isSceneFile = AssetBundleBuild.IsSceneExt(srcExt);
-				string yaml = GetYamlStr(srcSubFile);
-				if (string.IsNullOrEmpty(yaml))
+				if (reader.Peek() != '%' || !reader.ReadLine().StartsWith("%YAML", StringComparison.Ordinal))
 					continue;
 
-				for (int j = 0; j < depInfo.SubFileCount; ++j)
+				// Scan even very large animation clips once, keeping a split GUID for the next block.
+				const string marker = "guid: ";
+				const int guidLength = 32;
+				int carry = 0;
+				while (true)
 				{
-					string depSubFile = depInfo.GetSubFiles(j);
-					if (string.IsNullOrEmpty(depSubFile))
-						continue;
-					string guid = GetMetaFileGuid(depSubFile);
-					if (string.IsNullOrEmpty(guid))
-						continue;
-					int refCnt = GetDependRefCount(yaml, guid);
-					if (refCnt > 0)
+					int read = reader.ReadBlock(buffer, carry, buffer.Length - carry);
+					if (read == 0) break;
+					int end = carry + read;
+					int limit = end - marker.Length - guidLength + 1;
+					int pos = 0;
+					while (pos < limit)
 					{
-						if (isSceneFile)
-							ret += 1;
-						else
-							ret += refCnt;
+						int hit = Array.IndexOf(buffer, 'g', pos, limit - pos);
+						if (hit < 0) break;
+						pos = hit + 1;
+						if (!buffer.AsSpan(hit, marker.Length).SequenceEqual(marker.AsSpan())) continue;
+						string guid = new string(buffer, hit + marker.Length, guidLength);
+						if (!bundleByGuid.TryGetValue(guid, out string bundle) || (scene && !seen.Add(guid))) continue;
+						counts.TryGetValue(bundle, out int previous);
+						counts[bundle] = checked(previous + 1);
 					}
+					carry = Math.Min(end, marker.Length + guidLength - 1);
+					Array.Copy(buffer, end - carry, buffer, 0, carry);
 				}
 			}
 		}
-
-		return ret;
-	}
-
-	private static int GetDependRefCount(string srcYaml, string dependGuid)
-	{
-		if (string.IsNullOrEmpty(srcYaml) || string.IsNullOrEmpty(dependGuid))
-			return 0;
-		int searchIdx = 0;
-		int ret = 0;
-		while (searchIdx >= 0)
-		{
-			searchIdx = srcYaml.IndexOf(dependGuid, searchIdx);
-			if (searchIdx >= 0)
-			{
-				++ret;
-				searchIdx += dependGuid.Length;
-			}
-		}
-
-		return ret;
+		return counts;
 	}
 
 	private static string[] _cYamlFileExts = {".unity", ".scene", ".prefab", ".mat", ".controller", ".mask",
 		".flare", ".renderTexture", ".mixer", ".giparams", ".anim", ".overrideController",
 		".physicMaterial", ".physicsMaterial2D", ".guiskin", ".fontsettings", ".shadervariants",
-		".cubemap"};
+		".cubemap", ".asset", ".playable"};
 
 	private static bool IsYamlFile(string fileName)
 	{
@@ -1155,88 +1158,25 @@ static class AssetBundleRefHelper
 		string ext = Path.GetExtension(fileName);
 		for (int i = 0; i < _cYamlFileExts.Length; ++i)
 		{
-			if (string.Compare(ext, _cYamlFileExts[i]) == 0)
+			if (string.Equals(ext, _cYamlFileExts[i], StringComparison.OrdinalIgnoreCase))
 				return true;
 		}
 
 		return false;
 	}
 
-	// fileName is not AssetBundle FileName
-	private static string GetYamlStr(string fileName)
-	{
-		if (string.IsNullOrEmpty(fileName))
-			return string.Empty;
-		fileName = Path.GetFullPath(fileName);
-		if (!File.Exists(fileName))
-			return string.Empty;
-	
-		if (!IsYamlFile(fileName))
-			return string.Empty;
-
-		try
-		{
-			FileStream stream = new FileStream(fileName, FileMode.Open, FileAccess.Read);
-
-			byte[] buf = new byte[stream.Length];
-			stream.Read(buf, 0, buf.Length);
-
-			stream.Close();
-			stream.Dispose();
-
-			string str = System.Text.Encoding.ASCII.GetString(buf);
-			return str;
-		} catch
-		{
-			return string.Empty;
-		}
-	}
-
-	// fileName is not AssetBundle FileName
 	private static string GetMetaFileGuid(string fileName)
 	{
-		string ret = string.Empty;
-		if (mFileMetaMap.TryGetValue(fileName, out ret))
-			return ret;
-		string metaExt = ".meta";
-		string metaFileName = fileName;
-		if (!metaFileName.EndsWith(metaExt, true, System.Globalization.CultureInfo.CurrentCulture))
-			metaFileName += metaExt;
-		metaFileName = System.IO.Path.GetFullPath(metaFileName);
-		if (!File.Exists(metaFileName))
-			return ret;
-		
-		try
-		{
-			FileStream stream = new FileStream(metaFileName, FileMode.Open, FileAccess.Read);
-			byte[] buf = new byte[stream.Length];
-			stream.Read(buf, 0, buf.Length);
-			
-			stream.Close();
-			stream.Dispose();
-			
-			string str = System.Text.Encoding.ASCII.GetString(buf);
-			string guidPre = "guid:";
-			int startIdx = str.IndexOf(guidPre);
-			if (startIdx >= 0)
-			{
-				startIdx += guidPre.Length;
-				int endIdx = str.IndexOf('\n', startIdx);
-				if (endIdx >= 0)
-				{
-					ret = str.Substring(startIdx, endIdx - startIdx);
-					ret = ret.Trim();
-					
-					mFileMetaMap.Add(fileName, ret);
-				}
-			}
-		} catch
-		{
-			// nothing
-		}
-		
-		return ret;
+		if (string.IsNullOrEmpty(fileName)) return string.Empty;
+		if (mFileMetaMap.TryGetValue(fileName, out string guid)) return guid;
+		string path = fileName.Replace('\\', '/');
+		if (Path.IsPathRooted(path)) path = FileUtil.GetProjectRelativePath(path);
+		// Tuanjie can store an encoded GUID in the .meta file. YAML uses the AssetDatabase GUID.
+		guid = AssetDatabase.AssetPathToGUID(path);
+		if (!string.IsNullOrEmpty(guid)) mFileMetaMap[fileName] = guid;
+		return guid;
 	}
+
 	// fileName, Guid
 	private static Dictionary<string, string> mFileMetaMap = new Dictionary<string, string>(); 
 }

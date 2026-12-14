@@ -284,6 +284,15 @@ namespace ResourceBuildGraph
 
         public static void WriteIndex(string path, BuildPlan plan, int compression)
         {
+            var bundleByGuid = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var bundle in plan.bundles)
+            {
+                foreach (string asset in bundle.assets)
+                {
+                    string guid = AssetDatabase.AssetPathToGUID(asset);
+                    if (!string.IsNullOrEmpty(guid)) bundleByGuid.Add(guid, bundle.name);
+                }
+            }
             using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write))
             {
                 DependBinaryFile.ExportFileHeader(stream, plan.bundles.Count, DependBinaryFile.FLAG_UNCOMPRESS);
@@ -299,9 +308,14 @@ namespace ResourceBuildGraph
                             shader = AssetDatabase.LoadAssetAtPath<Shader>(asset).name;
                         DependBinaryFile.ExportToSubFile(stream, entry.GetSubFiles(i), shader);
                     }
-                    // One dependency retain/release per direct AB edge; do not count
-                    // occurrences in YAML as separate runtime ownership relationships.
-                    foreach (var dep in b.dependencies) DependBinaryFile.ExportToDependFile(stream, ABGraphPlanner.RuntimeBundleName(dep), 1);
+                    if (b.dependencies.Count == 0) continue;
+                    var counts = AssetBundleRefHelper.CountReferences(b.assets, bundleByGuid);
+                    foreach (var dep in b.dependencies)
+                    {
+                        // A direct manifest dependency still needs a retain for binary or implicit references.
+                        int count = counts.TryGetValue(dep, out int refs) ? refs : 1;
+                        DependBinaryFile.ExportToDependFile(stream, ABGraphPlanner.RuntimeBundleName(dep), count);
+                    }
                 }
             }
         }
