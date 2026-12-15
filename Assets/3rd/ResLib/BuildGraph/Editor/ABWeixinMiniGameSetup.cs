@@ -1521,6 +1521,50 @@ namespace ResourceBuildGraph
             }
         }
 
+        void DrawWeixinSimdSetting()
+        {
+#if TUANJIE_1_9_OR_NEWER
+            // 与团结 Player Settings 共用一个值，不在窗口或 EditorPrefs 另存一份。
+            bool enabled = PlayerSettings.MiniGame.simdSupport;
+            using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+            {
+                bool next = ABFieldHelp.Toggle("启用 WASM SIMD（默认关闭）", enabled,
+                    "优化向量和矩阵运算。Android 与 iOS 共用这一编译选项。修改后请重新导出小游戏，再进行 WASM 分包。");
+                if (next != enabled)
+                {
+                    PlayerSettings.MiniGame.simdSupport = next;
+                    enabled = PlayerSettings.MiniGame.simdSupport;
+                }
+            }
+            EditorGUILayout.HelpBox("开启 SIMD 可能导致 iOS 启动黑屏，已在 iPhone 11 微信普通模式复现。建议保持关闭。",
+                enabled ? MessageType.Warning : MessageType.Info);
+#endif
+        }
+
+#if TUANJIE_1_9_OR_NEWER
+        // 复用 Proj 会跳过复制 ProjectSettings。只更新生成工程中的开关，保留 BOM、换行和其余设置。
+        static void SyncStagedSimd(string project, bool enabled)
+        {
+            string path = Path.Combine(project, "ProjectSettings", "ProjectSettings.asset");
+            ABProjectPublisher.NoLinks(path);
+            var utf8 = new UTF8Encoding(false, true);
+            using (var file = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            using (var reader = new BinaryReader(file))
+            {
+                string yaml = utf8.GetString(reader.ReadBytes(checked((int)file.Length)));
+                var matches = Regex.Matches(yaml, @"(?m)^  weixinMiniGameSIMDSupport: ([01])\r?$");
+                if (matches.Count != 1)
+                    throw new InvalidOperationException("无法确认 Proj 的微信 SIMD 设置，请重新生成 outPath/Proj。");
+
+                var value = matches[0].Groups[1];
+                char desired = enabled ? '1' : '0';
+                if (value.Value[0] == desired) return;
+                file.Position = utf8.GetByteCount(yaml.Substring(0, value.Index));
+                file.WriteByte((byte)desired);
+            }
+        }
+#endif
+
         void DrawWizardStep1()
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
@@ -1632,6 +1676,8 @@ namespace ResourceBuildGraph
                         "• <DST>/minigame：供微信开发者工具打开的小游戏代码包（WASM 首包与二次下载子包就在这里拆分）；\n" +
                         "• <DST>/webgl：首包数据文件会自动合并进 outPath/。");
                 }
+
+                DrawWeixinSimdSetting();
 
                 // 平台未切到 WeixinMiniGame 时醒目提示一键切换
                 if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
@@ -2003,6 +2049,10 @@ namespace ResourceBuildGraph
                     var job = JsonUtility.FromJson<ABPlayerBuildJob>(File.ReadAllText(jobFile, Encoding.UTF8));
                     if (job != null)
                     {
+#if TUANJIE_1_9_OR_NEWER
+                        if (ABPlayerBuildEntry.IsWeixinMiniGame(job.target))
+                            SyncStagedSimd(projPath, PlayerSettings.MiniGame.simdSupport);
+#endif
                         string dstFull = CurrentExportDstFullPath();
                         if (!string.IsNullOrEmpty(dstFull) && job.wxExportDst != dstFull)
                         {
@@ -2178,6 +2228,7 @@ namespace ResourceBuildGraph
                 // 在主工程向导界面实时展示 outPath/Proj 的导入 / 编译 / 构建 / 微信转换进度与日志！
                 DrawProjLiveProgressCard();
 
+                DrawWeixinSimdSetting();
                 bool hasExistingProj = File.Exists(Path.Combine(CurrentOutputRoot(), "Proj", "ABPlayerBuildJob.json"));
 
                 if (autoBuildInProgress || projExportRunning)
@@ -2856,6 +2907,7 @@ namespace ResourceBuildGraph
                 ABFieldHelp.Button("小游戏导出目录 (DST)", "微信转换插件导出目标目录：<DST>/minigame 为小游戏代码包目录，<DST>/webgl 为首包资源目录。");
             }
             maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存空间配额（建议 200 MB）。"), 50, 1024);
+            DrawWeixinSimdSetting();
             syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, PreloadHelp);
             if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
                 switchPlatformIfNeeded = EditorGUILayout.Toggle("同时切换工程平台到 WeixinMiniGame", switchPlatformIfNeeded);
