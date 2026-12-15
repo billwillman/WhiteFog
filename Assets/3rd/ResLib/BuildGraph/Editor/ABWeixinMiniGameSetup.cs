@@ -951,35 +951,43 @@ namespace ResourceBuildGraph
             return urls.Count;
         }
 
-        // 仅处理向导自己生成的启动代码，保留微信插件、分包工具及项目的其他改动。
-        internal static void ApplyVConsoleSetting(string minigameDir, bool forceOff)
+        // 仅替换向导自己的区块。分包工具可能重新生成 game.js，重跑时不能重复插入。
+        static string SetStartupBlock(string js, string name, string script)
         {
-            string path = Path.Combine(minigameDir, "game.js");
-            ABProjectPublisher.NoLinks(path);
-            var utf8 = new UTF8Encoding(false, true);
-            string original = utf8.GetString(File.ReadAllBytes(path));
-            const string begin = "// ABGraph:begin-vConsole";
-            const string end = "// ABGraph:end-vConsole";
-            string js = original;
+            string begin = "// ABGraph:begin-" + name;
+            string end = "// ABGraph:end-" + name;
             int start = js.IndexOf(begin, StringComparison.Ordinal);
             int stop = js.IndexOf(end, StringComparison.Ordinal);
             if (start >= 0 || stop >= 0)
             {
                 if (start < 0 || stop < start || js.LastIndexOf(begin, StringComparison.Ordinal) != start ||
                     js.LastIndexOf(end, StringComparison.Ordinal) != stop)
-                    throw new InvalidOperationException("game.js 中的 vConsole 标记异常，请重新导出小游戏。");
+                    throw new InvalidOperationException($"game.js 中的 {name} 标记异常，请重新导出小游戏。");
                 stop += end.Length;
                 if (stop < js.Length && js[stop] == '\r') stop++;
                 if (stop < js.Length && js[stop] == '\n') stop++;
                 js = js.Remove(start, stop - start);
             }
-            if (forceOff)
-            {
-                var anchor = Regex.Match(js, @"(?m)^(?:const|let|var)\s+managerConfig\s*=");
-                if (!anchor.Success)
-                    throw new InvalidOperationException("无法定位 game.js 启动配置，未应用强制关闭微信 vConsole。");
-                // 已关闭时不重复设置。微信接口缺失、抛错或拒绝请求均不阻塞启动。
-                const string script = @"(function () {
+            if (string.IsNullOrEmpty(script)) return js;
+            var anchors = Regex.Matches(js, @"(?m)^(?:const|let|var)\s+managerConfig\s*=");
+            if (anchors.Count != 1)
+                throw new InvalidOperationException($"无法唯一定位 game.js 启动配置，未应用 {name}。");
+            string nl = js.Contains("\r\n") ? "\r\n" : "\n";
+            string block = begin + nl + script.Replace("\r\n", "\n").Replace("\n", nl) + nl + end + nl;
+            return js.Insert(anchors[0].Index, block);
+        }
+
+        internal static void ApplyStartupSettings(string minigameDir, bool forceOff, int shortEdge, int fps)
+        {
+            if ((shortEdge != 0 && shortEdge != 1080 && shortEdge != 900 && shortEdge != 720) ||
+                (fps != 60 && fps != 30))
+                throw new ArgumentOutOfRangeException("微信 Android 渲染参数无效。");
+            string path = Path.Combine(minigameDir, "game.js");
+            ABProjectPublisher.NoLinks(path);
+            var utf8 = new UTF8Encoding(false, true);
+            string original = utf8.GetString(File.ReadAllBytes(path));
+            // 已关闭时不重复设置。微信接口缺失、抛错或拒绝请求均不阻塞启动。
+            const string debugScript = @"(function () {
     if (typeof wx === 'undefined' || !wx || typeof wx.setEnableDebug !== 'function') return;
     function warn(err) {
         if (typeof console !== 'undefined' && console.warn) console.warn('[ABGraph] setEnableDebug failed', err);
@@ -991,10 +999,24 @@ namespace ResourceBuildGraph
         wx.setEnableDebug({ enableDebug: false, fail: warn });
     } catch (err) { warn(err); }
 })();";
-                string nl = js.Contains("\r\n") ? "\r\n" : "\n";
-                string block = begin + nl + script.Replace("\r\n", "\n").Replace("\n", nl) + nl + end + nl;
-                js = js.Insert(anchor.Index, block);
-            }
+            // 对齐微信适配器的逻辑屏幕及触控 DPR。必须早于 UnityManager 创建 Canvas。
+            // 帧率由平台桥在引擎初始化后读取，避免被 Emscripten 主循环重置。
+            const string displayScript = @"(function (shortEdge, fps) {
+    try {
+        var device = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync();
+        if (!device || device.platform !== 'android') return;
+        GameGlobal.__abWxAndroidTargetFps = fps;
+        if (!shortEdge) return;
+        var size = Math.min(window.innerWidth, window.innerHeight);
+        var ratio = window.devicePixelRatio;
+        if (size > 0 && isFinite(size) && ratio > 0 && isFinite(ratio) && size * ratio > shortEdge)
+            window.devicePixelRatio = shortEdge / size;
+    } catch (err) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[ABGraph] Android display', err);
+    }
+})";
+            string js = SetStartupBlock(original, "vConsole", forceOff ? debugScript : null);
+            js = SetStartupBlock(js, "android-display", displayScript + $"({shortEdge}, {fps});");
             if (js == original) return;
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
@@ -1584,83 +1606,154 @@ namespace ResourceBuildGraph
             set => EditorPrefs.SetBool("ABGraph.Weixin.ForceVConsoleOff." + Application.dataPath, value);
         }
 
+        static readonly int[] AndroidShortEdges = { 0, 1080, 900, 720 };
+        static readonly string[] AndroidResolutions = { "原生", "1080P", "900P", "720P" };
+        static readonly string[] AndroidFrameRates = { "60 FPS（推荐）", "30 FPS" };
+        static string ResolutionKey => "ABGraph.Weixin.AndroidShortEdge." + Application.dataPath;
+        static string FrameRateKey => "ABGraph.Weixin.AndroidFps." + Application.dataPath;
+        static int ResolutionIndex => Math.Max(0, Array.IndexOf(AndroidShortEdges, EditorPrefs.GetInt(ResolutionKey, 0)));
+        static int AndroidFps => EditorPrefs.GetInt(FrameRateKey, 60) == 30 ? 30 : 60;
+
+        static void ApplyStartupSettings(string dir) =>
+            ABWeixinMiniGameSetup.ApplyStartupSettings(dir, ForceVConsoleOff, AndroidShortEdges[ResolutionIndex], AndroidFps);
+
+        [SerializeField] bool showCommonSettings = true;
+        [SerializeField] bool showIosSettings = true;
+        [SerializeField] bool showAndroidSettings = true;
+
         void DrawWeixinBuildSettings()
         {
-#if TUANJIE_1_9_OR_NEWER
-            // 与团结 Player Settings 共用一个值，不在窗口或 EditorPrefs 另存一份。
-            bool enabled = PlayerSettings.MiniGame.simdSupport;
-            using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("微信小游戏设置（重新导出后生效）", EditorStyles.boldLabel);
+            using (var so = wxConfig != null ? new SerializedObject(wxConfig) : null)
             {
-                bool next = ABFieldHelp.Toggle("启用 WASM SIMD（默认关闭）", enabled,
-                    "优化向量和矩阵运算。Android 与 iOS 共用这一编译选项。修改后请重新导出小游戏，再进行 WASM 分包。");
-                if (next != enabled)
+                var options = so != null ? new WxBuildOptions(so) : default;
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
                 {
-                    PlayerSettings.MiniGame.simdSupport = next;
-                    enabled = PlayerSettings.MiniGame.simdSupport;
+                    showCommonSettings = EditorGUILayout.Foldout(showCommonSettings, "通用", true, EditorStyles.foldoutHeader);
+                    if (showCommonSettings)
+                        using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+                            DrawCommonSettings(so, options);
                 }
+
+                EditorGUILayout.Space(4);
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    showIosSettings = EditorGUILayout.Foldout(showIosSettings, "iOS", true, EditorStyles.foldoutHeader);
+                    if (showIosSettings)
+                        using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+                            DrawIosSettings(so, options);
+                }
+
+                EditorGUILayout.Space(4);
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    showAndroidSettings = EditorGUILayout.Foldout(showAndroidSettings, "Android", true, EditorStyles.foldoutHeader);
+                    if (showAndroidSettings)
+                        using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+                            DrawAndroidSettings();
+                }
+            }
+        }
+
+        void DrawCommonSettings(SerializedObject so, WxBuildOptions options)
+        {
+#if TUANJIE_1_9_OR_NEWER
+            bool enabled = PlayerSettings.MiniGame.simdSupport;
+            bool next = ABFieldHelp.Toggle("WASM SIMD", enabled,
+                "默认关闭。Android 与 iOS 共用这一编译选项。修改后请重新导出小游戏，再进行 WASM 分包。");
+            if (next != enabled && !IsBusyRunningTask)
+            {
+                PlayerSettings.MiniGame.simdSupport = next;
+                enabled = PlayerSettings.MiniGame.simdSupport;
             }
             EditorGUILayout.HelpBox("开启 SIMD 可能导致 iOS 启动黑屏，已在 iPhone 11 微信普通模式复现。建议保持关闭。",
                 enabled ? MessageType.Warning : MessageType.Info);
 #endif
-            if (wxConfig == null) return;
-            using (var so = new SerializedObject(wxConfig))
-            using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+            if (options.HasGlx)
             {
-                var options = new WxBuildOptions(so);
-                EditorGUILayout.LabelField("iOS 渲染（重新导出后生效）", EditorStyles.boldLabel);
-                if (options.HasIosRendering)
+                bool glx = ABFieldHelp.Toggle("EmscriptenGLX", options.glx.boolValue,
+                    "适用于 Android 和 iOS 高性能+，基础库需 ≥ 3.8.12。不支持的环境回退到 WebGL。与 Metal 同开时，符合条件的 iOS 优先使用 Metal。修改后需重新导出并分包。");
+                if (glx != options.glx.boolValue && !IsBusyRunningTask)
                 {
-                    EditorGUI.BeginChangeCheck();
-                    bool plus = ABFieldHelp.Toggle("iOS 高性能 +", options.iosPlus.boolValue,
-                        "基础高性能模式由微信 SDK 默认开启。高性能 + 可改善渲染兼容性，降低 WebContent 内存占用。关闭此项会同时关闭 Metal。");
-                    bool metal;
-                    // SDK 面板可能单独开启 Metal，此时允许在这里取消勾选。
-                    using (new EditorGUI.DisabledScope(!plus && !options.iosMetal.boolValue))
-                        metal = ABFieldHelp.Toggle("iOS Metal", options.iosMetal.boolValue,
-                            "团结引擎的 Metal 渲染选项。请先开启 iOS 高性能 +，重新导出后在 iOS 真机验证画面和性能。");
-                    if (EditorGUI.EndChangeCheck() && !IsBusyRunningTask)
-                    {
-                        options.SetIosRendering(plus, metal);
-                        so.ApplyModifiedProperties();
-                        AssetDatabase.SaveAssetIfDirty(wxConfig);
-                    }
-                    if (!plus && options.iosMetal.boolValue)
-                        EditorGUILayout.HelpBox("微信 SDK 单独开启了 Metal。请开启高性能 + 或关闭 Metal 后再导出。", MessageType.Warning);
-                }
-                else
-                    EditorGUILayout.HelpBox("当前微信 SDK 缺少 iOS 高性能 + 或 Metal 选项。", MessageType.Info);
-
-                if (!options.DebugValid)
-                {
-                    EditorGUILayout.HelpBox("当前微信 SDK 的调试选项不完整，请检查 MiniGameConfig。", MessageType.Warning);
-                    return;
-                }
-
-                EditorGUILayout.LabelField("微信调试选项（重新导出后生效）", EditorStyles.boldLabel);
-                bool forceOff = ForceVConsoleOff;
-                bool nextForceOff = ABFieldHelp.Toggle("强制关闭微信 vConsole", forceOff,
-                    "勾选后，小游戏启动时调用 wx.setEnableDebug 关闭客户端调试。取消勾选保留手机当前状态，不主动打开调试。仅本机本工程生效。");
-                if (forceOff != nextForceOff) ForceVConsoleOff = nextForceOff;
-                EditorGUI.BeginChangeCheck();
-                bool dev = ABFieldHelp.Toggle("开发调试包", options.development.boolValue,
-                    "Development Build 会启用开发构建和调试代码，可能增加包体和运行开销。正式发布建议关闭。");
-                bool connect;
-                using (new EditorGUI.DisabledScope(!dev))
-                    connect = ABFieldHelp.Toggle("自动连接 Profiler", dev && options.profiler.boolValue,
-                        "开发包启动后尝试连接团结 Profiler。关闭开发调试包会同时关闭此项。");
-                bool stats = ABFieldHelp.Toggle("显示性能面板", options.stats.boolValue, "在小游戏中显示微信 SDK 性能面板。");
-                bool modal = ABFieldHelp.Toggle("显示优化建议弹窗", options.modal.boolValue, "允许微信 SDK 在启动时弹出优化建议。");
-                if (EditorGUI.EndChangeCheck() && !IsBusyRunningTask)
-                {
-                    options.development.boolValue = dev;
-                    options.profiler.boolValue = dev && connect;
-                    options.stats.boolValue = stats;
-                    options.modal.boolValue = modal;
+                    options.glx.boolValue = glx;
                     so.ApplyModifiedProperties();
                     AssetDatabase.SaveAssetIfDirty(wxConfig);
                 }
-                if (isProductionMode && (dev || stats || modal))
-                    EditorGUILayout.HelpBox("当前启用了微信调试选项，正式发布前请确认。", MessageType.Warning);
+            }
+
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("调试", EditorStyles.miniBoldLabel);
+            if (!options.DebugValid)
+            {
+                EditorGUILayout.HelpBox("当前微信 SDK 的调试选项不完整，请检查 MiniGameConfig。", MessageType.Warning);
+                return;
+            }
+
+            bool forceOff = ForceVConsoleOff;
+            bool nextForceOff = ABFieldHelp.Toggle("强制关闭微信 vConsole", forceOff,
+                "勾选后，小游戏启动时调用 wx.setEnableDebug 关闭客户端调试。取消勾选保留手机当前状态，不主动打开调试。仅本机本工程生效。");
+            if (forceOff != nextForceOff) ForceVConsoleOff = nextForceOff;
+            EditorGUI.BeginChangeCheck();
+            bool dev = ABFieldHelp.Toggle("开发调试包", options.development.boolValue,
+                "Development Build 会启用开发构建和调试代码，可能增加包体和运行开销。正式发布建议关闭。");
+            bool connect;
+            using (new EditorGUI.DisabledScope(!dev))
+                connect = ABFieldHelp.Toggle("自动连接 Profiler", dev && options.profiler.boolValue,
+                    "开发包启动后尝试连接团结 Profiler。关闭开发调试包会同时关闭此项。");
+            bool stats = ABFieldHelp.Toggle("显示性能面板", options.stats.boolValue, "在小游戏中显示微信 SDK 性能面板。");
+            bool modal = ABFieldHelp.Toggle("显示优化建议弹窗", options.modal.boolValue, "允许微信 SDK 在启动时弹出优化建议。");
+            if (EditorGUI.EndChangeCheck() && !IsBusyRunningTask)
+            {
+                options.development.boolValue = dev;
+                options.profiler.boolValue = dev && connect;
+                options.stats.boolValue = stats;
+                options.modal.boolValue = modal;
+                so.ApplyModifiedProperties();
+                AssetDatabase.SaveAssetIfDirty(wxConfig);
+            }
+            if (isProductionMode && (dev || stats || modal))
+                EditorGUILayout.HelpBox("当前启用了微信调试选项，正式发布前请确认。", MessageType.Warning);
+        }
+
+        void DrawIosSettings(SerializedObject so, WxBuildOptions options)
+        {
+            if (options.HasIosRendering)
+            {
+                EditorGUI.BeginChangeCheck();
+                bool plus = ABFieldHelp.Toggle("iOS 高性能 +", options.iosPlus.boolValue,
+                    "基础高性能模式由微信 SDK 默认开启。高性能 + 可改善渲染兼容性，降低 WebContent 内存占用。关闭此项会同时关闭 Metal。");
+                bool metal;
+                // SDK 面板可能单独开启 Metal，此时允许在这里取消勾选。
+                using (new EditorGUI.DisabledScope(!plus && !options.iosMetal.boolValue))
+                    metal = ABFieldHelp.Toggle("iOS Metal", options.iosMetal.boolValue,
+                        "需要高性能+、微信 ≥ 8.0.63、基础库 ≥ 3.10.0。可与 EmscriptenGLX 同开。重新导出后请在 iOS 真机验证。");
+                if (EditorGUI.EndChangeCheck() && !IsBusyRunningTask)
+                {
+                    options.SetIosRendering(plus, metal);
+                    so.ApplyModifiedProperties();
+                    AssetDatabase.SaveAssetIfDirty(wxConfig);
+                }
+                if (!plus && options.iosMetal.boolValue)
+                    EditorGUILayout.HelpBox("微信 SDK 单独开启了 Metal。请开启高性能 + 或关闭 Metal 后再导出。", MessageType.Warning);
+            }
+            else
+                EditorGUILayout.HelpBox("当前微信 SDK 缺少 iOS 高性能 + 或 Metal 选项。", MessageType.Info);
+        }
+
+        void DrawAndroidSettings()
+        {
+            EditorGUILayout.LabelField("仅本机当前工程，其他平台沿用原有设置", EditorStyles.miniLabel);
+            int index = ResolutionIndex;
+            int selection = ABFieldHelp.Popup("渲染分辨率", index, AndroidResolutions,
+                "仅限微信 Android。按屏幕短边限制渲染像素，保持比例，不放大低分辨率设备。原生保留微信默认像素比。");
+            int rateIndex = AndroidFps == 60 ? 0 : 1;
+            int rate = ABFieldHelp.Popup("目标帧率", rateIndex, AndroidFrameRates,
+                "默认以 60 FPS 为目标。30 FPS 可用于降低发热，实际帧率取决于设备和场景负载。");
+            if (!IsBusyRunningTask)
+            {
+                if (selection != index) EditorPrefs.SetInt(ResolutionKey, AndroidShortEdges[selection]);
+                if (rate != rateIndex) EditorPrefs.SetInt(FrameRateKey, rate == 0 ? 60 : 30);
             }
         }
 
@@ -1668,10 +1761,11 @@ namespace ResourceBuildGraph
         readonly struct WxBuildOptions
         {
             public readonly SerializedProperty development, profiler, stats, modal;
-            public readonly SerializedProperty iosPlus, iosMetal;
+            public readonly SerializedProperty glx, iosPlus, iosMetal;
             public WxBuildOptions(SerializedObject so)
             {
                 var compile = so.FindProperty("CompileOptions");
+                glx = compile?.FindPropertyRelative("enableEmscriptenGLX");
                 iosPlus = compile?.FindPropertyRelative("enableIOSPerformancePlus");
                 iosMetal = compile?.FindPropertyRelative("enableiOSMetal");
                 development = compile?.FindPropertyRelative("DevelopBuild");
@@ -1679,6 +1773,8 @@ namespace ResourceBuildGraph
                 stats = compile?.FindPropertyRelative("enableProfileStats");
                 modal = compile?.FindPropertyRelative("showMonitorSuggestModal");
             }
+
+            public bool HasGlx => glx?.propertyType == SerializedPropertyType.Boolean;
 
             public bool HasIosRendering => iosPlus?.propertyType == SerializedPropertyType.Boolean
                 && iosMetal?.propertyType == SerializedPropertyType.Boolean;
@@ -1696,6 +1792,9 @@ namespace ResourceBuildGraph
 
         static void SyncStagedWeixinSettings(string project)
         {
+            const string displayBridge = "Assets/Plugins/WebGL/WxDisplaySettings.jslib";
+            if (File.Exists(displayBridge) && !File.Exists(Path.Combine(project, displayBridge)))
+                throw new InvalidOperationException("旧 Proj 缺少 Android 帧率桥，请从头完整执行第 2 步生成新 Proj。之后即可复用。");
             var config = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string assetPath);
             if (config == null || !assetPath.StartsWith("Assets/", StringComparison.Ordinal) || assetPath.Contains(".."))
                 throw new InvalidOperationException("无法定位微信 MiniGameConfig，请检查微信插件配置。");
@@ -1710,6 +1809,7 @@ namespace ResourceBuildGraph
                     (options.development.name, dev), (options.profiler.name, dev && options.profiler.boolValue),
                     (options.stats.name, options.stats.boolValue), (options.modal.name, options.modal.boolValue)
                 };
+                if (options.HasGlx) flags.Add((options.glx.name, options.glx.boolValue));
                 if (options.HasIosRendering)
                 {
                     if (options.iosMetal.boolValue && !options.iosPlus.boolValue)
@@ -2268,7 +2368,7 @@ namespace ResourceBuildGraph
                     mergedWebglCount = ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, outRoot);
                     if (syncFirstPackagePreload)
                         ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(CurrentMinigameDir(), outRoot);
-                    ABWeixinMiniGameSetup.ApplyVConsoleSetting(CurrentMinigameDir(), ForceVConsoleOff);
+                    ApplyStartupSettings(CurrentMinigameDir());
                     ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(CurrentMinigameDir(), enableUrlCheck: isProductionMode);
                     return false;
                 }
@@ -2730,7 +2830,7 @@ namespace ResourceBuildGraph
                     GUILayout.FlexibleSpace();
                     if (GUILayout.Button("暂不拆 WASM，直接去第 4 步运行 / 发布 →", GUILayout.Width(250), GUILayout.Height(26)))
                     {
-                        if (!TryApplyVConsoleSetting(mgDir)) GUIUtility.ExitGUI();
+                        if (!TryApplyStartupSettings(mgDir)) GUIUtility.ExitGUI();
                         skippedWasmSplit = true;
                         RefreshWasmSummary();
                         wizardStep = 4;
@@ -2771,17 +2871,17 @@ namespace ResourceBuildGraph
             }
         }
 
-        bool TryApplyVConsoleSetting(string mgDir)
+        bool TryApplyStartupSettings(string mgDir)
         {
             try
             {
-                ABWeixinMiniGameSetup.ApplyVConsoleSetting(mgDir, ForceVConsoleOff);
+                ApplyStartupSettings(mgDir);
                 return true;
             }
             catch (Exception ex)
             {
                 wasmStatusIsError = true;
-                wasmStatusMessage = "应用微信 vConsole 设置失败：" + ex.Message;
+                wasmStatusMessage = "应用微信启动设置失败：" + ex.Message;
                 Repaint();
                 return false;
             }
@@ -2863,7 +2963,7 @@ namespace ResourceBuildGraph
                                 string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
                                 ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(mgDir, outRoot);
                             }
-                            if (!TryApplyVConsoleSetting(mgDir)) return;
+                            if (!TryApplyStartupSettings(mgDir)) return;
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
                             forceRecollectWasm = false;
                             waitingForFirstScreenRun = false;
@@ -2909,7 +3009,7 @@ namespace ResourceBuildGraph
                                 string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
                                 ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(mgDir, outRoot);
                             }
-                            if (!TryApplyVConsoleSetting(mgDir)) return;
+                            if (!TryApplyStartupSettings(mgDir)) return;
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
                             skippedWasmSplit = false;
                             lastWasmLogText = "";
@@ -3307,7 +3407,7 @@ namespace ResourceBuildGraph
                 RunOneClickConfig();
                 bool exported = ABWeixinMiniGameSetup.InvokeWxConvertExport(out string exportMsg);
                 string dst = CurrentExportDstFullPath();
-                if (exported) ABWeixinMiniGameSetup.ApplyVConsoleSetting(CurrentMinigameDir(), ForceVConsoleOff);
+                if (exported) ApplyStartupSettings(CurrentMinigameDir());
                 int merged = exported ? ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, built.outputRoot) : 0;
                 RefreshWasmSummary();
                 workflowStatus = string.Format("三段式 AB 构建完成（共 {0} 包）→ {1} → 已合并 {2} 个 webgl 首包文件到 CDN 目录：{3}\n【CDN 上传提示】AB 热更只需上传顶层 version.txt + ab/ 目录（若本次重导了代码包，连同顶层 *.webgl.data.unityweb.bin.* 一并上传；无需 <版本号>/ 目录与 .manifest_* 目录）。",

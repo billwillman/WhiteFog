@@ -74,9 +74,49 @@ namespace ResourceBuildGraph.Tests
             window.SendEvent(new Event { type = EventType.MouseDown, button = 0, mousePosition = point });
             window.SendEvent(new Event { type = EventType.MouseUp, button = 0, mousePosition = point });
         }
+        static void ReviewWeixinStartup()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "WxStartup-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, "game.js");
+            try
+            {
+                const string entry = "const managerConfig = { contextExt: { enableGLX: true, enableMetal: true } };\r\n";
+                const string split = "import './wasm-split';\r\n";
+                File.WriteAllText(path, entry);
+                ABWeixinMiniGameSetup.ApplyStartupSettings(dir, true, 720, 30);
+                string first = File.ReadAllText(path);
+                Check(first.Contains("device.platform !== 'android'") && first.Contains("})(720, 30);")
+                    && first.Contains("wx.setEnableDebug") && first.EndsWith(entry, StringComparison.Ordinal),
+                    "Android settings precede the engine and preserve GLX, Metal and debug controls");
+                File.WriteAllText(path, split + first);
+                ABWeixinMiniGameSetup.ApplyStartupSettings(dir, true, 720, 30);
+                Check(File.ReadAllText(path) == split + first, "reapplying settings after WASM splitting is idempotent");
+                ABWeixinMiniGameSetup.ApplyStartupSettings(dir, false, 0, 60);
+                string native = File.ReadAllText(path);
+                Check(native.Contains("})(0, 60);") && !native.Contains("})(720, 30);") && !native.Contains("wx.setEnableDebug"),
+                    "reset to native 60 FPS removes the previous cap and vConsole override");
+                File.WriteAllText(path, split + entry);
+                ABWeixinMiniGameSetup.ApplyStartupSettings(dir, false, 0, 60);
+                Check(File.ReadAllText(path) == native, "regenerated split entry receives the same startup settings");
+                string broken = native.Replace("// ABGraph:end-android-display", "");
+                File.WriteAllText(path, broken);
+                bool rejected = false;
+                try { ABWeixinMiniGameSetup.ApplyStartupSettings(dir, true, 900, 60); }
+                catch (InvalidOperationException) { rejected = true; }
+                Check(rejected && File.ReadAllText(path) == broken, "broken startup markers leave the original file untouched");
+            }
+            finally
+            {
+                File.Delete(path);
+                Directory.Delete(dir);
+            }
+        }
+
         static IEnumerator Review()
         {
             Debug.Log("ABPublishGuiReview starting");
+            ReviewWeixinStartup();
             foreach (var check in ABPlayerBuildProgressReview.RunChecks()) Check(true, check);
             graph = ScriptableObject.CreateInstance<ABBuildGraph>(); graph.CreateDefault();
             graph.outputRoot = "Logs/GUI-NoPublish"; graph.useProjectVersion = false;
