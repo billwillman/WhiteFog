@@ -429,6 +429,40 @@ namespace ResourceBuildGraph
             plan.notes.Add("Packages 保留声明；本地包仅复制包本身并改为发布工程内相对路径。包锁不复制，由新工程重新解析；注册表/Git 包需要缓存或网络。");
         }
 
+        // 切换到 WebGL 时，渲染管线可能仍有平台字段等待序列化。
+        // BuildAssetBundles 会写回这些资产，必须在正式构建的最终快照之前按需保存。
+        static bool SaveDirtyWebGLRenderInputs(ProjectCopyPlan copy)
+        {
+            bool saved = false;
+            foreach (var file in copy.files)
+            {
+                string path = file.relative;
+                if (file.rawFile || !path.StartsWith("Assets/", StringComparison.Ordinal) ||
+                    !path.EndsWith(".asset", StringComparison.OrdinalIgnoreCase) ||
+                    !AssetDatabase.IsMainAssetAtPathLoaded(path)) continue;
+
+                var asset = AssetDatabase.LoadMainAssetAtPath(path);
+                if (asset == null || !EditorUtility.IsDirty(asset) || !IsRenderConfiguration(asset)) continue;
+                ABCopySnapshot.Validate(file, verifyContent: true);
+                AssetDatabase.SaveAssetIfDirty(asset);
+                if (asset != null && EditorUtility.IsDirty(asset))
+                    throw new InvalidOperationException("WebGL 渲染配置仍未保存，请检查文件写入权限：" + path);
+                UnityEngine.Debug.Log("[ABPublish] WebGL 构建前保存渲染配置：" + path);
+                saved = true;
+            }
+            return saved;
+        }
+
+        static bool IsRenderConfiguration(UnityEngine.Object asset)
+        {
+            if (asset is UnityEngine.Rendering.RenderPipelineAsset ||
+                asset is UnityEngine.Rendering.RenderPipelineGlobalSettings) return true;
+            // URP 是可选包，打包程序集不直接依赖它。兼容派生的 Renderer Data。
+            for (var type = asset.GetType(); type != null; type = type.BaseType)
+                if (type.FullName == "UnityEngine.Rendering.Universal.ScriptableRendererData") return true;
+            return false;
+        }
+
         public static string BuildAndStage(ABBuildGraph graph, bool launchPlayerBuild, ABPublishArchivePlan archive = null)
         {
             var layout = ABOutputLayout.Resolve(graph);
@@ -438,6 +472,12 @@ namespace ResourceBuildGraph
                 // An invalid new configuration must not move a working old output.
                 ProjectCopyPlan copy = Preview(graph);
                 if (!copy.Valid) throw new ABPublishValidationException(copy);
+                if (graph.target == BuildTarget.WebGL && SaveDirtyWebGLRenderInputs(copy))
+                {
+                    // 保存可能改变依赖关系。重新扫描全部输入，禁止只更新旧快照的大小或哈希。
+                    copy = Preview(graph);
+                    if (!copy.Valid) throw new ABPublishValidationException(copy);
+                }
                 ValidateCopyInputs(copy, graph.fileIoConcurrency);
                 if (archive != null)
                 {
