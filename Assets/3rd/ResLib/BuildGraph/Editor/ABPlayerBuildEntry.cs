@@ -254,6 +254,18 @@ namespace ResourceBuildGraph
                 var compOpts = so.FindProperty("CompileOptions");
                 if (compOpts != null)
                 {
+#if TUANJIE_1_9_OR_NEWER
+                    // 隔离工程启动后，编辑器即使已切到 MiniGame，Player 的子平台仍可能是 Unknown。
+                    // 在 SDK 构建 Metal 前明确指定微信，避免构建工具收到无效的子平台。
+                    if (compOpts.FindPropertyRelative("enableiOSMetal")?.boolValue == true &&
+                        PlayerSettings.MiniGame.GetActiveSubplatform() != MiniGameBuildSubtarget.WeChat)
+                    {
+                        PlayerSettings.MiniGame.SetActiveSubplatform(MiniGameBuildSubtarget.WeChat, true);
+                        if (PlayerSettings.MiniGame.GetActiveSubplatform() != MiniGameBuildSubtarget.WeChat)
+                            throw new InvalidOperationException("iOS Metal 出包无法激活微信小游戏子平台，请检查团结小游戏模块和微信 SDK。");
+                        Debug.Log("[ABPublish] 已为 iOS Metal 构建激活微信小游戏子平台。");
+                    }
+#endif
                     if (PlayerSettings.colorSpace == ColorSpace.Linear)
                     {
                         var webgl2Prop = compOpts.FindPropertyRelative("Webgl2");
