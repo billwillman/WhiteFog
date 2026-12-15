@@ -977,15 +977,21 @@ namespace ResourceBuildGraph
             return js.Insert(anchors[0].Index, block);
         }
 
-        internal static void ApplyStartupSettings(string minigameDir, bool forceOff, int shortEdge, int fps)
+        internal static readonly int[] ShortEdges = { 0, 1080, 900, 720 };
+
+        internal static void ApplyStartupSettings(string minigameDir, bool forceOff, int shortEdge, int fps) =>
+            ApplyStartupSettings(minigameDir, forceOff, shortEdge, fps, 0);
+
+        internal static void ApplyStartupSettings(string minigameDir, bool forceOff, int shortEdge, int fps, int iosShortEdge)
         {
-            if ((shortEdge != 0 && shortEdge != 1080 && shortEdge != 900 && shortEdge != 720) ||
-                (fps != 60 && fps != 30))
-                throw new ArgumentOutOfRangeException("微信 Android 渲染参数无效。");
+            if (!ShortEdges.Contains(shortEdge)) throw new ArgumentOutOfRangeException(nameof(shortEdge));
+            if (!ShortEdges.Contains(iosShortEdge)) throw new ArgumentOutOfRangeException(nameof(iosShortEdge));
+            if (fps != 60 && fps != 30) throw new ArgumentOutOfRangeException(nameof(fps));
             string path = Path.Combine(minigameDir, "game.js");
             ABProjectPublisher.NoLinks(path);
             var utf8 = new UTF8Encoding(false, true);
-            string original = utf8.GetString(File.ReadAllBytes(path));
+            byte[] originalBytes = File.ReadAllBytes(path);
+            string original = utf8.GetString(originalBytes);
             // 已关闭时不重复设置。微信接口缺失、抛错或拒绝请求均不阻塞启动。
             const string debugScript = @"(function () {
     if (typeof wx === 'undefined' || !wx || typeof wx.setEnableDebug !== 'function') return;
@@ -999,32 +1005,47 @@ namespace ResourceBuildGraph
         wx.setEnableDebug({ enableDebug: false, fail: warn });
     } catch (err) { warn(err); }
 })();";
-            // 对齐微信适配器的逻辑屏幕及触控 DPR。必须早于 UnityManager 创建 Canvas。
-            // 帧率由平台桥在引擎初始化后读取，避免被 Emscripten 主循环重置。
-            const string displayScript = @"(function (shortEdge, fps) {
-    try {
-        var device = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync();
-        if (!device || device.platform !== 'android') return;
-        GameGlobal.__abWxAndroidTargetFps = fps;
-        if (!shortEdge) return;
-        var size = Math.min(window.innerWidth, window.innerHeight);
-        var ratio = window.devicePixelRatio;
-        if (size > 0 && isFinite(size) && ratio > 0 && isFinite(ratio) && size * ratio > shortEdge)
-            window.devicePixelRatio = shortEdge / size;
-    } catch (err) {
-        if (typeof console !== 'undefined' && console.warn) console.warn('[ABGraph] Android display', err);
-    }
-})";
             string js = SetStartupBlock(original, "vConsole", forceOff ? debugScript : null);
-            js = SetStartupBlock(js, "android-display", displayScript + $"({shortEdge}, {fps});");
+            js = SetStartupBlock(js, "android-display", DisplayScript("android", shortEdge, fps));
+            // 沿用微信设置时移除先前的限制，保留 SDK 在 check-version.js 中设置的像素比。
+            js = SetStartupBlock(js, "ios-display", iosShortEdge == 0 ? null : DisplayScript("ios", iosShortEdge));
             if (js == original) return;
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 File.WriteAllText(temp, js, utf8);
-                File.Replace(temp, path, null);
+                // 分包后连续写入时，Windows 可能短暂占用 game.js。只重试未被其他工具改写的原文件。
+                for (int attempt = 0; ; attempt++)
+                {
+                    try { File.Replace(temp, path, null); break; }
+                    catch (IOException) when (attempt < 3 && File.Exists(temp) && File.Exists(path))
+                    {
+                        Thread.Sleep(50 << attempt);
+                        if (!File.ReadAllBytes(path).SequenceEqual(originalBytes)) throw;
+                    }
+                }
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
+        // 在 UnityManager 创建画布前按微信逻辑短边限制 DPR。仅 Android 将目标帧率交给平台桥。
+        static string DisplayScript(string platform, int shortEdge, int? androidFps = null)
+        {
+            string setFps = androidFps.HasValue ? "\n        GameGlobal.__abWxAndroidTargetFps = fps;" : "";
+            string args = androidFps.HasValue ? $"{shortEdge}, {androidFps.Value}" : shortEdge.ToString();
+            return $@"(function (shortEdge, fps) {{
+    try {{
+        var device = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync();
+        if (!device || device.platform !== '{platform}') return;{setFps}
+        if (!shortEdge) return;
+        var size = Math.min(window.innerWidth, window.innerHeight);
+        var ratio = window.devicePixelRatio;
+        if (size > 0 && isFinite(size) && ratio > 0 && isFinite(ratio) && size * ratio > shortEdge)
+            window.devicePixelRatio = shortEdge / size;
+    }} catch (err) {{
+        if (typeof console !== 'undefined' && console.warn) console.warn('[ABGraph] {platform} display', err);
+    }}
+}})({args});";
         }
 
         // 调用微信转换插件 WXConvertCore.DoExport() 导出小游戏工程
@@ -1606,16 +1627,22 @@ namespace ResourceBuildGraph
             set => EditorPrefs.SetBool("ABGraph.Weixin.ForceVConsoleOff." + Application.dataPath, value);
         }
 
-        static readonly int[] AndroidShortEdges = { 0, 1080, 900, 720 };
-        static readonly string[] AndroidResolutions = { "原生", "1080P", "900P", "720P" };
+        static string[] ResolutionLabels(string defaultLabel) =>
+            ABWeixinMiniGameSetup.ShortEdges.Select(edge => edge == 0 ? defaultLabel : edge + "P").ToArray();
+        static readonly string[] IosResolutions = ResolutionLabels("沿用微信设置");
+        static readonly string[] AndroidResolutions = ResolutionLabels("原生");
         static readonly string[] AndroidFrameRates = { "60 FPS（推荐）", "30 FPS" };
-        static string ResolutionKey => "ABGraph.Weixin.AndroidShortEdge." + Application.dataPath;
+        static string IosResolutionKey => "ABGraph.Weixin.IosShortEdge." + Application.dataPath;
+        static string AndroidResolutionKey => "ABGraph.Weixin.AndroidShortEdge." + Application.dataPath;
         static string FrameRateKey => "ABGraph.Weixin.AndroidFps." + Application.dataPath;
-        static int ResolutionIndex => Math.Max(0, Array.IndexOf(AndroidShortEdges, EditorPrefs.GetInt(ResolutionKey, 0)));
+        static int ResolutionIndex(string key) =>
+            Math.Max(0, Array.IndexOf(ABWeixinMiniGameSetup.ShortEdges, EditorPrefs.GetInt(key, 0)));
+        static int ShortEdge(string key) => ABWeixinMiniGameSetup.ShortEdges[ResolutionIndex(key)];
         static int AndroidFps => EditorPrefs.GetInt(FrameRateKey, 60) == 30 ? 30 : 60;
 
         static void ApplyStartupSettings(string dir) =>
-            ABWeixinMiniGameSetup.ApplyStartupSettings(dir, ForceVConsoleOff, AndroidShortEdges[ResolutionIndex], AndroidFps);
+            ABWeixinMiniGameSetup.ApplyStartupSettings(dir, ForceVConsoleOff, ShortEdge(AndroidResolutionKey),
+                AndroidFps, ShortEdge(IosResolutionKey));
 
         [SerializeField] bool showCommonSettings = true;
         [SerializeField] bool showIosSettings = true;
@@ -1739,22 +1766,28 @@ namespace ResourceBuildGraph
             }
             else
                 EditorGUILayout.HelpBox("当前微信 SDK 缺少 iOS 高性能 + 或 Metal 选项。", MessageType.Info);
+
+            DrawResolution(IosResolutionKey, IosResolutions,
+                "仅限微信 iOS。沿用微信设置时保留 SDK 像素比。其他档位按画布短边限制像素，UI 也会受影响。");
+        }
+
+        void DrawResolution(string key, string[] labels, string help)
+        {
+            EditorGUILayout.LabelField("仅本机当前工程，其他平台沿用原有设置", EditorStyles.miniLabel);
+            int index = ResolutionIndex(key);
+            int selection = ABFieldHelp.Popup("渲染分辨率", index, labels, help);
+            if (!IsBusyRunningTask && selection != index)
+                EditorPrefs.SetInt(key, ABWeixinMiniGameSetup.ShortEdges[selection]);
         }
 
         void DrawAndroidSettings()
         {
-            EditorGUILayout.LabelField("仅本机当前工程，其他平台沿用原有设置", EditorStyles.miniLabel);
-            int index = ResolutionIndex;
-            int selection = ABFieldHelp.Popup("渲染分辨率", index, AndroidResolutions,
+            DrawResolution(AndroidResolutionKey, AndroidResolutions,
                 "仅限微信 Android。按屏幕短边限制渲染像素，保持比例，不放大低分辨率设备。原生保留微信默认像素比。");
             int rateIndex = AndroidFps == 60 ? 0 : 1;
             int rate = ABFieldHelp.Popup("目标帧率", rateIndex, AndroidFrameRates,
                 "默认以 60 FPS 为目标。30 FPS 可用于降低发热，实际帧率取决于设备和场景负载。");
-            if (!IsBusyRunningTask)
-            {
-                if (selection != index) EditorPrefs.SetInt(ResolutionKey, AndroidShortEdges[selection]);
-                if (rate != rateIndex) EditorPrefs.SetInt(FrameRateKey, rate == 0 ? 60 : 30);
-            }
+            if (!IsBusyRunningTask && rate != rateIndex) EditorPrefs.SetInt(FrameRateKey, rate == 0 ? 60 : 30);
         }
 
         // 与微信插件面板共用 MiniGameConfig，避免窗口另存一套设置。
