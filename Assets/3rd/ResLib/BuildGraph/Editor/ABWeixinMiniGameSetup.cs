@@ -1606,8 +1606,31 @@ namespace ResourceBuildGraph
             using (var so = new SerializedObject(wxConfig))
             using (new EditorGUI.DisabledScope(IsBusyRunningTask))
             {
-                var options = new WxDebugOptions(so);
-                if (!options.Valid)
+                var options = new WxBuildOptions(so);
+                EditorGUILayout.LabelField("iOS 渲染（重新导出后生效）", EditorStyles.boldLabel);
+                if (options.HasIosRendering)
+                {
+                    EditorGUI.BeginChangeCheck();
+                    bool plus = ABFieldHelp.Toggle("iOS 高性能 +", options.iosPlus.boolValue,
+                        "基础高性能模式由微信 SDK 默认开启。高性能 + 可改善渲染兼容性，降低 WebContent 内存占用。关闭此项会同时关闭 Metal。");
+                    bool metal;
+                    // SDK 面板可能单独开启 Metal，此时允许在这里取消勾选。
+                    using (new EditorGUI.DisabledScope(!plus && !options.iosMetal.boolValue))
+                        metal = ABFieldHelp.Toggle("iOS Metal", options.iosMetal.boolValue,
+                            "团结引擎的 Metal 渲染选项。请先开启 iOS 高性能 +，重新导出后在 iOS 真机验证画面和性能。");
+                    if (EditorGUI.EndChangeCheck() && !IsBusyRunningTask)
+                    {
+                        options.SetIosRendering(plus, metal);
+                        so.ApplyModifiedProperties();
+                        AssetDatabase.SaveAssetIfDirty(wxConfig);
+                    }
+                    if (!plus && options.iosMetal.boolValue)
+                        EditorGUILayout.HelpBox("微信 SDK 单独开启了 Metal。请开启高性能 + 或关闭 Metal 后再导出。", MessageType.Warning);
+                }
+                else
+                    EditorGUILayout.HelpBox("当前微信 SDK 缺少 iOS 高性能 + 或 Metal 选项。", MessageType.Info);
+
+                if (!options.DebugValid)
                 {
                     EditorGUILayout.HelpBox("当前微信 SDK 的调试选项不完整，请检查 MiniGameConfig。", MessageType.Warning);
                     return;
@@ -1642,19 +1665,31 @@ namespace ResourceBuildGraph
         }
 
         // 与微信插件面板共用 MiniGameConfig，避免窗口另存一套设置。
-        readonly struct WxDebugOptions
+        readonly struct WxBuildOptions
         {
             public readonly SerializedProperty development, profiler, stats, modal;
-            public WxDebugOptions(SerializedObject so)
+            public readonly SerializedProperty iosPlus, iosMetal;
+            public WxBuildOptions(SerializedObject so)
             {
                 var compile = so.FindProperty("CompileOptions");
+                iosPlus = compile?.FindPropertyRelative("enableIOSPerformancePlus");
+                iosMetal = compile?.FindPropertyRelative("enableiOSMetal");
                 development = compile?.FindPropertyRelative("DevelopBuild");
                 profiler = compile?.FindPropertyRelative("AutoProfile");
                 stats = compile?.FindPropertyRelative("enableProfileStats");
                 modal = compile?.FindPropertyRelative("showMonitorSuggestModal");
             }
 
-            public bool Valid => development?.propertyType == SerializedPropertyType.Boolean
+            public bool HasIosRendering => iosPlus?.propertyType == SerializedPropertyType.Boolean
+                && iosMetal?.propertyType == SerializedPropertyType.Boolean;
+
+            public void SetIosRendering(bool plus, bool metal)
+            {
+                iosPlus.boolValue = plus;
+                iosMetal.boolValue = plus && metal;
+            }
+
+            public bool DebugValid => development?.propertyType == SerializedPropertyType.Boolean
                 && profiler?.propertyType == SerializedPropertyType.Boolean && stats?.propertyType == SerializedPropertyType.Boolean
                 && modal?.propertyType == SerializedPropertyType.Boolean;
         }
@@ -1666,13 +1701,23 @@ namespace ResourceBuildGraph
                 throw new InvalidOperationException("无法定位微信 MiniGameConfig，请检查微信插件配置。");
             using (var so = new SerializedObject(config))
             {
-                var options = new WxDebugOptions(so);
-                if (!options.Valid)
+                var options = new WxBuildOptions(so);
+                if (!options.DebugValid)
                     throw new InvalidOperationException("无法确认微信调试选项，请检查 MiniGameConfig。");
                 bool dev = options.development.boolValue;
-                SyncStagedFlags(Path.Combine(project, assetPath), "  CompileOptions",
+                var flags = new List<(string key, bool enabled)>
+                {
                     (options.development.name, dev), (options.profiler.name, dev && options.profiler.boolValue),
-                    (options.stats.name, options.stats.boolValue), (options.modal.name, options.modal.boolValue));
+                    (options.stats.name, options.stats.boolValue), (options.modal.name, options.modal.boolValue)
+                };
+                if (options.HasIosRendering)
+                {
+                    if (options.iosMetal.boolValue && !options.iosPlus.boolValue)
+                        throw new InvalidOperationException("iOS Metal 需要 iOS 高性能 +。请在向导中开启高性能 + 或关闭 Metal。");
+                    flags.Add((options.iosPlus.name, options.iosPlus.boolValue));
+                    flags.Add((options.iosMetal.name, options.iosMetal.boolValue));
+                }
+                SyncStagedFlags(Path.Combine(project, assetPath), "  CompileOptions", flags.ToArray());
             }
 #if TUANJIE_1_9_OR_NEWER
             SyncStagedFlags(Path.Combine(project, "ProjectSettings", "ProjectSettings.asset"), "PlayerSettings",
