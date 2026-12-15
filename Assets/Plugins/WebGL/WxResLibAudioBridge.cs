@@ -8,7 +8,7 @@ using WeChatWASM;
 namespace SoftKitty.Platform
 {
     // Only raw entries opt in. The regular AudioClip and spatial skill loaders keep their own lifetimes.
-    internal sealed class WxResLibAudioBridge : IDirectAudioPlaybackHandler
+    internal sealed class WxResLibAudioBridge : IPreparedDirectAudioPlayback
     {
         private static bool? supportsOgg;
 
@@ -26,6 +26,19 @@ namespace SoftKitty.Platform
             string key, string url, string content, float volume, float pitch, int loop);
         [DllImport("__Internal")] private static extern void WxWebAudio_StopDirect(int token);
         [DllImport("__Internal")] private static extern void WxWebAudio_UnloadSeBank(string bank);
+
+        [DllImport("__Internal")] private static extern int WxWebAudio_PrepareDirect(string key, string url, string content);
+        [DllImport("__Internal")] private static extern float WxWebAudio_DirectDuration(int token);
+        [DllImport("__Internal")] private static extern int WxWebAudio_StartDirect(int token, float volume, float pitch, float offset);
+
+        public int PrepareDirectAudio(ResDirectAudioAsset asset) =>
+            asset && !string.IsNullOrEmpty(asset.EffectiveUrl)
+                ? WxWebAudio_PrepareDirect(asset.LogicalPath, asset.EffectiveUrl, asset.ContentMd5WithExt) : 0;
+
+        public float GetDirectDuration(int token) => WxWebAudio_DirectDuration(token);
+
+        public bool StartPreparedAudio(int token, float volume, float pitch, float offset) =>
+            WxWebAudio_StartDirect(token, volume, pitch, offset) > 0;
 
         public int PlayDirectAudio(ResDirectAudioAsset asset, float volume, float pitch, bool loop)
         {

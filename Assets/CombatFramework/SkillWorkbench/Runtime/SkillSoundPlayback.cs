@@ -12,20 +12,31 @@ namespace SoftKitty
         public string path = "";
         public string guid = "";
         public float clipLength;
+        public bool preferDirectPlayback;
 
         public SkillAudioBinding Copy() => new SkillAudioBinding
         {
             path = path,
             guid = guid,
-            clipLength = clipLength
+            clipLength = clipLength,
+            preferDirectPlayback = preferDirectPlayback
         };
+    }
+
+    // Preparation never starts a sound. Only the skill clock decides whether it is still timely.
+    public interface IPreparedDirectAudioPlayback : IDirectAudioPlaybackHandler
+    {
+        int PrepareDirectAudio(ResDirectAudioAsset asset);
+        // Zero while loading, negative on failure or completion, otherwise the decoded length in seconds.
+        float GetDirectDuration(int token);
+        bool StartPreparedAudio(int token, float volume, float pitch, float offset);
     }
 
     [DisallowMultipleComponent]
     [RequireComponent(typeof(BaseResLoaderAsyncMono), typeof(AudioSource))]
     public sealed class SkillSoundPlayback : MonoBehaviour, ICustomLoaderEvent
     {
-        private enum NodeState { Idle, Loading, Playing }
+        private enum NodeState { Idle, Loading, PreparingDirect, Playing }
 
         private sealed class ScenePool : MonoBehaviour
         {
@@ -102,6 +113,8 @@ namespace SoftKitty
         private NodeState state;
         private string address;
         private AudioClip syncClip;
+        private IPreparedDirectAudioPlayback directPlayer;
+        private int directVoice;
         private bool loadedViaAsync;
         private double startedAt;
         private float duration;
@@ -132,10 +145,14 @@ namespace SoftKitty
         }
 
         internal static void Play2D(Scene scene, string address, double startedAt, float duration, float volume)
+            => Play2D(scene, address, startedAt, duration, volume, false);
+
+        internal static void Play2D(Scene scene, string address, double startedAt, float duration, float volume,
+            bool preferDirectPlayback)
         {
             var ownerPool = ScenePool.For(scene);
             if (!ownerPool) return;
-            ownerPool.Rent().Begin(ownerPool, address, startedAt, duration, false, default, Vector3.zero, volume);
+            ownerPool.Rent().Begin(ownerPool, address, startedAt, duration, false, default, Vector3.zero, volume, preferDirectPlayback);
         }
 
         internal static void Play3D(Scene scene, string address, double startedAt, float duration,
@@ -153,7 +170,7 @@ namespace SoftKitty
         }
 
         private void Begin(ScenePool ownerPool, string clipAddress, double triggerTime, float configuredDuration,
-            bool is3d, SkillEntityHandle target, Vector3 fallbackPos, float soundVolume)
+            bool is3d, SkillEntityHandle target, Vector3 fallbackPos, float soundVolume, bool preferDirectPlayback = false)
         {
             pool = ownerPool;
             address = clipAddress;
@@ -173,6 +190,27 @@ namespace SoftKitty
                 transform.position = lastPosition;
             }
 
+            else if (preferDirectPlayback && DirectAudioLeaseRegistry.PlaybackHandler is IPreparedDirectAudioPlayback player)
+            {
+                var mapped = loader.LoadDirectAudioIfMapped(this, address, address);
+                if (mapped)
+                {
+                    // Even with synchronous AB loading, a mapped file needs an asynchronous decoder.
+                    loadedViaAsync = true;
+                    directPlayer = player;
+                    directVoice = player.PrepareDirectAudio(mapped);
+                    state = NodeState.PreparingDirect;
+                    enabled = true;
+                    UpdateDirectLoad();
+                    return;
+                }
+            }
+
+            LoadClip();
+        }
+
+        private void LoadClip()
+        {
             if (loadedViaAsync)
             {
                 state = NodeState.Loading;
@@ -194,14 +232,71 @@ namespace SoftKitty
             StartPlayback(syncClip, 0f);
         }
 
+        private void UpdateDirectLoad()
+        {
+            double elapsed = Math.Max(0d, CombatClock.Now() - startedAt);
+            if (duration > 0f && elapsed >= duration)
+            {
+                TotalSkippedCount++;
+                Recycle(clearLoaded: true);
+                return;
+            }
+
+            float length = directVoice > 0 ? directPlayer.GetDirectDuration(directVoice) : -1f;
+            if (length < 0f)
+            {
+                // No context or decoding failed. Return the URL lease before requesting a Unity clip.
+                FallbackToClip();
+                return;
+            }
+            if (length == 0f || AudioListener.pause)
+            {
+                if (loadingElapsed > LoadingTimeout) Recycle(clearLoaded: true);
+                return;
+            }
+
+            if (!TryStartOffset(length, out var offset))
+            {
+                TotalSkippedCount++;
+                Recycle(clearLoaded: true);
+                return;
+            }
+            if (!directPlayer.StartPreparedAudio(directVoice, PlaybackVolume(SGD_Settings.Instance), source.pitch, offset))
+            {
+                FallbackToClip();
+                return;
+            }
+            MarkPlaying(length, offset);
+        }
+
+        private void FallbackToClip()
+        {
+            StopDirect();
+            loader.ClearAudioClip(this, address);
+            LoadClip();
+        }
+
+        private void StopDirect()
+        {
+            if (directVoice > 0) directPlayer.StopDirectAudioVoice(directVoice);
+            directVoice = 0;
+            directPlayer = null;
+        }
+
+        private bool TryStartOffset(float length, out float offset)
+        {
+            double elapsed = Math.Max(0d, CombatClock.Now() - startedAt);
+            float limit = duration > 0f ? Mathf.Min(duration, length) : length;
+            offset = elapsed > 0.02d ? (float)elapsed : 0f;
+            return elapsed < limit && elapsed < length - 0.01f;
+        }
+
         public bool OnLoaded(UnityEngine.Object targetRes, BaseResLoaderAsyncType asyncType, string resName, string tag)
         {
             if (state != NodeState.Loading || asyncType != BaseResLoaderAsyncType.AudioClipAsset || !(targetRes is AudioClip clip))
                 return false;
 
-            double elapsed = Math.Max(0d, CombatClock.Now() - startedAt);
-            float limit = duration > 0f ? Mathf.Min(duration, clip.length) : clip.length;
-            if (elapsed >= limit || elapsed >= clip.length - 0.01f)
+            if (!TryStartOffset(clip.length, out var offset))
             {
                 TotalSkippedCount++;
                 Recycle(clearLoaded: false);
@@ -210,7 +305,7 @@ namespace SoftKitty
 
             try
             {
-                StartPlayback(clip, elapsed > 0.02d ? (float)elapsed : 0f);
+                StartPlayback(clip, offset);
             }
             catch (Exception ex)
             {
@@ -220,6 +315,9 @@ namespace SoftKitty
             }
             return true;
         }
+
+        private float PlaybackVolume(SGD_Settings settings) =>
+            Mathf.Clamp01(volume * (settings ? settings.VolumeMultiplier : 1f));
 
         private void StartPlayback(AudioClip clip, float startOffset)
         {
@@ -236,7 +334,7 @@ namespace SoftKitty
             source.loop = false;
             source.spatialBlend = spatial ? 1f : 0f;
             source.priority = settings ? settings.AudioPriority : 128;
-            source.volume = Mathf.Clamp01(volume * (settings ? settings.VolumeMultiplier : 1f));
+            source.volume = PlaybackVolume(settings);
 
             float appliedOffset = 0f;
             if (startOffset > 0.02f && clip.length > 0.04f && startOffset < clip.length - 0.01f &&
@@ -257,20 +355,33 @@ namespace SoftKitty
             {
                 source.time = 0f;
             }
-            LastStartOffset = appliedOffset;
             source.Play();
 
             engineStartedPlaying = source.isPlaying;
+            MarkPlaying(clip.length, appliedOffset);
+        }
+
+        private void MarkPlaying(float length, float appliedOffset)
+        {
+            LastStartOffset = appliedOffset;
             playElapsed = 0f;
-            float remainingLength = Mathf.Max(0.01f, clip.length - appliedOffset);
+            float remainingLength = Mathf.Max(0.01f, length - appliedOffset);
             playDuration = Mathf.Max(0.01f, remainingLength / Mathf.Max(0.01f, Mathf.Abs(source.pitch)));
             state = NodeState.Playing;
             enabled = true;
             TotalPlayedCount++;
         }
 
+        private const float LoadingTimeout = 30f;
+
         private void Update()
         {
+            if (state == NodeState.PreparingDirect)
+            {
+                loadingElapsed += Time.unscaledDeltaTime;
+                UpdateDirectLoad();
+                return;
+            }
             if (state == NodeState.Loading)
             {
                 if (!loader || !loader.HasLoadingAsync(this, BaseResLoaderAsyncType.AudioClipAsset, address))
@@ -280,7 +391,7 @@ namespace SoftKitty
                     return;
                 }
                 loadingElapsed += Time.unscaledDeltaTime;
-                if (loadingElapsed > 30f)
+                if (loadingElapsed > LoadingTimeout)
                 {
                     Debug.LogWarning("技能音效异步加载超时（>30s），已取消：" + address, this);
                     loader.OnDestroyObj(this);
@@ -312,6 +423,13 @@ namespace SoftKitty
             }
             playElapsed += Time.unscaledDeltaTime;
 
+            if (directPlayer != null)
+            {
+                if (directPlayer.GetDirectDuration(directVoice) <= 0f || playElapsed >= playDuration + 0.25f)
+                    Recycle(clearLoaded: true);
+                return;
+            }
+
             bool finished = engineStartedPlaying
                 ? ((!source.isPlaying && (Application.isFocused || Application.runInBackground)) || playElapsed >= playDuration + 0.25f)
                 : playElapsed >= playDuration;
@@ -321,9 +439,10 @@ namespace SoftKitty
 
         private void OnDestroy()
         {
+            StopDirect();
             if (state == NodeState.Loading && loader)
                 loader.OnDestroyObj(this);
-            else if (state == NodeState.Playing && loader)
+            else if ((state == NodeState.Playing || state == NodeState.PreparingDirect) && loader)
             {
                 if (loadedViaAsync && !string.IsNullOrEmpty(address))
                     loader.ClearAudioClip(this, address);
@@ -343,6 +462,7 @@ namespace SoftKitty
 
         private void Recycle(bool clearLoaded)
         {
+            StopDirect();
             string loadedAddress = address;
             state = NodeState.Idle;
             enabled = false;

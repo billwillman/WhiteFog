@@ -29,6 +29,7 @@ namespace SoftKitty
                 }
                 else if (TryBuildBinding(picked, out var binding, out string error))
                 {
+                    binding.preferDirectPlayback = action.audioBinding?.preferDirectPlayback == true;
                     applyChange(() => ApplyBinding(action, binding));
                 }
                 else
@@ -36,6 +37,28 @@ namespace SoftKitty
                     EditorWindow.focusedWindow?.ShowNotification(new GUIContent(error));
                 }
                 current = Resolve(action, out missing, out missingMessage);
+            }
+
+            if (!action.BoolValues.ElementAtOrDefault(0))
+            {
+                using (new EditorGUI.DisabledScope(!current))
+                {
+                    bool enabled = action.audioBinding?.preferDirectPlayback == true;
+                    bool requested = SkillFieldHelp.Toggle("直拷时使用 JSB", enabled,
+                        "仅用于 2D 音效。勾选后，微信小游戏中命中直拷清单的音效由 WebAudio 播放。未勾选、未命中或编辑器预览时仍用 AudioSource。打包规则需单独配置。");
+                    if (requested != enabled)
+                    {
+                        if (action.audioBinding != null)
+                            applyChange(() => action.audioBinding.preferDirectPlayback = requested);
+                        else if (TryBuildBinding(current, out var legacy, out string error))
+                        {
+                            legacy.preferDirectPlayback = requested;
+                            applyChange(() => ApplyBinding(action, legacy));
+                        }
+                        else
+                            EditorWindow.focusedWindow?.ShowNotification(new GUIContent(error));
+                    }
+                }
             }
 
             float seconds = current

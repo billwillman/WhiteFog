@@ -73,7 +73,8 @@ namespace SoftKitty
             var scene = owner ? owner.gameObject.scene
                 : (state.RootState.RootInstance ? state.RootState.RootInstance.scene : default);
             if (scene.IsValid())
-                SkillSoundPlayback.Play2D(scene, address, startedAt, duration, volume);
+                SkillSoundPlayback.Play2D(scene, address, startedAt, duration, volume,
+                    audioBinding?.preferDirectPlayback == true);
         }
 
         private EntityComponent FindOwner(GraphRuntimeState state)

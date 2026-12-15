@@ -523,7 +523,7 @@ mergeInto(LibraryManager.library, {
     },
     // ResLib stops by token. A pending decode can be shared, but a stopped
     // request must not start when that decode completes.
-    playDirect: function (id, path, content, volume, pitch, loop) {
+    prepareDirect: function (id, path, content, loop) {
       var s = this;
       if (!id || !path || !s.ensureContext()) return 0;
       var entry = s.seMap[id];
@@ -541,16 +541,30 @@ mergeInto(LibraryManager.library, {
       do {
         token = s.nextDirectVoice = s.nextDirectVoice >= 2147483647 ? 1 : s.nextDirectVoice + 1;
       } while (voices[token]);
-      var voice = voices[token] = { id: id, token: token, loop: loop, source: null };
-      function start() {
-        if (voices[token] !== voice) return 0;
-        if (s.seMap && s.seMap[id] === entry && entry.status === 2 &&
-            s.playSe(id, volume, pitch, 0, 0, 0, 0, 0, 0, 0, voice)) return token;
-        delete voices[token];
-        return 0;
-      }
-      if (entry.status === 2) return start();
-      entry.ready.then(start);
+      voices[token] = { id: id, token: token, loop: loop, source: null, entry: entry };
+      return token;
+    },
+    directDuration: function (token) {
+      var voice = this.directVoices && this.directVoices[token];
+      if (!voice || voice.entry.status < 0) return -1;
+      return voice.entry.buffer ? voice.entry.buffer.duration : 0;
+    },
+    startDirect: function (token, volume, pitch, offset) {
+      var voice = this.directVoices && this.directVoices[token];
+      if (!voice || voice.source) return 0;
+      if (this.seMap && this.seMap[voice.id] === voice.entry && voice.entry.status === 2 &&
+          this.playSe(voice.id, volume, pitch, 0, 0, 0, 0, 0, 0, offset, voice)) return token;
+      delete this.directVoices[token];
+      return 0;
+    },
+    playDirect: function (id, path, content, volume, pitch, loop) {
+      var s = this, token = s.prepareDirect(id, path, content, loop);
+      if (!token) return 0;
+      var voice = s.directVoices[token];
+      if (voice.entry.status === 2) return s.startDirect(token, volume, pitch, 0);
+      voice.entry.ready.then(function () {
+        if (s.directVoices[token] === voice) s.startDirect(token, volume, pitch, 0);
+      });
       return token;
     },
     stopDirect: function (token) {
@@ -869,6 +883,20 @@ mergeInto(LibraryManager.library, {
   WxWebAudio_HasSe: function (se) {
     var entry = wxWebAudio.seMap && wxWebAudio.seMap[wxWebAudio.readStr(se)];
     return entry && entry.buffer ? 1 : 0;
+  },
+
+  WxWebAudio_PrepareDirect__deps: ['$wxWebAudio'],
+  WxWebAudio_PrepareDirect: function (key, url, content) {
+    var s = wxWebAudio;
+    return s.prepareDirect(s.readStr(key), s.readStr(url), s.readStr(content), false);
+  },
+  WxWebAudio_DirectDuration__deps: ['$wxWebAudio'],
+  WxWebAudio_DirectDuration: function (token) {
+    return wxWebAudio.directDuration(token);
+  },
+  WxWebAudio_StartDirect__deps: ['$wxWebAudio'],
+  WxWebAudio_StartDirect: function (token, volume, pitch, offset) {
+    return wxWebAudio.startDirect(token, volume, pitch, offset);
   },
 
   WxWebAudio_PlayDirect__deps: ['$wxWebAudio'],
