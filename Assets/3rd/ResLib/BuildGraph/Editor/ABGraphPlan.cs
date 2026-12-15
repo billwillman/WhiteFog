@@ -241,7 +241,7 @@ namespace ResourceBuildGraph
             plan.warnings.RemoveAll(w => w.StartsWith("【边玩边下包体告警】", StringComparison.Ordinal) || w.StartsWith("【边玩边下包体严重超限】", StringComparison.Ordinal));
             plan.errors.RemoveAll(e => e.StartsWith("【边玩边下包体阻断】", StringComparison.Ordinal));
             foreach (var b in plan.bundles) { b.oversizeWarn = false; b.oversizeError = false; }
-            if (mode != ABDeliveryMode.WeixinMiniGameThreeStage) return;
+            if (!ABBuildGraph.IsThreeStage(mode)) return;
 
             float safeWarnMB = Mathf.Max(0.05f, warnMB);
             float safeErrorMB = Mathf.Max(safeWarnMB, errorMB);

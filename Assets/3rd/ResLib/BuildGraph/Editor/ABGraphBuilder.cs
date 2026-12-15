@@ -220,7 +220,9 @@ namespace ResourceBuildGraph
             string latest = Path.Combine(plan.outputRoot, "version.txt");
             ABOutputLayout.EnsureNoLinks(latest);
             string stagedLatest = Path.Combine(plan.outputRoot, ".version_" + Guid.NewGuid().ToString("N") + ".tmp");
-            string sourceVersionFile = !string.IsNullOrEmpty(plan.cdnDirectory) && File.Exists(Path.Combine(plan.cdnDirectory, "version.txt"))
+            // A previous two-stage export may have left a version directory in this root.
+            string sourceVersionFile = !ABBuildGraph.IsThreeStage(plan.deliveryMode) &&
+                !string.IsNullOrEmpty(plan.cdnDirectory) && File.Exists(Path.Combine(plan.cdnDirectory, "version.txt"))
                 ? Path.Combine(plan.cdnDirectory, "version.txt")
                 : (!string.IsNullOrEmpty(plan.buildDirectory) && File.Exists(Path.Combine(plan.buildDirectory, "version.txt"))
                     ? Path.Combine(plan.buildDirectory, "version.txt")
@@ -403,7 +405,7 @@ namespace ResourceBuildGraph
                 return;
             }
 
-            // WeixinMiniGameThreeStage:
+            // WeixinMiniGameThreeStage / WebGLThreeStage:
             // 1) Local StreamingAssets (delivery) remains EMPTY (ABs 置空).
             // 2) Shared CDN AB folder (outPath/ab/) stores ALL content-MD5 ABs + AssetBundles.xml + <masterHash>.txt.
             // 3) Top-level outPath/version.txt is staged in reportDirectory (and published via PublishVersion); no outPath/<version>/ folder is needed.

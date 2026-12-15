@@ -260,11 +260,15 @@ namespace ResourceBuildGraph.Tests
                         options = UnityEditor.Build.Player.ScriptCompilationOptions.None
                     };
                     var compResult = UnityEditor.Build.Player.PlayerBuildInterface.CompilePlayerScripts(scriptSettings, playerScriptOut);
-                    Check(compResult.assemblies != null &&
-                          compResult.assemblies.Contains("CombatFramework.Runtime.dll") &&
-                          !compResult.assemblies.Contains("CombatFramework.Tests.Runtime.dll") &&
+                    var shipped = new HashSet<string>(compResult.assemblies?.Select(Path.GetFileName) ?? Array.Empty<string>(),
+                        StringComparer.OrdinalIgnoreCase);
+                    var gameAssemblies = UnityEditor.Compilation.CompilationPipeline.GetAssemblies()
+                        .Where(a => a.name == "CombatFramework.Runtime" || a.name == "AudioGame.Runtime")
+                        .Select(a => a.name + ".dll").ToArray();
+                    Check(gameAssemblies.Length > 0 && gameAssemblies.All(shipped.Contains) &&
+                          shipped.Contains("ResLib.Runtime.dll") && !shipped.Contains("CombatFramework.Tests.Runtime.dll") &&
                           !File.Exists(Path.Combine(playerScriptOut, "CombatFramework.Tests.Runtime.dll")),
-                        "Formal Player compilation ships CombatFramework.Runtime.dll and completely excludes CombatFramework.Tests.Runtime.dll");
+                        "Formal Player compilation ships the project runtime and ResLib without combat test assemblies");
                 }
                 finally
                 {
@@ -356,6 +360,25 @@ namespace ResourceBuildGraph.Tests
             }
         }
 
+        static void ReviewBrowserPlayerManifest(string root)
+        {
+            Directory.CreateDirectory(root);
+            string source = Path.Combine(root, "Bundles.manifest");
+            const string original = "      Name: \"stage$\\u6D4B\\xB7\\u8BD5\r\n        1.assets\"\r\n      Dependencies: {}\r\n";
+            File.WriteAllText(source, original);
+            File.WriteAllText(Path.Combine(root, "stage$测·试 1.assets.manifest"), "CRC: 1\n");
+            var resolve = typeof(ABPlayerBuildEntry).GetMethod("WebGLPlayerManifest", BindingFlags.Static | BindingFlags.NonPublic);
+            string player = (string)resolve.Invoke(null, new object[] { source });
+            Check(File.ReadAllText(source) == original &&
+                File.ReadAllText(player) == "      Name: stage$测·试 1.assets\n      Dependencies: {}\n",
+                "WebGL reads literal AB filenames with LF and preserves the original build manifest");
+            File.WriteAllText(source, "      Name: absent.assets\n");
+            bool rejected = false;
+            try { resolve.Invoke(null, new object[] { source }); }
+            catch (TargetInvocationException e) when (e.InnerException is InvalidDataException) { rejected = true; }
+            Check(rejected, "WebGL rejects missing AB manifest files");
+        }
+
         static void ReviewThreeStagePlannerThresholdsAndMiniGameLayout(string assetRoot, string fakeMiniGameOut)
         {
             Directory.CreateDirectory(assetRoot + "/Boot");
@@ -435,6 +458,26 @@ namespace ResourceBuildGraph.Tests
                 Check(!badTargetPlan.Valid && badTargetPlan.errors.Any(e => e.Contains("强绑定微信小游戏")),
                     "Three-stage mode rejects non-WeixinMiniGame build target");
                 if (ABBuildGraph.TryResolveWeixinBuildTarget(out wxTarget)) graph.target = wxTarget;
+
+                var links = graph.edges.Select(e => e.from + "/" + e.to).ToArray();
+                graph.ApplyDeliveryMode(ABDeliveryMode.WebGLThreeStage);
+                var browserPlan = ABGraphPlanner.Evaluate(graph);
+                Check((int)ABDeliveryMode.WeixinMiniGameThreeStage == 2 && graph.target == BuildTarget.WebGL &&
+                    links.SequenceEqual(graph.edges.Select(e => e.from + "/" + e.to)) && browserPlan.Valid,
+                    "WebGL three-stage binds WebGL and preserves all existing tier links");
+                Check(browserPlan.bundles.Single(b => b.packNodeId == p2Chap.id).FormatTierColumn() ==
+                    plan.bundles.Single(b => b.packNodeId == p2Chap.id).FormatTierColumn() &&
+                    browserPlan.packOversizeCounts.ContainsKey(p3Big.id) && ABOutputLayout.Resolve(graph).sharedAbCdn != null,
+                    "WebGL shares chapter labels, on-demand limits and versionless CDN layout");
+                graph.target = BuildTarget.StandaloneWindows64;
+                Check(!ABGraphPlanner.Evaluate(graph).Valid, "WebGL three-stage rejects mismatched platform");
+                Check(ABProjectPublisher.TryWebGLCdnRoot(" https://example.org/content/ ", out var cleanRoot) &&
+                    cleanRoot == "https://example.org/content" &&
+                    !ABProjectPublisher.TryWebGLCdnRoot("https://example.org/content?q=x", out _) &&
+                    !ABProjectPublisher.TryWebGLCdnRoot("", out _), "WebGL requires a distinct, valid resource root");
+                ReviewBrowserPlayerManifest(Path.Combine(fakeMiniGameOut, "BrowserManifests"));
+                graph.ApplyDeliveryMode(ABDeliveryMode.WeixinMiniGameThreeStage);
+                Check(links.SequenceEqual(graph.edges.Select(e => e.from + "/" + e.to)), "Returning to Weixin keeps all links");
 
                 // Verify ABOutputLayout shared outPath/ab + StageOutputsByMode (StreamingAssets empty + outPath/ab/<md5> + <ver>/<master>.txt)
                 graph.outputRoot = "outPath/MiniGameLayoutReview_" + Guid.NewGuid().ToString("N").Substring(0, 6);

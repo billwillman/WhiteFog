@@ -20,6 +20,40 @@ namespace ResourceBuildGraph
         public string[] editorOnlyAssemblies;
         public int rawFileCount;
         public string wxExportDst;
+        public string webGLCdnRoot;
+    }
+
+    // Runs on Unity's build-time scene copy. Never save or dirty the source scene.
+    // The isolated entry must still compile in projects that do not reference ResLib.
+    internal sealed class ABWebGLSceneProcessor : UnityEditor.Build.IProcessSceneWithReport
+    {
+        internal static ABPlayerBuildJob ActiveJob;
+        internal static bool Applied;
+        public int callbackOrder => 0;
+
+        public void OnProcessScene(UnityEngine.SceneManagement.Scene scene, BuildReport report)
+        {
+            var job = ActiveJob;
+            if (job == null || report == null || report.summary.platform != BuildTarget.WebGL ||
+                job.target != BuildTarget.WebGL || scene.path != job.scenes[0]) return;
+            var proxyType = TypeCache.GetTypesDerivedFrom<MonoBehaviour>()
+                .FirstOrDefault(type => type.FullName == "MiniGame_ResProxyMgr");
+            if (proxyType != null)
+                foreach (var root in scene.GetRootGameObjects())
+                    foreach (var component in root.GetComponentsInChildren(proxyType, true))
+                    {
+                        var serialized = new SerializedObject(component);
+                        var address = serialized.FindProperty("CDNRoot");
+                        var mapper = serialized.FindProperty("UseCDNMapper");
+                        if (address == null || mapper == null) continue;
+                        address.stringValue = job.webGLCdnRoot;
+                        mapper.boolValue = true;
+                        serialized.ApplyModifiedPropertiesWithoutUndo();
+                        Applied = true;
+                    }
+            if (!Applied) throw new UnityEditor.Build.BuildFailedException("WebGL 首场景缺少可配置的资源代理：" + scene.path);
+            Debug.Log("[ABPublish] WebGL CDN applied to build scene " + scene.path + " -> " + job.webGLCdnRoot);
+        }
     }
 
     // Kept standalone so a generated Proj needs no graph editor/legacy build tool.
@@ -128,6 +162,45 @@ namespace ResourceBuildGraph
             return false;
         }
 
+        // The WebGL linker reads the text after "Name:" literally, including YAML quotes
+        // and escape sequences. Give only the Player a single-line name verified against
+        // the actual sidecar. Never rewrite the original or the incremental manifests.
+        static string WebGLPlayerManifest(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return path;
+            string directory = Path.GetDirectoryName(path);
+            string[] lines = File.ReadAllLines(path);
+            var output = new List<string>(lines.Length);
+            int converted = 0;
+            for (int i = 0; i < lines.Length; ++i)
+            {
+                string line = lines[i];
+                string field = line.TrimStart();
+                if (!field.StartsWith("Name: ", StringComparison.Ordinal)) { output.Add(line); continue; }
+                int indent = line.Length - field.Length;
+                string token = field.Substring(6).Trim();
+                while (i + 1 < lines.Length && lines[i+1].Length - lines[i+1].TrimStart().Length > indent)
+                    token += " " + lines[++i].Trim();
+                string name = token;
+                if (token.Length >= 2 && token[0] == '"' && token[token.Length - 1] == '"')
+                    name = System.Text.RegularExpressions.Regex.Unescape(token.Substring(1, token.Length - 2));
+                else if (token.Length >= 2 && token[0] == '\'' && token[token.Length - 1] == '\'')
+                    name = token.Substring(1, token.Length - 2).Replace("''", "'");
+                if (string.IsNullOrEmpty(name) || name != Path.GetFileName(name) || name.Any(char.IsControl) ||
+                    !File.Exists(Path.Combine(directory, name + ".manifest")))
+                    throw new InvalidDataException("WebGL 缺少对应的 AB 构建清单：" + token);
+                string resolved = line.Substring(0, indent + 6) + name;
+                if (resolved != line) converted++;
+                output.Add(resolved);
+            }
+            if (converted == 0) return path;
+            string normalized = Path.Combine(directory, "WebGLPlayer.manifest");
+            // The linker includes a Windows CR in the filename if this list uses CRLF.
+            File.WriteAllText(normalized, string.Join("\n", output) + "\n", new System.Text.UTF8Encoding(false));
+            Debug.Log("[ABPublish] Resolved " + converted + " encoded AB names for WebGL Player.");
+            return normalized;
+        }
+
         public static void Run()
         {
             string project = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
@@ -166,9 +239,19 @@ namespace ResourceBuildGraph
                 if (Directory.Exists(player) || File.Exists(player)) throw new InvalidOperationException("拒绝覆盖已有输出：" + player);
                 Directory.CreateDirectory(player);
                 Debug.Log("[ABPublish] Building: " + job.target + " Player");
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = job.scenes, target = job.target, subtarget = web ? 0 : (int)StandaloneBuildSubtarget.Player,
-                    locationPathName = web ? player : Path.Combine(player, job.playerName + ".exe"), options = job.development ? BuildOptions.Development : BuildOptions.None,
-                    assetBundleManifestPath = job.assetBundleManifestPath });
+                bool configureCdn = web && !string.IsNullOrEmpty(job.webGLCdnRoot);
+                ABWebGLSceneProcessor.ActiveJob = configureCdn ? job : null;
+                ABWebGLSceneProcessor.Applied = false;
+                BuildReport report;
+                try
+                {
+                    report = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = job.scenes, target = job.target, subtarget = web ? 0 : (int)StandaloneBuildSubtarget.Player,
+                        locationPathName = web ? player : Path.Combine(player, job.playerName + ".exe"), options = job.development ? BuildOptions.Development : BuildOptions.None,
+                        assetBundleManifestPath = configureCdn ? WebGLPlayerManifest(job.assetBundleManifestPath) : job.assetBundleManifestPath });
+                }
+                finally { ABWebGLSceneProcessor.ActiveJob = null; }
+                if (configureCdn && report.summary.result == BuildResult.Succeeded && !ABWebGLSceneProcessor.Applied)
+                    throw new InvalidOperationException("WebGL 构建未应用独立 CDN 地址，请检查首场景与构建日志。");
                 Debug.Log("[ABPublish] Validating: checking artifacts and build report");
                 string summary = report.summary.result + "\nbytes=" + report.summary.totalSize + "\nseconds=" + report.summary.totalTime.TotalSeconds + "\nerrors=" + report.summary.totalErrors + "\nwarnings=" + report.summary.totalWarnings;
                 // A partial report can list DLL inputs even when linking failed.

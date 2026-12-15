@@ -33,7 +33,8 @@ namespace ResourceBuildGraph
         {
             "单包全量（默认兼容）",
             "App 二段式（首包 StreamingAssets + 二次下载）",
-            "微信小游戏三段式（首包 + 二次下载 + 边玩边下）"
+            "微信小游戏三段式（首包 + 二次下载 + 边玩边下）",
+            "WebGL 三段式（首包 + 二次下载 + 边玩边下）"
         };
         static readonly string[] Tabs = { "节点配置", "AB 依赖节点图", "资源明细 / 校验", "发布工程 / Player 出包" };
         static readonly string[] Directions = { "正向：它依赖谁", "反向：谁引用它" };
@@ -331,7 +332,7 @@ namespace ResourceBuildGraph
                             ? (node.subdirectoryRecursive ? "每子目录一包(含下级)" : "每子目录一包(仅直属)")
                             : PackName(node.packMode)))
                     : node.kind == BuildNodeKind.Source ? node.sourceGuids.Count + " 个输入" : node.kind == BuildNodeKind.Output ? OutputHintText(node) : "路径 / 类型筛选";
-                if (node.kind == BuildNodeKind.Pack && graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && IsPackConnectedToSecondary(node))
+                if (node.kind == BuildNodeKind.Pack && ABBuildGraph.IsThreeStage(graph.deliveryMode) && IsPackConnectedToSecondary(node))
                     hint += " · 组:" + ABBuildGraph.NormalizeDownloadGroup(node.downloadGroup);
                 if (plan != null && plan.nodeCounts.TryGetValue(node.id, out int count)) hint += " · " + count + " 资源";
                 GUI.Label(new Rect(rect.x + 10, rect.y + 52, rect.width - 20, 20), new GUIContent(hint, node.kind == BuildNodeKind.Pack ? ABPackRulePresentation.Labels[(int)node.packMode] : hint), EditorStyles.miniLabel);
@@ -609,9 +610,9 @@ namespace ResourceBuildGraph
             switch (node.outputTier)
             {
                 case ABDeliveryTier.FirstPackage:
-                    return graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? "首次进入 Loading 下载" : "随包 StreamingAssets + fileList.txt";
+                    return ABBuildGraph.IsThreeStage(graph.deliveryMode) ? "首次进入 Loading 下载" : "随包 StreamingAssets + fileList.txt";
                 case ABDeliveryTier.Secondary:
-                    return graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? "登录 AutoUpdate / 分章节" : "进去二次下载 AutoUpdate";
+                    return ABBuildGraph.IsThreeStage(graph.deliveryMode) ? "登录 AutoUpdate / 分章节" : "进去二次下载 AutoUpdate";
                 default:
                     return "CDN 边玩边下载 (阈值监控)";
             }
@@ -793,15 +794,16 @@ namespace ResourceBuildGraph
                 graph.ApplyDeliveryMode(nextDeliveryMode);
                 GUI.changed = true;
             }
-            using (new EditorGUI.DisabledScope(graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage))
+            bool threeStage = ABBuildGraph.IsThreeStage(graph.deliveryMode);
+            if (ABBuildGraph.TryGetFixedTarget(graph.deliveryMode, out var fixedTarget) && graph.target != fixedTarget)
+            {
+                graph.target = fixedTarget;
+                GUI.changed = true;
+            }
+            using (new EditorGUI.DisabledScope(threeStage))
                 graph.target = (BuildTarget)ABFieldHelp.EnumPopup("平台", graph.target, ABHelpTexts.TargetPlatform);
             if (graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage)
             {
-                if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && graph.target != wxTarget)
-                {
-                    graph.target = wxTarget;
-                    GUI.changed = true;
-                }
                 EditorGUILayout.HelpBox("三段式配置强关联微信小游戏（WeixinMiniGame）：本地包内 StreamingAssets AB 置空；CDN 部署只需要上传顶层 version.txt + ab/ 目录（全部 AB、AssetBundles.xml 与 <清单内容MD5>.txt 资源总表均按内容 MD5 统一存放在 outPath/ab/，无需 <版本号>/ 子目录，.manifest_* 仅本地保留无需上传）。", MessageType.Info);
                 if (GUILayout.Button("⚡ 微信小游戏全套配置一键向导…"))
                 {
@@ -813,6 +815,13 @@ namespace ResourceBuildGraph
                     if (GUILayout.Button("将当前工程切换到 WeixinMiniGame"))
                         EditorApplication.delayCall += () => EditorUserBuildSettings.SwitchActiveBuildTargetAsync(BuildPipeline.GetBuildTargetGroup(activeWx), activeWx);
                 }
+            }
+            else if (graph.deliveryMode == ABDeliveryMode.WebGLThreeStage)
+            {
+                EditorGUILayout.HelpBox("WebGL 网页与资源分开发布。按连线分发，CDN 使用 version.txt 和 ab/。", MessageType.Info);
+            }
+            if (threeStage)
+            {
                 EditorGUILayout.Space(2);
                 EditorGUILayout.LabelField("边玩边下载 · 单包阈值监控", EditorStyles.boldLabel);
                 graph.onDemandWarnMB = Mathf.Max(0.05f, ABFieldHelp.FloatField("告警阈值 (MiB)", graph.onDemandWarnMB, ABHelpTexts.OnDemandWarnMB));
@@ -891,7 +900,7 @@ namespace ResourceBuildGraph
                 if (node.kind == BuildNodeKind.Pack)
                 {
                     DrawPackOutputSelector(node);
-                    if (graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && IsPackConnectedToSecondary(node))
+                    if (ABBuildGraph.IsThreeStage(graph.deliveryMode) && IsPackConnectedToSecondary(node))
                     {
                         using (new EditorGUI.DisabledScope(node.collectedLocked))
                         {
@@ -1156,7 +1165,7 @@ namespace ResourceBuildGraph
         static IEnumerable<string> TierSummary(BuildPlan result)
         {
             bool built = !string.IsNullOrEmpty(result.buildDirectory);
-            bool miniGame = result.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage;
+            bool threeStage = ABBuildGraph.IsThreeStage(result.deliveryMode);
             FileListDataLoader manifest = null;
             long metadataBytes = 0;
             string note = "预估源体积，未含索引和清单";
@@ -1164,9 +1173,9 @@ namespace ResourceBuildGraph
             {
                 try
                 {
-                    // 微信取本次构建的版本指针，不能用可能已被另一次构建替换的根目录 version.txt。
+                    // 三段式取本次构建的版本指针，不能用可能已被另一次构建替换的根目录 version.txt。
                     string listPath = Path.Combine(result.builtDirectory, "fileList.txt");
-                    if (miniGame)
+                    if (threeStage)
                     {
                         string version = Path.Combine(result.buildDirectory, "version.txt");
                         if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(version, out _, out string hash, out _) ||
@@ -1179,7 +1188,7 @@ namespace ResourceBuildGraph
                     var loader = new FileListDataLoader(System.Text.Encoding.UTF8.GetString(bytes));
                     if (!loader.TryGetEntry("AssetBundles.xml", out var index))
                         throw new InvalidDataException("清单缺少资源索引");
-                    long versionBytes = miniGame ? 0 : new FileInfo(Path.Combine(result.builtDirectory, "version.txt")).Length;
+                    long versionBytes = threeStage ? 0 : new FileInfo(Path.Combine(result.builtDirectory, "version.txt")).Length;
                     metadataBytes = bytes.LongLength + index.fileSize + versionBytes;
                     manifest = loader;
                     note = "实际文件体积";
@@ -1193,7 +1202,7 @@ namespace ResourceBuildGraph
             // 直拷文件可能有多个逻辑地址，构建后按同一阶段的实际下载文件去重。
             string ContentKey(string key) => manifest != null && manifest.TryGetEntry(key, out var entry) ? entry.contentMd5 : key;
             var items = result.bundles.Select(b => (tier: b.effectiveTier, group: b.FormatTierColumn().Substring(2),
-                raw: false, key: miniGame && manifest != null ? ContentKey(ABGraphPlanner.RuntimeBundleName(b.name)) : b.name,
+                raw: false, key: threeStage && manifest != null ? ContentKey(ABGraphPlanner.RuntimeBundleName(b.name)) : b.name,
                 bytes: b.EffectiveSizeBytes))
                 .Concat(result.directAudios.Select(a => (tier: a.effectiveTier, group: a.FormatTierColumn().Substring(2),
                     raw: true, key: ContentKey(a.manifestKey), bytes: a.sourceBytes))).ToList();
@@ -1209,7 +1218,7 @@ namespace ResourceBuildGraph
                 long extra = tier == ABDeliveryTier.FirstPackage ? metadataBytes : 0;
                 string line = MiB(abBytes + rawBytes + extra) + "    AB " + (files.Count - rawCount) + " 个 / " + MiB(abBytes) +
                     "    直拷 " + rawCount + " 个 / " + MiB(rawBytes);
-                if (extra > 0) line += (miniGame ? "    索引及清单 " : "    索引、清单及版本 ") + MiB(extra);
+                if (extra > 0) line += (threeStage ? "    索引及清单 " : "    索引、清单及版本 ") + MiB(extra);
                 return line;
             }
 
@@ -1219,7 +1228,7 @@ namespace ResourceBuildGraph
                 int promoted = result.bundles.Count(b => b.effectiveTier == tier && b.effectiveTier < b.explicitTier);
                 yield return ABBuildGraph.TierShortLabel(tier) + "：" + Summary(tier) +
                     (promoted > 0 ? "（含自动提权依赖 " + promoted + " 个）" : "");
-                if (tier != ABDeliveryTier.Secondary || !miniGame) continue;
+                if (tier != ABDeliveryTier.Secondary || !threeStage) continue;
                 foreach (var group in items.Where(x => x.tier == tier).Select(x => x.group).Distinct()
                     .OrderBy(g => g == "base" ? "" : g, StringComparer.Ordinal))
                     yield return "    • 章节组 [" + group + "]：" + Summary(tier, group);

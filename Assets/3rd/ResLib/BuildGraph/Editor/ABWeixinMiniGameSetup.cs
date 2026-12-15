@@ -375,7 +375,7 @@ namespace ResourceBuildGraph
         public static ABBuildGraph FindExistingThreeStageGraph()
         {
             var defaultGraph = AssetDatabase.LoadAssetAtPath<ABBuildGraph>(DefaultGraphAssetPath);
-            if (defaultGraph != null)
+            if (defaultGraph != null && defaultGraph.deliveryMode != ABDeliveryMode.WebGLThreeStage)
                 return defaultGraph;
 
             ABBuildGraph webglCandidate = null;
@@ -384,7 +384,7 @@ namespace ResourceBuildGraph
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var g = AssetDatabase.LoadAssetAtPath<ABBuildGraph>(path);
-                if (g == null) continue;
+                if (g == null || g.deliveryMode == ABDeliveryMode.WebGLThreeStage) continue;
                 if (g.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage)
                     return g;
                 if (webglCandidate == null && (ABBuildGraph.IsWeixinMiniGameTarget(g.target) || g.target == BuildTarget.WebGL))
@@ -528,11 +528,15 @@ namespace ResourceBuildGraph
 
             // 1. 准备或升级三段式 ABBuildGraph 配置资产
             ABBuildGraph graph = options.targetGraph;
+            if (graph != null && graph.deliveryMode == ABDeliveryMode.WebGLThreeStage)
+                throw new InvalidOperationException("该图用于浏览器 WebGL。请在微信向导中选择微信小游戏配置图。");
             if (graph == null && options.createOrLoadDefaultGraph)
             {
                 graph = FindExistingThreeStageGraph();
                 if (graph == null)
                 {
+                    if (File.Exists(DefaultGraphAssetPath))
+                        throw new InvalidOperationException("微信默认图路径已被占用，请显式选择微信小游戏配置图。");
                     string dir = Path.GetDirectoryName(DefaultGraphAssetPath);
                     if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                         Directory.CreateDirectory(dir);
@@ -2107,6 +2111,11 @@ namespace ResourceBuildGraph
 
         bool ValidateStep1AndConfirmBuild()
         {
+            if (targetGraph != null && targetGraph.deliveryMode == ABDeliveryMode.WebGLThreeStage)
+            {
+                step1ValidationError = "当前选中浏览器配置。请选择微信小游戏打包图。";
+                return false;
+            }
             if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
             {
                 if (EditorUtility.DisplayDialog(

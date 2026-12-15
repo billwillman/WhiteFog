@@ -42,7 +42,7 @@ namespace ResourceBuildGraph
             string root = ABGraphBuilder.ValidateOutputRoot(graph.outputRoot);
             var result = new ABOutputLayout { root = root, version = current, lastVersion = previous,
                 cdn = Path.Combine(root, current),
-                sharedAbCdn = graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && ABBuildGraph.IsWeixinMiniGameTarget(graph.target) ? Path.Combine(root, "ab") : null,
+                sharedAbCdn = ABBuildGraph.IsThreeStage(graph.deliveryMode) ? Path.Combine(root, "ab") : null,
                 work = Path.Combine(root, ".manifest_" + current), project = Path.Combine(root, "Proj") };
             result.cacheRoot = Path.GetFullPath(Path.Combine(Application.dataPath, "../Library/ABBuild", ABGraphPlanner.Hash(root.ToLowerInvariant()).Substring(0, 12)));
             EnsureNoLinks(result.cdn); if (!string.IsNullOrEmpty(result.sharedAbCdn)) EnsureNoLinks(result.sharedAbCdn);

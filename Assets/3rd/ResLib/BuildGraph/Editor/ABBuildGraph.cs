@@ -14,7 +14,8 @@ namespace ResourceBuildGraph
     {
         FullLocal = 0,
         AppSplit = 1,
-        WeixinMiniGameThreeStage = 2
+        WeixinMiniGameThreeStage = 2,
+        WebGLThreeStage = 3
     }
     public enum ABDeliveryTier : byte
     {
@@ -117,6 +118,7 @@ namespace ResourceBuildGraph
         public bool incrementalBundles = true;
         [Range(1, 8)] public int fileIoConcurrency = 2;
         public string outputRoot = "outPath";
+        [HideInInspector] public string webGLCdnRoot = "";
         public bool useProjectVersion = true;
         public string releaseVersion = "1.000";
         public List<string> playerSceneGuids = new List<string>();
@@ -330,6 +332,16 @@ namespace ResourceBuildGraph
                    Enum.TryParse("MiniGame", false, out buildTarget);
         }
 
+        public static bool IsThreeStage(ABDeliveryMode mode) =>
+            mode == ABDeliveryMode.WeixinMiniGameThreeStage || mode == ABDeliveryMode.WebGLThreeStage;
+
+        public static bool TryGetFixedTarget(ABDeliveryMode mode, out BuildTarget target)
+        {
+            if (mode == ABDeliveryMode.WeixinMiniGameThreeStage) return TryResolveWeixinBuildTarget(out target);
+            target = BuildTarget.WebGL;
+            return mode == ABDeliveryMode.WebGLThreeStage;
+        }
+
         public static ABDeliveryTier[] ExpectedOutputTiers(ABDeliveryMode mode)
         {
             switch (mode)
@@ -337,6 +349,7 @@ namespace ResourceBuildGraph
                 case ABDeliveryMode.AppSplit:
                     return new[] { ABDeliveryTier.FirstPackage, ABDeliveryTier.Secondary };
                 case ABDeliveryMode.WeixinMiniGameThreeStage:
+                case ABDeliveryMode.WebGLThreeStage:
                     return new[] { ABDeliveryTier.FirstPackage, ABDeliveryTier.Secondary, ABDeliveryTier.OnDemand };
                 default:
                     return new[] { ABDeliveryTier.FirstPackage };
@@ -349,9 +362,9 @@ namespace ResourceBuildGraph
             switch (tier)
             {
                 case ABDeliveryTier.FirstPackage:
-                    return mode == ABDeliveryMode.WeixinMiniGameThreeStage ? "首包输出 (首次进入)" : "首包输出 (StreamingAssets)";
+                    return IsThreeStage(mode) ? "首包输出 (首次进入)" : "首包输出 (StreamingAssets)";
                 case ABDeliveryTier.Secondary:
-                    return mode == ABDeliveryMode.WeixinMiniGameThreeStage ? "二次下载输出 (登录/章节)" : "二次下载输出 (CDN热更)";
+                    return IsThreeStage(mode) ? "二次下载输出 (登录/章节)" : "二次下载输出 (CDN热更)";
                 default:
                     return "边玩边下输出 (CDN按需)";
             }
@@ -417,8 +430,8 @@ namespace ResourceBuildGraph
 
         public string GetLockProtectReason(BuildNode node)
         {
-            if (deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage)
-                return "该节点/资源由【运行登录界面收集 AB】自动生成，属于小游戏首次启动进入登录界面的【首包输出】核心必需资源，一旦删除、断开或降级将导致首次进入打开登录界面时缺包报错或黑屏，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
+            if (IsThreeStage(deliveryMode))
+                return "该节点/资源由【运行登录界面收集 AB】自动生成，属于首次启动进入登录界面的【首包输出】核心必需资源，一旦删除、断开或降级将导致首次进入打开登录界面时缺包报错或黑屏，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
             return "该节点/资源由【运行登录界面收集 AB】自动生成，属于二段式【首包 (StreamingAssets)】启动至登录/热更界面的核心必需资源，一旦删除、断开或降级将导致装包首次启动缺包黑屏或报错，因此不允许删除。\n\n若登录界面资源已调整，请点击右侧检查器中的【重新运行收集更新】刷新列表。";
         }
 
@@ -454,8 +467,7 @@ namespace ResourceBuildGraph
         public void ApplyDeliveryMode(ABDeliveryMode nextMode)
         {
             deliveryMode = nextMode;
-            if (nextMode == ABDeliveryMode.WeixinMiniGameThreeStage && TryResolveWeixinBuildTarget(out var wxTarget))
-                target = wxTarget;
+            if (TryGetFixedTarget(nextMode, out var fixedTarget)) target = fixedTarget;
             EnsureModeOutputs();
         }
 

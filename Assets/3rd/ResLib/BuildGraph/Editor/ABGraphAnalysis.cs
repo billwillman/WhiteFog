@@ -233,9 +233,11 @@ namespace ResourceBuildGraph
                 if (outputs.Length != expectedTiers.Length || !expectedTiers.All(t => outputs.Count(o => o.outputTier == t) == 1))
                     throw new InvalidOperationException(snapshot.deliveryMode == ABDeliveryMode.AppSplit
                         ? "App 二段式模式必须有且仅有【首包输出】与【二次下载输出】两个输出节点。"
-                        : "小游戏三段式模式必须有且仅有【首包输出】【二次下载输出】【边玩边下输出】三个输出节点。");
+                        : "三段式模式必须有且仅有【首包输出】【二次下载输出】【边玩边下输出】三个输出节点。");
                 if (snapshot.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && !ABBuildGraph.IsWeixinMiniGameTarget(snapshot.target))
                     plan.errors.Add("小游戏三段式模式强绑定微信小游戏平台，请将目标平台设为 WeixinMiniGame。");
+                if (snapshot.deliveryMode == ABDeliveryMode.WebGLThreeStage && snapshot.target != BuildTarget.WebGL)
+                    plan.errors.Add("WebGL 三段式只允许使用 WebGL 平台。");
             }
             foreach (var edge in snapshot.edges)
             {
@@ -399,7 +401,7 @@ namespace ResourceBuildGraph
                 if (node.collectedLocked && snapshot.deliveryMode != ABDeliveryMode.FullLocal && packTier > node.collectedTier)
                     plan.errors.Add("收集锁定分包节点【" + node.title + "】必须连接到【" + ABBuildGraph.TierShortLabel(node.collectedTier) + "】或更早阶段输出。");
                 string packGroup = "base";
-                if (snapshot.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage && packTier == ABDeliveryTier.Secondary)
+                if (ABBuildGraph.IsThreeStage(snapshot.deliveryMode) && packTier == ABDeliveryTier.Secondary)
                 {
                     if (!ABBuildGraph.IsValidDownloadGroup(node.downloadGroup, out packGroup, out string groupError))
                         plan.errors.Add(groupError + "（节点：" + node.title + "）");
@@ -537,7 +539,7 @@ namespace ResourceBuildGraph
         {
             var queue = new Queue<string>(plan.assetOwners.Keys.OrderBy(p => p, StringComparer.Ordinal));
             var warnings = new HashSet<string>(StringComparer.Ordinal);
-            ABDeliveryTier defaultDependencyTier = snapshot.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage
+            ABDeliveryTier defaultDependencyTier = ABBuildGraph.IsThreeStage(snapshot.deliveryMode)
                 ? ABDeliveryTier.OnDemand
                 : (snapshot.deliveryMode == ABDeliveryMode.AppSplit ? ABDeliveryTier.Secondary : ABDeliveryTier.FirstPackage);
             while (queue.Count > 0)

@@ -152,7 +152,7 @@ namespace ResourceBuildGraph
             if (outputs.Count == 0) return;
             if (string.IsNullOrEmpty(outputNodeId) || !outputs.Any(o => o.id == outputNodeId))
             {
-                var preferred = graph.FindOutputByTier(graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? ABDeliveryTier.OnDemand : ABDeliveryTier.Secondary) ?? outputs[0];
+                var preferred = graph.FindOutputByTier(ABBuildGraph.IsThreeStage(graph.deliveryMode) ? ABDeliveryTier.OnDemand : ABDeliveryTier.Secondary) ?? outputs[0];
                 outputNodeId = preferred.id;
             }
             int current = outputs.FindIndex(o => o.id == outputNodeId);

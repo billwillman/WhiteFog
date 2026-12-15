@@ -29,6 +29,8 @@ namespace ResourceBuildGraph
         public readonly List<string> notes = new List<string>();
         public string manifest;
         public string[] scenes;
+        internal string webGLCdnRoot;
+        internal string deliverySummary;
         public int automaticCodeFiles;
         public long automaticCodeBytes;
         public int editorCodeFiles;
@@ -137,6 +139,15 @@ namespace ResourceBuildGraph
             }
         }
 
+        internal static bool TryWebGLCdnRoot(string value, out string root)
+        {
+            root = (value ?? "").Trim().TrimEnd('/');
+            return Uri.TryCreate(root, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&
+                !string.IsNullOrEmpty(uri.Host) && uri.UserInfo.Length == 0 &&
+                uri.Query.Length == 0 && uri.Fragment.Length == 0 && uri.IsWellFormedOriginalString();
+        }
+
         public static ProjectCopyPlan Preview(ABBuildGraph graph)
         {
             var previewWatch = Stopwatch.StartNew();
@@ -149,6 +160,12 @@ namespace ResourceBuildGraph
             { plan.errors.Add("源工程编译失败，不能使用旧程序集推断 Proj Editor 依赖；请先修复源码编译错误后再发布。"); return plan; }
             if (!Regex.IsMatch(graph.playerName ?? "", @"^[A-Za-z0-9_-]+$")) plan.errors.Add("程序名仅允许字母、数字、下划线和短横线。");
             try { ABOutputLayout.Resolve(graph); } catch (Exception ex) { plan.errors.Add(ex.Message); }
+            if (graph.deliveryMode == ABDeliveryMode.WebGLThreeStage &&
+                !TryWebGLCdnRoot(graph.webGLCdnRoot, out plan.webGLCdnRoot))
+            {
+                plan.errors.Add("请在 WebGL 出包向导填写独立的 HTTP(S) 资源根地址，指向 version.txt 所在目录。");
+                return plan;
+            }
             var scenes = new List<string>();
             foreach (string guid in graph.playerSceneGuids)
             {
@@ -196,6 +213,10 @@ namespace ResourceBuildGraph
                 }
                 var abPlan = ABGraphPlanner.Evaluate(graph, ABGraphBuilder.ReportProgress);
                 if (!abPlan.Valid) plan.errors.AddRange(abPlan.errors);
+                if (graph.deliveryMode == ABDeliveryMode.WebGLThreeStage)
+                    plan.deliverySummary = string.Join("   ·   ", ABBuildGraph.ExpectedOutputTiers(graph.deliveryMode).Select(tier =>
+                        ABBuildGraph.TierShortLabel(tier) + " " + abPlan.bundles.Count(b => b.effectiveTier == tier) +
+                        " AB / " + abPlan.directAudios.Count(a => a.effectiveTier == tier) + " 直拷"));
                 plan.notes.AddRange(abPlan.warnings.Where(w => w.StartsWith("已过滤制作资产：", StringComparison.Ordinal)));
                 var playerRoots = selected.ToDictionary(p => p, p => scenes.Contains(p) ? "入口场景" : "显式复制输入", StringComparer.OrdinalIgnoreCase);
                 var settingsEdges = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
@@ -492,6 +513,10 @@ namespace ResourceBuildGraph
         {
             if (!copy.Valid || !bundles.Valid || !bundles.actualDependencies || string.IsNullOrEmpty(bundles.builtDirectory)) throw new InvalidOperationException("需要通过校验的复制计划和本轮真实 AB 构建。");
             var layout = ABOutputLayout.Resolve(graph);
+            if (graph.deliveryMode != bundles.deliveryMode ||
+                (graph.deliveryMode == ABDeliveryMode.WebGLThreeStage &&
+                    (!TryWebGLCdnRoot(graph.webGLCdnRoot, out var currentWebRoot) || currentWebRoot != copy.webGLCdnRoot)))
+                throw new InvalidOperationException("分发模式或 WebGL 资源地址与预检不符，请重新预检。");
             if (bundles.releaseVersion != layout.version || !string.Equals(bundles.outputRoot, layout.root, StringComparison.OrdinalIgnoreCase) ||
                 !layout.OwnsBuildDirectory(bundles.buildDirectory) || !string.Equals(bundles.manifestDirectory, layout.work, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(bundles.builtDirectory, Path.Combine(bundles.buildDirectory, "Runtime", ABGraphBuilder.PlatformFolder(graph.target)), StringComparison.OrdinalIgnoreCase))
@@ -552,6 +577,7 @@ namespace ResourceBuildGraph
                 var job = new ABPlayerBuildJob
                 {
                     scenes = copy.scenes,
+                    webGLCdnRoot = copy.webGLCdnRoot,
                     playerName = graph.playerName,
                     development = graph.developmentPlayer,
                     target = graph.target,

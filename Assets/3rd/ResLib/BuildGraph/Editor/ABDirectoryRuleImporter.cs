@@ -141,7 +141,7 @@ namespace ResourceBuildGraph
             {
                 explicitOutput = !string.IsNullOrEmpty(outputNodeId)
                     ? outputs.FirstOrDefault(o => o.id == outputNodeId)
-                    : (graph.FindOutputByTier(graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage ? ABDeliveryTier.OnDemand : ABDeliveryTier.Secondary) ?? outputs.FirstOrDefault());
+                    : (graph.FindOutputByTier(ABBuildGraph.IsThreeStage(graph.deliveryMode) ? ABDeliveryTier.OnDemand : ABDeliveryTier.Secondary) ?? outputs.FirstOrDefault());
                 if (explicitOutput == null)
                     throw new InvalidOperationException("请先初始化当前交付模式的输出节点后再批量导入。");
             }

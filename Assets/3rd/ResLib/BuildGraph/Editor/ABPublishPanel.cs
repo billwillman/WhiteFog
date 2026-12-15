@@ -20,14 +20,24 @@ namespace ResourceBuildGraph
         bool jumpToRaw;
         string ordinaryInputError = "";
         string search = "", message = "", buildMessage = "";
-        string lastProject = SessionState.GetString("ABGraph.LastPublishProject", "");
-        int processId = SessionState.GetInt("ABGraph.PublishPID", 0);
+        string lastProject;
+        int processId;
         double nextStatus;
         ABPlayerBuildProgress progress;
         bool showFiles, showErrors;
+        Vector2 guideScroll;
+        string guidedProject, verifiedDelivery;
+        readonly string sessionKey;
+        public ABPublishPanel() : this("ABGraph.") { }
+        internal ABPublishPanel(string key)
+        {
+            sessionKey = key;
+            lastProject = SessionState.GetString(key + "LastPublishProject", "");
+            processId = SessionState.GetInt(key + "PublishPID", 0);
+        }
         readonly ABPublishDependencyView dependencyView = new ABPublishDependencyView();
         UnityEditor.PackageManager.PackageInfo[] packages;
-        public void Invalidate() { CancelPending(); folders.Clear(); preview = null; message = ""; dependencyView.Bind(null); }
+        public void Invalidate() { CancelPending(); guidedProject = verifiedDelivery = null; folders.Clear(); preview = null; message = ""; dependencyView.Bind(null); }
         internal void SetPreview(ProjectCopyPlan value)
         {
             preview = value; dependencyView.Bind(value.dependencies);
@@ -55,6 +65,164 @@ namespace ResourceBuildGraph
             // Finish all groups before ending the click event; the operation is
             // still queued, never executed on this GUI/layout stack.
             if (!wasBusy && IsBusy) GUIUtility.ExitGUI();
+        }
+
+        // Only the standalone browser wizard draws these steps. Its session is separate from manual exports.
+        internal void DrawWebGLPipeline(ABBuildGraph graph)
+        {
+            if (disposed || graph == null || graph.deliveryMode != ABDeliveryMode.WebGLThreeStage) return;
+            if (owner != graph) { Invalidate(); owner = graph; guideScroll = Vector2.zero; }
+            RefreshStatus();
+            bool wasBusy = IsBusy;
+            using (var frame = new EditorGUILayout.ScrollViewScope(guideScroll))
+            using (new EditorGUI.DisabledScope(IsBusy))
+            {
+                guideScroll = frame.scrollPosition;
+                DrawWebGLGuide(graph);
+            }
+            if (!wasBusy && IsBusy) GUIUtility.ExitGUI();
+        }
+
+        static readonly string[] WebSteps = { "① 配置与预检", "② 构建 AB 和网页", "③ 核对交付" };
+        static void BrowserAddress(ABBuildGraph graph)
+        {
+            graph.webGLCdnRoot = EditorGUILayout.TextField("WebGL 资源根地址", graph.webGLCdnRoot);
+            if (ABProjectPublisher.TryWebGLCdnRoot(graph.webGLCdnRoot, out string root))
+                EditorGUILayout.SelectableLabel(root + "/version.txt", EditorStyles.miniLabel, GUILayout.Height(18));
+            else
+                EditorGUILayout.HelpBox("填写 version.txt 所在目录的完整 HTTP(S) 地址。网页使用 HTTPS 时，资源也要使用 HTTPS。", MessageType.Warning);
+        }
+
+        void DrawWebGLGuide(ABBuildGraph graph)
+        {
+            bool started = guidedProject != null && guidedProject == lastProject && progress != null;
+            bool ready = preview != null && preview.Valid && !started;
+            int step = started && progress.Succeeded ? 3 : started || ready ? 2 : 1;
+            using (new EditorGUILayout.HorizontalScope())
+                for (int i = 0; i < WebSteps.Length; ++i)
+                    GUILayout.Label((i + 1 < step ? "✓  " : "") + WebSteps[i],
+                        i + 1 == step ? EditorStyles.boldLabel : EditorStyles.label, GUILayout.ExpandWidth(true));
+            if (started) DrawBuildProgress();
+            EditorGUILayout.Space();
+            if (step == 1)
+            {
+                EditorGUILayout.LabelField("第 1 步 · WebGL 配置与预检", EditorStyles.boldLabel);
+                EditorGUILayout.HelpBox("使用独立资源地址，构建时只作用于浏览器入口场景。要调整首包、二次下载或边玩边下，请在节点配置中修改连线。", MessageType.Info);
+                Undo.RecordObject(graph, "WebGL 出包配置");
+                EditorGUI.BeginChangeCheck();
+                BrowserAddress(graph);
+                graph.outputRoot = EditorGUILayout.TextField("独立输出目录", graph.outputRoot);
+                VersionFields(graph);
+                graph.developmentPlayer = EditorGUILayout.Toggle("开发调试包", graph.developmentPlayer);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    EditorUtility.SetDirty(graph);
+                    Invalidate();
+                }
+                bool supported = BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL);
+                if (!supported) EditorGUILayout.HelpBox("请先安装 WebGL 构建模块。", MessageType.Error);
+                else if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+                {
+                    if (GUILayout.Button("保存并切换到 WebGL"))
+                        QueueAction(graph, () => {
+                            AssetDatabase.SaveAssetIfDirty(graph);
+                            if (!EditorUserBuildSettings.SwitchActiveBuildTargetAsync(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+                                throw new InvalidOperationException("切换 WebGL 失败，请检查编辑器日志。");
+                        });
+                }
+                else if (OperationButton("保存并预检资源、连线和入口场景", "web-check"))
+                    QueueAction(graph, () => {
+                        AssetDatabase.SaveAssetIfDirty(graph);
+                        SetPreview(ABProjectPublisher.Preview(graph));
+                    }, true);
+                if (!string.IsNullOrEmpty(lastProject) && GUILayout.Button("查看上次出包进度与交付"))
+                    QueueAction(graph, () => {
+                        var layout = ABOutputLayout.Resolve(graph);
+                        if (!string.Equals(layout.project, lastProject, StringComparison.OrdinalIgnoreCase) ||
+                            !File.Exists(Path.Combine(layout.root, "PLAYER_STARTED.txt")))
+                            throw new InvalidOperationException("此输出目录没有本次编辑器会话的出包任务。");
+                        CheckBrowserJob(layout.root, graph.webGLCdnRoot);
+                        guidedProject = lastProject;
+                        nextStatus = 0;
+                        RefreshStatus();
+                    }, true);
+                if (preview != null && !preview.Valid)
+                    EditorGUILayout.HelpBox(string.Join("\n", preview.errors.Take(8)), MessageType.Error);
+            }
+            else if (ready)
+            {
+                EditorGUILayout.LabelField("第 2 步 · 预检通过", EditorStyles.boldLabel);
+                EditorGUILayout.LabelField(preview.deliverySummary, EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField("入口场景  " + string.Join(", ", preview.scenes), EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField("资源地址  " + preview.webGLCdnRoot, EditorStyles.wordWrappedLabel);
+                EditorGUILayout.LabelField("输出目录  " + graph.outputRoot, EditorStyles.wordWrappedLabel);
+                EditorGUILayout.HelpBox("将按当前配置重新校验并生成 AB、隔离工程和 WebGL 网页。仅写入本地，不上传。", MessageType.Info);
+                using (new EditorGUI.DisabledScope(Running()))
+                    if (OperationButton("一键构建 AB 和 WebGL 网页", "web-build"))
+                        QueueAction(graph, () => Publish(graph, true), true);
+            }
+            else if (step == 3)
+            {
+                EditorGUILayout.LabelField("第 3 步 · 核对交付文件", EditorStyles.boldLabel);
+                string root = Path.GetDirectoryName(guidedProject);
+                if (verifiedDelivery == null)
+                {
+                    if (OperationButton("校验网页、版本和全部 CDN 文件", "web-verify"))
+                        QueueAction(graph, () => {
+                            verifiedDelivery = VerifyWebGLDelivery(root, graph.webGLCdnRoot, graph.fileIoConcurrency);
+                            message = "";
+                        });
+                }
+                else
+                {
+                    EditorGUILayout.HelpBox(verifiedDelivery, MessageType.Info);
+                    EditorGUILayout.LabelField("网站部署 WebGL_Build 内的全部文件。CDN 先上传 ab/，最后更新 version.txt。请保留 Proj、日志和工程配置在本地。", EditorStyles.wordWrappedLabel);
+                    using (new EditorGUILayout.HorizontalScope())
+                    {
+                        if (GUILayout.Button("定位网页入口")) EditorUtility.RevealInFinder(Path.Combine(root, "WebGL_Build", "index.html"));
+                        if (GUILayout.Button("定位 CDN 资源")) EditorUtility.RevealInFinder(Path.Combine(root, "ab"));
+                    }
+                }
+            }
+            if (Running() && !started)
+                EditorGUILayout.HelpBox("另一个 Player 正在构建，完成后可继续出包。", MessageType.Info);
+            if (started && GUILayout.Button("打开本次出包日志"))
+                EditorUtility.OpenWithDefaultApp(Path.Combine(Path.GetDirectoryName(guidedProject), "PlayerBuild.log"));
+            if (!string.IsNullOrEmpty(message) && !ready)
+                EditorGUILayout.HelpBox(message, MessageType.Info);
+            if (step != 1 && !Running() && GUILayout.Button("返回配置与预检")) Invalidate();
+        }
+
+        static string CheckBrowserJob(string root, string expectedCdn)
+        {
+            var job = JsonUtility.FromJson<ABPlayerBuildJob>(File.ReadAllText(Path.Combine(root, "Proj", "ABPlayerBuildJob.json")));
+            if (job == null || job.target != BuildTarget.WebGL || !ABProjectPublisher.TryWebGLCdnRoot(expectedCdn, out string cdn) ||
+                job.webGLCdnRoot != cdn)
+                throw new InvalidDataException("出包任务与当前 WebGL 配置不符。");
+            return cdn;
+        }
+
+        internal static string VerifyWebGLDelivery(string root, string expectedCdn, int workers)
+        {
+            string cdn = CheckBrowserJob(root, expectedCdn);
+            if (!ABPlayerBuildEntry.HasPlayerArtifacts(root, BuildTarget.WebGL))
+                throw new InvalidDataException("网页构建产物不完整。");
+            if (!AutoUpdate.AutoUpdateMgr.GetResVerByFileName(Path.Combine(root, "version.txt"), out string version, out string hash, out _) ||
+                !Guid.TryParseExact(hash, "N", out _)) throw new InvalidDataException("version.txt 无效。");
+            string dir = Path.Combine(root, "ab"), list = Path.Combine(dir, hash + ".txt");
+            if (ABGraphBuilder.ContentMd5(list) != hash) throw new InvalidDataException("资源总表 MD5 不匹配。");
+            var manifest = new FileListDataLoader(File.ReadAllText(list));
+            if (!manifest.TryGetEntry("AssetBundles.xml", out _)) throw new InvalidDataException("资源总表缺少 AB 索引。");
+            var files = manifest.GetAllValidContentMd5Set().ToArray();
+            ABFileWork.Run(files, ABFileWork.Workers(workers), "校验 WebGL 资源", (name, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                string md5 = Path.GetFileNameWithoutExtension(name);
+                if (name != Path.GetFileName(name) || !Guid.TryParseExact(md5, "N", out _) ||
+                    ABGraphBuilder.ContentMd5(Path.Combine(dir, name)) != md5)
+                    throw new InvalidDataException("CDN 文件校验失败：" + name);
+            });
+            return "网页和资源已校验   ·   版本 " + version + "   ·   " + files.Length + " 个内容文件\n资源地址  " + cdn;
         }
 
         void DrawContents(ABBuildGraph graph, Action<string> changed)
@@ -145,8 +313,8 @@ namespace ResourceBuildGraph
                 if (OperationButton("归档旧输出并重新发布", "archive")) QueueAction(graph, () => Publish(graph, false), true);
             EditorGUILayout.HelpBox("旧 Proj / 同版本 AB / Player 输出经确认后保留到输出目录的 .archives；其他版本不动。复制先写临时目录，完整后才生成正式 Proj。构建或复制失败会自动归档本次输出，修正问题后可以重试。", MessageType.None);
             EditorGUILayout.HelpBox(
-                graph.deliveryMode == ABDeliveryMode.WeixinMiniGameThreeStage
-                    ? "微信小游戏三段式输出布局：CDN 部署只需要顶层 version.txt + ab/ 目录（全部内容 MD5 命名的 AB、AssetBundles.xml 与 <清单内容MD5>.txt 资源总表均统一存放在 ab/ 下，不生成 <版本>/ 子目录）；Proj/Assets/StreamingAssets 本地 AB 置空；.manifest_<版本> 与 Library/ABBuild 仅本地构建留存，无需上传 CDN。"
+                ABBuildGraph.IsThreeStage(graph.deliveryMode)
+                    ? "三段式输出布局：CDN 部署只需要顶层 version.txt + ab/ 目录（全部内容 MD5 命名的 AB、AssetBundles.xml 与 <清单内容MD5>.txt 资源总表均统一存放在 ab/ 下，不生成 <版本>/ 子目录）；Proj/Assets/StreamingAssets 本地 AB 置空；.manifest_<版本> 与 Library/ABBuild 仅本地构建留存，无需上传 CDN。"
                     : "沿用旧发布布局：.manifest_<版本> 只存 .manifest 清单；版本目录存内容 MD5 命名的 CDN AB；Proj/Assets/StreamingAssets 存文件名 MD5 命名的本地 AB。中间产物和报告放 Library/ABBuild，不放 .manifest 目录。",
                 MessageType.None);
             if (preview != null)
@@ -283,17 +451,22 @@ namespace ResourceBuildGraph
         void Publish(ABBuildGraph graph, bool launch)
         {
             var archive = ABPublishRecovery.Inspect(graph);
-            string prompt = archive.HasOutput ? archive.Description + "\n\n归档旧输出后重新构建 AB 和 Proj？" : "版本 AB → <输出根>/<版本>；独立工程 → <输出根>/Proj。";
+            string prompt = archive.HasOutput ? archive.Description + "\n\n归档旧输出后重新构建 AB 和 Proj？" :
+                ABBuildGraph.IsThreeStage(graph.deliveryMode) ? "生成 version.txt、ab/ 和隔离工程 Proj。" : "版本 AB → <输出根>/<版本>；独立工程 → <输出根>/Proj。";
             prompt += launch ? "\n随后后台构建 " + graph.target + " Player。" : "\n此操作只生成 Proj，不启动 Player 出包。";
             if (!EditorUtility.DisplayDialog(archive.HasOutput ? "确认归档旧输出并重新发布" : "发布到新工程", prompt, archive.HasOutput ? "保留并归档，重新发布" : "继续", "取消")) return;
             lastProject = ABProjectPublisher.BuildAndStage(graph, false, archive.HasOutput ? archive : null);
-            SessionState.SetString("ABGraph.LastPublishProject", lastProject);
-            processId = 0; SessionState.SetInt("ABGraph.PublishPID", 0); nextStatus = 0;
+            SessionState.SetString(sessionKey + "LastPublishProject", lastProject);
+            processId = 0; SessionState.SetInt(sessionKey + "PublishPID", 0); nextStatus = 0;
             message = "Proj 工程已生成。";
             if (!launch) message += " 可使用此 Proj 继续构建 Player。";
-            if (launch) RememberProcess(ABProjectPublisher.Launch(lastProject));
+            if (launch)
+            {
+                RememberProcess(ABProjectPublisher.Launch(lastProject));
+                if (graph.deliveryMode == ABDeliveryMode.WebGLThreeStage) { guidedProject = lastProject; message = ""; }
+            }
         }
-        void RememberProcess(Process process) { processId = process.Id; SessionState.SetInt("ABGraph.PublishPID", processId); process.Dispose(); nextStatus = 0; RefreshStatus(); }
+        void RememberProcess(Process process) { processId = process.Id; SessionState.SetInt(sessionKey + "PublishPID", processId); process.Dispose(); nextStatus = 0; RefreshStatus(); }
         bool Running()
         {
             if (progress != null) return progress.ProcessAlive;
@@ -352,11 +525,79 @@ namespace ResourceBuildGraph
             {
                 var layout = ABOutputLayout.Resolve(graph);
                 EditorGUILayout.LabelField("当前 / 上一版本", layout.version + " / " + layout.lastVersion);
-                EditorGUILayout.LabelField("版本 AB 目录", graph.outputRoot.TrimEnd('/', '\\') + "/" + layout.version, EditorStyles.wordWrappedMiniLabel);
+                bool shared = ABBuildGraph.IsThreeStage(graph.deliveryMode);
+                EditorGUILayout.LabelField(shared ? "CDN 资源目录" : "版本 AB 目录", graph.outputRoot.TrimEnd('/', '\\') + "/" + (shared ? "ab" : layout.version), EditorStyles.wordWrappedMiniLabel);
             }
             catch (ExitGUIException) { throw; }
             catch (Exception ex) { EditorGUILayout.HelpBox(ex.Message, MessageType.Error); }
-            EditorGUILayout.HelpBox("旧规则：根目录 buildVersion.cfg = 当前版本;上一版本，缺省 1.000。版本目录不额外套 ResourceManagerAB 或平台时间戳。", MessageType.None);
+            if (!ABBuildGraph.IsThreeStage(graph.deliveryMode)) EditorGUILayout.HelpBox("旧规则：根目录 buildVersion.cfg = 当前版本;上一版本，缺省 1.000。版本目录不额外套 ResourceManagerAB 或平台时间戳。", MessageType.None);
+        }
+    }
+
+    public sealed class ABWebGLSetupWindow : EditorWindow
+    {
+        [SerializeField] ABBuildGraph targetGraph;
+        ABPublishPanel publish;
+
+        [MenuItem("Tools/ResourceManager/WebGL 三段式一键出包向导")]
+        public static ABWebGLSetupWindow OpenMenu()
+        {
+            var window = GetWindow<ABWebGLSetupWindow>(true, "WebGL 三段式一键出包向导", true);
+            window.minSize = new Vector2(650, 560);
+            if (window.targetGraph == null)
+            {
+                var selected = Selection.activeObject as ABBuildGraph;
+                if (IsBrowser(selected)) window.targetGraph = selected;
+                else
+                {
+                    var candidates = AssetDatabase.FindAssets("t:ABBuildGraph")
+                        .Select(guid => AssetDatabase.LoadAssetAtPath<ABBuildGraph>(AssetDatabase.GUIDToAssetPath(guid)))
+                        .Where(IsBrowser).Take(2).ToArray();
+                    if (candidates.Length == 1) window.targetGraph = candidates[0];
+                }
+            }
+            window.Show();
+            return window;
+        }
+
+        static bool IsBrowser(ABBuildGraph value) => value != null &&
+            value.deliveryMode == ABDeliveryMode.WebGLThreeStage && value.target == BuildTarget.WebGL;
+
+        void OnEnable()
+        {
+            publish = new ABPublishPanel("ABGraph.BrowserWebGL.");
+            Undo.undoRedoPerformed += Invalidate;
+        }
+
+        void OnDisable()
+        {
+            Undo.undoRedoPerformed -= Invalidate;
+            publish?.Dispose();
+        }
+
+        void Invalidate() { publish.Invalidate(); Repaint(); }
+        void OnInspectorUpdate() => Repaint();
+
+        void OnGUI()
+        {
+            EditorGUILayout.Space();
+            using (new EditorGUI.DisabledScope(publish.IsBusy))
+            {
+                var next = (ABBuildGraph)EditorGUILayout.ObjectField("WebGL 资源配置", targetGraph, typeof(ABBuildGraph), false);
+                if (next != targetGraph)
+                {
+                    targetGraph = next;
+                    GUI.FocusControl(null);
+                    Invalidate();
+                    GUIUtility.ExitGUI();
+                }
+            }
+            if (!IsBrowser(targetGraph))
+            {
+                EditorGUILayout.HelpBox("请选择 WebGL 三段式打包图。微信小游戏和其他平台的配置保持原样。", MessageType.Warning);
+                return;
+            }
+            publish.DrawWebGLPipeline(targetGraph);
         }
     }
 }
