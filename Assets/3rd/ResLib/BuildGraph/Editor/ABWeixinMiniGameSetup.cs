@@ -1753,7 +1753,7 @@ namespace ResourceBuildGraph
                 bool metal;
                 // SDK 面板可能单独开启 Metal，此时允许在这里取消勾选。
                 using (new EditorGUI.DisabledScope(!plus && !options.iosMetal.boolValue))
-                    metal = ABFieldHelp.Toggle("iOS Metal", options.iosMetal.boolValue,
+                    metal = ABFieldHelp.Toggle("iOS Metal (Preview预览)", options.iosMetal.boolValue,
                         "需要高性能+、微信 ≥ 8.0.63、基础库 ≥ 3.10.0。可与 EmscriptenGLX 同开。重新导出后请在 iOS 真机验证。");
                 if (EditorGUI.EndChangeCheck() && !IsBusyRunningTask)
                 {
