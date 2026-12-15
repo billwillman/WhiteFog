@@ -30,6 +30,20 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         private set;
     }
 
+    [SerializeField, Range(1, 10)] int maxConcurrentPreloads = 6;
+    [SerializeField, Range(1, 10)] int maxConcurrentLargePreloads = 2;
+    [SerializeField, Min(1)] int largePreloadKiB = 1024;
+    [SerializeField, Range(0, 3)] int preloadRetries = 3;
+    [SerializeField, Min(1)] int preloadIdleTimeoutSec = 30;
+
+    // Optional adapter for the launcher's URL cache. A miss always uses the normal download.
+    public static Func<string, string, long, byte[], IEnumerator> RestorePreloadedAudio { private get; set; }
+
+    MiniGamePreloadQueue preloadQueue;
+    MiniGamePreloadQueue Preloads => preloadQueue ??= new MiniGamePreloadQueue(PreloadEntry,
+        Mathf.Clamp(maxConcurrentPreloads, 1, 10), Mathf.Clamp(maxConcurrentLargePreloads, 1, 10),
+        Math.Max(1, largePreloadKiB) * 1024L, Mathf.Clamp(preloadRetries, 0, 3), preloadIdleTimeoutSec);
+
     public float StageDownloadProcess { get; private set; }
     public float VerifyProcess { get; private set; }
     public float CleanProcess { get; private set; }
@@ -50,8 +64,14 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         return go.AddComponent<MiniGame_ResProxyMgr>();
     }
 
+    void OnDisable()
+    {
+        if (!gameObject.activeInHierarchy) preloadQueue?.CancelAll();
+    }
+
     void Update()
     {
+        preloadQueue?.ReleaseStopped(Time.frameCount);
         if (m_BridgeStack.Count > 0 && Application.isPlaying)
             StepBridgeInternal(true);
     }
@@ -132,6 +152,8 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
 
     protected void Dispose() {
         CancelBridge();
+        preloadQueue?.CancelAll();
+        preloadQueue = null;
         ResVersion = string.Empty;
         CurrentMapper = null;
         if (Application.isPlaying)
@@ -254,10 +276,31 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
     }
 #endif
 
+    // The cache is optional. An unsupported SDK operation must never block the CDN fallback.
+    sealed class CachedAudioRead : IDisposable
+    {
+        IEnumerator operation;
+        public bool Step(string url, string path, long size)
+        {
+            try
+            {
+                operation ??= RestorePreloadedAudio(url, path, size, null);
+                return operation != null && operation.MoveNext();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Preload] Audio cache unavailable, using original URL: {e.Message}");
+                return false;
+            }
+        }
+        public void Dispose() => (operation as IDisposable)?.Dispose();
+    }
+
     private IEnumerator PreloadEntry(FileListDataLoader.FileEntry entry, Action<bool> complete)
     {
         if (entry.IsRawFile)
         {
+            string uri = GetRawAudioUrl(entry.contentMd5);
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
             string rawDir = RawAudioDirectory;
             string rawPath = rawDir + "/" + entry.contentMd5;
@@ -266,8 +309,22 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                 complete(true);
                 yield break;
             }
+
+            bool useCache = RestorePreloadedAudio != null && UseCDNMapper && entry.fileSize > 0 &&
+                entry.contentMd5.Length > 33 && entry.contentMd5[32] == '.';
+            if (useCache)
+            {
+                using (var restore = new CachedAudioRead())
+                {
+                    while (restore.Step(uri, rawPath, entry.fileSize)) yield return null;
+                }
+                if (WxPathExists(rawPath))
+                {
+                    complete(true);
+                    yield break;
+                }
+            }
 #endif
-            string uri = GetRawAudioUrl(entry.contentMd5);
             if (!uri.Contains("://"))
                 uri = new Uri(System.IO.Path.GetFullPath(uri)).AbsoluteUri;
             using (var request = UnityWebRequest.Get(uri))
@@ -276,7 +333,20 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                 bool ok = request.result == UnityWebRequest.Result.Success;
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
                 byte[] data = ok ? request.downloadHandler.data : null;
-                ok = data != null && data.Length > 0;
+                ok = data != null && data.Length > 0 && (entry.fileSize <= 0 || data.LongLength == entry.fileSize);
+                if (ok && useCache)
+                {
+                    var save = RestorePreloadedAudio(uri, rawPath, entry.fileSize, data);
+                    if (save != null)
+                    {
+                        try { while (save.MoveNext()) yield return null; }
+                        finally { (save as IDisposable)?.Dispose(); }
+                        if (!WxPathExists(rawPath))
+                            throw new System.IO.IOException("Cannot verify or save downloaded audio");
+                        complete(true);
+                        yield break;
+                    }
+                }
                 if (ok)
                 {
                     var fs = WX.GetFileSystemManager();
@@ -294,18 +364,28 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
 
         string url = BuildBundleUrl(entry.contentMd5);
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
+        // The launcher may have finished a queued bundle since the manifest was checked.
+        if (IsWxEntryCached(entry))
+        {
+            complete(true);
+            yield break;
+        }
         using (var request = WXAssetBundle.GetAssetBundle(url))
         {
             yield return request.SendWebRequest();
             bool ok = request.result == UnityWebRequest.Result.Success;
-            if (ok && request.downloadHandler is DownloadHandlerWXAssetBundle dl && dl.assetBundle != null)
-                dl.assetBundle.WXUnload(true);
-            complete(ok);
+            var bundle = ok ? (request.downloadHandler as DownloadHandlerWXAssetBundle)?.assetBundle : null;
+            bool loaded = bundle != null;
+            if (loaded) bundle.WXUnload(true);
+            complete(loaded);
         }
 #else
-        var webReq = new WebGame_HttpRequest(url, true);
-        webReq.OnResult = (_, ok) => complete(ok);
-        yield return webReq.Get();
+        using (var request = UnityWebRequest.Get(url))
+        {
+            yield return request.SendWebRequest();
+            complete(request.result == UnityWebRequest.Result.Success &&
+                (entry.fileSize <= 0 || request.downloadedBytes > 0));
+        }
 #endif
     }
 
@@ -632,26 +712,28 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         {
             if (onState != null) onState(AutoUpdateState.auUpdateFileProcess);
             if (onDownloadProgress != null) onDownloadProgress(0f, 0.0, totalMB);
-            long downloadedBytes = 0;
-            for (int i = 0; i < missingEntries.Count; ++i)
+            using (var batch = Preloads.Begin(missingEntries, false))
             {
-                var entry = missingEntries[i];
-                bool itemOk = false;
-                yield return PreloadEntry(entry, ok => itemOk = ok);
-                if (!itemOk)
+                long previous = 0;
+                while (!batch.Step())
                 {
-                    SaveKnownCachedMd5s(known);
-                    if (onError != null) onError(AutoUpdateErrorType.auError_FileDown, -1);
+                    if (batch.Loaded == previous) { yield return null; continue; }
+                    previous = batch.Loaded;
+                    StageDownloadProcess = (float)((double)batch.Loaded / batch.Total);
+                    onDownloadProgress?.Invoke(StageDownloadProcess, batch.Loaded / (1024.0 * 1024.0), totalMB);
+                    yield return null;
+                }
+                known.UnionWith(GetKnownCachedMd5s());
+                batch.AddCompletedTo(known);
+                SaveKnownCachedMd5s(known);
+                if (!batch.Success)
+                {
+                    onError?.Invoke(AutoUpdateErrorType.auError_FileDown, -1);
                     yield break;
                 }
-
-                known.Add(entry.contentMd5);
-                downloadedBytes += Math.Max(0L, entry.fileSize);
-                double curMB = downloadedBytes / (1024.0 * 1024.0);
-                StageDownloadProcess = totalBytes > 0 ? Mathf.Clamp01((float)((double)downloadedBytes / totalBytes)) : (float)(i + 1) / missingEntries.Count;
-                if (onDownloadProgress != null) onDownloadProgress(StageDownloadProcess, curMB, totalMB);
+                StageDownloadProcess = 1f;
+                onDownloadProgress?.Invoke(1f, totalMB, totalMB);
             }
-            SaveKnownCachedMd5s(known);
         }
         else
         {
@@ -703,35 +785,27 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
             yield break;
         }
 
-        var known = GetKnownCachedMd5s();
-        int total = entries.Count;
-        bool allOk = true;
-
-        for (int i = 0; i < total; ++i)
+        bool success;
+        using (var batch = Preloads.Begin(entries, true))
         {
-            FileListDataLoader.FileEntry entry = entries[i];
-            if (string.IsNullOrEmpty(entry.contentMd5))
+            long previous = -1;
+            while (!batch.Step())
             {
-                StageDownloadProcess = (float)(i + 1) / total;
-                if (onProgress != null) onProgress(StageDownloadProcess);
-                continue;
+                if (batch.Loaded == previous) { yield return null; continue; }
+                previous = batch.Loaded;
+                StageDownloadProcess = (float)((double)batch.Loaded / batch.Total);
+                onProgress?.Invoke(StageDownloadProcess);
+                yield return null;
             }
-
-            bool ok = false;
-#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-            ok = IsWxEntryCached(entry);
-#endif
-            if (!ok)
-                yield return PreloadEntry(entry, success => ok = success);
-            if (ok) known.Add(entry.contentMd5);
-            else allOk = false;
-            StageDownloadProcess = (float)(i + 1) / total;
-            if (onProgress != null) onProgress(StageDownloadProcess);
+            // Other batches may have completed while this caller was waiting.
+            var known = GetKnownCachedMd5s();
+            batch.AddCompletedTo(known);
+            SaveKnownCachedMd5s(known);
+            success = batch.Success;
+            StageDownloadProcess = batch.Total == 0 ? 1f : (float)((double)batch.Loaded / batch.Total);
         }
-
-        SaveKnownCachedMd5s(known);
-        StageDownloadProcess = 1f;
-        if (onFinish != null) onFinish(allOk);
+        onProgress?.Invoke(StageDownloadProcess);
+        onFinish?.Invoke(success);
     }
 
     // 小游戏带进度条的过期缓存淘汰：对比单张权威总表全部三层有效 MD5，分帧清理已不在最新总表中的旧版缓存文件
