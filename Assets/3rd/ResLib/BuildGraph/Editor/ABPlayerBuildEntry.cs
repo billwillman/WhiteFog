@@ -239,6 +239,9 @@ namespace ResourceBuildGraph
                 if (Directory.Exists(player) || File.Exists(player)) throw new InvalidOperationException("拒绝覆盖已有输出：" + player);
                 Directory.CreateDirectory(player);
                 Debug.Log("[ABPublish] Building: " + job.target + " Player");
+                // Static hosts can serve compressed files without Content-Encoding. Only change this isolated browser Player.
+                if (web && PlayerSettings.WebGL.compressionFormat != WebGLCompressionFormat.Disabled)
+                    PlayerSettings.WebGL.decompressionFallback = true;
                 bool configureCdn = web && !string.IsNullOrEmpty(job.webGLCdnRoot);
                 ABWebGLSceneProcessor.ActiveJob = configureCdn ? job : null;
                 ABWebGLSceneProcessor.Applied = false;

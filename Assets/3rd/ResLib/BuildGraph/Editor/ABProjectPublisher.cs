@@ -30,6 +30,7 @@ namespace ResourceBuildGraph
         public string manifest;
         public string[] scenes;
         internal string webGLCdnRoot;
+        internal readonly HashSet<string> excludedWxReferences = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         internal string deliverySummary;
         public int automaticCodeFiles;
         public long automaticCodeBytes;
@@ -287,8 +288,13 @@ namespace ResourceBuildGraph
                         plan.errors.Add("发布资源依赖 Editor-only 脚本：（" + editorOnly + "）\n" + plan.dependencies.Explain(seed));
                     }
                 }
+                // The authoring compilation includes the SDK even on WebGL. Ignore its automatic
+                // code edges only. Serialized assets and retained packages still have to pass PreparePackages.
+                var packages = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages().ToDictionary(p => p.name);
+                var wx = ExcludedWeixinSdk(graph.target, packages.Values);
                 var collector = new ABPlayerCodeCollector((asset, reason) =>
                 {
+                    if (wx != null && Under(asset, wx.assetPath)) return;
                     if (IsExcluded(graph, asset)) { plan.errors.Add("必要运行时代码与忽略规则冲突，未自动补回：" + asset + "（" + reason + "）\n" + plan.dependencies.Explain(asset)); return; }
                     if (asset.StartsWith("Packages/", StringComparison.Ordinal)) { closure.Add(asset); return; }
                     int start = plan.files.Count;
@@ -303,6 +309,7 @@ namespace ResourceBuildGraph
                     plan.notes.Add("按忽略规则跳过仅由默认程序集自动引用的完整程序集：" + string.Join(", ", plan.excludedAutomaticAssemblies) + "。没有跳过场景 / AB 脚本或显式 asmdef 引用；实际 C# 类型依赖仍须生成 Proj 编译验证。");
                 var editorCollector = new ABPlayerCodeCollector((asset, reason) =>
                 {
+                    if (wx != null && Under(asset, wx.assetPath)) return;
                     if (IsExcluded(graph, asset)) { plan.errors.Add("Proj Editor 编译依赖与忽略规则冲突，未自动补回：" + asset + "（" + reason + "）"); return; }
                     if (asset.StartsWith("Packages/", StringComparison.Ordinal)) { closure.Add(asset); return; }
                     int start = plan.files.Count;
@@ -312,7 +319,7 @@ namespace ResourceBuildGraph
                 editorCollector.CollectEditor(collector.RequiredAssemblies);
                 plan.editorOnlyAssemblies.AddRange(editorCollector.EditorOnlyAssemblies.OrderBy(n => n, StringComparer.Ordinal));
                 plan.editorCompilationReport.AddRange(editorCollector.AssemblyReport);
-                PreparePackages(graph, plan, destinations, closure);
+                PreparePackages(graph, plan, destinations, closure, packages, wx);
                 if (ABPlayerBuildEntry.IsWeixinMiniGame(graph.target))
                 {
                     var wxObj = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string wxConfigPath);
@@ -375,11 +382,50 @@ namespace ResourceBuildGraph
             plan.files.Add(ABCopySnapshot.Describe(source, relative, reason));
         }
 
-        static void PreparePackages(ABBuildGraph graph, ProjectCopyPlan plan, HashSet<string> destinations, HashSet<string> assets)
+        static UnityEditor.PackageManager.PackageInfo ExcludedWeixinSdk(BuildTarget target, IEnumerable<UnityEditor.PackageManager.PackageInfo> packages)
+        {
+            if (ABPlayerBuildEntry.IsWeixinMiniGame(target)) return null;
+            return packages.FirstOrDefault(p => !string.IsNullOrEmpty(p.resolvedPath) &&
+                File.Exists(Path.Combine(p.resolvedPath, "Runtime/WxWasmSDKRuntime.asmdef")));
+        }
+
+        [Serializable] sealed class AssemblyNameField { public string name = ""; }
+        [Serializable] sealed class AssemblyReferences { public string[] references = Array.Empty<string>(); }
+
+        // Write only the references array of a verified, staged asmdef. Preserve all other fields,
+        // including those added by newer editors which JsonUtility would otherwise drop.
+        static void StripWxReferences(string path, HashSet<string> excluded)
+        {
+            string json = File.ReadAllText(path);
+            var data = JsonUtility.FromJson<AssemblyReferences>(json);
+            if (data.references == null || !data.references.Any(excluded.Contains)) return;
+            data.references = data.references.Where(r => !excluded.Contains(r)).ToArray();
+            string field = JsonUtility.ToJson(data).Trim('{', '}');
+            var pattern = new Regex(@"""references""\s*:\s*\[[^\]]*\]");
+            string result = pattern.Replace(json, _ => field, 1);
+            if (!JsonUtility.FromJson<AssemblyReferences>(result).references.SequenceEqual(data.references))
+                throw new InvalidOperationException("隔离微信程序集引用失败：" + path);
+            File.WriteAllText(path, result, new UTF8Encoding(false));
+        }
+
+        static void PreparePackages(ABBuildGraph graph, ProjectCopyPlan plan, HashSet<string> destinations, HashSet<string> assets,
+            Dictionary<string, UnityEditor.PackageManager.PackageInfo> packages, UnityEditor.PackageManager.PackageInfo wx)
         {
             var manifest = new ABPackageManifest(File.ReadAllText(Path.Combine(Project, "Packages/manifest.json")));
-            var packages = UnityEditor.PackageManager.PackageInfo.GetAllRegisteredPackages().ToDictionary(p => p.name);
             var omitted = new HashSet<string>(graph.excludedPackageNames, StringComparer.Ordinal);
+            if (wx != null)
+            {
+                // The local SDK package ID may be an alias. Its global PlayerPrefs shadows UnityEngine.PlayerPrefs.
+                omitted.Add(wx.name);
+                foreach (string guid in AssetDatabase.FindAssets("t:AssemblyDefinitionAsset", new[] { wx.assetPath }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    string name = JsonUtility.FromJson<AssemblyNameField>(File.ReadAllText(FileUtil.GetPhysicalPath(path))).name;
+                    plan.excludedWxReferences.Add(name);
+                    plan.excludedWxReferences.Add("GUID:" + guid);
+                }
+                plan.notes.Add("非微信 Proj 排除微信 SDK 及其程序集引用：" + wx.name);
+            }
             foreach (var name in omitted) manifest.dependencies.Remove(name);
             var pending = new Queue<string>(manifest.dependencies.Keys.Concat(packages.Values.Where(p => p.source == PackageSource.Embedded && !omitted.Contains(p.name)).Select(p => p.name)));
             var required = new HashSet<string>();
@@ -590,6 +636,9 @@ namespace ResourceBuildGraph
                     ABCopySnapshot.Validate(file);
                     ABCopySnapshot.VerifyCopy(file, target, token);
                 });
+                if (copy.excludedWxReferences.Count != 0)
+                    foreach (var file in copy.files.Where(f => !f.rawFile && f.relative.EndsWith(".asmdef", StringComparison.OrdinalIgnoreCase)))
+                        StripWxReferences(Path.Combine(destination, file.relative), copy.excludedWxReferences);
                 Directory.CreateDirectory(Path.Combine(destination, "Packages"));
                 File.WriteAllText(Path.Combine(destination, "Packages/manifest.json"), copy.manifest, new UTF8Encoding(false));
                 string platformDir = Path.Combine(destination, "Assets/StreamingAssets", ABGraphBuilder.PlatformFolder(graph.target));
