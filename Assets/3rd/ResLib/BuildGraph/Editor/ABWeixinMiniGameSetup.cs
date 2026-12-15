@@ -1295,12 +1295,14 @@ namespace ResourceBuildGraph
             return win;
         }
 
+        [NonSerialized] UnityEngine.Object wxConfig;
+
         void PullExistingWxValues()
         {
-            var wxObj = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out _);
-            if (wxObj != null)
+            wxConfig = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out _);
+            if (wxConfig != null)
             {
-                var so = new SerializedObject(wxObj);
+                var so = new SerializedObject(wxConfig);
                 var proj = so.FindProperty("ProjectConf");
                 if (proj != null)
                 {
@@ -1521,7 +1523,7 @@ namespace ResourceBuildGraph
             }
         }
 
-        void DrawWeixinSimdSetting()
+        void DrawWeixinBuildSettings()
         {
 #if TUANJIE_1_9_OR_NEWER
             // 与团结 Player Settings 共用一个值，不在窗口或 EditorPrefs 另存一份。
@@ -1539,31 +1541,112 @@ namespace ResourceBuildGraph
             EditorGUILayout.HelpBox("开启 SIMD 可能导致 iOS 启动黑屏，已在 iPhone 11 微信普通模式复现。建议保持关闭。",
                 enabled ? MessageType.Warning : MessageType.Info);
 #endif
+            if (wxConfig == null) return;
+            using (var so = new SerializedObject(wxConfig))
+            using (new EditorGUI.DisabledScope(IsBusyRunningTask))
+            {
+                var options = new WxDebugOptions(so);
+                if (!options.Valid)
+                {
+                    EditorGUILayout.HelpBox("当前微信 SDK 的调试选项不完整，请检查 MiniGameConfig。", MessageType.Warning);
+                    return;
+                }
+
+                EditorGUILayout.LabelField("微信调试选项（重新导出后生效）", EditorStyles.boldLabel);
+                EditorGUI.BeginChangeCheck();
+                bool dev = ABFieldHelp.Toggle("开发调试包", options.development.boolValue,
+                    "Development Build 会启用开发构建和调试代码，可能增加包体和运行开销。正式发布建议关闭。");
+                bool connect;
+                using (new EditorGUI.DisabledScope(!dev))
+                    connect = ABFieldHelp.Toggle("自动连接 Profiler", dev && options.profiler.boolValue,
+                        "开发包启动后尝试连接团结 Profiler。关闭开发调试包会同时关闭此项。");
+                bool stats = ABFieldHelp.Toggle("显示性能面板", options.stats.boolValue, "在小游戏中显示微信 SDK 性能面板。");
+                bool modal = ABFieldHelp.Toggle("显示优化建议弹窗", options.modal.boolValue, "允许微信 SDK 在启动时弹出优化建议。");
+                if (EditorGUI.EndChangeCheck() && !IsBusyRunningTask)
+                {
+                    options.development.boolValue = dev;
+                    options.profiler.boolValue = dev && connect;
+                    options.stats.boolValue = stats;
+                    options.modal.boolValue = modal;
+                    so.ApplyModifiedProperties();
+                    AssetDatabase.SaveAssetIfDirty(wxConfig);
+                }
+                if (isProductionMode && (dev || stats || modal))
+                    EditorGUILayout.HelpBox("当前启用了微信调试选项，正式发布前请确认。", MessageType.Warning);
+            }
         }
 
-#if TUANJIE_1_9_OR_NEWER
-        // 复用 Proj 会跳过复制 ProjectSettings。只更新生成工程中的开关，保留 BOM、换行和其余设置。
-        static void SyncStagedSimd(string project, bool enabled)
+        // 与微信插件面板共用 MiniGameConfig，避免窗口另存一套设置。
+        readonly struct WxDebugOptions
         {
-            string path = Path.Combine(project, "ProjectSettings", "ProjectSettings.asset");
+            public readonly SerializedProperty development, profiler, stats, modal;
+            public WxDebugOptions(SerializedObject so)
+            {
+                var compile = so.FindProperty("CompileOptions");
+                development = compile?.FindPropertyRelative("DevelopBuild");
+                profiler = compile?.FindPropertyRelative("AutoProfile");
+                stats = compile?.FindPropertyRelative("enableProfileStats");
+                modal = compile?.FindPropertyRelative("showMonitorSuggestModal");
+            }
+
+            public bool Valid => development?.propertyType == SerializedPropertyType.Boolean
+                && profiler?.propertyType == SerializedPropertyType.Boolean && stats?.propertyType == SerializedPropertyType.Boolean
+                && modal?.propertyType == SerializedPropertyType.Boolean;
+        }
+
+        static void SyncStagedWeixinSettings(string project)
+        {
+            var config = ABWeixinMiniGameSetup.FindWeixinEditorConfig(out string assetPath);
+            if (config == null || !assetPath.StartsWith("Assets/", StringComparison.Ordinal) || assetPath.Contains(".."))
+                throw new InvalidOperationException("无法定位微信 MiniGameConfig，请检查微信插件配置。");
+            using (var so = new SerializedObject(config))
+            {
+                var options = new WxDebugOptions(so);
+                if (!options.Valid)
+                    throw new InvalidOperationException("无法确认微信调试选项，请检查 MiniGameConfig。");
+                bool dev = options.development.boolValue;
+                SyncStagedFlags(Path.Combine(project, assetPath), "  CompileOptions",
+                    (options.development.name, dev), (options.profiler.name, dev && options.profiler.boolValue),
+                    (options.stats.name, options.stats.boolValue), (options.modal.name, options.modal.boolValue));
+            }
+#if TUANJIE_1_9_OR_NEWER
+            SyncStagedFlags(Path.Combine(project, "ProjectSettings", "ProjectSettings.asset"), "PlayerSettings",
+                ("weixinMiniGameSIMDSupport", PlayerSettings.MiniGame.simdSupport));
+#endif
+        }
+
+        // 复用 Proj 时不会重新复制配置。先校验整组，再只写变化的 0/1，保留 BOM、换行和其余设置。
+        static void SyncStagedFlags(string path, string section, params (string key, bool enabled)[] flags)
+        {
             ABProjectPublisher.NoLinks(path);
             var utf8 = new UTF8Encoding(false, true);
             using (var file = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             using (var reader = new BinaryReader(file))
             {
                 string yaml = utf8.GetString(reader.ReadBytes(checked((int)file.Length)));
-                var matches = Regex.Matches(yaml, @"(?m)^  weixinMiniGameSIMDSupport: ([01])\r?$");
-                if (matches.Count != 1)
-                    throw new InvalidOperationException("无法确认 Proj 的微信 SIMD 设置，请重新生成 outPath/Proj。");
-
-                var value = matches[0].Groups[1];
-                char desired = enabled ? '1' : '0';
-                if (value.Value[0] == desired) return;
-                file.Position = utf8.GetByteCount(yaml.Substring(0, value.Index));
-                file.WriteByte((byte)desired);
+                string indent = new string(' ', section.Length - section.TrimStart().Length + 2);
+                var sections = Regex.Matches(yaml, @"(?m)^" + Regex.Escape(section) + @":\r?\n((?:" + indent + @".*(?:\n|\z))*)");
+                if (sections.Count != 1)
+                    throw new InvalidOperationException("无法确认配置段 " + section + "，请重新生成 outPath/Proj。");
+                var block = sections[0].Groups[1];
+                var changes = new List<(int offset, byte value)>();
+                foreach (var flag in flags)
+                {
+                    var matches = Regex.Matches(block.Value, @"(?m)^" + indent + Regex.Escape(flag.key) + @": ([01])\r?$");
+                    if (matches.Count != 1)
+                        throw new InvalidOperationException("无法确认配置项 " + flag.key + "，请重新生成 outPath/Proj。");
+                    var value = matches[0].Groups[1];
+                    char desired = flag.enabled ? '1' : '0';
+                    if (value.Value[0] != desired)
+                        changes.Add((utf8.GetByteCount(yaml.Substring(0, block.Index + value.Index)), (byte)desired));
+                }
+                foreach (var change in changes)
+                {
+                    file.Position = change.offset;
+                    file.WriteByte(change.value);
+                }
             }
         }
-#endif
 
         void DrawWizardStep1()
         {
@@ -1677,7 +1760,7 @@ namespace ResourceBuildGraph
                         "• <DST>/webgl：首包数据文件会自动合并进 outPath/。");
                 }
 
-                DrawWeixinSimdSetting();
+                DrawWeixinBuildSettings();
 
                 // 平台未切到 WeixinMiniGame 时醒目提示一键切换
                 if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
@@ -2049,10 +2132,8 @@ namespace ResourceBuildGraph
                     var job = JsonUtility.FromJson<ABPlayerBuildJob>(File.ReadAllText(jobFile, Encoding.UTF8));
                     if (job != null)
                     {
-#if TUANJIE_1_9_OR_NEWER
                         if (ABPlayerBuildEntry.IsWeixinMiniGame(job.target))
-                            SyncStagedSimd(projPath, PlayerSettings.MiniGame.simdSupport);
-#endif
+                            SyncStagedWeixinSettings(projPath);
                         string dstFull = CurrentExportDstFullPath();
                         if (!string.IsNullOrEmpty(dstFull) && job.wxExportDst != dstFull)
                         {
@@ -2228,7 +2309,7 @@ namespace ResourceBuildGraph
                 // 在主工程向导界面实时展示 outPath/Proj 的导入 / 编译 / 构建 / 微信转换进度与日志！
                 DrawProjLiveProgressCard();
 
-                DrawWeixinSimdSetting();
+                DrawWeixinBuildSettings();
                 bool hasExistingProj = File.Exists(Path.Combine(CurrentOutputRoot(), "Proj", "ABPlayerBuildJob.json"));
 
                 if (autoBuildInProgress || projExportRunning)
@@ -2907,7 +2988,7 @@ namespace ResourceBuildGraph
                 ABFieldHelp.Button("小游戏导出目录 (DST)", "微信转换插件导出目标目录：<DST>/minigame 为小游戏代码包目录，<DST>/webgl 为首包资源目录。");
             }
             maxStorageMB = Mathf.Clamp(ABFieldHelp.IntField("本地缓存上限 (MB)", maxStorageMB, "微信小游戏本地 __GAME_FILE_CACHE 最大缓存空间配额（建议 200 MB）。"), 50, 1024);
-            DrawWeixinSimdSetting();
+            DrawWeixinBuildSettings();
             syncFirstPackagePreload = ABFieldHelp.Toggle("首包联动微信封面预加载", syncFirstPackagePreload, PreloadHelp);
             if (ABBuildGraph.TryResolveWeixinBuildTarget(out var wxTarget) && EditorUserBuildSettings.activeBuildTarget != wxTarget)
                 switchPlatformIfNeeded = EditorGUILayout.Toggle("同时切换工程平台到 WeixinMiniGame", switchPlatformIfNeeded);
