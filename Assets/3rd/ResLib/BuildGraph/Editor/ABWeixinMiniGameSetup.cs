@@ -951,6 +951,60 @@ namespace ResourceBuildGraph
             return urls.Count;
         }
 
+        // 仅处理向导自己生成的启动代码，保留微信插件、分包工具及项目的其他改动。
+        internal static void ApplyVConsoleSetting(string minigameDir, bool forceOff)
+        {
+            string path = Path.Combine(minigameDir, "game.js");
+            ABProjectPublisher.NoLinks(path);
+            var utf8 = new UTF8Encoding(false, true);
+            string original = utf8.GetString(File.ReadAllBytes(path));
+            const string begin = "// ABGraph:begin-vConsole";
+            const string end = "// ABGraph:end-vConsole";
+            string js = original;
+            int start = js.IndexOf(begin, StringComparison.Ordinal);
+            int stop = js.IndexOf(end, StringComparison.Ordinal);
+            if (start >= 0 || stop >= 0)
+            {
+                if (start < 0 || stop < start || js.LastIndexOf(begin, StringComparison.Ordinal) != start ||
+                    js.LastIndexOf(end, StringComparison.Ordinal) != stop)
+                    throw new InvalidOperationException("game.js 中的 vConsole 标记异常，请重新导出小游戏。");
+                stop += end.Length;
+                if (stop < js.Length && js[stop] == '\r') stop++;
+                if (stop < js.Length && js[stop] == '\n') stop++;
+                js = js.Remove(start, stop - start);
+            }
+            if (forceOff)
+            {
+                var anchor = Regex.Match(js, @"(?m)^(?:const|let|var)\s+managerConfig\s*=");
+                if (!anchor.Success)
+                    throw new InvalidOperationException("无法定位 game.js 启动配置，未应用强制关闭微信 vConsole。");
+                // 已关闭时不重复设置。微信接口缺失、抛错或拒绝请求均不阻塞启动。
+                const string script = @"(function () {
+    if (typeof wx === 'undefined' || !wx || typeof wx.setEnableDebug !== 'function') return;
+    function warn(err) {
+        if (typeof console !== 'undefined' && console.warn) console.warn('[ABGraph] setEnableDebug failed', err);
+    }
+    try {
+        if (wx.getAppBaseInfo && wx.getAppBaseInfo().enableDebug === false) return;
+    } catch (_) {}
+    try {
+        wx.setEnableDebug({ enableDebug: false, fail: warn });
+    } catch (err) { warn(err); }
+})();";
+                string nl = js.Contains("\r\n") ? "\r\n" : "\n";
+                string block = begin + nl + script.Replace("\r\n", "\n").Replace("\n", nl) + nl + end + nl;
+                js = js.Insert(anchor.Index, block);
+            }
+            if (js == original) return;
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temp, js, utf8);
+                File.Replace(temp, path, null);
+            }
+            finally { if (File.Exists(temp)) File.Delete(temp); }
+        }
+
         // 调用微信转换插件 WXConvertCore.DoExport() 导出小游戏工程
         public static bool InvokeWxConvertExport(out string message)
         {
@@ -1523,6 +1577,13 @@ namespace ResourceBuildGraph
             }
         }
 
+        // 仅影响本机当前工程的出包流程，两个工程独立保存。
+        static bool ForceVConsoleOff
+        {
+            get => EditorPrefs.GetBool("ABGraph.Weixin.ForceVConsoleOff." + Application.dataPath, false);
+            set => EditorPrefs.SetBool("ABGraph.Weixin.ForceVConsoleOff." + Application.dataPath, value);
+        }
+
         void DrawWeixinBuildSettings()
         {
 #if TUANJIE_1_9_OR_NEWER
@@ -1553,6 +1614,10 @@ namespace ResourceBuildGraph
                 }
 
                 EditorGUILayout.LabelField("微信调试选项（重新导出后生效）", EditorStyles.boldLabel);
+                bool forceOff = ForceVConsoleOff;
+                bool nextForceOff = ABFieldHelp.Toggle("强制关闭微信 vConsole", forceOff,
+                    "勾选后，小游戏启动时调用 wx.setEnableDebug 关闭客户端调试。取消勾选保留手机当前状态，不主动打开调试。仅本机本工程生效。");
+                if (forceOff != nextForceOff) ForceVConsoleOff = nextForceOff;
                 EditorGUI.BeginChangeCheck();
                 bool dev = ABFieldHelp.Toggle("开发调试包", options.development.boolValue,
                     "Development Build 会启用开发构建和调试代码，可能增加包体和运行开销。正式发布建议关闭。");
@@ -2158,6 +2223,7 @@ namespace ResourceBuildGraph
                     mergedWebglCount = ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, outRoot);
                     if (syncFirstPackagePreload)
                         ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(CurrentMinigameDir(), outRoot);
+                    ABWeixinMiniGameSetup.ApplyVConsoleSetting(CurrentMinigameDir(), ForceVConsoleOff);
                     ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(CurrentMinigameDir(), enableUrlCheck: isProductionMode);
                     return false;
                 }
@@ -2619,6 +2685,7 @@ namespace ResourceBuildGraph
                     GUILayout.FlexibleSpace();
                     if (GUILayout.Button("暂不拆 WASM，直接去第 4 步运行 / 发布 →", GUILayout.Width(250), GUILayout.Height(26)))
                     {
+                        if (!TryApplyVConsoleSetting(mgDir)) GUIUtility.ExitGUI();
                         skippedWasmSplit = true;
                         RefreshWasmSummary();
                         wizardStep = 4;
@@ -2656,6 +2723,22 @@ namespace ResourceBuildGraph
             {
                 wasmStatusIsError = true;
                 wasmStatusMessage = "生成 RSA 公私钥失败：" + ex.Message;
+            }
+        }
+
+        bool TryApplyVConsoleSetting(string mgDir)
+        {
+            try
+            {
+                ABWeixinMiniGameSetup.ApplyVConsoleSetting(mgDir, ForceVConsoleOff);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                wasmStatusIsError = true;
+                wasmStatusMessage = "应用微信 vConsole 设置失败：" + ex.Message;
+                Repaint();
+                return false;
             }
         }
 
@@ -2735,6 +2818,7 @@ namespace ResourceBuildGraph
                                 string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
                                 ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(mgDir, outRoot);
                             }
+                            if (!TryApplyVConsoleSetting(mgDir)) return;
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
                             forceRecollectWasm = false;
                             waitingForFirstScreenRun = false;
@@ -2780,6 +2864,7 @@ namespace ResourceBuildGraph
                                 string outRoot = !string.IsNullOrEmpty(lastBuiltOutputRoot) ? lastBuiltOutputRoot : CurrentOutputRoot();
                                 ABWeixinMiniGameSetup.InjectPreloadDataListIntoGameJs(mgDir, outRoot);
                             }
+                            if (!TryApplyVConsoleSetting(mgDir)) return;
                             ABWeixinMiniGameSetup.SetMiniGameProjectUrlCheck(mgDir, enableUrlCheck: isProductionMode);
                             skippedWasmSplit = false;
                             lastWasmLogText = "";
@@ -3177,6 +3262,7 @@ namespace ResourceBuildGraph
                 RunOneClickConfig();
                 bool exported = ABWeixinMiniGameSetup.InvokeWxConvertExport(out string exportMsg);
                 string dst = CurrentExportDstFullPath();
+                if (exported) ABWeixinMiniGameSetup.ApplyVConsoleSetting(CurrentMinigameDir(), ForceVConsoleOff);
                 int merged = exported ? ABWeixinMiniGameSetup.MergeWxWebGlDataIntoCdnRoot(dst, built.outputRoot) : 0;
                 RefreshWasmSummary();
                 workflowStatus = string.Format("三段式 AB 构建完成（共 {0} 包）→ {1} → 已合并 {2} 个 webgl 首包文件到 CDN 目录：{3}\n【CDN 上传提示】AB 热更只需上传顶层 version.txt + ab/ 目录（若本次重导了代码包，连同顶层 *.webgl.data.unityweb.bin.* 一并上传；无需 <版本号>/ 目录与 .manifest_* 目录）。",
