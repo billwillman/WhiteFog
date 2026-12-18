@@ -424,6 +424,46 @@ public class AssetInfo
             OnUnloadAsset(target);
     }
 
+    // For a scene that has already passed preloading. Usually all remaining requests are local.
+    // Capture the exact operation, never cancel a replacement using the same scene name.
+    public Action CaptureSceneDownloadCancellation()
+    {
+        var list = m_TaskList;
+        var finish = m_EndEvt;
+        if (list == null || finish == null || finish.GetInvocationList().Length != 1) return null;
+        var owned = new List<AssetInfo>();
+        foreach (var task in list.Tasks)
+            if (task._Owner == list && task.UserData is AssetInfo asset) owned.Add(asset);
+        return () =>
+        {
+            if (m_TaskList != list || m_EndEvt != finish || m_AsyncTask?.SharedDownload == true) return;
+            bool cancelled = false;
+            foreach (var asset in owned)
+            {
+                var task = asset.m_AsyncTask;
+                if (task == null || task._Owner != list || !task.AbortPendingDownload()) continue;
+                list.RemoveTask(task);
+                asset.m_AsyncTask = null;
+                asset.DecUsingCnt();
+                task.Release();
+                cancelled = true;
+            }
+            if (!cancelled) return;
+            // Finish outstanding disk reads normally, but never acquire a scene reference for a
+            // partially downloaded scene. Other owners keep their own cached dependencies.
+            m_EndEvt = _ =>
+            {
+                foreach (var asset in owned)
+                    if (!asset.IsUsing && asset.Cache == null && asset.IsVaild()) asset._BundleUnLoadFalse();
+            };
+            if (list.IsEmpty)
+            {
+                m_EndEvt(false);
+                ClearTaskData();
+            }
+        };
+    }
+
     public TaskList CreateTaskList(Action<bool> onEnd) {
         if (m_TaskList == null) {
             m_TaskList = new TaskList();
@@ -511,6 +551,13 @@ public class AssetInfo
             AddNoOwnerToTaskList(taskList, m_AsyncTask);
             return true;
         }
+#if !_USE_WX
+        // Browsers cannot request a file:// URL. Read the verified local/virtual file as an AB.
+        if (AssetLoader.UseCDNMapper && WebAsseetBundleAsyncTask.ResolvePreloadedUrl != null &&
+            WebAsseetBundleAsyncTask.TryLocalFile(WebAsseetBundleAsyncTask.GetCDNFileName(mFileName), out var cached))
+            m_AsyncTask = BundleCreateAsyncTask.Create(cached, priority);
+        else
+#endif
 #if _USE_WX
         if (WXAssetBundleAsyncTask.HasCDNFile(mFileName)) // 远程文件才使用 WXAssetBundleAsyncTask
             m_AsyncTask = WXAssetBundleAsyncTask.Create(mFileName, priority);
@@ -1217,6 +1264,15 @@ public sealed class AssetLoader : IResourceLoader
         ".unity"
 #endif
         };
+
+    // Use the same lookup as OnSceneLoadAsync without acquiring an AB or touching its refcount.
+    public AssetInfo FindSceneForPreload(string sceneName)
+    {
+#if USE_LOWERCHAR
+        sceneName = sceneName?.ToLower();
+#endif
+        return FindSceneAssetInfo(ref sceneName);
+    }
 
     private AssetInfo FindSceneAssetInfo(ref string sceneName)
     {
@@ -2918,7 +2974,28 @@ public sealed class AssetLoader : IResourceLoader
         return assetBundleFileName;
     }
 
-    IEnumerator DoWebAssetBundleXml(Action<bool> OnFinishEvent, MonoBehaviour async) {
+    sealed class IndexRequest : IDisposable
+    {
+        internal UnityWebRequest Active;
+        internal bool Cancelled;
+        public void Dispose()
+        {
+            if (Cancelled) return;
+            Cancelled = true;
+            if (Active != null && !Active.isDone) Active.Abort();
+        }
+    }
+
+    // A transition may leave while its manifest index is still on the wire. Do not stop
+    // unrelated coroutines on the host, or interrupt parsing an already accepted index.
+    public IDisposable OpenWebIndex(Action<bool> ready, MonoBehaviour host)
+    {
+        var lease = new IndexRequest();
+        host.StartCoroutine(DoWebAssetBundleXml(ok => { if (!lease.Cancelled) ready?.Invoke(ok); }, host, lease));
+        return lease;
+    }
+
+    IEnumerator DoWebAssetBundleXml(Action<bool> OnFinishEvent, MonoBehaviour async, IndexRequest lease = null) {
         LoadConfigProcess = 0f;
         float startTime = Time.realtimeSinceStartup;
         string fileName = GetXmlFileName();
@@ -2931,6 +3008,8 @@ public sealed class AssetLoader : IResourceLoader
         else
             transFileName = fileName;
 #endif
+        if (WebAsseetBundleAsyncTask.TryLocalFile(transFileName, out var local))
+            transFileName = fileName = local;
         bool isLocalFile = transFileName == fileName;
         if (transFileName.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || transFileName.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
             isLocalFile = false;
@@ -3001,8 +3080,11 @@ public sealed class AssetLoader : IResourceLoader
         var req = UnityWebRequestAssetBundle.GetAssetBundle(fileName);
 #endif
         using (req) {
-            yield return req.SendWebRequest();
+            if (lease != null) lease.Active = req;
+            try { yield return req.SendWebRequest(); }
+            finally { if (lease != null) lease.Active = null; }
             if (req.result != UnityWebRequest.Result.Success) {
+                if (lease != null && lease.Cancelled) yield break;
                 doErrorFunc();
                 yield break;
             }
@@ -3011,6 +3093,15 @@ public sealed class AssetLoader : IResourceLoader
 #else
             AssetBundle bundle = (req.downloadHandler as DownloadHandlerAssetBundle).assetBundle;
 #endif
+            if (lease != null && lease.Cancelled)
+            {
+#if _USE_WX
+                if (bundle) bundle.WXUnload(true);
+#else
+                if (bundle) bundle.Unload(true);
+#endif
+                yield break;
+            }
             doOkFunc(bundle);
         }
 #else
@@ -3026,7 +3117,7 @@ public sealed class AssetLoader : IResourceLoader
             return;
         }
         async.StopAllCoroutines();
-        async.StartCoroutine(DoWebAssetBundleXml(OnFinishEvent, async));
+        OpenWebIndex(OnFinishEvent, async);
     }
     // ----------------
 

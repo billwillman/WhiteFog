@@ -5,6 +5,24 @@ using UnityEngine;
 using UnityEngine.Networking;
 using Entry = FileListDataLoader.FileEntry;
 
+// The platform owns the transport and staging file. Dispose must abort an unfinished transfer.
+public interface IPreloadTransfer : IDisposable
+{
+    bool Tick(); // true when terminal
+    bool Succeeded { get; }
+    bool Cached { get; }
+    bool Retryable { get; }
+    long Bytes { get; }
+}
+
+public interface IPreloadBatch : IDisposable
+{
+    bool Tick();
+    bool Succeeded { get; }
+    long ReceivedBytes { get; }
+    long ExpectedBytes { get; } // -1 when a file has no declared length
+}
+
 // One queue per proxy. Only the caller's coroutine owns the batch. No detached worker coroutines.
 internal sealed class MiniGamePreloadQueue
 {
@@ -26,9 +44,10 @@ internal sealed class MiniGamePreloadQueue
         this.idleTimeoutSec = Math.Max(1, idleTimeoutSec);
     }
 
-    internal Batch Begin(List<Entry> entries, bool coroutine)
+    internal Batch Begin(List<Entry> entries, bool coroutine,
+        Func<Entry, IPreloadTransfer> open = null)
     {
-        var batch = new Batch(this, entries, coroutine);
+        var batch = new Batch(this, entries, coroutine, open);
         batches.Add(batch);
         return batch;
     }
@@ -55,6 +74,9 @@ internal sealed class MiniGamePreloadQueue
         internal IEnumerator Work;
         internal UnityWebRequestAsyncOperation Pending;
         internal long Bytes;
+        internal bool Cached;
+        internal Func<Entry, IPreloadTransfer> Open;
+        internal IPreloadTransfer Transfer;
         internal void Complete(bool success) => Ok = success;
     }
 
@@ -71,7 +93,10 @@ internal sealed class MiniGamePreloadQueue
             item.Work = null;
             active--;
             if (item.Large) activeLarge--;
-            (work as IDisposable)?.Dispose();
+            var transfer = item.Transfer;
+            item.Transfer = null;
+            try { (work as IDisposable)?.Dispose(); }
+            finally { transfer?.Dispose(); }
         }
     }
 
@@ -79,7 +104,7 @@ internal sealed class MiniGamePreloadQueue
     {
         if (item.Done || now < item.RetryAt) return;
         if (Application.isPlaying && item.LastStep == Time.frameCount) return;
-        if (item.Work == null)
+        if (item.Work == null && item.Transfer == null)
         {
             if (active >= limit || (item.Large && activeLarge >= largeLimit)) return;
             active++;
@@ -90,32 +115,56 @@ internal sealed class MiniGamePreloadQueue
         bool retryable = true;
         try
         {
-            if (item.Pending != null && !item.Pending.isDone)
+            if (item.Open != null)
             {
-                ulong bytes = item.Pending.webRequest.downloadedBytes;
-                if (bytes != item.LastReceived)
+                if (item.Transfer == null)
                 {
-                    item.LastReceived = bytes;
                     item.LastProgress = now;
-                    item.Bytes = Math.Max(item.Bytes, Math.Min((long)bytes, item.Entry.fileSize - 1));
+                    item.Bytes = 0;
+                    item.Transfer = item.Open(item.Entry) ?? throw new InvalidOperationException("No transfer");
                 }
-                if (now - item.LastProgress < idleTimeoutSec) return;
-                throw new TimeoutException("No download progress");
+                var transfer = item.Transfer;
+                bool finished = transfer.Tick();
+                if (transfer.Bytes != item.Bytes) item.LastProgress = now;
+                item.Bytes = Math.Max(0, transfer.Bytes);
+                item.Cached = transfer.Cached;
+                if (!finished)
+                {
+                    if (now - item.LastProgress < idleTimeoutSec) return;
+                    throw new TimeoutException("No download progress");
+                }
+                item.Ok = transfer.Succeeded;
+                retryable = transfer.Retryable;
             }
-            if (item.Pending != null)
+            else
             {
-                long status = item.Pending.webRequest.responseCode;
-                retryable = status < 400 || status >= 500 || status == 408 || status == 429;
-                item.Pending = null;
-            }
-            item.Work ??= start(item.Entry, item.Complete);
-            if (item.Work.MoveNext())
-            {
-                // PreloadEntry yields one request or a frame while a local cache read is pending.
-                item.Pending = item.Work.Current as UnityWebRequestAsyncOperation;
-                item.LastProgress = now;
-                item.LastReceived = 0;
-                return;
+                if (item.Pending != null && !item.Pending.isDone)
+                {
+                    ulong bytes = item.Pending.webRequest.downloadedBytes;
+                    if (bytes != item.LastReceived)
+                    {
+                        item.LastReceived = bytes;
+                        item.LastProgress = now;
+                        item.Bytes = Math.Max(item.Bytes, Math.Min((long)bytes, item.Entry.fileSize - 1));
+                    }
+                    if (now - item.LastProgress < idleTimeoutSec) return;
+                    throw new TimeoutException("No download progress");
+                }
+                if (item.Pending != null)
+                {
+                    long status = item.Pending.webRequest.responseCode;
+                    retryable = status < 400 || status >= 500 || status == 408 || status == 429;
+                    item.Pending = null;
+                }
+                item.Work ??= start(item.Entry, item.Complete);
+                if (item.Work.MoveNext())
+                {
+                    // PreloadEntry yields one request or a frame while a local cache read is pending.
+                    item.Pending = item.Work.Current as UnityWebRequestAsyncOperation;
+                    item.LastProgress = now;
+                    item.LastReceived = 0;
+                    return;
+                }
             }
         }
         catch (Exception e)
@@ -125,26 +174,39 @@ internal sealed class MiniGamePreloadQueue
             Debug.LogWarning($"[Preload] {item.Entry.contentMd5}: {e.Message}");
         }
 
-        ReleaseSlot(item);
+        try { ReleaseSlot(item); }
+        catch (Exception e) { Debug.LogException(e); }
         if (item.Ok || !retryable || ++item.Failures > retries) item.Done = true;
-        else item.RetryAt = now + 0.25 * (1 << Math.Min(4, item.Failures - 1));
+        else
+        {
+            item.Bytes = 0;
+            item.RetryAt = now + 0.25 * (1 << Math.Min(4, item.Failures - 1));
+        }
     }
 
-    internal sealed class Batch : IDisposable
+    internal sealed class Batch : IPreloadBatch
     {
         readonly MiniGamePreloadQueue owner;
         readonly List<Download> items = new List<Download>();
-        readonly bool coroutine;
+        readonly bool coroutine, failFast;
         int frame;
         bool disposed;
         internal long Total { get; }
         internal long Loaded { get; private set; }
         internal bool Success { get; private set; }
 
-        internal Batch(MiniGamePreloadQueue owner, List<Entry> entries, bool coroutine)
+        public long ExpectedBytes { get; private set; }
+        public long ReceivedBytes { get; private set; }
+        public bool Succeeded => Success;
+        public bool Tick() => Step();
+        internal Action<Batch> OnClosed;
+
+        internal Batch(MiniGamePreloadQueue owner, List<Entry> entries, bool coroutine,
+            Func<Entry, IPreloadTransfer> open)
         {
             this.owner = owner;
             this.coroutine = coroutine;
+            failFast = open != null;
             frame = Time.frameCount;
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in entries)
@@ -153,13 +215,23 @@ internal sealed class MiniGamePreloadQueue
                 if (string.IsNullOrEmpty(key) || !seen.Add(key)) continue;
                 if (!owner.shared.TryGetValue(key, out var item))
                 {
-                    item = new Download { Entry = entry, Large = entry.fileSize >= owner.largeBytes };
+                    item = new Download { Entry = entry, Open = open, Large = entry.fileSize >= owner.largeBytes };
                     owner.shared.Add(key, item);
                 }
                 ++item.Users;
                 items.Add(item);
                 Total += Math.Max(1L, item.Entry.fileSize);
+                Include(item);
             }
+        }
+
+        void Include(Download item)
+        {
+            if (item.Cached && item.Ok) return;
+            long size = item.Entry.fileSize;
+            if (size <= 0) ExpectedBytes = -1;
+            else if (ExpectedBytes >= 0) ExpectedBytes += size;
+            ReceivedBytes += size > 0 ? (item.Ok && item.Done ? size : Math.Min(size, item.Bytes)) : item.Bytes;
         }
 
         internal bool IsStopped(int currentFrame) => coroutine && currentFrame - frame > 1;
@@ -169,11 +241,13 @@ internal sealed class MiniGamePreloadQueue
             if (disposed) return true;
             frame = Time.frameCount;
             double now = Time.realtimeSinceStartupAsDouble;
-            Loaded = 0;
+            Loaded = ReceivedBytes = ExpectedBytes = 0;
             bool done = true, ok = true;
             foreach (var item in items)
             {
                 owner.Step(item, now);
+                Include(item);
+                if (failFast && item.Done && !item.Ok) return true;
                 done &= item.Done;
                 ok &= item.Done && item.Ok;
                 Loaded += item.Ok && item.Done ? Math.Max(1L, item.Entry.fileSize) : item.Bytes;
@@ -196,9 +270,16 @@ internal sealed class MiniGamePreloadQueue
             foreach (var item in items)
             {
                 if (--item.Users != 0) continue;
-                if (item.Work != null) owner.ReleaseSlot(item);
                 owner.shared.Remove(item.Entry.contentMd5);
+                if (item.Work != null || item.Transfer != null)
+                {
+                    try { owner.ReleaseSlot(item); }
+                    catch (Exception ex) { Debug.LogException(ex); }
+                }
             }
+            try { OnClosed?.Invoke(this); }
+            catch (Exception ex) { Debug.LogWarning("[Preload] Cache index: " + ex.Message); }
+            finally { OnClosed = null; items.Clear(); }
         }
     }
 }

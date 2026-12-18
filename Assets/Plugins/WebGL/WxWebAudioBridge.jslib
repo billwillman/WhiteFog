@@ -129,24 +129,28 @@ mergeInto(LibraryManager.library, {
       }
       return buffer;
     },
-    readUrl: function (url) {
+    readUrl: function (url, track, current) {
       var host = this.hostApi();
       return new Promise(function (resolve, reject) {
         function fetchUrl(error) {
+          if (current && !current()) { reject(Error('Song changed')); return; }
           if (typeof fetch !== 'function') {
             reject(error || new Error('Audio URL reader unavailable'));
             return;
           }
-          fetch(url).then(function (res) {
+          var controller = track && typeof AbortController !== 'undefined' ? new AbortController() : null;
+          if (controller) track.download = controller;
+          fetch(url, controller ? { signal: controller.signal } : undefined).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.arrayBuffer();
           }).then(resolve, reject);
         }
         if (/^https?:\/\//i.test(url) && host && typeof host.request === 'function') {
-          host.request({ url: url, responseType: 'arraybuffer', success: function (res) {
+          var task = host.request({ url: url, responseType: 'arraybuffer', success: function (res) {
             if (res.statusCode >= 400) reject(new Error('HTTP ' + res.statusCode));
             else resolve(res.data);
           }, fail: reject });
+          if (track) track.download = task;
         } else if (!/^(https?:|blob:|data:)/i.test(url) && host && typeof host.getFileSystemManager === 'function') {
           try {
             var fs = host.getFileSystemManager();
@@ -194,18 +198,33 @@ mergeInto(LibraryManager.library, {
       this.updateLoad();
       try {
         // getBytes copies WASM bytes before the caller can unpin/free them.
-        Promise.resolve(getBytes()).then(function (bytes) {
-          return current() ? state.decode(bytes) : null;
+        state.stopDownload(t, true);
+        Promise.resolve(getBytes(t, current)).then(function (bytes) {
+          if (!current()) return null;
+          state.stopDownload(t, false);
+          return state.decode(bytes);
         }).then(function (buffer) {
           if (!current()) return;
           t.buffer = buffer;
           t.status = 2;
           state.updateLoad();
         }, function () {
-          if (current()) { t.status = -1; state.updateLoad(); }
+          if (current()) { state.stopDownload(t, false); t.status = -1; state.updateLoad(); }
         });
         return 1;
       } catch (e) { t.status = -1; this.updateLoad(); return 0; }
+    },
+    preloads: {},
+    preloadId: 0,
+    stopDownload: function (track, abort) {
+      var task = track.download;
+      track.download = null;
+      if (!task) return;
+      if (track.progress && task.offProgressUpdate) {
+        try { task.offProgressUpdate(track.progress); } catch (e) {}
+      }
+      track.progress = null;
+      if (abort && task.abort) { try { task.abort(); } catch (e) {} }
     },
     songCopyId: 0,
     // Only a verified local file is handed to InnerAudio. Never pull PCM into WASM.
@@ -222,7 +241,15 @@ mergeInto(LibraryManager.library, {
           options.success = resolve;
           options.fail = reject;
           var task = api[op](options);
-          if (op === 'downloadFile') track.download = task;
+          if (op === 'downloadFile') {
+            track.download = task;
+            if (task && task.onProgressUpdate) {
+              track.progress = function (event) {
+                if (current() && track.download === task) track.bytes = event.totalBytesWritten || 0;
+              };
+              task.onProgressUpdate(track.progress);
+            }
+          }
         });
       }
       // The Weixin exporter treats a return expression starting with "ver" as a WebGL context check.
@@ -258,19 +285,33 @@ mergeInto(LibraryManager.library, {
       track.phase = 'cache';
       return matchesSongDigest(path).catch(function () { return false; }).then(function (valid) {
         check();
-        if (valid) return path;
+        if (valid) { track.cached = true; return path; }
+        function download() {
+          check();
+          track.phase = 'download';
+          return call(host, 'downloadFile', { url: url }).then(function (res) {
+            state.stopDownload(track, false);
+            check();
+            if (res.statusCode !== 200 || !res.tempFilePath) {
+              var http = res.statusCode;
+              track.permanent = http >= 400 && http < 500 && http !== 408 && http !== 429;
+              throw Error('BGM download failed, HTTP ' + http);
+            }
+            return publish(res.tempFilePath);
+          }, function (error) { state.stopDownload(track, false); throw error; });
+        }
         if (!/^https?:\/\//i.test(url)) {
           return matchesSongDigest(url).then(function (ok) {
             if (!ok) throw Error('Missing packaged song');
             return url;
           });
         }
-        track.phase = 'download';
-        return call(host, 'downloadFile', { url: url }).then(function (res) {
-          track.download = null;
+        if (!track.sdkPath || track.sdkPath === path) return download();
+        return matchesSongDigest(track.sdkPath).catch(function () { return false; }).then(function (ok) {
           check();
-          if (res.statusCode !== 200 || !res.tempFilePath) throw Error('BGM download failed, HTTP ' + res.statusCode);
-          return publish(res.tempFilePath);
+          if (!ok) return download();
+          track.cached = true;
+          return publish(track.sdkPath);
         });
       });
     },
@@ -461,7 +502,7 @@ mergeInto(LibraryManager.library, {
         t.buffer = null;
         if (t.status === 1 && t.phase && typeof console !== 'undefined')
           console.warn('[BGM] InnerAudio cancelled before ready', b.songId, i, t.phase);
-        if (t.download && t.download.abort) { try { t.download.abort(); } catch (e) {} }
+        this.stopDownload(t, true);
         if (t.player) { try { t.player.destroy(); } catch (e) {} }
         t.player = t.download = null;
       }
@@ -713,6 +754,38 @@ mergeInto(LibraryManager.library, {
     });
   },
 
+  WxPreload_Open__deps: ['$wxWebAudio'],
+  WxPreload_Open: function (url, name, size, cache) {
+    var s = wxWebAudio, id = ++s.preloadId;
+    var t = s.preloads[id] = { bytes: 0, status: 0, sdkPath: s.readStr(cache) };
+    function current() { return s.preloads[id] === t; }
+    try {
+      s.localSongFile(t, s.readStr(url), s.readStr(name), size, current).then(function () {
+        if (!current()) return;
+        t.bytes = t.cached ? 0 : size;
+        t.status = t.cached ? 2 : 1;
+      }, function () { if (current()) t.status = t.permanent ? -2 : -1; });
+    } catch (error) { t.status = -2; }
+    return id;
+  },
+  WxPreload_State__deps: ['$wxWebAudio'],
+  WxPreload_State: function (id) {
+    var t = wxWebAudio.preloads[id];
+    return t ? t.status : -1;
+  },
+  WxPreload_Bytes__deps: ['$wxWebAudio'],
+  WxPreload_Bytes: function (id) {
+    var t = wxWebAudio.preloads[id];
+    return t ? t.bytes : 0;
+  },
+  WxPreload_Close__deps: ['$wxWebAudio'],
+  WxPreload_Close: function (id) {
+    var s = wxWebAudio, t = s.preloads[id];
+    if (!t) return;
+    delete s.preloads[id];
+    s.stopDownload(t, true);
+  },
+
   WxWebAudio_LoadLocalBgm__deps: ['$wxWebAudio'],
   WxWebAudio_LoadLocalBgm: function (song, index, url, file, size) {
     var s = wxWebAudio;
@@ -722,7 +795,9 @@ mergeInto(LibraryManager.library, {
   WxWebAudio_LoadBgmFromUrl__deps: ['$wxWebAudio'],
   WxWebAudio_LoadBgmFromUrl: function (song, index, url) {
     var s = wxWebAudio, path = s.readStr(url);
-    return s.loadTrack(s.readStr(song), index, function () { return s.readUrl(path); });
+    return s.loadTrack(s.readStr(song), index, function (track, current) {
+      return s.readUrl(path, track, current);
+    });
   },
 
   WxWebAudio_GetBgmLoadState__deps: ['$wxWebAudio'],

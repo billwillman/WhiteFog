@@ -2,9 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-using WeChatWASM;
-#endif
+using NsLib.Preloading;
 
 /// <summary>
 /// 小游戏首包启动入口（Assets/Main.scene），直接继承 MiniGame_ResProxyMgr：
@@ -41,6 +39,10 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
     public Button retryButton;
 
     private ConfigCoroutineHost configHost;
+    private LoadingPreloader firstPackage;
+    private IDisposable indexRequest;
+    private DownloadBytes shown;
+    private int generation;
     private bool booting;
     private bool bootCompleted;
 
@@ -79,17 +81,44 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
         if (retryButton != null)
             retryButton.gameObject.SetActive(false);
 
-#if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
-        SetProgress(0.03f, "正在初始化微信小游戏 SDK...");
-        WX.InitSDK(code =>
+        int ticket = ++generation;
+        shown = default;
+        SetProgress(0f, "正在初始化启动环境...");
+        LoadingPreloader.Platform.InitializeLoading(info =>
         {
-            UpdateVersionFooter("WXSDK 已就绪");
+            if (ticket != generation || !booting) return;
+            UpdateVersionFooter(info);
             BeginResourceBoot();
         });
-#else
-        UpdateVersionFooter(Application.platform.ToString());
-        BeginResourceBoot();
-#endif
+    }
+
+    protected override void OnDisable()
+    {
+        ++generation;
+        indexRequest?.Dispose();
+        indexRequest = null;
+        firstPackage?.Dispose();
+        firstPackage = null;
+        booting = false;
+        base.OnDisable();
+    }
+
+    private void LateUpdate()
+    {
+        if (firstPackage == null) return;
+        bool done = firstPackage.Tick();
+        var bytes = firstPackage.Progress;
+        if (bytes.Total != shown.Total || bytes.Received != shown.Received)
+        {
+            shown = bytes;
+            SetProgress(bytes.Fraction, bytes.Received > 0 ? "正在下载首包  " + bytes.Label : "正在检查本地缓存...");
+            if (percentText && (bytes.Total <= 0 || bytes.Received == 0)) percentText.text = string.Empty;
+        }
+        if (!done) return;
+        bool success = firstPackage.Succeeded;
+        firstPackage = null;
+        if (!success) { FailBoot("首包必需资源下载失败，请检查网络后重试。"); return; }
+        LoadAbIndexFromCdn();
     }
 
     private void BeginResourceBoot()
@@ -106,9 +135,11 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
             return;
         }
 
-        SetProgress(0.08f, "正在获取远端版本与资源清单...");
+        SetProgress(0f, "正在获取远端版本与资源清单...");
+        int ticket = generation;
         RequestStart(ok =>
         {
+            if (ticket != generation) return;
             if (!ok || CurrentMapper == null)
             {
                 FailBoot("拉取远端版本或资源清单失败：" + CDNRoot);
@@ -118,18 +149,8 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
             UpdateVersionFooter("Res v" + ResVersion);
             if (preloadFirstPackageOnBoot)
             {
-                SetProgress(0.15f, "正在加载首包必需资源...");
-                PreloadFirstPackageAsync(
-                    p => SetProgress(0.15f + Mathf.Clamp01(p) * 0.60f, "正在加载首包必需资源..."),
-                    preloadOk =>
-                    {
-                        if (!preloadOk)
-                        {
-                            FailBoot("首包必需资源下载失败，请检查网络或本地联调 CDN。");
-                            return;
-                        }
-                        LoadAbIndexFromCdn();
-                    });
+                SetProgress(0, "正在检查本地缓存...");
+                firstPackage = LoadingPreloader.FirstPackage(this, LoadingPreloader.Platform);
             }
             else
             {
@@ -137,7 +158,7 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
             }
         }, () =>
         {
-            FailBoot("连接资源服中断：" + CDNRoot);
+            if (ticket == generation) FailBoot("连接资源服中断：" + CDNRoot);
         });
     }
 
@@ -149,9 +170,12 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
             return;
         }
 
-        SetProgress(0.80f, "正在加载资源依赖索引...");
-        ResourceMgr.Instance.WebLoadConfigs(ok =>
+        SetProgress(1f, "正在加载资源依赖索引...");
+        int ticket = generation;
+        var loader = (NsLib.ResMgr.AssetLoader)ResourceMgr.Instance.AssetLoader;
+        indexRequest = loader.OpenWebIndex(ok =>
         {
+            if (ticket != generation) return;
             if (!ok)
             {
                 FailBoot("加载 AssetBundles.xml 索引失败，请确认 CDN ab/ 目录已生成。");
@@ -165,10 +189,11 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
     {
         if (cleanObsoleteCacheOnBoot && CurrentMapper != null)
         {
-            SetProgress(0.92f, "正在校验本地缓存...");
+            SetProgress(1f, "正在校验本地缓存...");
+            int ticket = generation;
             CleanObsoleteMiniGameCacheAsync(
-                p => SetProgress(0.92f + Mathf.Clamp01(p) * 0.08f, "正在清理过期缓存..."),
-                cleaned => CompleteBoot("首包资源就绪（Res v" + ResVersion + "）"));
+                p => { if (ticket == generation) SetProgress(1, "正在清理过期缓存..."); },
+                cleaned => { if (ticket == generation) CompleteBoot("首包资源就绪（Res v" + ResVersion + "）"); });
             return;
         }
 
@@ -184,8 +209,10 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
         if (loadAssetBundleIndex && (System.IO.File.Exists(downloaded) || System.IO.File.Exists(packaged)))
         {
             SetProgress(0.50f, "正在加载本地 AssetBundles.xml 索引...");
+            int ticket = generation;
             ResourceMgr.Instance.LoadConfigs(ok =>
             {
+                if (ticket != generation) return;
                 CompleteBoot(ok ? "本地 AB 资源已就绪" : "本地开发模式就绪（索引未生效，回退 Resources）");
             });
             return;
@@ -236,7 +263,7 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
             progressFill.offsetMax = Vector2.zero;
         }
         if (percentText != null)
-            percentText.text = Mathf.RoundToInt(clamped * 100f) + "%";
+            percentText.text = clamped > 0 ? Mathf.FloorToInt(clamped * 100f) + "%" : string.Empty;
         if (statusText != null && !string.IsNullOrEmpty(status))
             statusText.text = status;
     }

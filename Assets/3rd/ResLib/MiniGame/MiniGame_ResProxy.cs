@@ -39,6 +39,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
     // Optional adapter for the launcher's URL cache. A miss always uses the normal download.
     public static Func<string, string, long, byte[], IEnumerator> RestorePreloadedAudio { private get; set; }
 
+    public static Action<string, string> RemovePreloadedFile { private get; set; }
     MiniGamePreloadQueue preloadQueue;
     MiniGamePreloadQueue Preloads => preloadQueue ??= new MiniGamePreloadQueue(PreloadEntry,
         Mathf.Clamp(maxConcurrentPreloads, 1, 10), Mathf.Clamp(maxConcurrentLargePreloads, 1, 10),
@@ -64,8 +65,9 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         return go.AddComponent<MiniGame_ResProxyMgr>();
     }
 
-    void OnDisable()
+    protected virtual void OnDisable()
     {
+        CancelManifestRequests();
         if (!gameObject.activeInHierarchy) preloadQueue?.CancelAll();
     }
 
@@ -126,11 +128,31 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
             : StringHelper.Concat(url, StringHelper.Format("?t={0}", timeStr));
     }
 
-    static IEnumerator DoRequestFile(string url, Action<WebGame_HttpRequest, bool> onFinish, Action<WebGame_HttpRequest> onAbort) {
-        WebGame_HttpRequest req = new WebGame_HttpRequest(url, false);
-        req.OnAbort = onAbort;
-        req.OnResult = onFinish;
-        return req.Get();
+    // The manifest is small and must be refreshed independently of the immutable payload cache.
+    // Own the actual request even when Unity stops the hosting coroutine without disposing it.
+    readonly HashSet<UnityWebRequest> manifestRequests = new HashSet<UnityWebRequest>();
+
+    void CancelManifestRequests()
+    {
+        foreach (var request in manifestRequests)
+        {
+            if (!request.isDone) request.Abort();
+            request.Dispose();
+        }
+        manifestRequests.Clear();
+    }
+
+    IEnumerator DoRequestFile(string url, Action<WebGame_HttpRequest, bool> onFinish, Action<WebGame_HttpRequest> onAbort)
+    {
+        var req = new WebGame_HttpRequest(url, false) { OnAbort = onAbort, OnResult = onFinish };
+        var work = req.Get();
+        if (!work.MoveNext()) yield break;
+        var pending = (UnityWebRequestAsyncOperation)work.Current;
+        var request = pending.webRequest;
+        manifestRequests.Add(request);
+        yield return pending;
+        if (!manifestRequests.Remove(request)) yield break;
+        using (request) work.MoveNext();
     }
 
     protected Coroutine RequestFile(string url, Action<WebGame_HttpRequest, bool> onFinish, Action<WebGame_HttpRequest> onAbort) {
@@ -151,6 +173,7 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
     }
 
     protected void Dispose() {
+        CancelManifestRequests();
         CancelBridge();
         preloadQueue?.CancelAll();
         preloadQueue = null;
@@ -217,6 +240,9 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         string path = RawAudioDirectory + "/" + contentMd5WithExt;
         if (WxPathExists(path))
             localCachedPath = path;
+#else
+        var local = WebAsseetBundleAsyncTask.ResolvePreloadedUrl?.Invoke(remoteOrStreamingUrl);
+        if (!string.IsNullOrEmpty(local)) localCachedPath = new Uri(local).LocalPath;
 #endif
         return true;
     }
@@ -422,7 +448,16 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                     onFinish(false);
                 return;
             }
-            VersionDataLoader versionDataLoader = new VersionDataLoader(versionData);
+            VersionDataLoader versionDataLoader;
+            try { versionDataLoader = new VersionDataLoader(versionData); }
+            catch (IndexOutOfRangeException) { onFinish?.Invoke(false); return; }
+            string name = versionDataLoader.FileListFileName;
+            if (string.IsNullOrWhiteSpace(versionDataLoader.Version) || name.Length <= 4 ||
+                name.IndexOfAny(new[] { '/', '\\', '?', '#', ':' }) >= 0)
+            {
+                onFinish?.Invoke(false);
+                return;
+            }
             ResVersion = versionDataLoader.Version; // 资源版本号
             string fileListUrl = ResolveFileListUrl(versionDataLoader.FileListFileName);
             Debug.Log("[RequestStart] fileListUrl: " + fileListUrl);
@@ -434,7 +469,9 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
                         onFinish(false);
                     return;
                 }
-                ApplyCurrentMapperToTasks(new FileListDataLoader(listReq.ResponeText));
+                var map = new FileListDataLoader(listReq.ResponeText);
+                if (map.Count == 0) { onFinish?.Invoke(false); return; }
+                ApplyCurrentMapperToTasks(map);
                 onFinish(true);
             }, (WebGame_HttpRequest _) =>
             {
@@ -746,6 +783,22 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
         if (onState != null) onState(AutoUpdateState.auEnd);
     }
 
+    // Tick and dispose on the owning page. The existing queue shares content and enforces both limits.
+    public IPreloadBatch OpenPreload(List<FileListDataLoader.FileEntry> entries,
+        Func<FileListDataLoader.FileEntry, IPreloadTransfer> open)
+    {
+        if (open == null) throw new ArgumentNullException(nameof(open));
+        var batch = Preloads.Begin(entries, false, open);
+        batch.OnClosed = completed =>
+        {
+            var known = GetKnownCachedMd5s();
+            int before = known.Count;
+            completed.AddCompletedTo(known);
+            if (known.Count != before) SaveKnownCachedMd5s(known);
+        };
+        return batch;
+    }
+
     // 小游戏第 1 段：启动首包 Loading 预下载（仅拉取 Tier 1 首包输出）
     public Coroutine PreloadFirstPackageAsync(Action<float> onProgress, Action<bool> onFinish)
     {
@@ -849,6 +902,9 @@ public class MiniGame_ResProxyMgr: SingetonMono<MiniGame_ResProxyMgr>
             known.Remove(oldMd5);
 #if UNITY_WEIXINMINIGAME && !UNITY_EDITOR
             RemoveObsoleteWxFile(oldMd5);
+#else
+            try { RemovePreloadedFile?.Invoke(BuildBundleUrl(oldMd5), oldMd5); }
+            catch (Exception e) { Debug.LogWarning("[Preload] " + e.Message); }
 #endif
             CleanProcess = (float)(i + 1) / obsolete.Count;
             if (onCleanProgress != null) onCleanProgress(CleanProcess);

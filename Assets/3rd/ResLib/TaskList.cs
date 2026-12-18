@@ -118,6 +118,8 @@ public abstract class ITask
 
 public abstract class IAssetBundleAsyncTask: ITask
 {
+	internal bool SharedDownload;
+	internal virtual bool AbortPendingDownload() => false;
 	public abstract AssetBundle StartLoad();
 	public abstract AssetBundle Bundle {
 		get;
@@ -129,6 +131,18 @@ public class WebAsseetBundleAsyncTask: IAssetBundleAsyncTask
 {
 	public static string CDN_RootDir = string.Empty; // 设置CDN的地址
 	public static IWebAssetBundleMapper Mapper = null;
+	// An optional platform resolver may supply a verified local file for this content URL.
+	public static Func<string, string> ResolvePreloadedUrl { get; set; }
+	internal static bool TryLocalFile(string url, out string path)
+	{
+		path = null;
+		if (string.IsNullOrEmpty(url) || !url.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+			return false;
+		if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !uri.IsFile) return false;
+		path = uri.LocalPath;
+		return System.IO.File.Exists(path);
+	}
+
 	public WebAsseetBundleAsyncTask() { }
 	public WebAsseetBundleAsyncTask(string createFileName, int priority = 0)
     {
@@ -244,6 +258,7 @@ public class WebAsseetBundleAsyncTask: IAssetBundleAsyncTask
 				if (url[url.Length - 1] != '/')
 					url += "/";
 				fileName = url + fileName;
+				fileName = ResolvePreloadedUrl?.Invoke(fileName) ?? fileName;
 			}
 		}
 		return fileName;
@@ -261,6 +276,13 @@ public class WebAsseetBundleAsyncTask: IAssetBundleAsyncTask
 			return ret;
 		}
 		return false;
+	}
+
+	internal override bool AbortPendingDownload()
+	{
+		if (SharedDownload || m_Req == null || m_Req.isDone) return false;
+		m_Req.Abort();
+		return true;
 	}
 
 	public override AssetBundle StartLoad()
@@ -314,6 +336,7 @@ public class WebAsseetBundleAsyncTask: IAssetBundleAsyncTask
 			else
 				TaskFail();
 
+			m_Req.Dispose();
 			m_Req = null;
 		}
 		else if (m_Req.isHttpError || m_Req.isNetworkError || m_Req.isNetworkError)
@@ -362,9 +385,11 @@ public class WebAsseetBundleAsyncTask: IAssetBundleAsyncTask
 	{
 		if (m_Req != null)
 		{
+			m_Req.Dispose();
 			m_Req = null;
 		}
 
+		SharedDownload = false;
 		m_AsyncOpt = null;
 		m_Priority = 0;
 		OnResult = null;
@@ -509,6 +534,13 @@ public class WXAssetBundleAsyncTask: IAssetBundleAsyncTask
 		return false;
     }
 
+	internal override bool AbortPendingDownload()
+	{
+		if (SharedDownload || m_Req == null || m_Req.isDone) return false;
+		m_Req.Abort();
+		return true;
+	}
+
 	public override AssetBundle StartLoad() {
 		if (m_Req == null) {
 			string url = GetCDNFileName(m_FileName);
@@ -552,6 +584,7 @@ public class WXAssetBundleAsyncTask: IAssetBundleAsyncTask
 			} else
 				TaskFail();
 
+			m_Req.Dispose();
 			m_Req = null;
 		} else if (m_Req.isHttpError || m_Req.isNetworkError || m_Req.isNetworkError){
 			TaskFail();
@@ -591,9 +624,11 @@ public class WXAssetBundleAsyncTask: IAssetBundleAsyncTask
 
 	private void ItemPoolReset() {
 		if (m_Req != null) {
+			m_Req.Dispose();
 			m_Req = null;
 		}
 
+		SharedDownload = false;
 		m_AsyncOpt = null;
 		m_Priority = 0;
 		OnResult = null;
@@ -1451,6 +1486,7 @@ public class LevelLoadTask: ITask
 // 任务列表(为了保证顺序执行)
 public class TaskList
 {
+	internal IEnumerable<ITask> Tasks => mTaskList;
 	public bool Contains(ITask task)
 	{
 		if (task == null)
@@ -1471,6 +1507,8 @@ public class TaskList
 			mTaskList.AddLast (task);
 			if (isOwner)
 				task._Owner = this;
+			else if (task is IAssetBundleAsyncTask bundle && task._Owner != this)
+				bundle.SharedDownload = true;
 		}
 	}
 
