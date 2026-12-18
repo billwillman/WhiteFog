@@ -7,17 +7,24 @@ using WeChatWASM;
 
 namespace NsLib.Preloading
 {
-    public sealed class WxLoadingPlatform : ILoadingPlatform
+    public sealed class WxLoadingPlatform : IResumableLoadingPlatform
     {
 #if (UNITY_WEIXINMINIGAME || WEIXINMINIGAME) && !UNITY_EDITOR
-        public static readonly ILoadingPlatform Instance = new WxLoadingPlatform();
+        public static readonly IResumableLoadingPlatform Instance = new WxLoadingPlatform();
         public void InitializeLoading(Action<string> ready) => WX.InitSDK(code => ready("WXSDK 已就绪"));
 
-        public IPreloadTransfer OpenTransfer(string url, FileListDataLoader.FileEntry file)
+        [DllImport("__Internal")] static extern void WxPreload_Prune(string keys);
+        public void PrunePartials(System.Collections.Generic.HashSet<string> validKeys) =>
+            WxPreload_Prune(string.Join("\n", validKeys));
+
+        public IPreloadTransfer OpenTransfer(string url, FileListDataLoader.FileEntry file) =>
+            OpenTransfer(url, file, null);
+        public IPreloadTransfer OpenTransfer(string url, FileListDataLoader.FileEntry file, Action storageFull)
         {
             string cached = WX.GetCachePath(url);
-            if (file.IsRawFile) return new AudioFile(url, file.contentMd5, file.fileSize, cached);
-            return new Bundle(url, !string.IsNullOrEmpty(cached), file.fileSize);
+            if (!file.IsRawFile && (!string.IsNullOrEmpty(cached) || file.fileSize <= 0))
+                return new Bundle(url, !string.IsNullOrEmpty(cached), file.fileSize);
+            return new RangedFile(url, file, cached, storageFull);
         }
 
         // Keep AB downloads in the SDK cache. Never open a second raw HTTP request for an AB.
@@ -73,40 +80,68 @@ namespace NsLib.Preloading
             }
         }
 
-        sealed class AudioFile : IPreloadTransfer
+        // SDK bundles must be visible through WX.GetCachePath before ResLib loads the index.
+        sealed class RangedFile : IPreloadTransfer
         {
-            [DllImport("__Internal")] static extern int WxPreload_Open(string url, string name, double size, string cache);
+            [DllImport("__Internal")] static extern int WxPreload_Open(string url, string name, double size, string cache, int bundle);
             [DllImport("__Internal")] static extern double WxPreload_Bytes(int id);
             [DllImport("__Internal")] static extern int WxPreload_State(int id);
             [DllImport("__Internal")] static extern void WxPreload_Close(int id);
+            readonly Action storageFull;
+            readonly string url;
+            readonly long length;
+            readonly bool bundle;
+            Bundle sdk;
             int handle, state;
-            public bool Cached => state == 2;
-            public bool Succeeded => state > 0;
-            public bool Retryable => state != -2;
-            public long Bytes { get; private set; }
+            public bool Cached => sdk?.Cached ?? state == 2;
+            public bool Succeeded => sdk?.Succeeded ?? state > 0;
+            public bool Retryable => sdk?.Retryable ?? (state != -2 && state != -3);
+            public long Bytes => sdk?.Bytes ?? bytes;
+            long bytes;
 
-            internal AudioFile(string url, string name, long length, string cache)
+            internal RangedFile(string url, FileListDataLoader.FileEntry file, string cache, Action storageFull)
             {
-                handle = WxPreload_Open(url, name, length, cache ?? string.Empty);
+                this.storageFull = storageFull;
+                this.url = url;
+                length = file.fileSize;
+                bundle = !file.IsRawFile;
+                handle = WxPreload_Open(url, file.contentMd5, length, cache ?? string.Empty, bundle ? 1 : 0);
             }
 
             public bool Tick()
             {
+                if (sdk != null) return sdk.Tick();
                 if (handle == 0) return true;
                 state = WxPreload_State(handle);
-                Bytes = (long)WxPreload_Bytes(handle);
+                bytes = (long)WxPreload_Bytes(handle);
+                if (state == -3) storageFull?.Invoke();
+                if (bundle && (state == -4 || state > 0 && string.IsNullOrEmpty(WX.GetCachePath(url))))
+                {
+                    Close();
+                    sdk = new Bundle(url, false, length);
+                    return sdk.Tick();
+                }
                 return state != 0;
             }
 
-            public void Dispose()
+            void Close()
             {
                 int id = handle;
                 handle = 0;
                 if (id != 0) WxPreload_Close(id);
             }
+
+            public void Dispose()
+            {
+                Close();
+                sdk?.Dispose();
+            }
         }
 #else
-        public static ILoadingPlatform Instance => UnityLoadingPlatform.Instance;
+        public static IResumableLoadingPlatform Instance => UnityLoadingPlatform.Instance;
+        public void PrunePartials(System.Collections.Generic.HashSet<string> validKeys) => Instance.PrunePartials(validKeys);
+        public IPreloadTransfer OpenTransfer(string url, FileListDataLoader.FileEntry file, Action full) =>
+            Instance.OpenTransfer(url, file, full);
         public void InitializeLoading(Action<string> ready) => Instance.InitializeLoading(ready);
         public IPreloadTransfer OpenTransfer(string url, FileListDataLoader.FileEntry file) => Instance.OpenTransfer(url, file);
 #endif

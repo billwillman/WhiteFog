@@ -224,7 +224,214 @@ mergeInto(LibraryManager.library, {
         try { task.offProgressUpdate(track.progress); } catch (e) {}
       }
       track.progress = null;
+      if (track.headers && task.offHeadersReceived) {
+        try { task.offHeadersReceived(track.headers); } catch (e) {}
+      }
+      track.headers = null;
       if (abort && task.abort) { try { task.abort(); } catch (e) {} }
+    },
+    // Only complete ranges are checkpoints. Never expose a partial file under an SDK URL.
+    partialRoot: function (host) { return host.env.USER_DATA_PATH + '/reslib_preload'; },
+    discardPartial: function (fs, path) {
+      if (path) { try { fs.unlinkSync(path); } catch (e) { /* already absent */ } }
+    },
+    prunePartials: function (keys) {
+      var host = this.hostApi();
+      if (!host || !host.env || !host.getFileSystemManager || !keys) return;
+      var fs = host.getFileSystemManager(), root = this.partialRoot(host), state = this;
+      var valid = new Set(keys.toLowerCase().split('\n')), active = new Set();
+      Object.keys(this.preloads).forEach(function (id) {
+        var t = state.preloads[id];
+        active.add(t.partial);
+        active.add(t.slice);
+      });
+      function sweep(dir, raw) {
+        var files;
+        try { files = fs.readdirSync(dir); } catch (e) { return; }
+        files.forEach(function (name) {
+          var file = dir + '/' + name;
+          if (active.has(file)) return;
+          if (raw) {
+            if (/^[a-f0-9]{32}\.[a-z0-9]+\.\d+\.part$/i.test(name)) state.discardPartial(fs, file);
+            return;
+          }
+          var m = /^([a-f0-9]{32}(?:\.[a-z0-9]+)?)\.part$/i.exec(name);
+          if (!m) {
+            if (/^[a-f0-9]{32}(?:\.[a-z0-9]+)?\.\d+\.slice$/i.test(name)) state.discardPartial(fs, file);
+            return;
+          }
+          var remove = !valid.has(m[1].toLowerCase());
+          try {
+            var stat = fs.statSync(file), time = Number(stat.lastModifiedTime);
+            if (time > 0 && time < 1e11) time *= 1000;
+            if (stat.size === 0 || (time > 0 && Date.now() - time > 604800000)) remove = true;
+          } catch (e) { /* already absent */ }
+          if (remove) state.discardPartial(fs, file);
+        });
+      }
+      sweep(root, false);
+      sweep(host.env.USER_DATA_PATH + '/raw_audio', true);
+    },
+    // Use the bundled WXAssetBundle resolver. Unknown SDK layouts stay on WXAssetBundle.GetAssetBundle.
+    bundleTarget: function (url, key) {
+      if (typeof GameGlobal === 'undefined' || !GameGlobal.manager || !GameGlobal.unityNamespace ||
+          typeof WXFS === 'undefined' || !WXFS.url2path || !/^[a-f0-9]{32}$/i.test(key)) return null;
+      var manager = GameGlobal.manager, ns = GameGlobal.unityNamespace, host = this.hostApi();
+      if (!host || !host.env || !manager.fs || !manager.fs.addFileInfo || !manager.getCachePath ||
+          !ns.DATA_CDN || url.indexOf(ns.DATA_CDN) !== 0 ||
+          !ns.isCacheableFile || !ns.isCacheableFile(url)) return null;
+      var path = WXFS.url2path(url);
+      var root = host.env.USER_DATA_PATH + '/__GAME_FILE_CACHE/';
+      if (path.indexOf(root) !== 0 || path.indexOf('..') >= 0 ||
+          path.slice(-key.length - 1) !== '/' + key) return null;
+      return path;
+    },
+    resumeFile: function (track, url, key, size, dest, current, bundle) {
+      var host = this.hostApi(), fs = host.getFileSystemManager(), s = this;
+      var root = this.partialRoot(host), part = root + '/' + key + '.part';
+      track.partial = part;
+      function check() { if (!current()) throw Error('Preload cancelled'); }
+      function remove(file) { s.discardPartial(fs, file); }
+      function length(file) {
+        try { return fs.statSync(file).size; } catch (e) { return 0; }
+      }
+      function mkdir(dir) {
+        try { fs.mkdirSync(dir, true); } catch (e) {
+          if (/space|quota|exceed|ENOSPC/i.test(String(e.errMsg || e))) throw e;
+        }
+      }
+      function digest(file) {
+        return new Promise(function (resolve, reject) {
+          check();
+          var api = host.getFileInfo ? host : fs;
+          api.getFileInfo({ filePath: file, digestAlgorithm: 'md5', fail: reject, success: function (info) {
+            resolve(info.size === size && (info.digest || '').toLowerCase() === key.slice(0, 32).toLowerCase());
+          } });
+        });
+      }
+      function publish(fromDisk) {
+        check();
+        track.phase = 'verify';
+        return digest(part).then(function (valid) {
+          check();
+          if (!valid) {
+            remove(part);
+            if (fromDisk || resumed) return restart();
+            throw Error('Preload file verification failed');
+          }
+          mkdir(dest.slice(0, dest.lastIndexOf('/')));
+          if (bundle) {
+            var manager = GameGlobal.manager;
+            if (manager.getCachePath(url)) {
+              remove(part);
+              track.cached = true;
+              return dest;
+            }
+            // Never overwrite an untracked SDK file or a bundle held by another consumer.
+            if (length(dest)) { track.useSdk = true; throw Error('SDK already owns bundle'); }
+            try {
+              fs.renameSync(part, dest);
+              manager.fs.addFileInfo({ path: dest, size: size, erasable: true });
+              if (!manager.getCachePath(url)) throw Error('SDK declined bundle');
+            } catch (e) {
+              track.useSdk = true;
+              if (!manager.getCachePath(url) && !length(part)) remove(dest);
+              throw e;
+            }
+          } else {
+            remove(dest);
+            fs.renameSync(part, dest);
+          }
+          track.cached = fromDisk;
+          return dest;
+        });
+      }
+      function restart() {
+        check();
+        if (full) throw Error('Invalid full response');
+        remove(track.slice);
+        track.slice = null;
+        full = true;
+        resumed = false;
+        track.bytes = offset = 0;
+        remove(part);
+        return next();
+      }
+      function next() {
+        check();
+        if (offset === size) return publish(false);
+        var end = Math.min(size, offset + (offset ? 524288 : 65536)) - 1;
+        var slice = root + '/' + key + '.' + (++s.songCopyId) + '.slice';
+        track.slice = slice;
+        track.phase = 'download';
+        var responseHeaders;
+        return new Promise(function (resolve, reject) {
+          var options = { url: url, filePath: slice, success: resolve, fail: reject };
+          if (!full) options.header = { Range: 'bytes=' + offset + '-' + end };
+          var task = track.download = host.downloadFile(options);
+          if (task && task.onHeadersReceived) {
+            track.headers = function (e) {
+              if (current() && track.download === task) responseHeaders = e.header;
+            };
+            task.onHeadersReceived(track.headers);
+          }
+          if (task && task.onProgressUpdate) {
+            track.progress = function (e) {
+              if (current() && track.download === task)
+                track.bytes = Math.min(size, (e.totalBytesExpectedToWrite === size ? 0 : offset) + (e.totalBytesWritten || 0));
+            };
+            task.onProgressUpdate(track.progress);
+          }
+        }).then(function (res) {
+          s.stopDownload(track, false);
+          check();
+          var code = res.statusCode, file = res.filePath || res.tempFilePath || slice;
+          if (code === 200) {
+            if (length(file) !== size) throw Error('Truncated full response');
+            // Range ignored. Reuse this complete body without a second download.
+            remove(part);
+            if (file === slice) fs.renameSync(file, part);
+            else fs.copyFileSync(file, part);
+            track.bytes = size;
+            resumed = false;
+            return publish(false);
+          }
+          if (code === 206 && !full) {
+            var headers = responseHeaders || res.header || {};
+            var field = Object.keys(headers).find(function (k) { return k.toLowerCase() === 'content-range'; });
+            var expected = 'bytes ' + offset + '-' + end + '/' + size;
+            if (String(headers[field]).trim().toLowerCase() !== expected ||
+                length(file) !== end - offset + 1 || length(part) !== offset) return restart();
+            var data = fs.readFileSync(file);
+            if (!data || data.byteLength !== end - offset + 1) return restart();
+            if (!offset) fs.writeFileSync(part, data);
+            else fs.appendFileSync(part, data);
+            if (length(part) !== end + 1) throw Error('Incomplete range write');
+            track.bytes = offset = end + 1;
+            return true;
+          }
+          if (!full && (code === 416 || code === 400 || code === 405 || code === 501)) return restart();
+          track.permanent = code >= 400 && code < 500 && code !== 408 && code !== 429;
+          throw Error('Download HTTP ' + code);
+        }, function (error) {
+          s.stopDownload(track, false);
+          throw error;
+        }).then(function (result) {
+          remove(slice);
+          if (track.slice === slice) track.slice = null;
+          return result === true ? next() : result;
+        }, function (error) {
+          remove(slice);
+          if (track.slice === slice) track.slice = null;
+          throw error;
+        });
+      }
+      check();
+      mkdir(root);
+      var offset = length(part), resumed = offset > 0, full = false;
+      if (offset > size) { remove(part); offset = 0; resumed = false; }
+      track.bytes = offset;
+      return offset === size ? publish(true) : next();
     },
     songCopyId: 0,
     // Only a verified local file is handed to InnerAudio. Never pull PCM into WASM.
@@ -289,6 +496,7 @@ mergeInto(LibraryManager.library, {
         function download() {
           check();
           track.phase = 'download';
+          if (track.resumable) return state.resumeFile(track, url, name, size, path, current, false);
           return call(host, 'downloadFile', { url: url }).then(function (res) {
             state.stopDownload(track, false);
             check();
@@ -754,18 +962,39 @@ mergeInto(LibraryManager.library, {
     });
   },
 
+  WxPreload_Prune__deps: ['$wxWebAudio'],
+  WxPreload_Prune: function (keys) {
+    wxWebAudio.prunePartials(wxWebAudio.readStr(keys));
+  },
   WxPreload_Open__deps: ['$wxWebAudio'],
-  WxPreload_Open: function (url, name, size, cache) {
-    var s = wxWebAudio, id = ++s.preloadId;
+  WxPreload_Open: function (url, name, size, cache, bundle) {
+    var s = wxWebAudio, id = ++s.preloadId, host = s.hostApi();
     var t = s.preloads[id] = { bytes: 0, status: 0, sdkPath: s.readStr(cache) };
     function current() { return s.preloads[id] === t; }
+    function fail(error) {
+      if (!current()) return;
+      var message = String(error && (error.errMsg || error.message) || error);
+      t.status = /space|quota|exceed.*(limit|size)|(limit|size).*exceed|ENOSPC|storage.*full/i.test(message) ? -3 :
+        t.useSdk ? -4 : t.permanent ? -2 : -1;
+    }
     try {
-      s.localSongFile(t, s.readStr(url), s.readStr(name), size, current).then(function () {
+      var key = s.readStr(name), src = s.readStr(url), fs = host && host.getFileSystemManager && host.getFileSystemManager();
+      t.resumable = fs && fs.statSync && fs.readFileSync && fs.writeFileSync &&
+        fs.appendFileSync && fs.renameSync && host.downloadFile && size > 0 && /^https?:\/\//i.test(src);
+      var work;
+      if (bundle) {
+        t.useSdk = true;
+        var dest = t.resumable && s.bundleTarget(src, key);
+        if (!dest) { t.status = -4; return id; }
+        t.useSdk = false;
+        work = s.resumeFile(t, src, key, size, dest, current, true);
+      } else work = s.localSongFile(t, src, key, size, current);
+      work.then(function () {
         if (!current()) return;
         t.bytes = t.cached ? 0 : size;
         t.status = t.cached ? 2 : 1;
-      }, function () { if (current()) t.status = t.permanent ? -2 : -1; });
-    } catch (error) { t.status = -2; }
+      }, fail);
+    } catch (error) { t.permanent = true; fail(error); }
     return id;
   },
   WxPreload_State__deps: ['$wxWebAudio'],
@@ -784,6 +1013,7 @@ mergeInto(LibraryManager.library, {
     if (!t) return;
     delete s.preloads[id];
     s.stopDownload(t, true);
+    if (t.slice) s.discardPartial(s.hostApi().getFileSystemManager(), t.slice);
   },
 
   WxWebAudio_LoadLocalBgm__deps: ['$wxWebAudio'],

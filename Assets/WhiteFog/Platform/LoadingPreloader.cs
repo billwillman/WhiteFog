@@ -12,6 +12,12 @@ namespace NsLib.Preloading
         IPreloadTransfer OpenTransfer(string url, Entry file);
     }
 
+    public interface IResumableLoadingPlatform : ILoadingPlatform
+    {
+        void PrunePartials(HashSet<string> validKeys);
+        IPreloadTransfer OpenTransfer(string url, Entry file, Action storageFull);
+    }
+
     public readonly struct DownloadBytes
     {
         public readonly long Received, Total;
@@ -31,6 +37,24 @@ namespace NsLib.Preloading
         public static ILoadingPlatform Platform =>
             WxLoadingPlatform.Instance;
 
+        // The mapper is replaced only when a manifest is applied. Never enumerate it per frame.
+        static WeakReference<FileListDataLoader> cleaned;
+        public static void PrepareCache(ILoadingPlatform platform, FileListDataLoader map)
+        {
+            if (!Application.isPlaying || map == null || !(platform is IResumableLoadingPlatform storage) ||
+                (cleaned != null && cleaned.TryGetTarget(out var previous) && previous == map)) return;
+            try
+            {
+                var valid = map.GetAllValidContentMd5Set();
+                if (valid.Count == 0) return;
+                storage.PrunePartials(valid);
+                cleaned = new WeakReference<FileListDataLoader>(map);
+            }
+            catch (Exception ex) { Debug.LogWarning("[Preload] Partial cleanup: " + ex.Message); }
+        }
+
+        public const string StorageMessage = "存储空间不足，请释放空间后重试";
+        public bool StorageFull { get; private set; }
         IPreloadBatch batch;
         public DownloadBytes Progress { get; private set; }
         public bool Succeeded { get; private set; }
@@ -45,7 +69,14 @@ namespace NsLib.Preloading
         public LoadingPreloader(MiniGame_ResProxyMgr proxy, ILoadingPlatform platform, List<Entry> entries)
         {
             if (!proxy || platform == null || entries == null) throw new ArgumentException("Missing preload inputs");
-            batch = proxy.OpenPreload(entries, file => platform.OpenTransfer(proxy.BuildBundleUrl(file.contentMd5), file));
+            PrepareCache(platform, proxy.CurrentMapper);
+            Action full = () => StorageFull = true;
+            batch = proxy.OpenPreload(entries, file =>
+            {
+                string url = proxy.BuildBundleUrl(file.contentMd5);
+                return platform is IResumableLoadingPlatform storage
+                    ? storage.OpenTransfer(url, file, full) : platform.OpenTransfer(url, file);
+            });
             Progress = new DownloadBytes(batch.ReceivedBytes, batch.ExpectedBytes);
         }
 

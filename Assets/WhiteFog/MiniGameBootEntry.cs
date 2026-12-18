@@ -116,8 +116,9 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
         }
         if (!done) return;
         bool success = firstPackage.Succeeded;
+        bool storageFull = firstPackage.StorageFull;
         firstPackage = null;
-        if (!success) { FailBoot("首包必需资源下载失败，请检查网络后重试。"); return; }
+        if (!success) { FailBoot(storageFull ? LoadingPreloader.StorageMessage : "首包必需资源下载失败，请检查网络后重试。"); return; }
         LoadAbIndexFromCdn();
     }
 
@@ -147,6 +148,7 @@ public sealed class MiniGameBootEntry : MiniGame_ResProxyMgr
             }
 
             UpdateVersionFooter("Res v" + ResVersion);
+            LoadingPreloader.PrepareCache(LoadingPreloader.Platform, CurrentMapper);
             if (preloadFirstPackageOnBoot)
             {
                 SetProgress(0, "正在检查本地缓存...");
