@@ -155,9 +155,38 @@ const clean = () => assert.ok(![...files.keys()].some(x => x.endsWith('.part')))
   assert.equal(decoded, 0);
   assert.ok(requests.every(t => !t.listener));
   clean();
+  await checkAudioFetch();
   await checkResume();
   console.log('PASS WX raw cache, SDK reuse, corruption, bytes, late success, publish race, HTTP, 100 aborts', file);
 })().catch(e => { console.error(e); process.exitCode = 1; });
+
+async function checkAudioFetch() {
+  // Weixin export rewrites a bare AbortController construction as UnityWebRequest statements.
+  const source = library.$wxWebAudio.readUrl.toString();
+  assert.doesNotMatch(source, /\bnew\s+AbortController\b/, 'Weixin export corrupts this constructor');
+  const browser = { AbortController, LibraryManager: { library: {} }, mergeInto: Object.assign };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), browser);
+  const bridge = browser.LibraryManager.library.$wxWebAudio;
+  const track = {};
+  let signal;
+  browser.fetch = (url, options) => new Promise((_, reject) => {
+    signal = options.signal;
+    signal.addEventListener('abort', () => reject(Error('cancelled')));
+  });
+  const pending = bridge.readUrl('blob:audio', track);
+  assert.equal(signal.aborted, false);
+  bridge.stopDownload(track, true);
+  await assert.rejects(pending, /cancelled/);
+  assert.equal(signal.aborted, true);
+  assert.equal(track.download, null);
+  delete browser.AbortController;
+  browser.fetch = async (url, options) => {
+    assert.equal(options, undefined);
+    return {ok: true, arrayBuffer: () => new ArrayBuffer(16)};
+  };
+  assert.equal((await bridge.readUrl('blob:audio', track)).byteLength, 16);
+  console.log('PASS Weixin export compatibility, browser fetch cancel and fallback');
+}
 
 async function checkResume() {
   const crypto = require('node:crypto');

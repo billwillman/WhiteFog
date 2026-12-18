@@ -138,7 +138,9 @@ mergeInto(LibraryManager.library, {
             reject(error || new Error('Audio URL reader unavailable'));
             return;
           }
-          var controller = track && typeof AbortController !== 'undefined' ? new AbortController() : null;
+          // Weixin's exporter rewrites bare AbortController construction for UnityWebRequest.
+          var scope = typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : null);
+          var controller = track && scope && typeof scope.AbortController === 'function' ? new scope.AbortController() : null;
           if (controller) track.download = controller;
           fetch(url, controller ? { signal: controller.signal } : undefined).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
