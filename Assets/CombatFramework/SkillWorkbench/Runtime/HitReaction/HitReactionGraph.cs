@@ -66,7 +66,7 @@ namespace SoftKitty
         {
             var nodes = new Dictionary<string, NodeBase>();
             // Camera timing is independent of the victim's reaction lock.
-            foreach (var a in RootSet.Actions) if (a.ClassName != "CinemachineTrack") nodes[a.Uid] = a;
+            foreach (var a in RootSet.Actions) if (a.ClassName is not ("CinemachineTrack" or "LinkEffect")) nodes[a.Uid] = a;
             foreach (var b in RootSet.Branchs) nodes[b.Uid] = b;
             var path = new HashSet<string>();
             float latest = 0f;

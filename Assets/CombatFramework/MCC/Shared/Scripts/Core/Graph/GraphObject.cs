@@ -111,8 +111,8 @@ namespace SoftKitty
                 return latest;
 
             var nodes = new Dictionary<string, NodeBase>();
-            // The camera interval never extends the character's active cast.
-            foreach (var a in RootSet.Actions) if (a.ClassName != "CinemachineTrack") nodes[a.Uid] = a;
+            // Standalone camera and link effects never extend the character's active cast.
+            foreach (var a in RootSet.Actions) if (a.ClassName is not ("CinemachineTrack" or "LinkEffect")) nodes[a.Uid] = a;
             foreach (var b in RootSet.Branchs) nodes[b.Uid] = b;
             var path = new HashSet<string>();
 

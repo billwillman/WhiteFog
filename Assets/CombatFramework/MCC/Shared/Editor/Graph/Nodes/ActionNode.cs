@@ -413,6 +413,36 @@ namespace SoftKitty
                 motionGui.style.width = 250;
                 extensionContainer.Add(motionGui);
             }
+            if (m_data.ClassName == "LinkEffect")
+            {
+                var linkPanel = new VisualElement { name = "formulaLinks" };
+                var fields = new IMGUIContainer(() =>
+                {
+                    float width = EditorGUIUtility.labelWidth;
+                    try
+                    {
+                        EditorGUIUtility.labelWidth = 100;
+                        if (SkillPresentationTargets.UsesRule(m_data, 1)) EditorGUILayout.LabelField("起点按规则选人，保留连线但不读取");
+                        if (SkillPresentationTargets.UsesRule(m_data, 2)) EditorGUILayout.LabelField("终点按规则选人，保留连线但不读取");
+                        using (new EditorGUI.DisabledScope(EditorApplication.isPlaying))
+                            SkillWorkbench.DrawLinkEffect(m_data, write =>
+                            {
+                                Undo.RegisterCompleteObjectUndo(mainDataObject, "编辑链接特效");
+                                write();
+                                mainDataObject.InvalidateCompiledGraph();
+                                EditorUtility.SetDirty(mainDataObject);
+                                if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
+                            });
+                    }
+                    finally { EditorGUIUtility.labelWidth = width; }
+                });
+                fields.style.width = 250;
+                linkPanel.Add(fields);
+                linkPanel.Add(new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))
+                    { text = "编辑起点和终点选人规则" });
+                extensionContainer.Add(linkPanel);
+                return;
+            }
             if (m_data.ClassName == "CinemachineTrack")
             {
                 var cameraPanel = new VisualElement { name = "formulaLinks" };

@@ -98,7 +98,7 @@ namespace SoftKitty
                 if (entity == null) continue;
                 entity.Type = action.ClassName switch {
                     "FormulaImpact" or "SkillImpact" when wall => field.Index == 0 ? EntityType.Target : EntityType.Dealer,
-                    "FormulaImpact" or "SkillImpact" or "Teleport" or "Projectile" => field.Index == 0 ? EntityType.Dealer : other,
+                    "FormulaImpact" or "SkillImpact" or "Teleport" or "Projectile" or "LinkEffect" => field.Index == 0 ? EntityType.Dealer : other,
                     "OriginalSkillVisual" => field.Index == 0 ? EntityType.Dealer : SkillProjectile.IsLaunch(action) ? other : subject,
                     "SampleAreaPoints" => field.Index == 0 ? subject : other,
                     "Event" when field.Uid == "entityArg" => other,

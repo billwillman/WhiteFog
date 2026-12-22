@@ -323,7 +323,7 @@ public static class LocalBattleSkillExport
         if (pkg.graphs.Any(item => item.key == key)) return key;
         var root = asset.RootSet;
         var graph = new Graph { key = key, root = root.Uid, output = (asset as SkillFormula)?.outputUid };
-        graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName is "TriggerHitReaction" or "PlaySound" or "CinemachineTrack").Select(a => a.Uid));
+        graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName is "TriggerHitReaction" or "PlaySound" or "CinemachineTrack" or "LinkEffect").Select(a => a.Uid));
         bool pruned;
         do
         {

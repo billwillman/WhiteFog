@@ -32,6 +32,23 @@ namespace SoftKitty
         public static bool UsesRule(Action action) => Input(action) >= 0 &&
             action.BoolValues.Count > ModeSlot(action) && action.BoolValues[ModeSlot(action)];
 
+        public static bool UsesRule(Action action, int port) => action?.ClassName == "LinkEffect"
+            ? action.linkEffect?.At(port)?.byRule == true : UsesRule(action);
+
+        public static void SetRuleMode(Action action, int port, bool enabled, bool isHitReaction = false, bool afterProjectileContact = false)
+        {
+            if (action.ClassName != "LinkEffect")
+            {
+                SetRuleMode(action, enabled, isHitReaction, afterProjectileContact);
+                return;
+            }
+            var endpoint = (action.linkEffect ??= new SkillLinkEffectSettings()).At(port);
+            endpoint.byRule = enabled;
+            if (enabled && !endpoint.ruleAsset && endpoint.rules == null)
+                endpoint.rules = isHitReaction ? SkillTargetSelection.CreateForHitReaction(afterProjectileContact) :
+                    new SkillTargetSelection { sceneEnemies = true };
+        }
+
         public static void SetRuleMode(Action action, bool enabled, bool isHitReaction = false, bool afterProjectileContact = false)
         {
             if (Input(action) < 0 || UsesRule(action) == enabled) return;

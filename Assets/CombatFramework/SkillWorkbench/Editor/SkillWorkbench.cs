@@ -880,6 +880,12 @@ namespace SoftKitty
 
         private bool TimelineClip(Action action, out string clipName, out float seconds)
         {
+            if (action.ClassName == "LinkEffect")
+            {
+                clipName = LinkEffectSummary(action);
+                seconds = action.linkEffect?.seconds ?? 1f;
+                return true;
+            }
             if (action.ClassName == "CinemachineTrack")
             {
                 clipName = CameraTrackSummary(action);
@@ -892,6 +898,7 @@ namespace SoftKitty
 
         private string TimelineEventDetail(Root root, Action action)
         {
+            if (action.ClassName == "LinkEffect") return "　·　" + LinkEffectSummary(action);
             if (action.ClassName == "CinemachineTrack") return "　·　" + CameraTrackSummary(action);
             if (SkillMotion.UsesBinding(action) && MotionTimeline(action) is SkillMotionTimeline motionTiming && motionTiming.bands.Count > 0)
                 return $"　·　{motionTiming.bands[0].name} · {TimingLabel(motionTiming)}";
@@ -1357,6 +1364,7 @@ namespace SoftKitty
             if (reactionAnimation) DrawReactionAnimationSource(action);
             if (graph is PassiveSkillGraph) DrawPassiveActionOptions(action);
             if (action.ClassName == "CinemachineTrack") DrawCameraTrack(action);
+            else if (action.ClassName == "LinkEffect") DrawLinkEffect(action, Change);
             else DrawFields(action, 1, action);
             if (SkillMotion.UsesBinding(action)) DrawMotion(action, graph, !reactionAnimation);
             else if (!launch && action.ClassName == "OriginalSkillVisual") DrawVisualAction(action);
@@ -1593,7 +1601,8 @@ namespace SoftKitty
                 label += "（共享）";
                 help += " 当前共用一个输入节点；更改此字段仅影响当前连接（自动写时解绑/复用）。";
             }
-            var presentation = a is Action visual && entityField != null && SkillPresentationTargets.Input(visual) == index ? visual : null;
+            var presentation = a is Action visual && entityField != null &&
+                (SkillPresentationTargets.Input(visual) == index || visual.ClassName == "LinkEffect" && index is 1 or 2) ? visual : null;
             if (index == 1 && entityField != null && a is Action prefab && SkillPresentationTargets.SendsPrefabMessage(prefab))
                 EditorGUILayout.HelpBox("此实例会接收消息。关闭「发送消息」后可按规则选择多个表现挂载角色。", MessageType.Info);
             var recipient = a is Action action && IsRuleRecipient(action, entityField) ? action : null;
@@ -1603,7 +1612,7 @@ namespace SoftKitty
                 DrawEntityRole(entity, label, help, owner ?? a, sources ?? ExecutionSources(graph.RootSet),
                     projectile, presentation, recipient, a, index);
                 if (projectile != null) DrawAimConditions(projectile, Change);
-                if (entity?.Type == EntityType.Specified && !SkillPresentationTargets.UsesRule(presentation))
+                if (entity?.Type == EntityType.Specified && !SkillPresentationTargets.UsesRule(presentation, index))
                 {
                     bool usesRoster = projectile != null && (projectile.castTargetIndex > 0 || projectile.useAimRule);
                     string uidLabel = usesRoster ? "已存实体 UID（未使用）" : "实体 UID";

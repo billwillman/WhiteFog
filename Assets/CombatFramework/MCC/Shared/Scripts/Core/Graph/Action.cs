@@ -85,6 +85,7 @@ namespace SoftKitty
         [SerializeReference] public SkillAudioBinding audioBinding;
         [SerializeReference] public SkillPrefabBinding prefabBinding;
         [SerializeReference] public AreaPointSampleSettings areaPointSample;
+        [SerializeReference] public SkillLinkEffectSettings linkEffect;
         public SamplePointFilterMode samplePointFilterMode;
         public string samplePointIndicesSpec = "";
         public SampledPointUsageMode sampledPointUsage;
@@ -178,6 +179,7 @@ namespace SoftKitty
             audioBinding = _source.audioBinding?.Copy();
             prefabBinding = _source.prefabBinding?.Copy();
             areaPointSample = _source.areaPointSample?.Copy();
+            linkEffect = _source.linkEffect?.Copy();
             samplePointFilterMode = _source.samplePointFilterMode;
             samplePointIndicesSpec = _source.samplePointIndicesSpec ?? "";
             sampledPointUsage = _source.sampledPointUsage;
@@ -246,6 +248,7 @@ namespace SoftKitty
                 EnsureArrivalPort();
                 outputPort[0].Name = "统计完成后";
             }
+            if (ClassName == "LinkEffect") linkEffect ??= new SkillLinkEffectSettings();
             if (ClassName == "SampleAreaPoints")
             {
                 areaPointSample ??= new AreaPointSampleSettings();

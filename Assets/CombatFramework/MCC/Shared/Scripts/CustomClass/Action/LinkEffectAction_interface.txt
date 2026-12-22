@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"entityA","Label":"起点对象","ToolTips":"链接从该角色的挂点出发。可取本次命中的角色、上游选中的目标或已选名单中的一人，也可按本端规则选人。","Type":8,"Index":0,"VisibleBind":"","EnumOptions":[]},{"Uid":"entityB","Label":"终点对象","ToolTips":"链接到该角色的挂点。两端分别读取当前分支的结果，不会改写命中对象。单人对多人逐个连，两端多人按顺序配对。","Type":8,"Index":1,"VisibleBind":"","EnumOptions":[]}]}

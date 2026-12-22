@@ -281,7 +281,7 @@ namespace SoftKitty
             root.Actions.Remove(selector);
         }
 
-        private static bool RequiresSceneActor(Action node) => node?.ClassName is "Animation" or "Instantiate" or "Flash" or "AreaWarning";
+        private static bool RequiresSceneActor(Action node) => node?.ClassName is "Animation" or "Instantiate" or "Flash" or "AreaWarning" or "LinkEffect";
 
         private string EntityRoleSource(EntityType role, NodeBase owner, ILookup<string, NodeBase> sources,
             bool requiresActor, out bool available)
@@ -313,7 +313,7 @@ namespace SoftKitty
             var role = entity?.Type ?? EntityType.Target;
             int selectedOrdinal = entity?.Type == EntityType.SelectedTarget ? Mathf.Max(0, entity.selectedListIndex) : 0;
             bool ruleAim = shot != null && shot.useAimRule;
-            bool visualRule = SkillPresentationTargets.UsesRule(presentation);
+            bool visualRule = SkillPresentationTargets.UsesRule(presentation, port);
             string source = EntityRoleSource(role, owner, sources, RequiresSceneActor(presentation), out bool available);
             int selectedLimit = UpstreamSelectedTargetLimit(graph, selectorOwner(owner, recipient, port), sources);
             int roleIndex = Array.IndexOf(EntityRoleValues, (int)role);
@@ -336,7 +336,7 @@ namespace SoftKitty
             }
             if (visualRule || selector != null)
             {
-                DrawTargetSelection(selector ?? presentation);
+                DrawTargetSelection(selector ?? presentation, presentation?.ClassName == "LinkEffect" ? port : 0);
                 return;
             }
             if (entity == null && !ruleAim && !usesRoster)
@@ -401,13 +401,13 @@ namespace SoftKitty
             bool usesRoster = ruleAim || slot > 0;
             int currentSelectedOrdinal = entity?.Type == EntityType.SelectedTarget ? Mathf.Max(0, entity.selectedListIndex) : 0;
             var menu = new GenericMenu();
-            bool visualRule = SkillPresentationTargets.UsesRule(presentation);
+            bool visualRule = SkillPresentationTargets.UsesRule(presentation, port);
             if (shot != null)
                 menu.AddItem(new GUIContent(RuleAimSourceLabel), ruleAim, () => Change(() => shot.useAimRule = true));
             else if (presentation != null && selector == null)
             {
                 bool noRoster = !HasCastTargetRoster(graph);
-                menu.AddItem(new GUIContent(RuleAimSourceLabel), visualRule, () => Change(() => SkillPresentationTargets.SetRuleMode(presentation, true,
+                menu.AddItem(new GUIContent(RuleAimSourceLabel), visualRule, () => Change(() => SkillPresentationTargets.SetRuleMode(presentation, port, true,
                     noRoster, !(graph is PassiveSkillGraph) && noRoster && AfterProjectileContact(graph.RootSet, presentation))));
             }
             else if (recipient != null)
@@ -431,7 +431,7 @@ namespace SoftKitty
                 menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && !visualRule && selector == null && entity?.Type == choice && (choice != EntityType.SelectedTarget || currentSelectedOrdinal == 0), () => Change(() =>
                 {
                     if (shot != null) SelectCastAim(shot, 0);
-                    if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, false);
+                    if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, port, false);
                     if (selector != null) DisableRecipientRule(graph.RootSet, recipient, selector);
                     BindEntityRole(graph.RootSet, node, port, choice, selectedListIndex: 0);
                 }));
@@ -448,7 +448,7 @@ namespace SoftKitty
                         () => Change(() =>
                         {
                             if (shot != null) SelectCastAim(shot, 0);
-                            if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, false);
+                            if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, port, false);
                             if (selector != null) DisableRecipientRule(graph.RootSet, recipient, selector);
                             BindEntityRole(graph.RootSet, node, port, EntityType.SelectedTarget, selectedListIndex: ordinal);
                         }));
@@ -460,7 +460,7 @@ namespace SoftKitty
                         () => Change(() =>
                         {
                             if (shot != null) SelectCastAim(shot, 0);
-                            if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, false);
+                            if (visualRule) SkillPresentationTargets.SetRuleMode(presentation, port, false);
                             if (selector != null) DisableRecipientRule(graph.RootSet, recipient, selector);
                             int nextOrd = currentSelectedOrdinal > showSlots ? currentSelectedOrdinal : showSlots + 1;
                             BindEntityRole(graph.RootSet, node, port, EntityType.SelectedTarget, selectedListIndex: nextOrd);
@@ -545,7 +545,8 @@ namespace SoftKitty
         };
 
         // Choosing a source is an editor-only draft until an asset has been assigned.
-        private Action pendingSharedTargetRule;
+        // 链接两端可分别切换规则，待选状态跟随正在编辑的端点。
+        private object pendingSharedTargetRule;
         private GraphObject pendingSharedCastRule;
         private const string SharedTargetRuleLabel = "共用规则 Asset";
 
@@ -629,10 +630,10 @@ namespace SoftKitty
             asset && asset.castWithoutTarget ? "当前技能设为『无需目标，直接出招』，没有施法目标名单" :
             "当前图没有主动施法目标名单";
 
-        private void DrawTargetRulePicker(SkillTargetRule current, System.Action<SkillTargetRule> select, Action node)
+        private void DrawTargetRulePicker(SkillTargetRule current, System.Action<SkillTargetRule> select, Action node, object ruleOwner)
         {
             const string label = "规则来源", local = "本节点规则";
-            bool shared = current || pendingSharedTargetRule == node;
+            bool shared = current || pendingSharedTargetRule == ruleOwner;
             string caption = shared ? SharedTargetRuleLabel : local;
             const string help = "动作执行时使用此规则选人。选用共用资源会保留节点内的设置，切回本节点规则后继续生效。";
             using (new SkillFieldHelp.Row(label, help))
@@ -661,7 +662,7 @@ namespace SoftKitty
                     });
                     menu.AddItem(new GUIContent(SharedTargetRuleLabel), shared, () =>
                         {
-                            pendingSharedTargetRule = current ? null : node;
+                            pendingSharedTargetRule = current ? null : ruleOwner;
                             Repaint();
                         });
                     menu.AddSeparator("");
@@ -693,12 +694,14 @@ namespace SoftKitty
             }
         }
 
-        private void DrawRuleReference(Action node = null)
+        private void DrawRuleReference(Action node = null, SkillLinkEffectSettings.Endpoint endpoint = null)
         {
             bool entry = node == null;
             bool hasRoster = entry || HasCastTargetRoster(graph);
             bool afterContact = !(graph is PassiveSkillGraph) && !entry && AfterProjectileContact(graph.RootSet, node);
-            var current = entry ? graph.primaryTargetRule : node.selectionRuleAsset;
+            object ruleOwner = (object)endpoint ?? node;
+            SkillTargetRule Current() => entry ? graph.primaryTargetRule : endpoint != null ? endpoint.ruleAsset : node.selectionRuleAsset;
+            var current = Current();
             void BindRule(SkillTargetRule value)
             {
                 if (value && graph is PassiveSkillGraph && !PassiveRuleAllowed(value))
@@ -724,17 +727,18 @@ namespace SoftKitty
                 else
                 {
                     pendingSharedTargetRule = null;
-                    node.selectionRuleAsset = value;
+                    if (endpoint != null) endpoint.ruleAsset = value;
+                    else node.selectionRuleAsset = value;
                 }
             });
             if (entry) DrawCastRuleSource(current, BindRule);
-            else DrawTargetRulePicker(current, BindRule, node);
+            else DrawTargetRulePicker(current, BindRule, node, ruleOwner);
             if (current && graph is PassiveSkillGraph && !PassiveRuleAllowed(current))
                 EditorGUILayout.HelpBox("已绑定规则依赖施法名单或投射物，请更换规则或切回本节点规则。", MessageType.Warning);
             else if (current && !hasRoster && !SceneEnemyRuleAllowed(current, afterContact))
                 EditorGUILayout.HelpBox(NoCastRosterReason(graph) + "，请更换为当前场景实体规则或切回本节点规则。", MessageType.Warning);
-            current = entry ? graph.primaryTargetRule : node.selectionRuleAsset;
-            if (!entry && !current && pendingSharedTargetRule == node)
+            current = Current();
+            if (!entry && !current && pendingSharedTargetRule == ruleOwner)
             {
                 EditorGUILayout.HelpBox("请选择共用规则。绑定前仍按节点原有配置执行。", MessageType.Info);
                 return;
@@ -764,14 +768,15 @@ namespace SoftKitty
             }
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (!current && GUILayout.Button(entry || node.selectionRules == null ? "新建选目标规则" : "将节点规则另存为共用规则"))
+                var localRule = endpoint != null ? endpoint.rules : node?.selectionRules;
+                if (!current && GUILayout.Button(localRule == null ? "新建选目标规则" : "将节点规则另存为共用规则"))
                 {
                     string path = GameSkillContentEditor.SaveAssetPath("新建选目标规则", "选目标规则", "asset", "选择共用规则的保存位置。");
                     if (!string.IsNullOrEmpty(path))
                     {
                         var created = CreateInstance<SkillTargetRule>();
-                        if (!entry && node.selectionRules != null)
-                            created.settings = node.selectionRules.Clone();
+                        if (localRule != null)
+                            created.settings = localRule.Clone();
                         else if (!entry && !hasRoster)
                             created.settings = SkillTargetSelection.CreateForHitReaction(afterContact);
                         AssetDatabase.CreateAsset(created, AssetDatabase.GenerateUniqueAssetPath(path));
@@ -817,24 +822,31 @@ namespace SoftKitty
             "生成排序名单，只往后执行一次（供下游选第 N 个人）"
         };
 
-        private void DrawTargetSelection(Action action)
+        private void DrawTargetSelection(Action action, int linkPort = 0)
         {
-            EditorGUILayout.LabelField("选目标规则", EditorStyles.boldLabel);
-            DrawRuleReference(action);
-            if (action.selectionRuleAsset || pendingSharedTargetRule == action) return;
-            var rules = action.selectionRules;
+            var endpoint = action.linkEffect?.At(linkPort);
+            EditorGUILayout.LabelField(linkPort == 1 ? "起点选目标规则" : linkPort == 2 ? "终点选目标规则" : "选目标规则", EditorStyles.boldLabel);
+            DrawRuleReference(action, endpoint);
+            if ((endpoint != null ? endpoint.ruleAsset : action.selectionRuleAsset) || pendingSharedTargetRule == ((object)endpoint ?? action)) return;
+            var rules = endpoint != null ? endpoint.rules : action.selectionRules;
             bool noCastRoster = !HasCastTargetRoster(graph);
             bool contact = !(graph is PassiveSkillGraph) && AfterProjectileContact(graph.RootSet, action);
             if (rules == null)
             {
-                if (GUILayout.Button("配置选择目标")) Change(() => action.selectionRules = noCastRoster
-                    ? SkillTargetSelection.CreateForHitReaction(contact) : new SkillTargetSelection());
+                if (GUILayout.Button("配置选择目标")) Change(() =>
+                {
+                    var value = noCastRoster ? SkillTargetSelection.CreateForHitReaction(contact) : new SkillTargetSelection();
+                    if (endpoint != null) endpoint.rules = value;
+                    else action.selectionRules = value;
+                });
                 return;
             }
             using (var asset = new SerializedObject(graph))
             {
                 var actions = asset.FindProperty("RootSet.Actions");
-                var config = actions.GetArrayElementAtIndex(graph.RootSet.Actions.IndexOf(action)).FindPropertyRelative("selectionRules");
+                var node = actions.GetArrayElementAtIndex(graph.RootSet.Actions.IndexOf(action));
+                var config = endpoint == null ? node.FindPropertyRelative("selectionRules") :
+                    node.FindPropertyRelative("linkEffect").FindPropertyRelative(linkPort == 1 ? "start" : "end").FindPropertyRelative("rules");
                 DrawRuleSettings(rules, config, Change, isHitReaction: noCastRoster, afterProjectileContact: contact,
                     passive: graph is PassiveSkillGraph, noRosterReason: noCastRoster ? NoCastRosterReason(graph) : null,
                     buff: IsBuffDesignGraph(graph), showExecutionMode: action.ClassName == "SelectTarget",
@@ -847,7 +859,8 @@ namespace SoftKitty
                     : "对每个入选角色执行一次后续动作，并向分支提供本次实际选中人数（select.count）与距中心距离（select.distance / select.nearestDistance，米）；无人入选时本分支结束。")
                 : action.ClassName == "CountTargets"
                     ? "按规则统计当前符合条件的真实人数，写入内置变量 target.count，同时将最近距离写入 target.nearestDistance（米，0 人时为 -1），随后向后执行一次（0 人时也会执行）。"
-                    : "每个入选角色播放一次表现。无人入选时跳过表现。", EditorStyles.wordWrappedMiniLabel);
+                : endpoint != null ? "此端无人入选时跳过链接。单人对多人逐个连，两端多人按排序一一配对。"
+                : "每个入选角色播放一次表现。无人入选时跳过表现。", EditorStyles.wordWrappedMiniLabel);
         }
 
         private static void DrawTargetLimitControls(SkillTargetSelection rules, System.Action<System.Action> change)

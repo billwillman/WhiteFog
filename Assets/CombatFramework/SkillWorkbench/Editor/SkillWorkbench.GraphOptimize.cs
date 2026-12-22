@@ -594,6 +594,7 @@ namespace SoftKitty
                        .Append(SerializedDataSignature(a.visualEffect)).Append('|')
                        .Append(SerializedDataSignature(a.audioBinding)).Append('|')
                        .Append(SerializedDataSignature(a.prefabBinding)).Append('|')
+                       .Append(SerializedDataSignature(a.linkEffect)).Append('|')
                        .Append(SerializedDataSignature(a.areaPointSample)).Append('|');
 
                 // Normalize RecipientSelector's StringValues[0] ("<childUid>#<port>") relative to its sole child so pairs match.
