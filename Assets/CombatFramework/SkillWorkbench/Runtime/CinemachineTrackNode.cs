@@ -5,64 +5,53 @@ using Entry = SoftKitty.SkillCameraPriorityCatalog.Entry;
 
 namespace SoftKitty
 {
-    /// <summary>镜头的优先级和结束时间在动作执行时确定，与表现资源是否已加载无关。</summary>
+    /// <summary>一次镜头请求的调度任务，负责加载、配置和释放本次虚拟相机。</summary>
     public sealed class CinemachineTrackNode : ISkillScheduledTask
     {
-        private static CinemachineTrackNode current;
-        private readonly Entry priority;
+        internal Entry Priority { get; }
         private SkillOwnedPrefabSlot slot;
 
-        private CinemachineTrackNode(Scene scene, Entry priority, double end)
+        internal CinemachineTrackNode(Scene scene, Entry priority, double end)
         {
             Owner = SkillScheduler.ForScene(scene);
-            this.priority = priority;
+            Priority = priority;
             WakeTime = end;
         }
 
         /// <summary>返回是否取得镜头使用权。加载失败也保留原逻辑区间。</summary>
         public static bool TryPlay(Scene scene, string priorityKey, SkillPrefabBinding prefab, float seconds)
-        {
-            var catalog = GameSkillPaths.Current?.CameraPriorities;
-            return catalog && catalog.TryGetByKey(priorityKey, out var entry) && TryPlay(scene, entry, prefab, seconds);
-        }
+            => SkillCameraManager.TryPlay(scene, priorityKey, prefab, seconds);
 
         internal static bool TryPlay(Scene scene, Entry priority, SkillPrefabBinding prefab, float seconds)
+            => SkillCameraManager.TryPlay(scene, priority, prefab, seconds);
+
+        internal void LoadView(Scene scene, SkillPrefabBinding prefab, double startedAt)
         {
-            if (!scene.IsValid() || !scene.isLoaded || string.IsNullOrEmpty(priority.id) ||
-                !(seconds > 0f) || float.IsInfinity(seconds)) return false;
-
-            double now = CombatClock.Now();
-            if (current != null && current.WakeTime > now && !priority.CanReplace(current.priority)) return false;
-            var previous = current;
-            var next = new CinemachineTrackNode(scene, priority, now + seconds);
-            current = next;
-            SkillScheduler.EnqueueUpdateTask(next);
-            previous?.OnDisposed();
-
-            // Decide ownership before starting IO. A failed/late load never changes the winner.
-            if (current == next && prefab != null && prefab.TryGetAddress(out var address))
-            {
-                var view = SkillOwnedPrefabSlot.CreateStandalone(scene, "技能镜头", address, now, next.Show, activateOnSpawn: false);
-                if (current == next) next.slot = view;
-                else if (view) view.DisposeSlot();
-            }
-            return true;
+            if (prefab == null || !prefab.TryGetAddress(out var address)) return;
+            var view = SkillOwnedPrefabSlot.CreateStandalone(scene, "技能镜头", address, startedAt, Show,
+                activateOnSpawn: false, canSpawn: CanShow);
+            // 缓存命中时回调可能先于 CreateStandalone 返回，并触发新的镜头。
+            if (CanShow()) slot = view;
+            else if (view) view.DisposeSlot();
         }
+
+        private bool CanShow() => SkillCameraManager.CanShow(this);
 
         private void Show(GameObject instance)
         {
-            if (current != this || CombatClock.Now() >= WakeTime)
+            if (!CanShow())
             {
                 instance.SetActive(false);
                 return;
             }
-            if (!ConfigureCamera(instance, priority.priority))
+            if (!ConfigureCamera(instance, Priority.priority))
             {
                 instance.SetActive(false);
                 Debug.LogWarning("镜头 Prefab 根物体缺少可用的 Cinemachine 虚拟相机。", instance);
                 return;
             }
-            instance.SetActive(true);
+            // Enabling the virtual camera may itself trigger a new request.
+            if (instance) instance.SetActive(CanShow());
         }
 
         // The optional Cinemachine packages have different assembly names and priority APIs.
@@ -106,12 +95,13 @@ namespace SoftKitty
         public bool IsTimedWait => true;
         public double WakeTime { get; }
         public ulong WakeSequence { get; } = SkillScheduler.NextSequence();
-        public bool PreTick() => current == this;
+        public bool PreTick() => SkillCameraManager.IsCurrent(this);
         public bool Step() => false;
 
-        public void OnDisposed()
+        public void OnDisposed() => SkillCameraManager.Release(this);
+
+        internal void ReleaseView()
         {
-            if (current == this) current = null;
             var view = slot;
             slot = null;
             if (view) view.DisposeSlot();

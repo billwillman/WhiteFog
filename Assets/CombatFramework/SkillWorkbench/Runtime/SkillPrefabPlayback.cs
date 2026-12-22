@@ -414,6 +414,7 @@ namespace SoftKitty
         private bool activateOnSpawn = true;
         private float loadingTimeoutSeconds = 30f;
         private Vector3 instanceScale = Vector3.one;
+        private Func<bool> canSpawn;
         private Action<GameObject> onSpawned;
         private System.Action onFailed;
         private SlotState state;
@@ -515,7 +516,8 @@ namespace SoftKitty
             bool activateOnSpawn = true,
             float loadingTimeoutSeconds = 30f,
             System.Action onFailed = null,
-            Vector3? scale = null)
+            Vector3? scale = null,
+            Func<bool> canSpawn = null)
         {
             if (string.IsNullOrEmpty(address)) return null;
             SkillPreviewResources.EnsureInitialized();
@@ -527,6 +529,7 @@ namespace SoftKitty
             SkillPlayback.TrackTemporaryObject(host);
             var hostLoader = host.GetComponent<BaseResLoaderAsyncMono>();
             var slot = host.AddComponent<SkillOwnedPrefabSlot>();
+            slot.canSpawn = canSpawn;
             slot.Begin(hostLoader, address, startedAt, isTimed: false, duration: 0f, catchUp: true, worldTrail: false,
                 scale: scale ?? Vector3.one, callback: onSpawned, failCallback: onFailed, activateInstance: activateOnSpawn, timeoutSeconds: loadingTimeoutSeconds, clearRootPose: false);
             return slot && !slot.IsDisposed ? slot : null;
@@ -679,6 +682,15 @@ namespace SoftKitty
 
             try
             {
+                // Active prefabs can run OnEnable inside Instantiate, before onSpawned.
+                if (canSpawn != null && !canSpawn())
+                {
+                    TotalSkippedCount++;
+                    NotifyFailedOnce();
+                    DisposeSlot();
+                    return false;
+                }
+                canSpawn = null;
                 instance = ResourceMgr.Instance.InstantiateGameObj(prefab);
                 if (!instance)
                 {
@@ -831,6 +843,7 @@ namespace SoftKitty
 
         private void ReleaseResources()
         {
+            canSpawn = null;
             onSpawned = null;
             onFailed = null;
             if (state == SlotState.Loading && ownerLoader)
