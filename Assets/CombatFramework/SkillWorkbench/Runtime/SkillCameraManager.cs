@@ -8,6 +8,8 @@ namespace SoftKitty
     public static class SkillCameraManager
     {
         private static CinemachineTrackNode current;
+        // 新请求加载期间，画面仍由上一次成功交付的相机输出。
+        private static CinemachineTrackNode displayed;
 
         /// <summary>返回是否取得镜头使用权。加载失败也保留原逻辑区间。</summary>
         public static bool TryPlay(Scene scene, string priorityKey, SkillPrefabBinding prefab, float seconds)
@@ -28,9 +30,9 @@ namespace SoftKitty
             var next = new CinemachineTrackNode(scene, priority, now + seconds);
             current = next;
             SkillScheduler.EnqueueUpdateTask(next);
-            previous?.OnDisposed();
+            if (previous != displayed) previous?.ReleaseView();
 
-            // 旧镜头停用时可能再次触发抢占，加载前重新核对本次请求。
+            // 取消未完成的加载也可能触发新请求。
             if (CanShow(next)) next.LoadView(scene, prefab, now);
             return true;
         }
@@ -40,10 +42,33 @@ namespace SoftKitty
         internal static bool CanShow(CinemachineTrackNode request)
             => IsCurrent(request) && CombatClock.Now() < request.WakeTime;
 
+        internal static void SwitchView(CinemachineTrackNode next)
+        {
+            var previous = displayed;
+            displayed = next;
+            previous?.DeactivateView();
+        }
+
+        internal static bool Step(CinemachineTrackNode request)
+        {
+            if (IsCurrent(request))
+            {
+                // 到期时立即放开逻辑使用权，包括仍在等待资源的请求。
+                current = null;
+                SwitchView(null);
+            }
+            return displayed == request || request.IsBlendingOut();
+        }
+
         internal static void Release(CinemachineTrackNode request)
         {
-            // 旧调度任务迟到时只能清理自己的资源槽。
-            if (IsCurrent(request)) current = null;
+            // 场景卸载或重置会直接调用 OnDisposed，不能再等待混合。
+            if (IsCurrent(request))
+            {
+                current = null;
+                SwitchView(null);
+            }
+            if (displayed == request) displayed = null;
             request.ReleaseView();
         }
     }

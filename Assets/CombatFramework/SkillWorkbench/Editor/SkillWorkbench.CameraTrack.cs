@@ -51,9 +51,10 @@ namespace SoftKitty
             if (GUILayout.Button("打开全局镜头优先级定义")) { page = CameraPriorityPage; GUIUtility.ExitGUI(); }
 
             EditValue(action.FloatValues, 0, 1f, value => Mathf.Max(.01f, SkillFieldHelp.DelayedFloatField("镜头时长（秒）", value,
-                "从节点取得镜头使用权时开始计时。到期或被替换时回收虚拟相机。切换混合由场景相机的 Cinemachine Brain 设置。")));
+                "从节点取得镜头使用权时开始计时。新镜头加载完成后才切换画面，晚到只播放剩余时间。到期后切回场景默认镜头。旧相机在 Cinemachine Brain 完成混合后释放。")));
             var binding = SkillPrefabField.Draw("虚拟相机 Prefab", action.prefabBinding,
-                "拖入根物体挂有 Cinemachine 虚拟相机的 Prefab。只保存 GUID 和路径。播放时把所选 KEY 的优先级写到实例上，原资源保持不变。",
+                "拖入根物体挂有 Cinemachine 虚拟相机的 Prefab。只保存 GUID 和路径。优先级只写入实例。\n" +
+                "加载方式跟随「游戏技能路径总配置 → 表现资源加载模式」。同步时当场加载，异步时等新相机就绪后切换。两种模式都在节点触发时决定抢占。",
                 out bool changed, out var prefab);
             if (prefab && !CinemachineTrackNode.VirtualCamera(prefab))
                 EditorGUILayout.HelpBox("请选择根物体带有 Cinemachine 虚拟相机组件的 Prefab。", MessageType.Warning);
@@ -63,7 +64,8 @@ namespace SoftKitty
                 EditorGUILayout.HelpBox("未选择有效的优先级 KEY，节点不会参与抢占。", MessageType.Warning);
             else if (!prefab)
                 EditorGUILayout.HelpBox("没有可播放的虚拟相机。节点仍会按优先级参与抢占。", MessageType.Warning);
-            EditorGUILayout.HelpBox("场景输出相机需要 Cinemachine Brain。请确保所选 KEY 的优先级高于常驻相机，并使用相同的输出通道。", MessageType.None);
+            string loadMode = GameSkillPaths.UseAsyncPresentation ? "异步加载" : "同步加载";
+            EditorGUILayout.HelpBox($"镜头 Prefab 跟随全局表现资源设置，当前为{loadMode}。场景输出相机需要 Cinemachine Brain。请确保所选 KEY 的优先级高于常驻相机，并使用相同的输出通道。", MessageType.None);
 #else
             EditorGUILayout.HelpBox("未安装 Cinemachine。镜头配置已保留，运行时跳过。", MessageType.Info);
             EditorGUILayout.LabelField("镜头设置（只读）", CameraTrackSummary(action));

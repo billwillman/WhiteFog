@@ -22,6 +22,29 @@ namespace SoftKitty
         public static bool IsReady => state == ConfigLoadState.Ready;
         public static bool IsLoading => state == ConfigLoadState.Loading;
 
+#if SKILL_CINEMACHINE_3
+        [SerializeField, InspectorName("默认虚拟相机")] private Unity.Cinemachine.CinemachineCamera defaultCamera;
+#elif SKILL_CINEMACHINE
+        [SerializeField, InspectorName("默认虚拟相机")] private Cinemachine.CinemachineVirtualCamera defaultCamera;
+#endif
+
+        // 仅在试放重新取景时同步。技能镜头结束后回到本次距离、模型对应的画面。
+        internal static void SetDefaultCameraSize(Camera output, float size, bool syncPose = false)
+        {
+            output.orthographicSize = size;
+#if SKILL_CINEMACHINE
+            var stage = FindObjectOfType<SkillPreviewResources>();
+            if (!stage || !stage.defaultCamera || stage.gameObject.scene != output.gameObject.scene) return;
+            if (syncPose)
+                stage.defaultCamera.transform.SetPositionAndRotation(output.transform.position, output.transform.rotation);
+#if SKILL_CINEMACHINE_3
+            stage.defaultCamera.Lens.OrthographicSize = size;
+#else
+            stage.defaultCamera.m_Lens.OrthographicSize = size;
+#endif
+#endif
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSession()
         {

@@ -202,9 +202,8 @@ namespace SoftKitty
             SetStageOutput(cam);
             cam.transform.rotation = Quaternion.Euler(38, 0, 0);
             cam.transform.position = StageCenter + Vector3.up * 1.05f - cam.transform.forward * 16;
-            cam.orthographicSize = Mathf.Max(3.75f, demoRange * .32f + 2.3f);
-            if (TrialEnemyModel())
-                cam.orthographicSize = Mathf.Max(cam.orthographicSize, 5.9f);
+            float size = Mathf.Max(TrialEnemyModel() ? 5.9f : 3.75f, demoRange * .32f + 2.3f);
+            SkillPreviewResources.SetDefaultCameraSize(cam, size, syncPose: true);
         }
 
         private void DrawStageCamera(EntityComponent from = null, EntityComponent to = null)

@@ -1,4 +1,9 @@
 #if SKILL_CINEMACHINE
+#if SKILL_CINEMACHINE_3
+using Unity.Cinemachine;
+#else
+using Cinemachine;
+#endif
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Entry = SoftKitty.SkillCameraPriorityCatalog.Entry;
@@ -10,6 +15,11 @@ namespace SoftKitty
     {
         internal Entry Priority { get; }
         private SkillOwnedPrefabSlot slot;
+        private CinemachineVirtualCameraBase camera;
+#if SKILL_CINEMACHINE_3
+        private CinemachineBrain outgoingBrain;
+        private ICinemachineCamera blendTarget;
+#endif
 
         internal CinemachineTrackNode(Scene scene, Entry priority, double end)
         {
@@ -27,15 +37,24 @@ namespace SoftKitty
 
         internal void LoadView(Scene scene, SkillPrefabBinding prefab, double startedAt)
         {
-            if (prefab == null || !prefab.TryGetAddress(out var address)) return;
+            if (prefab == null || !prefab.TryGetAddress(out var address))
+            {
+                LoadFailed();
+                return;
+            }
             var view = SkillOwnedPrefabSlot.CreateStandalone(scene, "技能镜头", address, startedAt, Show,
-                activateOnSpawn: false, canSpawn: CanShow);
+                activateOnSpawn: false, onFailed: LoadFailed, canSpawn: CanShow);
             // 缓存命中时回调可能先于 CreateStandalone 返回，并触发新的镜头。
-            if (CanShow()) slot = view;
+            if (CanShow() || camera) slot = view;
             else if (view) view.DisposeSlot();
         }
 
         private bool CanShow() => SkillCameraManager.CanShow(this);
+
+        private void LoadFailed()
+        {
+            if (SkillCameraManager.IsCurrent(this)) SkillCameraManager.SwitchView(null);
+        }
 
         private void Show(GameObject instance)
         {
@@ -44,64 +63,81 @@ namespace SoftKitty
                 instance.SetActive(false);
                 return;
             }
-            if (!ConfigureCamera(instance, Priority.priority))
+
+            var next = instance.GetComponent<CinemachineVirtualCameraBase>();
+            if (!next)
             {
                 instance.SetActive(false);
                 Debug.LogWarning("镜头 Prefab 根物体缺少可用的 Cinemachine 虚拟相机。", instance);
+                LoadFailed();
                 return;
             }
-            // Enabling the virtual camera may itself trigger a new request.
+
+            // 只改实例。重新启用使相机以节点的优先级进入 Brain 的候选队列。
+            next.enabled = false;
+            next.Priority = Priority.priority;
+            next.enabled = true;
             if (instance) instance.SetActive(CanShow());
+            // 组件启用或激活时可能再次触发抢占。
+            if (!next || !next.isActiveAndEnabled || !CanShow()) return;
+            camera = next;
+            SkillCameraManager.SwitchView(this);
         }
 
-        // The optional Cinemachine packages have different assembly names and priority APIs.
-        // Only write to the spawned virtual camera, never to the source Prefab.
-        internal static Behaviour VirtualCamera(GameObject root)
+        internal static Behaviour VirtualCamera(GameObject root) => root.GetComponent<CinemachineVirtualCameraBase>();
+
+        internal void DeactivateView()
         {
-            foreach (var component in root.GetComponents<Behaviour>())
-            {
-                if (!component) continue;
-                for (var type = component.GetType(); type != null; type = type.BaseType)
-                    if (type.FullName is "Cinemachine.CinemachineVirtualCameraBase" or "Unity.Cinemachine.CinemachineVirtualCameraBase")
-                        return component;
-            }
-            return null;
+            if (!camera) return;
+#if SKILL_CINEMACHINE_3
+            var brain = CinemachineCore.FindPotentialTargetBrain(camera);
+            if (brain && ReferenceEquals(brain.ActiveVirtualCamera, camera))
+                outgoingBrain = brain;
+#endif
+            // 退出竞争，保留实例供 Brain 读取混合源，包括连续抢占时的嵌套混合。
+            camera.gameObject.SetActive(false);
         }
 
-        private static bool ConfigureCamera(GameObject instance, int priority)
+        internal bool IsBlendingOut()
         {
-            var camera = VirtualCamera(instance);
             if (!camera) return false;
-            camera.enabled = false;
-            var type = camera.GetType();
-            var priority2 = type.GetField("m_Priority");
-            if (priority2 != null) priority2.SetValue(camera, priority);
-            else
+#if SKILL_CINEMACHINE_3
+            // 混出冻结会把源相机换成快照，IsLive 在第一帧就可能为 false。
+            // 只等待本次切换。再次抢占后，仍参与嵌套混合的实例交给 IsLive 判断。
+            if (outgoingBrain && outgoingBrain.isActiveAndEnabled && outgoingBrain.IsBlending)
             {
-                var priority3 = type.GetField("Priority");
-                var value = priority3?.FieldType.GetProperty("Value");
-                if (value == null || !value.CanWrite) return false;
-                var settings = priority3.GetValue(camera);
-                value.SetValue(settings, priority);
-                priority3.SetValue(camera, settings);
+                var target = outgoingBrain.ActiveVirtualCamera;
+                if (!ReferenceEquals(target, camera))
+                {
+                    blendTarget ??= target;
+                    if (ReferenceEquals(blendTarget, target)) return true;
+                }
             }
-            camera.enabled = true;
-            return true;
+            return CinemachineCore.IsLive(camera);
+#else
+            return CinemachineCore.Instance.IsLive(camera);
+#endif
         }
 
         public MonoBehaviour Owner { get; }
         public SkillPlayback BusyHost => null;
         public int EnqueueFrame { get; } = CombatClock.FrameCount;
-        public bool IsTimedWait => true;
+        // 获准时等到逻辑截止时间。交接后逐帧检查 Brain 何时不再使用这台相机。
+        public bool IsTimedWait => SkillCameraManager.IsCurrent(this);
         public double WakeTime { get; }
         public ulong WakeSequence { get; } = SkillScheduler.NextSequence();
-        public bool PreTick() => SkillCameraManager.IsCurrent(this);
-        public bool Step() => false;
+        public bool PreTick() => true;
+        public bool Step() => SkillCameraManager.Step(this);
 
         public void OnDisposed() => SkillCameraManager.Release(this);
 
         internal void ReleaseView()
         {
+            camera = null;
+#if SKILL_CINEMACHINE_3
+            outgoingBrain = null;
+            blendTarget = null;
+#endif
             var view = slot;
             slot = null;
             if (view) view.DisposeSlot();

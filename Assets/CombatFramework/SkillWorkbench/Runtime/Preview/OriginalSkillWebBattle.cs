@@ -98,7 +98,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
         var original = skill as OriginalSkillGraph;
         bool hasEnemyModel = original && original.previewEnemyBinding != null && original.previewEnemyBinding.HasValue;
         SelectOpponent(hasEnemyModel ? original.previewEnemyBinding : null);
-        Camera.main.orthographicSize = Mathf.Max(hasEnemyModel ? 5.9f : 3.75f, distance * .32f + 2.3f);
+        SkillPreviewResources.SetDefaultCameraSize(Camera.main, Mathf.Max(hasEnemyModel ? 5.9f : 3.75f, distance * .32f + 2.3f));
         while ((hero && hero.IsModelLoading) || (enemy && enemy.IsModelLoading))
             yield return null;
         if (!hero || !enemy || hero.mData == null || enemy.mData == null) yield break;
@@ -216,7 +216,7 @@ public sealed class OriginalSkillWebBattle : MonoBehaviour
             boss = null;
             enemy.ClearModelPrefab();
         }
-        Camera.main.orthographicSize = hasModel ? 5.9f : 4.86f;
+        SkillPreviewResources.SetDefaultCameraSize(Camera.main, hasModel ? 5.9f : 4.86f);
     }
 
     [Preserve]
