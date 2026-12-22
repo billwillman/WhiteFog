@@ -890,7 +890,8 @@ namespace SoftKitty
             {
                 if (!scene.IsValid() || !scene.isLoaded) return null;
                 SkillPreviewResources.EnsureInitialized();
-                if (pools.TryGetValue(scene, out var existing) && existing && existing.gameObject)
+                // 试放重置先停用旧池，帧末才销毁。同帧起手的特效必须使用仍在运行的池。
+                if (pools.TryGetValue(scene, out var existing) && existing && existing.isActiveAndEnabled)
                     return existing;
 
                 var root = new GameObject("技能特效池");

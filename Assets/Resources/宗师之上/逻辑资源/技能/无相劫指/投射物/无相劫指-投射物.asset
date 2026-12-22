@@ -35,11 +35,11 @@ MonoBehaviour:
       path: 
       guid: 
     trailBinding:
-      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u65E0\u76F8\u52AB\u6307/\u7279\u6548/vfx_wuxiangjiezhi_trail.prefab"
-      guid: 0702c05b511526a42b089091245fb86e
+      path:
+      guid:
     impactBinding:
-      path: "Assets/Resources/\u5B97\u5E08\u4E4B\u4E0A/\u8868\u73B0\u8D44\u6E90/\u6280\u80FD/\u65E0\u76F8\u52AB\u6307/\u7279\u6548/vfx_wuxiangjiezhi_hit.prefab"
-      guid: 8a9ff471d36b6ad4eb911563d4fddc7e
+      path:
+      guid:
     launchBone: root
     targetBone: vfx_p_hit
     launchOffset: {x: 0, y: 1.1, z: 0.4}

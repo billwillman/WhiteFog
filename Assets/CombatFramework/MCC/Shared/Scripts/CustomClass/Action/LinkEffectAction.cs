@@ -129,7 +129,8 @@ namespace SoftKitty
                         for (var t = anchor; t != root; t = t.parent) path[--depth] = t.GetSiblingIndex();
                     }
                 }
-                point = anchor.TransformPoint(offset);
+                // 与轨道特效共用受击点回退，挂点存在时仍按挂点局部坐标偏移。
+                point = OriginalSkillVisualAction.CuePoint(actor, anchor, bone) + anchor.TransformVector(offset);
                 return true;
             }
         }
