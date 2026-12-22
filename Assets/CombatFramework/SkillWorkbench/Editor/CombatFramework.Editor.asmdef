@@ -21,6 +21,12 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.cinemachine",
+            "expression": "2.0.0",
+            "define": "SKILL_CINEMACHINE"
+        }
+    ],
     "noEngineReferences": false
 }

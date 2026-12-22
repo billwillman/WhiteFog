@@ -111,7 +111,8 @@ namespace SoftKitty
                 return latest;
 
             var nodes = new Dictionary<string, NodeBase>();
-            foreach (var a in RootSet.Actions) nodes[a.Uid] = a;
+            // The camera interval never extends the character's active cast.
+            foreach (var a in RootSet.Actions) if (a.ClassName != "CinemachineTrack") nodes[a.Uid] = a;
             foreach (var b in RootSet.Branchs) nodes[b.Uid] = b;
             var path = new HashSet<string>();
 

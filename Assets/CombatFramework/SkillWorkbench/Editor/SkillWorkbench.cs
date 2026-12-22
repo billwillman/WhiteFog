@@ -33,7 +33,12 @@ namespace SoftKitty
         private static readonly string[] Modes = { "单次", "执行多次", "持续执行" };
         internal const int SkillPage = 0, PassivePage = 1, HitReactionPage = 2, BuffPage = 3, FormulaPage = 4,
             PreviewPage = 5, AttributePage = 6, RolePage = 7, TagPage = 8;
-        private static readonly string[] Pages = { "技能编辑", "被动技能", "受击处理", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag" };
+        private static readonly string[] Pages = {
+            "技能编辑", "被动技能", "受击处理", "Buff 状态", "公式与数值", "Preview", "全局属性定义", "角色属性", "标签 Tag",
+#if SKILL_CINEMACHINE
+            "全局镜头优先级定义",
+#endif
+        };
 
         [MenuItem("Window/Soft Kitty/技能工作台")]
         private static void FromMenu() => Open(Selection.activeObject as GraphObject);
@@ -239,7 +244,14 @@ namespace SoftKitty
             }
             using (new EditorGUILayout.HorizontalScope())
             {
+                if (page < 0 || page >= Pages.Length) page = SkillPage;
+#if SKILL_CINEMACHINE
+                int nextPage = position.width < 1290
+                    ? GUILayout.SelectionGrid(page, Pages, 5, EditorStyles.toolbarButton, GUILayout.Height(52))
+                    : GUILayout.Toolbar(page, Pages, GUILayout.Height(26));
+#else
                 int nextPage = GUILayout.Toolbar(page, Pages, GUILayout.Height(26));
+#endif
                 if (nextPage != page)
                 {
                     string prevBuffUid = selectedBuffUid;
@@ -261,6 +273,9 @@ namespace SoftKitty
                 if (GUILayout.Button("制作流程", GUILayout.Width(80), GUILayout.Height(26)))
                     SkillProductionGuideWindow.Open();
             }
+#if SKILL_CINEMACHINE
+            if (page == CameraPriorityPage) { DrawCameraPriorities(GameSkillPaths.Current); return; }
+#endif
             if (!GameSkillPaths.Current.mccSettings && page != TagPage)
             {
                 EditorGUILayout.HelpBox("当前配置还缺少 MCC 数据设置。点击「查看配置」绑定包含属性库、实体库和 Buff 库的设置资产。", MessageType.Info);
@@ -773,8 +788,7 @@ namespace SoftKitty
             var timed = rows.Where(row => row.data.start == root).Select(row => row.data.action).Distinct().ToArray();
             var motions = timed.ToDictionary(a => a, MotionTimeline);
             float end = timed.Select(a => a.WaitTime + Span(a) + (motions[a]?.seconds
-                ?? (SkillAudioClipField.TimelineInfo(a, out _, out var clipSeconds) ? clipSeconds
-                    : SkillPrefabField.TimelineInfo(a, graph, out _, out var vfxSeconds) ? vfxSeconds : 0f))).DefaultIfEmpty(0).Max();
+                ?? (TimelineClip(a, out _, out var clipSeconds) ? clipSeconds : 0f))).DefaultIfEmpty(0).Max();
             float reactionEnd = reaction ? (reaction.entry.overrideDuration ? reaction.entry.manualDuration : reaction.ComputeAutoDuration()) : 0f;
             float horizon = Mathf.Max(2, Mathf.Max(end, reactionEnd) + .4f);
             cursor = SkillFieldHelp.Slider("时间游标（秒）", cursor, 0, horizon, "所有轨道共用施法时间刻度。拖动标尺移动游标，点击轨道选择动作并定位时间。");
@@ -817,9 +831,7 @@ namespace SoftKitty
                 var timing = absolute ? motions[action] : null;
                 string clipName = "";
                 float clipSeconds = 0f;
-                bool hasClipBand = absolute && timing == null &&
-                    (SkillAudioClipField.TimelineInfo(action, out clipName, out clipSeconds) ||
-                     SkillPrefabField.TimelineInfo(action, graph, out clipName, out clipSeconds));
+                bool hasClipBand = absolute && timing == null && TimelineClip(action, out clipName, out clipSeconds);
                 if (timing != null) label += " · " + TimingLabel(timing);
                 else if (hasClipBand) label += " · " + clipSeconds.ToString("0.00") + " 秒";
                 if (reference)
@@ -866,8 +878,21 @@ namespace SoftKitty
             if (rows.Count == 0 && branches.Count == 0) EditorGUILayout.HelpBox("将游标移到起始时间，点击「添加动作」。", MessageType.Info);
         }
 
+        private bool TimelineClip(Action action, out string clipName, out float seconds)
+        {
+            if (action.ClassName == "CinemachineTrack")
+            {
+                clipName = CameraTrackSummary(action);
+                seconds = CinemachineTrackAction.Duration(action);
+                return true;
+            }
+            return SkillAudioClipField.TimelineInfo(action, out clipName, out seconds) ||
+                SkillPrefabField.TimelineInfo(action, graph, out clipName, out seconds);
+        }
+
         private string TimelineEventDetail(Root root, Action action)
         {
+            if (action.ClassName == "CinemachineTrack") return "　·　" + CameraTrackSummary(action);
             if (SkillMotion.UsesBinding(action) && MotionTimeline(action) is SkillMotionTimeline motionTiming && motionTiming.bands.Count > 0)
                 return $"　·　{motionTiming.bands[0].name} · {TimingLabel(motionTiming)}";
             if (action.ClassName == "PlaySound" && SkillAudioClipField.TimelineInfo(action, out var audioName, out var audioSeconds))
@@ -1331,7 +1356,8 @@ namespace SoftKitty
             bool reactionAnimation = graph is HitReactionGraph && action.ClassName == "Animation";
             if (reactionAnimation) DrawReactionAnimationSource(action);
             if (graph is PassiveSkillGraph) DrawPassiveActionOptions(action);
-            DrawFields(action, 1, action);
+            if (action.ClassName == "CinemachineTrack") DrawCameraTrack(action);
+            else DrawFields(action, 1, action);
             if (SkillMotion.UsesBinding(action)) DrawMotion(action, graph, !reactionAnimation);
             else if (!launch && action.ClassName == "OriginalSkillVisual") DrawVisualAction(action);
             else if ((action.ClassName == "SkillImpact" || action.ClassName == "FormulaImpact") &&

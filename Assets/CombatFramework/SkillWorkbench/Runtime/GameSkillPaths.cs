@@ -33,6 +33,8 @@ namespace SoftKitty
         [InspectorName("单位标签库"), Tooltip("拖入标签库资产。角色、选目标和碰撞筛选共用这份库。换库时，已有技能引用的自定义标签需要保留相同标识。")] public GameplayTagData tags;
         [InspectorName("默认选目标规则"), Tooltip("选择一份选目标规则。技能没有单独指定规则时，使用此处的规则生成施法目标名单。")] public SkillTargetRule defaultTargetRule;
         [InspectorName("技能冷却配置"), Tooltip("记录本游戏每招的基础冷却及事件筛选标签。施放入口和工作台 Preview 使用同一份配置。")] public SkillCooldownCatalog cooldownCatalog;
+        [SerializeField, HideInInspector] private SkillCameraPriorityCatalog cameraPriorities;
+        public SkillCameraPriorityCatalog CameraPriorities { get => cameraPriorities; internal set => cameraPriorities = value; }
         [Header("资源加载"), InspectorName("表现资源加载模式"), Tooltip("选择技能表现资源（Prefab、AudioClip 与 AnimationClip）通过宿主 BaseResLoaderAsyncMono 调用同步接口还是异步接口。小游戏远程资源建议选择异步加载。")]
         public SkillPresentationLoadMode presentationLoadMode = SkillPresentationLoadMode.Sync;
         [InspectorName("技能运行调度后端"), Tooltip("选择技能运行时延迟、重复执行、位移与投射物飞行由无协程集中调度器 SkillScheduler（基于 CombatClock）驱动，还是回退传统 Unity 协程驱动。过渡期两套后端同时参与编译，可一键切换或跑同种子 A/B 对拍测试。")]

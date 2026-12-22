@@ -110,6 +110,7 @@ namespace SoftKitty
             { "BuffState", "状态数值" },
             { "OverTimeEffect", "持续效果" },
             { "PlaySound", "播放音效" },
+            { "CinemachineTrack", "镜头轨道" },
             { "SendMessage", "发送消息" },
             { "Teleport", "传送" },
             { "TempAttributeChange", "临时修改属性" },

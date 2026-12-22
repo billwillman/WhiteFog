@@ -413,6 +413,18 @@ namespace SoftKitty
                 motionGui.style.width = 250;
                 extensionContainer.Add(motionGui);
             }
+            if (m_data.ClassName == "CinemachineTrack")
+            {
+                var cameraPanel = new VisualElement { name = "formulaLinks" };
+                var summary = new Label(SkillWorkbench.CameraTrackSummary(m_data));
+                summary.style.width = 250;
+                summary.style.whiteSpace = WhiteSpace.Normal;
+                cameraPanel.Add(summary);
+                cameraPanel.Add(new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))
+                    { text = "查看镜头设置" });
+                extensionContainer.Add(cameraPanel);
+                return;
+            }
             if (m_data.ClassName is "ModifySkillCooldown" or "TriggerDerivedSkill" or "SampleAreaPoints" || SkillWorkbench.ReactionOnly(m_data.ClassName) || m_data.ClassName == "TriggerHitReaction" || m_data.ClassName == "BoneHitbox" || m_data.ClassName is "SelectTarget" or "CountTargets" || m_data.ClassName == "Projectile" || m_data.ClassName == "OriginalSkillVisual" || SkillPresentationTargets.Input(m_data) >= 0)
             {
                 var edit = new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))

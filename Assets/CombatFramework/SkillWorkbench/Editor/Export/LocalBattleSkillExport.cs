@@ -323,7 +323,7 @@ public static class LocalBattleSkillExport
         if (pkg.graphs.Any(item => item.key == key)) return key;
         var root = asset.RootSet;
         var graph = new Graph { key = key, root = root.Uid, output = (asset as SkillFormula)?.outputUid };
-        graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName == "TriggerHitReaction" || a.ClassName == "PlaySound").Select(a => a.Uid));
+        graph.skipped = new HashSet<string>(root.Actions.Where(a => a.ClassName is "TriggerHitReaction" or "PlaySound" or "CinemachineTrack").Select(a => a.Uid));
         bool pruned;
         do
         {
@@ -376,7 +376,7 @@ public static class LocalBattleSkillExport
         foreach (var group in root.ConditionGroups) if (!graph.skipped.Contains(group.Uid)) Add(graph, group, "ConditionGroup").key = group.Type.ToString();
         foreach (var branch in root.Branchs) if (!graph.skipped.Contains(branch.Uid)) Add(graph, branch, "Branch").key = branch.Type.ToString();
         foreach (var x in root.Actions) {
-            if (x.ClassName == "TriggerHitReaction" || x.ClassName == "PlaySound") continue;
+            if (graph.skipped.Contains(x.Uid)) continue;
             if (SkillAttributeEdits.UsesAttributeField(x))
                 AttributeObject.RequireDefinition(x.StringValues.FirstOrDefault(), asset.name + " · " + x.Uid);
             if ((SkillProjectile.IsLaunch(x) || SkillProjectile.IsImpactLaunch(x)) && SkillProjectile.PiercesFor(x))

@@ -1,4 +1,8 @@
 <linker>
+  <!-- Cinemachine 3 exposes the priority as a struct with a public Value setter. -->
+  <assembly fullname="Unity.Cinemachine" ignoreIfMissing="1">
+    <type fullname="Unity.Cinemachine.PrioritySettings" preserve="all" />
+  </assembly>
   <!-- Built-in graph classes are resolved from serialized class names at runtime. -->
   <assembly fullname="Assembly-CSharp">
     <type fullname="SoftKitty.CombatRoot" preserve="all" />

@@ -22,6 +22,7 @@ namespace SoftKitty
             foreach (var file in Directory.GetFiles(folder, "*Action_interface.txt").OrderBy(f => f))
             {
                 string key = Path.GetFileName(file).Replace("Action_interface.txt", "");
+                if (key == "CinemachineTrack" && !CanAddCameraTrack(graph)) continue;
                 if (sampledPointParent && !IsSampledPointAllowedClass(key)) continue;
                 if (graph is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
                 if (key is "SelectTarget" or "CountTargets" && !CanCreateTargetCountAction(graph, key)) continue;

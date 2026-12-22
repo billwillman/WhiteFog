@@ -166,6 +166,7 @@ namespace SoftKitty
                 foreach (string obj in guids)
                 {
                     string key = AssetDatabase.GUIDToAssetPath(obj).Replace(_rootPath, "").Replace("Action.cs", "");
+                    if (key == "CinemachineTrack" && !SkillWorkbench.CanAddCameraTrack(graphObject)) continue;
                     if (graphObject is PassiveSkillGraph ? !PassiveSkillGraph.IsAllowedActionClass(key) : key is "ModifySkillCooldown" or "TriggerDerivedSkill") continue;
                     if (graphObject is HitReactionGraph ? key == "TriggerHitReaction" : SkillWorkbench.ReactionOnly(key)) continue;
                     if (key is "SelectTarget" or "CountTargets" && !SkillWorkbench.CanCreateTargetCountAction(graphObject, key)) continue;

@@ -429,6 +429,8 @@ namespace SoftKitty
                 foreach (var action in graph.RootSet.Actions)
                 {
                     if (action == null) continue;
+                    if (action.ClassName == "CinemachineTrack")
+                        changed |= SyncBinding(ref action.prefabBinding);
                     if ((action.ClassName == "Instantiate" || action.ClassName == "AreaWarning") && action.prefabBinding != null && !string.IsNullOrEmpty(action.prefabBinding.guid))
                     {
                         if (TryResolveByGuid(action.prefabBinding.guid, out string latestPath, out _))
@@ -662,6 +664,8 @@ namespace SoftKitty
                 {
                     if (action == null) continue;
                     string nodeLabel = $"{graphPath} · {action.Uid}";
+                    if (action.ClassName == "CinemachineTrack")
+                        ValidateRuntimeBinding(nodeLabel + " · 虚拟相机", action.prefabBinding);
                     if (action.ClassName == "Instantiate" || action.ClassName == "AreaWarning")
                         ValidateRuntimeBinding(nodeLabel + " · " + action.ClassName, EffectiveInstantiateBinding(action));
                     if (action.visualEffect != null)

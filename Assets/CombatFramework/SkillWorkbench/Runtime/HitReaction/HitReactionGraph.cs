@@ -65,7 +65,8 @@ namespace SoftKitty
         internal float DurationFrom(PortSetting startPort, bool includeWallBranches, bool wallBranch)
         {
             var nodes = new Dictionary<string, NodeBase>();
-            foreach (var a in RootSet.Actions) nodes[a.Uid] = a;
+            // Camera timing is independent of the victim's reaction lock.
+            foreach (var a in RootSet.Actions) if (a.ClassName != "CinemachineTrack") nodes[a.Uid] = a;
             foreach (var b in RootSet.Branchs) nodes[b.Uid] = b;
             var path = new HashSet<string>();
             float latest = 0f;
