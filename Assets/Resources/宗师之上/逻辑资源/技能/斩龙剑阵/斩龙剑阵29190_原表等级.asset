@@ -1,0 +1,911 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: "\u65A9\u9F99\u5251\u963529190_\u539F\u8868\u7B49\u7EA7"
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: ratio
+      value: 24.3
+    - key: flat
+      value: 0
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 2
+    fields:
+    - key: ratio
+      value: 24.3
+    - key: flat
+      value: 92160
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 3
+    fields:
+    - key: ratio
+      value: 24.3
+    - key: flat
+      value: 184320
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 4
+    fields:
+    - key: ratio
+      value: 24.3
+    - key: flat
+      value: 276480
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 5
+    fields:
+    - key: ratio
+      value: 24.3
+    - key: flat
+      value: 368640
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 6
+    fields:
+    - key: ratio
+      value: 25.272
+    - key: flat
+      value: 460800
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 5
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 7
+    fields:
+    - key: ratio
+      value: 25.272
+    - key: flat
+      value: 552960
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 8
+    fields:
+    - key: ratio
+      value: 25.272
+    - key: flat
+      value: 645120
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 9
+    fields:
+    - key: ratio
+      value: 25.272
+    - key: flat
+      value: 737280
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 10
+    fields:
+    - key: ratio
+      value: 25.272
+    - key: flat
+      value: 829440
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29190
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 11
+    fields:
+    - key: ratio
+      value: 26.244
+    - key: flat
+      value: 921600
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 12
+    fields:
+    - key: ratio
+      value: 26.244
+    - key: flat
+      value: 1013760
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 13
+    fields:
+    - key: ratio
+      value: 26.244
+    - key: flat
+      value: 1105920
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 14
+    fields:
+    - key: ratio
+      value: 26.244
+    - key: flat
+      value: 1198080
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 15
+    fields:
+    - key: ratio
+      value: 26.244
+    - key: flat
+      value: 1290240
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 16
+    fields:
+    - key: ratio
+      value: 27.216
+    - key: flat
+      value: 1382400
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 17
+    fields:
+    - key: ratio
+      value: 27.216
+    - key: flat
+      value: 1474560
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 18
+    fields:
+    - key: ratio
+      value: 27.216
+    - key: flat
+      value: 1566720
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 19
+    fields:
+    - key: ratio
+      value: 27.216
+    - key: flat
+      value: 1658880
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 20
+    fields:
+    - key: ratio
+      value: 27.216
+    - key: flat
+      value: 1751040
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29191
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 21
+    fields:
+    - key: ratio
+      value: 28.188
+    - key: flat
+      value: 1843200
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 22
+    fields:
+    - key: ratio
+      value: 28.188
+    - key: flat
+      value: 1935360
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 23
+    fields:
+    - key: ratio
+      value: 28.188
+    - key: flat
+      value: 2027520
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 24
+    fields:
+    - key: ratio
+      value: 28.188
+    - key: flat
+      value: 2119680
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 25
+    fields:
+    - key: ratio
+      value: 28.188
+    - key: flat
+      value: 2211840
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 26
+    fields:
+    - key: ratio
+      value: 29.16
+    - key: flat
+      value: 2304000
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 27
+    fields:
+    - key: ratio
+      value: 29.16
+    - key: flat
+      value: 2396160
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 28
+    fields:
+    - key: ratio
+      value: 29.16
+    - key: flat
+      value: 2488320
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 29
+    fields:
+    - key: ratio
+      value: 29.16
+    - key: flat
+      value: 2580480
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 30
+    fields:
+    - key: ratio
+      value: 29.16
+    - key: flat
+      value: 2672640
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29192
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 31
+    fields:
+    - key: ratio
+      value: 30.132
+    - key: flat
+      value: 2764800
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 32
+    fields:
+    - key: ratio
+      value: 30.132
+    - key: flat
+      value: 2856960
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 33
+    fields:
+    - key: ratio
+      value: 30.132
+    - key: flat
+      value: 2949120
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 34
+    fields:
+    - key: ratio
+      value: 30.132
+    - key: flat
+      value: 3041280
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 35
+    fields:
+    - key: ratio
+      value: 30.132
+    - key: flat
+      value: 3133440
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 36
+    fields:
+    - key: ratio
+      value: 31.104
+    - key: flat
+      value: 3225600
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 37
+    fields:
+    - key: ratio
+      value: 31.104
+    - key: flat
+      value: 3317760
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 38
+    fields:
+    - key: ratio
+      value: 31.104
+    - key: flat
+      value: 3409920
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 39
+    fields:
+    - key: ratio
+      value: 31.104
+    - key: flat
+      value: 3502080
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 40
+    fields:
+    - key: ratio
+      value: 31.104
+    - key: flat
+      value: 3594240
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29193
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 41
+    fields:
+    - key: ratio
+      value: 32.076
+    - key: flat
+      value: 3686400
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 42
+    fields:
+    - key: ratio
+      value: 32.076
+    - key: flat
+      value: 3778560
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 43
+    fields:
+    - key: ratio
+      value: 32.076
+    - key: flat
+      value: 3870720
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 44
+    fields:
+    - key: ratio
+      value: 32.076
+    - key: flat
+      value: 3962880
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 45
+    fields:
+    - key: ratio
+      value: 32.076
+    - key: flat
+      value: 4055040
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 46
+    fields:
+    - key: ratio
+      value: 33.048
+    - key: flat
+      value: 4147200
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 47
+    fields:
+    - key: ratio
+      value: 33.048
+    - key: flat
+      value: 4239360
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 48
+    fields:
+    - key: ratio
+      value: 33.048
+    - key: flat
+      value: 4331520
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 49
+    fields:
+    - key: ratio
+      value: 33.048
+    - key: flat
+      value: 4423680
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 50
+    fields:
+    - key: ratio
+      value: 33.048
+    - key: flat
+      value: 4515840
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29194
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 51
+    fields:
+    - key: ratio
+      value: 34.02
+    - key: flat
+      value: 4608000
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29195
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 52
+    fields:
+    - key: ratio
+      value: 34.02
+    - key: flat
+      value: 4700160
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 29195
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 53
+    fields:
+    - key: ratio
+      value: 34.02
+    - key: flat
+      value: 4792320
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 29195
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 54
+    fields:
+    - key: ratio
+      value: 34.02
+    - key: flat
+      value: 4884480
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 29195
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 55
+    fields:
+    - key: ratio
+      value: 34.02
+    - key: flat
+      value: 4976640
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 29195
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 56
+    fields:
+    - key: ratio
+      value: 34.992
+    - key: flat
+      value: 5068800
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 29195
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
