@@ -443,6 +443,13 @@ namespace SoftKitty
                 extensionContainer.Add(linkPanel);
                 return;
             }
+            if (m_data.ClassName == "RedirectProjectile")
+            {
+                var edit = new Button(() => SkillWorkbench.OpenAction(mainDataObject, m_data.Uid))
+                    { name = "formulaLinks", text = "续飞轨迹 · " + SkillWorkbench.RedirectTrajectorySummary(m_data) };
+                extensionContainer.Add(edit);
+                return;
+            }
             if (m_data.ClassName == "CinemachineTrack")
             {
                 var cameraPanel = new VisualElement { name = "formulaLinks" };

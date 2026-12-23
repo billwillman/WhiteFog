@@ -920,7 +920,7 @@ namespace SoftKitty
                 var binding = action.inputPort.ElementAtOrDefault(1)?.uid.FirstOrDefault();
                 var target = root.Entities.Find(e => e.Uid + "#0" == binding);
                 int role = target == null ? -1 : Array.IndexOf(EntityRoleValues, (int)target.Type);
-                if (role >= 0) return "　·　飞向" + EntityRoleLabels[role];
+                return (role >= 0 ? "　·　飞向" + EntityRoleLabels[role] : "") + "　·　" + RedirectTrajectorySummary(action);
             }
             return "";
         }

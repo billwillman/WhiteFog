@@ -14,6 +14,7 @@ namespace SoftKitty
         internal string RedirectTrigger { get; private set; }
         internal string ArrivedVia, ArrivedViaTrigger;
         internal readonly int Number;
+        internal SkillProjectile NextTrajectory { get; private set; }
         internal int RollNumber;
         internal UnityEngine.Vector3 Direction;
         private readonly SkillTargetRoster targets;
@@ -37,11 +38,12 @@ namespace SoftKitty
         internal bool Waiting => destinationId == 0 && pending > 0;
         internal void Hold() => pending++;
         internal void Release() => pending--;
-        internal bool Redirect(Entity to, bool ruleSelected)
+        internal bool Redirect(Entity to, bool ruleSelected, SkillProjectile trajectory = null)
         {
             if (destinationId != 0 || !Eligible(to)) return false;
             if (!ruleSelected && (targets == null || !System.Linq.Enumerable.Contains(targets, to))) return false;
             destinationId = to.RuntimeId;
+            NextTrajectory = trajectory;
             return true;
         }
 
@@ -63,6 +65,14 @@ namespace SoftKitty
     [UnityEngine.Scripting.Preserve]
     public sealed class RedirectProjectileAction : Action
     {
+        // Only the curve is replaceable. The live shot owns its speed, collision, visuals and caster snapshot.
+        public const SkillProjectile.Field TrajectoryFields = SkillProjectile.Field.Trajectory |
+            SkillProjectile.Field.SineAmplitude | SkillProjectile.Field.SineHalfWaves |
+            SkillProjectile.Field.PathPoints | SkillProjectile.Field.TrajectoryRoll | SkillProjectile.Field.PathFacing;
+
+        public static SkillProjectile TrajectoryOverride(Action node) =>
+            node.OverridesProjectileField(SkillProjectile.Field.Trajectory) ? node.projectileOverrides : null;
+
         public RedirectProjectileAction() { }
         private RedirectProjectileAction(Action data) : base(data) { }
         [UnityEngine.Scripting.Preserve]
@@ -81,7 +91,7 @@ namespace SoftKitty
             var target = SkillPlayback.ReadEntity(this, 1, state);
             var contact = state.projectileHit;
             bool ruleSelected = target != null && (target == state.selectedTarget || state.ContainsSelectedTarget(target));
-            if (contact == null || !contact.Redirect(target, ruleSelected)) return;
+            if (contact == null || !contact.Redirect(target, ruleSelected, TrajectoryOverride(this))) return;
             if (outputPort.Count == 0 || outputPort[0].connectedNodes.Count == 0)
             {
                 if (state.trace != null) contact.BindArrival(Uid, state.traceTrigger, null);

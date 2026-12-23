@@ -1154,12 +1154,7 @@ namespace SoftKitty
                 if (shot.orbitPlaneAngles != Vector3.zero)
                     orbitBasis = orbitBasis * Quaternion.Euler(shot.orbitPlaneAngles);
 
-                tracking = !shot.IsDirectional && !toFixedPoint && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
-                trajectory = shot.CreateTrajectory();
-                fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
-                timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
-                straight = shot.IsStraight;
-                useCurveTangent = fromLaunch || (!straight && shot.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent);
+                ConfigureTrajectory();
                 Quaternion dirBasis = shot.launchDirection == SkillProjectile.LaunchDirection.MuzzleForward ? muzzle.rotation : launchFacing;
                 dirRotation = shot.launchAngles == Vector3.zero ? dirBasis : dirBasis * Quaternion.Euler(shot.launchAngles);
 
@@ -1233,11 +1228,6 @@ namespace SoftKitty
                         scale: visualScale,
                         resetRootPose: true);
                 }
-
-                duration = Mathf.Max(.001f, shot.flightSeconds);
-                stopTime = fromLaunch && shot.acceleration < 0f ? -shot.speed / (2f * shot.acceleration) : float.PositiveInfinity;
-                canStartFromRest = fromLaunch && shot.speed == 0f && shot.acceleration > 0f;
-                pursue = !fromLaunch && !timed && straight;
 
                 if (shot.IsOrbit)
                 {
@@ -1344,6 +1334,20 @@ namespace SoftKitty
                     var hitContext = new ProjectileContact(0, visited, null, 1) { RollNumber = 1, Direction = flightDirection };
                     impact?.Invoke(legContact.Value, point, hitContext);
                 }
+            }
+
+            private void ConfigureTrajectory()
+            {
+                tracking = !shot.IsDirectional && !fixedDestination.HasValue && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
+                trajectory = shot.CreateTrajectory();
+                fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
+                timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
+                straight = shot.IsStraight;
+                useCurveTangent = fromLaunch || (!straight && shot.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent);
+                duration = Mathf.Max(.001f, shot.flightSeconds);
+                stopTime = fromLaunch && shot.acceleration < 0f ? -shot.speed / (2f * shot.acceleration) : float.PositiveInfinity;
+                canStartFromRest = fromLaunch && shot.speed == 0f && shot.acceleration > 0f;
+                pursue = !fromLaunch && !timed && straight;
             }
 
             private bool BeginLeg()
@@ -1501,6 +1505,13 @@ namespace SoftKitty
                 {
                     FinishNormally();
                     return false;
+                }
+                // Apply only the winning redirect, to this flight's private WithOverrides copy.
+                // No override means keep the current leg's curve, including a previous redirect.
+                if (previousLeg.NextTrajectory != null)
+                {
+                    shot.CopyFieldsFrom(previousLeg.NextTrajectory, RedirectProjectileAction.TrajectoryFields);
+                    ConfigureTrajectory();
                 }
                 cursor = 0;
                 while (targets != null && cursor < targets.Count && targets.IdAt(cursor) != aim.Id) cursor++;

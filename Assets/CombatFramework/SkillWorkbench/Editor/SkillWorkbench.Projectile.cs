@@ -555,6 +555,89 @@ namespace SoftKitty
             }
         }
 
+        private static void DrawAimedTrajectoryType(SkillProjectile shot)
+        {
+            shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup(
+                "位移轨迹", (int)shot.trajectory,
+                new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" },
+                "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。");
+        }
+
+        private static bool DrawCurveFields(SkillProjectile settings, SkillProjectile active,
+            System.Action<ProjectileField, System.Action<SkillProjectile>> Row)
+        {
+            if (settings.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine || active.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine)
+            {
+                Row(ProjectileField.SineAmplitude, shot => shot.sineAmplitude = SkillFieldHelp.Vector3Field("公式振幅（米）", shot.sineAmplitude, "沿右、上、前三个方向偏移的最大幅度。只想向上拱起时填 (0, 1, 0)。"));
+                Row(ProjectileField.SineHalfWaves, shot => shot.sineHalfWaves = Mathf.Clamp(SkillFieldHelp.DelayedIntField("半波数", shot.sineHalfWaves, "1 表示单侧拱起，2 表示先向一侧、再向另一侧。范围 1 至 16。"), 1, 16));
+            }
+            if (settings.EffectiveTrajectory == SkillProjectile.TrajectoryType.Waypoints || active.EffectiveTrajectory == SkillProjectile.TrajectoryType.Waypoints)
+            {
+                using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+                {
+                    using (new SkillFieldHelp.Row("路径点", "进度按全程百分比填写。偏移单位为米，沿起点看向瞄准点，X 向右、Y 向上、Z 向前。起点与终点的偏移为零。下图按当前生效的配置绘制飞行曲线。"))
+                        EditorGUILayout.LabelField("路径点", EditorStyles.boldLabel);
+                    Row(ProjectileField.PathPoints, DrawPathPoints);
+                }
+            }
+            bool hasCurve = settings.EffectiveTrajectory is SkillProjectile.TrajectoryType.Sine or SkillProjectile.TrajectoryType.Waypoints ||
+                            active.EffectiveTrajectory is SkillProjectile.TrajectoryType.Sine or SkillProjectile.TrajectoryType.Waypoints;
+            if (hasCurve)
+            {
+                Row(ProjectileField.TrajectoryRoll, shot => shot.trajectoryRoll = SkillFieldHelp.FloatField(
+                    "轨迹滚转角（度）", shot.trajectoryRoll,
+                    "从起点看向终点，顺时针绕飞行轴旋转整条曲线。例如基准为正上拱弧线时：0° 为上弧，+90° 为右弧，-90° 为左弧，+45° 为右上斜弧，180° 为下弧。"));
+                Row(ProjectileField.PathFacing, shot => shot.pathFacing = (SkillProjectile.PathFacingMode)SkillFieldHelp.Popup(
+                    "曲线朝向", (int)shot.pathFacing,
+                    new[] { "始终指向终点（默认）", "沿曲线切线转向" },
+                    "指向终点保持弹头始终对着目标点；沿切线转向会让飞剑、爪影顺着弧线飞行方向自然拐弯。"));
+            }
+            return hasCurve;
+        }
+
+        internal static string RedirectTrajectorySummary(Action node)
+        {
+            var curve = RedirectProjectileAction.TrajectoryOverride(node);
+            return curve == null ? "沿用当前轨迹" : curve.trajectory switch
+            {
+                SkillProjectile.TrajectoryType.Sine => "正弦曲线",
+                SkillProjectile.TrajectoryType.Waypoints => $"路径点（{curve.pathPoints.Count} 个）",
+                SkillProjectile.TrajectoryType.FromLaunchToTarget => "从接触点向目标取点",
+                _ => "直线"
+            };
+        }
+
+        private void DrawRedirectTrajectory(Action node)
+        {
+            var current = RedirectProjectileAction.TrajectoryOverride(node);
+            bool replace = SkillFieldHelp.Popup("续飞轨迹", current != null ? 1 : 0,
+                new[] { "沿用当前轨迹", "重新指定" },
+                "转向从本次接触点起飞。沿用会保留上一段实际使用的轨迹。重新指定只改变这把投射物接下来的路线，保留施法快照、命中记录、剑身和拖尾。") == 1;
+            if (replace != (current != null))
+            {
+                Change(() =>
+                {
+                    if (replace)
+                    {
+                        node.projectileOverrides ??= new SkillProjectile();
+                        node.projectileOverrideFields |= RedirectProjectileAction.TrajectoryFields;
+                    }
+                    else node.projectileOverrideFields &= ~RedirectProjectileAction.TrajectoryFields;
+                });
+                return;
+            }
+            if (!replace) return;
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                var edit = current.Copy();
+                EditorGUI.BeginChangeCheck();
+                DrawAimedTrajectoryType(edit);
+                DrawCurveFields(edit, edit, (_, draw) => draw(edit));
+                if (EditorGUI.EndChangeCheck()) Change(() => node.projectileOverrides = edit);
+                ProjectilePathPreview.Draw(edit);
+            }
+        }
+
         internal static void DrawProjectileSettings(SkillProjectile settings,
             System.Action<ProjectileField, System.Action<SkillProjectile>> drawField = null, SkillProjectile effective = null,
             GraphObject contextGraph = null)
@@ -634,10 +717,7 @@ namespace SoftKitty
                 }
                 if (!directional)
                 {
-                    Row(ProjectileField.Trajectory, shot => shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup(
-                        "位移轨迹", (int)shot.trajectory,
-                        new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" },
-                        "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。"));
+                    Row(ProjectileField.Trajectory, DrawAimedTrajectoryType);
                 }
                 else
                 {
@@ -669,31 +749,8 @@ namespace SoftKitty
                     DrawTrajectoryValue("瞄准方式", "持续瞄准目标", "此轨迹每帧使用目标挂点的当前位置。");
                 else
                     Row(ProjectileField.Path, shot => shot.path = (SkillProjectile.FlightPath)SkillFieldHelp.Popup("瞄准方式", (int)shot.path, new[] { "出手时锁点", "持续瞄准目标" }, "锁点会记录出手时的位置。持续瞄准会在飞行中读取目标挂点的位置，两种方式都能搭配任意轨迹。"));
-                if (settings.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine || active.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine)
+                if (DrawCurveFields(settings, active, Row))
                 {
-                    Row(ProjectileField.SineAmplitude, shot => shot.sineAmplitude = SkillFieldHelp.Vector3Field("公式振幅（米）", shot.sineAmplitude, "沿右、上、前三个方向偏移的最大幅度。只想向上拱起时填 (0, 1, 0)。"));
-                    Row(ProjectileField.SineHalfWaves, shot => shot.sineHalfWaves = Mathf.Clamp(SkillFieldHelp.DelayedIntField("半波数", shot.sineHalfWaves, "1 表示单侧拱起，2 表示先向一侧、再向另一侧。范围 1 至 16。"), 1, 16));
-                }
-                if (settings.EffectiveTrajectory == SkillProjectile.TrajectoryType.Waypoints || active.EffectiveTrajectory == SkillProjectile.TrajectoryType.Waypoints)
-                {
-                    using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-                    {
-                        using (new SkillFieldHelp.Row("路径点", "进度按全程百分比填写。偏移单位为米，沿起点看向瞄准点，X 向右、Y 向上、Z 向前。起点与终点的偏移为零。下图按当前生效的配置绘制飞行曲线。"))
-                            EditorGUILayout.LabelField("路径点", EditorStyles.boldLabel);
-                        Row(ProjectileField.PathPoints, DrawPathPoints);
-                    }
-                }
-                bool hasCurve = settings.EffectiveTrajectory is SkillProjectile.TrajectoryType.Sine or SkillProjectile.TrajectoryType.Waypoints ||
-                                active.EffectiveTrajectory is SkillProjectile.TrajectoryType.Sine or SkillProjectile.TrajectoryType.Waypoints;
-                if (hasCurve)
-                {
-                    Row(ProjectileField.TrajectoryRoll, shot => shot.trajectoryRoll = SkillFieldHelp.FloatField(
-                        "轨迹滚转角（度）", shot.trajectoryRoll,
-                        "从起点看向终点，顺时针绕飞行轴旋转整条曲线。例如基准为正上拱弧线时：0° 为上弧，+90° 为右弧，-90° 为左弧，+45° 为右上斜弧，180° 为下弧。"));
-                    Row(ProjectileField.PathFacing, shot => shot.pathFacing = (SkillProjectile.PathFacingMode)SkillFieldHelp.Popup(
-                        "曲线朝向", (int)shot.pathFacing,
-                        new[] { "始终指向终点（默认）", "沿曲线切线转向" },
-                        "指向终点保持弹头始终对着目标点；沿切线转向会让飞剑、爪影顺着弧线飞行方向自然拐弯。"));
                     if (!directional && (!string.IsNullOrWhiteSpace(active.launchBone) || !string.IsNullOrWhiteSpace(settings.launchBone) ||
                         settings.inheritSocketRoll || active.inheritSocketRoll))
                     {
@@ -1065,7 +1122,10 @@ namespace SoftKitty
             if (requirement != null) EditorGUILayout.HelpBox(requirement, MessageType.Info);
             if (projectile) EditorGUILayout.LabelField("每一发从第 1 次命中开始计数。每次命中的动作和指定次数的额外动作分别执行。", EditorStyles.wordWrappedMiniLabel);
             if (node.ClassName == "RedirectProjectile")
-                EditorGUILayout.LabelField("转向后再次命中时执行以下动作，传给动作的是刚被碰到的角色。", EditorStyles.wordWrappedMiniLabel);
+            {
+                using (new EditorGUI.DisabledScope(requirement != null)) DrawRedirectTrajectory(node);
+                EditorGUILayout.LabelField("转向后命中指定目标时，原投射物的命中动作仍会执行。下方只添加续飞额外触发的动作，避免重复扣血。", EditorStyles.wordWrappedMiniLabel);
+            }
             if (connected)
                 foreach (var link in node.outputPort[0].uid)
                 {
