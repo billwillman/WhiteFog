@@ -17,6 +17,7 @@ namespace SoftKitty
     {
         [InspectorName("同步加载（BaseResLoader 同步接口）")] Sync = 0,
         [InspectorName("异步加载（BaseResLoaderAsyncMono 异步接口）")] Async = 1,
+        [InspectorName("禁用表现（仅战斗逻辑）")] Disable = 2,
     }
 
     public enum SkillScheduleMode
@@ -35,7 +36,7 @@ namespace SoftKitty
         [InspectorName("技能冷却配置"), Tooltip("记录本游戏每招的基础冷却及事件筛选标签。施放入口和工作台 Preview 使用同一份配置。")] public SkillCooldownCatalog cooldownCatalog;
         [SerializeField, HideInInspector] private SkillCameraPriorityCatalog cameraPriorities;
         public SkillCameraPriorityCatalog CameraPriorities { get => cameraPriorities; internal set => cameraPriorities = value; }
-        [Header("资源加载"), InspectorName("表现资源加载模式"), Tooltip("选择技能表现资源（Prefab、AudioClip 与 AnimationClip）通过宿主 BaseResLoaderAsyncMono 调用同步接口还是异步接口。小游戏远程资源建议选择异步加载。")]
+        [Header("资源加载"), InspectorName("表现资源加载模式"), Tooltip("战斗开始前选择同步、异步或禁用表现。禁用时不加载技能表现资源，保留投射物、命中与结算。无模型时请保留受击体，提前烘焙依赖骨骼的判定。")]
         public SkillPresentationLoadMode presentationLoadMode = SkillPresentationLoadMode.Sync;
         [InspectorName("技能运行调度后端"), Tooltip("选择技能运行时延迟、重复执行、位移与投射物飞行由无协程集中调度器 SkillScheduler（基于 CombatClock）驱动，还是回退传统 Unity 协程驱动。过渡期两套后端同时参与编译，可一键切换或跑同种子 A/B 对拍测试。")]
         public SkillScheduleMode scheduleMode = SkillScheduleMode.CoroutineFreeScheduler;
@@ -127,8 +128,10 @@ namespace SoftKitty
 
         private static SkillPresentationLoadMode? overrideLoadMode;
         private static SkillScheduleMode? overrideScheduleMode;
-        public static bool UseAsyncPresentation =>
-            (overrideLoadMode ?? (Current ? Current.presentationLoadMode : SkillPresentationLoadMode.Sync)) == SkillPresentationLoadMode.Async;
+        public static SkillPresentationLoadMode PresentationLoadMode =>
+            overrideLoadMode ?? (Current ? Current.presentationLoadMode : SkillPresentationLoadMode.Sync);
+        public static bool UseAsyncPresentation => PresentationLoadMode == SkillPresentationLoadMode.Async;
+        public static bool PresentationDisabled => PresentationLoadMode == SkillPresentationLoadMode.Disable;
         public static bool UseCoroutineFreeScheduler =>
             (overrideScheduleMode ?? (Current ? Current.scheduleMode : SkillScheduleMode.CoroutineFreeScheduler)) == SkillScheduleMode.CoroutineFreeScheduler;
         public static bool PersistLogicLoaderAcrossScenes =>

@@ -85,6 +85,7 @@ namespace SoftKitty
 
         private void OnAttributeChange(string attribute, float delta, Entity dealer)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             if (attribute != "chp" || delta >= 0f || GameManager.GetEntityByRuntimeId(observedId) == null) return;
             if (!canvas)
             {

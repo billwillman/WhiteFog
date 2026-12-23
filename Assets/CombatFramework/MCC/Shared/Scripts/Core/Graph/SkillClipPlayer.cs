@@ -100,6 +100,7 @@ namespace SoftKitty
 
         public void Play(Animator animator, AnimationClip clip, GraphRuntimeState owner, double initialTime = 0d, SkillClipBlendSettings blend = default)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             CancelPendingLoad();
             if (!animator || !clip || owner.CastInterrupted)
             {
@@ -131,6 +132,7 @@ namespace SoftKitty
 
         public bool PlayAddress(Animator animator, BaseResLoaderAsyncMono loader, string address, GraphRuntimeState owner, double initialTime = 0d, SkillClipBlendSettings blend = default)
         {
+            if (GameSkillPaths.PresentationDisabled) return false;
             CancelPendingLoad();
             if (!animator || !loader || string.IsNullOrEmpty(address) || owner.CastInterrupted)
             {

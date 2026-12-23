@@ -11,6 +11,7 @@ namespace SoftKitty
 
         public override void Execute(GraphRuntimeState state)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             float seconds = FloatValues.Count > 0 ? FloatValues[0] : 0f;
             if (seconds < 0f) return;
             if (SkillPresentationTargets.UsesRule(this))

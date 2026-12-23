@@ -90,6 +90,7 @@ namespace SoftKitty
 
         public bool PlaySkillMotion(SkillMotion binding, GraphRuntimeState cast, out string error, string contextLabel = null)
         {
+            if (GameSkillPaths.PresentationDisabled) { error = null; return true; }
             if (binding == null)
             {
                 error = "未配置角色动作";

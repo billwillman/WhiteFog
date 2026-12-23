@@ -489,7 +489,7 @@ namespace SoftKitty
             Action<SkillOwnedPrefabSlot> beforeBegin = null,
             bool resetRootPose = false)
         {
-            if (!loader || string.IsNullOrEmpty(address)) return null;
+            if (GameSkillPaths.PresentationDisabled || !loader || string.IsNullOrEmpty(address)) return null;
             SkillPreviewResources.EnsureInitialized();
 
             var go = new GameObject(label);
@@ -519,7 +519,7 @@ namespace SoftKitty
             Vector3? scale = null,
             Func<bool> canSpawn = null)
         {
-            if (string.IsNullOrEmpty(address)) return null;
+            if (GameSkillPaths.PresentationDisabled || string.IsNullOrEmpty(address)) return null;
             SkillPreviewResources.EnsureInitialized();
             if (!scene.IsValid() || !scene.isLoaded) scene = SceneManager.GetActiveScene();
 
@@ -991,7 +991,7 @@ namespace SoftKitty
             float configuredDuration,
             double startedAt)
         {
-            if (string.IsNullOrEmpty(address)) return null;
+            if (GameSkillPaths.PresentationDisabled || string.IsNullOrEmpty(address)) return null;
             if (!scene.IsValid() || !scene.isLoaded) scene = SceneManager.GetActiveScene();
             var ownerPool = ScenePool.For(scene);
             if (!ownerPool) return null;

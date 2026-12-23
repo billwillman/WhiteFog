@@ -63,6 +63,7 @@ namespace SoftKitty
         {
             get
             {
+                if (Application.isPlaying && GameSkillPaths.PresentationDisabled) return null;
                 if (iconLoadMethod == LoadMethod.DirectReference) return directRefIcon;
                 if (Application.isPlaying && SGD_Settings.Instance && SGD_Settings.Instance.CustomLoader is NsLibSkillAssetLoader)
                 {

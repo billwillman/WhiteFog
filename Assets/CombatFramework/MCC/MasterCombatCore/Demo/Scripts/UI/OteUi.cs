@@ -45,7 +45,7 @@ namespace SoftKitty.MasterCombatCore.Demo
         public void BindIcon(OverTimeEffect _setting)
         {
             ReleaseIcon();
-            if (_setting == null || !icon) return;
+            if (GameSkillPaths.PresentationDisabled || _setting == null || !icon) return;
             if (_setting.iconLoadMethod == LoadMethod.DirectReference)
             {
                 icon.texture = _setting.directRefIcon;

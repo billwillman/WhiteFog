@@ -793,9 +793,9 @@ namespace SoftKitty
                     // The extracted bird faces local -Z. Keep the entity forward available for skill targeting.
                     var birdModel = string.IsNullOrEmpty(GameSkillPaths.Current?.enemyVisual) ? null : monster.transform.Find(GameSkillPaths.Current.enemyVisual);
                     if (birdModel && GameSkillPaths.Current.reverseEnemyVisual) birdModel.rotation = Quaternion.LookRotation(-monster.transform.forward, monster.transform.up);
-                    var enemyBinding = TrialEnemyModelBinding();
+                    var enemyBinding = GameSkillPaths.PresentationDisabled ? null : TrialEnemyModelBinding();
                     bool hasEnemyModel = enemyBinding != null && enemyBinding.HasValue;
-                    if (birdModel) birdModel.gameObject.SetActive(!hasEnemyModel);
+                    if (birdModel) birdModel.gameObject.SetActive(!hasEnemyModel && !GameSkillPaths.PresentationDisabled);
                     void FinishQuickPreview()
                     {
                         if (!hero || !monster || !Application.isPlaying) return;
@@ -884,8 +884,8 @@ namespace SoftKitty
                     var friendlyRole = TrialCharacter(false);
                     var friendlyBinding = friendlyRole ? friendlyRole.enemyPreviewModelBinding : null;
                     var stage = hero.GetComponent<SkillPreviewTrial>();
-                    bool hasFriendlyModel = friendlyBinding != null && friendlyBinding.HasValue;
-                    stage.ShowDefaultFriendlyModel(!hasFriendlyModel);
+                    bool hasFriendlyModel = !GameSkillPaths.PresentationDisabled && friendlyBinding != null && friendlyBinding.HasValue;
+                    stage.ShowDefaultFriendlyModel(!hasFriendlyModel && !GameSkillPaths.PresentationDisabled);
                     int pendingModels = 2;
                     PrepareModel(hero, hasFriendlyModel ? friendlyBinding : null, false);
                     PrepareModel(monster, hasEnemyModel ? enemyBinding : null, true);
@@ -1035,8 +1035,10 @@ namespace SoftKitty
             if (SkillPlayback.FindActor(caster.mData) != caster || (receiver && SkillPlayback.FindActor(receiver.mData) != receiver))
             { info = "场景中有多个角色共用同一份实体数据。请为所选角色使用独立实体或启用多实例。"; return false; }
             var original = skill as OriginalSkillGraph;
+            bool logicOnly = GameSkillPaths.PresentationDisabled;
             foreach (var node in skill.RootSet.Actions.Where(SkillMotion.UsesBinding))
             {
+                if (logicOnly) break;
                 // Conditional and dynamic branches validate when the action actually runs.
                 if (!skill.RootSet.outputPort[0].uid.Contains(node.Uid + "#0")) continue;
                 var entity = MotionEntity(skill, node);
@@ -1054,7 +1056,9 @@ namespace SoftKitty
             {
                 try
                 {
-                    if (node.socketBake.tracks.Length == 0 || node.socketBake.sourceHash != SocketStamp(skill, node))
+                    // In logic-only trials the saved samples are authoritative. Computing the stamp opens the source rig.
+                    if (node.socketBake.tracks == null || node.socketBake.tracks.Length == 0 ||
+                        (!logicOnly && node.socketBake.sourceHash != SocketStamp(skill, node)))
                     { info = node.Uid + " 需要重新烘焙挂点。"; return false; }
                 }
                 catch (InvalidOperationException e) { info = node.Uid + " · " + e.Message; return false; }

@@ -276,7 +276,7 @@ namespace SoftKitty
 
         public override void Execute(GraphRuntimeState runtime)
         {
-            if (runtime.CastInterrupted) return;
+            if (GameSkillPaths.PresentationDisabled || runtime.CastInterrupted) return;
 
             var binding = EffectiveBinding(this);
             string effectivePath = binding?.path ?? "";

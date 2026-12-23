@@ -150,6 +150,7 @@ namespace SoftKitty
         internal static void Play2D(Scene scene, string address, double startedAt, float duration, float volume,
             bool preferDirectPlayback)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             var ownerPool = ScenePool.For(scene);
             if (!ownerPool) return;
             ownerPool.Rent().Begin(ownerPool, address, startedAt, duration, false, default, Vector3.zero, volume, preferDirectPlayback);
@@ -158,6 +159,7 @@ namespace SoftKitty
         internal static void Play3D(Scene scene, string address, double startedAt, float duration,
             SkillEntityHandle target, Vector3 fallbackPosition, float volume)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             var ownerPool = ScenePool.For(scene);
             if (!ownerPool) return;
             ownerPool.Rent().Begin(ownerPool, address, startedAt, duration, true, target, fallbackPosition, volume);

@@ -1065,8 +1065,8 @@ namespace SoftKitty
             }
             Edit("开启时长（秒）", settings.seconds, x => settings.seconds = Mathf.Max(.001f, x), "从动作开始执行起，持续检查武器扫过的区域。施法被打断时立即关闭。");
             bool boxReady = (prefab && currentBox && !currentBox.enabled) || (!prefab && settings.hasBox);
-            if (GameSkillPaths.UseAsyncPresentation && (node.socketBake == null || !node.socketBake.enabled))
-                EditorGUILayout.HelpBox("当前总配置为「异步加载」模式：运行时不会为骨骼命中盒触发预制体加载，请勾选下方「烘焙命中盒轨迹」并完成烘焙。", MessageType.Warning);
+            if (GameSkillPaths.PresentationLoadMode != SkillPresentationLoadMode.Sync && node.socketBake?.enabled != true)
+                EditorGUILayout.HelpBox("异步加载或禁用表现时，模型可能不在场。请勾选下方「烘焙命中盒轨迹」并完成烘焙。", MessageType.Warning);
             DrawSocketBake(node, boxReady);
             int limit = Mathf.Max(0, SkillFieldHelp.DelayedIntField("最多命中几人（0 为不限）", settings.limit, "每次挥击单独计数。同一敌人有多个受击盒或一直与剑刃重叠，本次也只触发一次。"));
             if (limit != settings.limit) Change(() => settings.limit = limit);

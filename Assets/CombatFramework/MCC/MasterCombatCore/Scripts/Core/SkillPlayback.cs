@@ -314,6 +314,7 @@ namespace SoftKitty
 
         public void Signal(EntityComponent actor, Vector3 point, string label, float seconds, Color color)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             if (GameSkillPaths.UseCoroutineFreeScheduler)
             {
                 SkillScheduler.SchedulePulse(this, new SkillEntityHandle(actor), point, label, Mathf.Max(.05f, seconds), color);
@@ -369,19 +370,24 @@ namespace SoftKitty
                 Style.Projectile => Color.white,
                 _ => new Color(.55f,1,.25f)
             };
-            var line = Trace(style.ToString(), color, style == Style.Mist ? .17f : .09f, true);
-            var shape = style == Style.Sword
-                ? new[] { new Vector3(0,0,.75f), new Vector3(.12f,0,-.24f), new Vector3(.22f,0,-.31f), new Vector3(0,0,-.5f), new Vector3(-.22f,0,-.31f), new Vector3(-.12f,0,-.24f) }
-                : Ring(style == Style.Mist ? .36f : .25f, true);
-            line.positionCount = shape.Length;
-            line.SetPositions(shape);
+            if (target.Value == null) yield break;
+            LineRenderer line = null;
+            if (!GameSkillPaths.PresentationDisabled)
+            {
+                line = Trace(style.ToString(), color, style == Style.Mist ? .17f : .09f, true);
+                var shape = style == Style.Sword
+                    ? new[] { new Vector3(0,0,.75f), new Vector3(.12f,0,-.24f), new Vector3(.22f,0,-.31f), new Vector3(0,0,-.5f), new Vector3(-.22f,0,-.31f), new Vector3(-.12f,0,-.24f) }
+                    : Ring(style == Style.Mist ? .36f : .25f, true);
+                line.positionCount = shape.Length;
+                line.SetPositions(shape);
+                line.transform.position = start;
+            }
             Vector3 point = start;
-            line.transform.position = start;
+            Quaternion facing = transform.rotation;
             float time = 0;
             var physics = gameObject.scene.GetPhysicsScene();
             var query = new SkillProjectile.HitQuery(hitBox, source, aim, physics, null);
             SkillEntityHandle contact = default;
-            if (target.Value == null) { Destroy(line.gameObject); yield break; }
             Vector3 end = Position(target.Value, aim.Actor);
             try
             {
@@ -392,20 +398,23 @@ namespace SoftKitty
                     if (query.AimIsLive) end = Position(target.Value, aim.Actor);
                     var next = Vector3.Lerp(start, end, u) + Vector3.up * (4 * arc * u * (1 - u));
                     Vector3 direction = next - point;
-                    var facing = direction.sqrMagnitude > .000001f ? Quaternion.LookRotation(direction) : line.transform.rotation;
+                    if (direction.sqrMagnitude > .000001f) facing = Quaternion.LookRotation(direction);
                     contact = new SkillEntityHandle(hitBox.Contact(query, point, next, facing, time, nextTime, out var hitPoint));
                     point = contact.Id != 0 ? hitPoint : next;
-                    if (!line.enabled && line.sharedMaterial) line.enabled = true;
-                    line.transform.SetPositionAndRotation(point, facing);
                     if (style != Style.Sword && style != Style.Projectile)
-                        line.transform.Rotate(Vector3.up, nextTime * 260, Space.Self);
+                        facing *= Quaternion.AngleAxis(nextTime * 260, Vector3.up);
+                    if (line)
+                    {
+                        if (!line.enabled && line.sharedMaterial) line.enabled = true;
+                        line.transform.SetPositionAndRotation(point, facing);
+                    }
                     if (contact.Id != 0 || nextTime >= seconds) break;
                     time = nextTime;
                     yield return null;
                 }
                 onContact?.Invoke(contact.Actor);
             }
-            finally { Destroy(line.gameObject); }
+            finally { if (line) Destroy(line.gameObject); }
         }
     }
 }

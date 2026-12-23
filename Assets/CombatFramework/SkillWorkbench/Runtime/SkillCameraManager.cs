@@ -33,7 +33,7 @@ namespace SoftKitty
             if (previous != displayed) previous?.ReleaseView();
 
             // 取消未完成的加载也可能触发新请求。
-            if (CanShow(next)) next.LoadView(scene, prefab, now);
+            if (!GameSkillPaths.PresentationDisabled && CanShow(next)) next.LoadView(scene, prefab, now);
             return true;
         }
 

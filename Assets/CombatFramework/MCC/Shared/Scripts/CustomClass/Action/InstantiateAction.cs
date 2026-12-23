@@ -54,6 +54,7 @@ namespace SoftKitty
 
         public override void Execute(GraphRuntimeState _runtime)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             double startedAt = CombatClock.Now();
             float scaleMul = setScale ? scale_multiplier(_runtime) : 1f;
             string effectivePath = prefabBinding != null && !string.IsNullOrWhiteSpace(prefabBinding.path)

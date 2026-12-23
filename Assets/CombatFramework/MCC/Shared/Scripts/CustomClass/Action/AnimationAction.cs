@@ -46,6 +46,7 @@ namespace SoftKitty{
                 _runtime.RecordSocketMotion(actor.mData, Uid, virtualClock: true);
                 return;
             }
+            if (GameSkillPaths.PresentationDisabled && AnimType != AnimTypes.SkillMotionBinding) return;
             if (AnimType == AnimTypes.SkillMotionBinding)
             {
                 if (actor)

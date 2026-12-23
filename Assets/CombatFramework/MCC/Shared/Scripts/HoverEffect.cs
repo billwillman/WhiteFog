@@ -66,6 +66,7 @@ namespace SoftKitty
 
         private void PlayButtonSound(string address)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             if (string.IsNullOrWhiteSpace(address)) return;
             if (NsLibSkillAssetLoader.IsConfigured)
             {

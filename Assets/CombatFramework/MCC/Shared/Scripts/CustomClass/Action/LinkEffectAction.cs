@@ -87,6 +87,7 @@ namespace SoftKitty
 
         public override void Execute(GraphRuntimeState state)
         {
+            if (GameSkillPaths.PresentationDisabled) return;
             if (linkEffect == null || !(linkEffect.seconds > 0f) || float.IsInfinity(linkEffect.seconds) ||
                 prefabBinding == null || !prefabBinding.TryGetAddress(out var address)) return;
             var starts = new Targets(this, 1, state);

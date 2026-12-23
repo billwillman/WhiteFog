@@ -26,6 +26,7 @@ namespace SoftKitty
 
         private static SoundManager GetOrCreate()
         {
+            if (GameSkillPaths.PresentationDisabled) return null;
             if (instance) return instance;
             GameObject newObj;
             if (NsLibSkillAssetLoader.GetOrCreateInstance() is NsLibSkillAssetLoader nsLoader)

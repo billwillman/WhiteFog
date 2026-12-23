@@ -155,7 +155,8 @@ namespace SoftKitty
         {
             if (actor != null && socketMotions != null)
                 socketMotions[actor.RuntimeId] = new SkillSocketBake.Playback(
-                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId, virtualClock);
+                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId,
+                    virtualClock || GameSkillPaths.PresentationDisabled);
         }
         internal ProjectileContact projectileHit;
         internal ulong selectedTargetId;

@@ -58,6 +58,7 @@ namespace SoftKitty
 
         public bool Play(ulong actorRuntimeId, ulong victimRuntimeId, ulong reactionRunId, SkillMotion binding, bool countDuration = true)
         {
+            if (GameSkillPaths.PresentationDisabled) return false;
             StopClip();
             var actor = GameManager.FindEntityInstance(actorRuntimeId);
             if (!actor || actor.gameObject != gameObject || binding == null || binding.CheckConfigOnly() != null ||

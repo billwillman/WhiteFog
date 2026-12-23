@@ -197,6 +197,7 @@ namespace SoftKitty
 
         public bool PlayAtTime(Animator animator, GraphRuntimeState cast, double initialTime, out string error)
         {
+            if (GameSkillPaths.PresentationDisabled) { error = null; return true; }
             error = Check(animator);
             if (error != null || cast.CastInterrupted) return false;
             var player = animator.GetComponent<SkillClipPlayer>();

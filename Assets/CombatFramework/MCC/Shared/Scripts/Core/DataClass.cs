@@ -91,6 +91,7 @@ namespace SoftKitty
 
         public T GetObject<T>() where T : UnityEngine.Object
         {
+            if (Application.isPlaying && IsPresentationType(typeof(T)) && GameSkillPaths.PresentationDisabled) return null;
             if (loadMethod == LoadMethod.DirectReference)
             {
                 return (T)value;
