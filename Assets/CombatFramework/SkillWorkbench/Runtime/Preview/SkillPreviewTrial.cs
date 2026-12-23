@@ -19,6 +19,28 @@ public sealed class SkillPreviewTrial : MonoBehaviour
 #if UNITY_EDITOR
     public EntityComponent OpponentSlot { get; private set; }
 
+    // 只记录试放场景原有且启用的美术子树，保留角色本体、碰撞体和原本隐藏的子物体。
+    private readonly List<int> hiddenVisuals = new List<int>();
+
+    public void ShowDefaultFriendlyModel(bool visible)
+    {
+        if (visible)
+        {
+            foreach (Transform child in transform)
+                if (hiddenVisuals.Contains(child.GetInstanceID())) child.gameObject.SetActive(true);
+            hiddenVisuals.Clear();
+            return;
+        }
+        if (hiddenVisuals.Count != 0) return;
+        foreach (Transform child in transform)
+        {
+            if (!child.gameObject.activeSelf || child.GetComponent<SkillOwnedPrefabSlot>() ||
+                !child.GetComponentInChildren<Renderer>(true)) continue;
+            hiddenVisuals.Add(child.GetInstanceID());
+            child.gameObject.SetActive(false);
+        }
+    }
+
     private readonly HashSet<GameObject> spawned = new HashSet<GameObject>();
 
     public static void BeginQuickPreview(EntityComponent hero, EntityComponent opponent)

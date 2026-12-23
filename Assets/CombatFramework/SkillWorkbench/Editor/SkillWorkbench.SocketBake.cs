@@ -28,10 +28,14 @@ namespace SoftKitty
             if (customRig) return customRig;
             bool enemy = skill.previewAsOpponent;
             if (MotionEntity(skill, node) == EntityType.Target) enemy = !enemy;
-            if (!enemy) return GameSkillPaths.Current?.previewHero;
             var role = skill.libraryCharacter;
-            var roleModel = role ? SkillPrefabField.Resolve(role.enemyPreviewModelBinding) : null;
-            return roleModel ? roleModel : SkillPrefabField.Resolve((skill as OriginalSkillGraph)?.previewEnemyBinding);
+            if (role && (role.camp == SkillLibraryCharacter.Camp.Enemy) == enemy)
+            {
+                var roleModel = SkillPrefabField.Resolve(role.enemyPreviewModelBinding);
+                if (roleModel) return roleModel;
+            }
+            return enemy ? SkillPrefabField.Resolve((skill as OriginalSkillGraph)?.previewEnemyBinding)
+                : GameSkillPaths.Current?.previewHero;
         }
 
         private static bool IsBox(Action n) => n.ClassName == "BoneHitbox";

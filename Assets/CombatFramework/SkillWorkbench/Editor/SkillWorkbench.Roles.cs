@@ -145,7 +145,7 @@ namespace SoftKitty
             {
                 EditorGUILayout.LabelField("角色实体 UID", string.IsNullOrEmpty(role.entityUid) ? "未绑定" : role.entityUid);
                 string savedModel = SkillPrefabField.NameOf(role.enemyPreviewModelBinding);
-                if (!string.IsNullOrEmpty(savedModel)) EditorGUILayout.LabelField("已存敌位模型", savedModel);
+                if (!string.IsNullOrEmpty(savedModel)) EditorGUILayout.LabelField("已存预览模型", savedModel);
                 EditorGUILayout.HelpBox("请在 MCC 数据设置中绑定实体库后查看角色的初始属性。", MessageType.Warning);
                 if (GUILayout.Button("打开数据设置")) SettingsService.OpenProjectSettings("Project/SoftKitty/Data Settings");
                 return;
@@ -164,18 +164,11 @@ namespace SoftKitty
                 if (next != index)
                     EditRoleData(role, "绑定角色实体", () => role.entityUid = next == 0 ? "" : uids[next]);
 
-                if (role.camp == SkillLibraryCharacter.Camp.Enemy)
-                {
-                    var nextModel = SkillPrefabField.Draw("敌位预览模型", role.enemyPreviewModelBinding,
-                        "敌方角色在快速试放与网页预览中使用的模型预制体。", out bool modelChanged, out _);
-                    if (modelChanged) EditRoleData(role, "修改试放模型", () => role.enemyPreviewModelBinding = nextModel);
-                }
-                else
-                {
-                    string savedModel = SkillPrefabField.NameOf(role.enemyPreviewModelBinding);
-                    if (!string.IsNullOrEmpty(savedModel))
-                        EditorGUILayout.LabelField("已存敌位模型", savedModel + "（角色位于敌方时使用）");
-                }
+                bool enemy = role.camp == SkillLibraryCharacter.Camp.Enemy;
+                var nextModel = SkillPrefabField.Draw(enemy ? "敌位预览模型" : "友位预览模型", role.enemyPreviewModelBinding,
+                    enemy ? "敌方角色在快速试放与网页预览中使用的模型预制体。" : "快速试放时替换友方场景模型。留空使用场景默认角色。",
+                    out bool modelChanged, out _);
+                if (modelChanged) EditRoleData(role, "修改试放模型", () => role.enemyPreviewModelBinding = nextModel);
                 var entity = Template(role.entityUid);
                 if (!defs)
                 {

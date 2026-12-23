@@ -345,6 +345,7 @@ namespace SoftKitty
         private Vector2 previewScroll;
         private static readonly string[] PreviewModes = { "快速试放", "当前场景试放" };
         private float healthBefore;
+        private string activeFriendlyModelPath;
         private const string EnemyModelSlot = "原作怪物模型";
 
         private static string PreviewActorName(EntityComponent actor)
@@ -880,40 +881,47 @@ namespace SoftKitty
                         Repaint();
                     }
                     int loadToken = ++quickPreviewLoadToken;
-                    bool previewCompleted = false;
-                    void CompleteQuickPreviewOnce()
+                    var friendlyRole = TrialCharacter(false);
+                    var friendlyBinding = friendlyRole ? friendlyRole.enemyPreviewModelBinding : null;
+                    var stage = hero.GetComponent<SkillPreviewTrial>();
+                    bool hasFriendlyModel = friendlyBinding != null && friendlyBinding.HasValue;
+                    stage.ShowDefaultFriendlyModel(!hasFriendlyModel);
+                    int pendingModels = 2;
+                    PrepareModel(hero, hasFriendlyModel ? friendlyBinding : null, false);
+                    PrepareModel(monster, hasEnemyModel ? enemyBinding : null, true);
+
+                    void PrepareModel(EntityComponent actor, SkillPrefabBinding binding, bool enemy)
                     {
-                        if (previewCompleted || loadToken != quickPreviewLoadToken) return;
-                        previewCompleted = true;
-                        FinishQuickPreview();
-                    }
-                    if (hasEnemyModel)
-                    {
-                        if (activeTrialModelPath != enemyBinding.path ||
-                            !monster.ActiveModelInstance ||
-                            !monster.ActiveModelInstance.activeInHierarchy)
+                        bool completed = false;
+                        void Ready(bool ok)
                         {
-                            activeTrialModelPath = enemyBinding.path;
-                            var slot = monster.LoadModelPrefab(
-                                enemyBinding,
-                                EnemyModelSlot,
-                                onLoaded: _ => CompleteQuickPreviewOnce(),
-                                onFailed: () =>
-                                {
-                                    if (loadToken != quickPreviewLoadToken) return;
-                                    activeTrialModelPath = "";
-                                    if (birdModel) birdModel.gameObject.SetActive(true);
-                                    CompleteQuickPreviewOnce();
-                                });
-                            if (!slot) CompleteQuickPreviewOnce();
+                            if (completed || loadToken != quickPreviewLoadToken || !actor) return;
+                            completed = true;
+                            if (!ok)
+                            {
+                                if (enemy && birdModel) birdModel.gameObject.SetActive(true);
+                                if (!enemy && stage) stage.ShowDefaultFriendlyModel(true);
+                            }
+                            string path = ok ? binding?.path : null;
+                            if (enemy) activeTrialModelPath = path;
+                            else activeFriendlyModelPath = path;
+                            if (--pendingModels == 0) FinishQuickPreview();
                         }
-                        else CompleteQuickPreviewOnce();
-                    }
-                    else
-                    {
-                        activeTrialModelPath = "";
-                        monster.ClearModelPrefab();
-                        CompleteQuickPreviewOnce();
+
+                        if (binding == null)
+                        {
+                            actor.ClearModelPrefab();
+                            Ready(true);
+                            return;
+                        }
+                        if ((enemy ? activeTrialModelPath : activeFriendlyModelPath) == binding.path &&
+                            actor.ActiveModelInstance && actor.ActiveModelInstance.activeInHierarchy)
+                        {
+                            Ready(true);
+                            return;
+                        }
+                        if (!actor.LoadModelPrefab(binding, enemy ? EnemyModelSlot : "友方预览模型",
+                                onLoaded: _ => Ready(true), onFailed: () => Ready(false))) Ready(false);
                     }
                 }
                 Repaint();

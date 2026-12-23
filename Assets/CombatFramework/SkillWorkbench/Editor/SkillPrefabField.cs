@@ -697,7 +697,7 @@ namespace SoftKitty
             {
                 string rolePath = AssetDatabase.GUIDToAssetPath(guid);
                 var role = AssetDatabase.LoadAssetAtPath<SkillLibraryCharacter>(rolePath);
-                if (role) ValidateRuntimeBinding(rolePath + " · 敌位预览模型", role.enemyPreviewModelBinding);
+                if (role) ValidateRuntimeBinding(rolePath + " · 角色预览模型", role.enemyPreviewModelBinding);
             }
 
             foreach (var guid in AssetDatabase.FindAssets("t:OverTimeEffectObject", new[] { "Assets/Resources" }))

@@ -281,6 +281,10 @@ namespace SoftKitty
             root.Actions.Remove(selector);
         }
 
+        private static bool UsesLinkChain(Action action, int port) =>
+            port == 2 && action?.ClassName == "LinkEffect" &&
+            action.linkEffect?.mode == SkillLinkEffectSettings.LinkMode.Chain;
+
         private static bool RequiresSceneActor(Action node) => node?.ClassName is "Animation" or "Instantiate" or "Flash" or "AreaWarning" or "LinkEffect";
 
         private string EntityRoleSource(EntityType role, NodeBase owner, ILookup<string, NodeBase> sources,
@@ -318,6 +322,7 @@ namespace SoftKitty
             int selectedLimit = UpstreamSelectedTargetLimit(graph, selectorOwner(owner, recipient, port), sources);
             int roleIndex = Array.IndexOf(EntityRoleValues, (int)role);
             string savedRole = selectedOrdinal > 0 ? SelectedSlotLabel(selectedOrdinal) :
+                role == EntityType.SelectedTarget && UsesLinkChain(presentation, port) ? "上游选出的目标（按名单串联）" :
                 (roleIndex >= 0 ? EntityRoleLabels[roleIndex] : role.ToString());
             var selector = RecipientSelector(graph.RootSet, recipient, port);
             string binding = node.inputPort[port].uid.FirstOrDefault();
@@ -425,7 +430,11 @@ namespace SoftKitty
                 var text = EntityRoleLabels[i];
                 var description = EntityRoleSource(choice, selector ?? owner, sources, RequiresSceneActor(presentation), out bool valid);
                 if (!valid) continue;
-                if (choice == EntityType.SelectedTarget) selectedRoleValid = true;
+                if (choice == EntityType.SelectedTarget)
+                {
+                    selectedRoleValid = true;
+                    if (UsesLinkChain(presentation, port)) text = "上游选出的目标（按名单串联）";
+                }
                 if ((graph is HitReactionGraph or PassiveSkillGraph) && (choice == EntityType.Target || choice == EntityType.Dealer)) text = description;
                 else if (choice == EntityType.Target) text = description.Contains(" / ") ? "由本次触发的分支决定" : description;
                 menu.AddItem(new GUIContent(text.Replace(" / ", "、")), !usesRoster && !visualRule && selector == null && entity?.Type == choice && (choice != EntityType.SelectedTarget || currentSelectedOrdinal == 0), () => Change(() =>

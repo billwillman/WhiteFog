@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: "\u4E5D\u8272\u6D41\u514990620_\u539F\u8868\u7B49\u7EA7"
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: source.skillId
+      value: 90620
+    - key: source.level
+      value: 1
+    - key: ratio
+      value: 48
+    - key: flat
+      value: 0
+    - key: accuracy
+      value: 1
+    - key: agiFactor
+      value: 0
+  - level: 2
+    fields:
+    - key: source.skillId
+      value: 90621
+    - key: source.level
+      value: 2
+    - key: ratio
+      value: 72
+    - key: flat
+      value: 0
+    - key: accuracy
+      value: 1
+    - key: agiFactor
+      value: 0
+  - level: 3
+    fields:
+    - key: source.skillId
+      value: 90622
+    - key: source.level
+      value: 3
+    - key: ratio
+      value: 96
+    - key: flat
+      value: 0
+    - key: accuracy
+      value: 1
+    - key: agiFactor
+      value: 0
