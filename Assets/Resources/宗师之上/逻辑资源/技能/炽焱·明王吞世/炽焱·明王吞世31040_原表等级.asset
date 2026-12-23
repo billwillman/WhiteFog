@@ -1,0 +1,1203 @@
+%YAML 1.1
+%TAG !u! tag:yousandi.cn,2023:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6dcd15255374263b02050666b318663, type: 3}
+  m_Name: "\u70BD\u7131\xB7\u660E\u738B\u541E\u4E1631040_\u539F\u8868\u7B49\u7EA7"
+  m_EditorClassIdentifier: 
+  rows:
+  - level: 1
+    fields:
+    - key: ratio
+      value: 68
+    - key: flat
+      value: 0
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 2
+    fields:
+    - key: ratio
+      value: 68
+    - key: flat
+      value: 3133440
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 3
+    fields:
+    - key: ratio
+      value: 68
+    - key: flat
+      value: 6266880
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 4
+    fields:
+    - key: ratio
+      value: 68
+    - key: flat
+      value: 9400320
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 5
+    fields:
+    - key: ratio
+      value: 68
+    - key: flat
+      value: 12533760
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 6
+    fields:
+    - key: ratio
+      value: 70.72
+    - key: flat
+      value: 15667200
+    - key: source.advance
+      value: 1
+    - key: source.level
+      value: 5
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 7
+    fields:
+    - key: ratio
+      value: 70.72
+    - key: flat
+      value: 18800640
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 8
+    fields:
+    - key: ratio
+      value: 70.72
+    - key: flat
+      value: 21934080
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 9
+    fields:
+    - key: ratio
+      value: 70.72
+    - key: flat
+      value: 25067520
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 10
+    fields:
+    - key: ratio
+      value: 70.72
+    - key: flat
+      value: 28200960
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 11
+    fields:
+    - key: ratio
+      value: 73.44
+    - key: flat
+      value: 31334400
+    - key: source.advance
+      value: 2
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 12
+    fields:
+    - key: ratio
+      value: 73.44
+    - key: flat
+      value: 34467840
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 13
+    fields:
+    - key: ratio
+      value: 73.44
+    - key: flat
+      value: 37601280
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 14
+    fields:
+    - key: ratio
+      value: 73.44
+    - key: flat
+      value: 40734720
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 15
+    fields:
+    - key: ratio
+      value: 73.44
+    - key: flat
+      value: 43868160
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31040
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 16
+    fields:
+    - key: ratio
+      value: 76.16
+    - key: flat
+      value: 47001600
+    - key: source.advance
+      value: 3
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 17
+    fields:
+    - key: ratio
+      value: 76.16
+    - key: flat
+      value: 50135040
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 18
+    fields:
+    - key: ratio
+      value: 76.16
+    - key: flat
+      value: 53268480
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 19
+    fields:
+    - key: ratio
+      value: 76.16
+    - key: flat
+      value: 56401920
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 20
+    fields:
+    - key: ratio
+      value: 76.16
+    - key: flat
+      value: 59535360
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 21
+    fields:
+    - key: ratio
+      value: 78.88
+    - key: flat
+      value: 62668800
+    - key: source.advance
+      value: 4
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 22
+    fields:
+    - key: ratio
+      value: 78.88
+    - key: flat
+      value: 65802240
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 23
+    fields:
+    - key: ratio
+      value: 78.88
+    - key: flat
+      value: 68935680
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 24
+    fields:
+    - key: ratio
+      value: 78.88
+    - key: flat
+      value: 72069120
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 25
+    fields:
+    - key: ratio
+      value: 78.88
+    - key: flat
+      value: 75202560
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 26
+    fields:
+    - key: ratio
+      value: 81.6
+    - key: flat
+      value: 78336000
+    - key: source.advance
+      value: 5
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 27
+    fields:
+    - key: ratio
+      value: 81.6
+    - key: flat
+      value: 81469440
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 28
+    fields:
+    - key: ratio
+      value: 81.6
+    - key: flat
+      value: 84602880
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 29
+    fields:
+    - key: ratio
+      value: 81.6
+    - key: flat
+      value: 87736320
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 30
+    fields:
+    - key: ratio
+      value: 81.6
+    - key: flat
+      value: 90869760
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31041
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 31
+    fields:
+    - key: ratio
+      value: 84.32
+    - key: flat
+      value: 94003200
+    - key: source.advance
+      value: 6
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 32
+    fields:
+    - key: ratio
+      value: 84.32
+    - key: flat
+      value: 97136640
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 33
+    fields:
+    - key: ratio
+      value: 84.32
+    - key: flat
+      value: 100270080
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 34
+    fields:
+    - key: ratio
+      value: 84.32
+    - key: flat
+      value: 103403520
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 35
+    fields:
+    - key: ratio
+      value: 84.32
+    - key: flat
+      value: 106536960
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 36
+    fields:
+    - key: ratio
+      value: 87.04
+    - key: flat
+      value: 109670400
+    - key: source.advance
+      value: 7
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 37
+    fields:
+    - key: ratio
+      value: 87.04
+    - key: flat
+      value: 112803840
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 38
+    fields:
+    - key: ratio
+      value: 87.04
+    - key: flat
+      value: 115937280
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 39
+    fields:
+    - key: ratio
+      value: 87.04
+    - key: flat
+      value: 119070720
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 40
+    fields:
+    - key: ratio
+      value: 87.04
+    - key: flat
+      value: 122204160
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 41
+    fields:
+    - key: ratio
+      value: 89.76
+    - key: flat
+      value: 125337600
+    - key: source.advance
+      value: 8
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 42
+    fields:
+    - key: ratio
+      value: 89.76
+    - key: flat
+      value: 128471040
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 43
+    fields:
+    - key: ratio
+      value: 89.76
+    - key: flat
+      value: 131604480
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 44
+    fields:
+    - key: ratio
+      value: 89.76
+    - key: flat
+      value: 134737920
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 45
+    fields:
+    - key: ratio
+      value: 89.76
+    - key: flat
+      value: 137871360
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31042
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 46
+    fields:
+    - key: ratio
+      value: 92.48
+    - key: flat
+      value: 141004800
+    - key: source.advance
+      value: 9
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 47
+    fields:
+    - key: ratio
+      value: 92.48
+    - key: flat
+      value: 144138240
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 48
+    fields:
+    - key: ratio
+      value: 92.48
+    - key: flat
+      value: 147271680
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 49
+    fields:
+    - key: ratio
+      value: 92.48
+    - key: flat
+      value: 150405120
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 50
+    fields:
+    - key: ratio
+      value: 92.48
+    - key: flat
+      value: 153538560
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 51
+    fields:
+    - key: ratio
+      value: 95.2
+    - key: flat
+      value: 156672000
+    - key: source.advance
+      value: 10
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 52
+    fields:
+    - key: ratio
+      value: 95.2
+    - key: flat
+      value: 159805440
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 53
+    fields:
+    - key: ratio
+      value: 95.2
+    - key: flat
+      value: 162938880
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 54
+    fields:
+    - key: ratio
+      value: 95.2
+    - key: flat
+      value: 166072320
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 55
+    fields:
+    - key: ratio
+      value: 95.2
+    - key: flat
+      value: 169205760
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31043
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 56
+    fields:
+    - key: ratio
+      value: 97.92
+    - key: flat
+      value: 172339200
+    - key: source.advance
+      value: 11
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 57
+    fields:
+    - key: ratio
+      value: 97.92
+    - key: flat
+      value: 175472640
+    - key: source.advance
+      value: 12
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 58
+    fields:
+    - key: ratio
+      value: 97.92
+    - key: flat
+      value: 178606080
+    - key: source.advance
+      value: 12
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 59
+    fields:
+    - key: ratio
+      value: 97.92
+    - key: flat
+      value: 181739520
+    - key: source.advance
+      value: 12
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 60
+    fields:
+    - key: ratio
+      value: 97.92
+    - key: flat
+      value: 184872960
+    - key: source.advance
+      value: 12
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 61
+    fields:
+    - key: ratio
+      value: 100.64
+    - key: flat
+      value: 188006400
+    - key: source.advance
+      value: 12
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 62
+    fields:
+    - key: ratio
+      value: 100.64
+    - key: flat
+      value: 191139840
+    - key: source.advance
+      value: 13
+    - key: source.level
+      value: 0
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 63
+    fields:
+    - key: ratio
+      value: 100.64
+    - key: flat
+      value: 194273280
+    - key: source.advance
+      value: 13
+    - key: source.level
+      value: 1
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 64
+    fields:
+    - key: ratio
+      value: 100.64
+    - key: flat
+      value: 197406720
+    - key: source.advance
+      value: 13
+    - key: source.level
+      value: 2
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 65
+    fields:
+    - key: ratio
+      value: 100.64
+    - key: flat
+      value: 200540160
+    - key: source.advance
+      value: 13
+    - key: source.level
+      value: 3
+    - key: source.skillId
+      value: 31044
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005
+  - level: 66
+    fields:
+    - key: ratio
+      value: 103.36
+    - key: flat
+      value: 203673600
+    - key: source.advance
+      value: 13
+    - key: source.level
+      value: 4
+    - key: source.skillId
+      value: 31045
+    - key: burnDmgBonus
+      value: 0
+    - key: accuracy
+      value: 0.95
+    - key: agiFactor
+      value: 0.005

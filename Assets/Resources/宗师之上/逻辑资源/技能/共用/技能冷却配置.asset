@@ -746,6 +746,31 @@ MonoBehaviour:
     baseSeconds: 12
     tags:
     - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 29030
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 29050
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 29080
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 30190
+    baseSeconds: 12
+    tags:
+    - kungfu.active
+  - graph: {fileID: 0}
+    sourceId: 31040
+    baseSeconds: 12
+    tags:
+    - kungfu.active
   eventRules:
   - emitterGraph: {fileID: 0}
     emitterSourceId: 24120

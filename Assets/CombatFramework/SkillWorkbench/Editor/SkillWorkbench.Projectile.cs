@@ -560,7 +560,7 @@ namespace SoftKitty
             shot.trajectory = (SkillProjectile.TrajectoryType)SkillFieldHelp.Popup(
                 "位移轨迹", (int)shot.trajectory,
                 new[] { "直线", "公式曲线（正弦）", "路径点", "从发射点向目标取点" },
-                "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。飞行位移等于（初速度 + 加速度 × 已飞秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。");
+                "直线、正弦曲线和路径点可分别配置瞄准方式和进度。从发射点向目标取点会固定本段的起点，每帧读取目标挂点。位移等于（初速度 + 加速度 × 已加速秒数）× 已飞秒数。转向下一目标时，从接触点重新起算。");
         }
 
         private static bool DrawCurveFields(SkillProjectile settings, SkillProjectile active,
@@ -734,7 +734,7 @@ namespace SoftKitty
                     if (active.trajectory == SkillProjectile.TrajectoryType.FromLaunchToTarget)
                         EditorGUILayout.HelpBox("原轨迹「从发射点向目标取点」需要瞄准角色，当前定向模式下自动按「直线」执行；切回瞄准角色后恢复原轨迹。", MessageType.Info);
                 }
-                bool launchToTarget = !directional && active.UsesLaunchDisplacement;
+                bool launchToTarget = active.EffectiveTrajectory == SkillProjectile.TrajectoryType.FromLaunchToTarget;
                 if (linearDirectional)
                 {
                     string routeLabel = active.EffectiveTrajectory switch
@@ -770,15 +770,33 @@ namespace SoftKitty
                     "按比例整体缩放飞行弹体（普通粒子、粒子 Mesh、普通 Mesh）、拖尾宽度以及碰撞命中盒尺寸。默认 1.0 为原尺寸，填 2.0 整体放大两倍；各节点可点「复写」单独调整。")));
                 ProjectilePathPreview.Draw(active);
                 if (launchToTarget)
-                    DrawTrajectoryValue("飞行进度", "从发射点按位移取点", "位移 = (初速度 + 加速度 × 已飞秒数) × 已飞秒数，沿当前起点到目标的方向取点。");
+                    DrawTrajectoryValue("飞行进度", "从发射点按位移取点", "位移 = (初速度 + 加速度 × 已加速秒数) × 已飞秒数，沿当前起点到目标的方向取点。");
                 else
-                    Row(ProjectileField.ProgressMode, shot => shot.progressMode = (SkillProjectile.ProgressMode)SkillFieldHelp.Popup("飞行进度", (int)shot.progressMode, new[] { "按初速度和加速度", "指定飞行时长" }, "直线追踪按速度从当前位置继续飞。曲线按出手时起终点的直线距离换算进度。指定飞行时长会在设定的秒数内走完全程。"));
+                {
+                    Row(ProjectileField.ProgressMode, shot =>
+                    {
+                        bool curve = !active.IsStraight;
+                        var options = curve
+                            ? new[] { "按初速度和加速度", "指定飞行时长", "从发射点按位移取点" }
+                            : new[] { "按初速度和加速度", "指定飞行时长" };
+                        int current = !curve && shot.progressMode == SkillProjectile.ProgressMode.FromLaunch ? 0 : (int)shot.progressMode;
+                        int picked = SkillFieldHelp.Popup("飞行进度", current, options, curve
+                            ? "按速度推进时，按发射时的距离换算进度。指定时长时，按经过时间换算进度。从发射点取点时，用（初速度 + 加速度 × 已加速秒数）× 已飞秒数除以到瞄准点的直线距离，再按此进度取曲线上的位置。"
+                            : "按速度从当前位置继续飞，或在指定秒数内走完全程。");
+                        if (picked != current) shot.progressMode = (SkillProjectile.ProgressMode)picked;
+                    });
+                    if (active.IsStraight && active.progressMode == SkillProjectile.ProgressMode.FromLaunch)
+                        EditorGUILayout.HelpBox("已保留曲线取点进度。当前直线按初速度和加速度推进，切回曲线后恢复取点。", MessageType.Info);
+                }
                 if (!launchToTarget && (settings.progressMode == SkillProjectile.ProgressMode.Duration || effective?.progressMode == SkillProjectile.ProgressMode.Duration))
                     Row(ProjectileField.FlightSeconds, shot => shot.flightSeconds = Mathf.Max(.001f, SkillFieldHelp.FloatField("飞行时长（秒）", shot.flightSeconds, "从这一发出手开始计时，每发独立。路径点进度 50% 对应固定时长的一半。")));
                 if (launchToTarget || settings.progressMode != SkillProjectile.ProgressMode.Duration || (effective != null && effective.progressMode != SkillProjectile.ProgressMode.Duration))
                 {
                     Row(ProjectileField.Speed, shot => shot.speed = Mathf.Max(.01f, SkillFieldHelp.FloatField("初速度（米/秒）", shot.speed, "设置投射物刚发射时每秒飞行的距离。例如填 10，且加速度为 0 时，每秒飞行 10 米。")));
-                    Row(ProjectileField.Acceleration, shot => shot.acceleration = SkillFieldHelp.FloatField("加速度（米/秒²）", shot.acceleration, "逐步推进时，每秒按此值改变速度。从发射点按位移取点时，此值是位移公式中时间平方项的系数。填 0 时匀速飞行。"));
+                    Row(ProjectileField.Acceleration, shot => shot.acceleration = SkillFieldHelp.FloatField("加速度（米/秒²）", shot.acceleration, "逐步推进时，每秒按此值改变速度。从发射点按位移取点时，用初速度加上此值乘已加速秒数，再乘已飞秒数。填 0 时匀速飞行。"));
+                    if (active.acceleration != 0f && (launchToTarget || active.progressMode != SkillProjectile.ProgressMode.Duration))
+                        Row(ProjectileField.AccelerationDelay, shot => shot.accelerationDelay = Mathf.Max(0f, SkillFieldHelp.FloatField(
+                            "加速延迟（秒）", shot.accelerationDelay, "先按初速度飞行，经过指定秒数后才开始加速或减速。填 0 时立即生效。转向新目标时从本段起点重新计时。")));
                 }
                 if (!directional) Row(ProjectileField.TrackingTimeout, shot => shot.trackingTimeout = Mathf.Max(.01f, SkillFieldHelp.FloatField("最长追踪（秒）", shot.trackingTimeout, "追踪移动目标时最多飞行多久。超过这段时间便结束追踪。")));
             }

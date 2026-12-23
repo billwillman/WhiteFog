@@ -68,7 +68,7 @@ namespace SoftKitty
         public bool IsDirectional => launchDirection != LaunchDirection.AimAtActor;
         public enum FlightPath { LaunchPositionToTargetPosition, FollowTarget }
         public enum TrajectoryType { Straight = 0, Sine = 1, Waypoints = 2, FromLaunchToTarget = 3 }
-        public enum ProgressMode { Speed, Duration }
+        public enum ProgressMode { Speed, Duration, FromLaunch }
         public TrajectoryType trajectory;
         public ProgressMode progressMode;
         public float flightSeconds = .5f;
@@ -78,9 +78,10 @@ namespace SoftKitty
         public TrajectoryType EffectiveTrajectory => IsOrbit
             ? TrajectoryType.Straight
             : (IsDirectional && trajectory == TrajectoryType.FromLaunchToTarget ? TrajectoryType.Straight : trajectory);
-        public bool UsesLaunchDisplacement => !IsDirectional && trajectory == TrajectoryType.FromLaunchToTarget;
-        public FlightPath EffectiveAim => UsesLaunchDisplacement ? FlightPath.FollowTarget : path;
-        internal bool IsStraight => EffectiveTrajectory == TrajectoryType.Straight || UsesLaunchDisplacement;
+        internal bool IsStraight => EffectiveTrajectory == TrajectoryType.Straight || EffectiveTrajectory == TrajectoryType.FromLaunchToTarget;
+        public bool UsesLaunchDisplacement => EffectiveTrajectory == TrajectoryType.FromLaunchToTarget ||
+            (!IsStraight && progressMode == ProgressMode.FromLaunch);
+        public FlightPath EffectiveAim => EffectiveTrajectory == TrajectoryType.FromLaunchToTarget ? FlightPath.FollowTarget : path;
         public Vector3 EffectiveLocalLaunchOffset => launchOffsetRotation == Vector3.zero
             ? launchOffset
             : launchOffsetPivot + Quaternion.Euler(launchOffsetRotation) * (launchOffset - launchOffsetPivot);
@@ -162,6 +163,7 @@ namespace SoftKitty
         public Vector3 launchOffset, impactOffset;
         public FlightPath path;
         public float speed = 15f, acceleration, trailSeconds, impactScale = 1f, impactDuration;
+        [Min(0)] public float accelerationDelay;
         public float projectileScale = 1f;
         public float trackingTimeout = 10f;
         public Vector3 hitBoxSize = new Vector3(1.3f, 1.3f, 1.3f), hitBoxOffset;
@@ -357,6 +359,7 @@ namespace SoftKitty
             SyncVisualRoll = 1L << 52,
             OrbitPlaneAngles = 1L << 53,
             ProjectileScale = 1L << 54,
+            AccelerationDelay = 1L << 55,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -393,6 +396,7 @@ namespace SoftKitty
             if ((fields & Field.Path) != 0) path = source.path;
             if ((fields & Field.Speed) != 0) speed = source.speed;
             if ((fields & Field.Acceleration) != 0) acceleration = source.acceleration;
+            if ((fields & Field.AccelerationDelay) != 0) accelerationDelay = source.accelerationDelay;
             if ((fields & Field.TrackingTimeout) != 0) trackingTimeout = source.trackingTimeout;
             if ((fields & Field.HitRecipients) != 0) hitRecipients = source.hitRecipients;
             if ((fields & Field.HitTags) != 0) CopyHitTags(source);

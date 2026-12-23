@@ -269,7 +269,8 @@ namespace SoftKitty
                         GraphInstance.RunOnProjectileHit(skill, node, arrival, host.gameObject, landPoint, dealerSource.Caster, fallbackTarget, false);
                 };
             }
-            if (GameSkillPaths.UseCoroutineFreeScheduler || fixedDestination.HasValue)
+            if (GameSkillPaths.UseCoroutineFreeScheduler || fixedDestination.HasValue ||
+                shot.accelerationDelay > 0f || shot.progressMode == SkillProjectile.ProgressMode.FromLaunch)
             {
                 LaunchScheduledFlight(scheduler, host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle,
                     new ProjectileSource(caster.mData), launchFacing, caster.gameObject.scene.GetPhysicsScene(),
@@ -342,16 +343,26 @@ namespace SoftKitty
             };
         }
 
-        // Distance along the launch-to-aim axis is (v0 + a*t) * t.
+        // The speed coefficient changes only after the delay. The whole leg uses the same time origin.
         // Limit the final sweep to the time when the projectile reaches the aim point.
         private static float SampleFromLaunch(SkillProjectile shot, float elapsed, float axisLength, ref float dt)
         {
             float time = elapsed + dt;
-            float displacement = (shot.speed + shot.acceleration * time) * time;
+            float delay = Mathf.Max(0f, shot.accelerationDelay);
+            float displacement = (shot.speed + shot.acceleration * Mathf.Max(0f, time - delay)) * time;
             if (displacement < axisLength) return displacement / axisLength;
 
-            float endRate = Mathf.Sqrt(Mathf.Max(0, shot.speed * shot.speed + 4 * shot.acceleration * axisLength));
-            float arrivalTime = axisLength <= 0 ? 0 : 2 * axisLength / (shot.speed + endRate);
+            float distance = axisLength - shot.speed * delay;
+            float arrivalTime;
+            if (distance <= 0f)
+                arrivalTime = axisLength <= 0f ? 0f : axisLength / shot.speed;
+            else
+            {
+                // Solve the remaining distance in time since acceleration started.
+                float rate = shot.speed + shot.acceleration * delay;
+                float endRate = Mathf.Sqrt(Mathf.Max(0f, rate * rate + 4f * shot.acceleration * distance));
+                arrivalTime = delay + 2f * distance / (rate + endRate);
+            }
             dt = Mathf.Clamp(arrivalTime - elapsed, 0, dt);
             return 1;
         }
@@ -1340,12 +1351,15 @@ namespace SoftKitty
             {
                 tracking = !shot.IsDirectional && !fixedDestination.HasValue && shot.EffectiveAim == SkillProjectile.FlightPath.FollowTarget;
                 trajectory = shot.CreateTrajectory();
-                fromLaunch = !shot.IsDirectional && shot.UsesLaunchDisplacement;
+                fromLaunch = shot.UsesLaunchDisplacement;
                 timed = !fromLaunch && shot.progressMode == SkillProjectile.ProgressMode.Duration;
                 straight = shot.IsStraight;
-                useCurveTangent = fromLaunch || (!straight && shot.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent);
+                useCurveTangent = straight ? fromLaunch : shot.pathFacing == SkillProjectile.PathFacingMode.AlongCurveTangent;
                 duration = Mathf.Max(.001f, shot.flightSeconds);
-                stopTime = fromLaunch && shot.acceleration < 0f ? -shot.speed / (2f * shot.acceleration) : float.PositiveInfinity;
+                float delay = Mathf.Max(0f, shot.accelerationDelay);
+                stopTime = fromLaunch && shot.acceleration < 0f
+                    ? Mathf.Max(delay, .5f * (delay - shot.speed / shot.acceleration))
+                    : float.PositiveInfinity;
                 canStartFromRest = fromLaunch && shot.speed == 0f && shot.acceleration > 0f;
                 pursue = !fromLaunch && !timed && straight;
             }
@@ -1389,9 +1403,19 @@ namespace SoftKitty
                 {
                     float sampleEnd = straight ? 1f : shot.NextSampleProgress(legProgress);
                     float dt = straight ? remaining : Mathf.Min(remaining, 1f / 120f);
+                    // Split a slow frame at the boundary so neither sweep borrows the other's acceleration.
+                    float acceleration = shot.acceleration;
+                    if (!timed && legElapsed < shot.accelerationDelay)
+                    {
+                        dt = Mathf.Min(dt, shot.accelerationDelay - legElapsed);
+                        acceleration = 0f;
+                    }
                     float nextProgress;
                     if (fromLaunch)
-                        nextProgress = SampleFromLaunch(shot, legElapsed, legReferenceDistance, ref dt);
+                    {
+                        // Clamp this sweep to the next curve sample, even when a single frame crosses several points.
+                        nextProgress = sampleEnd * SampleFromLaunch(shot, legElapsed, legReferenceDistance * sampleEnd, ref dt);
+                    }
                     else if (timed)
                     {
                         float toSample = duration * (sampleEnd - legProgress);
@@ -1401,11 +1425,11 @@ namespace SoftKitty
                     else
                     {
                         float distance = pursue ? Vector3.Distance(point, end) : legReferenceDistance * (sampleEnd - legProgress);
-                        if (shot.acceleration < 0f) dt = Mathf.Min(dt, legSpeed / -shot.acceleration);
-                        float step = dt * (legSpeed + .5f * shot.acceleration * dt);
+                        if (acceleration < 0f) dt = Mathf.Min(dt, legSpeed / -acceleration);
+                        float step = dt * (legSpeed + .5f * acceleration * dt);
                         if (step >= distance)
                         {
-                            dt = distance <= 0f ? 0f : 2f * distance / (legSpeed + Mathf.Sqrt(Mathf.Max(0f, legSpeed * legSpeed + 2f * shot.acceleration * distance)));
+                            dt = distance <= 0f ? 0f : 2f * distance / (legSpeed + Mathf.Sqrt(Mathf.Max(0f, legSpeed * legSpeed + 2f * acceleration * distance)));
                             nextProgress = sampleEnd;
                         }
                         else nextProgress = pursue ? step / distance : legProgress + step / legReferenceDistance;
@@ -1421,7 +1445,7 @@ namespace SoftKitty
                     legElapsed += dt;
                     remaining -= dt;
                     legProgress = pursue && nextProgress < 1f ? 0f : nextProgress;
-                    legSpeed = Mathf.Max(0f, legSpeed + shot.acceleration * dt);
+                    legSpeed = Mathf.Max(0f, legSpeed + acceleration * dt);
                 }
                 if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
                 if (tracking && legElapsed >= shot.trackingTimeout - .000001f) return BeginPostLegContact();
