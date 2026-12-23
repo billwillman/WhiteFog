@@ -72,6 +72,46 @@ MonoBehaviour:
       offset: {x: 0.58527094, y: 0, z: 0}
     - progress: 0.8
       offset: {x: 0, y: 0, z: 0}
+    bakeTrajectory: 1
+    bakeTolerance: 0.06
+    bakedShape: -2075483263
+    bakedPoints:
+    - progress: 0
+      offset: {x: 0, y: 0, z: 0}
+    - progress: 0.05
+      offset: {x: 0.585271, y: 0, z: 0}
+    - progress: 0.1
+      offset: {x: 1.1480503, y: 0, z: 0}
+    - progress: 0.15
+      offset: {x: 1.6667107, y: 0, z: 0}
+    - progress: 0.2
+      offset: {x: 2.1213202, y: 0, z: 0}
+    - progress: 0.25
+      offset: {x: 2.494409, y: 0, z: 0}
+    - progress: 0.3
+      offset: {x: 2.7716384, y: 0, z: 0}
+    - progress: 0.35
+      offset: {x: 2.9423559, y: 0, z: 0}
+    - progress: 0.4
+      offset: {x: 3, y: 0, z: 0}
+    - progress: 0.45000002
+      offset: {x: 2.9423556, y: 0, z: 0}
+    - progress: 0.5
+      offset: {x: 2.7716384, y: 0, z: 0}
+    - progress: 0.55
+      offset: {x: 2.4944086, y: 0, z: 0}
+    - progress: 0.6
+      offset: {x: 2.1213202, y: 0, z: 0}
+    - progress: 0.65000004
+      offset: {x: 1.6667106, y: 0, z: 0}
+    - progress: 0.7
+      offset: {x: 1.1480498, y: 0, z: 0}
+    - progress: 0.75
+      offset: {x: 0.58527094, y: 0, z: 0}
+    - progress: 0.8
+      offset: {x: 0, y: 0, z: 0}
+    - progress: 1
+      offset: {x: 0, y: 0, z: 0}
     hitRecipients: 0
     hitTags: []
     hitTagMode: 0

@@ -75,6 +75,45 @@ namespace SoftKitty
         public Vector3 sineAmplitude = Vector3.up;
         public int sineHalfWaves = 1;
         public List<ProjectilePathPoint> pathPoints = new List<ProjectilePathPoint>();
+        public bool bakeTrajectory;
+        public float bakeTolerance = .02f;
+        [SerializeField, HideInInspector] private int bakedShape;
+        [SerializeField, HideInInspector] private ProjectilePathPoint[] bakedPoints;
+        internal bool WantsBakedTrajectory => bakeTrajectory && !IsStraight;
+        internal int BakedPointCount => bakedPoints?.Length ?? 0;
+        internal bool HasCurrentBake => WantsBakedTrajectory && BakedPointCount >= 2 && bakedShape == ShapeSignature();
+
+        // Only the shape and accuracy affect the table. Roll is applied by ProjectilePathContext.
+        private int ShapeSignature()
+        {
+            unchecked
+            {
+                int hash = 31 + (int)EffectiveTrajectory;
+                void Add(float f)
+                {
+                    int bits = BitConverter.SingleToInt32Bits(f);
+                    hash = hash * 31 + (bits ^ (bits >> 16));
+                }
+                void Offset(Vector3 v) { Add(v.x); Add(v.y); Add(v.z); }
+                Add(bakeTolerance);
+                if (EffectiveTrajectory == TrajectoryType.Sine)
+                {
+                    Add(sineHalfWaves);
+                    Offset(sineAmplitude);
+                }
+                else if (pathPoints != null)
+                    foreach (var p in pathPoints) { Add(p.progress); Offset(p.offset); }
+                return hash;
+            }
+        }
+
+        internal void RebakeTrajectory()
+        {
+            if (!WantsBakedTrajectory) return;
+            bakedPoints = BakedProjectileTrajectory.Bake(this);
+            bakedShape = ShapeSignature();
+        }
+
         public TrajectoryType EffectiveTrajectory => IsOrbit
             ? TrajectoryType.Straight
             : (IsDirectional && trajectory == TrajectoryType.FromLaunchToTarget ? TrajectoryType.Straight : trajectory);
@@ -103,6 +142,14 @@ namespace SoftKitty
         }
 
         public IProjectileTrajectory CreateTrajectory()
+        {
+            if (!WantsBakedTrajectory) return CreateSourceTrajectory();
+            // Node overrides can change the inherited shape. Never use a stale table.
+            if (!HasCurrentBake) RebakeTrajectory();
+            return new BakedProjectileTrajectory(bakedPoints);
+        }
+
+        internal IProjectileTrajectory CreateSourceTrajectory()
         {
             switch (EffectiveTrajectory)
             {
@@ -288,7 +335,7 @@ namespace SoftKitty
             out Vector3 point) => Contact(query, from, to, facing, start, end, out point, out _);
 
         internal EntityComponent Contact(HitQuery query, Vector3 from, Vector3 to, Quaternion facing, float start, float end,
-            out Vector3 point, out float time)
+            out Vector3 point, out float time, bool syncTransforms = true)
         {
             point = to;
             time = end;
@@ -299,7 +346,7 @@ namespace SoftKitty
             var a = Vector3.Lerp(from, to, duration > 0 ? (opens - start) / duration : 0);
             var b = Vector3.Lerp(from, to, duration > 0 ? (closes - start) / duration : 1);
             Vector3 offset = facing * EffectiveHitBoxOffset;
-            var actor = Sweep(query, a + offset, b + offset, facing, EffectiveHitBoxSize, hitLayers, out var fraction);
+            var actor = Sweep(query, a + offset, b + offset, facing, EffectiveHitBoxSize, hitLayers, out var fraction, syncTransforms);
             if (!actor) return null;
             point = Vector3.Lerp(a, b, fraction);
             time = Mathf.Lerp(opens, closes, fraction);
@@ -360,6 +407,7 @@ namespace SoftKitty
             OrbitPlaneAngles = 1L << 53,
             ProjectileScale = 1L << 54,
             AccelerationDelay = 1L << 55,
+            TrajectoryBake = 1L << 56,
         }
 
         public SkillProjectile WithOverrides(Action node)
@@ -386,6 +434,14 @@ namespace SoftKitty
             if ((fields & Field.SineAmplitude) != 0) sineAmplitude = source.sineAmplitude;
             if ((fields & Field.SineHalfWaves) != 0) sineHalfWaves = source.sineHalfWaves;
             if ((fields & Field.PathPoints) != 0) pathPoints = source.CopyPathPoints();
+            if ((fields & Field.TrajectoryBake) != 0)
+            {
+                bakeTrajectory = source.bakeTrajectory;
+                bakeTolerance = source.bakeTolerance;
+                bakedShape = source.bakedShape;
+                // Immutable after baking. Rebaking replaces the array, including on per-shot copies.
+                bakedPoints = source.bakedPoints;
+            }
             if ((fields & Field.Prefab) != 0) prefabBinding = source.prefabBinding?.Copy();
             if ((fields & Field.Trail) != 0) trailBinding = source.trailBinding?.Copy();
             if ((fields & Field.TrailSeconds) != 0) trailSeconds = source.trailSeconds;

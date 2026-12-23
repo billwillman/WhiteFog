@@ -470,7 +470,7 @@ namespace SoftKitty
                         else
                             using (new EditorGUI.DisabledScope(!bound))
                                 if (GUILayout.Button("复写", GUILayout.Width(70)))
-                                    SetOverride(defaults);
+                                    SetOverride(field == ProjectileField.TrajectoryBake ? effective : defaults);
                     }
                     if (!overridden) return;
                     using (new EditorGUILayout.HorizontalScope())
@@ -584,6 +584,12 @@ namespace SoftKitty
                             active.EffectiveTrajectory is SkillProjectile.TrajectoryType.Sine or SkillProjectile.TrajectoryType.Waypoints;
             if (hasCurve)
             {
+                if (!active.IsStraight)
+                {
+                    Row(ProjectileField.TrajectoryBake, DrawTrajectoryBake);
+                    if (active.WantsBakedTrajectory && !active.HasCurrentBake && active != settings)
+                        EditorGUILayout.HelpBox("当前曲线与烘焙数据不符。请在投射物配置中重新烘焙，或复写「烘焙轨迹」后为本节点重新烘焙。", MessageType.Warning);
+                }
                 Row(ProjectileField.TrajectoryRoll, shot => shot.trajectoryRoll = SkillFieldHelp.FloatField(
                     "轨迹滚转角（度）", shot.trajectoryRoll,
                     "从起点看向终点，顺时针绕飞行轴旋转整条曲线。例如基准为正上拱弧线时：0° 为上弧，+90° 为右弧，-90° 为左弧，+45° 为右上斜弧，180° 为下弧。"));
@@ -593,6 +599,31 @@ namespace SoftKitty
                     "指向终点保持弹头始终对着目标点；沿切线转向会让飞剑、爪影顺着弧线飞行方向自然拐弯。"));
             }
             return hasCurve;
+        }
+
+        private static void DrawTrajectoryBake(SkillProjectile shot)
+        {
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                bool enabled = SkillFieldHelp.Toggle("烘焙轨迹", shot.bakeTrajectory,
+                    "开启时把曲线烘焙为局部偏移。每帧只求一次当前位置，碰撞沿跨过的折线逐段检查。更换目标、调整速度和滚转无需重新烘焙。关闭后沿用原有实时采样。");
+                bool justEnabled = enabled && !shot.bakeTrajectory;
+                shot.bakeTrajectory = enabled;
+                if (!enabled || shot.IsStraight) return;
+                shot.bakeTolerance = Mathf.Max(.001f, SkillFieldHelp.FloatField("允许偏差（米）", shot.bakeTolerance,
+                    "按原曲线与折线在相同进度下的位置偏差自动取点。值越小越贴近原曲线，弯道可能需要更多次扫盒。最小 0.001 米。"));
+                if (justEnabled) shot.RebakeTrajectory();
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField("烘焙状态", shot.HasCurrentBake ? $"已烘焙 · {shot.BakedPointCount} 个点" : "曲线已变更，需重新烘焙");
+                    if (GUILayout.Button("重新烘焙", GUILayout.ExpandWidth(false)))
+                    {
+                        shot.RebakeTrajectory();
+                        GUI.changed = true;
+                    }
+                    SkillFieldHelp.Button("重新烘焙", "按当前曲线和允许偏差更新烘焙点。修改路径点、公式振幅、半波数或允许偏差后需要重新烘焙。");
+                }
+            }
         }
 
         internal static string RedirectTrajectorySummary(Action node)
@@ -870,7 +901,8 @@ namespace SoftKitty
                 float upper = i + 1 == shot.pathPoints.Count ? 99.99f : shot.pathPoints[i + 1].progress * 100 - .01f;
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    point.progress = Mathf.Clamp(SkillFieldHelp.FloatField($"点 {i + 1} · 全程进度（%）", point.progress * 100, "这个点位于整条轨迹的百分之几。0% 是起点，100% 是瞄准点。"), lower, upper) / 100;
+                    float percent = SkillFieldHelp.FloatField($"点 {i + 1} · 全程进度（%）", point.progress * 100, "这个点位于整条轨迹的百分之几。0% 是起点，100% 是瞄准点。");
+                    if (percent != point.progress * 100) point.progress = Mathf.Clamp(percent, lower, upper) / 100;
                     if (GUILayout.Button("移除", GUILayout.Width(48)))
                     {
                         shot.pathPoints.RemoveAt(i--);

@@ -269,7 +269,7 @@ namespace SoftKitty
                         GraphInstance.RunOnProjectileHit(skill, node, arrival, host.gameObject, landPoint, dealerSource.Caster, fallbackTarget, false);
                 };
             }
-            if (GameSkillPaths.UseCoroutineFreeScheduler || fixedDestination.HasValue ||
+            if (GameSkillPaths.UseCoroutineFreeScheduler || fixedDestination.HasValue || shot.WantsBakedTrajectory ||
                 shot.accelerationDelay > 0f || shot.progressMode == SkillProjectile.ProgressMode.FromLaunch)
             {
                 LaunchScheduledFlight(scheduler, host, state.ReactionGraphAddress, state.passiveGraphAddress, shot, muzzle,
@@ -352,19 +352,20 @@ namespace SoftKitty
             float displacement = (shot.speed + shot.acceleration * Mathf.Max(0f, time - delay)) * time;
             if (displacement < axisLength) return displacement / axisLength;
 
-            float distance = axisLength - shot.speed * delay;
-            float arrivalTime;
-            if (distance <= 0f)
-                arrivalTime = axisLength <= 0f ? 0f : axisLength / shot.speed;
-            else
-            {
-                // Solve the remaining distance in time since acceleration started.
-                float rate = shot.speed + shot.acceleration * delay;
-                float endRate = Mathf.Sqrt(Mathf.Max(0f, rate * rate + 4f * shot.acceleration * distance));
-                arrivalTime = delay + 2f * distance / (rate + endRate);
-            }
-            dt = Mathf.Clamp(arrivalTime - elapsed, 0, dt);
+            dt = Mathf.Clamp(TimeAtDistance(shot, axisLength, true) - elapsed, 0, dt);
             return 1;
+        }
+
+        // Inverse for clipping the last sweep and timestamping collision segments.
+        private static float TimeAtDistance(SkillProjectile shot, float axisLength, bool fromLaunch)
+        {
+            float delay = Mathf.Max(0f, shot.accelerationDelay);
+            float distance = axisLength - shot.speed * delay;
+            if (distance <= 0f) return axisLength <= 0f ? 0f : axisLength / shot.speed;
+            float rate = fromLaunch ? shot.speed + shot.acceleration * delay : shot.speed;
+            float term = (fromLaunch ? 4f : 2f) * shot.acceleration * distance;
+            float endRate = Mathf.Sqrt(Mathf.Max(0f, rate * rate + term));
+            return delay + 2f * distance / (rate + endRate);
         }
 
         // One ledger per released projectile, keyed by entity so compound colliders share a cooldown.
@@ -1136,10 +1137,10 @@ namespace SoftKitty
                     : piercing.Scan(legQuery, a, b, boxFacing, start, finish, out stop);
             }
 
-            private EntityComponent ScanLeg(Vector3 a, Vector3 b, float start, float finish, out Vector3 stop)
+            private EntityComponent ScanLeg(Vector3 a, Vector3 b, float start, float finish, out Vector3 stop, bool sync = true)
             {
                 flightDirection = b != a ? b - a : facing * Vector3.forward;
-                return piercing == null ? shot.Contact(legQuery, a, b, facing, start, finish, out stop)
+                return piercing == null ? shot.Contact(legQuery, a, b, facing, start, finish, out stop, out _, sync)
                     : piercing.Scan(legQuery, a, b, facing, start, finish, out stop);
             }
 
@@ -1376,7 +1377,10 @@ namespace SoftKitty
                 legElapsed = 0f;
                 legSpeed = shot.speed;
                 legInstant = !timed && !fromLaunch && legSpeed <= 0f;
-                legContact = new SkillEntityHandle(ScanLeg(point, legInstant ? end : point, 0f, 0f, out legContactPoint));
+                if (legInstant && trajectory is BakedProjectileTrajectory baked)
+                    ScanBakedPath(baked, MakeContext(legOrigin, end), end, 1f, 0f);
+                else
+                    legContact = new SkillEntityHandle(ScanLeg(point, legInstant ? end : point, 0f, 0f, out legContactPoint));
                 if (CanContinueFlyingLeg())
                 {
                     phase = Phase.FlyingLeg;
@@ -1384,6 +1388,91 @@ namespace SoftKitty
                     return true;
                 }
                 return BeginPostLegContact();
+            }
+
+            private void StepBakedLeg(BakedProjectileTrajectory baked, ProjectilePathContext path, float delta)
+            {
+                // Sample the flight clock exactly once. A slow frame can cross the delay,
+                // several bends and the destination without replaying any movement ticks.
+                float elapsed = legElapsed + delta;
+                float progress;
+                if (timed)
+                {
+                    elapsed = Mathf.Min(elapsed, duration);
+                    progress = elapsed / duration;
+                }
+                else if (fromLaunch)
+                {
+                    progress = SampleFromLaunch(shot, legElapsed, legReferenceDistance, ref delta);
+                    elapsed = legElapsed + delta;
+                }
+                else
+                {
+                    float delay = Mathf.Max(0f, shot.accelerationDelay);
+                    if (shot.acceleration < 0f)
+                    {
+                        float stop = delay - shot.speed / shot.acceleration;
+                        if (elapsed >= stop) { elapsed = stop; legSpeed = 0f; }
+                    }
+                    float accelerated = Mathf.Max(0f, elapsed - delay);
+                    float distance = shot.speed * elapsed + .5f * shot.acceleration * accelerated * accelerated;
+                    if (distance >= legReferenceDistance)
+                    {
+                        elapsed = TimeAtDistance(shot, legReferenceDistance, false);
+                        progress = 1f;
+                    }
+                    else progress = distance / legReferenceDistance;
+                }
+
+                var next = baked.EvaluatePosition(path, progress);
+                ScanBakedPath(baked, path, next, progress, elapsed);
+                legElapsed = elapsed;
+                legProgress = progress;
+            }
+
+            private void ScanBakedPath(BakedProjectileTrajectory baked, ProjectilePathContext path,
+                Vector3 next, float progress, float elapsed)
+            {
+                // Only sweep the crossed chords. The knots are local offsets, so tracking
+                // and roll still use this frame's aim. No interpolation of the curve here.
+                float start = legElapsed;
+                bool forward = progress >= legProgress;
+                int index = baked.FirstAfter(legProgress);
+                if (!forward)
+                {
+                    index--;
+                    if (baked.Points[index].progress == legProgress) index--;
+                }
+                // With an always-open, non-piercing box, intermediate sweeps need no clock.
+                bool needsTime = piercing != null || shot.hitBoxStart > legElapsed || shot.hitBoxSeconds > 0f;
+                bool sync = true;
+                for (; index >= 0 && index < baked.Points.Length; index += forward ? 1 : -1)
+                {
+                    var knot = baked.Points[index];
+                    if (forward ? knot.progress >= progress : knot.progress <= progress) break;
+                    float until;
+                    if (!needsTime || legInstant) until = elapsed;
+                    else if (!forward) // A moving aim can increase the axis length and reduce progress.
+                        until = Mathf.Lerp(legElapsed, elapsed, (knot.progress - legProgress) / (progress - legProgress));
+                    else if (timed) until = duration * knot.progress;
+                    else until = TimeAtDistance(shot, legReferenceDistance * knot.progress, fromLaunch);
+                    until = Mathf.Clamp(until, start, elapsed);
+                    SweepTo(path.Position(knot.progress, knot.offset), until);
+                    if (legContact.Id != 0) return;
+                }
+                SweepTo(next, elapsed);
+
+                void SweepTo(Vector3 to, float until)
+                {
+                    Vector3 look = useCurveTangent ? to : end;
+                    if ((look - point).sqrMagnitude > .000001f)
+                        facing = ComputeFacing(point, look, useCurveTangent);
+                    legContact = new SkillEntityHandle(ScanLeg(point, to, start, until, out legContactPoint, sync));
+                    // Non-piercing queries cannot change the scene before the first hit.
+                    if (until >= shot.hitBoxStart) sync = false;
+                    point = legContact.Id != 0 ? legContactPoint : to;
+                    start = until;
+                }
             }
 
             private bool StepFlyingLeg()
@@ -1399,6 +1488,24 @@ namespace SoftKitty
                     legReferenceDistance = Vector3.Distance(legOrigin, end);
                     remaining = Mathf.Min(remaining, stopTime - legElapsed);
                 }
+                if (trajectory is BakedProjectileTrajectory baked)
+                {
+                    if (remaining > 0f) StepBakedLeg(baked, context, remaining);
+                }
+                else StepUnbakedLeg(context, remaining);
+
+                if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
+                if (tracking && legElapsed >= shot.trackingTimeout - .000001f) return BeginPostLegContact();
+                if (CanContinueFlyingLeg())
+                {
+                    WakeSequence = SkillScheduler.NextSequence();
+                    return true;
+                }
+                return BeginPostLegContact();
+            }
+
+            private void StepUnbakedLeg(ProjectilePathContext context, float remaining)
+            {
                 while (remaining > 0f && legProgress < 1f && legContact.Id == 0 && (timed || legSpeed > 0f || canStartFromRest))
                 {
                     float sampleEnd = straight ? 1f : shot.NextSampleProgress(legProgress);
@@ -1447,14 +1554,6 @@ namespace SoftKitty
                     legProgress = pursue && nextProgress < 1f ? 0f : nextProgress;
                     legSpeed = Mathf.Max(0f, legSpeed + acceleration * dt);
                 }
-                if (projectileNode) projectileNode.transform.SetPositionAndRotation(point, facing);
-                if (tracking && legElapsed >= shot.trackingTimeout - .000001f) return BeginPostLegContact();
-                if (CanContinueFlyingLeg())
-                {
-                    WakeSequence = SkillScheduler.NextSequence();
-                    return true;
-                }
-                return BeginPostLegContact();
             }
 
             private bool BeginPostLegContact()

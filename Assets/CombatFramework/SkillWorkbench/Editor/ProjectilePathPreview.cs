@@ -76,7 +76,7 @@ namespace SoftKitty
                     Rect side = GUILayoutUtility.GetRect(0, 136, GUILayout.ExpandWidth(true));
                     if (Event.current.type != EventType.Repaint) return;
 
-                    IProjectileTrajectory trajectory = shot.CreateTrajectory();
+                    IProjectileTrajectory trajectory = shot.HasCurrentBake ? shot.CreateTrajectory() : shot.CreateSourceTrajectory();
                     var samples = Sample(shot, trajectory, path);
                     var callouts = BuildCallouts(shot, trajectory, path);
                     DrawProjection(top, samples, callouts, distance, directional, true);
@@ -114,6 +114,8 @@ namespace SoftKitty
 
         private static Vector3[] Sample(SkillProjectile shot, IProjectileTrajectory trajectory, ProjectilePathContext path)
         {
+            if (trajectory is BakedProjectileTrajectory baked)
+                return Array.ConvertAll(baked.Points, p => path.Position(p.progress, p.offset));
             if (shot.IsStraight)
                 return new[] { path.Start, Vector3.Lerp(path.Start, path.Aim, 0.5f), path.Aim };
 

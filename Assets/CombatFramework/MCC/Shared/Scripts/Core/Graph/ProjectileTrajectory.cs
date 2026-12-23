@@ -57,6 +57,104 @@ namespace SoftKitty
         public Vector3 offset;
     }
 
+    // Local offsets only. The current aim, launch frame and timing belong to the live flight.
+    internal sealed class BakedProjectileTrajectory : IProjectileTrajectory
+    {
+        internal readonly ProjectilePathPoint[] Points;
+
+        internal BakedProjectileTrajectory(ProjectilePathPoint[] points) => Points = points;
+
+        internal int FirstAfter(float progress)
+        {
+            int lo = 0, hi = Points.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (Points[mid].progress <= progress) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo;
+        }
+
+        public Vector3 EvaluatePosition(ProjectilePathContext path, float progress)
+        {
+            if (progress <= 0f) return path.Start;
+            if (progress >= 1f) return path.Aim;
+            int i = FirstAfter(progress);
+            var a = Points[i - 1];
+            var b = Points[i];
+            float t = Mathf.InverseLerp(a.progress, b.progress, progress);
+            return path.Position(progress, Vector3.Lerp(a.offset, b.offset, t));
+        }
+
+        internal static ProjectilePathPoint[] Bake(SkillProjectile shot)
+        {
+            // Bake in an identity frame with no forward travel. A change in target distance
+            // adds a linear term and therefore does not change the interpolation error.
+            var path = new ProjectilePathContext(Vector3.zero, Vector3.zero, Quaternion.identity);
+            var original = shot.CreateSourceTrajectory();
+            float tolerance = Mathf.Max(.001f, shot.bakeTolerance);
+            var points = new List<ProjectilePathPoint> { default };
+            var stops = new List<float>();
+            bool sine = shot.EffectiveTrajectory == SkillProjectile.TrajectoryType.Sine;
+            if (sine)
+            {
+                int waves = Mathf.Clamp(shot.sineHalfWaves, 1, 16);
+                for (int i = 1; i < waves; i++) stops.Add(i / (float)waves);
+            }
+            else if (shot.pathPoints != null)
+            {
+                foreach (var p in shot.pathPoints)
+                    if (p.progress > 0f && p.progress < 1f) stops.Add(p.progress);
+                stops.Sort();
+            }
+            stops.Add(1f);
+            foreach (float stop in stops)
+            {
+                var start = points[points.Count - 1];
+                if (stop <= start.progress) continue;
+                var end = Sample(stop);
+                // On one authored interval, |offset''| is bounded by 6 * |delta|
+                // for SmoothStep, or pi² * amplitude for one sine half-wave.
+                float curvature = sine ? Mathf.PI * Mathf.PI * shot.sineAmplitude.magnitude
+                    : 6f * (end.offset - start.offset).magnitude;
+                Append(start, end, curvature, 0);
+            }
+            return points.ToArray();
+
+            ProjectilePathPoint Sample(float t) => new ProjectilePathPoint {
+                progress = t, offset = original.EvaluatePosition(path, t)
+            };
+
+            void Append(ProjectilePathPoint a, ProjectilePathPoint b, float curvature, int depth)
+            {
+                // Check the interior, including both lobes of an S bend. Midpoint alone
+                // would mistake SmoothStep for a straight line. Bound the gaps by M*h²/8.
+                const int probes = 12;
+                float margin = tolerance - curvature / (8 * probes * probes);
+                bool split = margin < 0f;
+                for (int i = 1; !split && i < probes; i++)
+                {
+                    float t = i / (float)probes;
+                    var delta = Sample(Mathf.Lerp(a.progress, b.progress, t)).offset - Vector3.Lerp(a.offset, b.offset, t);
+                    split = delta.sqrMagnitude > margin * margin;
+                }
+                float mid = .5f * (a.progress + b.progress);
+                if (split && depth < 12 && mid > a.progress && mid < b.progress)
+                {
+                    var middle = Sample(mid);
+                    Append(a, middle, curvature * .25f, depth + 1);
+                    Append(middle, b, curvature * .25f, depth + 1);
+                    return;
+                }
+                int last = points.Count - 1;
+                if (last > 0 && points[last - 1].offset.Equals(a.offset) && a.offset.Equals(b.offset))
+                    points[last] = b;
+                else points.Add(b);
+            }
+        }
+    }
+
     internal sealed class StraightProjectileTrajectory : IProjectileTrajectory
     {
         internal static readonly StraightProjectileTrajectory Instance = new StraightProjectileTrajectory();

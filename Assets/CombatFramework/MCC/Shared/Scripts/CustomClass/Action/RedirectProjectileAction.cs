@@ -68,7 +68,8 @@ namespace SoftKitty
         // Only the curve is replaceable. The live shot owns its speed, collision, visuals and caster snapshot.
         public const SkillProjectile.Field TrajectoryFields = SkillProjectile.Field.Trajectory |
             SkillProjectile.Field.SineAmplitude | SkillProjectile.Field.SineHalfWaves |
-            SkillProjectile.Field.PathPoints | SkillProjectile.Field.TrajectoryRoll | SkillProjectile.Field.PathFacing;
+            SkillProjectile.Field.TrajectoryBake | SkillProjectile.Field.PathPoints |
+            SkillProjectile.Field.TrajectoryRoll | SkillProjectile.Field.PathFacing;
 
         public static SkillProjectile TrajectoryOverride(Action node) =>
             node.OverridesProjectileField(SkillProjectile.Field.Trajectory) ? node.projectileOverrides : null;
