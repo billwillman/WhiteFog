@@ -141,12 +141,12 @@ namespace SoftKitty
             return false;
         }
 
-        internal void RecordSkillState(Animator animator, int hash, int layer, int? precedingHashOverride = null)
+        internal void RecordSkillState(Animator animator, int hash, int layer)
         {
             if (hasBaseAnimatorState && baseStateLayer == layer && baseStateHash != 0)
                 precedingState = baseStateHash;
             else if (!HasActiveSkillState || layer != skillStateLayer)
-                precedingState = precedingHashOverride ?? animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
+                precedingState = animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
             skillStateHash = hash;
             skillStateLayer = layer;
             skillStateFrame = Time.frameCount;
@@ -467,9 +467,10 @@ namespace SoftKitty
                     return true;
                 }
 
-                int targetLayer = binding.source == SkillMotion.Source.AnimatorState
-                    ? animator.GetLayerIndex(binding.layer)
-                    : 0;
+                int targetLayer = 0;
+                if (binding.source == SkillMotion.Source.AnimatorState &&
+                    binding.TryResolveAnimatorState(animator, out int resolvedLayer, out _, out _, out _))
+                    targetLayer = resolvedLayer;
                 CaptureInitialControllerStateIfNeeded(animator, targetLayer);
 
                 int existingIdx = -1;

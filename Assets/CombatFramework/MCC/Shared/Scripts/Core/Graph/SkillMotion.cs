@@ -128,31 +128,41 @@ namespace SoftKitty
             }
         }
 
-        [NonSerialized] private string cachedLayer;
-        [NonSerialized] private string cachedState;
-        [NonSerialized] private string cachedPath;
-        [NonSerialized] private int stateHash;
-        [NonSerialized] private RuntimeAnimatorController cachedController;
-        [NonSerialized] private int layerIndex = -1;
+        [NonSerialized] internal bool searchAllLayers;
+        [NonSerialized] internal bool restartFromZero;
+
+        internal static SkillMotion ForLegacyMecanim(string stateName) => new SkillMotion
+        {
+            source = Source.AnimatorState,
+            layer = "",
+            state = stateName ?? "",
+            transitionSeconds = 0f,
+            searchAllLayers = true,
+            restartFromZero = true,
+        };
 
         public SkillMotion Copy()
         {
             var copy = (SkillMotion)MemberwiseClone();
             copy.clipBinding = clipBinding?.Copy();
-            if (source == Source.AnimatorState) copy.PrepareStatePath();
             return copy;
         }
 
-        public string StatePath => string.IsNullOrEmpty(state) ? "" : layer + "." + state;
+        private static bool StartsWithLayerPrefix(string statePath, string layerName) =>
+            !string.IsNullOrEmpty(statePath) &&
+            !string.IsNullOrEmpty(layerName) &&
+            statePath.Length > layerName.Length &&
+            statePath[layerName.Length] == '.' &&
+            statePath.StartsWith(layerName, StringComparison.Ordinal);
 
-        private void PrepareStatePath()
+        public string StatePath
         {
-            if (cachedPath != null && layer == cachedLayer && state == cachedState) return;
-            if (layer != cachedLayer) cachedController = null;
-            cachedLayer = layer;
-            cachedState = state;
-            cachedPath = StatePath;
-            stateHash = Animator.StringToHash(cachedPath);
+            get
+            {
+                if (string.IsNullOrEmpty(state)) return "";
+                if (string.IsNullOrEmpty(layer) || StartsWithLayerPrefix(state, layer)) return state;
+                return layer + "." + state;
+            }
         }
 
         public static bool UsesBinding(Action action) =>
@@ -205,23 +215,208 @@ namespace SoftKitty
             string configError = CheckConfigOnly();
             if (configError != null) return configError;
             if (source == Source.AnimationClip) return null;
-            var controller = animator.runtimeAnimatorController;
-            if (!controller) return "角色的 Animator 缺少 Controller";
-            PrepareStatePath();
-            if (controller != cachedController || layerIndex < 0)
+            return TryResolveAnimatorState(animator, out _, out _, out _, out string error) ? null : error;
+        }
+
+        internal bool TryResolveAnimatorState(
+            Animator animator,
+            out int resolvedLayerIndex,
+            out int resolvedFullPathHash,
+            out string resolvedStatePath,
+            out string error) =>
+            TryResolveAnimatorState(animator, out resolvedLayerIndex, out resolvedFullPathHash, out resolvedStatePath, out error, out _);
+
+        internal bool TryResolveAnimatorState(
+            Animator animator,
+            out int resolvedLayerIndex,
+            out int resolvedFullPathHash,
+            out string resolvedStatePath,
+            out string error,
+            out bool isPathAmbiguity)
+        {
+            resolvedLayerIndex = -1;
+            resolvedFullPathHash = 0;
+            resolvedStatePath = "";
+            isPathAmbiguity = false;
+
+            if (!animator)
             {
-                layerIndex = animator.GetLayerIndex(layer);
-                cachedController = controller;
+                error = "角色缺少 Animator";
+                return false;
             }
-            return layerIndex >= 0 && animator.HasState(layerIndex, stateHash) ? null : "角色缺少 Animator State " + cachedPath;
+            if (source != Source.AnimatorState)
+            {
+                error = null;
+                return false;
+            }
+            if (string.IsNullOrEmpty(state))
+            {
+                error = "请选择 Animator State";
+                return false;
+            }
+            var controller = animator.runtimeAnimatorController;
+            if (!controller)
+            {
+                error = "角色的 Animator 缺少 Controller";
+                return false;
+            }
+
+            int layerCount = animator.layerCount;
+            int directHash = Animator.StringToHash(state);
+            bool scanAllLayers = searchAllLayers || string.IsNullOrEmpty(layer);
+
+            // 1) Explicit full path starting with "<LayerName>." (avoids double-prefixing e.g. "Base Layer.Base Layer.Sub.Stab")
+            bool matchedExplicitLayerPrefix = false;
+            for (int l = 0; l < layerCount; ++l)
+            {
+                string layerName = animator.GetLayerName(l);
+                if (!StartsWithLayerPrefix(state, layerName))
+                    continue;
+                matchedExplicitLayerPrefix = true;
+                if (animator.HasState(l, directHash))
+                {
+                    resolvedLayerIndex = l;
+                    resolvedFullPathHash = directHash;
+                    resolvedStatePath = state;
+                    error = null;
+                    return true;
+                }
+            }
+
+            // 2) Layer-relative path ("Skill" or "Sub.Stab") -> "<LayerName>.<state>"
+            if (!scanAllLayers)
+            {
+                int configuredLayer = animator.GetLayerIndex(layer);
+                if (configuredLayer >= 0 && configuredLayer < layerCount)
+                {
+                    string candidatePath = layer + "." + state;
+                    int candidateHash = Animator.StringToHash(candidatePath);
+                    if (animator.HasState(configuredLayer, candidateHash))
+                    {
+                        resolvedLayerIndex = configuredLayer;
+                        resolvedFullPathHash = candidateHash;
+                        resolvedStatePath = candidatePath;
+                        error = null;
+                        return true;
+                    }
+                    // 3a) Bare sub-state short name inside the configured layer (missing sub-state machine path)
+                    if (!matchedExplicitLayerPrefix && animator.HasState(configuredLayer, directHash))
+                    {
+                        isPathAmbiguity = true;
+                        error = BuildBareSubStateError(controller, configuredLayer, state);
+                        return false;
+                    }
+                }
+                error = "角色缺少 Animator State " + (matchedExplicitLayerPrefix ? state : StatePath);
+                return false;
+            }
+
+            int relativeMatchCount = 0;
+            int firstRelativeLayer = -1;
+            int firstRelativeHash = 0;
+            string firstRelativePath = "";
+            System.Collections.Generic.List<string> multiLayerPaths = null;
+            for (int l = 0; l < layerCount; ++l)
+            {
+                string candidatePath = animator.GetLayerName(l) + "." + state;
+                int candidateHash = Animator.StringToHash(candidatePath);
+                if (!animator.HasState(l, candidateHash)) continue;
+                if (relativeMatchCount == 0)
+                {
+                    firstRelativeLayer = l;
+                    firstRelativeHash = candidateHash;
+                    firstRelativePath = candidatePath;
+                }
+                else
+                {
+                    if (multiLayerPaths == null)
+                        multiLayerPaths = new System.Collections.Generic.List<string> { firstRelativePath };
+                    multiLayerPaths.Add(candidatePath);
+                }
+                relativeMatchCount++;
+            }
+            if (relativeMatchCount == 1)
+            {
+                resolvedLayerIndex = firstRelativeLayer;
+                resolvedFullPathHash = firstRelativeHash;
+                resolvedStatePath = firstRelativePath;
+                error = null;
+                return true;
+            }
+            if (relativeMatchCount > 1)
+            {
+                isPathAmbiguity = true;
+                error = $"状态 \"{state}\" 在多个动画层中重名（{string.Join(" / ", multiLayerPaths)}），无法唯一定位，请填写含层名的完整状态路径。";
+                return false;
+            }
+
+            // 3b) Bare sub-state short name across all layers ("Stab" or "Dup" without sub-state machine path):
+            // Rejected identically in both Editor and Player so runtime never guesses among sub-states.
+            if (!matchedExplicitLayerPrefix)
+            {
+                int shortMatchLayerCount = 0;
+                int firstShortLayer = -1;
+                System.Collections.Generic.List<int> shortLayers = null;
+                for (int l = 0; l < layerCount; ++l)
+                {
+                    if (!animator.HasState(l, directHash)) continue;
+                    if (shortMatchLayerCount == 0)
+                        firstShortLayer = l;
+                    else
+                    {
+                        if (shortLayers == null)
+                            shortLayers = new System.Collections.Generic.List<int> { firstShortLayer };
+                        shortLayers.Add(l);
+                    }
+                    shortMatchLayerCount++;
+                }
+                if (shortMatchLayerCount > 0)
+                {
+                    isPathAmbiguity = true;
+                    error = shortMatchLayerCount == 1
+                        ? BuildBareSubStateError(controller, firstShortLayer, state)
+                        : BuildBareSubStateErrorMultiLayer(controller, shortLayers, state);
+                    return false;
+                }
+            }
+
+            error = "角色缺少 Animator State " + StatePath;
+            return false;
+        }
+
+        private static string BuildBareSubStateError(RuntimeAnimatorController controller, int layerIndex, string shortName)
+        {
+#if UNITY_EDITOR
+            if (TryCollectEditorSubStatePaths(controller, layerIndex, shortName, out var matches) && matches.Count > 0)
+            {
+                if (matches.Count > 1)
+                    return $"子状态短名 \"{shortName}\" 在同一动画层中重名（{string.Join(" / ", matches)}），无法唯一定位，请填写完整状态路径。";
+                return $"子状态短名 \"{shortName}\" 缺少子状态机路径（匹配到 {matches[0]}），运行时无法保证唯一定位，请填写含子状态机路径的完整状态名。";
+            }
+#endif
+            return $"子状态短名 \"{shortName}\" 缺少子状态机路径，运行时无法保证唯一定位，请填写含子状态机路径的状态名（如 \"<子状态机>.{shortName}\" 或完整状态路径）。";
+        }
+
+        private static string BuildBareSubStateErrorMultiLayer(RuntimeAnimatorController controller, System.Collections.Generic.List<int> layers, string shortName)
+        {
+#if UNITY_EDITOR
+            var allMatches = new System.Collections.Generic.List<string>();
+            for (int i = 0; i < layers.Count; ++i)
+            {
+                if (TryCollectEditorSubStatePaths(controller, layers[i], shortName, out var layerMatches))
+                    allMatches.AddRange(layerMatches);
+            }
+            if (allMatches.Count > 0)
+                return $"子状态短名 \"{shortName}\" 在多个动画层中重名（{string.Join(" / ", allMatches)}），无法唯一定位，请填写含层名的完整状态路径。";
+#endif
+            return $"子状态短名 \"{shortName}\" 在多个动画层中重名且缺少子状态机路径，无法唯一定位，请填写含层名的完整状态路径。";
         }
 
         internal bool SameBaseTarget(SkillMotion other)
         {
             if (other == null || source != other.source || KeepBasePlaying != other.KeepBasePlaying) return false;
             if (source == Source.AnimatorState)
-                return string.Equals(layer, other.layer, StringComparison.Ordinal) &&
-                       string.Equals(state, other.state, StringComparison.Ordinal);
+                return string.Equals(StatePath, other.StatePath, StringComparison.Ordinal);
             if (transientClip || other.transientClip)
                 return ReferenceEquals(transientClip, other.transientClip);
             return SkillAnimationClipBinding.Same(clipBinding, other.clipBinding);
@@ -336,27 +531,29 @@ namespace SoftKitty
             }
             else
             {
+                if (!TryResolveAnimatorState(animator, out int resolvedLayer, out int resolvedHash, out _, out error))
+                    return false;
                 if (isBaseAnimation)
                 {
                     if (keepBaseStatePlaying)
                     {
                         if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
                         actor?.OnBaseAnimationSetToPlayable();
-                        player.PlayBaseState(animator, stateHash, layerIndex, transitionSeconds, initialTime);
+                        player.PlayBaseState(animator, resolvedHash, resolvedLayer, transitionSeconds, initialTime);
                     }
                     else if (actor)
                     {
-                        actor.PlayBaseAnimatorState(animator, stateHash, layerIndex, transitionSeconds, initialTime);
+                        actor.PlayBaseAnimatorState(animator, resolvedHash, resolvedLayer, transitionSeconds, initialTime);
                     }
                     else
                     {
                         if (player) player.ClearBaseClip(transitionSeconds);
-                        ApplyAnimatorState(animator, stateHash, layerIndex, transitionSeconds, initialTime, idempotent: true);
+                        ApplyAnimatorState(animator, resolvedHash, resolvedLayer, transitionSeconds, initialTime, idempotent: true);
                     }
                     return true;
                 }
 
-                actor?.RecordSkillState(animator, stateHash, layerIndex);
+                actor?.RecordSkillState(animator, resolvedHash, resolvedLayer);
                 if (player)
                 {
                     player.StopOverlayClip();
@@ -364,9 +561,9 @@ namespace SoftKitty
                 }
                 if (initialTime > 0.0001d)
                 {
-                    SkillClipPlayer.PlayForegroundState(animator, stateHash, layerIndex, (float)initialTime);
+                    SkillClipPlayer.PlayForegroundState(animator, resolvedHash, resolvedLayer, (float)initialTime);
                     animator.Update(0f);
-                    var stateInfo = animator.GetCurrentAnimatorStateInfo(layerIndex);
+                    var stateInfo = animator.GetCurrentAnimatorStateInfo(resolvedLayer);
                     if (!stateInfo.loop && stateInfo.length > 0f && initialTime >= stateInfo.length)
                     {
                         actor?.ClearActiveSkillStateForOverlayClip();
@@ -377,127 +574,14 @@ namespace SoftKitty
                         }
                     }
                 }
+                else if (restartFromZero || transitionSeconds <= 0.0001f)
+                {
+                    SkillClipPlayer.PlayForegroundState(animator, resolvedHash, resolvedLayer, 0f);
+                }
                 else
                 {
-                    SkillClipPlayer.PlayForegroundState(animator, stateHash, layerIndex, 0f, Mathf.Max(0f, transitionSeconds));
+                    SkillClipPlayer.PlayForegroundState(animator, resolvedHash, resolvedLayer, 0f, transitionSeconds);
                 }
-            }
-            return true;
-        }
-
-        internal static bool PlayForegroundMecanim(Animator animator, EntityComponent actor, string stateName, string contextLabel)
-        {
-            if (!animator || string.IsNullOrEmpty(stateName)) return false;
-            var runtimeController = animator.runtimeAnimatorController;
-            if (!runtimeController) return false;
-
-            int directHash = Animator.StringToHash(stateName);
-            int resolvedLayer = -1;
-            int knownFullPathHash = 0;
-
-            // 1) Explicit full path starting with "<LayerName>."
-            for (int l = 0; l < animator.layerCount; ++l)
-            {
-                string prefix = animator.GetLayerName(l) + ".";
-                if (stateName.StartsWith(prefix, StringComparison.Ordinal) && animator.HasState(l, directHash))
-                {
-                    resolvedLayer = l;
-                    knownFullPathHash = directHash;
-                    break;
-                }
-            }
-
-            // 2) Path relative to a layer ("Skill" or "Sub.Stab") -> "<LayerName>.<stateName>"
-            if (resolvedLayer < 0)
-            {
-                int matchCount = 0;
-                int firstLayer = -1;
-                int firstFullHash = 0;
-                for (int l = 0; l < animator.layerCount; ++l)
-                {
-                    int fullHash = Animator.StringToHash(animator.GetLayerName(l) + "." + stateName);
-                    if (!animator.HasState(l, fullHash)) continue;
-                    if (matchCount == 0)
-                    {
-                        firstLayer = l;
-                        firstFullHash = fullHash;
-                    }
-                    matchCount++;
-                }
-                if (matchCount == 1)
-                {
-                    resolvedLayer = firstLayer;
-                    knownFullPathHash = firstFullHash;
-                }
-                else if (matchCount > 1)
-                {
-                    Debug.LogWarning($"{contextLabel}：Mecanim 状态名 \"{stateName}\" 在多个动画层中重名，无法唯一定位，请填写含层名的完整状态路径。", animator);
-                    return false;
-                }
-            }
-
-            // 3) Sub-state short name ("Stab" -> "Base Layer.Sub.Stab"): verify uniqueness before playing
-            if (resolvedLayer < 0)
-            {
-                int layerMatchCount = 0;
-                int firstLayer = -1;
-                for (int l = 0; l < animator.layerCount; ++l)
-                {
-                    if (!animator.HasState(l, directHash)) continue;
-                    if (layerMatchCount == 0) firstLayer = l;
-                    layerMatchCount++;
-                }
-                if (layerMatchCount == 0)
-                {
-                    if (SGD_Settings.Instance.DebugLevel >= 1)
-                        Debug.LogWarning($"{contextLabel}：角色缺少 Animator State \"{stateName}\"。", animator);
-                    return false;
-                }
-                if (layerMatchCount > 1)
-                {
-                    Debug.LogWarning($"{contextLabel}：Mecanim 子状态短名 \"{stateName}\" 在多个动画层中重名，无法唯一定位，请填写完整状态路径。", animator);
-                    return false;
-                }
-#if UNITY_EDITOR
-                if (TryCollectEditorSubStatePaths(runtimeController, firstLayer, stateName, out var editorMatches))
-                {
-                    if (editorMatches.Count > 1)
-                    {
-                        Debug.LogWarning($"{contextLabel}：Mecanim 子状态短名 \"{stateName}\" 在控制器中重名（{string.Join(" / ", editorMatches)}），无法唯一定位，请填写完整状态路径。", animator);
-                        return false;
-                    }
-                    if (editorMatches.Count == 1)
-                    {
-                        resolvedLayer = firstLayer;
-                        knownFullPathHash = Animator.StringToHash(editorMatches[0]);
-                    }
-                }
-#endif
-                if (resolvedLayer < 0)
-                    resolvedLayer = firstLayer;
-            }
-
-            var player = animator.GetComponent<SkillClipPlayer>();
-            if (knownFullPathHash != 0)
-            {
-                actor?.RecordSkillState(animator, knownFullPathHash, resolvedLayer);
-                if (player)
-                {
-                    player.StopOverlayClip();
-                    player.NotifyUpperAnimatorStateStarted(0f);
-                }
-                SkillClipPlayer.PlayForegroundState(animator, knownFullPathHash, resolvedLayer, 0f);
-                return true;
-            }
-
-            // Player-build fallback for a unique sub-state short name: resolve actual fullPathHash from the foreground graph
-            int previousHash = animator.GetCurrentAnimatorStateInfo(resolvedLayer).fullPathHash;
-            int actualFullPathHash = SkillClipPlayer.PlayForegroundStateAndResolveHash(animator, stateName, resolvedLayer, 0f);
-            actor?.RecordSkillState(animator, actualFullPathHash != 0 ? actualFullPathHash : directHash, resolvedLayer, previousHash);
-            if (player)
-            {
-                player.StopOverlayClip();
-                player.NotifyUpperAnimatorStateStarted(0f);
             }
             return true;
         }

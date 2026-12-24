@@ -123,9 +123,13 @@ namespace SoftKitty
             animatorId = animator.GetInstanceID();
             if (binding.source == SkillMotion.Source.AnimatorState)
             {
-                layer = animator.GetLayerIndex(binding.layer);
-                hitState = Animator.StringToHash(binding.StatePath);
-                if (layer < 0 || !animator.HasState(layer, hitState)) { StopClip(); return false; }
+                if (!binding.TryResolveAnimatorState(animator, out layer, out hitState, out _, out string resolveError, out bool isPathAmbiguity))
+                {
+                    if (isPathAmbiguity && !string.IsNullOrEmpty(resolveError))
+                        Debug.LogWarning("受击动作 · " + resolveError, this);
+                    StopClip();
+                    return false;
+                }
                 int current = animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
                 var ownerActor = GameManager.FindEntityInstance(actorId);
                 if (ownerActor && ownerActor.TryGetBaseAnimatorState(animator, layer, out int baseHash))

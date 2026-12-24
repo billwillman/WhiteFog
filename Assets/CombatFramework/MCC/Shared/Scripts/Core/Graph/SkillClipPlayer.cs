@@ -732,24 +732,6 @@ namespace SoftKitty
             else animator.PlayInFixedTime(hash, layer, offset);
         }
 
-        internal static int PlayForegroundStateAndResolveHash(Animator animator, string stateName, int layer, float normalizedTime = 0f)
-        {
-            if (!animator || string.IsNullOrEmpty(stateName)) return 0;
-            if (TryGetForegroundController(animator, out var controller))
-            {
-                controller.Play(stateName, layer, normalizedTime);
-                if (animator.playableGraph.IsValid()) animator.playableGraph.Evaluate(0f);
-                return layer >= 0 && layer < controller.GetLayerCount()
-                    ? controller.GetCurrentAnimatorStateInfo(layer).fullPathHash
-                    : 0;
-            }
-            animator.Play(stateName, layer, normalizedTime);
-            animator.Update(0f);
-            return layer >= 0 && layer < animator.layerCount
-                ? animator.GetCurrentAnimatorStateInfo(layer).fullPathHash
-                : 0;
-        }
-
         private static bool IsControllerOnOrHeadingTo(AnimatorControllerPlayable controller, int layer, int stateHash)
         {
             if (!controller.IsValid() || layer < 0 || layer >= controller.GetLayerCount())

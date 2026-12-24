@@ -145,7 +145,7 @@ namespace SoftKitty.Tests
             return clip;
         }
 
-        private static AnimatorController BuildTestController(AnimationClip idle, AnimationClip run, AnimationClip skill, AnimationClip hit, AnimationClip autoExit = null)
+        private static AnimatorController BuildTestController(AnimationClip idle, AnimationClip run, AnimationClip skill, AnimationClip hit, AnimationClip autoExit = null, AnimationClip dup2 = null)
         {
             var ctrl = new AnimatorController { name = "BaseAnimTestController" };
             ctrl.AddLayer("Base Layer");
@@ -175,7 +175,22 @@ namespace SoftKitty.Tests
             sDup1.motion = skill;
             var sub2 = sm.AddStateMachine("Sub2");
             var sDup2 = sub2.AddState("Dup");
-            sDup2.motion = skill;
+            sDup2.motion = dup2 ? dup2 : skill;
+            var sSharedBase = sm.AddState("SharedTop");
+            sSharedBase.motion = skill;
+
+            ctrl.AddLayer("UpperBody");
+            var layers = ctrl.layers;
+            layers[1].defaultWeight = 0f;
+            ctrl.layers = layers;
+            var upperSm = ctrl.layers[1].stateMachine;
+            var sUpperIdle = upperSm.AddState("UpperIdle");
+            sUpperIdle.motion = idle;
+            upperSm.defaultState = sUpperIdle;
+            var sUpperOnly = upperSm.AddState("UpperOnly");
+            sUpperOnly.motion = dup2 ? dup2 : skill;
+            var sSharedUpper = upperSm.AddState("SharedTop");
+            sSharedUpper.motion = dup2 ? dup2 : skill;
             return ctrl;
         }
 
@@ -236,9 +251,10 @@ namespace SoftKitty.Tests
                 var nonLoopBaseClip = MakePoseClip("BaseNonLoop", 0.20f, 150f, false);
                 var skillClip = MakePoseClip("UpperSkill", 0.35f, -90f, false);
                 var shortSkillStateClip = MakePoseClip("UpperSkillState", 0.50f, -120f, false);
+                var dup2SkillStateClip = MakePoseClip("Dup2SkillState", 0.50f, -60f, false);
                 var hitClip = MakePoseClip("HitReact", 0.20f, 30f, false);
-                var ctrl = BuildTestController(idleClip, runClip, shortSkillStateClip, hitClip, nonLoopBaseClip);
-                cleanup.AddRange(new Object[] { idleClip, runClip, altBaseClip, nonLoopBaseClip, skillClip, shortSkillStateClip, hitClip, ctrl });
+                var ctrl = BuildTestController(idleClip, runClip, shortSkillStateClip, hitClip, nonLoopBaseClip, dup2SkillStateClip);
+                cleanup.AddRange(new Object[] { idleClip, runClip, altBaseClip, nonLoopBaseClip, skillClip, shortSkillStateClip, dup2SkillStateClip, hitClip, ctrl });
 
                 // ==================== CASE 1: Base Clip + Upper Clip (with Controller) ====================
                 var (actor1, anim1, bone1) = SpawnAnimatedActor("BaseClipActor", ctrl);
@@ -534,6 +550,8 @@ namespace SoftKitty.Tests
                 await WaitUntil(() => !bgPlayer.enabled && bgAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash, "Native Run restored");
 
                 await VerifyLegacyMecanimWithBases(ctrl, baseStateRun, bgRun, baseMotionA, runHash, skillHash);
+                await VerifyDelayedModelLoadResolution(ctrl, bgRun, runHash, skillHash);
+                await VerifyHitReactionPathResolution(ctrl, bgRun, runHash, skillHash);
                 Require(Play(bgRun), "Restore independent state before disabling actor");
                 bgActor.gameObject.SetActive(false);
                 Require(!bgPlayer.HasBaseController && !bgPlayer.isActiveAndEnabled && bgPlayer.BaseOutgoingClipCount == 0,
@@ -963,8 +981,10 @@ namespace SoftKitty.Tests
             var clipRunRestart = clipRunKeep.Copy();
             clipRunRestart.KeepBasePlaying = false;
             int stabHash = Animator.StringToHash("Base Layer.Sub.Stab");
+            int dup1Hash = Animator.StringToHash("Base Layer.Sub.Dup");
+            int dup2Hash = Animator.StringToHash("Base Layer.Sub2.Dup");
 
-            async Task CheckTwice(string label, SkillMotion baseMotion, string mecanimState, int expectedHash, bool usesPlayableBase, bool expectKeepPlaying)
+            async Task CheckTwice(string label, SkillMotion baseMotion, string mecanimState, int expectedHash, bool usesPlayableBase, bool expectKeepPlaying, float expectedYAngle = -120f)
             {
                 var (actor, anim, bone) = SpawnAnimatedActor("MecanimCompat_" + label, ctrl);
                 try
@@ -993,12 +1013,12 @@ namespace SoftKitty.Tests
                         ExecuteLegacyMecanim(actor, mecanimState);
                         await WaitSeconds(0.12f);
                         var fgInfo = anim.GetCurrentAnimatorStateInfo(0);
-                        float strikeAngleDiff = Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, -120f, 0f));
+                        float strikeAngleDiff = Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, expectedYAngle, 0f));
                         Require(actor.HasActiveSkillState && fgInfo.fullPathHash == expectedHash && fgInfo.normalizedTime < 1f,
                             $"{label} round {round}: foreground active (active={actor.HasActiveSkillState}, hash={fgInfo.fullPathHash}, expected={expectedHash}, norm={fgInfo.normalizedTime:0.###})");
                         if (usesPlayableBase)
                             Require(Near(player.OutputWeight, 0f), $"{label} round {round}: playable base ducked to 0 (got {player.OutputWeight:0.###})");
-                        Require(strikeAngleDiff < 5f, $"{label} round {round}: strike pose 240deg visible (diff={strikeAngleDiff:0.1})");
+                        Require(strikeAngleDiff < 5f, $"{label} round {round}: expected pose {expectedYAngle}deg visible (diff={strikeAngleDiff:0.1})");
 
                         await WaitUntil(() => !actor.HasActiveSkillState, $"{label} round {round}: strike completes");
                         if (usesPlayableBase)
@@ -1040,14 +1060,19 @@ namespace SoftKitty.Tests
             await CheckTwice("ClipKeep_Skill", clipRunKeep, "Skill", skillHash, usesPlayableBase: true, expectKeepPlaying: true);
             await CheckTwice("ClipRestart_Skill", clipRunRestart, "Skill", skillHash, usesPlayableBase: true, expectKeepPlaying: false);
 
-            // Issue 3: Sub-state short name ("Stab") and full path ("Base Layer.Sub.Stab") both work on 1st & 2nd attacks
-            await CheckTwice("BgState_SubShort", bgRun, "Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
-            await CheckTwice("ClipKeep_SubShort", clipRunKeep, "Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
-            await CheckTwice("NativeState_SubShort", nativeRun, "Stab", stabHash, usesPlayableBase: false, expectKeepPlaying: false);
+            // Relative sub-state path ("Sub.Stab") and explicit full path ("Base Layer.Sub.Stab") across base modes
+            await CheckTwice("BgState_SubRel", bgRun, "Sub.Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
+            await CheckTwice("ClipKeep_SubRel", clipRunKeep, "Sub.Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
+            await CheckTwice("NativeState_SubRel", nativeRun, "Sub.Stab", stabHash, usesPlayableBase: false, expectKeepPlaying: false);
             await CheckTwice("BgState_SubFull", bgRun, "Base Layer.Sub.Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
 
-            // Issue 3b: Duplicate sub-state short name ("Dup") logs a clear warning listing conflicting full paths and does not corrupt base
-            var (dupActor, dupAnim, dupBone) = SpawnAnimatedActor("MecanimCompat_DupWarn", ctrl);
+            // Explicit full/relative paths disambiguate same-layer duplicate sub-states ("Sub.Dup" 240deg vs "Sub2.Dup" 300deg)
+            await CheckTwice("BgState_SubDup1", bgRun, "Base Layer.Sub.Dup", dup1Hash, usesPlayableBase: true, expectKeepPlaying: true, expectedYAngle: -120f);
+            await CheckTwice("BgState_SubDup2", bgRun, "Base Layer.Sub2.Dup", dup2Hash, usesPlayableBase: true, expectKeepPlaying: true, expectedYAngle: -60f);
+            await CheckTwice("BgState_Sub2DupRel", bgRun, "Sub2.Dup", dup2Hash, usesPlayableBase: true, expectKeepPlaying: true, expectedYAngle: -60f);
+
+            // Unified strict resolution: bare sub-state short names ("Dup" and "Stab") are rejected identically without Editor/Player divergence
+            var (dupActor, dupAnim, dupBone) = SpawnAnimatedActor("MecanimCompat_BareShortReject", ctrl);
             var warnings = new List<string>();
             void OnLog(string condition, string stack, LogType type)
             {
@@ -1057,21 +1082,375 @@ namespace SoftKitty.Tests
             try
             {
                 await NextFrames(2);
-                Require(dupActor.PlaySkillMotion(bgRun, MakeCastState(dupActor), out _), "DupWarn: start bgRun");
+                // Direct StatePath / Check consistency assertions (no double-prefixing of "Base Layer.")
+                var fullPathBinding = new SkillMotion { source = SkillMotion.Source.AnimatorState, layer = "Base Layer", state = "Base Layer.Sub.Stab" };
+                Require(fullPathBinding.StatePath == "Base Layer.Sub.Stab", $"StatePath must not double-prefix layer (got {fullPathBinding.StatePath})");
+                Require(fullPathBinding.Check(dupAnim) == null, "Binding with explicit full path must pass Check");
+                Require(SkillMotion.ForLegacyMecanim("Skill").Check(dupAnim) == null, "Legacy Skill passes Check");
+                Require(SkillMotion.ForLegacyMecanim("Sub.Stab").Check(dupAnim) == null, "Legacy Sub.Stab passes Check");
+                Require(SkillMotion.ForLegacyMecanim("Base Layer.Sub.Stab").Check(dupAnim) == null, "Legacy Base Layer.Sub.Stab passes Check");
+                Require(SkillMotion.ForLegacyMecanim("Dup").Check(dupAnim) != null, "Bare duplicate short name Dup must fail Check");
+                Require(SkillMotion.ForLegacyMecanim("Stab").Check(dupAnim) != null, "Bare sub-state short name Stab must fail Check");
+                Require(new SkillMotion { source = SkillMotion.Source.AnimatorState, layer = "Base Layer", state = "Stab" }.Check(dupAnim) != null,
+                    "Binding with bare sub-state short name Stab must fail Check");
+
+                // Custom non-default layer name ("UpperBody") resolves dynamically without hardcoding "Base Layer"
+                Require(SkillMotion.ForLegacyMecanim("UpperOnly").TryResolveAnimatorState(dupAnim, out int upperLayer, out int upperHash, out string upperPath, out string upperErr) &&
+                        upperLayer == 1 && upperPath == "UpperBody.UpperOnly" && upperHash == Animator.StringToHash("UpperBody.UpperOnly") && upperErr == null,
+                    $"Custom layer state UpperOnly resolves dynamically to layer 1 (layer={upperLayer}, path={upperPath}, err={upperErr})");
+                Require(SkillMotion.ForLegacyMecanim("UpperBody.SharedTop").TryResolveAnimatorState(dupAnim, out int sharedUpperLayer, out int sharedUpperHash, out string sharedUpperPath, out string sharedUpperErr) &&
+                        sharedUpperLayer == 1 && sharedUpperPath == "UpperBody.SharedTop" && sharedUpperHash == Animator.StringToHash("UpperBody.SharedTop") && sharedUpperErr == null,
+                    $"Explicit custom layer path UpperBody.SharedTop resolves to layer 1 (layer={sharedUpperLayer}, path={sharedUpperPath}, err={sharedUpperErr})");
+                Require(!SkillMotion.ForLegacyMecanim("SharedTop").TryResolveAnimatorState(dupAnim, out _, out _, out _, out string crossErr, out bool crossAmbiguous) &&
+                        crossAmbiguous && crossErr != null && crossErr.Contains("Base Layer.SharedTop") && crossErr.Contains("UpperBody.SharedTop"),
+                    $"Cross-layer duplicate SharedTop must fail with both layer paths (err={crossErr})");
+                Require(new SkillMotion { source = SkillMotion.Source.AnimatorState, layer = "Base Layer", state = "UpperBody.UpperOnly" }
+                        .TryResolveAnimatorState(dupAnim, out int explicitCrossLayer, out _, out string explicitCrossPath, out _) &&
+                        explicitCrossLayer == 1 && explicitCrossPath == "UpperBody.UpperOnly",
+                    "Explicit custom layer prefix in binding resolves to UpperBody without double-prefixing");
+
+                Require(dupActor.PlaySkillMotion(bgRun, MakeCastState(dupActor), out _), "BareShortReject: start bgRun");
                 var dupPlayer = dupAnim.GetComponent<SkillClipPlayer>();
-                await WaitUntil(() => Near(dupPlayer.OutputWeight, 1f), "DupWarn: bgRun active");
+                await WaitUntil(() => Near(dupPlayer.OutputWeight, 1f), "BareShortReject: bgRun active");
+
+                warnings.Clear();
                 ExecuteLegacyMecanim(dupActor, "Dup");
                 await NextFrames(2);
                 Require(warnings.Any(w => w.Contains("Base Layer.Sub.Dup") && w.Contains("Base Layer.Sub2.Dup")),
-                    "Duplicate sub-state short name must warn with conflicting full paths");
+                    "Duplicate sub-state short name Dup must warn with conflicting full paths");
                 Require(!dupActor.HasActiveSkillState && Near(dupPlayer.OutputWeight, 1f) &&
                         Quaternion.Angle(dupBone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f,
-                    "Ambiguous duplicate short name must not hijack active base animation");
+                    "Ambiguous duplicate short name Dup must keep active Run base intact");
+
+                warnings.Clear();
+                ExecuteLegacyMecanim(dupActor, "Stab");
+                await NextFrames(2);
+                Require(warnings.Any(w => w.Contains("Stab") && w.Contains("Base Layer.Sub.Stab")),
+                    "Bare sub-state short name Stab must warn with required sub-state path");
+                Require(!dupActor.HasActiveSkillState && Near(dupPlayer.OutputWeight, 1f) &&
+                        Quaternion.Angle(dupBone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f,
+                    "Bare sub-state short name Stab must keep active Run base intact");
             }
             finally
             {
                 Application.logMessageReceived -= OnLog;
                 if (dupActor) Object.Destroy(dupActor.gameObject);
+                await NextFrames(1);
+            }
+        }
+
+        private static (EntityComponent actor, SkillOwnedPrefabSlot pendingSlot) SpawnPendingModelActor(string name)
+        {
+            const System.Reflection.BindingFlags Fields = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var go = new GameObject(name);
+            go.SetActive(false);
+            var actor = go.AddComponent<EntityComponent>();
+            actor.uid = ResolveTemplateUid();
+            var slotGo = new GameObject("PendingModelSlot");
+            slotGo.transform.SetParent(go.transform, false);
+            var slot = slotGo.AddComponent<SkillOwnedPrefabSlot>();
+            slot.enabled = false;
+            var stateField = typeof(SkillOwnedPrefabSlot).GetField("state", Fields);
+            stateField.SetValue(slot, Enum.Parse(stateField.FieldType, "Loading"));
+            typeof(EntityComponent).GetField("modelSlot", Fields).SetValue(actor, slot);
+            go.SetActive(true);
+            actor.AvailableForInteraction = true;
+            return (actor, slot);
+        }
+
+        private static (Animator animator, Transform bone) AttachLoadedModelAndReplay(EntityComponent actor, SkillOwnedPrefabSlot pendingSlot, RuntimeAnimatorController ctrl)
+        {
+            const System.Reflection.BindingFlags Flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            if (pendingSlot) Object.DestroyImmediate(pendingSlot.gameObject);
+            typeof(EntityComponent).GetField("modelSlot", Flags).SetValue(actor, null);
+            var boneGo = new GameObject("Bone");
+            boneGo.transform.SetParent(actor.transform, false);
+            var anim = actor.gameObject.AddComponent<Animator>();
+            anim.runtimeAnimatorController = ctrl;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            typeof(EntityComponent).GetField("skillAnimator", Flags).SetValue(actor, null);
+            typeof(EntityComponent).GetMethod("ReplayPendingMotion", Flags).Invoke(actor, null);
+            if (actor.TryGetComponent<HitReactionClipPlayer>(out var reaction))
+                reaction.ResumeWithModel();
+            return (anim, boneGo.transform);
+        }
+
+        private static async Task VerifyDelayedModelLoadResolution(
+            RuntimeAnimatorController ctrl,
+            SkillMotion bgRun,
+            int runHash,
+            int skillHash)
+        {
+            int stabHash = Animator.StringToHash("Base Layer.Sub.Stab");
+            int dup2Hash = Animator.StringToHash("Base Layer.Sub2.Dup");
+
+            async Task CheckDelayedPlay(string label, string stateInput, int expectedHash, float expectedYAngle, bool useBinding = false)
+            {
+                var (actor, slot) = SpawnPendingModelActor("DelayedModel_" + label);
+                try
+                {
+                    await NextFrames(1);
+                    Require(actor.IsModelLoading && !actor.SkillAnimator, $"{label}: actor begins in IsModelLoading state");
+                    Require(actor.PlaySkillMotion(bgRun, MakeCastState(actor), out string baseErr) && baseErr == null, $"{label}: queue pending base ({baseErr})");
+                    if (useBinding)
+                    {
+                        var binding = new SkillMotion { source = SkillMotion.Source.AnimatorState, layer = "Base Layer", state = stateInput, transitionSeconds = 0f };
+                        Require(actor.PlaySkillMotion(binding, MakeCastState(actor), out string err) && err == null, $"{label}: queue pending binding ({err})");
+                    }
+                    else
+                    {
+                        ExecuteLegacyMecanim(actor, stateInput);
+                    }
+                    Require(actor.HasPendingMotion, $"{label}: overlay motion queued while model loading");
+
+                    await WaitSeconds(0.14f);
+                    var (anim, bone) = AttachLoadedModelAndReplay(actor, slot, ctrl);
+                    await NextFrames(1);
+
+                    var fgInfo = anim.GetCurrentAnimatorStateInfo(0);
+                    var player = anim.GetComponent<SkillClipPlayer>();
+                    Require(actor.HasActiveSkillState && fgInfo.fullPathHash == expectedHash,
+                        $"{label}: delayed replay resolved exact state (active={actor.HasActiveSkillState}, hash={fgInfo.fullPathHash}, expected={expectedHash})");
+                    Require(fgInfo.normalizedTime >= 0.18f && fgInfo.normalizedTime < 1f,
+                        $"{label}: delayed replay caught up elapsed time (norm={fgInfo.normalizedTime:0.###})");
+                    Require(player != null && Near(player.OutputWeight, 0f), $"{label}: bgRun ducked during caught-up foreground");
+                    float poseDiff = Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, expectedYAngle, 0f));
+                    Require(poseDiff < 5f, $"{label}: expected pose {expectedYAngle}deg visible (diff={poseDiff:0.1})");
+
+                    await WaitUntil(() => !actor.HasActiveSkillState && Near(player.OutputWeight, 1f), $"{label}: completes and restores bgRun");
+                    await NextFrames(2);
+                    Require(Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f, $"{label}: Run pose 60deg restored");
+                    Debug.Log($"DELAYED_MODEL PASS case={label} input={stateInput} norm={fgInfo.normalizedTime:0.###}");
+                }
+                finally
+                {
+                    if (actor) Object.Destroy(actor.gameObject);
+                    await NextFrames(1);
+                }
+            }
+
+            await CheckDelayedPlay("Legacy_Skill", "Skill", skillHash, -120f);
+            await CheckDelayedPlay("Legacy_SubRel", "Sub.Stab", stabHash, -120f);
+            await CheckDelayedPlay("Legacy_SubFull", "Base Layer.Sub.Stab", stabHash, -120f);
+            await CheckDelayedPlay("Legacy_Sub2DupFull", "Base Layer.Sub2.Dup", dup2Hash, -60f);
+            await CheckDelayedPlay("Binding_SubFull", "Base Layer.Sub.Stab", stabHash, -120f, useBinding: true);
+
+            // Bare sub-state short names fail identically on delayed model replay with warning and preserve bgRun
+            foreach (var bare in new[] { ("Stab", "Base Layer.Sub.Stab"), ("Dup", "Base Layer.Sub2.Dup") })
+            {
+                var (actor, slot) = SpawnPendingModelActor("DelayedModel_Reject_" + bare.Item1);
+                var warnings = new List<string>();
+                void OnLog(string condition, string stack, LogType type)
+                {
+                    if (type == LogType.Warning) warnings.Add(condition);
+                }
+                Application.logMessageReceived += OnLog;
+                try
+                {
+                    await NextFrames(1);
+                    Require(actor.PlaySkillMotion(bgRun, MakeCastState(actor), out _), $"DelayedReject_{bare.Item1}: queue bgRun");
+                    ExecuteLegacyMecanim(actor, bare.Item1);
+                    await WaitSeconds(0.05f);
+                    var (anim, bone) = AttachLoadedModelAndReplay(actor, slot, ctrl);
+                    var player = anim.GetComponent<SkillClipPlayer>();
+                    Require(player != null, $"DelayedReject_{bare.Item1}: SkillClipPlayer created for bgRun");
+                    await WaitUntil(() => Near(player.OutputWeight, 1f), $"DelayedReject_{bare.Item1}: bgRun finishes blending in");
+                    await NextFrames(2);
+                    Require(warnings.Any(w => w.Contains(bare.Item2)),
+                        $"DelayedReject_{bare.Item1}: warning must mention candidate path {bare.Item2}");
+                    Require(!actor.HasActiveSkillState && Near(player.OutputWeight, 1f) &&
+                            player.BaseStateInfo.fullPathHash == runHash &&
+                            Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f,
+                        $"DelayedReject_{bare.Item1}: rejected short name must keep bgRun intact (active={actor.HasActiveSkillState}, outW={player.OutputWeight:0.###}, baseHash={player.BaseStateInfo.fullPathHash}, boneY={bone.localEulerAngles.y:0.1})");
+                }
+                finally
+                {
+                    Application.logMessageReceived -= OnLog;
+                    if (actor) Object.Destroy(actor.gameObject);
+                    await NextFrames(1);
+                }
+            }
+
+            // InterruptCast before model loads must cancel pending replay
+            var (intActor, intSlot) = SpawnPendingModelActor("DelayedModel_Interrupted");
+            try
+            {
+                await NextFrames(1);
+                Require(intActor.PlaySkillMotion(bgRun, MakeCastState(intActor), out _), "DelayedInterrupt: queue bgRun");
+                ExecuteLegacyMecanim(intActor, "Base Layer.Sub.Stab");
+                Require(intActor.HasPendingMotion, "DelayedInterrupt: motion queued before interrupt");
+                intActor.InterruptCast();
+                Require(!intActor.HasPendingMotion, "DelayedInterrupt: InterruptCast clears pending overlay motion");
+                await WaitSeconds(0.08f);
+                var (anim, bone) = AttachLoadedModelAndReplay(intActor, intSlot, ctrl);
+                var player = anim.GetComponent<SkillClipPlayer>();
+                Require(player != null, "DelayedInterrupt: SkillClipPlayer created for bgRun");
+                await WaitUntil(() => Near(player.OutputWeight, 1f), "DelayedInterrupt: bgRun active");
+                await NextFrames(2);
+                Require(!intActor.HasActiveSkillState && Near(player.OutputWeight, 1f) &&
+                        Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f,
+                    "DelayedInterrupt: interrupted cast must NOT replay after model loads");
+            }
+            finally
+            {
+                if (intActor) Object.Destroy(intActor.gameObject);
+                await NextFrames(1);
+            }
+        }
+
+        private static async Task VerifyHitReactionPathResolution(
+            RuntimeAnimatorController ctrl,
+            SkillMotion bgRun,
+            int runHash,
+            int skillHash)
+        {
+            int stabHash = Animator.StringToHash("Base Layer.Sub.Stab");
+            int dup2Hash = Animator.StringToHash("Base Layer.Sub2.Dup");
+
+            HitReactionGraph MakeHitGraph(string name, string stateInput, bool legacyMecanim)
+            {
+                var graph = ScriptableObject.CreateInstance<HitReactionGraph>();
+                graph.name = name;
+                graph.entry.interruptCastOnEnter = false;
+                graph.entry.minTriggerInterval = 0f;
+                graph.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                var node = SkillWorkbench.AddConfiguredAction(graph.RootSet, "Animation", 0, 0f, isHitReaction: true);
+                if (legacyMecanim)
+                {
+                    node.IntValues[0] = (int)AnimationAction.AnimTypes.Mecanim;
+                    while (node.StringValues.Count <= 1) node.StringValues.Add("");
+                    node.StringValues[1] = stateInput;
+                    node.motion = null;
+                }
+                else
+                {
+                    node.motion = new SkillMotion
+                    {
+                        source = SkillMotion.Source.AnimatorState,
+                        layer = "Base Layer",
+                        state = stateInput,
+                        transitionSeconds = 0f
+                    };
+                }
+                return graph;
+            }
+
+            HitReactionContext MakeHitCtx(EntityComponent victim, int seed) => new HitReactionContext
+            {
+                VictimRuntimeId = victim.mData.RuntimeId,
+                HitDirection = Vector3.back,
+                HitPoint = victim.transform.position,
+                DamageAmount = 10f,
+                CombatEventSeed = (ulong)seed,
+                HitSegment = 1,
+                SourceCastVersion = 1
+            };
+
+            var (actor, anim, bone) = SpawnAnimatedActor("HitReactionPathActor", ctrl);
+            var createdGraphs = new List<HitReactionGraph>();
+            var warnings = new List<string>();
+            void OnLog(string condition, string stack, LogType type)
+            {
+                if (type == LogType.Warning) warnings.Add(condition);
+            }
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                await NextFrames(2);
+                Require(actor.PlaySkillMotion(bgRun, MakeCastState(actor), out _), "HitPath: start bgRun");
+                var clipPlayer = anim.GetComponent<SkillClipPlayer>();
+                await WaitUntil(() => Near(clipPlayer.OutputWeight, 1f), "HitPath: bgRun active");
+
+                var validCases = new (string label, string input, bool legacy, int hash, float angle)[]
+                {
+                    ("Binding_Skill", "Skill", false, skillHash, -120f),
+                    ("Binding_SubRel", "Sub.Stab", false, stabHash, -120f),
+                    ("Binding_SubFull", "Base Layer.Sub.Stab", false, stabHash, -120f),
+                    ("Legacy_SubRel", "Sub.Stab", true, stabHash, -120f),
+                    ("Legacy_Sub2DupFull", "Base Layer.Sub2.Dup", true, dup2Hash, -60f),
+                };
+
+                int seed = 100;
+                foreach (var c in validCases)
+                {
+                    var g = MakeHitGraph("HitPath_" + c.label, c.input, c.legacy);
+                    createdGraphs.Add(g);
+                    Require(HitReactionRunner.TryStart(g, MakeHitCtx(actor, ++seed), out ulong runId) && runId != 0,
+                        $"HitPath_{c.label}: runner starts");
+                    await WaitUntil(() => actor.GetComponent<HitReactionClipPlayer>()?.HasMatchedMotion == true,
+                        $"HitPath_{c.label}: matched motion");
+                    var hp = actor.GetComponent<HitReactionClipPlayer>();
+                    await WaitSeconds(0.08f);
+                    var info = anim.GetCurrentAnimatorStateInfo(0);
+                    Require(info.fullPathHash == c.hash && Near(clipPlayer.OutputWeight, 0f),
+                        $"HitPath_{c.label}: exact state active & bgRun ducked (hash={info.fullPathHash}, expected={c.hash}, outW={clipPlayer.OutputWeight:0.###})");
+                    Require(Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, c.angle, 0f)) < 5f,
+                        $"HitPath_{c.label}: expected pose {c.angle}deg visible");
+                    await WaitUntil(() => !hp.IsPlayingOrLoading && Near(clipPlayer.OutputWeight, 1f),
+                        $"HitPath_{c.label}: finishes and restores bgRun");
+                    await NextFrames(2);
+                    Require(Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f,
+                        $"HitPath_{c.label}: Run 60deg restored");
+                    Debug.Log($"HIT_PATH PASS case={c.label} input={c.input}");
+                }
+
+                // Bare sub-state short names rejected cleanly in HitReaction too, keeping bgRun intact
+                foreach (var bare in new[] { ("Dup", "Base Layer.Sub.Dup", true), ("Stab", "Base Layer.Sub.Stab", false) })
+                {
+                    warnings.Clear();
+                    var g = MakeHitGraph("HitPath_Reject_" + bare.Item1, bare.Item1, bare.Item3);
+                    createdGraphs.Add(g);
+                    Require(HitReactionRunner.TryStart(g, MakeHitCtx(actor, ++seed), out ulong rejectRunId) && rejectRunId != 0,
+                        $"HitPath_Reject_{bare.Item1}: runner enters to evaluate motion node");
+                    await NextFrames(2);
+                    var hp = actor.GetComponent<HitReactionClipPlayer>();
+                    Require(hp == null || !hp.HasMatchedMotion, $"HitPath_Reject_{bare.Item1}: bare short name must not match");
+                    Require(warnings.Any(w => w.Contains(bare.Item2)),
+                        $"HitPath_Reject_{bare.Item1}: warning must mention candidate path {bare.Item2}");
+                    Require(Near(clipPlayer.OutputWeight, 1f) &&
+                            Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f,
+                        $"HitPath_Reject_{bare.Item1}: bgRun must stay intact");
+                }
+
+                // Delayed model load during HitReaction with explicit full path ("Base Layer.Sub.Stab")
+                var (pendingHitActor, pendingHitSlot) = SpawnPendingModelActor("HitPath_DelayedModel");
+                try
+                {
+                    await NextFrames(1);
+                    Require(pendingHitActor.PlaySkillMotion(bgRun, MakeCastState(pendingHitActor), out _), "HitDelayed: queue bgRun");
+                    var g = MakeHitGraph("HitPath_DelayedFull", "Base Layer.Sub.Stab", legacyMecanim: true);
+                    createdGraphs.Add(g);
+                    Require(HitReactionRunner.TryStart(g, MakeHitCtx(pendingHitActor, ++seed), out ulong runId) && runId != 0,
+                        "HitDelayed: runner starts while model loading");
+                    await WaitUntil(() => pendingHitActor.GetComponent<HitReactionClipPlayer>()?.IsWaitingForModel == true,
+                        "HitDelayed: HitReactionClipPlayer waits for model");
+                    await WaitSeconds(0.08f);
+                    var (delayedAnim, delayedBone) = AttachLoadedModelAndReplay(pendingHitActor, pendingHitSlot, ctrl);
+                    await WaitUntil(() => pendingHitActor.GetComponent<HitReactionClipPlayer>()?.HasMatchedMotion == true,
+                        "HitDelayed: resumes into matched sub-state when model arrives");
+                    await NextFrames(2);
+                    Require(delayedAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == stabHash,
+                        "HitDelayed: exact Base Layer.Sub.Stab playing after model load");
+                    Require(Quaternion.Angle(delayedBone.localRotation, Quaternion.Euler(0f, -120f, 0f)) < 5f,
+                        "HitDelayed: 240deg pose visible after model load");
+                    var delayedHp = pendingHitActor.GetComponent<HitReactionClipPlayer>();
+                    var delayedClipPlayer = delayedAnim.GetComponent<SkillClipPlayer>();
+                    await WaitUntil(() => !delayedHp.IsPlayingOrLoading && delayedClipPlayer != null && Near(delayedClipPlayer.OutputWeight, 1f),
+                        "HitDelayed: finishes and restores bgRun");
+                    Debug.Log("HIT_PATH PASS case=DelayedModel_SubFull");
+                }
+                finally
+                {
+                    if (pendingHitActor) Object.Destroy(pendingHitActor.gameObject);
+                    await NextFrames(1);
+                }
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                foreach (var g in createdGraphs)
+                    if (g) Object.Destroy(g);
+                if (actor) Object.Destroy(actor.gameObject);
                 await NextFrames(1);
             }
         }

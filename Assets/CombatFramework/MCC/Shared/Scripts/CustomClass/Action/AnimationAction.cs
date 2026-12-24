@@ -75,16 +75,20 @@ namespace SoftKitty{
                 legacy.Play(clipName);
             else if (AnimType == AnimTypes.Mecanim)
             {
-                if (_runtime.RootState.isHitReaction)
-                    actor.PlaySkillMotion(new SkillMotion { state = stateName, transitionSeconds = 0f }, _runtime, out _);
-                else if (actor.SkillAnimator is Animator animator)
+                var legacyBinding = SkillMotion.ForLegacyMecanim(stateName);
+                string context = "<AnimationAction> [" + Uid + "]";
+                if (!actor.PlaySkillMotion(legacyBinding, _runtime, out var error, context) && error != null)
                 {
-                    SkillMotion.PlayForegroundMecanim(animator, actor, stateName, "<AnimationAction> [" + Uid + "]");
+                    if (!actor.SkillAnimator && !actor.IsModelLoading && !_runtime.RootState.isHitReaction)
+                    {
+                        if (SGD_Settings.Instance.DebugLevel >= 1)
+                            Debug.LogError(context + " 找不到相应的动画组件。", actor);
+                    }
+                    else
+                    {
+                        Debug.LogWarning(context + " · " + error, actor);
+                    }
                 }
-                else if (actor.IsModelLoading && !string.IsNullOrEmpty(stateName))
-                    actor.PlaySkillMotion(new SkillMotion { source = SkillMotion.Source.AnimatorState, state = stateName, transitionSeconds = 0f }, _runtime, out _, "<AnimationAction> [" + Uid + "]");
-                else if (SGD_Settings.Instance.DebugLevel >= 1)
-                    Debug.LogError("<AnimationAction> [" + Uid + "] 找不到相应的动画组件。", actor);
             }
             else if (SGD_Settings.Instance.DebugLevel >= 1)
                 Debug.LogError("<AnimationAction> [" + Uid + "] 找不到相应的动画组件。", actor);
