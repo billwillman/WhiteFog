@@ -141,12 +141,12 @@ namespace SoftKitty
             return false;
         }
 
-        internal void RecordSkillState(Animator animator, int hash, int layer)
+        internal void RecordSkillState(Animator animator, int hash, int layer, int? precedingHashOverride = null)
         {
             if (hasBaseAnimatorState && baseStateLayer == layer && baseStateHash != 0)
                 precedingState = baseStateHash;
             else if (!HasActiveSkillState || layer != skillStateLayer)
-                precedingState = animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
+                precedingState = precedingHashOverride ?? animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
             skillStateHash = hash;
             skillStateLayer = layer;
             skillStateFrame = Time.frameCount;

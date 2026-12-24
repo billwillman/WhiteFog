@@ -385,6 +385,153 @@ namespace SoftKitty
             return true;
         }
 
+        internal static bool PlayForegroundMecanim(Animator animator, EntityComponent actor, string stateName, string contextLabel)
+        {
+            if (!animator || string.IsNullOrEmpty(stateName)) return false;
+            var runtimeController = animator.runtimeAnimatorController;
+            if (!runtimeController) return false;
+
+            int directHash = Animator.StringToHash(stateName);
+            int resolvedLayer = -1;
+            int knownFullPathHash = 0;
+
+            // 1) Explicit full path starting with "<LayerName>."
+            for (int l = 0; l < animator.layerCount; ++l)
+            {
+                string prefix = animator.GetLayerName(l) + ".";
+                if (stateName.StartsWith(prefix, StringComparison.Ordinal) && animator.HasState(l, directHash))
+                {
+                    resolvedLayer = l;
+                    knownFullPathHash = directHash;
+                    break;
+                }
+            }
+
+            // 2) Path relative to a layer ("Skill" or "Sub.Stab") -> "<LayerName>.<stateName>"
+            if (resolvedLayer < 0)
+            {
+                int matchCount = 0;
+                int firstLayer = -1;
+                int firstFullHash = 0;
+                for (int l = 0; l < animator.layerCount; ++l)
+                {
+                    int fullHash = Animator.StringToHash(animator.GetLayerName(l) + "." + stateName);
+                    if (!animator.HasState(l, fullHash)) continue;
+                    if (matchCount == 0)
+                    {
+                        firstLayer = l;
+                        firstFullHash = fullHash;
+                    }
+                    matchCount++;
+                }
+                if (matchCount == 1)
+                {
+                    resolvedLayer = firstLayer;
+                    knownFullPathHash = firstFullHash;
+                }
+                else if (matchCount > 1)
+                {
+                    Debug.LogWarning($"{contextLabel}：Mecanim 状态名 \"{stateName}\" 在多个动画层中重名，无法唯一定位，请填写含层名的完整状态路径。", animator);
+                    return false;
+                }
+            }
+
+            // 3) Sub-state short name ("Stab" -> "Base Layer.Sub.Stab"): verify uniqueness before playing
+            if (resolvedLayer < 0)
+            {
+                int layerMatchCount = 0;
+                int firstLayer = -1;
+                for (int l = 0; l < animator.layerCount; ++l)
+                {
+                    if (!animator.HasState(l, directHash)) continue;
+                    if (layerMatchCount == 0) firstLayer = l;
+                    layerMatchCount++;
+                }
+                if (layerMatchCount == 0)
+                {
+                    if (SGD_Settings.Instance.DebugLevel >= 1)
+                        Debug.LogWarning($"{contextLabel}：角色缺少 Animator State \"{stateName}\"。", animator);
+                    return false;
+                }
+                if (layerMatchCount > 1)
+                {
+                    Debug.LogWarning($"{contextLabel}：Mecanim 子状态短名 \"{stateName}\" 在多个动画层中重名，无法唯一定位，请填写完整状态路径。", animator);
+                    return false;
+                }
+#if UNITY_EDITOR
+                if (TryCollectEditorSubStatePaths(runtimeController, firstLayer, stateName, out var editorMatches))
+                {
+                    if (editorMatches.Count > 1)
+                    {
+                        Debug.LogWarning($"{contextLabel}：Mecanim 子状态短名 \"{stateName}\" 在控制器中重名（{string.Join(" / ", editorMatches)}），无法唯一定位，请填写完整状态路径。", animator);
+                        return false;
+                    }
+                    if (editorMatches.Count == 1)
+                    {
+                        resolvedLayer = firstLayer;
+                        knownFullPathHash = Animator.StringToHash(editorMatches[0]);
+                    }
+                }
+#endif
+                if (resolvedLayer < 0)
+                    resolvedLayer = firstLayer;
+            }
+
+            var player = animator.GetComponent<SkillClipPlayer>();
+            if (knownFullPathHash != 0)
+            {
+                actor?.RecordSkillState(animator, knownFullPathHash, resolvedLayer);
+                if (player)
+                {
+                    player.StopOverlayClip();
+                    player.NotifyUpperAnimatorStateStarted(0f);
+                }
+                SkillClipPlayer.PlayForegroundState(animator, knownFullPathHash, resolvedLayer, 0f);
+                return true;
+            }
+
+            // Player-build fallback for a unique sub-state short name: resolve actual fullPathHash from the foreground graph
+            int previousHash = animator.GetCurrentAnimatorStateInfo(resolvedLayer).fullPathHash;
+            int actualFullPathHash = SkillClipPlayer.PlayForegroundStateAndResolveHash(animator, stateName, resolvedLayer, 0f);
+            actor?.RecordSkillState(animator, actualFullPathHash != 0 ? actualFullPathHash : directHash, resolvedLayer, previousHash);
+            if (player)
+            {
+                player.StopOverlayClip();
+                player.NotifyUpperAnimatorStateStarted(0f);
+            }
+            return true;
+        }
+
+#if UNITY_EDITOR
+        private static bool TryCollectEditorSubStatePaths(RuntimeAnimatorController runtime, int layerIndex, string shortName, out System.Collections.Generic.List<string> matches)
+        {
+            matches = null;
+            var wrapped = runtime as AnimatorOverrideController;
+            var controller = (wrapped ? wrapped.runtimeAnimatorController : runtime) as UnityEditor.Animations.AnimatorController;
+            if (!controller || layerIndex < 0 || layerIndex >= controller.layers.Length) return false;
+            var layer = controller.layers[layerIndex];
+            var machine = layer.syncedLayerIndex >= 0 ? controller.layers[layer.syncedLayerIndex].stateMachine : layer.stateMachine;
+            if (!machine) return false;
+            matches = new System.Collections.Generic.List<string>();
+            CollectStatePathsByShortName(machine, layer.name + ".", shortName, matches);
+            return true;
+        }
+
+        private static void CollectStatePathsByShortName(UnityEditor.Animations.AnimatorStateMachine machine, string prefix, string shortName, System.Collections.Generic.List<string> results)
+        {
+            foreach (var child in machine.states)
+            {
+                if (child.state && string.Equals(child.state.name, shortName, StringComparison.Ordinal))
+                    results.Add(prefix + child.state.name);
+            }
+            foreach (var sub in machine.stateMachines)
+            {
+                if (sub.stateMachine)
+                    CollectStatePathsByShortName(sub.stateMachine, prefix + sub.stateMachine.name + ".", shortName, results);
+            }
+        }
+#endif
+
         internal static bool IsAnimatorOnOrHeadingTo(Animator animator, int layerIndex, int stateHash)
         {
             if (!animator || !animator.runtimeAnimatorController || layerIndex < 0 || layerIndex >= animator.layerCount)

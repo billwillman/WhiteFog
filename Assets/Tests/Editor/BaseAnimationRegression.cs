@@ -168,6 +168,14 @@ namespace SoftKitty.Tests
                 tr.exitTime = 1f;
                 tr.duration = 0f;
             }
+            var sub = sm.AddStateMachine("Sub");
+            var sStab = sub.AddState("Stab");
+            sStab.motion = skill;
+            var sDup1 = sub.AddState("Dup");
+            sDup1.motion = skill;
+            var sub2 = sm.AddStateMachine("Sub2");
+            var sDup2 = sub2.AddState("Dup");
+            sDup2.motion = skill;
             return ctrl;
         }
 
@@ -524,6 +532,8 @@ namespace SoftKitty.Tests
 
                 Require(Play(baseStateRun), "Switch off background playback for same Run");
                 await WaitUntil(() => !bgPlayer.enabled && bgAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash, "Native Run restored");
+
+                await VerifyLegacyMecanimWithBases(ctrl, baseStateRun, bgRun, baseMotionA, runHash, skillHash);
                 Require(Play(bgRun), "Restore independent state before disabling actor");
                 bgActor.gameObject.SetActive(false);
                 Require(!bgPlayer.HasBaseController && !bgPlayer.isActiveAndEnabled && bgPlayer.BaseOutgoingClipCount == 0,
@@ -919,10 +929,151 @@ namespace SoftKitty.Tests
             Require(player.BaseCurrentTime < 0.001d, "Non-loop clip restarts from first frame with blending off");
             await WaitUntil(() => player.BaseCurrentTime > 0.1d, "Restarted non-loop clip plays again");
             Require(Play(run) && Play(upper), "Switch back to continuous playback");
-            await WaitUntil(() => Near(player.OverlayRootWeight, 1f), "Continuous base hidden again");
+            await WaitUntil(() => player.OverlayRootWeight >= 0.9999f, "Continuous base hidden again");
             await WaitSeconds(0.1f);
             player.StopOverlayClip();
             Require(player.BaseCurrentTime > 0.05d, "Switching clip clears prior restart setting");
+        }
+
+        private static void ExecuteLegacyMecanim(EntityComponent actor, string stateName)
+        {
+            var root = SkillWorkbench.CreateSkillRoot(0, false);
+            var node = SkillWorkbench.AddAction(root, "Animation", 0f);
+            node.IntValues[0] = (int)AnimationAction.AnimTypes.Mecanim;
+            while (node.StringValues.Count <= 1) node.StringValues.Add("");
+            node.StringValues[1] = stateName;
+            var ent = root.Entities.First(e => node.inputPort[1].uid.Contains(e.Uid + "#0"));
+            ent.Type = EntityType.Dealer;
+            var compiled = new CombatRoot().InitRoot(root);
+            var rt = new GraphRuntimeState();
+            compiled.InitRuntimeState(ref rt);
+            rt.RootState.SetInvolvedEntity("Dealer", actor.mData);
+            rt = rt.ForCast(actor.mData);
+            compiled.ExecuteAction(compiled.NodeDic[node.Uid], rt);
+        }
+
+        private static async Task VerifyLegacyMecanimWithBases(
+            RuntimeAnimatorController ctrl,
+            SkillMotion nativeRun,
+            SkillMotion bgRun,
+            SkillMotion clipRunKeep,
+            int runHash,
+            int skillHash)
+        {
+            var clipRunRestart = clipRunKeep.Copy();
+            clipRunRestart.KeepBasePlaying = false;
+            int stabHash = Animator.StringToHash("Base Layer.Sub.Stab");
+
+            async Task CheckTwice(string label, SkillMotion baseMotion, string mecanimState, int expectedHash, bool usesPlayableBase, bool expectKeepPlaying)
+            {
+                var (actor, anim, bone) = SpawnAnimatedActor("MecanimCompat_" + label, ctrl);
+                try
+                {
+                    await NextFrames(2);
+                    Require(actor.PlaySkillMotion(baseMotion, MakeCastState(actor), out string err) && err == null, $"{label}: start base ({err})");
+                    var player = anim.GetComponent<SkillClipPlayer>();
+                    if (usesPlayableBase)
+                    {
+                        Require(player != null, $"{label}: SkillClipPlayer exists");
+                        await WaitUntil(() => Near(player.OutputWeight, 1f), $"{label}: playable base ready");
+                        await WaitSeconds(0.16f);
+                    }
+                    else
+                    {
+                        await WaitUntil(() => !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash, $"{label}: native Run ready");
+                        await WaitSeconds(0.16f);
+                    }
+
+                    for (int round = 1; round <= 2; ++round)
+                    {
+                        double baseBefore = usesPlayableBase
+                            ? (baseMotion.source == SkillMotion.Source.AnimatorState ? player.BaseStateInfo.normalizedTime : player.BaseCurrentTime)
+                            : 0d;
+
+                        ExecuteLegacyMecanim(actor, mecanimState);
+                        await WaitSeconds(0.12f);
+                        var fgInfo = anim.GetCurrentAnimatorStateInfo(0);
+                        float strikeAngleDiff = Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, -120f, 0f));
+                        Require(actor.HasActiveSkillState && fgInfo.fullPathHash == expectedHash && fgInfo.normalizedTime < 1f,
+                            $"{label} round {round}: foreground active (active={actor.HasActiveSkillState}, hash={fgInfo.fullPathHash}, expected={expectedHash}, norm={fgInfo.normalizedTime:0.###})");
+                        if (usesPlayableBase)
+                            Require(Near(player.OutputWeight, 0f), $"{label} round {round}: playable base ducked to 0 (got {player.OutputWeight:0.###})");
+                        Require(strikeAngleDiff < 5f, $"{label} round {round}: strike pose 240deg visible (diff={strikeAngleDiff:0.1})");
+
+                        await WaitUntil(() => !actor.HasActiveSkillState, $"{label} round {round}: strike completes");
+                        if (usesPlayableBase)
+                            await WaitUntil(() => Near(player.OutputWeight, 1f), $"{label} round {round}: playable base weight restores to 1");
+                        else
+                            await WaitUntil(() => !anim.IsInTransition(0) && anim.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash,
+                                $"{label} round {round}: native Run state restores");
+                        await NextFrames(2);
+                        float runAngleDiff = Quaternion.Angle(bone.localRotation, Quaternion.Euler(0f, 60f, 0f));
+                        Require(runAngleDiff < 5f, $"{label} round {round}: Run pose 60deg restored (diff={runAngleDiff:0.1})");
+
+                        if (usesPlayableBase && baseMotion.source == SkillMotion.Source.AnimatorState && expectKeepPlaying)
+                        {
+                            float after = player.BaseStateInfo.normalizedTime;
+                            Require(player.BaseStateInfo.fullPathHash == runHash && after > baseBefore + 0.35f,
+                                $"{label} round {round}: bg Run continued ({baseBefore:0.###} -> {after:0.###})");
+                        }
+                        else if (usesPlayableBase && baseMotion.source == SkillMotion.Source.AnimationClip)
+                        {
+                            double after = player.BaseCurrentTime;
+                            if (expectKeepPlaying)
+                                Require(after > baseBefore + 0.35d, $"{label} round {round}: clip Run continued ({baseBefore:0.###} -> {after:0.###})");
+                            else
+                                Require(after < 0.25d, $"{label} round {round}: clip Run restarted from 0 (after={after:0.###})");
+                        }
+                    }
+                    Debug.Log($"MECANIM_COMPAT PASS case={label} state={mecanimState}");
+                }
+                finally
+                {
+                    if (actor) Object.Destroy(actor.gameObject);
+                    await NextFrames(1);
+                }
+            }
+
+            // Issue 1 + Issue 2: Consecutive 1st & 2nd Mecanim attacks across all 4 base configurations
+            await CheckTwice("BgState_Skill", bgRun, "Skill", skillHash, usesPlayableBase: true, expectKeepPlaying: true);
+            await CheckTwice("NativeState_Skill", nativeRun, "Skill", skillHash, usesPlayableBase: false, expectKeepPlaying: false);
+            await CheckTwice("ClipKeep_Skill", clipRunKeep, "Skill", skillHash, usesPlayableBase: true, expectKeepPlaying: true);
+            await CheckTwice("ClipRestart_Skill", clipRunRestart, "Skill", skillHash, usesPlayableBase: true, expectKeepPlaying: false);
+
+            // Issue 3: Sub-state short name ("Stab") and full path ("Base Layer.Sub.Stab") both work on 1st & 2nd attacks
+            await CheckTwice("BgState_SubShort", bgRun, "Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
+            await CheckTwice("ClipKeep_SubShort", clipRunKeep, "Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
+            await CheckTwice("NativeState_SubShort", nativeRun, "Stab", stabHash, usesPlayableBase: false, expectKeepPlaying: false);
+            await CheckTwice("BgState_SubFull", bgRun, "Base Layer.Sub.Stab", stabHash, usesPlayableBase: true, expectKeepPlaying: true);
+
+            // Issue 3b: Duplicate sub-state short name ("Dup") logs a clear warning listing conflicting full paths and does not corrupt base
+            var (dupActor, dupAnim, dupBone) = SpawnAnimatedActor("MecanimCompat_DupWarn", ctrl);
+            var warnings = new List<string>();
+            void OnLog(string condition, string stack, LogType type)
+            {
+                if (type == LogType.Warning) warnings.Add(condition);
+            }
+            Application.logMessageReceived += OnLog;
+            try
+            {
+                await NextFrames(2);
+                Require(dupActor.PlaySkillMotion(bgRun, MakeCastState(dupActor), out _), "DupWarn: start bgRun");
+                var dupPlayer = dupAnim.GetComponent<SkillClipPlayer>();
+                await WaitUntil(() => Near(dupPlayer.OutputWeight, 1f), "DupWarn: bgRun active");
+                ExecuteLegacyMecanim(dupActor, "Dup");
+                await NextFrames(2);
+                Require(warnings.Any(w => w.Contains("Base Layer.Sub.Dup") && w.Contains("Base Layer.Sub2.Dup")),
+                    "Duplicate sub-state short name must warn with conflicting full paths");
+                Require(!dupActor.HasActiveSkillState && Near(dupPlayer.OutputWeight, 1f) &&
+                        Quaternion.Angle(dupBone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f,
+                    "Ambiguous duplicate short name must not hijack active base animation");
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                if (dupActor) Object.Destroy(dupActor.gameObject);
+                await NextFrames(1);
+            }
         }
 
         private static async Task NextFrames(int count)

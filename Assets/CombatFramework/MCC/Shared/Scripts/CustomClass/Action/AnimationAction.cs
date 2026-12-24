@@ -79,36 +79,7 @@ namespace SoftKitty{
                     actor.PlaySkillMotion(new SkillMotion { state = stateName, transitionSeconds = 0f }, _runtime, out _);
                 else if (actor.SkillAnimator is Animator animator)
                 {
-                    if (!string.IsNullOrEmpty(stateName) && animator.runtimeAnimatorController &&
-                        animator.TryGetComponent<SkillClipPlayer>(out var clipPlayer) && clipPlayer.HasBaseMotionOrPending)
-                    {
-                        int directHash = Animator.StringToHash(stateName);
-                        int resolvedHash = 0;
-                        int resolvedLayer = -1;
-                        for (int l = 0; l < animator.layerCount; ++l)
-                        {
-                            int fullHash = Animator.StringToHash(animator.GetLayerName(l) + "." + stateName);
-                            if (animator.HasState(l, fullHash))
-                            {
-                                resolvedHash = fullHash;
-                                resolvedLayer = l;
-                                break;
-                            }
-                            if (animator.HasState(l, directHash))
-                            {
-                                resolvedHash = directHash;
-                                resolvedLayer = l;
-                                break;
-                            }
-                        }
-                        if (resolvedLayer >= 0)
-                        {
-                            actor.RecordSkillState(animator, resolvedHash, resolvedLayer);
-                            clipPlayer.StopOverlayClip();
-                            clipPlayer.NotifyUpperAnimatorStateStarted(0f);
-                        }
-                    }
-                    SkillClipPlayer.PlayForegroundState(animator, stateName);
+                    SkillMotion.PlayForegroundMecanim(animator, actor, stateName, "<AnimationAction> [" + Uid + "]");
                 }
                 else if (actor.IsModelLoading && !string.IsNullOrEmpty(stateName))
                     actor.PlaySkillMotion(new SkillMotion { source = SkillMotion.Source.AnimatorState, state = stateName, transitionSeconds = 0f }, _runtime, out _, "<AnimationAction> [" + Uid + "]");
