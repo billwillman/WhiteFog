@@ -42,14 +42,17 @@ namespace SoftKitty
         public readonly float crossfadeSeconds;
         public readonly float blendOutSeconds;
         public readonly float earlyExitSeconds;
+        public readonly bool restartBaseClipOnReturn;
 
-        public SkillClipBlendSettings(bool enabled, float blendInSeconds, float crossfadeSeconds, float blendOutSeconds, float earlyExitSeconds)
+        public SkillClipBlendSettings(bool enabled, float blendInSeconds, float crossfadeSeconds, float blendOutSeconds, float earlyExitSeconds,
+            bool restartBaseClipOnReturn = false)
         {
             this.enabled = enabled;
             this.blendInSeconds = Mathf.Max(0f, blendInSeconds);
             this.crossfadeSeconds = Mathf.Max(0f, crossfadeSeconds);
             this.blendOutSeconds = Mathf.Max(0f, blendOutSeconds);
             this.earlyExitSeconds = Mathf.Max(0f, earlyExitSeconds);
+            this.restartBaseClipOnReturn = restartBaseClipOnReturn;
         }
 
         public static SkillClipBlendSettings None => default;
@@ -68,6 +71,17 @@ namespace SoftKitty
         public Source source;
         public bool isBaseAnimation;
         public bool keepBaseStatePlaying;
+        // Older clips always advanced underneath a skill. An absent serialized field means no restart.
+        [SerializeField, HideInInspector] private bool restartBaseClipOnReturn;
+        public bool KeepBasePlaying
+        {
+            get => source == Source.AnimationClip ? !restartBaseClipOnReturn : keepBaseStatePlaying;
+            set
+            {
+                if (source == Source.AnimationClip) restartBaseClipOnReturn = !value;
+                else keepBaseStatePlaying = value;
+            }
+        }
         public bool restoreBaseOnBuffEnd;
         public string layer = "Base Layer";
         public string state = "";
@@ -85,9 +99,16 @@ namespace SoftKitty
         public float clipEarlyExitSeconds = DefaultClipEarlyExitSeconds;
         [SerializeField, HideInInspector] private int clipBlendVersion = 1;
 
-        public SkillClipBlendSettings EffectiveClipBlend => enableClipBlend
-            ? new SkillClipBlendSettings(true, clipBlendInSeconds, clipCrossfadeSeconds, clipBlendOutSeconds, clipEarlyExitSeconds)
-            : SkillClipBlendSettings.None;
+        public SkillClipBlendSettings EffectiveClipBlend
+        {
+            get
+            {
+                bool restart = isBaseAnimation && source == Source.AnimationClip && restartBaseClipOnReturn;
+                if (!enableClipBlend && !restart) return SkillClipBlendSettings.None;
+                return new SkillClipBlendSettings(enableClipBlend, clipBlendInSeconds, clipCrossfadeSeconds,
+                    clipBlendOutSeconds, clipEarlyExitSeconds, restart);
+            }
+        }
 
         public void OnBeforeSerialize()
         {
@@ -197,10 +218,9 @@ namespace SoftKitty
 
         internal bool SameBaseTarget(SkillMotion other)
         {
-            if (other == null || source != other.source) return false;
+            if (other == null || source != other.source || KeepBasePlaying != other.KeepBasePlaying) return false;
             if (source == Source.AnimatorState)
-                return keepBaseStatePlaying == other.keepBaseStatePlaying &&
-                       string.Equals(layer, other.layer, StringComparison.Ordinal) &&
+                return string.Equals(layer, other.layer, StringComparison.Ordinal) &&
                        string.Equals(state, other.state, StringComparison.Ordinal);
             if (transientClip || other.transientClip)
                 return ReferenceEquals(transientClip, other.transientClip);

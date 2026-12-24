@@ -79,6 +79,7 @@ namespace SoftKitty
         private AnimationClip baseClipRef;
         private string baseAddress;
         private bool baseClipLooping;
+        private bool restartBaseClipOnReturn, baseClipSuspended;
         private float baseOutputWeight;
         private float baseDuckFactor = 1f;
         private float baseDuckOutDuration;
@@ -139,7 +140,7 @@ namespace SoftKitty
         {
             playSpeed = Mathf.Max(0f, speed);
             if (motion.IsValid()) motion.SetSpeed(playSpeed);
-            if (baseMotion.IsValid()) baseMotion.SetSpeed(playSpeed);
+            if (baseMotion.IsValid() && !baseClipSuspended) baseMotion.SetSpeed(playSpeed);
             for (int i = 0; i < outgoingClips.Count; i++)
             {
                 if (outgoingClips[i].playable.IsValid())
@@ -305,6 +306,7 @@ namespace SoftKitty
 
             if (!hasPendingBaseLoad && hasBaseMotion && baseClipRef == clip && target == animator)
             {
+                SetBaseClipPlayback(blend);
                 if (isClearingBase)
                     ResumeClearingBase(blend);
                 return;
@@ -333,9 +335,13 @@ namespace SoftKitty
                 ReleaseCurrent();
 
             if (hasPendingBaseLoad && string.Equals(pendingBaseAddress, address, StringComparison.Ordinal) && target == animator)
+            {
+                pendingBaseBlend = blend;
                 return true;
+            }
             if (!hasPendingBaseLoad && hasBaseMotion && string.Equals(baseAddress, address, StringComparison.Ordinal) && target == animator)
             {
+                SetBaseClipPlayback(blend);
                 if (isClearingBase)
                     ResumeClearingBase(blend);
                 return true;
@@ -781,6 +787,7 @@ namespace SoftKitty
             baseClipRef = clip;
             baseAddress = newAddress;
             baseClipLooping = clip.isLooping;
+            SetBaseClipPlayback(blend);
             baseRestoreDuration = blend.enabled && blend.blendInSeconds > 0.0001f ? blend.blendInSeconds : DefaultBaseRestoreSeconds;
         }
 
@@ -957,11 +964,30 @@ namespace SoftKitty
             }
         }
 
-        private void ApplyRootWeights()
+        private void SetBaseClipPlayback(SkillClipBlendSettings blend)
+        {
+            if (restartBaseClipOnReturn == blend.restartBaseClipOnReturn) return;
+            restartBaseClipOnReturn = blend.restartBaseClipOnReturn;
+            UpdateBaseClipPlayback();
+        }
+
+        private void UpdateBaseClipPlayback(bool? ducking = null)
+        {
+            if ((!restartBaseClipOnReturn && !baseClipSuspended) || !baseMotion.IsValid()) return;
+            // Start the clip as soon as blending back begins. Do not rewind again at full weight.
+            bool suspend = restartBaseClipOnReturn && (hasActiveClip ? !isFadingOut : ducking ?? ShouldDuckBaseForActor());
+            if (suspend == baseClipSuspended) return;
+            baseClipSuspended = suspend;
+            if (!suspend && restartBaseClipOnReturn) baseMotion.SetTime(0d);
+            baseMotion.SetSpeed(suspend ? 0d : playSpeed);
+        }
+
+        private void ApplyRootWeights(bool? ducking = null)
         {
             if (!playback.IsValid() || !output.IsOutputValid() || !rootMixer.IsValid())
                 return;
 
+            UpdateBaseClipPlayback(ducking);
             float o = hasActiveClip ? Mathf.Clamp01(outputWeight) : 0f;
             float b = hasBaseMotion ? Mathf.Clamp01(baseOutputWeight * baseDuckFactor) : 0f;
             float total = o + (1f - o) * b;
@@ -1063,16 +1089,17 @@ namespace SoftKitty
             }
 
             float dt = Time.deltaTime * playSpeed;
-            UpdateBaseLayer(dt);
+            bool duckNow = hasBaseMotion && ShouldDuckBaseForActor();
+            UpdateBaseLayer(dt, duckNow);
             UpdateOverlayLayer(dt);
 
             if (playback.IsValid())
-                ApplyRootWeights();
+                ApplyRootWeights(duckNow);
 
             ShutdownPlaybackIfIdle();
         }
 
-        private void UpdateBaseLayer(float dt)
+        private void UpdateBaseLayer(float dt, bool duckNow)
         {
             if (!hasBaseMotion) return;
             if (!baseMotion.IsValid())
@@ -1120,7 +1147,6 @@ namespace SoftKitty
                     isBaseBlendingIn = false;
             }
 
-            bool duckNow = ShouldDuckBaseForActor();
             if (duckNow)
             {
                 if (suppressedByHitReaction || baseDuckOutDuration <= 0.0001f)
@@ -1343,6 +1369,7 @@ namespace SoftKitty
             baseClipRef = null;
             baseAddress = null;
             baseClipLooping = false;
+            restartBaseClipOnReturn = baseClipSuspended = false;
         }
 
         private void DestroyBaseMotionOnly(bool allowShutdown = true)

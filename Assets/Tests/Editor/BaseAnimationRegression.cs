@@ -91,8 +91,21 @@ namespace SoftKitty.Tests
                 var copy = existingMotion.Copy();
                 copy.isBaseAnimation = true;
                 copy.restoreBaseOnBuffEnd = true;
+                Require(copy.source == SkillMotion.Source.AnimationClip && copy.KeepBasePlaying,
+                    "Existing clip binding defaults to continuous background playback");
                 var roundtrip = JsonUtility.FromJson<SkillMotion>(JsonUtility.ToJson(copy));
                 Require(roundtrip.isBaseAnimation && roundtrip.restoreBaseOnBuffEnd, "JsonUtility roundtrip preserves isBaseAnimation=true & restoreBaseOnBuffEnd=true");
+                var oldClip = JsonUtility.FromJson<SkillMotion>("{\"source\":1,\"isBaseAnimation\":true}");
+                Require(oldClip.KeepBasePlaying && !oldClip.EffectiveClipBlend.restartBaseClipOnReturn, "Missing field on old base clips means keep playing");
+                roundtrip.KeepBasePlaying = false;
+                var restart = JsonUtility.FromJson<SkillMotion>(JsonUtility.ToJson(roundtrip));
+                Require(!restart.KeepBasePlaying && restart.SameBaseTarget(roundtrip) && !restart.SameBaseTarget(copy),
+                    "Clip restart option survives roundtrip and distinguishes two Buff base settings");
+                restart.source = SkillMotion.Source.AnimatorState;
+                Require(!restart.KeepBasePlaying, "State retains its original off default");
+                restart.KeepBasePlaying = true;
+                restart.source = SkillMotion.Source.AnimationClip;
+                Require(!restart.KeepBasePlaying, "Clip and state remember separate choices");
                 var clip = SkillAnimationClipField.Resolve(copy);
                 Require(clip != null, "Resolve clip for timeline check");
                 var timeline = SkillMotionTimeline.Clip(clip, copy);
@@ -316,6 +329,11 @@ namespace SoftKitty.Tests
                 Require(Quaternion.Angle(noCtrlBone.localRotation, Quaternion.Euler(0f, 120f, 0f)) < 5f,
                     "Controller-less actor blends out onto Base B");
 
+                var (clipActor, clipAnim, clipBone) = SpawnAnimatedActor("BaseClipPlayback", ctrl);
+                cleanup.Add(clipActor.gameObject);
+                await NextFrames(2);
+                await VerifyBaseClipPlayback(clipActor, clipAnim, clipBone, baseMotionA, upperMotion, baseNonLoop);
+
                 // ==================== CASE 2: Base AnimatorState + Upper Clip ====================
                 var baseStateIdle = new SkillMotion { source = SkillMotion.Source.AnimatorState, isBaseAnimation = true, layer = "Base Layer", state = "Idle", transitionSeconds = 0.02f };
                 var baseStateRun = new SkillMotion { source = SkillMotion.Source.AnimatorState, isBaseAnimation = true, layer = "Base Layer", state = "Run", transitionSeconds = 0.02f };
@@ -498,6 +516,15 @@ namespace SoftKitty.Tests
                 Require(Near(player1.OutputWeight, 0f), $"Base Clip B immediately ducks to weight 0 for HitReaction (got {player1.OutputWeight:0.###})");
                 await WaitUntil(() => !hitPlayer.IsPlayingOrLoading, "HitReaction finishes");
                 await WaitUntil(() => player1.HasBaseClip && Near(player1.OutputWeight, 1f), "Base Clip B restores after HitReaction");
+
+                var restartOnHit = baseMotionB.Copy();
+                restartOnHit.KeepBasePlaying = false;
+                Require(actor1.PlaySkillMotion(restartOnHit, MakeCastState(actor1), out _), "Change same base to restart on return");
+                await WaitUntil(() => player1.BaseCurrentTime > 0.15d, "Base advanced before hit");
+                Require(HitReactionRunner.TryStart(hitGraph, hitCtx, out _), "Hit over restartable base clip");
+                await WaitUntil(() => hitPlayer.HasMatchedMotion && Near(player1.OutputWeight, 0f), "Hit hides restartable base");
+                await WaitUntil(() => !hitPlayer.IsPlayingOrLoading && Near(player1.OutputWeight, 1f), "Base visible again after hit");
+                Require(player1.BaseCurrentTime < 0.12d, "Hit reaction restarts opted-out base clip");
 
                 Require(actor1.PlaySkillMotion(bgRun, MakeCastState(actor1), out _), "Independent Run before HitReaction");
                 await WaitUntil(() => player1.BaseStateInfo.fullPathHash == runHash && player1.BaseOutgoingClipCount == 0, "Independent Run ready for HitReaction");
@@ -702,6 +729,30 @@ namespace SoftKitty.Tests
                     asyncPlayer.ClearBaseClip(0f);
                     await NextFrames(2);
                     Require(!asyncPlayer.enabled, "Async player disables cleanly when both layers cleared");
+                    Require(asyncBaseA.clipBinding?.HasValue == true && !asyncBaseA.transientClip && asyncBaseA.KeepBasePlaying,
+                        "Exercise an existing skill's clip through its saved address");
+                    foreach (var mode in new[] { SkillPresentationLoadMode.Sync, SkillPresentationLoadMode.Async })
+                    {
+                        GameSkillPaths.SetPresentationLoadModeOverride(mode);
+                        var addressed = asyncBaseA.Copy();
+                        addressed.KeepBasePlaying = false;
+                        Require(asyncActor.PlaySkillMotion(addressed, MakeCastState(asyncActor), out _), "Load restartable base by address");
+                        await WaitUntil(() => asyncPlayer.HasBaseClip && asyncPlayer.BaseCurrentTime > 0.14d, "Addressed base advances");
+                        Require(asyncActor.PlaySkillMotion(upperMotion, MakeCastState(asyncActor), out _), "Overlay over addressed base");
+                        await WaitUntil(() => Near(asyncPlayer.OverlayRootWeight, 1f), "Overlay hides addressed base");
+                        asyncPlayer.StopOverlayClip();
+                        double resetTime = asyncPlayer.BaseCurrentTime;
+                        Require(resetTime < 0.001d, "Addressed clip seeks to zero immediately on stop");
+                        Require(asyncActor.PlaySkillMotion(asyncBaseA, MakeCastState(asyncActor), out _), "Change same address to continuous");
+                        Require(asyncActor.PlaySkillMotion(upperMotion, MakeCastState(asyncActor), out _), "Repeat overlay on addressed base");
+                        await WaitUntil(() => Near(asyncPlayer.OverlayRootWeight, 1f), "Second overlay active");
+                        await WaitSeconds(0.1f);
+                        asyncPlayer.StopOverlayClip();
+                        Debug.Log($"BASE_CLIP mode={mode} clip={addressed.clipBinding.ClipName} restart={resetTime:F3} continuous={asyncPlayer.BaseCurrentTime:F3}");
+                        Require(asyncPlayer.BaseCurrentTime > 0.05d && asyncPlayer.BaseOutgoingClipCount == 0,
+                            "Same address follows latest playback setting without creating a second base");
+                        asyncPlayer.ClearBaseClip(0f);
+                    }
                     Require(asyncActor.PlaySkillMotion(asyncBaseA, MakeCastState(asyncActor), out _), "Start loading a base clip again");
                     Require(asyncActor.PlaySkillMotion(bgRun, MakeCastState(asyncActor), out _), "Replace loading clip with independent state");
                     // A cache hit can start the clip immediately. Let its outgoing slot finish blending.
@@ -752,6 +803,64 @@ namespace SoftKitty.Tests
                 foreach (var obj in cleanup)
                     if (obj) Object.Destroy(obj);
             }
+        }
+
+        private static async Task VerifyBaseClipPlayback(EntityComponent actor, Animator animator, Transform bone,
+            SkillMotion run, SkillMotion upper, SkillMotion nonLoop)
+        {
+            bool Play(SkillMotion motion) => actor.PlaySkillMotion(motion, MakeCastState(actor), out _);
+            Require(run.KeepBasePlaying && Play(run), "Base Clip keeps playing by default");
+            var player = animator.GetComponent<SkillClipPlayer>();
+            await WaitUntil(() => player.BaseCurrentTime > 0.15d, "Run advances before first overlay");
+            Require(Play(upper), "Overlay on default base");
+            await WaitUntil(() => Near(player.OverlayRootWeight, 1f), "Default base covered");
+            double covered = player.BaseCurrentTime;
+            await WaitSeconds(0.10f);
+            double advanced = player.BaseCurrentTime;
+            Require(advanced > covered + 0.05d && Near(player.BaseRootWeight, 0f), "Default base advances at zero weight");
+            await WaitUntil(() => !player.HasOverlayClip, "Overlay fades back to continuing base");
+            Require(player.BaseCurrentTime > advanced && Near(bone.localPosition.x, Mathf.Repeat((float)player.BaseCurrentTime, 1f), 0.04f),
+                "Default clip blends back to its running pose");
+            Debug.Log($"BASE_CLIP continuous hidden={covered:F3}->{advanced:F3} returned={player.BaseCurrentTime:F3} boneX={bone.localPosition.x:F3}");
+
+            var restart = run.Copy();
+            restart.KeepBasePlaying = false;
+            Require(Play(restart) && player.BaseCurrentTime > advanced, "Changing the option on an active clip does not restart it");
+            Require(Play(upper), "Overlay on restartable base");
+            await WaitUntil(() => Near(player.OverlayRootWeight, 1f), "Restartable base covered");
+            double held = player.BaseCurrentTime;
+            player.SetPlaySpeed(0f);
+            player.SetPlaySpeed(1f);
+            await WaitSeconds(0.1f);
+            Require(Math.Abs(player.BaseCurrentTime - held) < 0.001d && Near(player.BaseRootWeight, 0f), "Covered clip stays paused through hit lag");
+            await WaitUntil(() => player.IsFadingOut, "Begin blending back to restarted base");
+            double first = player.BaseCurrentTime;
+            Require(first < 0.05d, "Base restarts at beginning of return blend");
+            await WaitUntil(() => !player.HasOverlayClip, "Return blend completed");
+            Debug.Log($"BASE_CLIP restart held={held:F3} fadeStart={first:F3} returned={player.BaseCurrentTime:F3} boneX={bone.localPosition.x:F3}");
+            Require(player.BaseCurrentTime > 0.08d && player.BaseCurrentTime < 0.22d && Near(bone.localPosition.x, (float)player.BaseCurrentTime, 0.04f),
+                "Base advances during blend without restarting a second time");
+
+            var strike = new SkillMotion { state = "Skill", transitionSeconds = 0.02f };
+            Require(Play(strike), "Animator State overlay on restartable clip");
+            await WaitUntil(() => actor.HasActiveSkillState && Near(player.OutputWeight, 0f), "State hides clip");
+            actor.InterruptCast();
+            await WaitUntil(() => Near(player.OutputWeight, 1f), "Interrupted state returns to clip");
+            Require(player.BaseCurrentTime < 0.09d, "Interrupting foreground state restarts clip");
+            var tail = nonLoop.Copy();
+            tail.KeepBasePlaying = false;
+            Require(!tail.enableClipBlend && Play(tail), "Non-loop restart without blending");
+            await WaitUntil(() => player.BaseCurrentTime >= 0.2d, "Non-loop clip reached last frame");
+            Require(Play(upper), "Cover held last frame");
+            await WaitUntil(() => Near(player.OverlayRootWeight, 1f), "Held frame hidden");
+            player.StopOverlayClip();
+            Require(player.BaseCurrentTime < 0.001d, "Non-loop clip restarts from first frame with blending off");
+            await WaitUntil(() => player.BaseCurrentTime > 0.1d, "Restarted non-loop clip plays again");
+            Require(Play(run) && Play(upper), "Switch back to continuous playback");
+            await WaitUntil(() => Near(player.OverlayRootWeight, 1f), "Continuous base hidden again");
+            await WaitSeconds(0.1f);
+            player.StopOverlayClip();
+            Require(player.BaseCurrentTime > 0.05d, "Switching clip clears prior restart setting");
         }
 
         private static async Task NextFrames(int count)

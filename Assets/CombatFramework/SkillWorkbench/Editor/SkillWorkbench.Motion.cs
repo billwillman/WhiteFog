@@ -14,13 +14,15 @@ namespace SoftKitty
         internal static bool CanConfigureBaseAnimation(GraphObject asset) =>
             asset && !(asset is PassiveSkillGraph or HitReactionGraph or SkillFormula) && !IsNativeDamageGraph(asset);
 
-        internal static void DrawBaseStatePlayback(Action action, SkillMotion binding, System.Action<System.Action> change)
+        internal static void DrawBasePlayback(Action action, SkillMotion binding, System.Action<System.Action> change)
         {
-            if (!binding.isBaseAnimation || binding.source != SkillMotion.Source.AnimatorState) return;
-            bool keepPlaying = SkillFieldHelp.Toggle("后台持续播放", binding.keepBaseStatePlaying,
-                "开启后用独立控制器播放基底状态。挥剑期间跑步仍在推进，挥剑结束或被打断时混回当前步伐。每个启用的角色会多运行一份控制器。默认关闭，同层动作结束后重新进入基底状态。");
-            if (keepPlaying != binding.keepBaseStatePlaying)
-                change(() => { binding.keepBaseStatePlaying = keepPlaying; action.motion = binding; });
+            if (!binding.isBaseAnimation) return;
+            bool keepPlaying = SkillFieldHelp.Toggle("后台持续播放", binding.KeepBasePlaying,
+                binding.source == SkillMotion.Source.AnimationClip
+                    ? "默认勾选。挥剑或受击时，基底片段继续播放，恢复时接上当前进度。取消勾选后，覆盖期间暂停片段，开始混回时从第 0 帧重播。关闭融合时也生效。"
+                    : "开启后用独立控制器播放基底状态。挥剑期间跑步仍在推进，挥剑结束或被打断时混回当前步伐。每个启用的角色会多运行一份控制器。默认关闭，同层动作结束后重新进入基底状态。");
+            if (keepPlaying != binding.KeepBasePlaying)
+                change(() => { binding.KeepBasePlaying = keepPlaying; action.motion = binding; });
         }
 
         private static EntityType? MotionEntity(GraphObject skill, Action action)
@@ -79,7 +81,7 @@ namespace SoftKitty
 
                 if (binding.isBaseAnimation)
                 {
-                    DrawBaseStatePlayback(action, binding, Change);
+                    DrawBasePlayback(action, binding, Change);
                     if (IsBuffDesignGraph(skill))
                     {
                         bool restoreOnEnd = SkillFieldHelp.Toggle(
