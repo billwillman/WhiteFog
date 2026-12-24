@@ -188,7 +188,7 @@ namespace SoftKitty
             if (action.StringValues.Count > 0) action.StringValues[0] = "";
         }
 
-        internal static int SyncAllGraphs(bool saveImmediately = true)
+        internal static int SyncAllGraphs(bool saveImmediately = true, HashSet<string> changedClips = null)
         {
             if (syncing || AssetDatabase.IsAssetImportWorkerProcess()) return 0;
             syncing = true;
@@ -207,16 +207,19 @@ namespace SoftKitty
                         if (action == null || action.ClassName != "PlaySound") continue;
                         var binding = action.audioBinding;
                         if (binding == null || string.IsNullOrEmpty(binding.guid)) continue;
+                        if (changedClips != null && !changedClips.Contains(binding.guid)) continue;
                         if (!TryResolveByGuid(binding.guid, out string latestPath, out var clip)) continue;
 
                         float latestLength = clip.length;
                         string syncedString = action.StringValues.Count > 0 ? action.StringValues[0] : "";
-                        if (binding.path != latestPath ||
-                            !Mathf.Approximately(binding.clipLength, latestLength) ||
-                            syncedString != latestPath)
+                        // Importers can round the same clip to different sample boundaries per platform.
+                        // Keep the serialized duration stable for differences up to 0.1 ms.
+                        bool durationChanged = latestLength > 0f &&
+                            (binding.clipLength <= 0f || Mathf.Abs(binding.clipLength - latestLength) > .0001f);
+                        if (binding.path != latestPath || syncedString != latestPath || durationChanged)
                         {
                             binding.path = latestPath;
-                            binding.clipLength = latestLength;
+                            if (durationChanged) binding.clipLength = latestLength;
                             while (action.StringValues.Count == 0) action.StringValues.Add("");
                             action.StringValues[0] = latestPath;
                             dirty = true;
@@ -326,20 +329,30 @@ namespace SoftKitty
             string[] movedFrom, bool didDomainReload)
         {
             if (AssetDatabase.IsAssetImportWorkerProcess()) return;
-            bool relevant = moved.Length > 0 || movedFrom.Length > 0;
-            if (!relevant)
+            HashSet<string> changedClips = null;
+            void AddClip(string path)
             {
-                for (int i = 0; i < imported.Length; i++)
+                if (AssetDatabase.GetMainAssetTypeAtPath(path) != typeof(AudioClip)) return;
+                changedClips ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                changedClips.Add(AssetDatabase.AssetPathToGUID(path, AssetPathToGUIDOptions.OnlyExistingAssets));
+            }
+
+            foreach (string path in imported) AddClip(path);
+            foreach (string path in moved)
+            {
+                if (!AssetDatabase.IsValidFolder(path)) AddClip(path);
+                else
                 {
-                    if (AssetDatabase.GetMainAssetTypeAtPath(imported[i]) == typeof(AudioClip))
+                    // A directory rename may report only the new parent, without its children.
+                    foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { path }))
                     {
-                        relevant = true;
-                        break;
+                        changedClips ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        changedClips.Add(guid);
                     }
                 }
             }
-            if (!relevant) return;
-            SkillAudioClipField.SyncAllGraphs(saveImmediately: false);
+            if (changedClips != null)
+                SkillAudioClipField.SyncAllGraphs(saveImmediately: false, changedClips: changedClips);
         }
     }
 }

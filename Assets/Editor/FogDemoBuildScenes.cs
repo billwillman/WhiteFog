@@ -1,37 +1,33 @@
 using System.Linq;
 using UnityEditor;
-using UnityEditor.Build;
 
-// The standard build window and the MiniGame exporter both read EditorBuildSettings.scenes.
-public sealed class FogDemoBuildScenes : IActiveBuildTargetChanged
+// Select the startup scene for the standard build window without changing the
+// shared scene list read directly by the MiniGame exporter.
+public static class FogDemoBuildScenes
 {
     const string MiniGameMain = "Assets/Main.scene";
     const string Desktop = "Assets/Scenes/WhiteFog.unity";
     const string Mobile = "Assets/Scenes/WhiteFog_WeChat.unity";
 
-    public int callbackOrder => 0;
-    public void OnActiveBuildTargetChanged(BuildTarget previous, BuildTarget current) => Select(current);
-
     [InitializeOnLoadMethod]
-    static void OnLoad() => Select(EditorUserBuildSettings.activeBuildTarget);
+    static void OnLoad() => BuildPlayerWindow.RegisterGetBuildPlayerOptionsHandler(GetBuildOptions);
 
-    static void Select(BuildTarget target)
+    static BuildPlayerOptions GetBuildOptions(BuildPlayerOptions defaults)
     {
-        var scenes = EditorBuildSettings.scenes;
-        bool hasMiniGameMain = scenes.Any(s => s.path == MiniGameMain);
-        string activeScene = target == BuildTarget.MiniGame && hasMiniGameMain
+        var options = BuildPlayerWindow.DefaultBuildMethods.GetBuildPlayerOptions(defaults);
+        options.scenes = Select(options.target, EditorBuildSettings.scenes, options.scenes);
+        return options;
+    }
+
+    internal static string[] Select(BuildTarget target, EditorBuildSettingsScene[] scenes, string[] defaults)
+    {
+        string activeScene = target == BuildTarget.MiniGame && scenes.Any(s => s.path == MiniGameMain)
             ? MiniGameMain
             : (target == BuildTarget.MiniGame || target == BuildTarget.WebGL ? Mobile : Desktop);
+        if (!scenes.Any(s => s.path == activeScene)) return defaults;
 
-        bool changed = false;
-        foreach (var scene in scenes)
-        {
-            if (scene.path != MiniGameMain && scene.path != Desktop && scene.path != Mobile) continue;
-            bool enabled = scene.path == activeScene;
-            if (scene.enabled == enabled) continue;
-            scene.enabled = enabled;
-            changed = true;
-        }
-        if (changed) EditorBuildSettings.scenes = scenes;
+        return scenes.Where(s => s.path == activeScene ||
+                (s.enabled && s.path != MiniGameMain && s.path != Desktop && s.path != Mobile))
+            .Select(s => s.path).ToArray();
     }
 }
