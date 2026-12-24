@@ -233,7 +233,8 @@ namespace SoftKitty
                     (action.WaitTime > 0f || action.Type != ActionType.Only_Once ||
                      action.ClassName == "FormulaImpact" || action.ClassName == "SkillImpact" ||
                      action.ClassName == "SelectTarget" || action.ClassName == "CountTargets" ||
-                     action.ClassName == "SampleAreaPoints"));
+                     action.ClassName == "SampleAreaPoints" || action.ClassName == "Animation" ||
+                     action.ClassName == "OriginalSkillVisual"));
                 mRuntime = new GraphRuntimeState();
                 currentRootInstance.InitRuntimeState(ref mRuntime);
                 mRuntime.RootState.instanceUid = mSetting.uid;

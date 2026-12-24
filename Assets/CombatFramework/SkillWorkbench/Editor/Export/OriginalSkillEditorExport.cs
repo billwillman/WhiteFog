@@ -152,6 +152,11 @@ public static class OriginalSkillEditorExport
             info.complete = t.complete; info.duration = t.seconds; info.timing = t.Description;
             info.bands = t.bands.Select(b => new Band { name = b.name, start = b.start, blend = b.blend }).ToArray();
             Add("动作来源", direct ? "直接播放 Animation Clip" : "Animator State");
+            if (m.isBaseAnimation)
+            {
+                Add("动画层级", "基底动画");
+                if (m.restoreBaseOnBuffEnd) Add("Buff结束还原基底", "是");
+            }
             if (direct) Add("动画片段", resolvedClip);
             else { Add("参考 Controller", runtime); Add("Animator State", m.StatePath); Add("过渡（秒）", m.transitionSeconds); }
             Add("每次播放时长", t.complete ? t.seconds.ToString("0.00") + " 秒" : "时长待定");

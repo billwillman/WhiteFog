@@ -79,11 +79,17 @@ namespace SoftKitty
                     if (clipPlayer && clipPlayer.enabled)
                     {
                         string phaseText = clipPlayer.IsLoadingClip ? "异步加载中"
-                            : clipPlayer.IsFadingOut ? "切回待机中"
+                            : clipPlayer.IsFadingOut ? "切回基底中"
                             : clipPlayer.OutgoingClipCount > 0 ? $"换招交叉混合中（旧槽 {clipPlayer.OutgoingClipCount}）"
-                            : "正片播放中";
+                            : clipPlayer.HasOverlayClip ? "正片播放中"
+                            : clipPlayer.IsLoadingBaseClip ? "基底异步加载中"
+                            : clipPlayer.HasBaseClip ? "基底片段常驻中"
+                            : "过渡中";
+                        string extraBase = clipPlayer.HasBaseClip && clipPlayer.HasOverlayClip
+                            ? $" · 基底权 {clipPlayer.BaseRootWeight:0.00}"
+                            : "";
                         EditorGUILayout.LabelField("实时动作层",
-                            $"{phaseText} · 输出权重 {clipPlayer.OutputWeight:0.00} · 片段时刻 {clipPlayer.CurrentTime:0.00}s",
+                            $"{phaseText} · 输出权重 {clipPlayer.OutputWeight:0.00}{extraBase} · 片段时刻 {(clipPlayer.HasOverlayClip ? clipPlayer.CurrentTime : clipPlayer.BaseCurrentTime):0.00}s",
                             EditorStyles.miniLabel);
                     }
                 }

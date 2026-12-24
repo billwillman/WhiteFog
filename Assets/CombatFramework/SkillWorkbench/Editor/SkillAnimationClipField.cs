@@ -277,7 +277,7 @@ namespace SoftKitty
             if (action == null || !SkillMotion.UsesBinding(action)) return;
             var binding = SkillMotion.For(action, graph as OriginalSkillGraph);
             float prevLabelWidth = EditorGUIUtility.labelWidth;
-            EditorGUIUtility.labelWidth = 92f;
+            EditorGUIUtility.labelWidth = 104f;
             try
             {
                 int mode = EditorGUILayout.Popup("动作来源", (int)binding.source, NodeMotionSources);
@@ -288,6 +288,35 @@ namespace SoftKitty
                         binding.source = (SkillMotion.Source)mode;
                         action.motion = binding;
                     });
+                }
+
+                if (SkillWorkbench.CanConfigureBaseAnimation(graph))
+                {
+                    bool isBase = EditorGUILayout.Toggle("是否是基底动画", binding.isBaseAnimation);
+                    if (isBase != binding.isBaseAnimation)
+                    {
+                        applyChange(() =>
+                        {
+                            binding.isBaseAnimation = isBase;
+                            action.motion = binding;
+                        });
+                    }
+                    if (binding.isBaseAnimation && SkillWorkbench.IsBuffDesignGraph(graph))
+                    {
+                        bool restoreOnEnd = EditorGUILayout.Toggle("Buff结束还原", binding.restoreBaseOnBuffEnd);
+                        if (restoreOnEnd != binding.restoreBaseOnBuffEnd)
+                        {
+                            applyChange(() =>
+                            {
+                                binding.restoreBaseOnBuffEnd = restoreOnEnd;
+                                action.motion = binding;
+                            });
+                        }
+                    }
+                }
+                else if (binding.isBaseAnimation)
+                {
+                    EditorGUILayout.LabelField("基底动画", "当前图类型暂不生效（已保留）", EditorStyles.miniLabel);
                 }
 
                 if (binding.source == SkillMotion.Source.AnimationClip)

@@ -84,6 +84,7 @@ public sealed class SkillPreviewTrial : MonoBehaviour
     private static void ResetActor(EntityComponent actor, Entity template, bool independent)
     {
         actor.InterruptCast();
+        actor.ClearBaseAnimation();
         actor.StopAllCoroutines();
         SkillScheduler.CancelForOwner(actor);
         GameManager.EntityManagerData.ResetPreviewEntity(actor, template, independent);

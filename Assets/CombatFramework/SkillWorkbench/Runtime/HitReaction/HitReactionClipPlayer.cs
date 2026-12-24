@@ -38,7 +38,22 @@ namespace SoftKitty
         {
             actor.LeaveSkillStateForReaction();
             actor.InterruptCast();
-            foreach (var player in actor.GetComponentsInChildren<SkillClipPlayer>(true)) player.StopClip();
+            foreach (var player in actor.GetComponentsInChildren<SkillClipPlayer>(true)) player.StopOverlayClip();
+        }
+
+        internal static bool IsPlayingOn(EntityComponent actor) =>
+            actor && actor.TryGetComponent<HitReactionClipPlayer>(out var reaction) && reaction.HasMatchedMotion;
+
+        internal static bool IsPlayingStateOn(EntityComponent actor, int targetLayer) =>
+            actor && actor.TryGetComponent<HitReactionClipPlayer>(out var reaction) &&
+            reaction.state == State.PlayingState && reaction.layer == targetLayer;
+
+        internal static void UpdateBaselineResumeState(EntityComponent actor, Animator animator, int targetLayer, int stateHash)
+        {
+            if (!actor || !animator || !actor.TryGetComponent<HitReactionClipPlayer>(out var reaction)) return;
+            if (reaction.state != State.PlayingState || reaction.baselineLayer != targetLayer) return;
+            if (reaction.baselineAnimatorId != animator.GetInstanceID()) return;
+            reaction.baselineResumeState = stateHash != reaction.hitState ? stateHash : 0;
         }
 
         internal static bool YieldToCast(EntityComponent actor)
@@ -112,7 +127,14 @@ namespace SoftKitty
                 hitState = Animator.StringToHash(binding.StatePath);
                 if (layer < 0 || !animator.HasState(layer, hitState)) { StopClip(); return false; }
                 int current = animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
-                if (baselineAnimatorId != animatorId || baselineLayer != layer || current != lastHitState)
+                var ownerActor = GameManager.FindEntityInstance(actorId);
+                if (ownerActor && ownerActor.TryGetBaseAnimatorState(animator, layer, out int baseHash))
+                {
+                    baselineAnimatorId = animatorId;
+                    baselineLayer = layer;
+                    baselineResumeState = baseHash != hitState ? baseHash : 0;
+                }
+                else if (baselineAnimatorId != animatorId || baselineLayer != layer || current != lastHitState)
                 {
                     baselineAnimatorId = animatorId;
                     baselineLayer = layer;
@@ -121,6 +143,8 @@ namespace SoftKitty
                 lastHitState = hitState;
                 issuedFrame = Time.frameCount;
                 state = State.PlayingState;
+                if (animator.TryGetComponent<SkillClipPlayer>(out var clipPlayer))
+                    clipPlayer.SetBaseSuppressedByHitReaction(true);
                 bool alreadyOnHit = current == hitState ||
                     (animator.IsInTransition(layer) && animator.GetNextAnimatorStateInfo(layer).fullPathHash == hitState);
                 if (alreadyOnHit)
@@ -165,6 +189,8 @@ namespace SoftKitty
                 StopClip();
                 return false;
             }
+            if (animator.TryGetComponent<SkillClipPlayer>(out var clipPlayer))
+                clipPlayer.SetBaseSuppressedByHitReaction(true);
             motion = AnimationPlayableUtilities.PlayClip(animator, clip, out graph);
             if (!clip.isLooping) motion.SetDuration(clip.length);
             motion.SetTime(clip.isLooping && clip.length > 0f ? elapsed % clip.length : elapsed);
@@ -262,16 +288,22 @@ namespace SoftKitty
 
         private void StopClip(bool resume)
         {
+            var actor = actorId != 0 ? GameManager.FindEntityInstance(actorId) : null;
+            var animator = actor ? actor.SkillAnimator : null;
+            if (animator && animator.TryGetComponent<SkillClipPlayer>(out var clipPlayer))
+                clipPlayer.SetBaseSuppressedByHitReaction(false);
             if (resume && state == State.PlayingState)
             {
-                var actor = GameManager.FindEntityInstance(actorId);
-                var animator = actor ? actor.SkillAnimator : null;
-                if (animator && animator.GetInstanceID() == baselineAnimatorId && baselineLayer == layer &&
-                    animator.isActiveAndEnabled && !HasCastMotion(actor) && baselineResumeState != 0 &&
-                    baselineResumeState != hitState && animator.HasState(layer, baselineResumeState))
+                if (animator && animator.isActiveAndEnabled && !HasCastMotion(actor))
                 {
-                    var next = animator.IsInTransition(layer) ? animator.GetNextAnimatorStateInfo(layer) : animator.GetCurrentAnimatorStateInfo(layer);
-                    if (next.fullPathHash == hitState) animator.CrossFadeInFixedTime(baselineResumeState, .04f, layer);
+                    int targetResume = actor.TryGetBaseAnimatorState(animator, layer, out int activeBaseHash)
+                        ? activeBaseHash
+                        : (animator.GetInstanceID() == baselineAnimatorId && baselineLayer == layer ? baselineResumeState : 0);
+                    if (targetResume != 0 && targetResume != hitState && animator.HasState(layer, targetResume))
+                    {
+                        var next = animator.IsInTransition(layer) ? animator.GetNextAnimatorStateInfo(layer) : animator.GetCurrentAnimatorStateInfo(layer);
+                        if (next.fullPathHash == hitState) animator.CrossFadeInFixedTime(targetResume, .04f, layer);
+                    }
                 }
             }
             if (graph.IsValid()) graph.Destroy();

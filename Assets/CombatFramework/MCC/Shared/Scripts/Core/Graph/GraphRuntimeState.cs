@@ -153,9 +153,10 @@ namespace SoftKitty
 
         internal void RecordSocketMotion(Entity actor, string uid, bool virtualClock = false)
         {
-            if (actor != null && socketMotions != null)
+            var graph = RootState.RootInstance ? RootState.RootInstance.GetComponent<GraphInstance>()?.mGraph : null;
+            if (actor != null && socketMotions != null && graph)
                 socketMotions[actor.RuntimeId] = new SkillSocketBake.Playback(
-                    RootState.RootInstance.GetComponent<GraphInstance>().mGraph.GetInstanceID(), uid, Time.time, actor.RuntimeId,
+                    graph.GetInstanceID(), uid, Time.time, actor.RuntimeId,
                     virtualClock || GameSkillPaths.PresentationDisabled);
         }
         internal ProjectileContact projectileHit;

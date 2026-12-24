@@ -40,7 +40,8 @@ namespace SoftKitty{
 
         private void PlayOn(EntityComponent actor, GraphRuntimeState _runtime)
         {
-            if (_runtime.detachedDerived && actor && actor.RegisteredRuntimeId == _runtime.CasterSnapshot?.DealerId &&
+            bool isBaseMotion = AnimType == AnimTypes.SkillMotionBinding && motion != null && motion.isBaseAnimation;
+            if (!isBaseMotion && _runtime.detachedDerived && actor && actor.RegisteredRuntimeId == _runtime.CasterSnapshot?.DealerId &&
                 HitReactionClipPlayer.HasCastMotion(actor))
             {
                 _runtime.RecordSocketMotion(actor.mData, Uid, virtualClock: true);
@@ -51,10 +52,12 @@ namespace SoftKitty{
             {
                 if (actor)
                 {
-                    var graph = _runtime.RootState.RootInstance.GetComponent<GraphInstance>().mGraph;
+                    var rootInstance = _runtime.RootState.RootInstance;
+                    var graph = rootInstance ? rootInstance.GetComponent<GraphInstance>()?.mGraph : null;
                     var binding = motion ?? SkillMotion.For(this, graph as OriginalSkillGraph);
-                    _runtime.RecordSocketMotion(actor.mData, Uid);
-                    string context = graph.name + " · " + Uid;
+                    if (!binding.isBaseAnimation || _runtime.socketMotions == null || !_runtime.socketMotions.ContainsKey(actor.RegisteredRuntimeId))
+                        _runtime.RecordSocketMotion(actor.mData, Uid);
+                    string context = (graph ? graph.name : _runtime.RootState.instanceUid ?? "Animation") + " · " + Uid;
                     if (!actor.PlaySkillMotion(binding, _runtime, out var error, context) && error != null)
                         Debug.LogWarning(context + " · " + error, actor);
                 }

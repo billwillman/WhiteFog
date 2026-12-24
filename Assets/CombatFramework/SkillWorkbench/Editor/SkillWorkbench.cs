@@ -901,7 +901,10 @@ namespace SoftKitty
             if (action.ClassName == "LinkEffect") return "　·　" + LinkEffectSummary(action);
             if (action.ClassName == "CinemachineTrack") return "　·　" + CameraTrackSummary(action);
             if (SkillMotion.UsesBinding(action) && MotionTimeline(action) is SkillMotionTimeline motionTiming && motionTiming.bands.Count > 0)
-                return $"　·　{motionTiming.bands[0].name} · {TimingLabel(motionTiming)}";
+            {
+                bool isBase = CanConfigureBaseAnimation(graph) && SkillMotion.For(action, graph as OriginalSkillGraph).isBaseAnimation;
+                return $"　·　{(isBase ? "基底 · " : "")}{motionTiming.bands[0].name} · {TimingLabel(motionTiming)}";
+            }
             if (action.ClassName == "PlaySound" && SkillAudioClipField.TimelineInfo(action, out var audioName, out var audioSeconds))
                 return $"　·　{audioName} · {audioSeconds:0.00} 秒";
             if ((action.ClassName == "OriginalSkillVisual" || action.ClassName == "AreaWarning") && SkillPrefabField.TimelineInfo(action, graph, out var vfxName, out var vfxSeconds))

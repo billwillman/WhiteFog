@@ -14,9 +14,23 @@ namespace SoftKitty
         // Also callable from animation events and gameplay state transitions.
         public void InterruptCast()
         {
-            ClearPendingMotion();
+            ClearPendingOverlayMotion();
+            bool hadSkillState = skillStateHash != 0;
             skillStateHash = 0;
+            skillStateFrame = 0;
             mData?.InterruptCast();
+            if (hadSkillState)
+            {
+                if (hasBaseAnimatorState)
+                {
+                    pendingBaseAnimatorState = false;
+                    TryResumeBaseAnimatorState(SkillAnimator, immediate: false);
+                }
+                else if (hasPendingControllerRestore)
+                {
+                    FlushPendingControllerRestore(SkillAnimator, immediate: false);
+                }
+            }
         }
 
         private struct PendingMotion
@@ -28,20 +42,495 @@ namespace SoftKitty
             public string contextLabel;
         }
 
+        private sealed class BaseAnimatorResumeTask : ISkillScheduledTask
+        {
+            private readonly EntityComponent owner;
+            private bool disposed;
+
+            public MonoBehaviour Owner => owner;
+            public SkillPlayback BusyHost => null;
+            public int EnqueueFrame { get; }
+            public bool IsTimedWait => false;
+            public double WakeTime => 0d;
+            public ulong WakeSequence { get; }
+
+            public BaseAnimatorResumeTask(EntityComponent owner)
+            {
+                this.owner = owner;
+                EnqueueFrame = CombatClock.FrameCount;
+                WakeSequence = SkillScheduler.NextSequence();
+            }
+
+            public bool PreTick() => !disposed && owner && (owner.hasBaseAnimatorState || owner.hasPendingControllerRestore);
+
+            public bool Step()
+            {
+                if (!PreTick())
+                {
+                    OnDisposed();
+                    return false;
+                }
+                if (owner.HasActiveSkillState)
+                    return true;
+                int watchLayer = owner.hasBaseAnimatorState ? owner.baseStateLayer : owner.pendingControllerRestoreLayer;
+                if (HitReactionClipPlayer.IsPlayingStateOn(owner, watchLayer))
+                    return true;
+                bool shouldResume = owner.skillStateHash != 0 || owner.pendingBaseAnimatorState || owner.hasPendingControllerRestore;
+                owner.skillStateHash = 0;
+                owner.skillStateFrame = 0;
+                owner.pendingBaseAnimatorState = false;
+                if (shouldResume)
+                {
+                    if (owner.hasBaseAnimatorState)
+                        owner.TryResumeBaseAnimatorState(owner.SkillAnimator, immediate: false);
+                    else if (owner.hasPendingControllerRestore)
+                        owner.FlushPendingControllerRestore(owner.SkillAnimator, immediate: false);
+                }
+                OnDisposed();
+                return false;
+            }
+
+            public void OnDisposed()
+            {
+                if (disposed) return;
+                disposed = true;
+                if (owner && owner.baseResumeTask == this)
+                    owner.baseResumeTask = null;
+            }
+        }
+
+        private struct BuffBaseLease
+        {
+            public string buffUid;
+            public ulong holderRuntimeId;
+            public SkillMotion motion;
+            public ulong order;
+        }
+
         private int skillStateHash, skillStateLayer, precedingState, skillStateFrame;
+        private int baseStateHash, baseStateLayer, baseStateAnimatorId;
+        private float baseStateTransition;
+        private bool hasBaseAnimatorState, pendingBaseAnimatorState;
+        private BaseAnimatorResumeTask baseResumeTask;
+        private ulong baseMotionOrderCounter;
+        private bool hasPermanentBase;
+        private SkillMotion permanentBaseMotion;
+        private ulong permanentBaseOrder;
+        private bool hasInitialControllerSnapshot;
+        private int initialControllerAnimatorId, initialControllerLayer, initialControllerStateHash;
+        private readonly List<BuffBaseLease> buffBaseLeases = new List<BuffBaseLease>();
+        private readonly HashSet<ulong> observedBaseBuffHolderIds = new HashSet<ulong>();
+        private bool subscribedBaseBuffExitHook;
+        private bool hasPendingControllerRestore;
+        private int pendingControllerRestoreAnimatorId, pendingControllerRestoreLayer, pendingControllerRestoreHash;
+        private float pendingControllerRestoreTransition;
+
+        internal bool HasBaseAnimatorState => hasBaseAnimatorState;
+        internal int BaseAnimatorStateHash => baseStateHash;
+        internal int BaseAnimatorStateLayer => baseStateLayer;
+
+        internal bool TryGetBaseAnimatorState(Animator animator, int layer, out int stateHash)
+        {
+            if (hasBaseAnimatorState && animator && animator.GetInstanceID() == baseStateAnimatorId &&
+                baseStateLayer == layer && baseStateHash != 0 && animator.HasState(layer, baseStateHash))
+            {
+                stateHash = baseStateHash;
+                return true;
+            }
+            stateHash = 0;
+            return false;
+        }
+
         internal void RecordSkillState(Animator animator, int hash, int layer)
         {
-            if (!HasActiveSkillState || layer != skillStateLayer)
+            if (hasBaseAnimatorState && baseStateLayer == layer && baseStateHash != 0)
+                precedingState = baseStateHash;
+            else if (!HasActiveSkillState || layer != skillStateLayer)
                 precedingState = animator.GetCurrentAnimatorStateInfo(layer).fullPathHash;
             skillStateHash = hash;
             skillStateLayer = layer;
             skillStateFrame = Time.frameCount;
+            if (hasBaseAnimatorState && baseStateLayer == layer)
+                EnsureBaseAnimatorResumeMonitor();
+        }
+
+        internal void ClearActiveSkillStateForOverlayClip()
+        {
+            skillStateHash = 0;
+            skillStateFrame = 0;
+        }
+
+        internal void OnBaseAnimationSetToClip()
+        {
+            hasBaseAnimatorState = false;
+            pendingBaseAnimatorState = false;
+            baseStateHash = 0;
+            baseStateLayer = 0;
+            baseStateAnimatorId = 0;
+            baseStateTransition = 0f;
+            baseResumeTask?.OnDisposed();
+        }
+
+        internal void PlayBaseAnimatorState(Animator animator, int stateHash, int layerIndex, float transitionSeconds, double initialTime)
+        {
+            if (!animator) return;
+            hasBaseAnimatorState = true;
+            baseStateHash = stateHash;
+            baseStateLayer = layerIndex;
+            baseStateTransition = Mathf.Max(0f, transitionSeconds);
+            baseStateAnimatorId = animator.GetInstanceID();
+
+            if (animator.TryGetComponent<SkillClipPlayer>(out var player))
+                player.ClearBaseClip(transitionSeconds);
+
+            if (HasActiveSkillState && skillStateLayer == layerIndex)
+            {
+                precedingState = stateHash;
+                pendingBaseAnimatorState = true;
+                EnsureBaseAnimatorResumeMonitor();
+                return;
+            }
+
+            if (HitReactionClipPlayer.IsPlayingStateOn(this, layerIndex))
+            {
+                HitReactionClipPlayer.UpdateBaselineResumeState(this, animator, layerIndex, stateHash);
+                pendingBaseAnimatorState = true;
+                EnsureBaseAnimatorResumeMonitor();
+                return;
+            }
+
+            pendingBaseAnimatorState = false;
+            SkillMotion.ApplyAnimatorState(animator, stateHash, layerIndex, transitionSeconds, initialTime, idempotent: true);
+        }
+
+        internal bool TryResumeBaseAnimatorState(Animator animator, bool immediate)
+        {
+            if (!hasBaseAnimatorState || !animator || !animator.runtimeAnimatorController ||
+                animator.GetInstanceID() != baseStateAnimatorId ||
+                baseStateLayer < 0 || baseStateLayer >= animator.layerCount ||
+                !animator.HasState(baseStateLayer, baseStateHash))
+                return false;
+
+            SkillMotion.ApplyAnimatorState(animator, baseStateHash, baseStateLayer, immediate ? 0f : baseStateTransition, 0d, idempotent: true);
+            return true;
+        }
+
+        private void EnsureBaseAnimatorResumeMonitor()
+        {
+            if ((!hasBaseAnimatorState && !hasPendingControllerRestore) || baseResumeTask != null || !gameObject.activeInHierarchy) return;
+            baseResumeTask = new BaseAnimatorResumeTask(this);
+            SkillScheduler.EnqueuePreCountedUpdateTask(baseResumeTask);
+        }
+
+        private void CaptureInitialControllerStateIfNeeded(Animator animator, int layerIndex)
+        {
+            if (hasInitialControllerSnapshot || hasPermanentBase || buffBaseLeases.Count > 0) return;
+            if (!animator || !animator.runtimeAnimatorController) return;
+            int layer = layerIndex >= 0 && layerIndex < animator.layerCount ? layerIndex : 0;
+            if (layer >= animator.layerCount) return;
+            int hash = HasActiveSkillState && skillStateLayer == layer && precedingState != 0
+                ? precedingState
+                : (animator.IsInTransition(layer)
+                    ? animator.GetNextAnimatorStateInfo(layer).fullPathHash
+                    : animator.GetCurrentAnimatorStateInfo(layer).fullPathHash);
+            if (hash == 0) return;
+            hasInitialControllerSnapshot = true;
+            initialControllerAnimatorId = animator.GetInstanceID();
+            initialControllerLayer = layer;
+            initialControllerStateHash = hash;
+        }
+
+        private void FlushPendingControllerRestore(Animator animator, bool immediate)
+        {
+            if (!hasPendingControllerRestore) return;
+            int animId = pendingControllerRestoreAnimatorId;
+            int layer = pendingControllerRestoreLayer;
+            int hash = pendingControllerRestoreHash;
+            float transition = immediate ? 0f : pendingControllerRestoreTransition;
+            hasPendingControllerRestore = false;
+            pendingControllerRestoreAnimatorId = 0;
+            pendingControllerRestoreLayer = 0;
+            pendingControllerRestoreHash = 0;
+            pendingControllerRestoreTransition = 0f;
+            if (!animator || animator.GetInstanceID() != animId) return;
+            SkillMotion.ApplyAnimatorState(animator, hash, layer, transition, 0d, idempotent: true);
+        }
+
+        private void RestoreToInitialControllerState(Animator animator, SkillMotion removedMotion)
+        {
+            OnBaseAnimationSetToClip();
+            if (!animator) return;
+            float fadeSeconds = removedMotion != null
+                ? (removedMotion.source == SkillMotion.Source.AnimationClip
+                    ? (removedMotion.enableClipBlend ? Mathf.Max(0f, removedMotion.clipBlendInSeconds) : 0f)
+                    : Mathf.Max(0f, removedMotion.transitionSeconds))
+                : 0f;
+            if (animator.TryGetComponent<SkillClipPlayer>(out var player))
+                player.ClearBaseClip(fadeSeconds);
+
+            if (!hasInitialControllerSnapshot || animator.GetInstanceID() != initialControllerAnimatorId ||
+                !animator.runtimeAnimatorController || initialControllerLayer < 0 ||
+                initialControllerLayer >= animator.layerCount ||
+                !animator.HasState(initialControllerLayer, initialControllerStateHash))
+                return;
+
+            if (HasActiveSkillState && skillStateLayer == initialControllerLayer)
+            {
+                precedingState = initialControllerStateHash;
+                hasPendingControllerRestore = true;
+                pendingControllerRestoreAnimatorId = initialControllerAnimatorId;
+                pendingControllerRestoreLayer = initialControllerLayer;
+                pendingControllerRestoreHash = initialControllerStateHash;
+                pendingControllerRestoreTransition = fadeSeconds;
+                EnsureBaseAnimatorResumeMonitor();
+                return;
+            }
+
+            if (HitReactionClipPlayer.IsPlayingStateOn(this, initialControllerLayer))
+            {
+                HitReactionClipPlayer.UpdateBaselineResumeState(this, animator, initialControllerLayer, initialControllerStateHash);
+                hasPendingControllerRestore = true;
+                pendingControllerRestoreAnimatorId = initialControllerAnimatorId;
+                pendingControllerRestoreLayer = initialControllerLayer;
+                pendingControllerRestoreHash = initialControllerStateHash;
+                pendingControllerRestoreTransition = fadeSeconds;
+                EnsureBaseAnimatorResumeMonitor();
+                return;
+            }
+
+            SkillMotion.ApplyAnimatorState(animator, initialControllerStateHash, initialControllerLayer, fadeSeconds, 0d, idempotent: true);
+        }
+
+        private void EnsureObservingBaseBuffHolder(ulong holderRuntimeId)
+        {
+            if (holderRuntimeId == 0 || !observedBaseBuffHolderIds.Add(holderRuntimeId)) return;
+            var holder = GameManager.GetEntityByRuntimeId(holderRuntimeId);
+            if (holder != null) holder.RegisterOverTimeChangeCallback(OnObservedBaseBuffChanged);
+            if (!subscribedBaseBuffExitHook)
+            {
+                subscribedBaseBuffExitHook = true;
+                GameManager.RuntimeEntityUnregistering -= OnObservedBaseBuffHolderExiting;
+                GameManager.RuntimeEntityUnregistering += OnObservedBaseBuffHolderExiting;
+            }
+        }
+
+        private void PruneUnusedBaseBuffHolders()
+        {
+            if (observedBaseBuffHolderIds.Count == 0) return;
+            List<ulong> stale = null;
+            foreach (ulong holderId in observedBaseBuffHolderIds)
+            {
+                bool stillUsed = false;
+                for (int i = 0; i < buffBaseLeases.Count; i++)
+                {
+                    if (buffBaseLeases[i].holderRuntimeId == holderId)
+                    {
+                        stillUsed = true;
+                        break;
+                    }
+                }
+                if (!stillUsed)
+                {
+                    stale ??= new List<ulong>();
+                    stale.Add(holderId);
+                }
+            }
+            if (stale != null)
+            {
+                for (int i = 0; i < stale.Count; i++)
+                {
+                    observedBaseBuffHolderIds.Remove(stale[i]);
+                    GameManager.GetEntityByRuntimeId(stale[i])?.UnRegisterOverTimeChangeCallback(OnObservedBaseBuffChanged);
+                }
+            }
+            if (observedBaseBuffHolderIds.Count == 0 && subscribedBaseBuffExitHook)
+            {
+                subscribedBaseBuffExitHook = false;
+                GameManager.RuntimeEntityUnregistering -= OnObservedBaseBuffHolderExiting;
+            }
+        }
+
+        private void UnregisterAllBaseBuffObservers()
+        {
+            foreach (ulong holderId in observedBaseBuffHolderIds)
+                GameManager.GetEntityByRuntimeId(holderId)?.UnRegisterOverTimeChangeCallback(OnObservedBaseBuffChanged);
+            observedBaseBuffHolderIds.Clear();
+            buffBaseLeases.Clear();
+            if (subscribedBaseBuffExitHook)
+            {
+                subscribedBaseBuffExitHook = false;
+                GameManager.RuntimeEntityUnregistering -= OnObservedBaseBuffHolderExiting;
+            }
+        }
+
+        private void OnObservedBaseBuffHolderExiting(ulong runtimeId, EntityComponent exitingActor)
+        {
+            if (runtimeId == 0 || !observedBaseBuffHolderIds.Contains(runtimeId)) return;
+            observedBaseBuffHolderIds.Remove(runtimeId);
+            GameManager.GetEntityByRuntimeId(runtimeId)?.UnRegisterOverTimeChangeCallback(OnObservedBaseBuffChanged);
+            if (!this || !gameObject || exitingActor == this)
+            {
+                UnregisterAllBaseBuffObservers();
+                return;
+            }
+            SkillMotion removedMotion = null;
+            bool removedAny = false;
+            for (int i = buffBaseLeases.Count - 1; i >= 0; i--)
+            {
+                if (buffBaseLeases[i].holderRuntimeId != runtimeId) continue;
+                removedMotion ??= buffBaseLeases[i].motion;
+                buffBaseLeases.RemoveAt(i);
+                removedAny = true;
+            }
+            PruneUnusedBaseBuffHolders();
+            if (removedAny) ReapplyEffectiveBaseAnimation(removedMotion);
+        }
+
+        private void OnObservedBaseBuffChanged(string uid, OverTimeEffectData data, OverTimeEffectEventType change)
+        {
+            if (change != OverTimeEffectEventType.Remove || !this || !gameObject || buffBaseLeases.Count == 0)
+                return;
+
+            SkillMotion removedMotion = null;
+            bool removedAny = false;
+            for (int i = buffBaseLeases.Count - 1; i >= 0; i--)
+            {
+                var lease = buffBaseLeases[i];
+                if (!string.Equals(lease.buffUid, uid, System.StringComparison.Ordinal))
+                    continue;
+                var holder = GameManager.GetEntityByRuntimeId(lease.holderRuntimeId);
+                if (holder != null && holder.GetOverTimeEffect(uid) != null)
+                    continue;
+                removedMotion ??= lease.motion;
+                buffBaseLeases.RemoveAt(i);
+                removedAny = true;
+            }
+
+            if (!removedAny) return;
+            PruneUnusedBaseBuffHolders();
+            ReapplyEffectiveBaseAnimation(removedMotion);
+        }
+
+        private bool TrySelectEffectiveBaseMotion(out SkillMotion motion)
+        {
+            motion = null;
+            ulong bestOrder = 0;
+            if (hasPermanentBase && permanentBaseMotion != null)
+            {
+                motion = permanentBaseMotion;
+                bestOrder = permanentBaseOrder;
+            }
+            for (int i = 0; i < buffBaseLeases.Count; i++)
+            {
+                var lease = buffBaseLeases[i];
+                if (lease.motion != null && lease.order >= bestOrder)
+                {
+                    motion = lease.motion;
+                    bestOrder = lease.order;
+                }
+            }
+            return motion != null;
+        }
+
+        private void ReapplyEffectiveBaseAnimation(SkillMotion removedMotion)
+        {
+            var animator = SkillAnimator;
+            if (!animator) return;
+            if (TrySelectEffectiveBaseMotion(out var effective))
+            {
+                hasPendingControllerRestore = false;
+                effective.PlayAtTimeDirect(animator, this, default, 0d, out _);
+                return;
+            }
+            RestoreToInitialControllerState(animator, removedMotion);
+        }
+
+        internal bool ApplyBaseMotion(Animator animator, SkillMotion binding, GraphRuntimeState cast, double initialTime, out string error)
+        {
+            if (!animator || binding == null)
+            {
+                error = !animator ? "角色缺少 Animator" : "未配置角色动作";
+                return false;
+            }
+
+            bool isRestoreBuff = cast.isBuffTick && binding.restoreBaseOnBuffEnd && !string.IsNullOrEmpty(cast.RootState.instanceUid);
+            if (isRestoreBuff)
+            {
+                string buffUid = cast.RootState.instanceUid;
+                Entity holder = mData != null && mData.GetOverTimeEffect(buffUid) != null
+                    ? mData
+                    : cast.RootState.GetInvolvedEntity("Target");
+                ulong holderId = holder != null ? holder.RuntimeId : 0UL;
+                if (holder == null || holderId == 0UL || holder.GetOverTimeEffect(buffUid) == null)
+                {
+                    error = null;
+                    return true;
+                }
+
+                int targetLayer = binding.source == SkillMotion.Source.AnimatorState
+                    ? animator.GetLayerIndex(binding.layer)
+                    : 0;
+                CaptureInitialControllerStateIfNeeded(animator, targetLayer);
+
+                int existingIdx = -1;
+                for (int i = 0; i < buffBaseLeases.Count; i++)
+                {
+                    if (string.Equals(buffBaseLeases[i].buffUid, buffUid, System.StringComparison.Ordinal) &&
+                        buffBaseLeases[i].holderRuntimeId == holderId)
+                    {
+                        existingIdx = i;
+                        break;
+                    }
+                }
+
+                if (existingIdx >= 0 && buffBaseLeases[existingIdx].motion.SameBaseTarget(binding))
+                {
+                    if (TrySelectEffectiveBaseMotion(out var active) && active.SameBaseTarget(binding))
+                    {
+                        hasPendingControllerRestore = false;
+                        return binding.PlayAtTimeDirect(animator, this, cast, initialTime, out error);
+                    }
+                    error = null;
+                    return true;
+                }
+
+                var snapshot = binding.Copy();
+                ulong order = ++baseMotionOrderCounter;
+                var lease = new BuffBaseLease { buffUid = buffUid, holderRuntimeId = holderId, motion = snapshot, order = order };
+                if (existingIdx >= 0) buffBaseLeases[existingIdx] = lease;
+                else buffBaseLeases.Add(lease);
+                EnsureObservingBaseBuffHolder(holderId);
+                hasPendingControllerRestore = false;
+                return snapshot.PlayAtTimeDirect(animator, this, cast, initialTime, out error);
+            }
+
+            hasPermanentBase = true;
+            permanentBaseMotion = binding.Copy();
+            permanentBaseOrder = ++baseMotionOrderCounter;
+            hasPendingControllerRestore = false;
+            return permanentBaseMotion.PlayAtTimeDirect(animator, this, cast, initialTime, out error);
+        }
+
+        internal void ClearBaseAnimation()
+        {
+            ClearPendingBaseMotion();
+            UnregisterAllBaseBuffObservers();
+            hasPermanentBase = false;
+            permanentBaseMotion = null;
+            permanentBaseOrder = 0;
+            hasInitialControllerSnapshot = false;
+            initialControllerAnimatorId = initialControllerLayer = initialControllerStateHash = 0;
+            hasPendingControllerRestore = false;
+            pendingControllerRestoreAnimatorId = pendingControllerRestoreLayer = pendingControllerRestoreHash = 0;
+            pendingControllerRestoreTransition = 0f;
+            OnBaseAnimationSetToClip();
         }
 
         internal void LeaveSkillStateForReaction()
         {
-            if (HasActiveSkillState && precedingState != skillStateHash && SkillAnimator.HasState(skillStateLayer, precedingState))
-                SkillAnimator.Play(precedingState, skillStateLayer, 0f);
+            int resume = hasBaseAnimatorState && baseStateLayer == skillStateLayer && baseStateHash != 0 ? baseStateHash : precedingState;
+            if (HasActiveSkillState && resume != skillStateHash && SkillAnimator && SkillAnimator.HasState(skillStateLayer, resume))
+                SkillAnimator.Play(resume, skillStateLayer, 0f);
         }
 
         internal bool HasActiveSkillState
@@ -62,6 +551,8 @@ namespace SoftKitty
         private SkillOwnedPrefabSlot modelSlot;
         private bool hasPendingMotion;
         private PendingMotion pendingMotion;
+        private bool hasPendingBaseMotion;
+        private PendingMotion pendingBaseMotion;
 
         public BaseResLoaderAsyncMono ResourceLoader =>
             resourceLoader ? resourceLoader : (resourceLoader = GetComponent<BaseResLoaderAsyncMono>());
@@ -84,8 +575,20 @@ namespace SoftKitty
 
         public void ClearPendingMotion()
         {
+            ClearPendingOverlayMotion();
+            ClearPendingBaseMotion();
+        }
+
+        private void ClearPendingOverlayMotion()
+        {
             hasPendingMotion = false;
             pendingMotion = default;
+        }
+
+        private void ClearPendingBaseMotion()
+        {
+            hasPendingBaseMotion = false;
+            pendingBaseMotion = default;
         }
 
         public bool PlaySkillMotion(SkillMotion binding, GraphRuntimeState cast, out string error, string contextLabel = null)
@@ -107,9 +610,8 @@ namespace SoftKitty
             if (!animator && IsModelLoading)
             {
                 error = binding.CheckConfigOnly();
-                if (error != null || cast.CastInterrupted) return false;
-                hasPendingMotion = true;
-                pendingMotion = new PendingMotion
+                if (error != null || (!binding.isBaseAnimation && cast.CastInterrupted)) return false;
+                var queued = new PendingMotion
                 {
                     binding = binding.Copy(),
                     cast = cast,
@@ -118,20 +620,43 @@ namespace SoftKitty
                     initialLag = UnitHitLagDriver.AccumulatedDelay(RegisteredRuntimeId),
                     contextLabel = contextLabel,
                 };
+                if (binding.isBaseAnimation)
+                {
+                    hasPendingBaseMotion = true;
+                    pendingBaseMotion = queued;
+                }
+                else
+                {
+                    hasPendingMotion = true;
+                    pendingMotion = queued;
+                }
                 return true;
             }
 
-            ClearPendingMotion();
+            if (binding.isBaseAnimation) ClearPendingBaseMotion();
+            else ClearPendingOverlayMotion();
             return binding.Play(animator, cast, out error);
         }
 
         private void ReplayPendingMotion()
         {
-            if (!hasPendingMotion) return;
-            var pending = pendingMotion;
-            ClearPendingMotion();
+            if (hasPendingBaseMotion)
+            {
+                var pendingBase = pendingBaseMotion;
+                ClearPendingBaseMotion();
+                ReplayOnePendingMotion(pendingBase);
+            }
+            if (hasPendingMotion)
+            {
+                var pending = pendingMotion;
+                ClearPendingOverlayMotion();
+                ReplayOnePendingMotion(pending);
+            }
+        }
 
-            if (pending.binding == null || pending.cast.CastInterrupted)
+        private void ReplayOnePendingMotion(PendingMotion pending)
+        {
+            if (pending.binding == null || (!pending.binding.isBaseAnimation && pending.cast.CastInterrupted))
                 return;
             if (pending.unitRuntimeId != 0UL && (mData == null || mData.RuntimeId != pending.unitRuntimeId))
                 return;
@@ -239,6 +764,7 @@ namespace SoftKitty
 
         public void ClearModelPrefab()
         {
+            ClearBaseAnimation();
             ClearPendingMotion();
             if (!modelSlot) return;
             foreach (var clipPlayer in modelSlot.GetComponentsInChildren<SkillClipPlayer>(true))
@@ -399,6 +925,7 @@ namespace SoftKitty
         #region MonoBehaviour
         public virtual void OnDestroy()
         {
+            ClearBaseAnimation();
             ClearPendingMotion();
             GameManager.RemoveEntityInstance(uid, this);
         }

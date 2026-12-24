@@ -66,6 +66,8 @@ namespace SoftKitty
 
         public enum Source { AnimatorState, AnimationClip }
         public Source source;
+        public bool isBaseAnimation;
+        public bool restoreBaseOnBuffEnd;
         public string layer = "Base Layer";
         public string state = "";
         public SkillAnimationClipBinding clipBinding;
@@ -192,6 +194,17 @@ namespace SoftKitty
             return layerIndex >= 0 && animator.HasState(layerIndex, stateHash) ? null : "角色缺少 Animator State " + cachedPath;
         }
 
+        internal bool SameBaseTarget(SkillMotion other)
+        {
+            if (other == null || source != other.source) return false;
+            if (source == Source.AnimatorState)
+                return string.Equals(layer, other.layer, StringComparison.Ordinal) &&
+                       string.Equals(state, other.state, StringComparison.Ordinal);
+            if (transientClip || other.transientClip)
+                return ReferenceEquals(transientClip, other.transientClip);
+            return SkillAnimationClipBinding.Same(clipBinding, other.clipBinding);
+        }
+
         public bool Play(Animator animator, GraphRuntimeState cast, out string error) =>
             PlayAtTime(animator, cast, 0d, out error);
 
@@ -199,7 +212,18 @@ namespace SoftKitty
         {
             if (GameSkillPaths.PresentationDisabled) { error = null; return true; }
             error = Check(animator);
-            if (error != null || cast.CastInterrupted) return false;
+            if (error != null || (!isBaseAnimation && cast.CastInterrupted)) return false;
+            var actor = animator.GetComponentInParent<EntityComponent>();
+            if (isBaseAnimation && actor)
+                return actor.ApplyBaseMotion(animator, this, cast, initialTime, out error);
+            return PlayAtTimeDirect(animator, actor, cast, initialTime, out error);
+        }
+
+        internal bool PlayAtTimeDirect(Animator animator, EntityComponent actor, GraphRuntimeState cast, double initialTime, out string error)
+        {
+            if (GameSkillPaths.PresentationDisabled) { error = null; return true; }
+            error = Check(animator);
+            if (error != null || (!isBaseAnimation && cast.CastInterrupted)) return false;
             var player = animator.GetComponent<SkillClipPlayer>();
             if (source == Source.AnimationClip)
             {
@@ -208,13 +232,52 @@ namespace SoftKitty
                 if (!directClip && (clipBinding == null || !clipBinding.HasValue))
                     directClip = legacyClip;
 #endif
+                if (isBaseAnimation)
+                {
+                    if (directClip)
+                    {
+                        if (initialTime > 0d)
+                        {
+                            if (directClip.isLooping && directClip.length > 0.0001f)
+                                initialTime %= directClip.length;
+                            else
+                                initialTime = Math.Min(initialTime, directClip.length);
+                        }
+                        actor?.OnBaseAnimationSetToClip();
+                        if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
+                        player.PlayBase(animator, directClip, initialTime, EffectiveClipBlend);
+                        return true;
+                    }
+
+                    if (clipBinding == null || !clipBinding.TryGetAddress(out string baseAddress))
+                    {
+                        error = "请选择 Animation Clip";
+                        return false;
+                    }
+                    var baseLoader = actor ? actor.ResourceLoader : animator.GetComponentInParent<BaseResLoaderAsyncMono>();
+                    if (!baseLoader)
+                    {
+                        SkillPlayback.EnsureResourceLoader(animator.gameObject);
+                        baseLoader = animator.GetComponent<BaseResLoaderAsyncMono>();
+                    }
+                    actor?.OnBaseAnimationSetToClip();
+                    if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
+                    if (!player.PlayBaseAddress(animator, baseLoader, baseAddress, initialTime, EffectiveClipBlend))
+                    {
+                        error = "动作片段加载失败：" + baseAddress;
+                        return false;
+                    }
+                    return true;
+                }
+
+                actor?.ClearActiveSkillStateForOverlayClip();
                 if (directClip)
                 {
                     if (initialTime > 0d)
                     {
                         if (!directClip.isLooping && initialTime >= directClip.length)
                         {
-                            if (player) player.StopClip();
+                            if (player) player.StopOverlayClip();
                             return true;
                         }
                         if (directClip.isLooping && directClip.length > 0.0001f)
@@ -233,10 +296,9 @@ namespace SoftKitty
                 if (initialTime > 0d && !clipBinding.isLooping && clipBinding.clipLength > 0f && initialTime >= clipBinding.clipLength)
                 {
                     SkillClipPlayer.RecordPreExpiredSkip();
-                    if (player) player.StopClip();
+                    if (player) player.StopOverlayClip();
                     return true;
                 }
-                var actor = animator.GetComponentInParent<EntityComponent>();
                 var loader = actor ? actor.ResourceLoader : animator.GetComponentInParent<BaseResLoaderAsyncMono>();
                 if (!loader)
                 {
@@ -252,8 +314,27 @@ namespace SoftKitty
             }
             else
             {
-                animator.GetComponentInParent<EntityComponent>()?.RecordSkillState(animator, stateHash, layerIndex);
-                if (player) player.StopClip();
+                if (isBaseAnimation)
+                {
+                    if (actor)
+                    {
+                        actor.PlayBaseAnimatorState(animator, stateHash, layerIndex, transitionSeconds, initialTime);
+                    }
+                    else
+                    {
+                        if (player) player.ClearBaseClip(transitionSeconds);
+                        ApplyAnimatorState(animator, stateHash, layerIndex, transitionSeconds, initialTime, idempotent: true);
+                    }
+                    return true;
+                }
+
+                actor?.RecordSkillState(animator, stateHash, layerIndex);
+                if (player)
+                {
+                    player.StopOverlayClip();
+                    if (player.HasBaseClipOrPending)
+                        player.NotifyUpperAnimatorStateStarted(transitionSeconds);
+                }
                 if (initialTime > 0.0001d)
                 {
                     animator.PlayInFixedTime(stateHash, layerIndex, (float)initialTime);
@@ -261,8 +342,12 @@ namespace SoftKitty
                     var stateInfo = animator.GetCurrentAnimatorStateInfo(layerIndex);
                     if (!stateInfo.loop && stateInfo.length > 0f && initialTime >= stateInfo.length)
                     {
-                        animator.Rebind();
-                        animator.Update(0f);
+                        actor?.ClearActiveSkillStateForOverlayClip();
+                        if (!actor || !actor.TryResumeBaseAnimatorState(animator, immediate: true))
+                        {
+                            animator.Rebind();
+                            animator.Update(0f);
+                        }
                     }
                 }
                 else
@@ -271,6 +356,33 @@ namespace SoftKitty
                 }
             }
             return true;
+        }
+
+        internal static bool IsAnimatorOnOrHeadingTo(Animator animator, int layerIndex, int stateHash)
+        {
+            if (!animator || !animator.runtimeAnimatorController || layerIndex < 0 || layerIndex >= animator.layerCount)
+                return false;
+            if (animator.IsInTransition(layerIndex))
+                return animator.GetNextAnimatorStateInfo(layerIndex).fullPathHash == stateHash;
+            return animator.GetCurrentAnimatorStateInfo(layerIndex).fullPathHash == stateHash;
+        }
+
+        internal static void ApplyAnimatorState(Animator animator, int stateHash, int layerIndex, float transitionSeconds, double initialTime, bool idempotent)
+        {
+            if (!animator || !animator.runtimeAnimatorController || layerIndex < 0 || layerIndex >= animator.layerCount ||
+                !animator.HasState(layerIndex, stateHash))
+                return;
+            if (idempotent && IsAnimatorOnOrHeadingTo(animator, layerIndex, stateHash))
+                return;
+            if (initialTime > 0.0001d)
+            {
+                animator.PlayInFixedTime(stateHash, layerIndex, (float)initialTime);
+                animator.Update(0f);
+            }
+            else
+            {
+                animator.CrossFadeInFixedTime(stateHash, Mathf.Max(0f, transitionSeconds), layerIndex, 0f);
+            }
         }
     }
 }

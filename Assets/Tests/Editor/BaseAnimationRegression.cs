@@ -1,0 +1,666 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace SoftKitty.Tests
+{
+    public static class BaseAnimationRegression
+    {
+        private const string PendingKey = "SoftKitty.Tests.BaseAnimation.Pending";
+        private static int assertions;
+
+        public static void RunFromCommandLine()
+        {
+            assertions = 0;
+            VerifyEditorGatingAndSerialization();
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            SessionState.SetBool(PendingKey, true);
+            EditorApplication.EnterPlaymode();
+        }
+
+        [InitializeOnLoadMethod]
+        private static void RegisterPlayModeHook() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException("断言失败：" + message);
+            assertions++;
+        }
+
+        private static bool Near(float a, float b, float eps = 0.02f) => Mathf.Abs(a - b) <= eps;
+
+        private static void VerifyEditorGatingAndSerialization()
+        {
+            var activeGraph = ScriptableObject.CreateInstance<OriginalSkillGraph>();
+            var plainCombat = ScriptableObject.CreateInstance<GraphObject>();
+            plainCombat.RootSet = new Root { ClassName = "Combat" };
+            var passiveGraph = ScriptableObject.CreateInstance<PassiveSkillGraph>();
+            var reactionGraph = ScriptableObject.CreateInstance<HitReactionGraph>();
+            var formulaGraph = ScriptableObject.CreateInstance<SkillFormula>();
+            var buffGraph = ScriptableObject.CreateInstance<GraphObject>();
+            buffGraph.RootSet = new Root { ClassName = "Combat" };
+
+            var db = GameManager.OverTimeEffectData;
+            OverTimeEffect tempBuff = null;
+            if (db)
+            {
+                tempBuff = new OverTimeEffect { uid = "test.base_anim.gate", name = "BaseAnimGate", DesignGraph = buffGraph };
+                db.overTimeEffects.Add(tempBuff);
+            }
+
+            try
+            {
+                Require(SkillWorkbench.CanConfigureBaseAnimation(activeGraph), "OriginalSkillGraph should allow base animation");
+                Require(SkillWorkbench.CanConfigureBaseAnimation(plainCombat), "Plain Combat GraphObject should allow base animation");
+                if (tempBuff != null)
+                    Require(SkillWorkbench.CanConfigureBaseAnimation(buffGraph), "Buff DesignGraph should allow base animation");
+                Require(!SkillWorkbench.CanConfigureBaseAnimation(passiveGraph), "PassiveSkillGraph must NOT allow base animation");
+                Require(!PassiveSkillGraph.IsAllowedActionClass("Animation"), "PassiveSkillGraph must keep disallowing Animation action");
+                Require(!SkillWorkbench.CanConfigureBaseAnimation(reactionGraph), "HitReactionGraph must NOT allow base animation");
+                Require(!SkillWorkbench.CanConfigureBaseAnimation(formulaGraph), "SkillFormula must NOT allow base animation");
+
+                // Verify native damage graph gating
+                var nativeGraph = AssetDatabase.FindAssets("t:GraphObject", new[] { "Assets" })
+                    .Select(AssetDatabase.GUIDToAssetPath)
+                    .Select(AssetDatabase.LoadAssetAtPath<GraphObject>)
+                    .Where(g => g && g.RootSet?.Actions != null)
+                    .SelectMany(g => g.RootSet.Actions)
+                    .Select(a => a.calculation?.nativeGraph)
+                    .FirstOrDefault(g => g != null);
+                if (nativeGraph)
+                    Require(!SkillWorkbench.CanConfigureBaseAnimation(nativeGraph), "Native MCC damage graph must NOT allow base animation");
+
+                // Default & serialization roundtrip
+                var fresh = new SkillMotion();
+                Require(!fresh.isBaseAnimation, "SkillMotion.isBaseAnimation must default to false");
+                Require(!fresh.restoreBaseOnBuffEnd, "SkillMotion.restoreBaseOnBuffEnd must default to false");
+                var existing = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/幻影剑诀/幻影剑诀.asset");
+                Require(existing != null, "Load existing skill asset 幻影剑诀");
+                var existingMotion = SkillMotion.For(existing.RootSet.Actions.First(SkillMotion.UsesBinding), existing);
+                Require(!existingMotion.isBaseAnimation && !existingMotion.restoreBaseOnBuffEnd, "Existing skill asset defaults isBaseAnimation=false & restoreBaseOnBuffEnd=false");
+
+                var copy = existingMotion.Copy();
+                copy.isBaseAnimation = true;
+                copy.restoreBaseOnBuffEnd = true;
+                var roundtrip = JsonUtility.FromJson<SkillMotion>(JsonUtility.ToJson(copy));
+                Require(roundtrip.isBaseAnimation && roundtrip.restoreBaseOnBuffEnd, "JsonUtility roundtrip preserves isBaseAnimation=true & restoreBaseOnBuffEnd=true");
+                var clip = SkillAnimationClipField.Resolve(copy);
+                Require(clip != null, "Resolve clip for timeline check");
+                var timeline = SkillMotionTimeline.Clip(clip, copy);
+                Require(!timeline.complete && timeline.Description.Contains("基底"), "Timeline marks base clip as persistent base animation");
+            }
+            finally
+            {
+                if (db && tempBuff != null) db.overTimeEffects.Remove(tempBuff);
+                Object.DestroyImmediate(activeGraph);
+                Object.DestroyImmediate(plainCombat);
+                Object.DestroyImmediate(passiveGraph);
+                Object.DestroyImmediate(reactionGraph);
+                Object.DestroyImmediate(formulaGraph);
+                Object.DestroyImmediate(buffGraph);
+            }
+        }
+
+        private static void OnPlayModeChanged(PlayModeStateChange change)
+        {
+            if (change != PlayModeStateChange.EnteredPlayMode || !SessionState.GetBool(PendingKey, false))
+                return;
+            SessionState.SetBool(PendingKey, false);
+            _ = RunPlayModeChecks();
+        }
+
+        private static AnimationClip MakePoseClip(string name, float duration, float yAngle, bool loop)
+        {
+            var clip = new AnimationClip { name = name, frameRate = 30f };
+            var settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.loopTime = loop;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            var q = Quaternion.Euler(0f, yAngle, 0f);
+            clip.SetCurve("Bone", typeof(Transform), "localRotation.x", AnimationCurve.Constant(0f, duration, q.x));
+            clip.SetCurve("Bone", typeof(Transform), "localRotation.y", AnimationCurve.Constant(0f, duration, q.y));
+            clip.SetCurve("Bone", typeof(Transform), "localRotation.z", AnimationCurve.Constant(0f, duration, q.z));
+            clip.SetCurve("Bone", typeof(Transform), "localRotation.w", AnimationCurve.Constant(0f, duration, q.w));
+            return clip;
+        }
+
+        private static AnimatorController BuildTestController(AnimationClip idle, AnimationClip run, AnimationClip skill, AnimationClip hit)
+        {
+            var ctrl = new AnimatorController { name = "BaseAnimTestController" };
+            ctrl.AddLayer("Base Layer");
+            var sm = ctrl.layers[0].stateMachine;
+            var sIdle = sm.AddState("Idle");
+            sIdle.motion = idle;
+            sm.defaultState = sIdle;
+            var sRun = sm.AddState("Run");
+            sRun.motion = run;
+            var sSkill = sm.AddState("Skill");
+            sSkill.motion = skill;
+            var sHit = sm.AddState("Hit");
+            sHit.motion = hit;
+            return ctrl;
+        }
+
+        private static string ResolveTemplateUid()
+        {
+            var profile = GameSkillPaths.Current;
+            string uid = profile && !string.IsNullOrEmpty(profile.friendlyUid)
+                ? profile.friendlyUid
+                : GameManager.EntityManagerData?.EntityList?.FirstOrDefault(e => e != null && !string.IsNullOrEmpty(e.uid))?.uid;
+            if (string.IsNullOrEmpty(uid))
+                throw new InvalidOperationException("EntityManagerData 缺少可用实体模板。");
+            var entity = GameManager.GetEntity(uid);
+            if (entity != null) entity.MultipleInstances = true;
+            return uid;
+        }
+
+        private static (EntityComponent actor, Animator animator, Transform bone) SpawnAnimatedActor(string name, RuntimeAnimatorController ctrl)
+        {
+            var go = new GameObject(name);
+            go.SetActive(false);
+            var actor = go.AddComponent<EntityComponent>();
+            actor.uid = ResolveTemplateUid();
+            var anim = go.AddComponent<Animator>();
+            anim.runtimeAnimatorController = ctrl;
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            var boneGo = new GameObject("Bone");
+            boneGo.transform.SetParent(go.transform, false);
+            go.SetActive(true);
+            actor.AvailableForInteraction = true;
+            return (actor, anim, boneGo.transform);
+        }
+
+        private static GraphRuntimeState MakeCastState(EntityComponent actor)
+        {
+            var state = new GraphRuntimeState();
+            state.RootState.InvolvedEntityDic = new Dictionary<string, ulong>();
+            state.RootState.DynamicVariableDic = new Dictionary<string, float>();
+            return state.ForCast(actor.mData);
+        }
+
+        private static async Task RunPlayModeChecks()
+        {
+            var cleanup = new List<Object>();
+            var addedBuffs = new List<OverTimeEffect>();
+            OverTimeEffectObject db = null;
+            SkillPlayback.ResetDiagnosticCounters();
+            try
+            {
+                await Task.Yield();
+                SkillPreviewResources.EnsureInitialized();
+                await WaitUntil(() => !SkillPreviewResources.IsLoading, "SkillPreviewResources ready");
+                db = GameManager.OverTimeEffectData;
+                Require(db != null, "OverTimeEffectData available");
+                var idleClip = MakePoseClip("BaseIdle", 1.0f, 0f, true);
+                var runClip = MakePoseClip("BaseRun", 1.0f, 60f, true);
+                var altBaseClip = MakePoseClip("BaseAlt", 1.0f, 120f, true);
+                var nonLoopBaseClip = MakePoseClip("BaseNonLoop", 0.20f, 150f, false);
+                var skillClip = MakePoseClip("UpperSkill", 0.35f, -90f, false);
+                var shortSkillStateClip = MakePoseClip("UpperSkillState", 0.50f, -120f, false);
+                var hitClip = MakePoseClip("HitReact", 0.20f, 30f, false);
+                var ctrl = BuildTestController(idleClip, runClip, shortSkillStateClip, hitClip);
+                cleanup.AddRange(new Object[] { idleClip, runClip, altBaseClip, nonLoopBaseClip, skillClip, shortSkillStateClip, hitClip, ctrl });
+
+                // ==================== CASE 1: Base Clip + Upper Clip (with Controller) ====================
+                var (actor1, anim1, bone1) = SpawnAnimatedActor("BaseClipActor", ctrl);
+                cleanup.Add(actor1.gameObject);
+                await NextFrames(2);
+
+                var baseMotionA = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimationClip,
+                    isBaseAnimation = true,
+                    transientClip = runClip,
+                    enableClipBlend = true,
+                    clipBlendInSeconds = 0.02f,
+                    clipCrossfadeSeconds = 0.05f,
+                    clipBlendOutSeconds = 0.25f
+                };
+                var baseMotionB = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimationClip,
+                    isBaseAnimation = true,
+                    transientClip = altBaseClip,
+                    enableClipBlend = true,
+                    clipBlendInSeconds = 0.02f,
+                    clipCrossfadeSeconds = 0.05f
+                };
+                var upperMotion = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimationClip,
+                    isBaseAnimation = false,
+                    transientClip = skillClip,
+                    enableClipBlend = true,
+                    clipBlendInSeconds = 0.02f,
+                    clipCrossfadeSeconds = 0.05f,
+                    clipBlendOutSeconds = 0.12f
+                };
+
+                var castBase = MakeCastState(actor1);
+                Require(actor1.PlaySkillMotion(baseMotionA, castBase, out string err) && err == null, "Play base Clip A: " + err);
+                var player1 = anim1.GetComponent<SkillClipPlayer>();
+                Require(player1 != null && player1.HasBaseClip, "Base clip active");
+                Require(!player1.IsPlayingOrLoading, "Base clip must NOT report IsPlayingOrLoading");
+                Require(!HitReactionClipPlayer.HasCastMotion(actor1), "Base clip must NOT block hit reaction");
+                Require(!actor1.HasActiveCastAnimation(castBase.sourceCastVersion), "Base clip must NOT count as active cast animation");
+                await WaitUntil(() => Near(player1.BaseRootWeight, 1f) && Near(player1.OutputWeight, 1f), "Base clip A reaches full weight");
+                await NextFrames(3);
+                double tBeforeIdempotent = player1.BaseCurrentTime;
+                Require(tBeforeIdempotent > 0.01d, "Base clip A advances time");
+
+                // Re-trigger same base clip -> must NOT reset time to 0
+                Require(actor1.PlaySkillMotion(baseMotionA, MakeCastState(actor1), out _), "Re-trigger same base clip A");
+                await NextFrames(2);
+                Require(player1.BaseCurrentTime >= tBeforeIdempotent, $"Idempotent base clip A must not reset (before={tBeforeIdempotent:0.###}, now={player1.BaseCurrentTime:0.###})");
+
+                // Play upper skill clip on top of base clip A
+                var castUpper = MakeCastState(actor1);
+                Require(actor1.PlaySkillMotion(upperMotion, castUpper, out _), "Play upper Clip on top of Base A");
+                await WaitUntil(() => player1.HasOverlayClip && Near(player1.OverlayRootWeight, 1f) && Near(player1.BaseRootWeight, 0f),
+                    "Upper clip reaches full weight with BaseRootWeight == 0");
+                double upperTimeBeforeBaseSwap = player1.CurrentTime;
+
+                // Switch base clip A -> B while upper clip is at weight 1 (base weight 0)
+                Require(actor1.PlaySkillMotion(baseMotionB, MakeCastState(actor1), out _), "Switch base clip A -> B mid-upper");
+                await NextFrames(2);
+                Require(player1.HasOverlayClip && !player1.IsFadingOut && player1.CurrentTime > upperTimeBeforeBaseSwap,
+                    "Changing base clip MUST NOT interrupt upper clip");
+                Require(Near(player1.OverlayRootWeight, 1f) && Near(player1.BaseRootWeight, 0f),
+                    "Upper stays weight 1 and base stays weight 0 during swap");
+
+                // Wait for upper clip to fade out and land on NEW Base Clip B (120 deg)
+                await WaitUntil(() => !player1.HasOverlayClip && player1.HasBaseClip && Near(player1.BaseRootWeight, 1f),
+                    "Upper clip fades out onto new Base Clip B");
+                await NextFrames(2);
+                float angleAfterFadeOut = Quaternion.Angle(bone1.localRotation, Quaternion.Euler(0f, 120f, 0f));
+                Require(angleAfterFadeOut < 5f, $"Upper clip must land on NEW Base Clip B 120deg (angle diff={angleAfterFadeOut:0.1})");
+
+                // InterruptCast must stop ONLY upper clip, preserving Base Clip B
+                var castInterrupt = MakeCastState(actor1);
+                Require(actor1.PlaySkillMotion(upperMotion, castInterrupt, out _), "Play upper clip before InterruptCast");
+                await WaitUntil(() => player1.HasOverlayClip && Near(player1.OverlayRootWeight, 1f), "Upper clip active before InterruptCast");
+                actor1.InterruptCast();
+                await WaitUntil(() => !player1.HasOverlayClip, "Upper clip stops after InterruptCast");
+                Require(player1.HasBaseClip && Near(player1.BaseRootWeight, 1f) && Near(player1.OutputWeight, 1f),
+                    "InterruptCast MUST preserve Base Clip B");
+
+                // Non-looping base clip holds on last frame (never auto-fades out)
+                var baseNonLoop = new SkillMotion { source = SkillMotion.Source.AnimationClip, isBaseAnimation = true, transientClip = nonLoopBaseClip, enableClipBlend = false };
+                Require(actor1.PlaySkillMotion(baseNonLoop, MakeCastState(actor1), out _), "Play non-looping base clip");
+                await WaitSeconds(0.32f);
+                Require(player1.HasBaseClip && Near(player1.OutputWeight, 1f), "Non-looping base clip remains active past its duration");
+                float nonLoopAngle = Quaternion.Angle(bone1.localRotation, Quaternion.Euler(0f, 150f, 0f));
+                Require(nonLoopAngle < 5f, $"Non-looping base clip holds tail pose 150deg (diff={nonLoopAngle:0.1})");
+
+                // ==================== CASE 1B: Controller-less Actor with Base Clip + Upper Clip ====================
+                var (noCtrlActor, noCtrlAnim, noCtrlBone) = SpawnAnimatedActor("NoCtrlActor", null);
+                cleanup.Add(noCtrlActor.gameObject);
+                await NextFrames(1);
+                Require(noCtrlActor.PlaySkillMotion(baseMotionA, MakeCastState(noCtrlActor), out _), "Controller-less base A");
+                var noCtrlPlayer = noCtrlAnim.GetComponent<SkillClipPlayer>();
+                Require(noCtrlPlayer.HasBaseClip && Near(noCtrlPlayer.OutputWeight, 1f), "Controller-less base A full weight");
+                Require(noCtrlActor.PlaySkillMotion(upperMotion, MakeCastState(noCtrlActor), out _), "Controller-less upper over base A");
+                await WaitUntil(() => noCtrlPlayer.HasOverlayClip && Near(noCtrlPlayer.OverlayRootWeight, 1f), "Controller-less upper full weight");
+                Require(noCtrlActor.PlaySkillMotion(baseMotionB, MakeCastState(noCtrlActor), out _), "Controller-less swap base A->B mid upper");
+                await WaitUntil(() => !noCtrlPlayer.HasOverlayClip && noCtrlPlayer.HasBaseClip, "Controller-less upper blends out to base B");
+                await NextFrames(2);
+                Require(Quaternion.Angle(noCtrlBone.localRotation, Quaternion.Euler(0f, 120f, 0f)) < 5f,
+                    "Controller-less actor blends out onto Base B");
+
+                // ==================== CASE 2: Base AnimatorState + Upper Clip ====================
+                var baseStateIdle = new SkillMotion { source = SkillMotion.Source.AnimatorState, isBaseAnimation = true, layer = "Base Layer", state = "Idle", transitionSeconds = 0.02f };
+                var baseStateRun = new SkillMotion { source = SkillMotion.Source.AnimatorState, isBaseAnimation = true, layer = "Base Layer", state = "Run", transitionSeconds = 0.02f };
+                var upperStateSkill = new SkillMotion { source = SkillMotion.Source.AnimatorState, isBaseAnimation = false, layer = "Base Layer", state = "Skill", transitionSeconds = 0.02f };
+                int runHash = Animator.StringToHash("Base Layer.Run");
+                int idleHash = Animator.StringToHash("Base Layer.Idle");
+                int skillHash = Animator.StringToHash("Base Layer.Skill");
+
+                // Switch actor1 from Base Clip -> Base AnimatorState (Idle) while idle
+                Require(actor1.PlaySkillMotion(baseStateIdle, MakeCastState(actor1), out _), "Switch base clip to Base AnimatorState Idle");
+                await WaitUntil(() => !player1.HasBaseClipOrPending && !player1.enabled, "Base clip fades out cleanly to Base AnimatorState");
+                Require(!actor1.HasActiveSkillState, "Base AnimatorState must NOT mark HasActiveSkillState");
+
+                // Play Upper Clip, then switch Base AnimatorState Idle -> Run mid-upper
+                Require(actor1.PlaySkillMotion(upperMotion, MakeCastState(actor1), out _), "Upper clip over Base AnimatorState Idle");
+                await WaitUntil(() => player1.HasOverlayClip && Near(player1.OutputWeight, 1f), "Upper clip full weight over AnimatorState");
+                double upperT2 = player1.CurrentTime;
+                Require(actor1.PlaySkillMotion(baseStateRun, MakeCastState(actor1), out _), "Switch Base AnimatorState Idle->Run mid-upper clip");
+                await NextFrames(2);
+                Require(player1.HasOverlayClip && player1.CurrentTime > upperT2, "Base AnimatorState change must NOT stop upper clip");
+                await WaitUntil(() => !player1.enabled, "Upper clip finishes fade-out onto Base AnimatorState Run");
+                await NextFrames(2);
+                Require(anim1.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash, "Animator landed on Base AnimatorState Run after upper clip");
+
+                // ==================== CASE 3: Base Clip + Upper AnimatorState ====================
+                Require(actor1.PlaySkillMotion(baseMotionA, MakeCastState(actor1), out _), "Set Base Clip A before upper AnimatorState");
+                await WaitUntil(() => player1.HasBaseClip && Near(player1.OutputWeight, 1f), "Base Clip A active");
+                Require(actor1.PlaySkillMotion(upperStateSkill, MakeCastState(actor1), out _), "Play Upper AnimatorState over Base Clip A");
+                await WaitUntil(() => actor1.HasActiveSkillState && Near(player1.OutputWeight, 0f), "Base clip ducks to weight 0 while Upper AnimatorState plays");
+                // Swap Base Clip A -> B while Upper AnimatorState plays
+                Require(actor1.PlaySkillMotion(baseMotionB, MakeCastState(actor1), out _), "Swap Base Clip A->B while Upper AnimatorState plays");
+                await NextFrames(1);
+                Require(actor1.HasActiveSkillState && Near(player1.OutputWeight, 0f), "Swapping Base Clip keeps Upper AnimatorState running at weight 0");
+                // Wait for Upper AnimatorState to finish -> Base Clip B returns automatically
+                await WaitUntil(() => !actor1.HasActiveSkillState && Near(player1.OutputWeight, 1f), "Base Clip B returns after Upper AnimatorState ends");
+                await NextFrames(2);
+                Require(Quaternion.Angle(bone1.localRotation, Quaternion.Euler(0f, 120f, 0f)) < 5f,
+                    "Actor returns to NEW Base Clip B after Upper AnimatorState");
+
+                // ==================== CASE 4: Base AnimatorState + Upper AnimatorState (Same Layer) ====================
+                Require(actor1.PlaySkillMotion(baseStateIdle, MakeCastState(actor1), out _), "Reset Base AnimatorState Idle");
+                await WaitUntil(() => !player1.HasBaseClipOrPending && !anim1.IsInTransition(0) && anim1.GetCurrentAnimatorStateInfo(0).fullPathHash == idleHash, "Animator in Base Idle");
+                Require(actor1.PlaySkillMotion(upperStateSkill, MakeCastState(actor1), out _), "Play Upper AnimatorState Skill");
+                await WaitUntil(() => !anim1.IsInTransition(0) && anim1.GetCurrentAnimatorStateInfo(0).fullPathHash == skillHash, "Animator entered Upper Skill");
+                Require(actor1.HasActiveSkillState, "Upper AnimatorState Skill active");
+                // Switch Base AnimatorState Idle -> Run on SAME Base Layer while Skill is active
+                Require(actor1.PlaySkillMotion(baseStateRun, MakeCastState(actor1), out _), "Queue Base AnimatorState Run mid Upper AnimatorState Skill");
+                await NextFrames(2);
+                var cur4 = anim1.IsInTransition(0) ? anim1.GetNextAnimatorStateInfo(0) : anim1.GetCurrentAnimatorStateInfo(0);
+                Require(actor1.HasActiveSkillState && cur4.fullPathHash == skillHash,
+                    $"Same-layer Base AnimatorState MUST NOT interrupt active Upper AnimatorState Skill (active={actor1.HasActiveSkillState}, hash={cur4.fullPathHash}, expected={skillHash}, run={runHash}, norm={cur4.normalizedTime:0.###})");
+                // Wait for Skill to finish -> must auto-transition to Run
+                await WaitUntil(() => !actor1.HasActiveSkillState && !anim1.IsInTransition(0) && anim1.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash,
+                    "Same-layer Base AnimatorState Run automatically applies after Upper AnimatorState finishes");
+
+                // InterruptCast during Upper AnimatorState immediately transitions to queued Base AnimatorState Idle
+                Require(actor1.PlaySkillMotion(upperStateSkill, MakeCastState(actor1), out _), "Play Upper AnimatorState Skill before interrupt");
+                await WaitUntil(() => !anim1.IsInTransition(0) && anim1.GetCurrentAnimatorStateInfo(0).fullPathHash == skillHash, "Animator entered Upper Skill before interrupt");
+                Require(actor1.PlaySkillMotion(baseStateIdle, MakeCastState(actor1), out _), "Queue Base Idle before interrupt");
+                actor1.InterruptCast();
+                await WaitUntil(() => !actor1.HasActiveSkillState && !anim1.IsInTransition(0) && anim1.GetCurrentAnimatorStateInfo(0).fullPathHash == idleHash,
+                    "InterruptCast transitions immediately to queued Base AnimatorState Idle");
+
+                var hySkill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/幻影剑诀/幻影剑诀.asset");
+                var clSkill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/沧浪剑法/沧浪剑法.asset");
+                var hyMotionAsset = SkillMotion.For(hySkill.RootSet.Actions.First(SkillMotion.UsesBinding), hySkill);
+                var clMotionAsset = SkillMotion.For(clSkill.RootSet.Actions.First(SkillMotion.UsesBinding), clSkill);
+
+                // ==================== CASE 5: HitReaction + Base Clip ====================
+                Require(actor1.PlaySkillMotion(baseMotionB, MakeCastState(actor1), out _), "Set Base Clip B before HitReaction");
+                await WaitUntil(() => player1.HasBaseClip && Near(player1.OutputWeight, 1f), "Base Clip B ready for HitReaction");
+                var hitGraph = ScriptableObject.CreateInstance<HitReactionGraph>();
+                cleanup.Add(hitGraph);
+                hitGraph.name = "BaseAnimHitReaction";
+                hitGraph.entry.interruptCastOnEnter = false;
+                hitGraph.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                var hitAnimNode = SkillWorkbench.AddConfiguredAction(hitGraph.RootSet, "Animation", 0, 0f, isHitReaction: true);
+                hitAnimNode.motion = new SkillMotion { source = SkillMotion.Source.AnimatorState, layer = "Base Layer", state = "Hit", transitionSeconds = 0f };
+                var hitCtx = new HitReactionContext
+                {
+                    VictimRuntimeId = actor1.mData.RuntimeId,
+                    HitDirection = Vector3.back,
+                    HitPoint = actor1.transform.position,
+                    DamageAmount = 10f,
+                    CombatEventSeed = 42,
+                    HitSegment = 1,
+                    SourceCastVersion = 1
+                };
+                int skippedBeforeHit = HitReactionClipPlayer.TotalSkippedDueToActiveCastCount;
+                Require(HitReactionRunner.TryStart(hitGraph, hitCtx, out ulong hitRun) && hitRun != 0, "HitReactionRunner starts HitReaction over Base Clip B");
+                await WaitUntil(() => actor1.GetComponent<HitReactionClipPlayer>()?.HasMatchedMotion == true,
+                    "HitReaction enters HasMatchedMotion without being skipped by Base Clip B");
+                var hitPlayer = actor1.GetComponent<HitReactionClipPlayer>();
+                Require(HitReactionClipPlayer.TotalSkippedDueToActiveCastCount == skippedBeforeHit,
+                    "Base Clip B must NOT increment TotalSkippedDueToActiveCastCount");
+                Require(Near(player1.OutputWeight, 0f), $"Base Clip B immediately ducks to weight 0 for HitReaction (got {player1.OutputWeight:0.###})");
+                await WaitUntil(() => !hitPlayer.IsPlayingOrLoading, "HitReaction finishes");
+                await WaitUntil(() => player1.HasBaseClip && Near(player1.OutputWeight, 1f), "Base Clip B restores after HitReaction");
+
+                // ==================== CASE 6: Buff DesignGraph (WaitTime==0) Base Animation (Restore=false default & Restore=true) ====================
+
+                var addedIdKeys = new List<IdKey>();
+                var oteDicField = typeof(OverTimeEffectObject).GetField("OverTimeEffectDic", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var oteInitedField = typeof(OverTimeEffectObject).GetField("runtimeInited", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+                var idInitedField = typeof(StringIdManager).GetField("runtimeInited", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+                void ResetOverTimeCaches()
+                {
+                    idInitedField?.SetValue(db.IdManager, false);
+                    (oteDicField?.GetValue(db) as IDictionary)?.Clear();
+                    oteInitedField?.SetValue(null, false);
+                }
+
+                OverTimeEffect RegisterBaseBuff(string uid, SkillMotion m)
+                {
+                    var bg = ScriptableObject.CreateInstance<GraphObject>();
+                    cleanup.Add(bg);
+                    bg.RootSet = SkillWorkbench.CreateSkillRoot(0, false);
+                    var an = SkillWorkbench.AddConfiguredAction(bg.RootSet, "Animation", 0, 0f);
+                    var te = bg.RootSet.Entities.First(e => an.inputPort[1].uid.Contains(e.Uid + "#0"));
+                    te.Type = EntityType.Target;
+                    an.motion = m.Copy();
+                    var idKey = new IdKey(db.IdManager.AvaliableId, uid);
+                    db.IdManager.idToKey.Add(idKey);
+                    addedIdKeys.Add(idKey);
+                    var entry = new OverTimeEffect { uid = uid, name = uid, duration = 4f, DesignGraph = bg };
+                    db.overTimeEffects.Add(entry);
+                    addedBuffs.Add(entry);
+                    ResetOverTimeCaches();
+                    return entry;
+                }
+
+                // 6A: restoreBaseOnBuffEnd == false (default) -> stays after Buff removal
+                var buffMotionNoRestore = clMotionAsset.Copy();
+                buffMotionNoRestore.isBaseAnimation = true;
+                buffMotionNoRestore.restoreBaseOnBuffEnd = false;
+                buffMotionNoRestore.enableClipBlend = true;
+                buffMotionNoRestore.clipBlendInSeconds = 0.02f;
+                buffMotionNoRestore.clipCrossfadeSeconds = 0.05f;
+                string buffUid = "test.base_anim.buff_no_restore";
+                RegisterBaseBuff(buffUid, buffMotionNoRestore);
+
+                var (buffActor, buffAnim, buffBone) = SpawnAnimatedActor("BuffBaseActor", ctrl);
+                cleanup.Add(buffActor.gameObject);
+                await NextFrames(1);
+                buffActor.mData.AddOverTimeEffect(buffUid, buffActor.mData);
+                buffActor.mData.UpdateOverTimeEffect(1f);
+                await WaitUntil(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "Buff tick 1 finishes");
+                var buffPlayer = buffAnim.GetComponent<SkillClipPlayer>();
+                Require(buffPlayer != null && buffPlayer.HasBaseClip, "Buff tick with WaitTime=0 Animation activates base clip");
+                await NextFrames(4);
+                double buffT1 = buffPlayer.BaseCurrentTime;
+                Require(buffT1 > 0.01d, "Buff base clip advances time");
+
+                // Tick 2 with same base clip must be idempotent
+                buffActor.mData.UpdateOverTimeEffect(1f);
+                await WaitUntil(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "Buff tick 2 finishes");
+                await NextFrames(1);
+                Require(buffPlayer.BaseCurrentTime >= buffT1, "Buff tick 2 keeps base clip playing without reset");
+
+                // Remove buff -> default restore=false keeps base clip active
+                buffActor.mData.RemoveOverTimeEffect(buffUid);
+                await NextFrames(2);
+                Require(buffPlayer.HasBaseClip, "Default restoreBaseOnBuffEnd=false: Removing Buff keeps base animation active");
+                buffActor.ClearBaseAnimation();
+                buffPlayer.StopClip();
+                await NextFrames(2);
+
+                // 6B: restoreBaseOnBuffEnd == true on Controller Idle -> Clip Buff -> Restores Controller Idle
+                var buffMotionRestoreClip = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimationClip,
+                    isBaseAnimation = true,
+                    restoreBaseOnBuffEnd = true,
+                    transientClip = runClip,
+                    enableClipBlend = true,
+                    clipBlendInSeconds = 0.02f,
+                    clipCrossfadeSeconds = 0.04f
+                };
+                var buffMotionRestoreClip2 = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimationClip,
+                    isBaseAnimation = true,
+                    restoreBaseOnBuffEnd = true,
+                    transientClip = altBaseClip,
+                    enableClipBlend = true,
+                    clipBlendInSeconds = 0.02f,
+                    clipCrossfadeSeconds = 0.04f
+                };
+                string restoreBuff1 = "test.base_anim.restore_clip_1";
+                string restoreBuff2 = "test.base_anim.restore_clip_2";
+                RegisterBaseBuff(restoreBuff1, buffMotionRestoreClip);
+                RegisterBaseBuff(restoreBuff2, buffMotionRestoreClip2);
+
+                buffActor.mData.AddOverTimeEffect(restoreBuff1, buffActor.mData);
+                buffActor.mData.UpdateOverTimeEffect(1f);
+                await WaitUntil(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "Restore buff 1 tick");
+                await WaitUntil(() => buffPlayer.HasBaseClip && Near(buffPlayer.OutputWeight, 1f), "Restore buff 1 clip active");
+                await NextFrames(2);
+                Require(Quaternion.Angle(buffBone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f, "Restore buff 1 pose 60deg");
+
+                // Stack second restore buff (120deg)
+                buffActor.mData.AddOverTimeEffect(restoreBuff2, buffActor.mData);
+                buffActor.mData.UpdateOverTimeEffect(1f);
+                await WaitUntil(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "Restore buff 2 tick");
+                await WaitUntil(() => buffPlayer.BaseOutgoingClipCount == 0, "Restore buff 2 crossfade done");
+                await NextFrames(2);
+                Require(Quaternion.Angle(buffBone.localRotation, Quaternion.Euler(0f, 120f, 0f)) < 5f, "Restore buff 2 pose 120deg");
+
+                // Remove buff 2 -> must fall back to buff 1 (60deg)
+                buffActor.mData.RemoveOverTimeEffect(restoreBuff2);
+                await WaitUntil(() => buffPlayer.HasBaseClip && buffPlayer.BaseOutgoingClipCount == 0, "Fallback to buff 1 crossfade done");
+                await NextFrames(2);
+                Require(Quaternion.Angle(buffBone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f, "Removing buff 2 restores buff 1 pose 60deg");
+
+                // Remove buff 1 WHILE an upper skill clip is playing -> must NOT interrupt upper clip, and land on Controller Idle (0deg)
+                Require(buffActor.PlaySkillMotion(upperMotion, MakeCastState(buffActor), out _), "Play upper clip during restore buff 1");
+                await WaitUntil(() => buffPlayer.HasOverlayClip && Near(buffPlayer.OverlayRootWeight, 1f), "Upper clip full weight during restore buff 1");
+                double upperDuringBuffRemove = buffPlayer.CurrentTime;
+                buffActor.mData.RemoveOverTimeEffect(restoreBuff1);
+                await NextFrames(2);
+                Require(buffPlayer.HasOverlayClip && buffPlayer.CurrentTime > upperDuringBuffRemove, "Restore buff expiry mid-upper MUST NOT interrupt upper clip");
+                await WaitUntil(() => !buffPlayer.HasOverlayClip && !buffPlayer.HasBaseClipOrPending && !buffPlayer.enabled, "Upper clip finishes onto restored Controller Idle");
+                await NextFrames(2);
+                Require(Quaternion.Angle(buffBone.localRotation, Quaternion.Euler(0f, 0f, 0f)) < 5f, "Restored back to initial Controller Idle 0deg");
+
+                // 6C: restoreBaseOnBuffEnd == true with AnimatorState Buff (Idle -> Run -> Remove -> Idle)
+                var buffMotionRestoreState = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimatorState,
+                    isBaseAnimation = true,
+                    restoreBaseOnBuffEnd = true,
+                    layer = "Base Layer",
+                    state = "Run",
+                    transitionSeconds = 0.02f
+                };
+                string restoreStateBuff = "test.base_anim.restore_state";
+                RegisterBaseBuff(restoreStateBuff, buffMotionRestoreState);
+                buffActor.mData.AddOverTimeEffect(restoreStateBuff, buffActor.mData);
+                buffActor.mData.UpdateOverTimeEffect(1f);
+                await WaitUntil(() => !Object.FindObjectsOfType<OverTimeEffectTickHost>().Any(), "Restore state buff tick");
+                await WaitUntil(() => buffAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash, "Restore state buff entered Run");
+                buffActor.mData.RemoveOverTimeEffect(restoreStateBuff);
+                await WaitUntil(() => buffAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == idleHash, "Removing state buff restores initial Idle state");
+
+                // ==================== CASE 7: Async Concurrent Base + Upper Load & RefCount == 0 ====================
+                AssetCacheManager.Instance.ClearUnUsed();
+                GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
+                try
+                {
+                    var asyncBaseA = clMotionAsset.Copy();
+                    asyncBaseA.isBaseAnimation = true;
+                    asyncBaseA.clipBlendInSeconds = 0.02f;
+                    asyncBaseA.clipCrossfadeSeconds = 0.04f;
+                    var asyncBaseB = hyMotionAsset.Copy();
+                    asyncBaseB.isBaseAnimation = true;
+                    asyncBaseB.clipBlendInSeconds = 0.02f;
+                    asyncBaseB.clipCrossfadeSeconds = 0.04f;
+                    var asyncUpper = hyMotionAsset.Copy();
+                    asyncUpper.isBaseAnimation = false;
+                    asyncUpper.clipBlendInSeconds = 0.02f;
+                    asyncUpper.clipBlendOutSeconds = 0.05f;
+
+                    var (asyncActor, asyncAnim, _) = SpawnAnimatedActor("AsyncBaseActor", ctrl);
+                    cleanup.Add(asyncActor.gameObject);
+                    await NextFrames(1);
+
+                    // Fire base async load and upper async load concurrently on same loader!
+                    Require(asyncActor.PlaySkillMotion(asyncBaseA, MakeCastState(asyncActor), out _), "Async base A start");
+                    Require(asyncActor.PlaySkillMotion(asyncUpper, MakeCastState(asyncActor), out _), "Async upper start concurrently");
+                    var asyncPlayer = asyncAnim.GetComponent<SkillClipPlayer>();
+                    await WaitUntil(() => !asyncPlayer.IsLoadingBaseClip && !asyncPlayer.IsLoadingClip && asyncPlayer.HasBaseClip && asyncPlayer.HasOverlayClip,
+                        "Both concurrent async base and upper loads complete without canceling each other");
+
+                    // Swap base async A -> B while upper is playing
+                    Require(asyncActor.PlaySkillMotion(asyncBaseB, MakeCastState(asyncActor), out _), "Async base B swap mid-upper");
+                    await WaitUntil(() => !asyncPlayer.IsLoadingBaseClip && asyncPlayer.BaseOutgoingClipCount == 0, "Async base B loaded");
+                    asyncPlayer.StopOverlayClip();
+                    asyncPlayer.ClearBaseClip(0f);
+                    await NextFrames(2);
+                    Require(!asyncPlayer.enabled, "Async player disables cleanly when both layers cleared");
+                }
+                finally
+                {
+                    GameSkillPaths.SetPresentationLoadModeOverride(null);
+                }
+
+                // Cleanup actors and verify RefCount == 0 for both asset clips & LegacyCoroutineLaunchCount == 0
+                foreach (var obj in cleanup)
+                    if (obj is GameObject go && go) Object.Destroy(go);
+                await NextFrames(3);
+
+                foreach (var m in new[] { clMotionAsset, hyMotionAsset })
+                {
+                    var clipAsset = SkillAnimationClipField.Resolve(m);
+                    int rc = AssetCacheManager.Instance.FindOrgObjCache(clipAsset)?.RefCount ?? 0;
+                    Require(rc == 0, $"Clip {clipAsset.name} leaked RefCount={rc}");
+                }
+                Require(SkillPlayback.LegacyCoroutineLaunchCount == 0, $"LegacyCoroutineLaunchCount must be 0 (got {SkillPlayback.LegacyCoroutineLaunchCount})");
+
+                Debug.Log($"BASE_ANIMATION_REGRESSION PASS assertions={assertions} legacyCoroutines={SkillPlayback.LegacyCoroutineLaunchCount}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+                EditorApplication.Exit(1);
+            }
+            finally
+            {
+                GameSkillPaths.SetPresentationLoadModeOverride(null);
+                if (db)
+                {
+                    foreach (var b in addedBuffs)
+                    {
+                        db.overTimeEffects.Remove(b);
+                        db.IdManager.idToKey.RemoveAll(k => k.key == b.uid);
+                    }
+                    typeof(StringIdManager).GetField("runtimeInited", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.SetValue(db.IdManager, false);
+                    (typeof(OverTimeEffectObject).GetField("OverTimeEffectDic", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(db) as IDictionary)?.Clear();
+                    typeof(OverTimeEffectObject).GetField("runtimeInited", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.SetValue(null, false);
+                }
+                foreach (var obj in cleanup)
+                    if (obj) Object.Destroy(obj);
+            }
+        }
+
+        private static async Task NextFrames(int count)
+        {
+            for (int i = 0; i < count; i++) await Task.Yield();
+        }
+
+        private static async Task WaitSeconds(float seconds)
+        {
+            double target = EditorApplication.timeSinceStartup + seconds;
+            while (EditorApplication.timeSinceStartup < target)
+                await Task.Yield();
+        }
+
+        private static async Task WaitUntil(Func<bool> predicate, string detail, double timeoutSeconds = 8d)
+        {
+            double deadline = EditorApplication.timeSinceStartup + timeoutSeconds;
+            while (!predicate())
+            {
+                if (EditorApplication.timeSinceStartup > deadline)
+                    throw new TimeoutException("等待超时：" + detail);
+                await Task.Yield();
+            }
+        }
+    }
+}

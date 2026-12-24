@@ -56,14 +56,17 @@ namespace SoftKitty
                 return result;
             }
 
-            bool useBlend = binding != null && binding.enableClipBlend && runtime != null;
+            bool isBase = binding != null && binding.isBaseAnimation;
+            bool persistent = clip.isLooping || isBase;
+            bool useBlend = binding != null && binding.enableClipBlend && (runtime != null || (isBase && crossfadeFromPrior));
             if (!useBlend)
             {
                 float plainEnd = predecessorCutoff.HasValue ? Mathf.Min(clip.length, Mathf.Max(0f, predecessorCutoff.Value)) : clip.length;
                 result.Mark(0, clip.name, false);
                 result.seconds = plainEnd;
-                result.complete = !clip.isLooping;
-                if (clip.isLooping) result.note = "循环片段，结束时间待定";
+                result.complete = !persistent;
+                if (isBase) result.note = clip.isLooping ? "基底动画 · 循环常驻底层" : "基底动画 · 常驻底层（尾帧保持）";
+                else if (clip.isLooping) result.note = "循环片段，结束时间待定";
                 else if (predecessorCutoff.HasValue && plainEnd < clip.length - 0.001f) result.note = $"在 {plainEnd:0.##}s 被后续动作接管";
                 return result;
             }
@@ -71,24 +74,27 @@ namespace SoftKitty
             float enterSec = crossfadeFromPrior
                 ? Mathf.Max(0f, binding.clipCrossfadeSeconds)
                 : Mathf.Max(0f, binding.clipBlendInSeconds);
-            float exitSec = !clip.isLooping ? Mathf.Max(0f, binding.clipBlendOutSeconds) : 0f;
+            float exitSec = !persistent ? Mathf.Max(0f, binding.clipBlendOutSeconds) : 0f;
             float earlySec = exitSec > 0f ? Mathf.Clamp(binding.clipEarlyExitSeconds, 0f, clip.length) : 0f;
-            float fadeOutStart = clip.isLooping ? clip.length : Mathf.Max(0f, clip.length - earlySec);
-            float naturalEnd = clip.isLooping ? clip.length : fadeOutStart + exitSec;
+            float fadeOutStart = persistent ? clip.length : Mathf.Max(0f, clip.length - earlySec);
+            float naturalEnd = persistent ? clip.length : fadeOutStart + exitSec;
             float totalEnd = predecessorCutoff.HasValue ? Mathf.Min(naturalEnd, Mathf.Max(0f, predecessorCutoff.Value)) : naturalEnd;
 
             float bodyStart = Mathf.Min(enterSec, Mathf.Min(fadeOutStart, totalEnd));
             float bodyEnd = Mathf.Min(fadeOutStart, totalEnd);
             if (bodyStart > 0.001f)
-                result.bands.Add(new Band { name = (crossfadeFromPrior ? "换招融合 → " : "待机 → ") + clip.name, start = 0f, blend = true });
+                result.bands.Add(new Band { name = (crossfadeFromPrior ? (isBase ? "切换基底 → " : "换招融合 → ") : (isBase ? "底层 → " : "待机 → ")) + clip.name, start = 0f, blend = true });
             if (bodyEnd > bodyStart + 0.001f || result.bands.Count == 0)
                 result.bands.Add(new Band { name = clip.name, start = bodyStart, blend = false });
-            if (!clip.isLooping && !predecessorCutoff.HasValue && exitSec > 0.001f && totalEnd > bodyEnd + 0.001f)
+            if (!persistent && !predecessorCutoff.HasValue && exitSec > 0.001f && totalEnd > bodyEnd + 0.001f)
                 result.bands.Add(new Band { name = clip.name + " → 待机", start = bodyEnd, blend = true });
 
             result.seconds = totalEnd;
-            result.complete = !clip.isLooping;
-            if (clip.isLooping)
+            result.complete = !persistent;
+            if (isBase)
+                result.note = (enterSec > 0.001f ? $"{(crossfadeFromPrior ? "切换基底" : "基底切入")} {enterSec:0.##}s · " : "基底动画 · ") +
+                              (clip.isLooping ? "循环常驻底层不自动切出" : "非循环停在尾帧不自动切出");
+            else if (clip.isLooping)
                 result.note = enterSec > 0.001f ? $"{(crossfadeFromPrior ? "换招" : "切入")} {enterSec:0.##}s · 循环片段不自动切出" : "循环片段，结束时间待定";
             else if (predecessorCutoff.HasValue && totalEnd < naturalEnd - 0.001f)
                 result.note = $"{(crossfadeFromPrior ? "换招" : "切入")} {enterSec:0.##}s · 在 {totalEnd:0.##}s 被后续动作接管";

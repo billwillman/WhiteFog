@@ -11,6 +11,9 @@ namespace SoftKitty
         private RuntimeAnimatorController motionBrowserController;
         private static readonly string[] MotionSources = { "Animator State", "直接播放 Animation Clip" };
 
+        internal static bool CanConfigureBaseAnimation(GraphObject asset) =>
+            asset && !(asset is PassiveSkillGraph or HitReactionGraph or SkillFormula) && !IsNativeDamageGraph(asset);
+
         private static EntityType? MotionEntity(GraphObject skill, Action action)
         {
             var uid = action.inputPort.ElementAtOrDefault(1)?.uid.FirstOrDefault()?.Split('#')[0];
@@ -56,6 +59,37 @@ namespace SoftKitty
                     Change(() => { binding.source = (SkillMotion.Source)mode; action.motion = binding; });
             }
 
+            if (CanConfigureBaseAnimation(skill))
+            {
+                bool isBase = SkillFieldHelp.Toggle(
+                    "是否是基底动画",
+                    binding.isBaseAnimation,
+                    "默认不勾选（上层动作：覆盖在基底之上播放，非循环播完或施法被打断后回落到基底）。勾选后作为角色常驻底层基底动画：上层动作播放期间切换基底不会打断上层（基底权重为 0），等上层播完淡出时自然落到新基底；重复触发同一基底时无缝续播不重头跳帧。");
+                if (isBase != binding.isBaseAnimation)
+                    Change(() => { binding.isBaseAnimation = isBase; action.motion = binding; });
+
+                if (binding.isBaseAnimation)
+                {
+                    if (IsBuffDesignGraph(skill))
+                    {
+                        bool restoreOnEnd = SkillFieldHelp.Toggle(
+                            "Buff 结束时还原基底动画",
+                            binding.restoreBaseOnBuffEnd,
+                            "默认不勾选（Buff 过期、被驱散或被清除后保持当前基底不变，需由其他动作切回）。勾选后，当该 Buff 结束时自动撤回此基底覆盖并平滑恢复到之前的基底动画（若叠多个还原类 Buff，自动回退到剩余最新的那个）。");
+                        if (restoreOnEnd != binding.restoreBaseOnBuffEnd)
+                            Change(() => { binding.restoreBaseOnBuffEnd = restoreOnEnd; action.motion = binding; });
+                    }
+                    else if (binding.restoreBaseOnBuffEnd)
+                    {
+                        EditorGUILayout.HelpBox("已保存「Buff 结束时还原基底动画」勾选（仅在 Buff 周期效果图生效，当前保留原值）。", MessageType.None);
+                    }
+                }
+            }
+            else if (binding.isBaseAnimation)
+            {
+                EditorGUILayout.HelpBox("当前图类型不支持基底动画，已保存的「是否是基底动画」勾选暂不生效并保留原值。", MessageType.Info);
+            }
+
             if (binding.source == SkillMotion.Source.AnimationClip)
             {
                 if (!string.IsNullOrEmpty(binding.state)) EditorGUILayout.LabelField("已存 Animator State", binding.StatePath + "（状态模式生效）");
@@ -83,6 +117,17 @@ namespace SoftKitty
                     {
                         binding.layer = layerName;
                         binding.state = stateName;
+                        binding.transitionSeconds = transition;
+                        action.motion = binding;
+                    });
+            }
+            else if (CanConfigureBaseAnimation(skill) && binding.isBaseAnimation)
+            {
+                float transition = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField("过渡时间（秒）", binding.transitionSeconds,
+                    "切换至该基底 Animator State 时的 CrossFade 融合时长（秒）；若当前基底为 Animation Clip，也作为基底 Clip 淡出到该状态的时长。填 0 表示立即切换。"));
+                if (!Mathf.Approximately(transition, binding.transitionSeconds))
+                    Change(() =>
+                    {
                         binding.transitionSeconds = transition;
                         action.motion = binding;
                     });
@@ -180,10 +225,13 @@ namespace SoftKitty
 
         private void DrawClipBlendSettings(Action action, GraphObject skill, SkillMotion binding)
         {
+            bool isBase = CanConfigureBaseAnimation(skill) && binding.isBaseAnimation;
             bool enableBlend = SkillFieldHelp.Toggle(
                 "动作过渡融合",
                 binding.enableClipBlend,
-                "开启后，动作起手从角色当前底层姿态平滑切入，技能未播完直接放下一招时在双槽混合器内交叉过渡（3B），非循环片段结束时平滑淡出回底层 Animator 当前状态。关闭则保持 0 秒直接硬切，已填写的融合时长仍会保留。");
+                isBase
+                    ? "开启后，从底层 Animator 首次切入基底片段或从旧基底片段切换至本基底片段时平滑交叉融合；基底片段常驻底层不自动切出。关闭则保持 0 秒直接硬切，已填写的融合时长仍会保留。"
+                    : "开启后，动作起手从角色当前底层姿态（Animator 状态或基底片段）平滑切入，技能未播完直接放下一招时在双槽混合器内交叉过渡（3B），非循环片段结束时平滑淡出回当前基底。关闭则保持 0 秒直接硬切，已填写的融合时长仍会保留。");
             if (enableBlend != binding.enableClipBlend)
                 Change(() => { binding.enableClipBlend = enableBlend; action.motion = binding; });
 
@@ -200,15 +248,23 @@ namespace SoftKitty
                 float blendIn = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField(
                     "切入融合时长（秒）",
                     binding.clipBlendInSeconds,
-                    "角色处于底层待机或移动状态时起手进入本动作，输出权重从 0 升至 1 的时长。填 0 表示起手立即硬切。"));
+                    isBase
+                        ? "角色当前由底层 Animator 驱动且尚无基底片段时，切入本基底片段的融合时长。填 0 表示立即切入。"
+                        : "角色处于底层待机/移动状态或基底片段时起手进入本动作，输出权重从 0 升至 1 的时长。填 0 表示起手立即硬切。"));
                 float crossfade = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField(
-                    "换招融合时长（秒）",
+                    isBase ? "切换基底融合时长（秒）" : "换招融合时长（秒）",
                     binding.clipCrossfadeSeconds,
-                    "角色上一条技能动画尚未播完或尚未淡出完就触发本动作时，混合器内旧片段（1→0）与本片段（0→1）交叉过渡的时长。填 0 表示换招直接覆盖。"));
+                    isBase
+                        ? "角色已处于上一条基底 Animation Clip 时切换到本基底片段，旧基底（1→0）与本基底（0→1）交叉过渡的时长。若此时上层技能动作正在满权重播放，将在底层静默替换不打断上层。"
+                        : "角色上一条技能动画尚未播完或尚未淡出完就触发本动作时，混合器内旧片段（1→0）与本片段（0→1）交叉过渡的时长。填 0 表示换招直接覆盖。"));
 
                 float blendOut = binding.clipBlendOutSeconds;
                 float earlyExit = binding.clipEarlyExitSeconds;
-                if (isLooping)
+                if (isBase)
+                {
+                    EditorGUILayout.LabelField("切出融合", isLooping ? "基底动画常驻底层不自动切出（循环）" : "基底动画常驻底层不自动切出（非循环停在尾帧）", EditorStyles.miniLabel);
+                }
+                else if (isLooping)
                 {
                     EditorGUILayout.LabelField("切出融合", "循环片段不自动切回待机", EditorStyles.miniLabel);
                 }
@@ -217,7 +273,7 @@ namespace SoftKitty
                     blendOut = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField(
                         "切出融合时长（秒）",
                         binding.clipBlendOutSeconds,
-                        "非循环片段结束回到底层 Animator 当前状态（如待机）时，输出权重从 1 降至 0 的时长。填 0 表示播完立即切回。"));
+                        "非循环片段结束回到当前底层基底（Animator 状态或基底片段）时，输出权重从 1 降至 0 的时长。填 0 表示播完立即切回。"));
                     if (blendOut > 0f)
                     {
                         float maxEarly = clipLength > 0f ? clipLength : 60f;
@@ -245,16 +301,19 @@ namespace SoftKitty
 
                 bool hasCustom = !Mathf.Approximately(binding.clipBlendInSeconds, SkillMotion.DefaultClipBlendInSeconds) ||
                                  !Mathf.Approximately(binding.clipCrossfadeSeconds, SkillMotion.DefaultClipCrossfadeSeconds) ||
-                                 !Mathf.Approximately(binding.clipBlendOutSeconds, SkillMotion.DefaultClipBlendOutSeconds) ||
-                                 !Mathf.Approximately(binding.clipEarlyExitSeconds, SkillMotion.DefaultClipEarlyExitSeconds);
+                                 (!isBase && (!Mathf.Approximately(binding.clipBlendOutSeconds, SkillMotion.DefaultClipBlendOutSeconds) ||
+                                              !Mathf.Approximately(binding.clipEarlyExitSeconds, SkillMotion.DefaultClipEarlyExitSeconds)));
 
                 if (runtimeController == null)
                 {
-                    EditorGUILayout.HelpBox("当前所选角色的预览模型未绑定 Animator Controller，运行时无底层状态机时自动按 0 秒直通播放。", MessageType.None);
+                    EditorGUILayout.HelpBox(isBase
+                        ? "当前预览模型未绑定 Animator Controller：首次切入基底为 0 秒直通，基底片段之间仍按「切换基底融合时长」交叉过渡。"
+                        : "当前所选角色的预览模型未绑定 Animator Controller：若运行时也未设置基底 Animation Clip，则自动按 0 秒直通播放。",
+                        MessageType.None);
                 }
                 else if (clipLength > 0.001f)
                 {
-                    DrawClipBlendEnvelope(clipLength, isLooping, binding);
+                    DrawClipBlendEnvelope(clipLength, isLooping, isBase, binding);
                 }
 
                 if (hasCustom)
@@ -278,14 +337,15 @@ namespace SoftKitty
             }
         }
 
-        private static void DrawClipBlendEnvelope(float clipLength, bool isLooping, SkillMotion binding)
+        private static void DrawClipBlendEnvelope(float clipLength, bool isLooping, bool isBase, SkillMotion binding)
         {
+            bool persistent = isLooping || isBase;
             float blendIn = Mathf.Max(0f, binding.clipBlendInSeconds);
             float crossfade = Mathf.Max(0f, binding.clipCrossfadeSeconds);
-            float blendOut = isLooping ? 0f : Mathf.Max(0f, binding.clipBlendOutSeconds);
+            float blendOut = persistent ? 0f : Mathf.Max(0f, binding.clipBlendOutSeconds);
             float earlyExit = blendOut > 0f ? Mathf.Clamp(binding.clipEarlyExitSeconds, 0f, clipLength) : 0f;
-            float outStart = isLooping ? clipLength : Mathf.Max(0f, clipLength - earlyExit);
-            float total = Mathf.Max(0.05f, isLooping ? Mathf.Max(clipLength, Mathf.Max(blendIn, crossfade)) : outStart + blendOut);
+            float outStart = persistent ? clipLength : Mathf.Max(0f, clipLength - earlyExit);
+            float total = Mathf.Max(0.05f, persistent ? Mathf.Max(clipLength, Mathf.Max(blendIn, crossfade)) : outStart + blendOut);
             float inEnd = Mathf.Min(blendIn, outStart);
 
             var bar = GUILayoutUtility.GetRect(10f, 30f, GUILayout.ExpandWidth(true));
@@ -312,7 +372,7 @@ namespace SoftKitty
                     EditorGUI.DrawRect(Rect.MinMaxRect(X(inEnd), yTop, X(outStart), yBot), new Color(0.31f, 0.72f, 0.62f, 0.85f));
                 }
                 // Blend-out ramp (1 -> 0)
-                if (!isLooping && blendOut > 0.001f && total > outStart + 0.001f)
+                if (!persistent && blendOut > 0.001f && total > outStart + 0.001f)
                 {
                     Handles.color = new Color(0.95f, 0.73f, 0.42f, 0.85f);
                     Handles.DrawAAConvexPolygon(
@@ -320,7 +380,7 @@ namespace SoftKitty
                         new Vector3(X(total), yBot, 0f),
                         new Vector3(X(outStart), yBot, 0f));
                 }
-                // 3B crossfade indicator bar along top edge
+                // Crossfade indicator bar along top edge
                 if (crossfade > 0.001f)
                 {
                     float crossEnd = Mathf.Min(crossfade, total);
@@ -328,16 +388,18 @@ namespace SoftKitty
                         new Color(0.42f, 0.84f, 0.98f, 0.95f));
                 }
                 // Clip natural end marker
-                if (!isLooping && Mathf.Abs(total - clipLength) > 0.002f)
+                if (!persistent && Mathf.Abs(total - clipLength) > 0.002f)
                 {
                     EditorGUI.DrawRect(new Rect(X(clipLength) - 0.5f, bar.y + 1f, 1.5f, bar.height - 2f), new Color(1f, 1f, 1f, 0.65f));
                 }
                 Handles.color = prevColor;
             }
 
-            string summary = isLooping
-                ? $"切入 {blendIn:0.##}s  |  顶青线：换招交叉 {crossfade:0.##}s  |  单圈 {clipLength:0.##}s（循环）"
-                : $"切入 {blendIn:0.##}s  |  顶青线：换招交叉 {crossfade:0.##}s  |  白线：正片尾 {clipLength:0.##}s  |  切出 {blendOut:0.##}s → 总 {total:0.##}s";
+            string summary = isBase
+                ? $"基底切入 {blendIn:0.##}s  |  顶青线：切换基底交叉 {crossfade:0.##}s  |  片段 {clipLength:0.##}s（{(isLooping ? "循环常驻" : "尾帧常驻")}）"
+                : isLooping
+                    ? $"切入 {blendIn:0.##}s  |  顶青线：换招交叉 {crossfade:0.##}s  |  单圈 {clipLength:0.##}s（循环）"
+                    : $"切入 {blendIn:0.##}s  |  顶青线：换招交叉 {crossfade:0.##}s  |  白线：正片尾 {clipLength:0.##}s  |  切出 {blendOut:0.##}s → 总 {total:0.##}s";
             EditorGUILayout.LabelField(summary, EditorStyles.wordWrappedMiniLabel);
         }
     }

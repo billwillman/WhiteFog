@@ -181,6 +181,8 @@ namespace SoftKitty
                         if (other == null || other == action || !SkillMotion.UsesBinding(other)) continue;
                         if (!graph.RootSet.outputPort[0].uid.Contains(other.Uid + "#0")) continue;
                         if (MotionEntity(graph, other) != role) continue;
+                        var otherMotion = SkillMotion.For(other, graph as OriginalSkillGraph);
+                        if (otherMotion.isBaseAnimation != motion.isBaseAnimation) continue;
 
                         if (other.WaitTime > action.WaitTime + 0.0001f)
                         {
@@ -190,13 +192,12 @@ namespace SoftKitty
                         }
                         else if (other.WaitTime < action.WaitTime - 0.0001f)
                         {
-                            var priorMotion = SkillMotion.For(other, graph as OriginalSkillGraph);
-                            var priorClip = SkillAnimationClipField.Resolve(priorMotion);
-                            if (priorMotion.source == SkillMotion.Source.AnimationClip && priorClip)
+                            var priorClip = SkillAnimationClipField.Resolve(otherMotion);
+                            if (otherMotion.source == SkillMotion.Source.AnimationClip && priorClip)
                             {
-                                float priorTail = priorClip.isLooping ? float.PositiveInfinity :
-                                    priorClip.length + (priorMotion.enableClipBlend && runtime
-                                        ? Mathf.Max(0f, priorMotion.clipBlendOutSeconds - Mathf.Clamp(priorMotion.clipEarlyExitSeconds, 0f, priorClip.length))
+                                float priorTail = (priorClip.isLooping || otherMotion.isBaseAnimation) ? float.PositiveInfinity :
+                                    priorClip.length + (otherMotion.enableClipBlend && runtime
+                                        ? Mathf.Max(0f, otherMotion.clipBlendOutSeconds - Mathf.Clamp(otherMotion.clipEarlyExitSeconds, 0f, priorClip.length))
                                         : 0f);
                                 if (other.WaitTime + priorTail > action.WaitTime + 0.001f)
                                     crossfadeFromPrior = true;

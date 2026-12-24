@@ -297,9 +297,10 @@ namespace SoftKitty
                 }
                 void PlayMotion(EntityComponent actor)
                 {
-                    if (state.detachedDerived && actor.RegisteredRuntimeId == state.CasterSnapshot?.DealerId &&
+                    if (!binding.isBaseAnimation && state.detachedDerived && actor.RegisteredRuntimeId == state.CasterSnapshot?.DealerId &&
                         HitReactionClipPlayer.HasCastMotion(actor)) return;
-                    state.RecordSocketMotion(actor.mData, Uid);
+                    if (!binding.isBaseAnimation || state.socketMotions == null || !state.socketMotions.ContainsKey(actor.RegisteredRuntimeId))
+                        state.RecordSocketMotion(actor.mData, Uid);
                     string context = instance.mGraph.name + " · " + Uid;
                     if (!actor.PlaySkillMotion(binding, state, out var error, context) && error != null)
                         Debug.LogWarning(context + " · " + error, actor);
