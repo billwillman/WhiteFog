@@ -80,10 +80,12 @@ namespace SoftKitty.Tests
                 // Default & serialization roundtrip
                 var fresh = new SkillMotion();
                 Require(!fresh.isBaseAnimation, "SkillMotion.isBaseAnimation must default to false");
+                Require(!fresh.keepBaseStatePlaying, "Background state playback defaults to off");
                 Require(!fresh.restoreBaseOnBuffEnd, "SkillMotion.restoreBaseOnBuffEnd must default to false");
                 var existing = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/幻影剑诀/幻影剑诀.asset");
                 Require(existing != null, "Load existing skill asset 幻影剑诀");
                 var existingMotion = SkillMotion.For(existing.RootSet.Actions.First(SkillMotion.UsesBinding), existing);
+                Require(!existingMotion.keepBaseStatePlaying, "Existing skill assets retain native Animator playback");
                 Require(!existingMotion.isBaseAnimation && !existingMotion.restoreBaseOnBuffEnd, "Existing skill asset defaults isBaseAnimation=false & restoreBaseOnBuffEnd=false");
 
                 var copy = existingMotion.Copy();
@@ -199,6 +201,7 @@ namespace SoftKitty.Tests
                 Require(db != null, "OverTimeEffectData available");
                 var idleClip = MakePoseClip("BaseIdle", 1.0f, 0f, true);
                 var runClip = MakePoseClip("BaseRun", 1.0f, 60f, true);
+                runClip.SetCurve("Bone", typeof(Transform), "localPosition.x", AnimationCurve.Linear(0f, 0f, 1f, 1f));
                 var altBaseClip = MakePoseClip("BaseAlt", 1.0f, 120f, true);
                 var nonLoopBaseClip = MakePoseClip("BaseNonLoop", 0.20f, 150f, false);
                 var skillClip = MakePoseClip("UpperSkill", 0.35f, -90f, false);
@@ -376,6 +379,90 @@ namespace SoftKitty.Tests
                 await WaitUntil(() => !actor1.HasActiveSkillState && !anim1.IsInTransition(0) && anim1.GetCurrentAnimatorStateInfo(0).fullPathHash == idleHash,
                     "InterruptCast transitions immediately to queued Base AnimatorState Idle");
 
+                // CASE 4B: An opt-in state has its own clock, even at zero visual weight.
+                var bgRun = baseStateRun.Copy();
+                bgRun.keepBaseStatePlaying = true;
+                bgRun.transitionSeconds = 0.08f;
+                var savedRun = JsonUtility.FromJson<SkillMotion>(JsonUtility.ToJson(bgRun));
+                Require(savedRun.keepBaseStatePlaying && savedRun.SameBaseTarget(bgRun) && !savedRun.SameBaseTarget(baseStateRun),
+                    "State playback mode survives copying and serialization and participates in base identity");
+                var (bgActor, bgAnim, bgBone) = SpawnAnimatedActor("IndependentBaseActor", ctrl);
+                cleanup.Add(bgActor.gameObject);
+                await NextFrames(2);
+                bool Play(SkillMotion motion) => bgActor.PlaySkillMotion(motion, MakeCastState(bgActor), out _);
+                Require(Play(savedRun), "Start independent Run");
+                var bgPlayer = bgAnim.GetComponent<SkillClipPlayer>();
+                await WaitUntil(() => bgPlayer.BaseStateInfo.fullPathHash == runHash && bgPlayer.BaseStateInfo.normalizedTime > 0.12f
+                    && Near(bgPlayer.OutputWeight, 1f), "Independent run active");
+                Require(!bgActor.HasActiveSkillState && !HitReactionClipPlayer.HasCastMotion(bgActor), "Independent base is not a cast");
+                float before = bgPlayer.BaseStateInfo.normalizedTime;
+                Require(Play(upperStateSkill), "Play same-layer Skill over independent Run");
+                await WaitUntil(() => bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 0f)
+                    && Quaternion.Angle(bgBone.localRotation, Quaternion.Euler(0f, -120f, 0f)) < 5f, "Skill covers independent Run");
+                float hiddenStart = bgPlayer.BaseStateInfo.normalizedTime;
+                Require(Play(bgRun), "Repeated base request during Skill");
+                await WaitSeconds(0.12f);
+                float hiddenEnd = bgPlayer.BaseStateInfo.normalizedTime;
+                Debug.Log($"BASE_STATE before={before:F3} hidden={hiddenStart:F3}->{hiddenEnd:F3} weight={bgPlayer.OutputWeight:F3}");
+                Require(bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 0f) && hiddenEnd > hiddenStart + 0.06f
+                    && bgPlayer.BaseStateInfo.fullPathHash == runHash && bgAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == skillHash,
+                    "Independent Run advances at zero weight without restarting when reapplied");
+                await WaitUntil(() => !bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 1f, 0.0001f), "Return to independent Run");
+                await NextFrames(2);
+                float returned = bgPlayer.BaseStateInfo.normalizedTime;
+                Debug.Log($"BASE_STATE returned={returned:F3} boneX={bgBone.localPosition.x:F3} weight={bgPlayer.OutputWeight:F3} hash={bgPlayer.BaseStateInfo.fullPathHash} angle={bgBone.localEulerAngles.y}");
+                Require(bgPlayer.BaseStateInfo.fullPathHash == runHash && returned > before + 0.4f
+                    && Quaternion.Angle(bgBone.localRotation, Quaternion.Euler(0f, 60f, 0f)) < 5f
+                    && Near(bgBone.localPosition.x, Mathf.Repeat(returned, 1f), 0.05f), "Visible pose resumes at the running controller's phase");
+
+                Require(Play(upperMotion), "Upper clip over independent Run");
+                await WaitUntil(() => bgPlayer.HasOverlayClip && Near(bgPlayer.BaseRootWeight, 0f), "Upper clip covers Run");
+                float underClip = bgPlayer.BaseStateInfo.normalizedTime;
+                await WaitUntil(() => !bgPlayer.HasOverlayClip && Near(bgPlayer.BaseRootWeight, 1f), "Clip fades onto independent Run");
+                Require(bgPlayer.BaseStateInfo.normalizedTime > underClip + 0.15f, "Independent Run advances beneath clip");
+                Require(Play(upperStateSkill), "Interrupt test with background state");
+                await WaitUntil(() => bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 0f), "Skill before interruption");
+                float interrupted = bgPlayer.BaseStateInfo.normalizedTime;
+                bgActor.InterruptCast();
+                await WaitUntil(() => !bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 1f), "Run restored on interruption");
+                Require(bgPlayer.BaseStateInfo.normalizedTime > interrupted, "Interrupt does not restart Run");
+                bgPlayer.SetPlaySpeed(0f);
+                await NextFrames(2);
+                float paused = bgPlayer.BaseStateInfo.normalizedTime;
+                await WaitSeconds(0.06f);
+                Require(Near(paused, bgPlayer.BaseStateInfo.normalizedTime, 0.001f), "Base controller respects hit lag");
+                bgPlayer.SetPlaySpeed(1f);
+                await WaitUntil(() => bgPlayer.BaseStateInfo.normalizedTime > paused + 0.05f, "Base controller resumes from hit lag");
+                Require(upperStateSkill.PlayAtTime(bgAnim, MakeCastState(bgActor), 0.22d, out _), "Late upper state starts part-way through");
+                await WaitUntil(() => bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 0f), "Late skill covers Run");
+                Require(bgPlayer.BaseStateInfo.fullPathHash == runHash && bgPlayer.BaseStateInfo.normalizedTime > paused
+                    && bgAnim.GetCurrentAnimatorStateInfo(0).normalizedTime >= 0.43f, "Seeking a late skill only advances the foreground controller");
+                await WaitUntil(() => !bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 1f), "Late skill returns to Run");
+                var bgIdle = baseStateIdle.Copy();
+                bgIdle.keepBaseStatePlaying = true;
+                Require(Play(upperStateSkill), "Skill before changing hidden base");
+                await WaitUntil(() => bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 0f), "Skill hides old base");
+                Require(Play(bgIdle), "Swap independent Run to Idle beneath Skill");
+                await WaitUntil(() => bgPlayer.BaseStateInfo.fullPathHash == idleHash && bgPlayer.BaseOutgoingClipCount == 0, "New hidden Idle active");
+                Require(bgActor.HasActiveSkillState && bgAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == skillHash
+                    && Near(bgPlayer.OutputWeight, 0f), "Base swap leaves Skill visible");
+                await WaitUntil(() => !bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 1f, 0.0001f), "Return to new Idle");
+                Require(bgPlayer.BaseStateInfo.normalizedTime > 0.3f && Quaternion.Angle(bgBone.localRotation, Quaternion.identity) < 5f,
+                    "New hidden base advances and becomes visible when Skill ends");
+                Require(Play(baseMotionB), "Replace independent state with clip");
+                await WaitUntil(() => bgPlayer.HasBaseClip && bgPlayer.BaseOutgoingClipCount == 0, "Controller to clip");
+                Require(Play(bgRun), "Replace clip with independent state");
+                await WaitUntil(() => bgPlayer.BaseStateInfo.fullPathHash == runHash && bgPlayer.BaseOutgoingClipCount == 0, "Clip to controller");
+                Require(Play(baseStateRun), "Switch off background playback for same Run");
+                await WaitUntil(() => !bgPlayer.enabled && bgAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash, "Native Run restored");
+                Require(Play(bgRun), "Restore independent state before disabling actor");
+                bgActor.gameObject.SetActive(false);
+                Require(!bgPlayer.HasBaseController && !bgPlayer.isActiveAndEnabled && bgPlayer.BaseOutgoingClipCount == 0,
+                    "Disable releases independent controller and outgoing motions");
+                bgActor.gameObject.SetActive(true);
+                await NextFrames(2);
+                Require(!bgPlayer.enabled && !bgPlayer.HasBaseController, "Reactivation does not resume a discarded controller");
+
                 var hySkill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/幻影剑诀/幻影剑诀.asset");
                 var clSkill = AssetDatabase.LoadAssetAtPath<OriginalSkillGraph>("Assets/Resources/宗师之上/逻辑资源/技能/沧浪剑法/沧浪剑法.asset");
                 var hyMotionAsset = SkillMotion.For(hySkill.RootSet.Actions.First(SkillMotion.UsesBinding), hySkill);
@@ -411,6 +498,16 @@ namespace SoftKitty.Tests
                 Require(Near(player1.OutputWeight, 0f), $"Base Clip B immediately ducks to weight 0 for HitReaction (got {player1.OutputWeight:0.###})");
                 await WaitUntil(() => !hitPlayer.IsPlayingOrLoading, "HitReaction finishes");
                 await WaitUntil(() => player1.HasBaseClip && Near(player1.OutputWeight, 1f), "Base Clip B restores after HitReaction");
+
+                Require(actor1.PlaySkillMotion(bgRun, MakeCastState(actor1), out _), "Independent Run before HitReaction");
+                await WaitUntil(() => player1.BaseStateInfo.fullPathHash == runHash && player1.BaseOutgoingClipCount == 0, "Independent Run ready for HitReaction");
+                float beforeHit = player1.BaseStateInfo.normalizedTime;
+                Require(HitReactionRunner.TryStart(hitGraph, hitCtx, out _), "HitReaction over independent Run");
+                await WaitUntil(() => hitPlayer.HasMatchedMotion && Near(player1.OutputWeight, 0f)
+                    && anim1.GetCurrentAnimatorStateInfo(0).IsName("Base Layer.Hit"), "Hit covers independent Run");
+                await WaitUntil(() => !hitPlayer.IsPlayingOrLoading && Near(player1.OutputWeight, 1f), "Independent Run restores after hit");
+                Require(player1.BaseStateInfo.fullPathHash == runHash && player1.BaseStateInfo.normalizedTime > beforeHit + 0.1f,
+                    "Hit and return commands leave the background controller running");
 
                 // ==================== CASE 6: Buff DesignGraph (WaitTime==0) Base Animation (Restore=false default & Restore=true) ====================
 
@@ -558,6 +655,17 @@ namespace SoftKitty.Tests
                 buffActor.mData.RemoveOverTimeEffect(restoreStateBuff);
                 await WaitUntil(() => buffAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == idleHash, "Removing state buff restores initial Idle state");
 
+                var independentBuff = bgRun.Copy();
+                independentBuff.restoreBaseOnBuffEnd = true;
+                const string independentUid = "test.base_anim.independent";
+                RegisterBaseBuff(independentUid, independentBuff);
+                buffActor.mData.AddOverTimeEffect(independentUid, buffActor.mData);
+                buffActor.mData.UpdateOverTimeEffect(1f);
+                await WaitUntil(() => buffPlayer.BaseStateInfo.fullPathHash == runHash && Near(buffPlayer.OutputWeight, 1f), "Buff starts independent Run");
+                buffActor.mData.RemoveOverTimeEffect(independentUid);
+                await WaitUntil(() => !buffPlayer.enabled && buffAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == idleHash, "Buff removal restores Idle");
+                Require(!buffPlayer.HasBaseController, "Buff removal frees independent controller");
+
                 // ==================== CASE 7: Async Concurrent Base + Upper Load & RefCount == 0 ====================
                 AssetCacheManager.Instance.ClearUnUsed();
                 GameSkillPaths.SetPresentationLoadModeOverride(SkillPresentationLoadMode.Async);
@@ -594,6 +702,12 @@ namespace SoftKitty.Tests
                     asyncPlayer.ClearBaseClip(0f);
                     await NextFrames(2);
                     Require(!asyncPlayer.enabled, "Async player disables cleanly when both layers cleared");
+                    Require(asyncActor.PlaySkillMotion(asyncBaseA, MakeCastState(asyncActor), out _), "Start loading a base clip again");
+                    Require(asyncActor.PlaySkillMotion(bgRun, MakeCastState(asyncActor), out _), "Replace loading clip with independent state");
+                    // A cache hit can start the clip immediately. Let its outgoing slot finish blending.
+                    await WaitUntil(() => asyncPlayer.BaseStateInfo.fullPathHash == runHash && Near(asyncPlayer.OutputWeight, 1f)
+                        && asyncPlayer.BaseOutgoingClipCount == 0, "Independent Run supersedes async clip");
+                    Require(!asyncPlayer.HasBaseClipOrPending && asyncPlayer.BaseOutgoingClipCount == 0, "Superseded clip leaves no pending slot");
                 }
                 finally
                 {

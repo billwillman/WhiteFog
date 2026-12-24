@@ -155,6 +155,7 @@ public static class OriginalSkillEditorExport
             if (m.isBaseAnimation)
             {
                 Add("动画层级", "基底动画");
+                if (!direct && m.keepBaseStatePlaying) Add("后台持续播放", "是");
                 if (m.restoreBaseOnBuffEnd) Add("Buff结束还原基底", "是");
             }
             if (direct) Add("动画片段", resolvedClip);

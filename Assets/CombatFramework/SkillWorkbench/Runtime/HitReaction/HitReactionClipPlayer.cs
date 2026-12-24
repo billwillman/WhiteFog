@@ -148,9 +148,9 @@ namespace SoftKitty
                 bool alreadyOnHit = current == hitState ||
                     (animator.IsInTransition(layer) && animator.GetNextAnimatorStateInfo(layer).fullPathHash == hitState);
                 if (alreadyOnHit)
-                    animator.PlayInFixedTime(hitState, layer, (float)Elapsed);
+                    SkillClipPlayer.PlayForegroundState(animator, hitState, layer, (float)Elapsed);
                 else
-                    animator.CrossFadeInFixedTime(hitState, Mathf.Max(0f, binding.transitionSeconds), layer, (float)Elapsed);
+                    SkillClipPlayer.PlayForegroundState(animator, hitState, layer, (float)Elapsed, Mathf.Max(0f, binding.transitionSeconds));
                 return true;
             }
             var clip = binding.transientClip;
@@ -302,7 +302,7 @@ namespace SoftKitty
                     if (targetResume != 0 && targetResume != hitState && animator.HasState(layer, targetResume))
                     {
                         var next = animator.IsInTransition(layer) ? animator.GetNextAnimatorStateInfo(layer) : animator.GetCurrentAnimatorStateInfo(layer);
-                        if (next.fullPathHash == hitState) animator.CrossFadeInFixedTime(targetResume, .04f, layer);
+                        if (next.fullPathHash == hitState) SkillClipPlayer.PlayForegroundState(animator, targetResume, layer, 0f, .04f);
                     }
                 }
             }

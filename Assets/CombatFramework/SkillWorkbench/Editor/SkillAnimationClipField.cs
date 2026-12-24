@@ -301,6 +301,7 @@ namespace SoftKitty
                             action.motion = binding;
                         });
                     }
+                    SkillWorkbench.DrawBaseStatePlayback(action, binding, applyChange);
                     if (binding.isBaseAnimation && SkillWorkbench.IsBuffDesignGraph(graph))
                     {
                         bool restoreOnEnd = EditorGUILayout.Toggle("Buff结束还原", binding.restoreBaseOnBuffEnd);

@@ -67,6 +67,7 @@ namespace SoftKitty
         public enum Source { AnimatorState, AnimationClip }
         public Source source;
         public bool isBaseAnimation;
+        public bool keepBaseStatePlaying;
         public bool restoreBaseOnBuffEnd;
         public string layer = "Base Layer";
         public string state = "";
@@ -198,7 +199,8 @@ namespace SoftKitty
         {
             if (other == null || source != other.source) return false;
             if (source == Source.AnimatorState)
-                return string.Equals(layer, other.layer, StringComparison.Ordinal) &&
+                return keepBaseStatePlaying == other.keepBaseStatePlaying &&
+                       string.Equals(layer, other.layer, StringComparison.Ordinal) &&
                        string.Equals(state, other.state, StringComparison.Ordinal);
             if (transientClip || other.transientClip)
                 return ReferenceEquals(transientClip, other.transientClip);
@@ -243,7 +245,7 @@ namespace SoftKitty
                             else
                                 initialTime = Math.Min(initialTime, directClip.length);
                         }
-                        actor?.OnBaseAnimationSetToClip();
+                        actor?.OnBaseAnimationSetToPlayable();
                         if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
                         player.PlayBase(animator, directClip, initialTime, EffectiveClipBlend);
                         return true;
@@ -260,7 +262,7 @@ namespace SoftKitty
                         SkillPlayback.EnsureResourceLoader(animator.gameObject);
                         baseLoader = animator.GetComponent<BaseResLoaderAsyncMono>();
                     }
-                    actor?.OnBaseAnimationSetToClip();
+                    actor?.OnBaseAnimationSetToPlayable();
                     if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
                     if (!player.PlayBaseAddress(animator, baseLoader, baseAddress, initialTime, EffectiveClipBlend))
                     {
@@ -316,7 +318,13 @@ namespace SoftKitty
             {
                 if (isBaseAnimation)
                 {
-                    if (actor)
+                    if (keepBaseStatePlaying)
+                    {
+                        if (!player) player = animator.gameObject.AddComponent<SkillClipPlayer>();
+                        actor?.OnBaseAnimationSetToPlayable();
+                        player.PlayBaseState(animator, stateHash, layerIndex, transitionSeconds, initialTime);
+                    }
+                    else if (actor)
                     {
                         actor.PlayBaseAnimatorState(animator, stateHash, layerIndex, transitionSeconds, initialTime);
                     }
@@ -332,18 +340,17 @@ namespace SoftKitty
                 if (player)
                 {
                     player.StopOverlayClip();
-                    if (player.HasBaseClipOrPending)
-                        player.NotifyUpperAnimatorStateStarted(transitionSeconds);
+                    player.NotifyUpperAnimatorStateStarted(transitionSeconds);
                 }
                 if (initialTime > 0.0001d)
                 {
-                    animator.PlayInFixedTime(stateHash, layerIndex, (float)initialTime);
+                    SkillClipPlayer.PlayForegroundState(animator, stateHash, layerIndex, (float)initialTime);
                     animator.Update(0f);
                     var stateInfo = animator.GetCurrentAnimatorStateInfo(layerIndex);
                     if (!stateInfo.loop && stateInfo.length > 0f && initialTime >= stateInfo.length)
                     {
                         actor?.ClearActiveSkillStateForOverlayClip();
-                        if (!actor || !actor.TryResumeBaseAnimatorState(animator, immediate: true))
+                        if ((!player || !player.HasBaseController) && (!actor || !actor.TryResumeBaseAnimatorState(animator, immediate: true)))
                         {
                             animator.Rebind();
                             animator.Update(0f);
@@ -352,7 +359,7 @@ namespace SoftKitty
                 }
                 else
                 {
-                    animator.CrossFadeInFixedTime(stateHash, Mathf.Max(0f, transitionSeconds), layerIndex, 0f);
+                    SkillClipPlayer.PlayForegroundState(animator, stateHash, layerIndex, 0f, Mathf.Max(0f, transitionSeconds));
                 }
             }
             return true;
@@ -376,12 +383,12 @@ namespace SoftKitty
                 return;
             if (initialTime > 0.0001d)
             {
-                animator.PlayInFixedTime(stateHash, layerIndex, (float)initialTime);
+                SkillClipPlayer.PlayForegroundState(animator, stateHash, layerIndex, (float)initialTime);
                 animator.Update(0f);
             }
             else
             {
-                animator.CrossFadeInFixedTime(stateHash, Mathf.Max(0f, transitionSeconds), layerIndex, 0f);
+                SkillClipPlayer.PlayForegroundState(animator, stateHash, layerIndex, 0f, Mathf.Max(0f, transitionSeconds));
             }
         }
     }

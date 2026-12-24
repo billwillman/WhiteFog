@@ -11,7 +11,7 @@ namespace SoftKitty
     {
         private struct OutgoingSlot
         {
-            public AnimationClipPlayable playable;
+            public Playable playable;
             public BaseResLoaderAsyncMono loader;
             public string slotKey;
             public bool hasLoadedRef;
@@ -26,7 +26,7 @@ namespace SoftKitty
         private AnimationMixerPlayable rootMixer;
         private AnimationMixerPlayable baseMixer;
         private AnimationMixerPlayable mixer;
-        private AnimationClipPlayable baseMotion;
+        private Playable baseMotion;
         private AnimationClipPlayable motion;
         private readonly List<OutgoingSlot> outgoingClips = new List<OutgoingSlot>();
         private readonly List<OutgoingSlot> baseOutgoingClips = new List<OutgoingSlot>();
@@ -69,8 +69,10 @@ namespace SoftKitty
         private double startedAt, initialLag;
         private float loadingElapsed;
 
-        // Active base clip state (baseMixer input 0)
-        private bool hasBaseClip;
+        // The first input of baseMixer is either a clip or an independently ticking controller.
+        private bool hasBaseMotion;
+        private RuntimeAnimatorController baseController;
+        private int baseLayer, baseStateHash;
         private BaseResLoaderAsyncMono baseOwnerLoader;
         private string baseActiveSlotKey;
         private bool baseHasLoadedRef;
@@ -115,11 +117,14 @@ namespace SoftKitty
         public bool IsFadingOut => hasActiveClip && isFadingOut;
         public bool IsLoadingClip => hasPendingLoad;
         public bool HasOverlayClip => hasActiveClip;
-        public bool HasBaseClip => hasBaseClip && !isClearingBase;
-        public bool HasBaseClipOrPending => hasPendingBaseLoad || hasBaseClip;
+        public bool HasBaseClip => hasBaseMotion && baseClipRef && !isClearingBase;
+        public bool HasBaseClipOrPending => hasPendingBaseLoad || (hasBaseMotion && baseClipRef);
+        internal bool HasBaseController => baseController && baseMotion.IsValid() && !isClearingBase;
+        internal AnimatorStateInfo BaseStateInfo => HasBaseController
+            ? ((AnimatorControllerPlayable)baseMotion).GetCurrentAnimatorStateInfo(baseLayer) : default;
         public bool IsLoadingBaseClip => hasPendingBaseLoad;
         public float OverlayWeight => hasActiveClip ? outputWeight : 0f;
-        public float BaseWeight => hasBaseClip ? baseOutputWeight * baseDuckFactor : 0f;
+        public float BaseWeight => hasBaseMotion ? baseOutputWeight * baseDuckFactor : 0f;
         public float BaseRootWeight => playback.IsValid() && rootMixer.IsValid() ? rootMixer.GetInputWeight(0) : 0f;
         public float OverlayRootWeight => playback.IsValid() && rootMixer.IsValid() ? rootMixer.GetInputWeight(1) : 0f;
         internal bool IsPlayingForCast(uint sourceCastVersion) =>
@@ -160,9 +165,9 @@ namespace SoftKitty
 
         internal void NotifyUpperAnimatorStateStarted(float transitionSeconds)
         {
-            if (!hasBaseClip && !hasPendingBaseLoad) return;
+            if (!hasBaseMotion && !hasPendingBaseLoad) return;
             baseDuckOutDuration = Mathf.Max(0f, transitionSeconds);
-            if (hasBaseClip && !hasActiveClip && baseDuckOutDuration <= 0.0001f)
+            if (hasBaseMotion && !hasActiveClip && baseDuckOutDuration <= 0.0001f)
             {
                 baseDuckFactor = 0f;
                 ApplyRootWeights();
@@ -172,7 +177,7 @@ namespace SoftKitty
         internal void SetBaseSuppressedByHitReaction(bool suppressed)
         {
             suppressedByHitReaction = suppressed;
-            if (suppressed && hasBaseClip && !hasActiveClip)
+            if (suppressed && hasBaseMotion && !hasActiveClip)
             {
                 baseDuckFactor = 0f;
                 ApplyRootWeights();
@@ -298,7 +303,7 @@ namespace SoftKitty
             if (target && target != animator)
                 ReleaseCurrent();
 
-            if (!hasPendingBaseLoad && hasBaseClip && baseClipRef == clip && target == animator)
+            if (!hasPendingBaseLoad && hasBaseMotion && baseClipRef == clip && target == animator)
             {
                 if (isClearingBase)
                     ResumeClearingBase(blend);
@@ -329,7 +334,7 @@ namespace SoftKitty
 
             if (hasPendingBaseLoad && string.Equals(pendingBaseAddress, address, StringComparison.Ordinal) && target == animator)
                 return true;
-            if (!hasPendingBaseLoad && hasBaseClip && string.Equals(baseAddress, address, StringComparison.Ordinal) && target == animator)
+            if (!hasPendingBaseLoad && hasBaseMotion && string.Equals(baseAddress, address, StringComparison.Ordinal) && target == animator)
             {
                 if (isClearingBase)
                     ResumeClearingBase(blend);
@@ -395,7 +400,7 @@ namespace SoftKitty
         public void ClearBaseClip(float fadeOutSeconds = 0f)
         {
             CancelPendingBaseLoad();
-            if (!hasBaseClip)
+            if (!hasBaseMotion)
             {
                 ShutdownPlaybackIfIdle();
                 return;
@@ -405,7 +410,7 @@ namespace SoftKitty
             bool hidden = (hasActiveClip && outputWeight >= 0.9999f) || baseDuckFactor <= 0.0001f;
             if (duration <= 0.0001f || hidden || !target || !target.runtimeAnimatorController)
             {
-                DestroyBaseClipOnly();
+                DestroyBaseMotionOnly();
                 ApplyRootWeights();
                 ShutdownPlaybackIfIdle();
                 return;
@@ -513,7 +518,7 @@ namespace SoftKitty
             catch (Exception ex)
             {
                 Debug.LogException(ex, this);
-                DestroyBaseClipOnly();
+                DestroyBaseMotionOnly();
                 ApplyRootWeights();
                 ShutdownPlaybackIfIdle();
                 return false;
@@ -560,7 +565,7 @@ namespace SoftKitty
             playSpeed = Mathf.Max(0f, UnitHitLagDriver.GetTimeScale(animationOwnerId));
 
             bool hasController = animator.runtimeAnimatorController != null;
-            bool hasUnderlyingBase = hasController || hasBaseClip;
+            bool hasUnderlyingBase = hasController || hasBaseMotion;
             bool useBlend = hasUnderlyingBase && blend.enabled;
             float effectiveBlendIn = useBlend ? Mathf.Max(0f, blend.blendInSeconds) : 0f;
             float effectiveCrossfade = useBlend ? Mathf.Max(0f, blend.crossfadeSeconds) : 0f;
@@ -681,6 +686,80 @@ namespace SoftKitty
                 playback.Evaluate(0f);
         }
 
+        // Animator.Play/CrossFade also reaches controllers on other outputs bound to this Animator.
+        // While a base controller is connected, address only the Animator's own controller.
+        private static bool TryGetForegroundController(Animator animator, out AnimatorControllerPlayable controller)
+        {
+            controller = default;
+            if (!animator.TryGetComponent<SkillClipPlayer>(out var player) || !player.HasConnectedController())
+                return false;
+            var graph = animator.playableGraph;
+            if (!graph.IsValid()) return false;
+            for (int i = 0; i < graph.GetRootPlayableCount(); ++i)
+            {
+                var root = graph.GetRootPlayable(i);
+                if (!root.IsPlayableOfType<AnimatorControllerPlayable>()) continue;
+                controller = (AnimatorControllerPlayable)root;
+                return true;
+            }
+            return false;
+        }
+
+        private bool HasConnectedController()
+        {
+            if (baseController) return true;
+            foreach (var slot in baseOutgoingClips)
+                if (slot.playable.IsValid() && slot.playable.IsPlayableOfType<AnimatorControllerPlayable>()) return true;
+            return false;
+        }
+
+        internal static void PlayForegroundState(Animator animator, int hash, int layer, float offset, float? fadeSeconds = null)
+        {
+            if (TryGetForegroundController(animator, out var controller))
+            {
+                if (fadeSeconds.HasValue) controller.CrossFadeInFixedTime(hash, fadeSeconds.Value, layer, offset);
+                else controller.PlayInFixedTime(hash, layer, offset);
+                return;
+            }
+            if (fadeSeconds.HasValue) animator.CrossFadeInFixedTime(hash, fadeSeconds.Value, layer, offset);
+            else animator.PlayInFixedTime(hash, layer, offset);
+        }
+
+        internal void PlayBaseState(Animator animator, int stateHash, int layer, float transition, double initialTime)
+        {
+            if (target && target != animator) ReleaseCurrent();
+            CancelPendingBaseLoad();
+            var controller = animator.runtimeAnimatorController;
+            float seconds = Mathf.Max(0f, transition);
+            if (baseController == controller && baseLayer == layer && baseStateHash == stateHash && baseMotion.IsValid())
+            {
+                if (isClearingBase) ResumeClearingBase(seconds);
+                return;
+            }
+
+            PrepareBaseGraph(animator);
+            var state = AnimatorControllerPlayable.Create(playback, controller);
+            state.SetSpeed(playSpeed);
+            for (int i = 1; i < state.GetLayerCount(); ++i)
+                state.SetLayerWeight(i, animator.GetLayerWeight(i));
+            state.PlayInFixedTime(stateHash, layer, (float)initialTime);
+            StartOrCrossfadeBaseMotion(state, initialTime, seconds, seconds);
+            baseController = controller;
+            baseLayer = layer;
+            baseStateHash = stateHash;
+            baseRestoreDuration = seconds;
+            enabled = true;
+        }
+
+        private void PrepareBaseGraph(Animator animator)
+        {
+            if (target && target != animator) ReleaseCurrent();
+            target = animator;
+            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
+            playSpeed = Mathf.Max(0f, UnitHitLagDriver.GetTimeScale(animationOwnerId));
+            EnsureGraphCreated(animator);
+        }
+
         private void StartOrCrossfadeBaseClip(
             Animator animator,
             AnimationClip clip,
@@ -691,19 +770,23 @@ namespace SoftKitty
             double initialTime,
             SkillClipBlendSettings blend)
         {
-            if (target && target != animator)
-                ReleaseCurrent();
-
-            target = animator;
-            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
-            playSpeed = Mathf.Max(0f, UnitHitLagDriver.GetTimeScale(animationOwnerId));
-
-            bool hasController = animator.runtimeAnimatorController != null;
-            bool canCrossfadeBase = hasBaseClip && playback.IsValid() && baseMixer.IsValid() && baseMotion.IsValid();
-            float effectiveBlendIn = (hasController && blend.enabled) ? Mathf.Max(0f, blend.blendInSeconds) : 0f;
-            float effectiveCrossfade = (canCrossfadeBase && blend.enabled) ? Mathf.Max(0f, blend.crossfadeSeconds) : 0f;
+            PrepareBaseGraph(animator);
+            var playable = CreateClipPlayable(clip, initialTime, holdLastFrame: true);
+            StartOrCrossfadeBaseMotion(playable, initialTime,
+                animator.runtimeAnimatorController && blend.enabled ? Mathf.Max(0f, blend.blendInSeconds) : 0f,
+                blend.enabled ? Mathf.Max(0f, blend.crossfadeSeconds) : 0f);
+            baseOwnerLoader = newLoader;
+            baseActiveSlotKey = newSlotKey;
+            baseHasLoadedRef = newHasLoadedRef;
+            baseClipRef = clip;
+            baseAddress = newAddress;
+            baseClipLooping = clip.isLooping;
             baseRestoreDuration = blend.enabled && blend.blendInSeconds > 0.0001f ? blend.blendInSeconds : DefaultBaseRestoreSeconds;
+        }
 
+        private void StartOrCrossfadeBaseMotion(Playable incoming, double initialTime, float effectiveBlendIn, float effectiveCrossfade)
+        {
+            bool canCrossfadeBase = hasBaseMotion && baseMotion.IsValid();
             bool hiddenByOverlay = hasActiveClip && outputWeight >= 0.9999f;
 
             if (canCrossfadeBase && effectiveCrossfade > 0.0001f && !hiddenByOverlay)
@@ -723,7 +806,7 @@ namespace SoftKitty
 
                 NormalizeOutgoingStartWeights(baseMixer, baseOutgoingClips);
 
-                baseMotion = CreateClipPlayable(clip, initialTime, holdLastFrame: true);
+                baseMotion = incoming;
                 playback.Connect(baseMotion, 0, baseMixer, 0);
 
                 baseCrossfadeDuration = effectiveCrossfade;
@@ -766,14 +849,12 @@ namespace SoftKitty
             }
             else
             {
-                bool preserveDuck = hasBaseClip;
+                bool preserveDuck = hasBaseMotion;
                 float prevDuck = baseDuckFactor;
-                if (hasBaseClip || baseOutgoingClips.Count > 0)
-                    DestroyBaseClipOnly(allowShutdown: false);
+                if (hasBaseMotion || baseOutgoingClips.Count > 0)
+                    DestroyBaseMotionOnly(allowShutdown: false);
 
-                EnsureGraphCreated(animator);
-
-                baseMotion = CreateClipPlayable(clip, initialTime, holdLastFrame: true);
+                baseMotion = incoming;
                 playback.Connect(baseMotion, 0, baseMixer, 0);
                 baseMixer.SetInputWeight(0, 1f);
                 isBaseCrossfading = false;
@@ -801,13 +882,8 @@ namespace SoftKitty
                 }
             }
 
-            hasBaseClip = true;
-            baseOwnerLoader = newLoader;
-            baseActiveSlotKey = newSlotKey;
-            baseHasLoadedRef = newHasLoadedRef;
-            baseClipRef = clip;
-            baseAddress = newAddress;
-            baseClipLooping = clip.isLooping;
+            ClearBaseBinding();
+            hasBaseMotion = true;
 
             ApplyRootWeights();
             if (initialTime > 0d)
@@ -815,9 +891,11 @@ namespace SoftKitty
         }
 
         private void ResumeClearingBase(SkillClipBlendSettings blend)
+            => ResumeClearingBase(blend.enabled ? Mathf.Max(blend.blendInSeconds, blend.crossfadeSeconds) : 0f);
+
+        private void ResumeClearingBase(float ramp)
         {
             isClearingBase = false;
-            float ramp = blend.enabled ? Mathf.Max(blend.blendInSeconds, blend.crossfadeSeconds) : 0f;
             if (ramp > 0.0001f && baseOutputWeight < 0.9999f)
             {
                 isBaseBlendingIn = true;
@@ -885,7 +963,7 @@ namespace SoftKitty
                 return;
 
             float o = hasActiveClip ? Mathf.Clamp01(outputWeight) : 0f;
-            float b = hasBaseClip ? Mathf.Clamp01(baseOutputWeight * baseDuckFactor) : 0f;
+            float b = hasBaseMotion ? Mathf.Clamp01(baseOutputWeight * baseDuckFactor) : 0f;
             float total = o + (1f - o) * b;
 
             if (total <= 0.00001f)
@@ -972,7 +1050,7 @@ namespace SoftKitty
                 return;
             }
 
-            if (!hasActiveClip && !hasBaseClip)
+            if (!hasActiveClip && !hasBaseMotion)
             {
                 ShutdownPlaybackIfIdle();
                 return;
@@ -996,10 +1074,10 @@ namespace SoftKitty
 
         private void UpdateBaseLayer(float dt)
         {
-            if (!hasBaseClip) return;
+            if (!hasBaseMotion) return;
             if (!baseMotion.IsValid())
             {
-                DestroyBaseClipOnly(allowShutdown: false);
+                DestroyBaseMotionOnly(allowShutdown: false);
                 return;
             }
 
@@ -1029,7 +1107,7 @@ namespace SoftKitty
                 baseOutputWeight = baseClearStartWeight * (1f - q);
                 if (q >= 1f || baseOutputWeight <= 0.0001f)
                 {
-                    DestroyBaseClipOnly(allowShutdown: false);
+                    DestroyBaseMotionOnly(allowShutdown: false);
                     return;
                 }
             }
@@ -1255,7 +1333,19 @@ namespace SoftKitty
                 ShutdownPlaybackIfIdle();
         }
 
-        private void DestroyBaseClipOnly(bool allowShutdown = true)
+        private void ClearBaseBinding()
+        {
+            baseController = null;
+            baseLayer = baseStateHash = 0;
+            baseHasLoadedRef = false;
+            baseOwnerLoader = null;
+            baseActiveSlotKey = null;
+            baseClipRef = null;
+            baseAddress = null;
+            baseClipLooping = false;
+        }
+
+        private void DestroyBaseMotionOnly(bool allowShutdown = true)
         {
             ReleaseBaseOutgoingClips();
 
@@ -1276,13 +1366,8 @@ namespace SoftKitty
             string slotKey = baseActiveSlotKey;
             bool hadRef = baseHasLoadedRef;
 
-            hasBaseClip = false;
-            baseHasLoadedRef = false;
-            baseOwnerLoader = null;
-            baseActiveSlotKey = null;
-            baseClipRef = null;
-            baseAddress = null;
-            baseClipLooping = false;
+            hasBaseMotion = false;
+            ClearBaseBinding();
             isBaseBlendingIn = false;
             isBaseCrossfading = false;
             isClearingBase = false;
@@ -1300,7 +1385,7 @@ namespace SoftKitty
 
         private void ShutdownPlaybackIfIdle()
         {
-            if (hasActiveClip || hasBaseClip) return;
+            if (hasActiveClip || hasBaseMotion) return;
             if (playback.IsValid())
                 playback.Destroy();
             playback = default;
@@ -1328,7 +1413,7 @@ namespace SoftKitty
                 bLoader.OnDestroyObj(this);
 
             DestroyOverlayClipOnly(allowShutdown: false);
-            DestroyBaseClipOnly(allowShutdown: false);
+            DestroyBaseMotionOnly(allowShutdown: false);
             if (playback.IsValid()) playback.Destroy();
             playback = default;
             output = default;

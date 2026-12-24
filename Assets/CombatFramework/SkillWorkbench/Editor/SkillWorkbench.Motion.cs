@@ -14,6 +14,15 @@ namespace SoftKitty
         internal static bool CanConfigureBaseAnimation(GraphObject asset) =>
             asset && !(asset is PassiveSkillGraph or HitReactionGraph or SkillFormula) && !IsNativeDamageGraph(asset);
 
+        internal static void DrawBaseStatePlayback(Action action, SkillMotion binding, System.Action<System.Action> change)
+        {
+            if (!binding.isBaseAnimation || binding.source != SkillMotion.Source.AnimatorState) return;
+            bool keepPlaying = SkillFieldHelp.Toggle("后台持续播放", binding.keepBaseStatePlaying,
+                "开启后用独立控制器播放基底状态。挥剑期间跑步仍在推进，挥剑结束或被打断时混回当前步伐。每个启用的角色会多运行一份控制器。默认关闭，同层动作结束后重新进入基底状态。");
+            if (keepPlaying != binding.keepBaseStatePlaying)
+                change(() => { binding.keepBaseStatePlaying = keepPlaying; action.motion = binding; });
+        }
+
         private static EntityType? MotionEntity(GraphObject skill, Action action)
         {
             var uid = action.inputPort.ElementAtOrDefault(1)?.uid.FirstOrDefault()?.Split('#')[0];
@@ -70,6 +79,7 @@ namespace SoftKitty
 
                 if (binding.isBaseAnimation)
                 {
+                    DrawBaseStatePlayback(action, binding, Change);
                     if (IsBuffDesignGraph(skill))
                     {
                         bool restoreOnEnd = SkillFieldHelp.Toggle(
@@ -124,7 +134,7 @@ namespace SoftKitty
             else if (CanConfigureBaseAnimation(skill) && binding.isBaseAnimation)
             {
                 float transition = Mathf.Max(0f, SkillFieldHelp.DelayedFloatField("过渡时间（秒）", binding.transitionSeconds,
-                    "切换至该基底 Animator State 时的 CrossFade 融合时长（秒）；若当前基底为 Animation Clip，也作为基底 Clip 淡出到该状态的时长。填 0 表示立即切换。"));
+                    "切换至该基底状态的混合时长。开启后台持续播放后，同层技能状态结束时也用这段时间混回基底。填 0 表示立即切换。"));
                 if (!Mathf.Approximately(transition, binding.transitionSeconds))
                     Change(() =>
                     {

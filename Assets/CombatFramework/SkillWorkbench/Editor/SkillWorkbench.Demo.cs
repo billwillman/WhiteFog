@@ -83,9 +83,12 @@ namespace SoftKitty
                             : clipPlayer.OutgoingClipCount > 0 ? $"换招交叉混合中（旧槽 {clipPlayer.OutgoingClipCount}）"
                             : clipPlayer.HasOverlayClip ? "正片播放中"
                             : clipPlayer.IsLoadingBaseClip ? "基底异步加载中"
+                            : clipPlayer.HasBaseController ? "基底状态后台播放中"
                             : clipPlayer.HasBaseClip ? "基底片段常驻中"
                             : "过渡中";
-                        string extraBase = clipPlayer.HasBaseClip && clipPlayer.HasOverlayClip
+                        string extraBase = clipPlayer.HasBaseController
+                            ? $" · 基底进度 {clipPlayer.BaseStateInfo.normalizedTime:0.00} · 基底权 {clipPlayer.OutputWeight * clipPlayer.BaseRootWeight:0.00}"
+                            : clipPlayer.HasBaseClip && clipPlayer.HasOverlayClip
                             ? $" · 基底权 {clipPlayer.BaseRootWeight:0.00}"
                             : "";
                         EditorGUILayout.LabelField("实时动作层",

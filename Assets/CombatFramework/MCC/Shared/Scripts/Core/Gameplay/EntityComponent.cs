@@ -160,7 +160,7 @@ namespace SoftKitty
             skillStateFrame = 0;
         }
 
-        internal void OnBaseAnimationSetToClip()
+        internal void OnBaseAnimationSetToPlayable()
         {
             hasBaseAnimatorState = false;
             pendingBaseAnimatorState = false;
@@ -258,7 +258,7 @@ namespace SoftKitty
 
         private void RestoreToInitialControllerState(Animator animator, SkillMotion removedMotion)
         {
-            OnBaseAnimationSetToClip();
+            OnBaseAnimationSetToPlayable();
             if (!animator) return;
             float fadeSeconds = removedMotion != null
                 ? (removedMotion.source == SkillMotion.Source.AnimationClip
@@ -523,14 +523,14 @@ namespace SoftKitty
             hasPendingControllerRestore = false;
             pendingControllerRestoreAnimatorId = pendingControllerRestoreLayer = pendingControllerRestoreHash = 0;
             pendingControllerRestoreTransition = 0f;
-            OnBaseAnimationSetToClip();
+            OnBaseAnimationSetToPlayable();
         }
 
         internal void LeaveSkillStateForReaction()
         {
             int resume = hasBaseAnimatorState && baseStateLayer == skillStateLayer && baseStateHash != 0 ? baseStateHash : precedingState;
             if (HasActiveSkillState && resume != skillStateHash && SkillAnimator && SkillAnimator.HasState(skillStateLayer, resume))
-                SkillAnimator.Play(resume, skillStateLayer, 0f);
+                SkillClipPlayer.PlayForegroundState(SkillAnimator, resume, skillStateLayer, 0f);
         }
 
         internal bool HasActiveSkillState
