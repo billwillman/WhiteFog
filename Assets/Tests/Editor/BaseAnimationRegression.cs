@@ -145,7 +145,7 @@ namespace SoftKitty.Tests
             return clip;
         }
 
-        private static AnimatorController BuildTestController(AnimationClip idle, AnimationClip run, AnimationClip skill, AnimationClip hit)
+        private static AnimatorController BuildTestController(AnimationClip idle, AnimationClip run, AnimationClip skill, AnimationClip hit, AnimationClip autoExit = null)
         {
             var ctrl = new AnimatorController { name = "BaseAnimTestController" };
             ctrl.AddLayer("Base Layer");
@@ -159,6 +159,15 @@ namespace SoftKitty.Tests
             sSkill.motion = skill;
             var sHit = sm.AddState("Hit");
             sHit.motion = hit;
+            if (autoExit)
+            {
+                var sAuto = sm.AddState("AutoExit");
+                sAuto.motion = autoExit;
+                var tr = sAuto.AddTransition(sIdle);
+                tr.hasExitTime = true;
+                tr.exitTime = 1f;
+                tr.duration = 0f;
+            }
             return ctrl;
         }
 
@@ -220,7 +229,7 @@ namespace SoftKitty.Tests
                 var skillClip = MakePoseClip("UpperSkill", 0.35f, -90f, false);
                 var shortSkillStateClip = MakePoseClip("UpperSkillState", 0.50f, -120f, false);
                 var hitClip = MakePoseClip("HitReact", 0.20f, 30f, false);
-                var ctrl = BuildTestController(idleClip, runClip, shortSkillStateClip, hitClip);
+                var ctrl = BuildTestController(idleClip, runClip, shortSkillStateClip, hitClip, nonLoopBaseClip);
                 cleanup.AddRange(new Object[] { idleClip, runClip, altBaseClip, nonLoopBaseClip, skillClip, shortSkillStateClip, hitClip, ctrl });
 
                 // ==================== CASE 1: Base Clip + Upper Clip (with Controller) ====================
@@ -471,6 +480,48 @@ namespace SoftKitty.Tests
                 await WaitUntil(() => bgPlayer.HasBaseClip && bgPlayer.BaseOutgoingClipCount == 0, "Controller to clip");
                 Require(Play(bgRun), "Replace clip with independent state");
                 await WaitUntil(() => bgPlayer.BaseStateInfo.fullPathHash == runHash && bgPlayer.BaseOutgoingClipCount == 0, "Clip to controller");
+
+                // Fix 2: Legacy AnimTypes.Mecanim must play on foreground controller without hijacking background Run
+                var mecanimRoot = SkillWorkbench.CreateSkillRoot(0, false);
+                var mecanimNode = SkillWorkbench.AddAction(mecanimRoot, "Animation", 0f);
+                mecanimNode.IntValues[0] = (int)AnimationAction.AnimTypes.Mecanim;
+                while (mecanimNode.StringValues.Count <= 1) mecanimNode.StringValues.Add("");
+                mecanimNode.StringValues[1] = "Skill";
+                var mecanimEnt = mecanimRoot.Entities.First(e => mecanimNode.inputPort[1].uid.Contains(e.Uid + "#0"));
+                mecanimEnt.Type = EntityType.Dealer;
+                var compiledMecanim = new CombatRoot().InitRoot(mecanimRoot);
+                var mecRt = new GraphRuntimeState();
+                compiledMecanim.InitRuntimeState(ref mecRt);
+                mecRt.RootState.SetInvolvedEntity("Dealer", bgActor.mData);
+                mecRt = mecRt.ForCast(bgActor.mData);
+                float runBeforeMecanim = bgPlayer.BaseStateInfo.normalizedTime;
+                compiledMecanim.ExecuteAction(compiledMecanim.NodeDic[mecanimNode.Uid], mecRt);
+                await WaitUntil(() => bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 0f)
+                    && bgAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == skillHash, "Legacy Mecanim Skill runs in foreground");
+                await WaitSeconds(0.08f);
+                Require(bgPlayer.BaseStateInfo.fullPathHash == runHash && bgPlayer.BaseStateInfo.normalizedTime > runBeforeMecanim + 0.03f,
+                    "Legacy Mecanim MUST NOT hijack background independent Run controller");
+                await WaitUntil(() => !bgActor.HasActiveSkillState && Near(bgPlayer.OutputWeight, 1f), "Legacy Mecanim finishes and restores Run");
+
+                // Fix 1: Independent AnimatorState that auto-exits to Idle must re-enter when requested again
+                int autoExitHash = Animator.StringToHash("Base Layer.AutoExit");
+                var bgAutoExit = new SkillMotion
+                {
+                    source = SkillMotion.Source.AnimatorState,
+                    isBaseAnimation = true,
+                    keepBaseStatePlaying = true,
+                    layer = "Base Layer",
+                    state = "AutoExit",
+                    transitionSeconds = 0f
+                };
+                Require(Play(bgAutoExit), "Start auto-exiting independent state");
+                Require(bgPlayer.BaseStateInfo.fullPathHash == autoExitHash, "AutoExit is immediately active on frame 0");
+                await WaitUntil(() => bgPlayer.BaseStateInfo.fullPathHash == idleHash, "AutoExit transitions automatically to Idle");
+                Require(Play(bgAutoExit), "Re-request AutoExit after automatic exit to Idle");
+                Require(bgPlayer.BaseStateInfo.fullPathHash == autoExitHash, "Re-requesting AutoExit re-enters AutoExit instead of staying stuck in Idle");
+                Require(Play(bgRun), "Restore bgRun after AutoExit check");
+                await WaitUntil(() => bgPlayer.BaseStateInfo.fullPathHash == runHash && bgPlayer.BaseOutgoingClipCount == 0, "bgRun restored");
+
                 Require(Play(baseStateRun), "Switch off background playback for same Run");
                 await WaitUntil(() => !bgPlayer.enabled && bgAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == runHash, "Native Run restored");
                 Require(Play(bgRun), "Restore independent state before disabling actor");
@@ -739,7 +790,7 @@ namespace SoftKitty.Tests
                         Require(asyncActor.PlaySkillMotion(addressed, MakeCastState(asyncActor), out _), "Load restartable base by address");
                         await WaitUntil(() => asyncPlayer.HasBaseClip && asyncPlayer.BaseCurrentTime > 0.14d, "Addressed base advances");
                         Require(asyncActor.PlaySkillMotion(upperMotion, MakeCastState(asyncActor), out _), "Overlay over addressed base");
-                        await WaitUntil(() => Near(asyncPlayer.OverlayRootWeight, 1f), "Overlay hides addressed base");
+                        await WaitUntil(() => asyncPlayer.OverlayRootWeight >= 0.9999f, "Overlay hides addressed base");
                         asyncPlayer.StopOverlayClip();
                         double resetTime = asyncPlayer.BaseCurrentTime;
                         Require(resetTime < 0.001d, "Addressed clip seeks to zero immediately on stop");
@@ -826,8 +877,19 @@ namespace SoftKitty.Tests
             var restart = run.Copy();
             restart.KeepBasePlaying = false;
             Require(Play(restart) && player.BaseCurrentTime > advanced, "Changing the option on an active clip does not restart it");
-            Require(Play(upper), "Overlay on restartable base");
-            await WaitUntil(() => Near(player.OverlayRootWeight, 1f), "Restartable base covered");
+
+            // Fix 3: During blend-in while base clip is still visible, base clip must NOT freeze prematurely
+            var slowBlendUpper = upper.Copy();
+            slowBlendUpper.clipBlendInSeconds = 0.20f;
+            slowBlendUpper.clipBlendOutSeconds = 0.12f;
+            Require(Play(slowBlendUpper), "Overlay with blend-in on restartable base");
+            await WaitUntil(() => player.OverlayRootWeight > 0.08f && player.OverlayRootWeight < 0.75f, "Enter mid blend-in");
+            double midBlendStart = player.BaseCurrentTime;
+            await WaitSeconds(0.05f);
+            Require(player.BaseCurrentTime > midBlendStart + 0.01d,
+                $"Restartable base must stay fluid during visible blend-in (before={midBlendStart:0.###}, now={player.BaseCurrentTime:0.###}, ovW={player.OverlayRootWeight:0.###})");
+
+            await WaitUntil(() => player.OverlayRootWeight >= 0.9999f, "Restartable base fully covered");
             double held = player.BaseCurrentTime;
             player.SetPlaySpeed(0f);
             player.SetPlaySpeed(1f);
@@ -843,7 +905,7 @@ namespace SoftKitty.Tests
 
             var strike = new SkillMotion { state = "Skill", transitionSeconds = 0.02f };
             Require(Play(strike), "Animator State overlay on restartable clip");
-            await WaitUntil(() => actor.HasActiveSkillState && Near(player.OutputWeight, 0f), "State hides clip");
+            await WaitUntil(() => actor.HasActiveSkillState && player.OutputWeight <= 0.0001f, "State hides clip");
             actor.InterruptCast();
             await WaitUntil(() => Near(player.OutputWeight, 1f), "Interrupted state returns to clip");
             Require(player.BaseCurrentTime < 0.09d, "Interrupting foreground state restarts clip");
@@ -852,7 +914,7 @@ namespace SoftKitty.Tests
             Require(!tail.enableClipBlend && Play(tail), "Non-loop restart without blending");
             await WaitUntil(() => player.BaseCurrentTime >= 0.2d, "Non-loop clip reached last frame");
             Require(Play(upper), "Cover held last frame");
-            await WaitUntil(() => Near(player.OverlayRootWeight, 1f), "Held frame hidden");
+            await WaitUntil(() => player.OverlayRootWeight >= 0.9999f, "Held frame hidden");
             player.StopOverlayClip();
             Require(player.BaseCurrentTime < 0.001d, "Non-loop clip restarts from first frame with blending off");
             await WaitUntil(() => player.BaseCurrentTime > 0.1d, "Restarted non-loop clip plays again");

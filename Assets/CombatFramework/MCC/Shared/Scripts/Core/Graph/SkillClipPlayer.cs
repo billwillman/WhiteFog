@@ -120,6 +120,7 @@ namespace SoftKitty
         public bool HasOverlayClip => hasActiveClip;
         public bool HasBaseClip => hasBaseMotion && baseClipRef && !isClearingBase;
         public bool HasBaseClipOrPending => hasPendingBaseLoad || (hasBaseMotion && baseClipRef);
+        internal bool HasBaseMotionOrPending => hasPendingBaseLoad || hasBaseMotion;
         internal bool HasBaseController => baseController && baseMotion.IsValid() && !isClearingBase;
         internal AnimatorStateInfo BaseStateInfo => HasBaseController
             ? ((AnimatorControllerPlayable)baseMotion).GetCurrentAnimatorStateInfo(baseLayer) : default;
@@ -731,14 +732,37 @@ namespace SoftKitty
             else animator.PlayInFixedTime(hash, layer, offset);
         }
 
+        internal static void PlayForegroundState(Animator animator, string stateName, int layer = -1, float normalizedTime = float.NegativeInfinity)
+        {
+            if (!animator || string.IsNullOrEmpty(stateName)) return;
+            if (TryGetForegroundController(animator, out var controller))
+            {
+                controller.Play(stateName, layer, normalizedTime);
+                return;
+            }
+            animator.Play(stateName, layer, normalizedTime);
+        }
+
+        private static bool IsControllerOnOrHeadingTo(AnimatorControllerPlayable controller, int layer, int stateHash)
+        {
+            if (!controller.IsValid() || layer < 0 || layer >= controller.GetLayerCount())
+                return false;
+            if (controller.IsInTransition(layer))
+                return controller.GetNextAnimatorStateInfo(layer).fullPathHash == stateHash;
+            return controller.GetCurrentAnimatorStateInfo(layer).fullPathHash == stateHash;
+        }
+
         internal void PlayBaseState(Animator animator, int stateHash, int layer, float transition, double initialTime)
         {
             if (target && target != animator) ReleaseCurrent();
             CancelPendingBaseLoad();
             var controller = animator.runtimeAnimatorController;
             float seconds = Mathf.Max(0f, transition);
-            if (baseController == controller && baseLayer == layer && baseStateHash == stateHash && baseMotion.IsValid())
+            if (baseController == controller && baseLayer == layer && baseMotion.IsValid() &&
+                baseMotion.IsPlayableOfType<AnimatorControllerPlayable>() &&
+                IsControllerOnOrHeadingTo((AnimatorControllerPlayable)baseMotion, layer, stateHash))
             {
+                baseStateHash = stateHash;
                 if (isClearingBase) ResumeClearingBase(seconds);
                 return;
             }
@@ -754,6 +778,8 @@ namespace SoftKitty
             baseLayer = layer;
             baseStateHash = stateHash;
             baseRestoreDuration = seconds;
+            if (initialTime <= 0d && playback.IsValid())
+                playback.Evaluate(0f);
             enabled = true;
         }
 
@@ -974,8 +1000,12 @@ namespace SoftKitty
         private void UpdateBaseClipPlayback(bool? ducking = null)
         {
             if ((!restartBaseClipOnReturn && !baseClipSuspended) || !baseMotion.IsValid()) return;
+            // Only pause once the base clip is fully hidden (weight == 0) so blend-in does not freeze visibly.
             // Start the clip as soon as blending back begins. Do not rewind again at full weight.
-            bool suspend = restartBaseClipOnReturn && (hasActiveClip ? !isFadingOut : ducking ?? ShouldDuckBaseForActor());
+            bool covered = hasActiveClip
+                ? (!isFadingOut && outputWeight >= 0.9999f)
+                : ((ducking ?? ShouldDuckBaseForActor()) && baseDuckFactor <= 0.0001f);
+            bool suspend = restartBaseClipOnReturn && covered;
             if (suspend == baseClipSuspended) return;
             baseClipSuspended = suspend;
             if (!suspend && restartBaseClipOnReturn) baseMotion.SetTime(0d);

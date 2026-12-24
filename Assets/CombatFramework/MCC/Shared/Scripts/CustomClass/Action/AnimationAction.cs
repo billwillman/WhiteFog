@@ -33,8 +33,10 @@ namespace SoftKitty{
                 return;
             }
             var bound = SkillPlayback.ReadEntity(this, 1, _runtime);
-            var direct = AnimType == AnimTypes.SkillMotionBinding || (_runtime.detachedDerived || _runtime.RootState.isHitReaction) ? SkillPlayback.FindActor(bound) :
-                bound != null ? GameManager.GetEntityInstance(bound.uid) : null;
+            var direct = SkillPlayback.FindActor(bound)
+                ?? (AnimType == AnimTypes.SkillMotionBinding || _runtime.detachedDerived || _runtime.RootState.isHitReaction
+                    ? null
+                    : bound != null ? GameManager.GetEntityInstance(bound.uid) : null);
             PlayOn(direct, _runtime);
         }
 
@@ -76,7 +78,38 @@ namespace SoftKitty{
                 if (_runtime.RootState.isHitReaction)
                     actor.PlaySkillMotion(new SkillMotion { state = stateName, transitionSeconds = 0f }, _runtime, out _);
                 else if (actor.SkillAnimator is Animator animator)
-                    animator.Play(stateName);
+                {
+                    if (!string.IsNullOrEmpty(stateName) && animator.runtimeAnimatorController &&
+                        animator.TryGetComponent<SkillClipPlayer>(out var clipPlayer) && clipPlayer.HasBaseMotionOrPending)
+                    {
+                        int directHash = Animator.StringToHash(stateName);
+                        int resolvedHash = 0;
+                        int resolvedLayer = -1;
+                        for (int l = 0; l < animator.layerCount; ++l)
+                        {
+                            int fullHash = Animator.StringToHash(animator.GetLayerName(l) + "." + stateName);
+                            if (animator.HasState(l, fullHash))
+                            {
+                                resolvedHash = fullHash;
+                                resolvedLayer = l;
+                                break;
+                            }
+                            if (animator.HasState(l, directHash))
+                            {
+                                resolvedHash = directHash;
+                                resolvedLayer = l;
+                                break;
+                            }
+                        }
+                        if (resolvedLayer >= 0)
+                        {
+                            actor.RecordSkillState(animator, resolvedHash, resolvedLayer);
+                            clipPlayer.StopOverlayClip();
+                            clipPlayer.NotifyUpperAnimatorStateStarted(0f);
+                        }
+                    }
+                    SkillClipPlayer.PlayForegroundState(animator, stateName);
+                }
                 else if (actor.IsModelLoading && !string.IsNullOrEmpty(stateName))
                     actor.PlaySkillMotion(new SkillMotion { source = SkillMotion.Source.AnimatorState, state = stateName, transitionSeconds = 0f }, _runtime, out _, "<AnimationAction> [" + Uid + "]");
                 else if (SGD_Settings.Instance.DebugLevel >= 1)
