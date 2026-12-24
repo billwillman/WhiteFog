@@ -439,20 +439,15 @@ namespace SoftKitty
             if (TrySelectEffectiveBaseMotion(out var effective))
             {
                 hasPendingControllerRestore = false;
-                effective.PlayAtTimeDirect(animator, this, default, 0d, out _);
+                effective.RestoreBaseMotion(animator, this);
                 return;
             }
             RestoreToInitialControllerState(animator, removedMotion);
         }
 
-        internal bool ApplyBaseMotion(Animator animator, SkillMotion binding, GraphRuntimeState cast, double initialTime, out string error)
+        // Return the validated binding to play now, or null when this buff no longer owns the base.
+        internal SkillMotion RegisterBaseMotion(Animator animator, SkillMotion binding, GraphRuntimeState cast, int targetLayer)
         {
-            if (!animator || binding == null)
-            {
-                error = !animator ? "角色缺少 Animator" : "未配置角色动作";
-                return false;
-            }
-
             bool isRestoreBuff = cast.isBuffTick && binding.restoreBaseOnBuffEnd && !string.IsNullOrEmpty(cast.RootState.instanceUid);
             if (isRestoreBuff)
             {
@@ -462,15 +457,8 @@ namespace SoftKitty
                     : cast.RootState.GetInvolvedEntity("Target");
                 ulong holderId = holder != null ? holder.RuntimeId : 0UL;
                 if (holder == null || holderId == 0UL || holder.GetOverTimeEffect(buffUid) == null)
-                {
-                    error = null;
-                    return true;
-                }
+                    return null;
 
-                int targetLayer = 0;
-                if (binding.source == SkillMotion.Source.AnimatorState &&
-                    binding.TryResolveAnimatorState(animator, out int resolvedLayer, out _, out _, out _))
-                    targetLayer = resolvedLayer;
                 CaptureInitialControllerStateIfNeeded(animator, targetLayer);
 
                 int existingIdx = -1;
@@ -489,10 +477,9 @@ namespace SoftKitty
                     if (TrySelectEffectiveBaseMotion(out var active) && active.SameBaseTarget(binding))
                     {
                         hasPendingControllerRestore = false;
-                        return binding.PlayAtTimeDirect(animator, this, cast, initialTime, out error);
+                        return binding;
                     }
-                    error = null;
-                    return true;
+                    return null;
                 }
 
                 var snapshot = binding.Copy();
@@ -502,14 +489,14 @@ namespace SoftKitty
                 else buffBaseLeases.Add(lease);
                 EnsureObservingBaseBuffHolder(holderId);
                 hasPendingControllerRestore = false;
-                return snapshot.PlayAtTimeDirect(animator, this, cast, initialTime, out error);
+                return snapshot;
             }
 
             hasPermanentBase = true;
             permanentBaseMotion = binding.Copy();
             permanentBaseOrder = ++baseMotionOrderCounter;
             hasPendingControllerRestore = false;
-            return permanentBaseMotion.PlayAtTimeDirect(animator, this, cast, initialTime, out error);
+            return permanentBaseMotion;
         }
 
         internal void ClearBaseAnimation()

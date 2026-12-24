@@ -209,13 +209,17 @@ namespace SoftKitty
             return string.IsNullOrEmpty(state) ? "请选择 Animator State" : null;
         }
 
-        public string Check(Animator animator)
+        public string Check(Animator animator) => Check(animator, out _, out _);
+
+        private string Check(Animator animator, out int resolvedLayer, out int resolvedHash)
         {
+            resolvedLayer = 0;
+            resolvedHash = 0;
             if (!animator) return "角色缺少 Animator";
             string configError = CheckConfigOnly();
             if (configError != null) return configError;
             if (source == Source.AnimationClip) return null;
-            return TryResolveAnimatorState(animator, out _, out _, out _, out string error) ? null : error;
+            return TryResolveAnimatorState(animator, out resolvedLayer, out resolvedHash, out _, out string error) ? null : error;
         }
 
         internal bool TryResolveAnimatorState(
@@ -262,10 +266,28 @@ namespace SoftKitty
             }
 
             int layerCount = animator.layerCount;
-            int directHash = Animator.StringToHash(state);
             bool scanAllLayers = searchAllLayers || string.IsNullOrEmpty(layer);
+            int configuredLayer = scanAllLayers ? -1 : animator.GetLayerIndex(layer);
+            bool hasConfiguredLayer = configuredLayer >= 0 && configuredLayer < layerCount;
 
-            // 1) Explicit full path starting with "<LayerName>." (avoids double-prefixing e.g. "Base Layer.Base Layer.Sub.Stab")
+            // The workbench stores a path relative to the selected layer. A child state
+            // machine may have the same name as another layer, so check this path first.
+            if (hasConfiguredLayer)
+            {
+                string candidate = StatePath;
+                int hash = Animator.StringToHash(candidate);
+                if (animator.HasState(configuredLayer, hash))
+                {
+                    resolvedLayerIndex = configuredLayer;
+                    resolvedFullPathHash = hash;
+                    resolvedStatePath = candidate;
+                    error = null;
+                    return true;
+                }
+            }
+
+            // Preserve explicit fully qualified paths when no configured state matched.
+            int directHash = Animator.StringToHash(state);
             bool matchedExplicitLayerPrefix = false;
             for (int l = 0; l < layerCount; ++l)
             {
@@ -283,34 +305,19 @@ namespace SoftKitty
                 }
             }
 
-            // 2) Layer-relative path ("Skill" or "Sub.Stab") -> "<LayerName>.<state>"
             if (!scanAllLayers)
             {
-                int configuredLayer = animator.GetLayerIndex(layer);
-                if (configuredLayer >= 0 && configuredLayer < layerCount)
+                if (hasConfiguredLayer && !matchedExplicitLayerPrefix && animator.HasState(configuredLayer, directHash))
                 {
-                    string candidatePath = layer + "." + state;
-                    int candidateHash = Animator.StringToHash(candidatePath);
-                    if (animator.HasState(configuredLayer, candidateHash))
-                    {
-                        resolvedLayerIndex = configuredLayer;
-                        resolvedFullPathHash = candidateHash;
-                        resolvedStatePath = candidatePath;
-                        error = null;
-                        return true;
-                    }
-                    // 3a) Bare sub-state short name inside the configured layer (missing sub-state machine path)
-                    if (!matchedExplicitLayerPrefix && animator.HasState(configuredLayer, directHash))
-                    {
-                        isPathAmbiguity = true;
-                        error = BuildBareSubStateError(controller, configuredLayer, state);
-                        return false;
-                    }
+                    isPathAmbiguity = true;
+                    error = BuildBareSubStateError(controller, configuredLayer, state);
+                    return false;
                 }
                 error = "角色缺少 Animator State " + (matchedExplicitLayerPrefix ? state : StatePath);
                 return false;
             }
 
+            // Only unbound / legacy inputs may search all layers for a relative path.
             int relativeMatchCount = 0;
             int firstRelativeLayer = -1;
             int firstRelativeHash = 0;
@@ -350,7 +357,7 @@ namespace SoftKitty
                 return false;
             }
 
-            // 3b) Bare sub-state short name across all layers ("Stab" or "Dup" without sub-state machine path):
+            // Bare sub-state short name across all layers ("Stab" or "Dup" without sub-state machine path):
             // Rejected identically in both Editor and Player so runtime never guesses among sub-states.
             if (!matchedExplicitLayerPrefix)
             {
@@ -428,19 +435,26 @@ namespace SoftKitty
         public bool PlayAtTime(Animator animator, GraphRuntimeState cast, double initialTime, out string error)
         {
             if (GameSkillPaths.PresentationDisabled) { error = null; return true; }
-            error = Check(animator);
+            error = Check(animator, out int resolvedLayer, out int resolvedHash);
             if (error != null || (!isBaseAnimation && cast.CastInterrupted)) return false;
             var actor = animator.GetComponentInParent<EntityComponent>();
-            if (isBaseAnimation && actor)
-                return actor.ApplyBaseMotion(animator, this, cast, initialTime, out error);
-            return PlayAtTimeDirect(animator, actor, cast, initialTime, out error);
+            var binding = isBaseAnimation && actor
+                ? actor.RegisterBaseMotion(animator, this, cast, resolvedLayer)
+                : this;
+            return binding == null || binding.PlayResolved(animator, actor, cast, initialTime, resolvedLayer, resolvedHash, out error);
         }
 
-        internal bool PlayAtTimeDirect(Animator animator, EntityComponent actor, GraphRuntimeState cast, double initialTime, out string error)
+        internal void RestoreBaseMotion(Animator animator, EntityComponent actor)
         {
-            if (GameSkillPaths.PresentationDisabled) { error = null; return true; }
-            error = Check(animator);
-            if (error != null || (!isBaseAnimation && cast.CastInterrupted)) return false;
+            // A restored binding can outlive its controller. Resolve it on the current model without registering it again.
+            if (GameSkillPaths.PresentationDisabled || Check(animator, out int layerIndex, out int hash) != null) return;
+            PlayResolved(animator, actor, default, 0d, layerIndex, hash, out _);
+        }
+
+        private bool PlayResolved(Animator animator, EntityComponent actor, GraphRuntimeState cast, double initialTime,
+            int resolvedLayer, int resolvedHash, out string error)
+        {
+            error = null;
             var player = animator.GetComponent<SkillClipPlayer>();
             if (source == Source.AnimationClip)
             {
@@ -531,8 +545,6 @@ namespace SoftKitty
             }
             else
             {
-                if (!TryResolveAnimatorState(animator, out int resolvedLayer, out int resolvedHash, out _, out error))
-                    return false;
                 if (isBaseAnimation)
                 {
                     if (keepBaseStatePlaying)

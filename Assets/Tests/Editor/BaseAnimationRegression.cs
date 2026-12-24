@@ -178,6 +178,8 @@ namespace SoftKitty.Tests
             sDup2.motion = dup2 ? dup2 : skill;
             var sSharedBase = sm.AddState("SharedTop");
             sSharedBase.motion = skill;
+            // A layer-relative path can also spell the full path on another layer.
+            sm.AddStateMachine("UpperBody").AddState("SharedTop").motion = skill;
 
             ctrl.AddLayer("UpperBody");
             var layers = ctrl.layers;
@@ -1113,6 +1115,21 @@ namespace SoftKitty.Tests
                 var dupPlayer = dupAnim.GetComponent<SkillClipPlayer>();
                 await WaitUntil(() => Near(dupPlayer.OutputWeight, 1f), "BareShortReject: bgRun active");
 
+                var nested = new SkillMotion { layer = "Base Layer", state = "UpperBody.SharedTop", transitionSeconds = 0f };
+                int expected = Animator.StringToHash("Base Layer.UpperBody.SharedTop");
+                Require(nested.TryResolveAnimatorState(dupAnim, out int selectedLayer, out int selectedHash, out var selectedPath, out _) &&
+                        selectedLayer == 0 && selectedHash == expected && selectedPath == nested.StatePath,
+                    $"Configured layer must win over another layer's prefix (display={nested.StatePath}, resolved={selectedPath})");
+                Require(dupActor.PlaySkillMotion(nested, MakeCastState(dupActor), out _), "Play layer-relative state with colliding prefix");
+                await WaitSeconds(0.08f);
+                Require(dupAnim.GetCurrentAnimatorStateInfo(0).fullPathHash == expected &&
+                        dupAnim.GetCurrentAnimatorStateInfo(1).fullPathHash != sharedUpperHash &&
+                        Quaternion.Angle(dupBone.localRotation, Quaternion.Euler(0f, -120f, 0f)) < 5f,
+                    $"Selected layer must show the strike without touching UpperBody (bone={dupBone.localEulerAngles.y:F1})");
+                Debug.Log($"LAYER_PATH PASS selected={selectedPath} boneY={dupBone.localEulerAngles.y:F1}");
+                await WaitUntil(() => !dupActor.HasActiveSkillState && Near(dupPlayer.OutputWeight, 1f), "Run resumes after nested strike");
+                await NextFrames(2);
+
                 warnings.Clear();
                 ExecuteLegacyMecanim(dupActor, "Dup");
                 await NextFrames(2);
@@ -1234,6 +1251,8 @@ namespace SoftKitty.Tests
             await CheckDelayedPlay("Legacy_SubFull", "Base Layer.Sub.Stab", stabHash, -120f);
             await CheckDelayedPlay("Legacy_Sub2DupFull", "Base Layer.Sub2.Dup", dup2Hash, -60f);
             await CheckDelayedPlay("Binding_SubFull", "Base Layer.Sub.Stab", stabHash, -120f, useBinding: true);
+            await CheckDelayedPlay("Binding_LayerCollision", "UpperBody.SharedTop",
+                Animator.StringToHash("Base Layer.UpperBody.SharedTop"), -120f, useBinding: true);
 
             // Bare sub-state short names fail identically on delayed model replay with warning and preserve bgRun
             foreach (var bare in new[] { ("Stab", "Base Layer.Sub.Stab"), ("Dup", "Base Layer.Sub2.Dup") })
@@ -1366,6 +1385,7 @@ namespace SoftKitty.Tests
                     ("Binding_Skill", "Skill", false, skillHash, -120f),
                     ("Binding_SubRel", "Sub.Stab", false, stabHash, -120f),
                     ("Binding_SubFull", "Base Layer.Sub.Stab", false, stabHash, -120f),
+                    ("Binding_LayerCollision", "UpperBody.SharedTop", false, Animator.StringToHash("Base Layer.UpperBody.SharedTop"), -120f),
                     ("Legacy_SubRel", "Sub.Stab", true, stabHash, -120f),
                     ("Legacy_Sub2DupFull", "Base Layer.Sub2.Dup", true, dup2Hash, -60f),
                 };
