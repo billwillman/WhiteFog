@@ -56,7 +56,8 @@ namespace SoftKitty
             {
                 if (x.target is not DropdownField) return;
                 m_data.ClassName = x.newValue;
-                DeleteAllCustomPort(m_data, mainDataObject is PassiveSkillGraph ? 0 : 1);
+                // 按键条件没有实体输入，切换时也要移除旧条件的第一个端口。
+                DeleteAllCustomPort(m_data, mainDataObject is PassiveSkillGraph || m_data.ClassName == "IsPressKeyNode" ? 0 : 1);
                 m_data.ResetInputPortSetting();
                 SkillWorkbench.ApplyNewHandlerDefaults(m_data);
                 if (mainDataObject is PassiveSkillGraph passive)

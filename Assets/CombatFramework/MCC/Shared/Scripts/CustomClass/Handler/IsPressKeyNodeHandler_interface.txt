@@ -1,0 +1,1 @@
+{"Elements":[{"Uid":"keyCode","Label":"按键","ToolTips":"检查本机当前是否按住指定键。例如选择 Space，按住空格时每次检查都成立，松开后不成立。未选择按键时条件不成立。此节点只在检查条件时读取按键，不会主动释放技能。","Type":3,"Index":0,"VisibleBind":"","EnumOptions":[]}]}

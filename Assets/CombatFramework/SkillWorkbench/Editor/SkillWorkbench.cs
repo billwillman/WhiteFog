@@ -1029,6 +1029,11 @@ namespace SoftKitty
         internal static void ApplyNewHandlerDefaults(Handler handler)
         {
             if (handler == null) return;
+            if (handler.ClassName == "IsPressKeyNode")
+            {
+                Fill(handler.IntValues, 0, 0);
+                handler.IntValues[0] = (int)KeyCode.None;
+            }
             if (handler.ClassName == "CheckUnitTag")
             {
                 Fill(handler.IntValues, 1, 0);
@@ -1506,6 +1511,8 @@ namespace SoftKitty
                     case NodeInterfaceElementType.Int_Variable:
                         EditValue(action.IntValues, i, 0, v =>
                         {
+                            if (action.ClassName == "IsPressKeyNode" && field.Uid == "keyCode")
+                                return SkillFieldHelp.KeyCodeField(label, v, help);
                             int next = SkillFieldHelp.DelayedIntField(label, v, help);
                             return action.ClassName == "TagCompare" && field.Uid == "index" ? Mathf.Max(0, next) : next;
                         }); break;

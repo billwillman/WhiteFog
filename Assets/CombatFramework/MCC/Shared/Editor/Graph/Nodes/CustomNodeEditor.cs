@@ -111,6 +111,23 @@ namespace SoftKitty
                     string _uid = _data.CustomInterface.Elements[i].Uid;
                     string label = GraphEditorText.Localize(_data.CustomInterface.Elements[i].Label);
                     string tooltip = GraphEditorText.Localize(_data.CustomInterface.Elements[i].ToolTips);
+                    if (_data.ClassName == "IsPressKeyNode" && _uid == "keyCode")
+                    {
+                        extraSettings.Add(new IMGUIContainer(() =>
+                        {
+                            using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlaying);
+                            int current = _data.IntValues.Count > _index ? _data.IntValues[_index] : 0;
+                            int next = SkillFieldHelp.KeyCodeField(label, current, tooltip);
+                            if (next == current) return;
+                            Undo.RegisterCompleteObjectUndo(mainDataObject, "选择条件按键");
+                            while (_data.IntValues.Count <= _index) _data.IntValues.Add(0);
+                            _data.IntValues[_index] = next;
+                            mainDataObject.InvalidateCompiledGraph();
+                            EditorUtility.SetDirty(mainDataObject);
+                            if (mainDataObject.autoSave) mainDataObject.pendingSave = true;
+                        }));
+                        continue;
+                    }
                     if (_data.CustomInterface.Elements[i].Type == NodeInterfaceElementType.Input_Float || _data.CustomInterface.Elements[i].Type == NodeInterfaceElementType.Input_Entity)
                     {
                         customItemDic.Add(_uid, input[_index + _baseInputCount]);

@@ -87,6 +87,11 @@ namespace SoftKitty
             using (new Row(title, help)) return EditorGUILayout.IntPopup(title, value, options, values);
         }
 
+        internal static int KeyCodeField(string title, int value, string help)
+        {
+            using (new Row(title, help)) return (int)(KeyCode)EditorGUILayout.EnumPopup(title, (KeyCode)value);
+        }
+
         internal static UnityEngine.Object ObjectField(string title, UnityEngine.Object value, Type type, bool sceneObjects, string help)
         {
             using (new Row(title, help)) return EditorGUILayout.ObjectField(title, value, type, sceneObjects);

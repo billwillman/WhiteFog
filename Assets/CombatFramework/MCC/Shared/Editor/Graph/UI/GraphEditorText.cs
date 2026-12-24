@@ -36,6 +36,7 @@ namespace SoftKitty
             { "SetUnitTag", "设置 Unit 标签" },
             { "Flash", "闪亮" },
             { "CheckUnitTag", "判断 Unit 标签" },
+            { "IsPressKeyNode", "按键是否按下" },
             { "SelectedTarget", "上游选出的目标" },
             { "NextCastTarget", "投射物名单中的下一目标" },
             { "发射飞剑", "产生投射物" },
