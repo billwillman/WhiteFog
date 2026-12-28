@@ -73,7 +73,8 @@ namespace WhiteFog.Tests
                 Directory.CreateDirectory(scratch);
                 SessionState.SetString(Key + "scratch", scratch);
                 editChecks = EditorChecks();
-                deadline = EditorApplication.timeSinceStartup + 30;
+                // A cold main-project import can take longer than the editor's first update.
+                deadline = EditorApplication.timeSinceStartup + 120;
                 Application.logMessageReceived += OnLog;
                 EditorApplication.update += EditTick;
             }
@@ -902,6 +903,7 @@ namespace WhiteFog.Tests
                     ("Multi-node reentry", MultiNodeReentry()), ("Reentry and tags", Policies()),
                     ("Reaction selection and impacts", ReactionImpacts()), ("Released counter impacts", ReleasedCounterImpacts()),
                     ("RuntimeId and GC", Lifecycle()), ("Projectiles and snapshot", Projectiles()),
+                    ("Actor bindings and follow", BindingLifetime()), ("Moving projectile anchors", MovingAnchors()),
                     ("Rigs and weapon sweep", TiltRigs()), ("Hit lag", LagChannels()), ("Knockback", Knockback()),
                     ("Active cast and lethal hit", CastYieldAndDeath()), ("Animator state restart", AnimatorStateRestart()),
                     ("Model wait and tilt fallback", ModelWaitAndTilt()), ("Async clip auto duration", AsyncClipDuration()),
@@ -1473,6 +1475,127 @@ namespace WhiteFog.Tests
                 Remove(attacker);
                 yield return null;
             }
+        }
+
+        static IEnumerator BindingLifetime()
+        {
+            var actor = Actor();
+            var root = Child(actor.transform, "root", Vector3.up);
+            var rig = Child(actor.transform, "Rig", Vector3.zero);
+            var bindings = SkillActorBindings.For(actor);
+            Check(bindings.Anchor(null) == root && bindings.Anchor("missing") == root, "空挂点和缺失挂点回退");
+            var socket = Child(rig, "mount", Vector3.right);
+            Check(bindings.Anchor("mount") == socket, "模型晚到后应能取得新挂点");
+            var box = socket.gameObject.AddComponent<BoxCollider>();
+            box.enabled = false;
+            bindings.RememberBox(box);
+            int boxId = box.GetInstanceID();
+            var prefab = SkillPrefabField.FromPrefab(Load<GameObject>("Blade.prefab"));
+            Check(prefab.TryGetAddress(out string address), "跟随特效资源地址");
+            var slot = SkillOwnedPrefabSlot.Create(actor.ResourceLoader, null, "Follow", address, CombatClock.Now(), false,
+                beforeBegin: s => s.BindActorFollow(new SkillEntityHandle(actor), "mount"));
+            yield return Until(() => slot && slot.Instance && slot.transform.position == socket.position, "初次绑定跟随特效");
+            int revision = bindings.Revision;
+            for (int i = 0; i < 120; i++)
+            {
+                socket.localPosition += Vector3.right * .01f;
+                if (bindings.Anchor("mount") != socket || bindings.Anchor("missing") != root ||
+                    bindings.FindBox(boxId) != box || bindings.Revision != revision)
+                    throw new InvalidOperationException("稳定层级重复解析挂点或丢失命中盒");
+            }
+            yield return Until(() => slot.transform.position == socket.position, "命中挂点位置必须实时更新");
+            // Keep the actor's direct child count unchanged. A detached limb is still a live Unity object.
+            rig.SetParent(null);
+            var replacement = Child(actor.transform, "Rig", Vector3.zero);
+            var next = Child(replacement, "mount", Vector3.left);
+            var nextBox = next.gameObject.AddComponent<BoxCollider>();
+            nextBox.enabled = false;
+            Check(!bindings.FindBox(boxId), "旧命中窗口不得借用同名新命中盒");
+            yield return Until(() => slot.transform.position == next.position, "更换模型后特效仍跟随旧骨骼");
+            bindings.RememberBox(nextBox);
+            Check(bindings.FindBox(nextBox.GetInstanceID()) == nextBox, "新窗口未找到替换后的命中盒");
+            replacement.gameObject.SetActive(false);
+            Check(bindings.Anchor("mount") == root && !bindings.FindBox(nextBox.GetInstanceID()), "失活骨骼仍可用");
+            replacement.gameObject.SetActive(true);
+            Check(bindings.Anchor("mount") == next, "复用模型未重新解析挂点");
+            var alternate = Child(actor.transform, "Alternate", Vector3.zero);
+            var alternateMount = Child(alternate, "mount", Vector3.forward);
+            alternate.gameObject.SetActive(false);
+            Check(SkillActorBindings.For(actor).Anchor("mount") == next, "命中停用的同名挂点");
+            replacement.gameObject.SetActive(false);
+            alternate.gameObject.SetActive(true);
+            Check(bindings.Anchor("mount") == alternateMount, "切换外观后仍使用旧挂点");
+            replacement.gameObject.SetActive(true);
+            var pooled = new SkillEntityHandle(actor);
+            GameManager.RemoveEntityInstance(actor.uid, actor);
+            GameManager.SetEntityInstance(actor.uid, actor);
+            Check(!pooled.Actor && actor.RegisteredRuntimeId != 0 && pooled.Id != actor.RegisteredRuntimeId &&
+                !SkillActorBindings.For(actor).FindBox(nextBox.GetInstanceID()), "复用同一角色对象仍保留旧命中窗口");
+            var previous = new SkillEntityHandle(actor);
+            Remove(actor);
+            var reborn = Actor();
+            Check(!previous.Actor && reborn.RegisteredRuntimeId != previous.Id, "旧绑定转移给同模板新实例");
+            if (slot) slot.DisposeSlot();
+        }
+
+        static IEnumerator MovingAnchors()
+        {
+            var caster = Actor();
+            var target = Actor(6);
+            var mount = Child(caster.transform, "muzzle", Vector3.up);
+            Child(target.transform, "impact", Vector3.up);
+            var graph = Memory<OriginalSkillGraph>();
+            var shot = Add(graph, "Projectile");
+            var snap = ScriptableObject.CreateInstance<SkillProjectileSnap>();
+            transient.Add(snap);
+            shot.projectileSnap = snap;
+            snap.settings = new SkillProjectile { launchBone = "muzzle", targetBone = "impact",
+                path = SkillProjectile.FlightPath.FollowTarget, speed = 10, hitBoxSize = Vector3.one * .2f,
+                hitTagMode = SkillProjectile.TagMatch.Unrestricted };
+            int contacts = 0;
+            var contact = Add(graph, "Event", shot);
+            contact.StringValues[0] = "tracking-contact";
+            void Observe(string name, float _, Entity __, bool ___) { if (name == "tracking-contact") contacts++; }
+            caster.mData.RegisterEntityEventCallback(Observe);
+            target.mData.RegisterEntityEventCallback(Observe);
+            var damage = Add(graph, "AttributeChange", shot);
+            SkillWorkbench.BindEntityRole(graph.RootSet, damage, 1, EntityType.Target);
+            damage.StringValues[0] = "chp";
+            damage.IntValues[0] = (int)AttributeChangeAction.operations.Substract;
+            SkillWorkbench.BindConstantVariable(graph.RootSet, damage, 2, 3f);
+            target.mData.SetAttributeValue("chp", 20);
+            float before = caster.mData.GetAttributeFloat("chp");
+            Cast(graph, caster, target);
+            yield return Until(() => Flying(), "追踪弹未发射");
+            target.SetPosition(target.transform.position + Vector3.right * 2, false);
+            yield return Until(() => Flying() && Flying().position.x > .05f, "追踪弹没有转向横移后的挂点");
+            var flight = Flying();
+            Vector3 last = flight.position;
+            yield return Until(() => {
+                if (!flight) return true;
+                last = flight.position;
+                return false;
+            }, "追踪弹未结束");
+            // The contact graph can settle on a later scheduler update than the flight's disposal.
+            yield return Until(() => contacts > 0 && target.mData.GetAttributeFloat("chp") != 20,
+                "横移目标的接触或结算未执行");
+            Check(contacts == 1, $"追踪弹接触 {contacts} 次，最后位置 {last}，目标 {target.transform.position}");
+            float after = target.mData.GetAttributeFloat("chp");
+            Check(after == 17 && caster.mData.GetAttributeFloat("chp") == before,
+                $"移动目标应只扣血一次，目标 20 → {after}，施放者 {before} → {caster.mData.GetAttributeFloat("chp")}");
+
+            var orbit = Memory<OriginalSkillGraph>();
+            var circle = Add(orbit, "Projectile");
+            var orbitSnap = ScriptableObject.CreateInstance<SkillProjectileSnap>();
+            transient.Add(orbitSnap);
+            circle.projectileSnap = orbitSnap;
+            orbitSnap.settings = new SkillProjectile { launchDirection = SkillProjectile.LaunchDirection.OrbitCaster,
+                launchBone = "muzzle", orbitRadius = 2f, orbitAngularSpeed = 360f, flightSeconds = 1f };
+            Cast(orbit, caster, target);
+            yield return Until(() => Flying(), "环绕弹未发射");
+            mount.localPosition += Vector3.up * 2;
+            yield return Until(() => Flying() && Mathf.Abs(Vector3.Distance(Flying().position, mount.position) - 2f) < .01f &&
+                Mathf.Abs(Flying().position.y - mount.position.y) < .01f, "环绕弹未跟随移动挂点");
         }
 
         static IEnumerator Projectiles()

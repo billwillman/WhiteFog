@@ -38,7 +38,8 @@ namespace SoftKitty
                 states.Add(entityRuntimeId, lag = new Lag { scene = actor.gameObject.scene.handle });
             if (oncePerCast && !lag.applied.Add((attackerRuntimeId, sourceCastVersion, actionUid))) return;
             var runner = HitReactionRunner.For(actor.gameObject.scene);
-            if (!runner.TryGetComponent<UnitHitLagDriver>(out var driver)) driver = runner.gameObject.AddComponent<UnitHitLagDriver>();
+            var driver = runner.LagDriver;
+            if (!driver) driver = runner.LagDriver = runner.gameObject.AddComponent<UnitHitLagDriver>();
             driver.enabled = true;
             if (!driver.active.Contains(entityRuntimeId)) driver.active.Add(entityRuntimeId);
             lag.remaining = hold + recover;
@@ -49,9 +50,10 @@ namespace SoftKitty
 
         private static void ApplyAnimationSpeed(EntityComponent actor, Lag lag, float scale)
         {
-            foreach (var animator in actor.GetComponentsInChildren<Animator>(true))
+            var bindings = SkillActorBindings.For(actor);
+            foreach (var animator in bindings.Animators())
             {
-                if (animator.GetComponentInParent<EntityComponent>() != actor) continue;
+                if (!animator || !animator.transform.IsChildOf(actor.transform)) continue;
                 int id = animator.GetInstanceID();
                 if (!lag.animatorSpeeds.TryGetValue(id, out var baseline))
                 {
@@ -59,9 +61,8 @@ namespace SoftKitty
                     lag.animatorSpeeds.Add(id, baseline);
                 }
                 animator.speed = baseline * scale;
-                if (animator.TryGetComponent<SkillClipPlayer>(out var clip)) clip.SetPlaySpeed(scale);
             }
-            if (actor.TryGetComponent<HitReactionClipPlayer>(out var reaction)) reaction.SetPlaySpeed(scale);
+            bindings.SetClipSpeed(scale);
         }
 
         private void Update()

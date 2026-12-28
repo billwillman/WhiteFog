@@ -14,6 +14,14 @@ namespace SoftKitty
             public bool hasSavedPose;
         }
 
+        // Owned by the actor, never by the static reaction registry.
+        internal sealed class Rig
+        {
+            internal Transform first, second;
+            internal float a, b;
+            internal int revision, animatorId, avatarId;
+        }
+
         private sealed class Tilt
         {
             public int scene, startedFrame;
@@ -62,13 +70,19 @@ namespace SoftKitty
         private static void Restore(EntityComponent actor, Tilt tilt)
         {
             if ((!tilt.first.hasSavedPose && !tilt.second.hasSavedPose) || !actor) return;
-            foreach (var bone in actor.GetComponentsInChildren<Transform>(true))
+            var rig = SkillActorBindings.For(actor).TiltRig;
+            if (rig != null)
             {
-                int id = bone.GetInstanceID();
-                if (tilt.first.hasSavedPose && id == tilt.first.boneId) bone.localRotation = tilt.first.savedPreTiltLocalRotation;
-                if (tilt.second.hasSavedPose && id == tilt.second.boneId) bone.localRotation = tilt.second.savedPreTiltLocalRotation;
+                RestoreBone(actor.transform, rig.first, tilt.first);
+                RestoreBone(actor.transform, rig.second, tilt.second);
             }
             tilt.first.hasSavedPose = tilt.second.hasSavedPose = false;
+        }
+
+        private static void RestoreBone(Transform owner, Transform bone, Pose pose)
+        {
+            if (pose.hasSavedPose && bone && bone.GetInstanceID() == pose.boneId && bone.IsChildOf(owner))
+                bone.localRotation = pose.savedPreTiltLocalRotation;
         }
 
         private static void Rotate(Transform bone, Vector3 axis, float angle, ref Pose pose)
@@ -98,9 +112,8 @@ namespace SoftKitty
             else if (!second) { second = bone; b = weight; }
         }
 
-        private static void ApplyPose(EntityComponent actor, Tilt tilt)
+        private static void BindRig(EntityComponent actor, Animator animator, Rig rig)
         {
-            var animator = actor.SkillAnimator;
             var root = animator ? animator.transform : actor.transform;
             var bones = root.GetComponentsInChildren<Transform>(false);
             var character = GameSkillPaths.Current?.FindCharacter(actor);
@@ -137,13 +150,13 @@ namespace SoftKitty
                     var mesh = skin.sharedMesh;
                     if (!mesh || !mesh.isReadable) continue;
                     var skeletonRoot = skin.rootBone ? skin.rootBone : root;
-                    var rig = skin.bones;
+                    var skinBones = skin.bones;
                     var weights = mesh.GetAllBoneWeights();
                     for (int i = 0; i < weights.Length; i++)
                     {
                         int index = weights[i].boneIndex;
-                        if (weights[i].weight <= 0f || index < 0 || index >= rig.Length) continue;
-                        var bone = rig[index];
+                        if (weights[i].weight <= 0f || index < 0 || index >= skinBones.Length) continue;
+                        var bone = skinBones[index];
                         if (bone && bone.parent == skeletonRoot && bone.IsChildOf(root) && bone.position.y > skeletonRoot.position.y)
                             AddBone(bone, 1f, actor.transform, ref first, ref a, ref second, ref b);
                         if (first) break;
@@ -151,10 +164,34 @@ namespace SoftKitty
                     if (first) break;
                 }
             }
-            if (!first) return;
+            rig.first = first;
+            rig.second = second;
+            rig.a = a;
+            rig.b = b;
+        }
+
+        private static bool Invalid(Transform bone, Transform owner) =>
+            !ReferenceEquals(bone, null) && (!bone || !bone.gameObject.activeInHierarchy || !bone.IsChildOf(owner));
+
+        private static void ApplyPose(EntityComponent actor, Tilt tilt)
+        {
+            var bindings = SkillActorBindings.For(actor);
+            var animator = bindings.ActiveAnimator();
+            int animatorId = animator ? animator.GetInstanceID() : 0;
+            int avatarId = animator && animator.avatar ? animator.avatar.GetInstanceID() : 0;
+            var rig = bindings.TiltRig ??= new Rig();
+            if (rig.revision != bindings.Revision || rig.animatorId != animatorId || rig.avatarId != avatarId ||
+                Invalid(rig.first, actor.transform) || Invalid(rig.second, actor.transform))
+            {
+                BindRig(actor, animator, rig);
+                rig.revision = bindings.Revision;
+                rig.animatorId = animatorId;
+                rig.avatarId = avatarId;
+            }
+            if (!rig.first) return;
             float angle = tilt.angle * Mathf.SmoothStep(0, 1, tilt.remaining / tilt.duration);
-            Rotate(first, tilt.worldAxis, angle * a / (a + b), ref tilt.first);
-            Rotate(second, tilt.worldAxis, angle * b / (a + b), ref tilt.second);
+            Rotate(rig.first, tilt.worldAxis, angle * rig.a / (rig.a + rig.b), ref tilt.first);
+            Rotate(rig.second, tilt.worldAxis, angle * rig.b / (rig.a + rig.b), ref tilt.second);
         }
 
         internal static void Tick(int scene, bool afterAnimation, List<ulong> keys)
@@ -170,7 +207,8 @@ namespace SoftKitty
                     Clear(id, actor);
                     continue;
                 }
-                if (tilt.yieldToAnimation && actor.TryGetComponent<HitReactionClipPlayer>(out var clip))
+                var clip = tilt.yieldToAnimation ? SkillActorBindings.For(actor).Reaction : null;
+                if (clip)
                 {
                     if (clip.HasMatchedMotion) { Clear(id, actor); continue; }
                     if (afterAnimation && clip.IsWaitingForModel) { tilt.waitedForModel = true; continue; }
@@ -195,6 +233,7 @@ namespace SoftKitty
         {
             if (!states.TryGetValue(id, out var tilt)) return;
             Restore(actor, tilt);
+            if (actor) SkillActorBindings.For(actor).TiltRig = null;
             states.Remove(id);
         }
 

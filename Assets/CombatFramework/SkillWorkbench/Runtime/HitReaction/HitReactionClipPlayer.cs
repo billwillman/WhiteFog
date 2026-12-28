@@ -30,7 +30,7 @@ namespace SoftKitty
         internal bool HasMatchedMotion => state == State.Loading || state == State.PlayingClip || state == State.PlayingState;
         internal bool IsWaitingForDuration(ulong owner, ulong id) => victimId == owner && runId == id && extendForMotion &&
             (IsWaitingForModel || state == State.Loading || state == State.PlayingState);
-        private BaseResLoaderAsyncMono OwnerLoader => GetComponent<BaseResLoaderAsyncMono>();
+        private BaseResLoaderAsyncMono ownerLoader;
         private double Elapsed => Math.Max(0d, CombatClock.Now() - startedAt -
             (UnitHitLagDriver.AccumulatedDelay(actorId) - initialLag));
 
@@ -41,12 +41,17 @@ namespace SoftKitty
             foreach (var player in actor.GetComponentsInChildren<SkillClipPlayer>(true)) player.StopOverlayClip();
         }
 
-        internal static bool IsPlayingOn(EntityComponent actor) =>
-            actor && actor.TryGetComponent<HitReactionClipPlayer>(out var reaction) && reaction.HasMatchedMotion;
+        internal static bool IsPlayingOn(EntityComponent actor)
+        {
+            var reaction = actor ? SkillActorBindings.For(actor).Reaction : null;
+            return reaction && reaction.HasMatchedMotion;
+        }
 
-        internal static bool IsPlayingStateOn(EntityComponent actor, int targetLayer) =>
-            actor && actor.TryGetComponent<HitReactionClipPlayer>(out var reaction) &&
-            reaction.state == State.PlayingState && reaction.layer == targetLayer;
+        internal static bool IsPlayingStateOn(EntityComponent actor, int targetLayer)
+        {
+            var reaction = actor ? SkillActorBindings.For(actor).Reaction : null;
+            return reaction && reaction.state == State.PlayingState && reaction.layer == targetLayer;
+        }
 
         internal static void UpdateBaselineResumeState(EntityComponent actor, Animator animator, int targetLayer, int stateHash)
         {
@@ -66,9 +71,7 @@ namespace SoftKitty
         internal static bool HasCastMotion(EntityComponent actor)
         {
             if (actor.HasPendingMotion || actor.HasActiveSkillState) return true;
-            foreach (var player in actor.GetComponentsInChildren<SkillClipPlayer>(true))
-                if (player.IsPlayingOrLoading) return true;
-            return false;
+            return SkillActorBindings.For(actor).HasCastClip();
         }
 
         public bool Play(ulong actorRuntimeId, ulong victimRuntimeId, ulong reactionRunId, SkillMotion binding, bool countDuration = true)
@@ -80,6 +83,7 @@ namespace SoftKitty
                 HitReactionRunner.IsReactionInterrupted(victimRuntimeId, reactionRunId)) return false;
             // Cast interruption, if requested, already happened once at entry. A later cast owns its animation.
             if (YieldToCast(actor)) return true;
+            SkillActorBindings.For(actor).Reaction = this;
             HitReactionRunner.TrackMotion(victimRuntimeId, reactionRunId, actorRuntimeId);
             actorId = actorRuntimeId;
             victimId = victimRuntimeId;
@@ -162,7 +166,7 @@ namespace SoftKitty
             if (!clip && binding.clipBinding?.HasValue != true) clip = binding.legacyClip;
 #endif
             if (clip) return StartClip(animator, clip);
-            var loader = OwnerLoader;
+            var loader = ownerLoader = GetComponent<BaseResLoaderAsyncMono>();
             if (!loader || binding.clipBinding == null || !binding.clipBinding.TryGetAddress(out address))
             {
                 StopClip();
@@ -271,7 +275,7 @@ namespace SoftKitty
             if (state == State.Loading)
             {
                 loadingElapsed += Time.unscaledDeltaTime;
-                var loader = OwnerLoader;
+                var loader = ownerLoader;
                 if (!loader || !loader.HasLoadingAsync(this, BaseResLoaderAsyncType.AnimationClipAsset, slot) || loadingElapsed > 30f) StopClip();
             }
             if (state == State.PlayingClip && (!motion.IsValid() || motion.GetTime() >= motion.GetDuration())) StopClip();
@@ -313,7 +317,8 @@ namespace SoftKitty
             if (graph.IsValid()) graph.Destroy();
             graph = default;
             motion = default;
-            var loader = OwnerLoader;
+            var loader = ownerLoader;
+            ownerLoader = null;
             if (loader && state == State.Loading) loader.OnDestroyObj(this);
             if (loader && ownsClip) loader.ClearAnimationClip(this, slot);
             ownsClip = false;

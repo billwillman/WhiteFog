@@ -22,11 +22,11 @@ namespace SoftKitty
         private MaterialPropertyBlock working;
         private int activeSlots;
         private ulong unitId;
+        private EntityComponent actor;
 
         private EntityComponent Owner()
         {
             var unit = GameManager.GetEntityByRuntimeId(unitId);
-            var actor = GetComponent<EntityComponent>();
             return unit != null && actor && actor.isActiveAndEnabled && actor.mData == unit ? actor : null;
         }
         private double endsAt;
@@ -39,6 +39,7 @@ namespace SoftKitty
         {
             ulong id = owner.mData?.RuntimeId ?? 0;
             if (id != unitId) Restore();
+            actor = owner;
             unitId = id;
             endsAt = Time.timeAsDouble + seconds;
             enabled = true;
@@ -119,6 +120,7 @@ namespace SoftKitty
             }
             activeSlots = 0;
             unitId = 0;
+            actor = null;
         }
     }
 }

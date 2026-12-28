@@ -448,8 +448,7 @@ namespace SoftKitty
             }
             else
             {
-                var anchor = string.IsNullOrEmpty(shot.launchBone) ? OriginalSkillVisualAction.ActorRoot(caster.transform)
-                    : OriginalSkillVisualAction.Anchor(caster, shot.launchBone);
+                var anchor = SkillActorBindings.For(caster).Anchor(shot.launchBone);
                 if (!string.IsNullOrEmpty(shot.launchBone) && anchor.name != shot.launchBone &&
                     !(shot.launchBone == "weapon_r" && anchor.name == "Bip01 R Hand") &&
                     GameSkillPaths.UseAsyncPresentation && !caster.SkillAnimator)
@@ -463,8 +462,7 @@ namespace SoftKitty
 
         private static Vector3 TargetPoint(SkillProjectile shot, EntityComponent actor)
         {
-            var anchor = string.IsNullOrEmpty(shot.targetBone) ? OriginalSkillVisualAction.ActorRoot(actor.transform)
-                : OriginalSkillVisualAction.Anchor(actor, shot.targetBone);
+            var anchor = SkillActorBindings.For(actor).Anchor(shot.targetBone);
             return anchor.position + actor.transform.rotation * shot.impactOffset;
         }
 
@@ -508,9 +506,7 @@ namespace SoftKitty
             Vector3 OrbitCenter(EntityComponent actor)
             {
                 bool hasSocket = !string.IsNullOrEmpty(shot.launchBone) && shot.launchBone != "root";
-                var anchor = hasSocket
-                    ? OriginalSkillVisualAction.Anchor(actor, shot.launchBone)
-                    : OriginalSkillVisualAction.ActorRoot(actor.transform);
+                var anchor = SkillActorBindings.For(actor).Anchor(hasSocket ? shot.launchBone : null);
                 Quaternion centerBasis = shot.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket && hasSocket
                     ? anchor.rotation
                     : launchFacing;
@@ -1044,9 +1040,7 @@ namespace SoftKitty
             private Vector3 OrbitCenter(EntityComponent actor)
             {
                 bool hasSocket = !string.IsNullOrEmpty(shot.launchBone) && shot.launchBone != "root";
-                var anchor = hasSocket
-                    ? OriginalSkillVisualAction.Anchor(actor, shot.launchBone)
-                    : OriginalSkillVisualAction.ActorRoot(actor.transform);
+                var anchor = SkillActorBindings.For(actor).Anchor(hasSocket ? shot.launchBone : null);
                 Quaternion centerBasis = shot.launchOffsetSpace == SkillProjectile.OffsetSpace.LaunchSocket && hasSocket
                     ? anchor.rotation
                     : launchFacing;

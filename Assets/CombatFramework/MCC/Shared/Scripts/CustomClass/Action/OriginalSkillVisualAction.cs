@@ -76,12 +76,7 @@ namespace SoftKitty
         internal static Transform Anchor(EntityComponent actor, string name)
         {
             if (string.IsNullOrEmpty(name)) return actor.transform;
-            foreach (var bone in actor.GetComponentsInChildren<Transform>())
-                if (bone.name == name) return bone;
-            if (name == "weapon_r")
-                foreach (var bone in actor.GetComponentsInChildren<Transform>())
-                    if (bone.name == "Bip01 R Hand") return bone;
-            return ActorRoot(actor.transform);
+            return SkillActorBindings.For(actor).Anchor(name);
         }
 
         private void PlayCue(SkillPlayback host, OriginalSkillGraph.EffectCue cue, Entity source, Entity recipient,

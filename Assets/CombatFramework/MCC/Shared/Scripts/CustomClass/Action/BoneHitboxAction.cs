@@ -112,6 +112,7 @@ namespace SoftKitty
             if (notify == null) return;
             ulong casterId = caster.mData.RuntimeId;
             int boxId = box ? box.GetInstanceID() : 0;
+            if (box) SkillActorBindings.For(caster).RememberBox(box);
             uint version = caster.mData.CastInterruptionVersion;
             var hit = new HashSet<ulong>();
             var query = new SkillProjectile.HitQuery(null, caster.mData, null, caster.gameObject.scene.GetPhysicsScene(), hit, enemiesOnly: true);
@@ -131,12 +132,12 @@ namespace SoftKitty
             }
             if (baked)
             {
-                if (!socketBake.Resolve(state, caster, out var track, out var time))
+                if (!socketBake.Resolve(state, caster, instance, out var track, out var time, out _))
                 {
                     Debug.LogWarning(Uid + " 本次动作没有对应的命中盒轨迹，请重新烘焙。", caster);
                     return;
                 }
-                host.SampleAfterAnimation(BakedWindow(casterId, state, version, track, time, Sweep));
+                host.SampleAfterAnimation(BakedWindow(casterId, state, version, instance, track, time, Sweep));
             }
             else host.SampleAfterAnimation(Window(casterId, boxId, state, version, Sweep));
         }
@@ -162,11 +163,11 @@ namespace SoftKitty
         }
 
         private IEnumerator BakedWindow(ulong casterId, GraphRuntimeState state, uint version,
-            SkillSocketBake.Track track, float start, SweepBox sweep)
+            GraphInstance instance, SkillSocketBake.Track track, float start, SweepBox sweep)
         {
             if (!IsCurrent(casterId, state, version)) yield break;
             float previousSpeed = 1;
-            if (track.useStateClock && !socketBake.Resolve(state, GameManager.FindEntityInstance(casterId), out track, out start, out previousSpeed)) yield break;
+            if (track.useStateClock && !socketBake.Resolve(state, GameManager.FindEntityInstance(casterId), instance, out track, out start, out previousSpeed)) yield break;
             var root = new RootPose(GameManager.FindEntityInstance(casterId).transform);
             var last = root.World(track.Read(start), root, 0);
             Physics.SyncTransforms();
@@ -184,7 +185,7 @@ namespace SoftKitty
                 float timeAfterFrame = motionTime + dt;
                 float speed = previousSpeed;
                 var nextTrack = track;
-                if (track.useStateClock && !socketBake.Resolve(state, GameManager.FindEntityInstance(casterId), out nextTrack, out timeAfterFrame, out speed))
+                if (track.useStateClock && !socketBake.Resolve(state, GameManager.FindEntityInstance(casterId), instance, out nextTrack, out timeAfterFrame, out speed))
                 {
                     Debug.LogWarning(Uid + " 当前 Animator 分支没有可用轨迹。", GameManager.FindEntityInstance(casterId));
                     yield break;
@@ -270,10 +271,7 @@ namespace SoftKitty
         private static BoxCollider FindBox(ulong id, int boxId)
         {
             var caster = GameManager.FindEntityInstance(id);
-            if (caster)
-                foreach (var box in caster.GetComponentsInChildren<BoxCollider>())
-                    if (box.GetInstanceID() == boxId) return box;
-            return null;
+            return caster ? SkillActorBindings.For(caster).FindBox(boxId) : null;
         }
 
         private static int JointCount(ulong id, int boxId)

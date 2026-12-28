@@ -29,6 +29,7 @@ namespace SoftKitty
             var hit = runtime.ReactionContext;
             float distance = settings.Distance(hit, HitReactionConditionAsset.MaxHp(hit.Victim), scale);
             if (distance <= 0f) return;
+            SkillActorBindings.For(actor).BindMovement();
             var host = runtime.RootState.RootInstance.GetComponent<GraphInstance>();
             uint wall = settings.enableWallCheck && outputPort.Count > 0 && outputPort[0].connectedNodes.Count > 0
                 ? HitReactionRunner.RegisterWallOutput(runtime, outputPort[0]) : 0;
@@ -76,9 +77,7 @@ namespace SoftKitty
             // Transform-driven actors and obstacles can move several render frames between physics ticks.
             if (checkWall || ground) Physics.SyncTransforms();
             var scene = actor.gameObject.scene.GetPhysicsScene();
-            var controller = actor.GetComponent<CharacterController>();
-            var body = actor.GetComponent<Rigidbody>();
-            var collider = controller && controller.enabled ? controller : actor.GetComponent<Collider>();
+            SkillActorBindings.For(actor).Movement(out var controller, out var body, out var collider);
             var start = body && !(controller && controller.enabled) ? body.position : actor.transform.position;
             var bounds = collider && collider.enabled ? collider.bounds : new Bounds(start + Vector3.up * .85f, new Vector3(.5f, 1.7f, .5f));
             float radius = Mathf.Max(.02f, Mathf.Max(bounds.extents.x, bounds.extents.z));

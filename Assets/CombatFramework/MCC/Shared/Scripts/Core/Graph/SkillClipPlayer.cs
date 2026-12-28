@@ -233,7 +233,7 @@ namespace SoftKitty
 
             SkillPreviewResources.EnsureInitialized();
             target = animator;
-            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
+            BindOwner(animator);
 
             string slotKey = "clip_" + (++nextSlotSequence).ToString();
             if (GameSkillPaths.UseAsyncPresentation)
@@ -351,7 +351,7 @@ namespace SoftKitty
             CancelPendingBaseLoad();
             SkillPreviewResources.EnsureInitialized();
             target = animator;
-            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
+            BindOwner(animator);
 
             string slotKey = "base_" + (++nextSlotSequence).ToString();
             if (GameSkillPaths.UseAsyncPresentation)
@@ -568,7 +568,7 @@ namespace SoftKitty
                 ReleaseCurrent();
 
             target = animator;
-            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
+            BindOwner(animator);
             playSpeed = Mathf.Max(0f, UnitHitLagDriver.GetTimeScale(animationOwnerId));
 
             bool hasController = animator.runtimeAnimatorController != null;
@@ -776,7 +776,7 @@ namespace SoftKitty
         {
             if (target && target != animator) ReleaseCurrent();
             target = animator;
-            animationOwnerId = animator.GetComponentInParent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
+            BindOwner(animator);
             playSpeed = Mathf.Max(0f, UnitHitLagDriver.GetTimeScale(animationOwnerId));
             EnsureGraphCreated(animator);
         }
@@ -1024,21 +1024,23 @@ namespace SoftKitty
             rootMixer.SetInputWeight(1, o / total);
         }
 
-        private EntityComponent ResolveOwnerActor()
+        private void BindOwner(Animator animator)
         {
-            if (animationOwnerId != 0)
+            var actor = animator.GetComponentInParent<EntityComponent>();
+            if (animationOwnerId != 0 && (!actor || animationOwnerId != actor.RegisteredRuntimeId))
             {
-                var byId = GameManager.FindEntityInstance(animationOwnerId);
-                if (byId) return byId;
+                var previous = GameManager.FindEntityInstance(animationOwnerId);
+                if (previous) SkillActorBindings.For(previous).Unregister(this);
             }
-            return target ? target.GetComponentInParent<EntityComponent>() : null;
+            if (actor) SkillActorBindings.For(actor).Register(this);
+            animationOwnerId = actor ? actor.RegisteredRuntimeId : 0;
         }
 
         private bool ShouldDuckBaseForActor()
         {
             if (hasActiveClip) return false;
             if (suppressedByHitReaction) return true;
-            var actor = ResolveOwnerActor();
+            var actor = GameManager.FindEntityInstance(animationOwnerId);
             if (!actor) return false;
             return actor.HasActiveSkillState || HitReactionClipPlayer.IsPlayingOn(actor);
         }
@@ -1469,6 +1471,8 @@ namespace SoftKitty
             baseMotion = default;
             motion = default;
             suppressedByHitReaction = false;
+            var actor = GameManager.FindEntityInstance(animationOwnerId);
+            if (actor) SkillActorBindings.For(actor).Unregister(this);
             target = null;
             animationOwnerId = 0;
             playSpeed = 1f;

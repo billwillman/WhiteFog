@@ -291,9 +291,11 @@ namespace SoftKitty
             catch (Exception error) { Debug.LogException(error); }
         }
 
+        internal UnitHitLagDriver LagDriver;
+
         private void Update()
         {
-            if (TryGetComponent<UnitHitLagDriver>(out var lag) && lag.enabled) lag.SyncAnimationSpeeds();
+            if (LagDriver && LagDriver.enabled) LagDriver.SyncAnimationSpeeds();
         }
 
         private void LateUpdate()
@@ -313,8 +315,8 @@ namespace SoftKitty
                     run.endsAt += (1f - UnitHitLagDriver.GetTimeScale(owner)) * Time.deltaTime;
                     state.runs[id] = run;
                     if (CombatClock.Now() < run.endsAt) continue;
-                    if (!run.manual && actor && actor.TryGetComponent<HitReactionClipPlayer>(out var player) &&
-                        player.IsWaitingForDuration(owner, id)) continue;
+                    var player = !run.manual && actor ? SkillActorBindings.For(actor).Reaction : null;
+                    if (player && player.IsWaitingForDuration(owner, id)) continue;
                     Cancel(owner, id, HitReactionEndReason.Completed);
                 }
             }

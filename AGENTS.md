@@ -41,6 +41,9 @@
 
 ## 技能制作平台设计规则
 
+- 技能系统禁止在 `Update`、`LateUpdate`、`FixedUpdate`、调度任务的 `PreTick` / `Step`、逐帧回调、碰撞采样等高频路径中反复调用 `Transform.Find`、`GetComponent`、`TryGetComponent` 及其父子层级、批量查询变体。审查时沿调用链检查辅助方法、属性 getter 和循环体。把查找移入辅助方法仍属于重复查询。
+- 挂点和组件由所属对象在初始化、模型就绪或绑定时查找并复用。可选组件或挂点缺失时也要记录查询结果，避免每帧重试。模型替换、组件增删、对象池复用或解绑时，按实际生命周期刷新或清除缓存。跨实体仍按 `RuntimeId` 查询，禁止在技能上下文或投射物中长期持有其他角色的组件、骨骼引用。
+
 - 技能制作平台（含技能工作台编辑器、运行时框架及所有新增或修改的动作节点、投射物、多段结算、受击/被动、位移与表现生命周期）一律禁止使用或新增 Unity 协程（`StartCoroutine`）：运行时延迟与帧步进统一走 `SkillScheduler` + `CombatClock`（一次性延迟走 `SkillScheduler.ScheduleDelayCallback`，持续状态机实现 `ISkillScheduledTask` 接入 `SkillScheduler` 的 `Update` / `FixedUpdate` 通道；编辑器侧分帧逻辑走 `EditorApplication.update` 或 `EditorApplication.delayCall`），并在宿主销毁、`SetActive(false)`、切场景及试放重置时通过 `OnDisposed()` 立即清理对象、归还资源槽与 `Busy` 计数。既有 `LegacyCoroutine` 分支仅作过渡回退隔离保留，禁止在新功能中调用或继续追加协程，验收须满足 `SkillPlayback.LegacyCoroutineLaunchCount == 0`。
 - 技能表现资源改为按路径加载时，每个引用同时保存项目资源路径和该资产 `.meta` 中的 GUID。工作台保留 Prefab、AudioClip 等资产选择框；选择、替换和清空时一起更新两项。编辑器以 GUID 识别原资产，在 Project 窗口拖动、重命名文件或整个父目录后，自动修正并保存所有受影响配置（包括未打开的技能和子目录中的资产）。打包前校验；原 GUID 已失效时提示缺失，即使旧路径出现同名新资产也不得误绑。Player 使用修正后的路径，由对应对象的 `BaseResLoaderAsyncMono` 加载和归还。剑身和拖尾归逻辑投射物，施法和轨道特效归实际播放角色，命中特效归实际受击者。
 

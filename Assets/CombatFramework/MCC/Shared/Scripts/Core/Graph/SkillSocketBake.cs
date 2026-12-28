@@ -107,14 +107,16 @@ namespace SoftKitty
             => Resolve(state, actor, out track, out time, out _, clampAfterEnd);
 
         internal bool Resolve(GraphRuntimeState state, EntityComponent actor, out Track track, out float time, out float speed, bool clampAfterEnd = false)
+            => Resolve(state, actor, state.RootState.RootInstance.GetComponent<GraphInstance>(), out track, out time, out speed, clampAfterEnd);
+
+        internal bool Resolve(GraphRuntimeState state, EntityComponent actor, GraphInstance host, out Track track, out float time, out float speed, bool clampAfterEnd = false)
         {
             track = null;
             time = 0;
             speed = 1;
             if (actor.mData == null || state.socketMotions == null ||
                 !state.socketMotions.TryGetValue(actor.mData.RuntimeId, out var played)) return false;
-            var graph = state.RootState.RootInstance.GetComponent<GraphInstance>().mGraph;
-            if (graph.GetInstanceID() != played.graphId) return false;
+            if (!host || !host.mGraph || host.mGraph.GetInstanceID() != played.graphId) return false;
             Track fallbackAfterEnd = null;
             float fallbackTime = 0f;
             foreach (var item in tracks)

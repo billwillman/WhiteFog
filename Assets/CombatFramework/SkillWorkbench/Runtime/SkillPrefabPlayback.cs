@@ -551,7 +551,8 @@ namespace SoftKitty
             bool clearRootPose)
         {
             ownerLoader = loader;
-            actorOwned = loader.TryGetComponent<EntityComponent>(out _);
+            if (loader.TryGetComponent<EntityComponent>(out var owner))
+                lagOwnerId = hasActorFollow ? followActor.Id : owner.RegisteredRuntimeId;
             slotKey = "slot_" + GetInstanceID().ToString();
             address = prefabAddress;
             startedAt = triggerTime;
@@ -611,22 +612,24 @@ namespace SoftKitty
             return Deliver(prefab, isAsyncCallback: true);
         }
 
-        private bool actorOwned;
         private ulong lagOwnerId;
-        private Dictionary<int, float> originalParticleSpeeds;
+        private List<(ParticleSystem system, float speed)> originalParticleSpeeds;
 
         // Includes world-parented slots following an actor by RuntimeId. A particle belongs to its nearest slot.
         internal void ApplyHitLag(float scale)
         {
             if (!instance || state != SlotState.Active || (scale >= 1f && originalParticleSpeeds == null)) return;
-            originalParticleSpeeds ??= new Dictionary<int, float>();
-            foreach (var particle in instance.GetComponentsInChildren<ParticleSystem>(true))
+            if (originalParticleSpeeds == null)
             {
-                if (particle.GetComponentInParent<SkillOwnedPrefabSlot>() != this) continue;
-                int id = particle.GetInstanceID();
+                originalParticleSpeeds = new List<(ParticleSystem, float)>();
+                foreach (var particle in instance.GetComponentsInChildren<ParticleSystem>(true))
+                    if (particle.GetComponentInParent<SkillOwnedPrefabSlot>() == this)
+                        originalParticleSpeeds.Add((particle, particle.main.simulationSpeed));
+            }
+            foreach (var (particle, baseline) in originalParticleSpeeds)
+            {
+                if (!particle || !particle.transform.IsChildOf(instance.transform)) continue;
                 var main = particle.main;
-                if (!originalParticleSpeeds.TryGetValue(id, out var baseline))
-                    originalParticleSpeeds.Add(id, baseline = main.simulationSpeed);
                 main.simulationSpeed = baseline * scale;
             }
             if (timed && scale < 1f) expireAt += (1f - scale) * Time.deltaTime;
@@ -792,11 +795,8 @@ namespace SoftKitty
 
             if (!SyncActorFollow()) return;
 
-            if (actorOwned && UnitHitLagDriver.HasLagHistory && ownerLoader)
-            {
-                lagOwnerId = hasActorFollow ? followActor.Id : ownerLoader.GetComponent<EntityComponent>()?.RegisteredRuntimeId ?? 0;
+            if (lagOwnerId != 0 && UnitHitLagDriver.HasLagHistory && ownerLoader)
                 ApplyHitLag(UnitHitLagDriver.GetTimeScale(lagOwnerId));
-            }
             if (timed && CombatClock.Now() >= expireAt)
                 DisposeSlot();
         }
@@ -843,6 +843,8 @@ namespace SoftKitty
 
         private void ReleaseResources()
         {
+            originalParticleSpeeds = null;
+            lagOwnerId = 0;
             canSpawn = null;
             onSpawned = null;
             onFailed = null;
